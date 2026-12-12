@@ -399,4 +399,56 @@ struct CheckInTests {
         let loaded = try JSONDecoder().decode(CheckIn.self, from: JSONSerialization.data(withJSONObject: json))
         #expect(loaded.routineSteps.isEmpty && loaded == medication())
     }
+
+    // MARK: After the last event
+
+    /// Evenings, 18:00 to 21:00, waiting for the day's last event.
+    var winddown: CheckIn {
+        CheckIn(id: "evening", subject: .own(question: "Have you packed your bag for tomorrow?"), person: "Ella",
+                start: 18 * 60, lastAsk: 21 * 60, gap: 30, keepAsking: true, created: created, afterLastEvent: true)
+    }
+
+    func event(_ id: String, _ start: String, _ end: String, allDay: Bool = false) -> FamilyEvent {
+        FamilyEvent(id: id, title: id, start: date(start), end: date(end), isAllDay: allDay, calendarID: "family")
+    }
+
+    @Test func startsWhenTheLastEventEndsInPlaceOfTheClockTime() {
+        let ends = CheckInPlanner.lastEventEnds([
+            event("Swimming", "2026-12-10T16:00:00Z", "2026-12-10T17:00:00Z"),
+            event("Choir", "2026-12-10T19:00:00Z", "2026-12-10T19:45:00Z"),
+            event("School trip", "2026-12-10T00:00:00Z", "2026-12-11T00:00:00Z", allDay: true),
+            event("Dentist", "2026-12-11T15:00:00Z", "2026-12-11T15:30:00Z"),
+        ], calendar: utc)
+        #expect(ends == ["2026-12-10": date("2026-12-10T19:45:00Z"), "2026-12-11": date("2026-12-11T15:30:00Z")])
+
+        let asks = CheckInPlanner.plan(checkIns: [winddown], now: date("2026-12-10T07:00:00Z"), log: .empty,
+                                       level: .details, lastEventEnds: ends, days: 2, calendar: utc)
+        let thursday = asks.filter { $0.fire < date("2026-12-11T00:00:00Z") }.map(\.fire)
+        #expect(thursday == [date("2026-12-10T19:45:00Z"), date("2026-12-10T20:15:00Z"), date("2026-12-10T20:45:00Z")])
+        // Friday's last event ends before the clock time, and the check-in follows it.
+        #expect(asks.first { $0.fire > date("2026-12-11T00:00:00Z") }?.fire == date("2026-12-11T15:30:00Z"))
+    }
+
+    @Test func aDayWithNoEventsStartsAtTheClockTime() {
+        let asks = CheckInPlanner.asks(for: winddown, now: date("2026-12-10T07:00:00Z"), log: .empty,
+                                       level: .details, lastEventEnd: nil, calendar: utc)
+        #expect(asks.first?.fire == date("2026-12-10T18:00:00Z"))
+    }
+
+    @Test func anEventThatRunsLateLeavesOneAskAtTheLastTime() {
+        let asks = CheckInPlanner.asks(for: winddown, now: date("2026-12-10T07:00:00Z"), log: .empty, level: .details,
+                                       lastEventEnd: date("2026-12-10T22:30:00Z"), calendar: utc)
+        #expect(asks.map(\.fire) == [date("2026-12-10T21:00:00Z")])
+    }
+
+    @Test func aCheckInOnTheClockIgnoresEvents() throws {
+        let asks = CheckInPlanner.asks(for: medication(), now: date("2026-12-10T07:00:00Z"), log: .empty, level: .details,
+                                       lastEventEnd: date("2026-12-10T09:30:00Z"), calendar: utc)
+        #expect(asks.first?.fire == date("2026-12-10T08:00:00Z"))
+        // Saved before this existed: loads as on the clock.
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(winddown)) as? [String: Any])
+        json["afterLastEvent"] = nil
+        let loaded = try JSONDecoder().decode(CheckIn.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(!loaded.startsAfterLastEvent)
+    }
 }

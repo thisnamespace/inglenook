@@ -58,11 +58,14 @@ public struct CheckIn: Codable, Sendable, Hashable, Identifiable {
     /// A routine's steps, shown one at a time: "Medication", "Breakfast", "Teeth". Nil for a single
     /// question. Optional so check-ins saved before routines still load.
     public var routine: [String]?
+    /// On: the first ask waits for the day's last timed event to end, in place of `start`. A day
+    /// with no events starts at `start`. Optional so check-ins saved before it still load.
+    public var afterLastEvent: Bool?
 
     public init(id: String = UUID().uuidString, subject: CheckInSubject, person: String? = nil,
                 weekdays: Set<Int> = Set(1...7), start: Int, lastAsk: Int, gap: Int = 20, maxTries: Int = 10,
                 keepAsking: Bool = false, steps: [CheckInStep] = [.banner], shrinkingGap: Bool = false,
-                isMedication: Bool = false, created: Date, routine: [String] = []) {
+                isMedication: Bool = false, created: Date, routine: [String] = [], afterLastEvent: Bool = false) {
         self.id = id
         self.subject = subject
         self.person = person
@@ -79,6 +82,18 @@ public struct CheckIn: Codable, Sendable, Hashable, Identifiable {
         self.created = created
         let cleaned = routine.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         self.routine = cleaned.isEmpty ? nil : cleaned
+        self.afterLastEvent = afterLastEvent ? true : nil
+    }
+
+    public var startsAfterLastEvent: Bool { afterLastEvent ?? false }
+
+    /// The day's first ask: `start`, or when the day's last event ends if the check-in waits for
+    /// it. Never after the last ask, so an event that runs late leaves one ask at the last time.
+    func firstAsk(on day: Date, lastEventEnd: Date?, calendar: Calendar) -> Date? {
+        guard let start = time(self.start, on: day, calendar: calendar) else { return nil }
+        guard startsAfterLastEvent, let end = lastEventEnd,
+              let last = time(lastAsk, on: day, calendar: calendar) else { return start }
+        return min(end, last)
     }
 
     /// The routine's steps, or none for a single question.
@@ -417,9 +432,9 @@ public enum CheckInPlanner {
     /// than `maxTries` in one chain, and nothing before Ask me later's time, after which a new
     /// chain climbs again from the first step.
     public static func asks(for checkIn: CheckIn, now: Date, log: CheckInLog, level: BriefingLevel,
-                            title: String? = nil, calendar: Calendar) -> [CheckInAsk] {
+                            title: String? = nil, lastEventEnd: Date? = nil, calendar: Calendar) -> [CheckInAsk] {
         guard case .waiting(let laterUntil) = log.state(of: checkIn, on: now, now: now, calendar: calendar),
-              let first = checkIn.time(checkIn.start, on: now, calendar: calendar),
+              let first = checkIn.firstAsk(on: now, lastEventEnd: lastEventEnd, calendar: calendar),
               let last = checkIn.time(checkIn.lastAsk, on: now, calendar: calendar) else { return [] }
         let day = stamp(now, calendar)
         let times = schedule(checkIn, first: first, last: last, laterUntil: laterUntil)
@@ -441,9 +456,11 @@ public enum CheckInPlanner {
 
     /// Every check-in's asks for today and the next `days - 1` days, cut to the soonest `budget`.
     /// Inglenook plans again at each unlock, so later days fill in as the nearer ones pass.
+    /// `lastEventEnds` is from `lastEventEnds(_:calendar:)`, for check-ins that wait for the
+    /// day's last event.
     public static func plan(checkIns: [CheckIn], now: Date, log: CheckInLog, level: BriefingLevel,
-                            titles: [String: String] = [:], days: Int = 1, budget: Int = budget,
-                            calendar: Calendar) -> [CheckInAsk] {
+                            titles: [String: String] = [:], lastEventEnds: [String: Date] = [:], days: Int = 1,
+                            budget: Int = budget, calendar: Calendar) -> [CheckInAsk] {
         let today = calendar.startOfDay(for: now)
         let all = (0..<max(days, 1)).flatMap { offset -> [CheckInAsk] in
             guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { return [] }
@@ -451,10 +468,23 @@ public enum CheckInPlanner {
             return checkIns.flatMap { checkIn -> [CheckInAsk] in
                 var title: String?
                 if case .reminder(let id) = checkIn.subject { title = titles[id] }
-                return asks(for: checkIn, now: from, log: log, level: level, title: title, calendar: calendar)
+                return asks(for: checkIn, now: from, log: log, level: level, title: title,
+                            lastEventEnd: lastEventEnds[stamp(day, calendar)], calendar: calendar)
             }
         }
         return Array(all.sorted { ($0.fire, $0.key) < ($1.fire, $1.key) }.prefix(max(budget, 0)))
+    }
+
+    /// When each day's last timed event ends, keyed by the day's stamp. An all-day event has no
+    /// end to wait for. An event counts on the day it starts, and only its time is used: no title
+    /// or place leaves the calendar.
+    public static func lastEventEnds(_ events: [FamilyEvent], calendar: Calendar) -> [String: Date] {
+        var ends: [String: Date] = [:]
+        for event in events where !event.isAllDay {
+            let day = stamp(event.start, calendar)
+            ends[day] = max(ends[day] ?? event.end, event.end)
+        }
+        return ends
     }
 
     /// Every notification identifier a check-in could use on a day, so an answer can cancel the

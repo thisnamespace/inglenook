@@ -10,6 +10,7 @@ struct TodayView: View {
     @State private var checkIn: CheckIn?
     @State private var now = Date()
     @State private var roughDay: RoughDayProposal?
+    @State private var showingNow = false
     /// Set after each Confirm: success when it ran, a warning when it was refused or failed.
     @State private var confirmFeedback: ConfirmFeedback?
     /// The event waiting for its delete to be confirmed.
@@ -118,6 +119,12 @@ struct TodayView: View {
                 }
             }
             .toolbar {
+                Button {
+                    showingNow = true
+                } label: {
+                    Label("Now", systemImage: "scope")
+                }
+                .accessibilityHint("Shows only what is on, the one thing to do, and what is next")
                 if model.captureOn {
                     Button {
                         capturing = true
@@ -140,6 +147,7 @@ struct TodayView: View {
             .sheet(isPresented: $capturing) { CaptureView() }
             .sheet(item: $checkIn) { item in CheckInSheet(checkIn: item) }
             .sheet(item: $roughDay) { proposal in RoughDaySheet(proposal: proposal) }
+            .sheet(isPresented: $showingNow) { NowView() }
             // "Read this in Inglenook": Capture picks the item up. If Capture is off, it is dropped unread.
             .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
                 guard pending else { return }

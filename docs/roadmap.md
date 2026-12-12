@@ -183,14 +183,14 @@ Since then, To do and voice have shipped on iPhone, so version 1 on Android is s
 Plan: `docs/plans/extra-support.md`, written 12 Dec 2026 from a conversation with Michael that day. He made seven decisions then; eight are open, listed in the plan's section 7. Each step is one pull request. Branches `feat/check-ins-1-core` and so on. The plan was written by the cloud session without building anything, so treat its Apple facts as leads and check them on the Mac.
 
 - [x] **8.1 Core.** #69, **Done**. The check-in model, the day's plan of asks, wording at each briefing level, history entries and pattern counts, in `InglenookCore/Briefing/CheckIns.swift`.
-- [x] **8.2 App.** #73, **In review**. "Still to do today" on Today, Done with its time, Undo, the History screen, and the chain scheduled while unlocked with Done, Ask me later and Skip today as notification actions. Done opens the app until decision 1 is made.
+- [x] **8.2 App.** #73, **Done**; still to try on Michael's phone. "Still to do today" on Today, Done with its time, Undo, the History screen, and the chain scheduled while unlocked with Done, Ask me later and Skip today as notification actions. Done opens the app until 8.3 is built.
   - Done when a check-in on Michael's phone asks, asks again, stops on Done, and shows "Done at" with the time. The pull request says how many requests were pending at the most.
-- [ ] **8.3 Done without unlocking.** **Waiting on Michael**: decision 1, which changes rule 10. The ledger, the widget's tick button and a Siri phrase.
-- [ ] **8.4 Sounds and the voice.** **Waiting on Michael**: decision 2. Custom sounds per step, the spoken clip, the shrinking gap.
+- [ ] **8.3 Done without unlocking.** **Ready**: Michael said yes to decision 1 on 12 Dec. It changes rule 10, in the same pull request. The ledger, the widget's tick button and a Siri phrase.
+- [ ] **8.4 Sounds and the voice.** **Ready**: Michael said yes to decision 2 on 12 Dec, with the clip worded by briefing level. Custom sounds per step, the spoken clip, the shrinking gap.
 - [ ] **8.5 The alarm step.** After 8.4. AlarmKit behind `#available(iOS 26, *)`. Done only when tried on the phone under each Focus, and with Inglenook locked.
-- [ ] **8.6 The add-on.** **Waiting on Michael**: decisions 4 and 5. The setup question, Settings, Accessibility, and a switch per feature.
-- [ ] **8.7 Shaping the day.** **Ready** after 8.2; Michael agreed all seven on 12 Dec. The timeline with countdowns (#76), the rough day switch (#77) and routines as steps (#78) are merged. A check-in after the day's last event (#84), the Now view (#85) and a timer on a task with its Live Activity (#87) are in review; the Live Activity and its time's-up notification still need a check on a phone. Left: "Break this down" and the brain dump, which need a brain.
-- [ ] **8.8 Sit with me.** **Waiting on Michael**: decision 3 (#67, which it builds on, is merged). A timed session on `HandsFreeCall` that ends on its timer.
+- [ ] **8.6 The add-on.** **Ready**: called "Extra support" and free for good (decisions 4 and 5, 12 Dec). The setup question, Settings, Accessibility, and a switch per feature.
+- [ ] **8.7 Shaping the day.** **Ready** after 8.2; Michael agreed all seven on 12 Dec. Built: the timeline with countdowns (#76), the rough day switch (#77), routines as steps (#78), a check-in after the day's last event (#84), the Now view (#85) and a timer on a task with its Live Activity (#87). The Live Activity and its time's-up notification still need a check on a phone. Left: "Break this down" and the brain dump, which need a brain.
+- [ ] **8.8 Sit with me.** **Ready**: keep the screen awake, as #67 does (decision 3, 12 Dec). A timed session on `HandsFreeCall` that ends on its timer.
 - [ ] **8.9 Learning what works.** **Ready** once 8.2 (#73) is merged; #58 is. Durations, notes and patterns, then suggestions and 7 day trials.
 - [ ] **8.10 Later.** Apple Health medications and Location as sources, a Lock Screen Live Activity while a check-in waits, and a menu bar item on the Mac.
 
