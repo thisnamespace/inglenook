@@ -278,7 +278,7 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// Settings, Check-ins; a new check-in; Today with it; its sheet; its History. Calls `visit` on each
+    /// Settings, Check-ins; a new check-in; Today with it; Now; its sheet; its History. Calls `visit` on each
     /// once it has settled, since a sheet still sliding in is half transparent and fails contrast.
     @MainActor
     private func walkCheckIn(_ app: XCUIApplication, visit: (String) -> Void) {
@@ -302,6 +302,14 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 3), "The check-in should show under Still to do today")
         settle(app)
         visit("Today with a check-in")
+
+        // Now: only what is on, the one thing to do and what is next.
+        app.buttons["Now"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 3), "Now should open from Today")
+        settle(app)
+        visit("Now")
+        app.buttons["Close"].firstMatch.tap()
+        settle(app)
 
         tapWhenVisible(row, in: app)
         settle(app)
