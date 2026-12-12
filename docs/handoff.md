@@ -69,9 +69,9 @@ All of this is in `docs/plans/extra-support.md`. None of it is built.
 - **Shaping the day.** Seven features: the timeline with countdowns, the brain dump, break this down, the rough day switch, routines as steps, a timer on a task, and asking at a place or moment.
 - **Sit with me.** A timed session where Inglenook keeps you company by voice. It records how long the task took and any note, and the brain proposes changes from what it learns.
 - **Opt-in.** The features designed with ADHD in mind are an accessibility add-on, off by default. Inglenook never asks for or stores a diagnosis.
-- **The assistant's name.** It answers to "Inglenook" and to "Nook", and Siri can wake it by either (#66). Still no face and no personality.
+- **The assistant's name.** It answers to "Inglenook" and to "Ingle", and Siri can wake it by either. The second name was "Nook" in #66; Michael changed it on 12 Dec 2026. Still no face and no personality.
 
-Three open pull requests overlap, so read them first: #58 (What Inglenook knows), #66 (Nook) and #67 (hands-free across the app).
+Three open pull requests overlap, so read them first: #58 (What Inglenook knows), #66 (the spoken name) and #67 (hands-free across the app).
 
 ## Waiting on Michael
 
