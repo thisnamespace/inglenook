@@ -230,7 +230,7 @@ struct CheckInDoneIntent: AppIntent {
 }
 
 /// The phrases work as soon as the app is installed. The app's name has to be in each one.
-/// "Nook" counts as the name too: `INAlternativeAppNames` in `project.yml` makes it a synonym.
+/// "Ingle" counts as the name too: `INAlternativeAppNames` in `project.yml` makes it a synonym.
 struct InglenookShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
