@@ -191,6 +191,15 @@ struct CheckInsSettingsView: View {
             } footer: {
                 FooterText("Kept in the vault on this device. Deleting a check-in deletes its history.")
             }
+            Section {
+                Picker("Keep history for", selection: Binding(
+                    get: { model.vault.checkInHistory },
+                    set: { length in Task { await model.setCheckInHistory(length) } })) {
+                    ForEach(CheckInHistoryLength.allCases) { Text($0.label).tag($0) }
+                }
+            } footer: {
+                FooterText("Older days are deleted. Choosing a shorter time deletes them straight away.")
+            }
         }
         .navigationTitle("Check-ins")
         .toolbar {
