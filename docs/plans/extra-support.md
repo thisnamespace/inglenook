@@ -14,7 +14,7 @@ The idea: Inglenook asks whether a thing has been done, on the days it is due, a
 | Chores | A chore is a repeating reminder on the To do tab (#13). Ticking one moves it to its next date |
 | A spoken conversation that carries on across the app | `HandsFreeCall`, open in #67 |
 | A list of what Inglenook has learned, with a switch per source | Open in #58 |
-| Siri opening Inglenook to listen | `TalkIntent`; "Nook" as a second name is open in #66 |
+| Siri opening Inglenook to listen | `TalkIntent`; "Ingle" is a second name Siri accepts |
 | Email and calendar tidy | `docs/plans/email.md` (4.5, 6a) and #40. Nothing here changes them |
 
 Nothing in the app registers a notification action or category yet, sets a notification sound, or uses AlarmKit, Live Activities or HealthKit.
@@ -33,7 +33,7 @@ Nothing in the app registers a notification action or category yet, sets a notif
 | AlarmKit when the user has locked or hidden the app with iOS's own setting | No | | Alarms silently fail [S5, Apple's FAQ on the forum]. Inglenook's own lock is not that setting, but prove it on the phone |
 | Louder each time | No | | An app can't set the notification volume. Insistence comes from the clip, the gap between asks, and the step up to an alarm |
 | Speak when the phone is unlocked | No | | It can speak through the notification sound, or once the app is open |
-| A name Siri can wake it by | Yes | iOS 16 | Every phrase must contain the app's name, and a synonym counts [S10, S11]. "Nook" alone can't be a phrase |
+| A name Siri can wake it by | Yes | iOS 16 | Every phrase must contain the app's name, and a synonym counts [S10, S11]. "Ingle" alone can't be a phrase |
 | Stop asking when a dose is logged in Apple Health | Yes, read only | iOS 26 | HealthKit reads medications and dose events [S8]. A developer found no way to write a dose [S9, forum] |
 
 AlarmKit on the iOS 27 betas: one developer reports alarm audio with no lock screen alert under a Focus, open as FB23754550 [S7, forum]. Test under each Focus before relying on the alarm step.
@@ -119,7 +119,7 @@ Decided by Michael on 12 Dec: opt-in, presented as an accessibility add-on, beca
 
 ### The name
 
-Decided by Michael on 12 Dec: the assistant answers to "Inglenook" and to "Nook", and Siri can wake it by either. That is #66. No face, no personality, and the badge still names the brain.
+Decided by Michael on 12 Dec: the assistant answers to "Inglenook" and to a short spoken name, and Siri can wake it by either. That was "Nook" in #66, and is "Ingle" since decision 8. No face, no personality, and the badge still names the brain.
 
 ## 4. Where it meets the rules
 
@@ -187,7 +187,7 @@ Tests to write, by step:
 - The seven "Shaping the day" features.
 - Sit with me, with durations and notes, and the brain learning what works.
 - All of it opt-in, as an accessibility add-on.
-- The assistant answers to "Inglenook" and "Nook", and Siri can wake Nook.
+- The assistant answers to "Inglenook" and a short spoken name, and Siri can wake it by that name. First "Nook"; see decision 8.
 
 **Made on 12 Dec 2026, later the same day** (numbered as when they were open, since the roadmap and the steps above cite them):
 
@@ -199,9 +199,7 @@ Tests to write, by step:
 6. How long history is kept is a setting. Until it is built the code keeps 1 year (`CheckInPlanner.keepDays`).
 7. Apple Health medications as a read-only source: later, after the alarm step.
 
-**Open.**
-
-8. "Nook" is Barnes & Noble's e-reader brand, with live US registrations in class 9 [S14]. Michael wants a different spoken name. Until one is chosen, "Nook" stays as it is: spoken only, and out of the App Store listing and the public page.
+8. The spoken name is "Ingle", the old word for a hearth fire and the first half of Inglenook. It replaces "Nook", which is Barnes & Noble's e-reader brand, with live US registrations in class 9 [S14]. Michael called it "good for now", and no trade mark register has been checked for "Ingle", so it stays spoken only: out of the App Store listing and the public page until that check is done.
 
 ## 8. Sources
 
