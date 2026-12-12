@@ -189,7 +189,7 @@ Plan: `docs/plans/extra-support.md`, written 12 Dec 2026 from a conversation wit
 - [ ] **8.4 Sounds and the voice.** **Waiting on Michael**: decision 2. Custom sounds per step, the spoken clip, the shrinking gap.
 - [ ] **8.5 The alarm step.** After 8.4. AlarmKit behind `#available(iOS 26, *)`. Done only when tried on the phone under each Focus, and with Inglenook locked.
 - [ ] **8.6 The add-on.** **Waiting on Michael**: decisions 4 and 5. The setup question, Settings, Accessibility, and a switch per feature.
-- [ ] **8.7 Shaping the day.** **Ready** after 8.2; Michael agreed all seven on 12 Dec. The timeline with countdowns, a timer on a task, the rough day switch, routines as steps and the Now view. Then "Break this down" and the brain dump, which need a brain.
+- [ ] **8.7 Shaping the day.** **Ready** after 8.2; Michael agreed all seven on 12 Dec. The timeline with countdowns (#76), the rough day switch (#77) and routines as steps (#78) are merged. A check-in after the day's last event (#84), the Now view (#85) and a timer on a task with its Live Activity (#87) are in review; the Live Activity and its time's-up notification still need a check on a phone. Left: "Break this down" and the brain dump, which need a brain.
 - [ ] **8.8 Sit with me.** **Waiting on Michael**: decision 3 (#67, which it builds on, is merged). A timed session on `HandsFreeCall` that ends on its timer.
 - [ ] **8.9 Learning what works.** **Ready** once 8.2 (#73) is merged; #58 is. Durations, notes and patterns, then suggestions and 7 day trials.
 - [ ] **8.10 Later.** Apple Health medications and Location as sources, a Lock Screen Live Activity while a check-in waits, and a menu bar item on the Mac.
