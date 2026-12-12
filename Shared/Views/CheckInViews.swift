@@ -217,6 +217,7 @@ struct CheckInEditor: View {
     @State private var maxTries: Int
     @State private var isMedication: Bool
     @State private var routine: [String]
+    @State private var afterLastEvent: Bool
     private let original: CheckIn
     private let isNew: Bool
 
@@ -238,6 +239,7 @@ struct CheckInEditor: View {
         _maxTries = State(initialValue: checkIn.maxTries)
         _isMedication = State(initialValue: checkIn.isMedication)
         _routine = State(initialValue: checkIn.routineSteps)
+        _afterLastEvent = State(initialValue: checkIn.startsAfterLastEvent)
     }
 
     var body: some View {
@@ -270,13 +272,16 @@ struct CheckInEditor: View {
                 Section {
                     DatePicker("First ask", selection: $start, displayedComponents: .hourAndMinute)
                     DatePicker("Last ask", selection: $last, in: start..., displayedComponents: .hourAndMinute)
+                    Toggle("Start after the day's last event", isOn: $afterLastEvent)
                     Toggle("Keep asking until answered", isOn: $keepAsking)
                     if keepAsking {
                         Stepper("Every \(gap) minutes", value: $gap, in: CheckInPlanner.shortestGap...120, step: 5)
                         Stepper("At most \(maxTries) times a day", value: $maxTries, in: 1...20)
                     }
                 } footer: {
-                    FooterText("After the last ask, an unanswered check-in is Not marked. Tomorrow starts clean.")
+                    FooterText(afterLastEvent
+                        ? "After the last ask, an unanswered check-in is Not marked. Tomorrow starts clean. It first asks when the last event in your calendar ends that day, or at the first ask time on a day with none. Inglenook plans this each time you open it, so open it after the calendar changes."
+                        : "After the last ask, an unanswered check-in is Not marked. Tomorrow starts clean.")
                 }
 
                 if case .own = original.subject {
@@ -339,7 +344,7 @@ struct CheckInEditor: View {
                             weekdays: weekdays, start: Self.minutes(start), lastAsk: Self.minutes(last), gap: gap,
                             maxTries: maxTries, keepAsking: keepAsking, steps: checkIn.steps,
                             shrinkingGap: checkIn.shrinkingGap, isMedication: isMedication, created: checkIn.created,
-                            routine: routine)
+                            routine: routine, afterLastEvent: afterLastEvent)
         Task {
             await model.saveCheckIn(saved)
             dismiss()
@@ -536,7 +541,13 @@ enum CheckInText {
         case .notMarked: "Not marked"
         case .notDue: "Not due"
         case .waiting(let later):
-            if let later, later > Date() { "Asks again at \(time(later))" } else { "Asks from \(clock(checkIn.start)) to \(clock(checkIn.lastAsk))" }
+            if let later, later > Date() {
+                "Asks again at \(time(later))"
+            } else if checkIn.startsAfterLastEvent {
+                "Asks after the day's last event, until \(clock(checkIn.lastAsk))"
+            } else {
+                "Asks from \(clock(checkIn.start)) to \(clock(checkIn.lastAsk))"
+            }
         }
     }
 
@@ -576,7 +587,10 @@ enum CheckInText {
             days = CheckInEditor.weekdayOrder.filter(checkIn.weekdays.contains)
                 .map { Calendar.current.shortWeekdaySymbols[$0 - 1] }.joined(separator: ", ")
         }
-        return "\(days), \(clock(checkIn.start)) to \(clock(checkIn.lastAsk))" + (checkIn.keepAsking ? ", keeps asking" : "")
+        let times = checkIn.startsAfterLastEvent
+            ? "after the last event, until \(clock(checkIn.lastAsk))"
+            : "\(clock(checkIn.start)) to \(clock(checkIn.lastAsk))"
+        return "\(days), \(times)" + (checkIn.keepAsking ? ", keeps asking" : "")
     }
 
     static func time(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
