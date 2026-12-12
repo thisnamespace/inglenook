@@ -20,6 +20,8 @@ struct TodayView: View {
     var body: some View {
         NavigationStack {
             List {
+                TaskTimerSection(onError: { message = $0 })
+
                 CheckInSection(open: $checkIn)
 
                 if !model.pending.isEmpty {

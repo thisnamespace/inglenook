@@ -61,6 +61,8 @@ targets:
           NSAllowsLocalNetworking: true
         # Background app refresh for new-clash nudges (2.3). Needs both keys; no entitlement.
         UIBackgroundModes: [fetch]
+        # The timer on a task shows on the Lock Screen as a Live Activity, started in the app.
+        NSSupportsLiveActivities: true
         BGTaskSchedulerPermittedIdentifiers: [com.thisnamespace.inglenook.nudges]
     settings:
       base:
