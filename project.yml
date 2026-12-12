@@ -42,9 +42,9 @@ targets:
       path: Platforms/iOS/Info.plist
       properties:
         CFBundleDisplayName: Inglenook
-        # A second name Siri accepts wherever a phrase has the app's name: "Talk to Nook".
+        # A second name Siri accepts wherever a phrase has the app's name: "Talk to Ingle".
         INAlternativeAppNames:
-          - INAlternativeAppName: Nook
+          - INAlternativeAppName: Ingle
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UISupportedInterfaceOrientations~ipad:
