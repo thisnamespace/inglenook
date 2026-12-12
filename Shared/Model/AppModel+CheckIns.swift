@@ -146,7 +146,10 @@ extension AppModel {
         // Worded at the level allowed outside the lock: with the briefing off, a check-in says
         // only that one is waiting.
         let asks = CheckInPlanner.plan(checkIns: vault.checkIns, now: now, log: log, level: vault.lockScreenSettings.level,
-                                       titles: titles, days: CheckInScheduler.daysAhead, calendar: calendar)
+                                       titles: titles,
+                                       // Only the end times, for check-ins that wait for the day's last event.
+                                       lastEventEnds: CheckInPlanner.lastEventEnds(events, calendar: calendar),
+                                       days: CheckInScheduler.daysAhead, calendar: calendar)
         for checkIn in vault.checkIns {
             log.noteAsks(asks.filter { $0.checkInID == checkIn.id }.map(\.fire), for: checkIn, now: now, calendar: calendar)
         }
