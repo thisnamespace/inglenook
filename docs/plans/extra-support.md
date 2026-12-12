@@ -157,12 +157,12 @@ One pull request each, in order. Branch names `feat/check-ins-1-core` and so on.
 
 1. **Core.** The check-in model, the day's plan of asks (ladder, gaps, last time, tries), wording at each briefing level, history entries and the pattern counts. `InglenookCore` only, tested on Linux.
 2. **App.** "Still to do today", Done with its time, Undo, the History screen. The chain scheduled while unlocked, with Done, Ask me later and Skip today as notification actions. Until decision 1 is made, Done opens the app (option A).
-3. **Done without unlocking.** The ledger, the widget's tick button, and Siri: "I've done the bins in Inglenook". Needs decision 1.
-4. **Sounds and the voice.** Custom sounds per step, the rendered or recorded clip, the shrinking gap. Needs decision 2.
+3. **Done without unlocking.** The ledger, the widget's tick button, and Siri: "I've done the bins in Inglenook". Decision 1 is made: yes.
+4. **Sounds and the voice.** Custom sounds per step, the rendered or recorded clip, the shrinking gap. Decision 2 is made: yes, worded by briefing level.
 5. **The alarm step.** AlarmKit behind `#available(iOS 26, *)`. Done only when tried on the phone under each Focus.
-6. **The add-on.** The setup question, Settings, Accessibility, a switch per feature. Needs decision 4.
+6. **The add-on.** The setup question, Settings, Accessibility, a switch per feature. Decisions 4 and 5 are made: "Extra support", free for good.
 7. **Shaping the day.** The timeline and countdowns, the timer on a task as a Live Activity, the rough day switch, routines, the Now view. Then break this down and the brain dump.
-8. **Sit with me.** After #67 is merged. Needs decision 3.
+8. **Sit with me.** #67 is merged. Decision 3 is made: keep the screen awake.
 9. **Learning what works.** Durations, notes, patterns, then suggestions and trials. After #58 is merged.
 10. **Later:** Apple Health medications as a source; Location for "when I get home"; a Lock Screen Live Activity while a check-in waits; a menu bar item on the Mac.
 
@@ -189,16 +189,19 @@ Tests to write, by step:
 - All of it opt-in, as an accessibility add-on.
 - The assistant answers to "Inglenook" and "Nook", and Siri can wake Nook.
 
-**Open.** Recommendations in italics.
+**Made on 12 Dec 2026, later the same day** (numbered as when they were open, since the roadmap and the steps above cite them):
 
-1. May Done be recorded from the lock screen, through a ledger outside the vault with no titles in it? This changes rule 10. *Yes: option B.*
-2. May a voice clip sit outside the vault, holding a first name and "check-in" at Counts only, and the full question only at the top briefing level? *Yes, with a line beside the setting saying so.*
-3. Sit with me with the phone face down: keep the screen awake as #67 does, allow listening while locked until the timer ends, or press to talk? *Keep the screen awake, as #67 does. Press to talk later.*
-4. What is the add-on called on screen? *"Extra support", with "Designed with ADHD in mind" in its description, the App Store text and the public page.*
-5. Is the add-on free for good? *Yes. Accessibility is not a paid tier.*
-6. How long is history kept by default: 3 months, 1 year, or until deleted? *1 year.*
-7. Apple Health medications as a read-only source? *Later, after the alarm step.*
-8. "Nook" is Barnes & Noble's e-reader brand, with live US registrations in class 9 [S14]. Use it in the App Store listing and the public page, or only as a spoken name? *Spoken only until he has taken advice.*
+1. Done may be recorded from the lock screen, through a ledger outside the vault that holds an opaque id and a time, and no title, name or question. Unlocking empties it into the vault. Rule 10 in AGENTS.md changes when step 3 is built.
+2. A voice clip may sit outside the vault. At Counts only it says a first name and "check-in"; the full question is spoken only at Titles, times and names. A line beside the setting says the clip sits outside the vault.
+3. Sit with me keeps the screen awake, as #67 does. Press to talk can come later.
+4. The add-on is called "Extra support" on screen, with "Designed with ADHD in mind" in its description, the App Store text and the public page.
+5. The add-on is free for good. Accessibility is not a paid tier.
+6. How long history is kept is a setting. Until it is built the code keeps 1 year (`CheckInPlanner.keepDays`).
+7. Apple Health medications as a read-only source: later, after the alarm step.
+
+**Open.**
+
+8. "Nook" is Barnes & Noble's e-reader brand, with live US registrations in class 9 [S14]. Michael wants a different spoken name. Until one is chosen, "Nook" stays as it is: spoken only, and out of the App Store listing and the public page.
 
 ## 8. Sources
 
