@@ -1,5 +1,8 @@
 import Foundation
 import InglenookCore
+#if os(iOS)
+import WidgetKit
+#endif
 
 /// Check-ins: questions Inglenook asks on the days they apply, kept in the vault, with the chain of
 /// asks handed to iOS while unlocked. Plain code, no brain (rule 12). Your own tick needs no
@@ -131,6 +134,20 @@ extension AppModel {
         }
     }
 
+    /// What may sit outside the vault now: the briefing's settings, and the check-ins due over the
+    /// next days so the widget and Siri can mark one done. The question goes only at Titles, times
+    /// and names; with the briefing off, nothing does.
+    var lockScreenNow: LockScreenSettings {
+        var outside = vault.lockScreenSettings
+        guard outside.level != .off else { return outside }
+        var titles: [String: String] = [:]
+        for reminder in reminders { titles[reminder.id] = reminder.title }
+        let items = CheckInPlanner.lockScreenItems(checkIns: vault.checkIns, log: vault.checkInLog, level: outside.level,
+                                                   titles: titles, now: Date(), days: CheckInScheduler.daysAhead, calendar: .current)
+        outside.checkIns = items.isEmpty ? nil : items
+        return outside
+    }
+
     /// Takes in Done pressed while locked, closes past days, takes in chores ticked in Reminders,
     /// and hands iOS the asks to come.
     func syncCheckIns() async {
@@ -164,6 +181,15 @@ extension AppModel {
         if log != vault.checkInLog { update { $0.checkInLog = log } }
         let routines = Set(vault.checkIns.filter { $0.routineSteps.count > 1 }.map(\.id))
         let pending = await CheckInScheduler.reschedule(asks, routines: routines, calendar: calendar, now: now)
+        // The widget and Siri see the same list: what is still waiting, and nothing once answered.
+        let outside = lockScreenNow
+        if outside != LockScreenStore.load() {
+            LockScreenStore.save(outside)
+            #if os(iOS)
+            WidgetCenter.shared.reloadAllTimelines()
+            #endif
+        }
+        InglenookShortcuts.updateAppShortcutParameters()
         #if DEBUG
         print("Inglenook: \(asks.count) check-in asks scheduled, \(pending) requests pending in all")
         #endif

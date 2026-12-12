@@ -1,3 +1,4 @@
+import AppIntents
 import InglenookCore
 import SwiftUI
 import WidgetKit
@@ -16,6 +17,8 @@ struct BriefingEntry: TimelineEntry {
     var colours: [String: CGColor] = [:]
     /// Shown when there is no board to show.
     var message: String = ""
+    /// Check-ins waiting now, each with a tick. The question only at Titles, times and names.
+    var checkIns: [LockScreenCheckIn] = []
 }
 
 struct BriefingProvider: TimelineProvider {
@@ -47,12 +50,17 @@ struct BriefingProvider: TimelineProvider {
             return [BriefingEntry(date: now, board: nil, message: "Open Inglenook to allow calendar access.")]
         }
         let calendar = Calendar.current
-        let dates = [now] + WidgetBoardBuilder.changeDates(now: now, until: until, events: snapshot.events, calendar: calendar)
-        return dates.map { date in
+        let ticked = CheckInLedgerStore.peek()
+        let items = settings.checkIns ?? []
+        // Also an entry at each check-in's first ask, so its tick appears on time.
+        let starts = items.map(\.from).filter { $0 > now && $0 < until }
+        let dates = Set([now] + WidgetBoardBuilder.changeDates(now: now, until: until, events: snapshot.events, calendar: calendar) + starts)
+        return dates.sorted().map { date in
             BriefingEntry(
                 date: date,
                 board: WidgetBoardBuilder.build(now: date, events: snapshot.events, level: settings.level, calendar: calendar),
-                colours: snapshot.colours)
+                colours: snapshot.colours,
+                checkIns: CheckInPlanner.waiting(items, ledger: ticked, now: date, started: true, calendar: calendar))
         }
     }
 }
@@ -78,7 +86,8 @@ extension BriefingEntry {
             "home": CGColor(red: 0.35, green: 0.55, blue: 0.95, alpha: 1),
             "sam": CGColor(red: 0.55, green: 0.45, blue: 0.9, alpha: 1),
             "ella": CGColor(red: 0.35, green: 0.75, blue: 0.45, alpha: 1)
-        ])
+        ],
+        checkIns: [LockScreenCheckIn(checkIn: "s-check", day: "2026-12-08", from: Date(), title: "Put the bins out")])
 
     static let sampleCounts = BriefingEntry(
         date: Date(),
@@ -291,6 +300,36 @@ private struct AllDayChips: View {
     }
 }
 
+/// Check-ins waiting now, each a button that marks it done without opening Inglenook. The tick
+/// writes one line to the ledger: the check-in's random id, the day and the time (rule 10).
+private struct CheckInTicks: View {
+    let items: [LockScreenCheckIn]
+    let count: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(items.prefix(count)) { item in
+                Button(intent: TickCheckInIntent(checkIn: item.checkIn, day: item.day)) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "circle")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Brand.tileInk)
+                            .widgetAccentable()
+                            .accessibilityHidden(true)
+                        Text(item.title ?? "Check-in")
+                            .font(.footnote.weight(.semibold))
+                            .lineLimit(1)
+                            // Hidden when the widget is shown on a locked device.
+                            .privacySensitive()
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Mark done: \(item.title ?? "Check-in")")
+            }
+        }
+    }
+}
+
 private extension Dictionary where Key == String, Value == CGColor {
     func colour(for calendarID: String) -> Color {
         self[calendarID].map { Color(cgColor: $0) } ?? Color.accentColor
@@ -336,12 +375,14 @@ private struct SmallBoard: View {
 private struct MediumBoard: View {
     let board: WidgetBoard
     let colours: [String: CGColor]
+    var checkIns: [LockScreenCheckIn] = []
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 DateBlock(board: board)
-                AllDayChips(board: board, colours: colours, count: 2)
+                AllDayChips(board: board, colours: colours, count: checkIns.isEmpty ? 2 : 1)
+                CheckInTicks(items: checkIns, count: 1)
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -354,12 +395,14 @@ private struct MediumBoard: View {
 private struct LargeBoard: View {
     let board: WidgetBoard
     let colours: [String: CGColor]
+    var checkIns: [LockScreenCheckIn] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             DateBlock(board: board)
             AllDayChips(board: board, colours: colours, count: 2)
-            Upcoming(board: board, colours: colours, maxRows: 7)
+            CheckInTicks(items: checkIns, count: 2)
+            Upcoming(board: board, colours: colours, maxRows: checkIns.isEmpty ? 7 : 5)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -376,9 +419,9 @@ struct BriefingWidgetView: View {
             case .systemSmall:
                 SmallBoard(board: board, colours: entry.colours)
             case .systemLarge:
-                LargeBoard(board: board, colours: entry.colours)
+                LargeBoard(board: board, colours: entry.colours, checkIns: entry.checkIns)
             default:
-                MediumBoard(board: board, colours: entry.colours)
+                MediumBoard(board: board, colours: entry.colours, checkIns: entry.checkIns)
             }
         } else {
             VStack(alignment: .leading, spacing: 4) {

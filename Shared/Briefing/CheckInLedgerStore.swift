@@ -1,5 +1,9 @@
 import Foundation
 import InglenookCore
+import UserNotifications
+#if os(iOS)
+import WidgetKit
+#endif
 
 /// The ledger's file, beside `lockscreen.json`. Plain file reading and writing, so the widget can
 /// add a line too. No vault, no keys, no network (rule 11).
@@ -47,6 +51,15 @@ enum CheckInLedgerStore {
         return CheckInLedger.lines(from: data)
     }
 
+    /// The lines waiting, left where they are: what the widget and Siri read to see what is ticked.
+    static func peek() -> [CheckInLedger.Line] {
+        var data = (try? Data(contentsOf: takingURL)) ?? Data()
+        for url in [movingURL, fileURL] {
+            if let more = try? Data(contentsOf: url) { data.append(more) }
+        }
+        return CheckInLedger.lines(from: data)
+    }
+
     static func clearTaken() {
         try? FileManager.default.removeItem(at: takingURL)
     }
@@ -74,5 +87,33 @@ enum CheckInLedgerStore {
         } catch {
             return false
         }
+    }
+}
+
+/// Done without unlocking, from a notification, the widget or Siri.
+enum CheckInTick {
+    /// Adds the line to the ledger, then clears that check-in's asks for the day, showing and still
+    /// to come, by the id and day they carry. False when the line couldn't be written, and then
+    /// the asks are left alone to keep asking.
+    static func record(checkInID: String, day: String, at: Date = Date()) async -> Bool {
+        guard CheckInLedgerStore.append(CheckInLedger.Line(checkIn: checkInID, day: day, at: at)) else { return false }
+        let center = UNUserNotificationCenter.current()
+        func matches(_ content: UNNotificationContent) -> Bool {
+            content.userInfo["checkIn"] as? String == checkInID && content.userInfo["day"] as? String == day
+        }
+        let pending = await center.pendingNotificationRequests().filter { matches($0.content) }.map(\.identifier)
+        center.removePendingNotificationRequests(withIdentifiers: pending)
+        let delivered = await center.deliveredNotifications().filter { matches($0.request.content) }.map(\.request.identifier)
+        center.removeDeliveredNotifications(withIdentifiers: delivered)
+        #if os(iOS)
+        WidgetCenter.shared.reloadAllTimelines()
+        #endif
+        return true
+    }
+
+    /// The check-ins due today and not yet ticked, from the file outside the vault.
+    static func waiting(now: Date = Date(), started: Bool = false) -> [LockScreenCheckIn] {
+        CheckInPlanner.waiting(LockScreenStore.load().checkIns ?? [], ledger: CheckInLedgerStore.peek(), now: now,
+                               started: started, calendar: .current)
     }
 }
