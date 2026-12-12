@@ -109,7 +109,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: xcode-27
-    timeout-minutes: 45
+    # Room for the build and for the tests twice, should the runner stall once.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -174,14 +175,31 @@ jobs:
           # So the audit and the flows can turn Calendars and Reminders on without iOS asking.
           xcrun simctl privacy "$SIM_ID" grant calendar com.thisnamespace.inglenook
           xcrun simctl privacy "$SIM_ID" grant reminders com.thisnamespace.inglenook
+      # A failure is retried once, and only when the log shows the runner stalled and not the app:
+      # the simulator's accessibility service never loaded (run 49034273313), or a UI query timed
+      # out (run 48996457057). The simulator is restarted first. Any other failure fails first time.
       - name: Tests (blocking)
-        timeout-minutes: 15
+        timeout-minutes: 35
         run: |
           set -o pipefail
-          xcodebuild test-without-building -project Inglenook.xcodeproj -scheme Inglenook \
-            -destination "platform=iOS Simulator,id=$SIM_ID" \
-            -resultBundlePath TestResults.xcresult \
-            ${{ matrix.tests }} CODE_SIGNING_ALLOWED=NO
+          run_tests() {
+            rm -rf TestResults.xcresult
+            xcodebuild test-without-building -project Inglenook.xcodeproj -scheme Inglenook \
+              -destination "platform=iOS Simulator,id=$SIM_ID" \
+              -resultBundlePath TestResults.xcresult \
+              ${{ matrix.tests }} CODE_SIGNING_ALLOWED=NO 2>&1 | tee tests.log
+          }
+          if run_tests; then exit 0; fi
+          STALL='Timed out waiting for AX loaded notification|failed to initialize for UI testing|Timed out while evaluating UI query|Timed out while loading Accessibility'
+          if ! grep -qE "$STALL" tests.log; then
+            echo "The tests failed, and not from a runner stall. Not retrying."
+            exit 1
+          fi
+          echo "::warning::The runner stalled: $(grep -oE "$STALL" tests.log | sort -u | paste -sd ';' -). Restarting the simulator and trying once more."
+          xcrun simctl shutdown "$SIM_ID" || true
+          xcrun simctl boot "$SIM_ID"
+          xcrun simctl bootstatus "$SIM_ID" -b
+          run_tests
       # The report Xcode opens: each flow's screenshots, and a screen recording of any test that
       # failed. The simulator is new each run and the flows use invented names (AGENTS.md rule 7).
       - name: Keep the test report
