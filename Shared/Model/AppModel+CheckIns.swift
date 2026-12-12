@@ -134,6 +134,12 @@ extension AppModel {
         }
     }
 
+    /// How long history is kept. A shorter time deletes the older days at once.
+    func setCheckInHistory(_ length: CheckInHistoryLength) async {
+        update { $0.checkInHistory = length }
+        await syncCheckIns()
+    }
+
     /// What may sit outside the vault now: the briefing's settings, and the check-ins due over the
     /// next days so the widget and Siri can mark one done. The question goes only at Titles, times
     /// and names; with the briefing off, nothing does.
@@ -162,7 +168,7 @@ extension AppModel {
             CheckInLedgerStore.clearTaken()
         }
         log.absorb(reminders: remindersOn ? reminders : [], checkIns: vault.checkIns, now: now, calendar: calendar)
-        log.close(checkIns: vault.checkIns, now: now, calendar: calendar)
+        log.close(checkIns: vault.checkIns, now: now, calendar: calendar, keepDays: vault.checkInHistory.days)
         if log != vault.checkInLog { update { $0.checkInLog = log } }
         guard !isUITest else { return }
 

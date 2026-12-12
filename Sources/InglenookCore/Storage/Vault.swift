@@ -46,6 +46,8 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Questions Inglenook asks on the days they apply, and what was answered. None by default.
     public var checkIns: [CheckIn]
     public var checkInLog: CheckInLog
+    /// How long check-in history is kept. A year unless the user chooses otherwise.
+    public var checkInHistory: CheckInHistoryLength
     /// Brains off the device the user has agreed to send to, with what each was shown. Withdrawn
     /// in Settings, Brain. No text, no names.
     public private(set) var cloudConsents: [CloudConsent]
@@ -73,7 +75,8 @@ public struct Vault: Codable, Sendable, Equatable {
         nudgeHistory: NudgeHistory = .empty,
         removeLocationWhenSharing: Bool = true,
         checkIns: [CheckIn] = [],
-        checkInLog: CheckInLog = .empty
+        checkInLog: CheckInLog = .empty,
+        checkInHistory: CheckInHistoryLength = .oneYear
     ) {
         self.version = Vault.currentVersion
         self.policy = policy
@@ -94,6 +97,7 @@ public struct Vault: Codable, Sendable, Equatable {
         self.removeLocationWhenSharing = removeLocationWhenSharing
         self.checkIns = checkIns
         self.checkInLog = checkInLog
+        self.checkInHistory = checkInHistory
         self.cloudConsents = []
         self.brainKeys = [:]
         self.sharedWithOthers = []
@@ -102,7 +106,7 @@ public struct Vault: Codable, Sendable, Equatable {
     enum CodingKeys: String, CodingKey {
         case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
-        case removeLocationWhenSharing, voice, checkIns, checkInLog, cloudConsents, brainKeys, sharedWithOthers
+        case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, cloudConsents, brainKeys, sharedWithOthers
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -127,6 +131,7 @@ public struct Vault: Codable, Sendable, Equatable {
         removeLocationWhenSharing = try c.decodeIfPresent(Bool.self, forKey: .removeLocationWhenSharing) ?? true
         checkIns = try c.decodeIfPresent([CheckIn].self, forKey: .checkIns) ?? []
         checkInLog = try c.decodeIfPresent(CheckInLog.self, forKey: .checkInLog) ?? .empty
+        checkInHistory = (try? c.decodeIfPresent(CheckInHistoryLength.self, forKey: .checkInHistory)) ?? .oneYear
         // One record this build can't read (a brain or source from a newer one) is dropped, so it
         // asks again, rather than stopping the vault opening.
         cloudConsents = (try? c.decodeIfPresent([Lenient<CloudConsent>].self, forKey: .cloudConsents))?

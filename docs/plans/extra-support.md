@@ -196,7 +196,7 @@ Tests to write, by step:
 3. Sit with me keeps the screen awake, as #67 does. Press to talk can come later.
 4. The add-on is called "Extra support" on screen, with "Designed with ADHD in mind" in its description, the App Store text and the public page.
 5. The add-on is free for good. Accessibility is not a paid tier.
-6. How long history is kept is a setting. Until it is built the code keeps 1 year (`CheckInPlanner.keepDays`).
+6. How long history is kept is a setting: 3 months, 1 year or until deleted, in Settings, Check-ins (`CheckInHistoryLength`). It starts at 1 year. Older days are deleted, and choosing a shorter time deletes them at once.
 7. Apple Health medications as a read-only source: later, after the alarm step.
 
 **Open.**
