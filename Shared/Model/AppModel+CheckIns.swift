@@ -8,7 +8,25 @@ import WidgetKit
 /// asks handed to iOS while unlocked. Plain code, no brain (rule 12). Your own tick needs no
 /// validator; nothing a brain says can mark a check-in done (rule 4).
 extension AppModel {
-    var checkIns: [CheckIn] { vault.checkIns }
+    /// The check-ins as they behave now: with an Extra support feature off, one that used it asks
+    /// once or is a single question. `vault.checkIns` holds them as saved.
+    var checkIns: [CheckIn] { vault.checkIns.map(vault.extraSupport.applied(to:)) }
+
+    var extraSupport: ExtraSupport { vault.extraSupport }
+
+    /// The setup question's answer, or the main switch: on turns on the recommended set.
+    func setExtraSupport(on: Bool) async {
+        update { $0.extraSupport = ExtraSupport(asked: true, features: on ? ExtraSupport.recommended : []) }
+        await syncCheckIns()
+    }
+
+    func setExtraSupport(_ feature: ExtraSupportFeature, on: Bool) async {
+        update { vault in
+            vault.extraSupport.asked = true
+            if on { vault.extraSupport.features.insert(feature) } else { vault.extraSupport.features.remove(feature) }
+        }
+        await syncCheckIns()
+    }
 
     func checkInState(_ checkIn: CheckIn, now: Date = Date()) -> CheckInState {
         vault.checkInLog.state(of: checkIn, on: now, now: now, calendar: .current)
@@ -148,7 +166,7 @@ extension AppModel {
         guard outside.level != .off else { return outside }
         var titles: [String: String] = [:]
         for reminder in reminders { titles[reminder.id] = reminder.title }
-        let items = CheckInPlanner.lockScreenItems(checkIns: vault.checkIns, log: vault.checkInLog, level: outside.level,
+        let items = CheckInPlanner.lockScreenItems(checkIns: checkIns, log: vault.checkInLog, level: outside.level,
                                                    titles: titles, now: Date(), days: CheckInScheduler.daysAhead, calendar: .current)
         outside.checkIns = items.isEmpty ? nil : items
         return outside
@@ -163,12 +181,12 @@ extension AppModel {
         // The ledger first, so a day ticked from the lock screen isn't closed as Not marked.
         let ticked = CheckInLedgerStore.take()
         if !ticked.isEmpty {
-            log.absorb(ledger: ticked, checkIns: vault.checkIns, now: now, calendar: calendar)
+            log.absorb(ledger: ticked, checkIns: checkIns, now: now, calendar: calendar)
             if log != vault.checkInLog { update { $0.checkInLog = log } }
             CheckInLedgerStore.clearTaken()
         }
-        log.absorb(reminders: remindersOn ? reminders : [], checkIns: vault.checkIns, now: now, calendar: calendar)
-        log.close(checkIns: vault.checkIns, now: now, calendar: calendar, keepDays: vault.checkInHistory.days)
+        log.absorb(reminders: remindersOn ? reminders : [], checkIns: checkIns, now: now, calendar: calendar)
+        log.close(checkIns: checkIns, now: now, calendar: calendar, keepDays: vault.checkInHistory.days)
         if log != vault.checkInLog { update { $0.checkInLog = log } }
         guard !isUITest else { return }
 
@@ -176,16 +194,16 @@ extension AppModel {
         for reminder in reminders { titles[reminder.id] = reminder.title }
         // Worded at the level allowed outside the lock: with the briefing off, a check-in says
         // only that one is waiting.
-        let asks = CheckInPlanner.plan(checkIns: vault.checkIns, now: now, log: log, level: vault.lockScreenSettings.level,
+        let asks = CheckInPlanner.plan(checkIns: checkIns, now: now, log: log, level: vault.lockScreenSettings.level,
                                        titles: titles,
                                        // Only the end times, for check-ins that wait for the day's last event.
                                        lastEventEnds: CheckInPlanner.lastEventEnds(events, calendar: calendar),
                                        days: CheckInScheduler.daysAhead, calendar: calendar)
-        for checkIn in vault.checkIns {
+        for checkIn in checkIns {
             log.noteAsks(asks.filter { $0.checkInID == checkIn.id }.map(\.fire), for: checkIn, now: now, calendar: calendar)
         }
         if log != vault.checkInLog { update { $0.checkInLog = log } }
-        let routines = Set(vault.checkIns.filter { $0.routineSteps.count > 1 }.map(\.id))
+        let routines = Set(checkIns.filter { $0.routineSteps.count > 1 }.map(\.id))
         let pending = await CheckInScheduler.reschedule(asks, routines: routines, calendar: calendar, now: now)
         // The widget and Siri see the same list: what is still waiting, and nothing once answered.
         let outside = lockScreenNow

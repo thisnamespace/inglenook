@@ -174,18 +174,19 @@ struct CheckInsSettingsView: View {
                            message: "A check-in asks whether something has been done, on the days you choose.")
             }
             Section {
-                ForEach(model.checkIns) { checkIn in
+                // As saved, so editing one never drops what a switched-off feature hides.
+                ForEach(model.vault.checkIns) { checkIn in
                     Button {
                         editing = checkIn
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(model.checkInTitle(checkIn)).foregroundStyle(Color.primary)
-                            Text(CheckInText.schedule(checkIn)).font(.footnote).foregroundStyle(Color.primary)
+                            Text(CheckInText.schedule(model.extraSupport.applied(to: checkIn))).font(.footnote).foregroundStyle(Color.primary)
                         }
                     }
                 }
                 .onDelete { offsets in
-                    let gone = offsets.map { model.checkIns[$0] }
+                    let gone = offsets.map { model.vault.checkIns[$0] }
                     Task { for checkIn in gone { await model.deleteCheckIn(checkIn) } }
                 }
             } footer: {
@@ -282,8 +283,11 @@ struct CheckInEditor: View {
                     DatePicker("First ask", selection: $start, displayedComponents: .hourAndMinute)
                     DatePicker("Last ask", selection: $last, in: start..., displayedComponents: .hourAndMinute)
                     Toggle("Start after the day's last event", isOn: $afterLastEvent)
-                    Toggle("Keep asking until answered", isOn: $keepAsking)
-                    if keepAsking {
+                    // Part of Extra support: absent while that feature is off, and what was saved is kept.
+                    if model.extraSupport.has(.keepAsking) {
+                        Toggle("Keep asking until answered", isOn: $keepAsking)
+                    }
+                    if keepAsking, model.extraSupport.has(.keepAsking) {
                         Stepper("Every \(gap) minutes", value: $gap, in: CheckInPlanner.shortestGap...120, step: 5)
                         Stepper("At most \(maxTries) times a day", value: $maxTries, in: 1...20)
                     }
@@ -293,7 +297,7 @@ struct CheckInEditor: View {
                         : "After the last ask, an unanswered check-in is Not marked. Tomorrow starts clean.")
                 }
 
-                if case .own = original.subject {
+                if case .own = original.subject, model.extraSupport.has(.routines) {
                     Section {
                         ForEach(routine.indices, id: \.self) { index in
                             TextField("Step \(index + 1)", text: $routine[index])

@@ -197,6 +197,66 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(line.exists)
     }
 
+    /// The Extra support add-on: the setup question on Today, then Settings, Extra support with its
+    /// switches. Run at an accessibility text size, so clipped text shows. Also checks that a
+    /// feature is absent until switched on, and absent again once switched off.
+    @MainActor
+    func testExtraSupportPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-InglenookExtraSupportUnasked",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+        func audit(_ screen: String) throws {
+            // Dynamic Type is left out: the launch is already at an accessibility size, where the
+            // clipped-text check is the one that shows a row that doesn't grow.
+            try app.performAccessibilityAudit(for: [.contrast, .hitRegion, .sufficientElementDescription, .textClipped, .elementDetection]) { issue in
+                if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
+                // iOS's own navigation bar buttons on glass, and rows scrolled past the edge, as in
+                // testCheckInScreensPassTheAudit.
+                if let element = issue.element, element.elementType == .button,
+                   app.navigationBars.firstMatch.exists, app.navigationBars.firstMatch.frame.contains(element.frame) {
+                    return true
+                }
+                if issue.auditType == .contrast || issue.auditType == .textClipped, let element = issue.element,
+                   !self.visibleArea(of: app).contains(element.frame) {
+                    return true
+                }
+                // A row that has scrolled under iOS's floating tab bar is sampled through its glass.
+                if issue.auditType == .contrast, let element = issue.element, app.tabBars.firstMatch.exists,
+                   app.tabBars.firstMatch.frame.intersects(element.frame) {
+                    return true
+                }
+                if issue.element == nil, issue.auditType == .elementDetection || issue.auditType == .textClipped { return true }
+                findings.append("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))")
+                return true
+            }
+        }
+
+        open("Today", in: app)
+        let yes = app.buttons["Yes, switch it on"].firstMatch
+        XCTAssertTrue(yes.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Now"].exists, "The Now view is absent until Extra support is on")
+        try audit("Today with the question")
+        tapWhenVisible(yes, in: app)
+        XCTAssertTrue(app.buttons["Now"].firstMatch.waitForExistence(timeout: 3))
+        XCTAssertFalse(yes.exists, "The question is asked once")
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Extra support")).firstMatch, in: app)
+        settle(app)
+        try audit("Extra support")
+        let nowSwitch = app.switches["Now view"].firstMatch
+        tapWhenVisible(nowSwitch, in: app)
+        // A switch's tap can land on its label; the small switch inside it always takes it.
+        if nowSwitch.value as? String == "1" { nowSwitch.switches.firstMatch.tap() }
+        XCTAssertEqual(nowSwitch.value as? String, "0")
+
+        open("Today", in: app)
+        XCTAssertFalse(app.buttons["Now"].waitForExistence(timeout: 2), "Switched off, the Now view is absent")
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Adds a check-in in Settings, then audits it on Today, in its sheet and in its History.
     /// Invented wording only (rule 7).
     @MainActor
