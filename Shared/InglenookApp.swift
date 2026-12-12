@@ -182,6 +182,11 @@ struct MainTabs: View {
             selection = .today
             Task { await model.takeCheckInResponse() }
         }
+        // Done was pressed on a check-in's notification without opening Inglenook: take it in now
+        // if unlocked. Otherwise the next unlock does.
+        .onChange(of: NotificationResponder.shared.ledgerTicks) { _, _ in
+            Task { await model.syncCheckIns() }
+        }
         // "Read this in Inglenook" handed something over: show Today, which opens Capture.
         .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
             if pending { selection = .today }

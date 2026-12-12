@@ -263,6 +263,7 @@ final class AppModel {
     func eraseEverything() {
         try? store.erase()
         oldKeychainKeys.deleteAll()
+        CheckInLedgerStore.erase()
         vault = .fresh
         events = []
         reminders = []

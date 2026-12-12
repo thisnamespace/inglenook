@@ -125,17 +125,25 @@ extension AppModel {
               let checkIn = checkIns.first(where: { $0.id == response.checkInID }),
               response.day == CheckInPlanner.stamp(response.at, .current) else { return }
         switch action {
-        case .done: await completeStep(checkIn, at: response.at, now: response.at)
+        case .done, .tick: await completeStep(checkIn, at: response.at, now: response.at)
         case .skip: await answer(.skip(at: response.at), for: checkIn, now: response.at)
         case .later: await answer(.later(until: response.at.addingTimeInterval(10 * 60)), for: checkIn, now: response.at)
         }
     }
 
-    /// Closes past days, takes in chores ticked in Reminders, and hands iOS the asks to come.
+    /// Takes in Done pressed while locked, closes past days, takes in chores ticked in Reminders,
+    /// and hands iOS the asks to come.
     func syncCheckIns() async {
         guard state == .unlocked else { return }
         let now = Date(), calendar = Calendar.current
         var log = vault.checkInLog
+        // The ledger first, so a day ticked from the lock screen isn't closed as Not marked.
+        let ticked = CheckInLedgerStore.take()
+        if !ticked.isEmpty {
+            log.absorb(ledger: ticked, checkIns: vault.checkIns, now: now, calendar: calendar)
+            if log != vault.checkInLog { update { $0.checkInLog = log } }
+            CheckInLedgerStore.clearTaken()
+        }
         log.absorb(reminders: remindersOn ? reminders : [], checkIns: vault.checkIns, now: now, calendar: calendar)
         log.close(checkIns: vault.checkIns, now: now, calendar: calendar)
         if log != vault.checkInLog { update { $0.checkInLog = log } }
@@ -154,7 +162,8 @@ extension AppModel {
             log.noteAsks(asks.filter { $0.checkInID == checkIn.id }.map(\.fire), for: checkIn, now: now, calendar: calendar)
         }
         if log != vault.checkInLog { update { $0.checkInLog = log } }
-        let pending = await CheckInScheduler.reschedule(asks, calendar: calendar, now: now)
+        let routines = Set(vault.checkIns.filter { $0.routineSteps.count > 1 }.map(\.id))
+        let pending = await CheckInScheduler.reschedule(asks, routines: routines, calendar: calendar, now: now)
         #if DEBUG
         print("Inglenook: \(asks.count) check-in asks scheduled, \(pending) requests pending in all")
         #endif
