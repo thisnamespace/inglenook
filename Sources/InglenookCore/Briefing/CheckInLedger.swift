@@ -59,3 +59,62 @@ extension CheckInLog {
         return recorded
     }
 }
+
+/// A check-in due on one day, as kept outside the vault for the widget's tick and for Siri.
+public struct LockScreenCheckIn: Codable, Sendable, Equatable, Identifiable {
+    /// The check-in's random id.
+    public var checkIn: String
+    /// The day it is due, as `CheckInPlanner.stamp` writes it.
+    public var day: String
+    /// The day's first ask.
+    public var from: Date
+    /// The question, at `.details` only. Nil at `.summary`.
+    public var title: String?
+
+    public var id: String { checkIn + "-" + day }
+
+    public init(checkIn: String, day: String, from: Date, title: String? = nil) {
+        self.checkIn = checkIn
+        self.day = day
+        self.from = from
+        self.title = title
+    }
+}
+
+extension CheckInPlanner {
+    /// The check-ins still unanswered today and due on the days after, worded at the briefing level:
+    /// none with the briefing off, no question at `.summary`. A routine is left out, since ticking
+    /// one step needs the vault. `titles` maps a reminder's id to its title, read live.
+    public static func lockScreenItems(checkIns: [CheckIn], log: CheckInLog, level: BriefingLevel, titles: [String: String] = [:],
+                                       now: Date, days: Int = 7, calendar: Calendar) -> [LockScreenCheckIn] {
+        guard level != .off else { return [] }
+        var items: [LockScreenCheckIn] = []
+        for offset in 0..<days {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now)) else { continue }
+            for checkIn in checkIns where checkIn.routineSteps.count <= 1 {
+                guard case .waiting = log.state(of: checkIn, on: day, now: now, calendar: calendar),
+                      let from = checkIn.time(checkIn.start, on: day, calendar: calendar) else { continue }
+                var title: String?
+                if level == .details {
+                    switch checkIn.subject {
+                    case .own(let question): title = question
+                    case .reminder(let id): title = titles[id]
+                    }
+                }
+                items.append(LockScreenCheckIn(checkIn: checkIn.id, day: stamp(day, calendar), from: from, title: title))
+            }
+        }
+        return items.sorted { ($0.from, $0.checkIn) < ($1.from, $1.checkIn) }
+    }
+
+    /// Those due today and not yet ticked in the ledger. With `started`, only those whose first
+    /// ask has passed, which is what the widget shows.
+    public static func waiting(_ items: [LockScreenCheckIn], ledger: [CheckInLedger.Line], now: Date,
+                               started: Bool = false, calendar: Calendar) -> [LockScreenCheckIn] {
+        let today = stamp(now, calendar)
+        return items.filter { item in
+            item.day == today && (!started || item.from <= now)
+                && !ledger.contains { $0.checkIn == item.checkIn && $0.day == item.day }
+        }
+    }
+}

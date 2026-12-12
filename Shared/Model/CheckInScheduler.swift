@@ -75,22 +75,6 @@ enum CheckInScheduler {
         UNUserNotificationCenter.current().removeDeliveredNotifications(
             withIdentifiers: CheckInPlanner.keys(for: checkIn, on: day, calendar: calendar))
     }
-
-    /// Done pressed while locked: adds the line to the ledger, then clears that check-in's asks for
-    /// the day, showing and still to come, by the id and day they carry. False when the line
-    /// couldn't be written, and then the asks are left alone.
-    static func tick(checkInID: String, day: String, at: Date) async -> Bool {
-        guard CheckInLedgerStore.append(CheckInLedger.Line(checkIn: checkInID, day: day, at: at)) else { return false }
-        let center = UNUserNotificationCenter.current()
-        func matches(_ content: UNNotificationContent) -> Bool {
-            content.userInfo["checkIn"] as? String == checkInID && content.userInfo["day"] as? String == day
-        }
-        let pending = await center.pendingNotificationRequests().filter { matches($0.content) }.map(\.identifier)
-        center.removePendingNotificationRequests(withIdentifiers: pending)
-        let delivered = await center.deliveredNotifications().filter { matches($0.request.content) }.map(\.request.identifier)
-        center.removeDeliveredNotifications(withIdentifiers: delivered)
-        return true
-    }
 }
 
 /// An answer from a notification, held until Inglenook is unlocked and can write it to the vault.
@@ -125,7 +109,7 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
         let action = CheckInScheduler.Action(rawValue: response.actionIdentifier)
         if action == .tick {
             // Inglenook isn't opened. If the line can't be written the asks stay, and keep asking.
-            if await CheckInScheduler.tick(checkInID: id, day: day, at: Date()) {
+            if await CheckInTick.record(checkInID: id, day: day) {
                 await MainActor.run { NotificationResponder.shared.ledgerTicks += 1 }
             }
             return
