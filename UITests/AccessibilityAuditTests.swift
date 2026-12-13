@@ -381,6 +381,18 @@ final class AccessibilityAuditTests: XCTestCase {
             swipes += 1
         }
         XCTAssertTrue(counted.exists, "What was counted stays")
+        // The counted row can show while the Noticed header still sits under the navigation bar's
+        // blur. The audit then re-lays out the list and reports the header at its new place, past
+        // the check for bars, so bring the header clear of the bar first.
+        let noticed = app.staticTexts["Noticed"].firstMatch
+        let bar = app.navigationBars.allElementsBoundByIndex.last
+        swipes = 0
+        while swipes < 4, !(noticed.exists && noticed.frame.minY >= (bar?.frame.maxY ?? 0)) {
+            app.swipeDown()
+            swipes += 1
+            settle(app)
+        }
+        XCTAssertTrue(noticed.exists && noticed.frame.minY >= (bar?.frame.maxY ?? 0), "The Noticed header shows below the bar")
         settle(app)
         try auditAtLargeText(app, "History, noticed", into: &findings) { label in
             label.contains("Usually") || label.contains("Noticed") || label.contains("Counted")
