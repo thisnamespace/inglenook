@@ -53,6 +53,8 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Finished Sit with me sessions, newest first: the task, the time planned and taken, and a
     /// note if one was given. Listed in the Sit with me screen, where each can be deleted.
     public var sitSessions: [SitSession]
+    /// A check-in's id to the date until which its suggestion stays away, after Not now.
+    public var suggestionSkips: [String: Date]
     /// Brains off the device the user has agreed to send to, with what each was shown. Withdrawn
     /// in Settings, Brain. No text, no names.
     public private(set) var cloudConsents: [CloudConsent]
@@ -83,7 +85,8 @@ public struct Vault: Codable, Sendable, Equatable {
         checkInLog: CheckInLog = .empty,
         checkInHistory: CheckInHistoryLength = .oneYear,
         extraSupport: ExtraSupport = .off,
-        sitSessions: [SitSession] = []
+        sitSessions: [SitSession] = [],
+        suggestionSkips: [String: Date] = [:]
     ) {
         self.version = Vault.currentVersion
         self.policy = policy
@@ -107,6 +110,7 @@ public struct Vault: Codable, Sendable, Equatable {
         self.checkInHistory = checkInHistory
         self.extraSupport = extraSupport
         self.sitSessions = sitSessions
+        self.suggestionSkips = suggestionSkips
         self.cloudConsents = []
         self.brainKeys = [:]
         self.sharedWithOthers = []
@@ -115,7 +119,7 @@ public struct Vault: Codable, Sendable, Equatable {
     enum CodingKeys: String, CodingKey {
         case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
-        case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, cloudConsents, brainKeys, sharedWithOthers
+        case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -143,6 +147,7 @@ public struct Vault: Codable, Sendable, Equatable {
         checkInHistory = (try? c.decodeIfPresent(CheckInHistoryLength.self, forKey: .checkInHistory)) ?? .oneYear
         extraSupport = (try? c.decodeIfPresent(ExtraSupport.self, forKey: .extraSupport)) ?? ExtraSupport.inferred(from: checkIns)
         sitSessions = (try? c.decodeIfPresent([SitSession].self, forKey: .sitSessions)) ?? []
+        suggestionSkips = (try? c.decodeIfPresent([String: Date].self, forKey: .suggestionSkips)) ?? [:]
         // One record this build can't read (a brain or source from a newer one) is dropped, so it
         // asks again, rather than stopping the vault opening.
         cloudConsents = (try? c.decodeIfPresent([Lenient<CloudConsent>].self, forKey: .cloudConsents))?

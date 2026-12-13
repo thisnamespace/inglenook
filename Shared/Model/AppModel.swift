@@ -151,6 +151,7 @@ final class AppModel {
             // setup question.
             let unasked = ProcessInfo.processInfo.arguments.contains("-InglenookExtraSupportUnasked")
             vault.extraSupport = unasked ? .off : ExtraSupport(asked: true, features: ExtraSupport.recommended)
+            if ProcessInfo.processInfo.arguments.contains("-InglenookSeedLearning") { vault = Self.seededForLearning(vault) }
         }
         #else
         isUITest = false

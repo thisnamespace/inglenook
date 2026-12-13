@@ -70,6 +70,7 @@ extension AppModel {
         update { vault in
             vault.checkIns.removeAll { $0.id == checkIn.id }
             vault.checkInLog.forget(checkIn.id)
+            vault.suggestionSkips[checkIn.id] = nil
         }
         await syncCheckIns()
     }
@@ -156,6 +157,27 @@ extension AppModel {
     func setCheckInHistory(_ length: CheckInHistoryLength) async {
         update { $0.checkInHistory = length }
         await syncCheckIns()
+    }
+
+    // MARK: Learning what works
+
+    /// The one change on offer for a check-in, if its history shows one and Not now isn't in force.
+    func checkInSuggestion(_ checkIn: CheckIn, now: Date = Date()) -> CheckInSuggestion? {
+        guard extraSupport.has(.learning) else { return nil }
+        return CheckInPatterns.suggestion(checkIn, log: vault.checkInLog, skippedUntil: vault.suggestionSkips[checkIn.id],
+                                          now: now, calendar: .current)
+    }
+
+    /// The user chose the change: the first ask moves, and nothing else about the check-in does.
+    func accept(_ suggestion: CheckInSuggestion) async {
+        guard var checkIn = vault.checkIns.first(where: { $0.id == suggestion.checkInID }) else { return }
+        checkIn.start = min(suggestion.start, checkIn.lastAsk)
+        await saveCheckIn(checkIn)
+    }
+
+    /// Not now: the offer stays away for a month.
+    func skip(_ suggestion: CheckInSuggestion, now: Date = Date()) {
+        update { $0.suggestionSkips[suggestion.checkInID] = CheckInPatterns.skipUntil(from: now, calendar: .current) }
     }
 
     /// What may sit outside the vault now: the briefing's settings, and the check-ins due over the

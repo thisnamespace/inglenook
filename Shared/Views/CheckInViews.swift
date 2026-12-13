@@ -414,6 +414,46 @@ struct CheckInEditor: View {
 }
 
 /// One check-in's record: a month in symbols, the last 14 due days, one line of fact, and export.
+/// Learning what works, for one check-in: what Inglenook has counted, shown from five days up and
+/// always with the count, and at most one change offered. Part of Extra support.
+struct CheckInNoticed: View {
+    @Environment(AppModel.self) private var model
+    let checkInID: String
+
+    var body: some View {
+        // As saved now, so an accepted change shows at once.
+        if let checkIn = model.vault.checkIns.first(where: { $0.id == checkInID }) {
+            let log = model.vault.checkInLog
+            let usual = CheckInPatterns.usualDoneTime(checkIn, log: log, calendar: .current)
+            let ask = CheckInPatterns.usualAsk(checkIn, log: log)
+            let suggestion = model.checkInSuggestion(checkIn)
+            if usual != nil || ask != nil {
+                Section {
+                    if let usual {
+                        Text("Usually marked done at about \(CheckInText.clock(usual.minutes)), from \(usual.count) days.")
+                    }
+                    if let ask {
+                        Text("Usually answered on ask \(ask.ask) of the day, from \(ask.count) days.")
+                    }
+                    if let suggestion {
+                        Text("It first asks at \(CheckInText.clock(checkIn.start)). Asking from \(CheckInText.clock(suggestion.start)) would be closer to when you do it.")
+                        Button("Move the first ask to \(CheckInText.clock(suggestion.start))") {
+                            Task { await model.accept(suggestion) }
+                        }
+                        Button("Not now") { model.skip(suggestion) }
+                    }
+                } header: {
+                    SectionHeader("Noticed")
+                } footer: {
+                    FooterText(suggestion == nil
+                        ? "Counted on this device from this check-in's history. Nothing changes by itself."
+                        : "Counted on this device from this check-in's history. Nothing changes unless you choose it. Not now keeps the offer away for a month.")
+                }
+            }
+        }
+    }
+}
+
 struct CheckInHistoryView: View {
     @Environment(AppModel.self) private var model
     let checkIn: CheckIn
@@ -430,6 +470,8 @@ struct CheckInHistoryView: View {
             } footer: {
                 FooterText("Filled: done. Dash: skipped. Dotted: not marked. Empty: not due.")
             }
+
+            if model.extraSupport.has(.learning) { CheckInNoticed(checkInID: checkIn.id) }
 
             Section {
                 if recent.isEmpty { Text("Nothing recorded yet") }
