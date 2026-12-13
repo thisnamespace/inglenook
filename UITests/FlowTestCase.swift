@@ -195,6 +195,24 @@ class FlowTestCase: XCTestCase {
         snap("\(source) set to \(access.lowercased())")
     }
 
+    // MARK: Profiles
+
+    /// Adds a profile in Settings, People, and opens it.
+    @MainActor
+    func addProfile(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        // From another tab, so Settings opens at its first screen.
+        open("Today", file: file, line: line)
+        openSettings()
+        reach(app.buttons["People"].firstMatch, file: file, line: line)
+        let field = app.textFields["Name"].firstMatch
+        XCTAssertTrue(find(field), "People has no field for a new profile.", file: file, line: line)
+        type(name, into: field, file: file, line: line)
+        hideKeyboard()
+        reach(app.buttons["Add profile"].firstMatch, file: file, line: line)
+        reach(button(startingWith: name), file: file, line: line)
+        XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 5), "The profile didn't open.", file: file, line: line)
+    }
+
     // MARK: Events and reminders by hand
 
     /// Adds an event from Today's plus button. It starts at the next full hour.

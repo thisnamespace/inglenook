@@ -172,6 +172,30 @@ final class BrainFlowTests: FlowTestCase {
         snap("Fact listed as the brain's")
     }
 
+    /// A brain's addition to a profile waits for Confirm, names the person rather than the label, and
+    /// is then listed in What Inglenook knows with where it came from (rules 4 and 6).
+    @MainActor
+    func testAProfileChangeFromTheBrainWaitsThenSaysWhereItCameFrom() throws {
+        try launch(brain: .scripted, script: [
+            "museum": ["reply": "Adult A would enjoy more museums.",
+                       "actions": [["tool": "profiles.add", "arguments": ["person": "Adult A", "field": "likes", "text": "museums"]]]]
+        ])
+        turnOn("Profiles")
+        addProfile("Robin")
+
+        ask("Robin loved the museum", expecting: "Robin would enjoy more museums.")
+        XCTAssertTrue(text(containing: "to Robin's likes").waitForExistence(timeout: 5), "The change is not waiting under the answer.")
+        snap("Profile change waiting in Ask")
+        reach(app.buttons["Confirm"].firstMatch)
+        XCTAssertTrue(text(containing: "Added").waitForExistence(timeout: 5))
+
+        openSettings()
+        reach(app.buttons["What Inglenook knows"].firstMatch)
+        XCTAssertTrue(find(text(containing: "Robin, likes: museums")), "The learned like is not in What Inglenook knows.")
+        XCTAssertTrue(text(containing: "Learned from a question in Ask").exists, "The like doesn't say where it was learned.")
+        snap("Profile change listed as the brain's")
+    }
+
     /// A skill the brain proposes does nothing until it is approved in Settings (rule 5: skills are data).
     @MainActor
     func testAProposedSkillWaitsForApproval() throws {
