@@ -57,13 +57,19 @@ public enum SitPatterns {
 /// nothing changes by itself. It may move when a check-in asks, and never anything about a dose.
 public struct CheckInSuggestion: Sendable, Equatable, Identifiable {
     public var checkInID: String
-    /// The first ask it offers, in minutes after midnight.
-    public var start: Int
-    /// "You usually mark this done at about 08:40, from 9 days. It first asks at 08:00."
+    public var change: CheckInChange
+    /// The usual time it is marked done, in minutes after midnight, that the offer rests on.
     public var usualMinutes: Int
+    /// How many days the counting rests on.
     public var count: Int
 
     public var id: String { checkInID }
+
+    /// The first ask it offers, for a change to the first ask.
+    public var start: Int? {
+        if case .firstAsk(let minutes) = change { return minutes }
+        return nil
+    }
 }
 
 extension CheckInPatterns {
@@ -92,7 +98,32 @@ extension CheckInPatterns {
               usual.minutes - checkIn.start >= worthMoving else { return nil }
         let start = min(((usual.minutes - 10) / 5) * 5, checkIn.lastAsk)
         guard start > checkIn.start else { return nil }
-        return CheckInSuggestion(checkInID: checkIn.id, start: start, usualMinutes: usual.minutes, count: usual.count)
+        return CheckInSuggestion(checkInID: checkIn.id, change: .firstAsk(start), usualMinutes: usual.minutes,
+                                 count: usual.count)
+    }
+
+    /// Everything counted about a check-in, each line with its count, for a suggestion's card, the
+    /// brain's context and What Inglenook knows. Empty under the minimum.
+    public static func lines(_ checkIn: CheckIn, log: CheckInLog, calendar: Calendar) -> [String] {
+        var lines: [String] = []
+        if let fact = fact(checkIn, log: log, calendar: calendar) { lines.append(fact + ".") }
+        if let usual = usualDoneTime(checkIn, log: log, calendar: calendar) {
+            lines.append("Usually marked done at about \(CheckInChange.clock(usual.minutes)), from \(usual.count) days.")
+        }
+        if let ask = usualAsk(checkIn, log: log) {
+            lines.append("Usually answered on ask \(ask.ask) of the day, from \(ask.count) days.")
+        }
+        if let planned = usualPlanned(checkIn, log: log) {
+            lines.append("Usually planned for \(SitWithMe.minutes(planned.minutes)), from \(planned.count) days.")
+        }
+        return lines
+    }
+
+    /// The usual planned length: the median of days with one. Nil under the minimum.
+    public static func usualPlanned(_ checkIn: CheckIn, log: CheckInLog) -> (minutes: Int, count: Int)? {
+        let planned = log.entries.filter { $0.checkInID == checkIn.id }.compactMap(\.planned).sorted()
+        guard planned.count >= minimumEntries else { return nil }
+        return (planned[planned.count / 2], planned.count)
     }
 
     /// When a Not now stops holding.

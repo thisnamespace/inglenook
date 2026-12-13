@@ -134,9 +134,17 @@ struct CheckInSheet: View {
                 }
                 Section {
                     NavigationLink("History") { CheckInHistoryView(checkIn: checkIn) }
+                } footer: {
+                    if model.finishedTrials.contains(where: { $0.checkInID == checkIn.id }) {
+                        FooterText("A 7 day trial has ended. History shows the counts before and after, to keep the change or go back.")
+                    }
                 }
             }
             .navigationTitle("Check-in")
+            // Ask for a suggestion in History hands the question to Ask: close so Ask shows.
+            .onChange(of: IntentInbox.shared.pendingAsk) { _, ask in
+                if ask != nil { dismiss() }
+            }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -232,6 +240,8 @@ struct CheckInEditor: View {
     /// says it twice from the third.
     @State private var voiceSteps: Int
     @State private var shrinkingGap: Bool
+    /// Minutes planned, 0 for none.
+    @State private var planned: Int
     private let original: CheckIn
     private let isNew: Bool
 
@@ -256,6 +266,7 @@ struct CheckInEditor: View {
         _isMedication = State(initialValue: checkIn.isMedication)
         _routine = State(initialValue: checkIn.routineSteps)
         _afterLastEvent = State(initialValue: checkIn.startsAfterLastEvent)
+        _planned = State(initialValue: checkIn.planned ?? 0)
     }
 
     var body: some View {
@@ -338,6 +349,16 @@ struct CheckInEditor: View {
                     }
                 }
 
+                // Learning what works, part of Extra support: absent while off, and what was saved is kept.
+                if model.extraSupport.has(.learning) {
+                    Section {
+                        Stepper(planned == 0 ? "No planned length" : "Planned: \(planned) minutes", value: $planned,
+                                in: 0...CheckInEntry.longestPlanned, step: 5)
+                    } footer: {
+                        FooterText("Optional. Each day records the length planned, and you can change it on that day in History.")
+                    }
+                }
+
                 Section {
                     Toggle("This is medication", isOn: $isMedication)
                 } footer: {
@@ -393,7 +414,7 @@ struct CheckInEditor: View {
                             weekdays: weekdays, start: Self.minutes(start), lastAsk: Self.minutes(last), gap: gap,
                             maxTries: maxTries, keepAsking: keepAsking, steps: steps,
                             shrinkingGap: shrinkingGap, isMedication: isMedication, created: checkIn.created,
-                            routine: routine, afterLastEvent: afterLastEvent)
+                            routine: routine, afterLastEvent: afterLastEvent, planned: planned)
         Task {
             await model.saveCheckIn(saved)
             dismiss()
@@ -414,46 +435,7 @@ struct CheckInEditor: View {
 }
 
 /// One check-in's record: a month in symbols, the last 14 due days, one line of fact, and export.
-/// Learning what works, for one check-in: what Inglenook has counted, shown from five days up and
-/// always with the count, and at most one change offered. Part of Extra support.
-struct CheckInNoticed: View {
-    @Environment(AppModel.self) private var model
-    let checkInID: String
-
-    var body: some View {
-        // As saved now, so an accepted change shows at once.
-        if let checkIn = model.vault.checkIns.first(where: { $0.id == checkInID }) {
-            let log = model.vault.checkInLog
-            let usual = CheckInPatterns.usualDoneTime(checkIn, log: log, calendar: .current)
-            let ask = CheckInPatterns.usualAsk(checkIn, log: log)
-            let suggestion = model.checkInSuggestion(checkIn)
-            if usual != nil || ask != nil {
-                Section {
-                    if let usual {
-                        Text("Usually marked done at about \(CheckInText.clock(usual.minutes)), from \(usual.count) days.")
-                    }
-                    if let ask {
-                        Text("Usually answered on ask \(ask.ask) of the day, from \(ask.count) days.")
-                    }
-                    if let suggestion {
-                        Text("It first asks at \(CheckInText.clock(checkIn.start)). Asking from \(CheckInText.clock(suggestion.start)) would be closer to when you do it.")
-                        Button("Move the first ask to \(CheckInText.clock(suggestion.start))") {
-                            Task { await model.accept(suggestion) }
-                        }
-                        Button("Not now") { model.skip(suggestion) }
-                    }
-                } header: {
-                    SectionHeader("Noticed")
-                } footer: {
-                    FooterText(suggestion == nil
-                        ? "Counted on this device from this check-in's history. Nothing changes by itself."
-                        : "Counted on this device from this check-in's history. Nothing changes unless you choose it. Not now keeps the offer away for a month.")
-                }
-            }
-        }
-    }
-}
-
+/// With Learning what works on, also what was noticed, any trial, and a note and planned length on each day.
 struct CheckInHistoryView: View {
     @Environment(AppModel.self) private var model
     let checkIn: CheckIn
@@ -471,21 +453,28 @@ struct CheckInHistoryView: View {
                 FooterText("Filled: done. Dash: skipped. Dotted: not marked. Empty: not due.")
             }
 
-            if model.extraSupport.has(.learning) { CheckInNoticed(checkInID: checkIn.id) }
+            // A running trial shows whatever the switches say, so it can always be undone.
+            CheckInTrialSection(checkInID: checkIn.id)
+            if model.checkInLearningOn { CheckInNoticed(checkInID: checkIn.id) }
 
             Section {
                 if recent.isEmpty { Text("Nothing recorded yet") }
                 ForEach(recent, id: \.day) { entry in
+                    let today = entry.day == CheckInPlanner.stamp(Date(), .current)
                     Button {
                         correcting = entry
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(CheckInText.day(entry.day)).foregroundStyle(Color.primary)
                             Text(CheckInText.entry(entry)).font(.footnote).foregroundStyle(Color.primary)
+                            if let note = entry.note, model.extraSupport.has(.learning) {
+                                Text("Note: \(note)").font(.footnote).foregroundStyle(Color.primary)
+                            }
                         }
                     }
-                    .disabled(entry.day == CheckInPlanner.stamp(Date(), .current))
-                    .accessibilityHint("Correct this day")
+                    // Today can't be corrected, only noted: Undo on Today takes an answer back.
+                    .disabled(today && !model.extraSupport.has(.learning))
+                    .accessibilityHint(model.extraSupport.has(.learning) ? "Add a note or correct this day" : "Correct this day")
                 }
             } header: {
                 SectionHeader("Last \(CheckInPatterns.recentDays) due days")
@@ -506,69 +495,13 @@ struct CheckInHistoryView: View {
             }
         }
         .sheet(item: Binding(get: { correcting.map(DayToCorrect.init) }, set: { correcting = $0?.entry })) { item in
-            CheckInCorrection(checkIn: checkIn, entry: item.entry)
+            CheckInDayEditor(checkIn: checkIn, entry: item.entry)
         }
     }
 
     private struct DayToCorrect: Identifiable {
         let entry: CheckInEntry
         var id: String { entry.day }
-    }
-}
-
-/// Correcting a past day: "I did this" with a time, or "I missed this".
-struct CheckInCorrection: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let checkIn: CheckIn
-    let entry: CheckInEntry
-    @State private var time: Date
-
-    init(checkIn: CheckIn, entry: CheckInEntry) {
-        self.checkIn = checkIn
-        self.entry = entry
-        let day = CheckInText.date(entry.day) ?? Date()
-        let fallback = Calendar.current.date(bySettingHour: checkIn.start / 60, minute: checkIn.start % 60, second: 0,
-                                             of: day) ?? day
-        _time = State(initialValue: entry.at ?? fallback)
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    DatePicker("Done at", selection: $time, displayedComponents: .hourAndMinute)
-                    Button("I did this") { save(doneAt: onTheDay(time)) }
-                }
-                Section {
-                    Button("I missed this") { save(doneAt: nil) }
-                } footer: {
-                    FooterText("Shows as Added later.")
-                }
-            }
-            .navigationTitle(CheckInText.day(entry.day))
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            }
-        }
-    }
-
-    /// The picked time on the entry's own day.
-    private func onTheDay(_ time: Date) -> Date {
-        let day = CheckInText.date(entry.day) ?? Date()
-        let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
-        return Calendar.current.date(bySettingHour: parts.hour ?? 0, minute: parts.minute ?? 0, second: 0, of: day) ?? day
-    }
-
-    private func save(doneAt: Date?) {
-        guard let day = CheckInText.date(entry.day) else { return }
-        Task {
-            await model.correctCheckIn(checkIn, day: day, doneAt: doneAt)
-            dismiss()
-        }
     }
 }
 

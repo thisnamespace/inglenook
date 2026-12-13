@@ -13,6 +13,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case homeAssistant
     case family
     case capture
+    /// Inglenook's own check-ins and their history, for a brain to suggest when they ask (roadmap 8.9).
+    case checkIns
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -139,7 +141,15 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             // on it, and then at most the lines with a date in them, or all of it for a brain on the
             // user's own key if they choose Everything. It starts at Nothing, like every source.
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .summary,
-            ownKeyMaxCloudVisibility: .full, maxAccess: .read)
+            ownKeyMaxCloudVisibility: .full, maxAccess: .read),
+        ConnectorManifest(
+            id: .checkIns, name: "Check-ins",
+            reads: "Your check-ins: each one's words and times, what Inglenook has counted from its history, and notes you added to a day",
+            writes: "Changes to when a check-in asks, which you confirm. Each runs as a 7 day trial you can keep or undo",
+            // Kept in the vault, so no host. A cloud brain sees at most the words, times and counts;
+            // notes go only to a brain on the user's own key, and only if they choose Everything.
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .summary,
+            ownKeyMaxCloudVisibility: .full)
     ]
 
     /// True for a source that only acts and reads nothing, such as Messages.
