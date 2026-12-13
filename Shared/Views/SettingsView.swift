@@ -95,6 +95,16 @@ struct SettingsView: View {
 
                 Section {
                     NavigationLink {
+                        TravelSettingsView()
+                    } label: {
+                        ValueRow("Travel", value: model.vault.travel.usualMode.label)
+                    }
+                } footer: {
+                    FooterText("Which app opens directions, and when to leave for events with a place.")
+                }
+
+                Section {
+                    NavigationLink {
                         CheckInsSettingsView()
                     } label: {
                         ValueRow("Check-ins", value: model.checkIns.isEmpty ? "None" : String(model.checkIns.count))
@@ -378,6 +388,14 @@ struct ConnectorView: View {
                 }
             }
 
+            if manifest.id == .travel {
+                Section {
+                    NavigationLink("Travel settings") { TravelSettingsView() }
+                } footer: {
+                    FooterText("No brain sees anything of it. Directions works without it: it only hands a place to the maps app you tap.")
+                }
+            }
+
             if manifest.id == .capture {
                 Section {
                     FooterText("When it's on, Capture is a button at the top of Today. Paste text, choose a photo or drop something on it, and Inglenook proposes the events and reminders it finds. Each waits for your tap, and adding them needs Calendars or Reminders set to read and write. With Apple's model as your brain, it reads each capture too, on this device. A cloud brain sees a capture only if you allow it below, and only after you tap Ask on the Capture sheet and see what goes.")
@@ -428,8 +446,9 @@ struct ConnectorView: View {
                 }
             }
 
-            // A source that only acts reads nothing, so there's nothing for a cloud brain to see.
-            if !manifest.actsOnly {
+            // A source that only acts reads nothing, so there's nothing for a cloud brain to see, and
+            // Travel times shows a brain nothing at all.
+            if !manifest.actsOnly && manifest.ownKeyMaxCloudVisibility > .none {
                 Section {
                     Picker("A cloud brain may see", selection: Binding(
                         get: { grant.cloudVisibility },
@@ -648,7 +667,8 @@ struct BriefingSettingsView: View {
 
     private func nudgeExplanation(for level: BriefingLevel) -> String {
         let what = "A clash that wasn't there before, chores past their date, or a birthday in the next 3 days with nothing else planned. "
-            + "Each comes once, at the morning notification time, and is worked out when you open Inglenook."
+            + "Each comes once, at the morning notification time, and is worked out when you open Inglenook. "
+            + "Time to leave comes 10 minutes before the leave-by time for an event with a place, and needs leave-by times on in Settings, Travel."
         switch level {
         case .off:
             return what + " With Show set to Off, no nudge is sent."
@@ -795,7 +815,8 @@ struct LedgerView: View {
             ForEach(model.vault.ledger) { record in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(record.host).font(.headline)
-                    Text("\(record.purpose), \(record.bytesSent) bytes")
+                    // MapKit and the Mac connector don't count bytes, so none is claimed.
+                    Text(record.bytesSent > 0 ? "\(record.purpose), \(record.bytesSent) bytes" : record.purpose)
                     Text(record.sources.isEmpty ? "No sources shared" : "Shared: " + record.sources.map { ConnectorManifest.manifest(for: $0).name }.joined(separator: ", "))
                         .font(.footnote)
                     Text(record.date, format: .dateTime).font(.footnote)

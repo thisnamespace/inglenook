@@ -16,7 +16,7 @@ Every rule below serves that promise. When a new feature doesn't obviously fit, 
 
 ## Rules that do not bend
 
-1. No Inglenook server, ever. Data leaves the device only through a channel the user switched on: Apple (iCloud, device to device, or Private Cloud Compute when the user chooses it as the brain), a provider's own API with the user's key, or the user's home network.
+1. No Inglenook server, ever. Data leaves the device only through a channel the user switched on: Apple (iCloud, device to device, Apple Maps and Apple Weather when the user switches on a source that uses them, or Private Cloud Compute when the user chooses it as the brain), a provider's own API with the user's key, or the user's home network. Apple Maps and Apple Weather joined on 13 Dec 2026, Michael's decision 4 in `docs/plans/out-and-about.md`; MapKit and WeatherKit make their own requests, so each lookup is listed in the Sent log instead of passing `NetworkGuard`.
 2. Every network request goes through `NetworkGuard` (`GuardedHTTP.send` in the app). Never call `URLSession` anywhere else.
 3. A new source is a `ConnectorManifest` entry with its hosts declared. Its default is off.
 4. The brain proposes; Inglenook decides. Every action passes `ActionValidator` against the user's grant. Never add a path where model output runs without that check. Some actions always wait for the user's tap, whatever the grant says: deletes, anything that leaves the house (a message, an email, an invite, running a Shortcut), anything that came from an email, and anything an AI app on the Mac proposes (rule 8). The user may let other actions run without asking, but only for Apple's on-device brain unless they choose otherwise for cloud brains, and Inglenook then tells them and offers undo.

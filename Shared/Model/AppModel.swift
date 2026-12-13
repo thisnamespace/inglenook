@@ -97,6 +97,15 @@ final class AppModel {
     private(set) var conversation = Conversation()
     /// What happened on each of your turns, for the thread in Ask. Cleared with the conversation.
     private(set) var exchanges: [Exchange] = []
+    /// How long each journey takes, from Apple Maps, by event id. In memory only, cleared on lock:
+    /// never written to the vault (rule 6).
+    var travelEstimates: [String: TravelEstimate] = [:]
+    /// Where this device was at the last travel lookup. In memory only.
+    var lastLocation: GeoPoint?
+    /// Why there are no leave-by times, for Settings, Travel.
+    var travelProblem: String?
+    @ObservationIgnored lazy var travelTimes = TravelTimes(isUITest: isUITest)
+    @ObservationIgnored lazy var locationFinder = LocationFinder()
 
     struct Exchange: Identifiable {
         let id = UUID()
@@ -206,6 +215,7 @@ final class AppModel {
         finishOutbound()
         undone = []
         newConversation()
+        forgetTravel()
         state = .locked
         syncConnector()
     }
@@ -286,6 +296,7 @@ final class AppModel {
         undone = []
         unloggedHandovers = []
         newConversation()
+        forgetTravel()
         persist()
         Task { await syncBriefing() }
     }
@@ -458,7 +469,7 @@ final class AppModel {
     // MARK: Briefing: the morning notification, the widget and Siri
 
     var briefingPreview: Briefing? {
-        BriefingBuilder.build(for: Date(), events: events, level: vault.briefing.level, calendar: .current)
+        BriefingBuilder.build(for: Date(), events: events, level: vault.briefing.level, calendar: .current, leaveBy: leaveByTimes)
     }
 
     func setBriefing(level: BriefingLevel, hour: Int, minute: Int) async {
@@ -474,7 +485,7 @@ final class AppModel {
 
     /// Brings everything outside the lock in line with the vault: the small settings file,
     /// the widget, and the next 7 mornings' notifications. With the briefing off, all three are cleared.
-    private func syncBriefing() async {
+    func syncBriefing() async {
         guard state == .unlocked, !isUITest else { return }
         absorbBackgroundNudges()
         let outside = lockScreenNow
@@ -483,7 +494,7 @@ final class AppModel {
         WidgetCenter.shared.reloadAllTimelines()
         #endif
         await BriefingScheduler.reschedule(
-            level: outside.level, hour: outside.hour, minute: outside.minute, events: events)
+            level: outside.level, hour: outside.hour, minute: outside.minute, events: events, leaveBy: leaveByTimes)
         await syncNudges()
     }
 
@@ -510,7 +521,9 @@ final class AppModel {
             events: events, reminders: remindersOn ? reminders : [],
             birthdayCalendarIDs: sources.birthdayCalendarIDs(),
             history: vault.nudgeHistory, calendar: .current)
-        let added = await NudgeScheduler.reschedule(plan.nudges, now: now)
+        // Leave-by nudges are worked out afresh each time from the travel times, so none is kept in the history.
+        let leaving = leaveByNudges(level: vault.lockScreenSettings.level, now: now)
+        let added = await NudgeScheduler.reschedule(plan.nudges + leaving, now: now)
         var history = plan.history
         // A nudge iOS didn't take, such as with notifications off, isn't remembered as sent.
         history.scheduled = history.scheduled.filter { $0.value <= now || added.contains($0.key) }
@@ -544,6 +557,7 @@ final class AppModel {
         await syncCheckIns()
         await syncTaskTimer()
         await runDueSkills()
+        await syncTravelTimes()
     }
 
     /// Open reminders for the board, or none if Reminders is off.

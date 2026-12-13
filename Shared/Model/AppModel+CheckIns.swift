@@ -191,6 +191,7 @@ extension AppModel {
         let items = CheckInPlanner.lockScreenItems(checkIns: checkIns, log: vault.checkInLog, level: outside.level,
                                                    titles: titles, now: Date(), days: CheckInScheduler.daysAhead, calendar: .current)
         outside.checkIns = items.isEmpty ? nil : items
+        outside.leaveBy = LeaveByPlanner.lockScreenCopy(events: events, times: leaveByTimes, level: outside.level)
         return outside
     }
 

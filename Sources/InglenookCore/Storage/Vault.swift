@@ -70,6 +70,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Family profiles, and the home area, travel and budget for days out. Empty by default.
     /// Listed in Settings, People and What Inglenook knows, where each can be edited or deleted (rule 6).
     public var profiles: ProfileBook
+    /// Settings, Travel: which app opens each journey, how the family usually travels, the margin,
+    /// and home if the user saves it as a starting point. Home is listed there, to change or delete.
+    public var travel: TravelSettings
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -93,7 +96,8 @@ public struct Vault: Codable, Sendable, Equatable {
         extraSupport: ExtraSupport = .off,
         sitSessions: [SitSession] = [],
         suggestionSkips: [String: Date] = [:],
-        profiles: ProfileBook = .empty
+        profiles: ProfileBook = .empty,
+        travel: TravelSettings = .standard
     ) {
         self.version = Vault.currentVersion
         self.policy = policy
@@ -123,13 +127,14 @@ public struct Vault: Codable, Sendable, Equatable {
         self.brainKeys = [:]
         self.sharedWithOthers = []
         self.profiles = profiles
+        self.travel = travel
     }
 
     enum CodingKeys: String, CodingKey {
         case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers
-        case taskTimer, profiles
+        case taskTimer, profiles, travel
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -166,6 +171,7 @@ public struct Vault: Codable, Sendable, Equatable {
         brainKeys = try c.decodeIfPresent([String: String].self, forKey: .brainKeys) ?? [:]
         sharedWithOthers = try c.decodeIfPresent(Set<String>.self, forKey: .sharedWithOthers) ?? []
         profiles = (try? c.decodeIfPresent(ProfileBook.self, forKey: .profiles)) ?? .empty
+        travel = (try? c.decodeIfPresent(TravelSettings.self, forKey: .travel)) ?? .standard
     }
 
     /// The saved key for a brain on the user's own account, or nil.

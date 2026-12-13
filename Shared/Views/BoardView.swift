@@ -69,7 +69,7 @@ struct BoardView: View {
                                            slot: EventRowStyle.colourSlot(
                                                for: column.name == EventRowStyle.everyone ? nil : column.name,
                                                among: model.vault.people),
-                                           clashes: model.clashes)
+                                           clashes: model.clashes, leaveBy: model.leaveByTimes)
                             }
                         }
                     }
@@ -138,6 +138,8 @@ struct PersonCard: View {
     /// The person's colour, as on their event rows.
     var slot = EventRowStyle.colourCount
     var clashes: [Clash] = []
+    /// Leave-by times by event id, from Travel times.
+    var leaveBy: [String: Date] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -170,6 +172,10 @@ struct PersonCard: View {
                         }
                         .font(.body)
                         .foregroundStyle(Brand.emberInk)
+                    }
+                    if let leave = leaveBy[event.id] {
+                        Label(LeaveByPlanner.label(leave, calendar: .current), systemImage: "figure.walk.departure")
+                            .font(.body.weight(.semibold))
                     }
                 }
                 .accessibilityElement(children: .combine)
