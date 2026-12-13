@@ -470,9 +470,10 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         let keep = app.buttons["Keep it"].firstMatch
         XCTAssertTrue(bring(keep, in: app), "An ended trial should offer Keep it")
-        XCTAssertTrue(app.buttons["Go back to 18:00"].firstMatch.exists, "An ended trial should offer going back")
+        // At accessibility sizes Go back can sit below Keep it, past the edge, so bring it on too.
+        XCTAssertTrue(bring(app.buttons["Go back to 18:00"].firstMatch, in: app), "An ended trial should offer going back")
         let counts = "In the 7 days before the trial: done 3 of 7 due days. In the 7 days of it: done 6 of 7 due days."
-        XCTAssertTrue(anything.matching(NSPredicate(format: "label CONTAINS %@", counts)).firstMatch.exists,
+        XCTAssertTrue(bring(anything.matching(NSPredicate(format: "label CONTAINS %@", counts)).firstMatch, in: app),
                       "The counts before and after should show, each with its count")
         settle(app)
         try auditAtLargeText(app, "History, trial ended", into: &findings) { label in
