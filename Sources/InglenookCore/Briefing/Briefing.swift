@@ -52,9 +52,15 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// the vault. A random id, the day and the first ask's time; the question only at `.details`.
     /// Nil when there are none.
     public var checkIns: [LockScreenCheckIn]?
+    /// Leave-by times worked out in the app while it was unlocked, for events with a place in the
+    /// next day, so Siri's briefing can say them. Hashed keys of each event's id and start, and the
+    /// time: no title, place or travel time. Nil when there are none or Travel times is off.
+    public var leaveBy: [String: Date]?
 
     public init(level: BriefingLevel = .off, hour: Int = 7, minute: Int = 0, personTags: [String: String] = [:],
-                remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil, checkIns: [LockScreenCheckIn]? = nil) {
+                remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil, checkIns: [LockScreenCheckIn]? = nil,
+                leaveBy: [String: Date]? = nil) {
+        self.leaveBy = leaveBy
         self.level = level
         self.hour = hour
         self.minute = minute
@@ -74,6 +80,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         remindersReadable = try c.decodeIfPresent(Bool.self, forKey: .remindersReadable) ?? false
         clashNudges = try c.decodeIfPresent(NudgeHistory.self, forKey: .clashNudges)
         checkIns = try c.decodeIfPresent([LockScreenCheckIn].self, forKey: .checkIns)
+        leaveBy = try? c.decodeIfPresent([String: Date].self, forKey: .leaveBy)
     }
 
     public static let off = LockScreenSettings()
@@ -122,7 +129,9 @@ public enum BriefingBuilder {
     public static let maxTitleLength = 60
 
     /// The briefing for `day`, or nil when the level is off. Plain code, no AI.
-    public static func build(for day: Date, events: [FamilyEvent], level: BriefingLevel, calendar: Calendar) -> Briefing? {
+    /// - Parameter leaveBy: leave-by times by event id, worked out by the app from Travel times.
+    public static func build(for day: Date, events: [FamilyEvent], level: BriefingLevel, calendar: Calendar,
+                             leaveBy: [String: Date] = [:]) -> Briefing? {
         guard level != .off else { return nil }
         let start = calendar.startOfDay(for: day)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return nil }
@@ -131,6 +140,8 @@ public enum BriefingBuilder {
             .filter { $0.start < end && $0.end > start }
             .sorted { ($0.isAllDay ? 0 : 1, $0.start, $0.id) < ($1.isAllDay ? 0 : 1, $1.start, $1.id) }
         let clashes = ClashDetector.clashes(in: todays)
+        // A time to leave that has already gone isn't worth saying.
+        let leaveBy = leaveBy.filter { $0.value >= day }
 
         let formatter = DateFormatter()
         formatter.calendar = calendar
@@ -152,6 +163,10 @@ public enum BriefingBuilder {
             }
             lines.append(line)
             if !clashes.isEmpty { lines.append(clashes.count == 1 ? "1 clash" : "\(clashes.count) clashes") }
+            // The soonest only, with no title or place.
+            if let leave = todays.compactMap({ leaveBy[$0.id] }).min() {
+                lines.append(LeaveByPlanner.label(leave, calendar: calendar))
+            }
         case .details:
             for event in todays.prefix(maxEventLines) {
                 let when: String
@@ -164,6 +179,7 @@ public enum BriefingBuilder {
                 }
                 var line = "\(when) \(short(event.title))"
                 if let person = event.person, !person.isEmpty { line += " (\(short(person)))" }
+                if let leave = leaveBy[event.id] { line += ", " + LeaveByPlanner.label(leave, calendar: calendar).lowercased() }
                 lines.append(line)
             }
             if todays.count > maxEventLines { lines.append("and \(todays.count - maxEventLines) more") }

@@ -29,7 +29,8 @@ struct EditorSeed: Identifiable {
 
     /// Opens the form on an event from the calendar, to change it.
     init(editing event: FamilyEvent) {
-        draft = EventDraft(title: event.title, start: event.start, end: event.end, isAllDay: event.isAllDay, person: event.person)
+        draft = EventDraft(title: event.title, start: event.start, end: event.end, isAllDay: event.isAllDay, person: event.person,
+                           location: event.location ?? "")
         existing = event
     }
 }
@@ -46,6 +47,7 @@ struct EventEditorView: View {
     @State private var isAllDay: Bool
     @State private var start: Date
     @State private var end: Date
+    @State private var location: String
     @State private var calendarID = ""
     @State private var error: String?
 
@@ -57,10 +59,11 @@ struct EventEditorView: View {
         _isAllDay = State(initialValue: seed.draft.isAllDay)
         _start = State(initialValue: seed.draft.start)
         _end = State(initialValue: seed.draft.end)
+        _location = State(initialValue: seed.draft.location ?? "")
     }
 
     private var draft: EventDraft {
-        EventDraft(title: title, start: start, end: end, isAllDay: isAllDay, person: person)
+        EventDraft(title: title, start: start, end: end, isAllDay: isAllDay, person: person, location: location)
     }
 
     var body: some View {
@@ -76,6 +79,7 @@ struct EventEditorView: View {
 
                 Section {
                     TextField("Title", text: $title)
+                    TextField("Location", text: $location)
                     Toggle("All day", isOn: $isAllDay)
                     DatePicker("Starts", selection: $start, displayedComponents: isAllDay ? [.date] : [.date, .hourAndMinute])
                     DatePicker("Ends", selection: $end, in: start..., displayedComponents: isAllDay ? [.date] : [.date, .hourAndMinute])

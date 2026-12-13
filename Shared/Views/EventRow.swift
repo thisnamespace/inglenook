@@ -17,8 +17,22 @@ struct EventRow: View {
 
     private var clash: String? { EventRowStyle.clashLine(for: event, in: model.clashes) }
     private var name: String { EventRowStyle.name(for: event.person) }
+    /// "Leave by 16:35", when Travel times has worked one out.
+    private var leaveBy: String? { model.leaveBy(for: event).map { LeaveByPlanner.label($0, calendar: .current) } }
+    @ScaledMetric(relativeTo: .headline) private var avatarSize: CGFloat = 44
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            main
+            if event.location?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false {
+                // Beside the row's own button, not inside it, so each has its own tap.
+                DirectionsMenu(event: event)
+                    .padding(.leading, min(avatarSize, 64) + 12)
+            }
+        }
+    }
+
+    @ViewBuilder private var main: some View {
         if let onOpen {
             Button(action: onOpen) {
                 row(chevron: true)
@@ -71,6 +85,10 @@ struct EventRow: View {
                 if let countdown {
                     Text(countdown).font(.footnote.weight(.semibold))
                 }
+                if let leaveBy {
+                    Label(leaveBy, systemImage: "figure.walk.departure")
+                        .font(.footnote.weight(.semibold))
+                }
             }
         }
         .padding(.vertical, 2)
@@ -100,6 +118,7 @@ struct EventRow: View {
         parts.append(name)
         if let clash { parts.append(clash) }
         if let countdown { parts.append(countdown) }
+        if let leaveBy { parts.append(leaveBy) }
         return parts.joined(separator: ", ")
     }
 }

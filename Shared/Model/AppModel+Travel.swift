@@ -1,0 +1,178 @@
+import Foundation
+import InglenookCore
+
+/// Directions and leave-by times (roadmap 2.11, steps 1 and 2). Directions hands the journey to
+/// another app only when tapped, so it needs no source. Leave-by times need Travel times on, and
+/// Calendars to read: Apple Maps works out each journey, and nothing is kept but in memory.
+extension AppModel {
+    var travelOn: Bool {
+        vault.policy.grant(for: .travel).access >= .read && vault.policy.grant(for: .calendar).access >= .read
+    }
+
+    /// Leave-by times by event id, for the events with a place in the next day.
+    var leaveByTimes: [String: Date] {
+        guard travelOn else { return [:] }
+        return LeaveByPlanner.times(events: events, estimates: travelEstimates, mode: vault.travel.usualMode,
+                                    marginMinutes: vault.travel.marginMinutes, now: Date())
+    }
+
+    func leaveBy(for event: FamilyEvent) -> Date? { leaveByTimes[event.id] }
+
+    /// One choice per way of travelling, the usual one first. Empty for an event with no place.
+    /// `handOff` is the chosen app; `fallback` is what opens if that app isn't installed. iOS 27
+    /// retired asking which apps are installed, so on iPhone and iPad the chosen app's link is
+    /// tried as a universal link first. The Mac has no Citymapper or Google Maps app, so it goes
+    /// straight to the fallback.
+    func directions(for event: FamilyEvent) -> [JourneyChoice] {
+        guard let destination = JourneyDestination(event: event) else { return [] }
+        let usual = vault.travel.usualMode
+        let modes = [usual] + TravelMode.allCases.filter { $0 != usual }
+        let apps = vault.travel.apps
+        return modes.compactMap { mode in
+            guard let fallback = JourneyLink.handOff(to: destination, by: mode, apps: apps, installed: []) else { return nil }
+            #if os(iOS)
+            let chosen = JourneyLink.handOff(to: destination, by: mode, apps: apps, installed: Set(JourneyApp.allCases)) ?? fallback
+            #else
+            let chosen = fallback
+            #endif
+            return JourneyChoice(mode: mode, handOff: chosen, fallback: fallback)
+        }
+    }
+
+    // MARK: Settings, Travel
+
+    func setTravelTimes(on: Bool) async {
+        await setGrant(Grant(access: on ? .read : .off), for: .travel)
+        if !on { forgetTravel() }
+    }
+
+    /// Looks the address up with Apple Maps and saves it as home, the starting point.
+    func saveHome(address: String) async {
+        let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        travelProblem = nil
+        recordAppleMapsLookup(purpose: "Finding home")
+        do {
+            let point = try await travelTimes.point(for: trimmed, near: lastLocation)
+            update {
+                $0.travel.home = SavedPlace(name: trimmed, point: point)
+                $0.travel.start = .home
+            }
+            travelEstimates = [:]
+            await syncTravelTimes()
+        } catch {
+            travelProblem = error.localizedDescription
+        }
+    }
+
+    /// Saves where this device is now as home.
+    func saveHomeHere() async {
+        travelProblem = nil
+        guard let here = await currentLocation() else {
+            travelProblem = locationFinder.denied
+                ? "Location is off for Inglenook in the Settings app."
+                : "Inglenook couldn't tell where this device is. Try again outdoors, or type the address."
+            return
+        }
+        update {
+            $0.travel.home = SavedPlace(name: "Where I was on " + Date().formatted(.dateTime.day().month(.wide)), point: here)
+            $0.travel.start = .home
+        }
+        travelEstimates = [:]
+        await syncTravelTimes()
+    }
+
+    func deleteHome() async {
+        update {
+            $0.travel.home = nil
+            $0.travel.start = .currentLocation
+        }
+        travelEstimates = [:]
+        await syncTravelTimes()
+    }
+
+    func updateTravel(_ change: (inout TravelSettings) -> Void) async {
+        update { change(&$0.travel) }
+        await syncTravelTimes()
+    }
+
+    /// Drops every travel time and the last known location, for lock and erase.
+    func forgetTravel() {
+        travelEstimates = [:]
+        lastLocation = nil
+        travelProblem = nil
+    }
+
+    // MARK: Looking up
+
+    private func currentLocation() async -> GeoPoint? {
+        if isUITest { return GeoPoint(latitude: 51.5034, longitude: -0.1276) }
+        let here = await locationFinder.current()
+        if let here { lastLocation = here }
+        return here
+    }
+
+    /// Asks Apple Maps for the journeys still needed, then brings the briefing and nudges in line.
+    /// Runs while unlocked, at each refresh and when Settings, Travel changes.
+    func syncTravelTimes() async {
+        guard state == .unlocked else { return }
+        let before = leaveByTimes
+        await lookUpTravelTimes()
+        if leaveByTimes != before { await syncBriefing() }
+    }
+
+    private func lookUpTravelTimes() async {
+        guard travelOn else {
+            travelEstimates = [:]
+            return
+        }
+        let now = Date()
+        let settings = vault.travel
+        let wanted = events.filter { LeaveByPlanner.wantsTravelTime($0, now: now) }
+        guard !wanted.isEmpty else { return }
+        let origin: GeoPoint?
+        if settings.start == .home, let home = settings.home {
+            origin = home.point
+        } else {
+            origin = await currentLocation()
+        }
+        guard let origin else {
+            travelProblem = settings.start == .home
+                ? "Save home in Settings, Travel, or start from where you are."
+                : locationFinder.denied ? "Location is off for Inglenook in the Settings app, so there are no leave-by times. Save home in Settings, Travel, instead."
+                : "Inglenook couldn't tell where this device is, so there are no leave-by times yet."
+            return
+        }
+        travelProblem = nil
+        let due = LeaveByPlanner.lookups(events: wanted, estimates: travelEstimates, mode: settings.usualMode,
+                                         from: origin, now: now)
+        for event in due {
+            guard let destination = JourneyDestination(event: event), state == .unlocked, travelOn else { break }
+            do {
+                let seconds = try await travelTimes.seconds(from: origin, to: destination, by: settings.usualMode,
+                                                            arriving: event.start)
+                travelEstimates[event.id] = TravelEstimate(eventID: event.id, eventStart: event.start, mode: settings.usualMode,
+                                                           from: origin, seconds: seconds, lookedUp: Date())
+            } catch {
+                // No time for this one; the next refresh tries again.
+                travelEstimates[event.id] = nil
+            }
+            recordAppleMapsLookup(purpose: "Travel time")
+        }
+        // Times for events that have gone or lost their place are dropped.
+        let keep = Set(wanted.map(\.id))
+        travelEstimates = travelEstimates.filter { keep.contains($0.key) }
+    }
+
+    /// One line in the Sent log per lookup: Apple Maps and the time, with no places.
+    private func recordAppleMapsLookup(purpose: String) {
+        update { $0.record(EgressRecord(host: ConnectorManifest.appleMapsDestination, purpose: purpose,
+                                        sources: [.travel], bytesSent: 0)) }
+    }
+
+    /// Leave-by nudges, at the briefing level, with the others in `syncNudges`.
+    func leaveByNudges(level: BriefingLevel, now: Date) -> [Nudge] {
+        guard vault.nudges.leaveBy, travelOn else { return [] }
+        return LeaveByPlanner.nudges(events: events, times: leaveByTimes, level: level, now: now, calendar: .current)
+    }
+}

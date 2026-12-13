@@ -76,6 +76,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// The private half of Capture's inbox key (`CaptureInbox`), while Capture is on. Its public half
     /// sits in the app group for the share extension; only this one opens what it sealed.
     public var captureInboxKey: Data?
+    /// Settings, Travel: which app opens each journey, how the family usually travels, the margin,
+    /// and home if the user saves it as a starting point. Home is listed there, to change or delete.
+    public var travel: TravelSettings
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -99,7 +102,8 @@ public struct Vault: Codable, Sendable, Equatable {
         extraSupport: ExtraSupport = .off,
         sitSessions: [SitSession] = [],
         suggestionSkips: [String: Date] = [:],
-        profiles: ProfileBook = .empty
+        profiles: ProfileBook = .empty,
+        travel: TravelSettings = .standard
     ) {
         self.version = Vault.currentVersion
         self.policy = policy
@@ -131,6 +135,7 @@ public struct Vault: Codable, Sendable, Equatable {
         self.sharedWithOthers = []
         self.profiles = profiles
         self.captureInboxKey = nil
+        self.travel = travel
     }
 
     enum CodingKeys: String, CodingKey {
@@ -138,7 +143,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers
         case captureInboxKey
-        case taskTimer, checkInTrials, profiles
+        case taskTimer, checkInTrials, profiles, travel
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -179,6 +184,7 @@ public struct Vault: Codable, Sendable, Equatable {
         sharedWithOthers = try c.decodeIfPresent(Set<String>.self, forKey: .sharedWithOthers) ?? []
         profiles = (try? c.decodeIfPresent(ProfileBook.self, forKey: .profiles)) ?? .empty
         captureInboxKey = try? c.decodeIfPresent(Data.self, forKey: .captureInboxKey)
+        travel = (try? c.decodeIfPresent(TravelSettings.self, forKey: .travel)) ?? .standard
     }
 
     /// The saved key for a brain on the user's own account, or nil.

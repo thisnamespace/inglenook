@@ -16,6 +16,10 @@ public struct FamilyEvent: Codable, Sendable, Hashable, Identifiable {
     /// True for an invitation someone else organised, or an event in a subscribed calendar: its
     /// title, place and notes are another person's words.
     public var fromOthers: Bool
+    /// Where the place is, when the calendar knows (a place picked from Maps does). Read live with
+    /// the event, for travel times and directions. Left out of `CodingKeys`, so it is never written
+    /// anywhere or shown to a brain.
+    public var place: GeoPoint?
 
     enum CodingKeys: String, CodingKey {
         case id, title, start, end, isAllDay, calendarID, calendarTitle, location, notes, person, fromOthers
@@ -38,8 +42,9 @@ public struct FamilyEvent: Codable, Sendable, Hashable, Identifiable {
 
     public init(id: String, title: String, start: Date, end: Date, isAllDay: Bool = false, calendarID: String,
                 calendarTitle: String = "", location: String? = nil, notes: String? = nil, person: String? = nil,
-                fromOthers: Bool = false) {
+                fromOthers: Bool = false, place: GeoPoint? = nil) {
         self.fromOthers = fromOthers
+        self.place = place
         self.id = id
         self.title = title
         self.start = start

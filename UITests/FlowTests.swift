@@ -381,6 +381,58 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(row.waitForNonExistence(timeout: 5), "The profile is still there after Delete.")
     }
 
+    /// Home saved, Travel times on, and an event with a place: its row says when to leave, Directions
+    /// names the app each way of travelling opens, and the Sent log lists Apple Maps with no place.
+    /// In test mode Apple Maps isn't asked: every journey takes 20 minutes and home is a made-up point.
+    @MainActor
+    func testAnEventWithAPlaceSaysWhenToLeaveAndOffersDirections() throws {
+        try launch()
+        turnOn("Calendars")
+        openSettings()
+        reach(button(startingWith: "Travel"))
+        type("1 Sample Street", into: app.textFields["Home address"].firstMatch)
+        hideKeyboard()
+        reach(app.buttons["Save home"].firstMatch)
+        XCTAssertTrue(find(app.buttons["Delete home"].firstMatch), "Home wasn't saved.")
+        switchOn("Leave-by times")
+        XCTAssertTrue(find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Usually travel by'")).firstMatch),
+                      "Travel times has no way of travelling to choose.")
+        snap("Settings, Travel")
+
+        let title = unique("Swimming")
+        open("Today")
+        app.buttons["Add event"].firstMatch.tap()
+        type(title, into: app.textFields["Title"].firstMatch)
+        type("Leisure Centre, London", into: app.textFields["Location"].firstMatch)
+        app.buttons["Add"].firstMatch.tap()
+        let row = eventRow(title)
+        XCTAssertTrue(find(row), "\(title) is not on Today.")
+        let leaving = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@ AND label CONTAINS 'Leave by '", title)).firstMatch
+        XCTAssertTrue(leaving.waitForExistence(timeout: 10), "The row doesn't say when to leave: \(row.label)")
+        snap("Leave by on the row")
+
+        let directions = app.buttons["Directions to \(title)"].firstMatch
+        reach(directions)
+        // No Citymapper app in the simulator, so London's public transport opens its website.
+        XCTAssertTrue(button(startingWith: "By public transport, in Citymapper").waitForExistence(timeout: 5),
+                      "Directions doesn't offer Citymapper for public transport in London.")
+        XCTAssertTrue(button(startingWith: "On foot, in Apple Maps").exists, "Walking doesn't open Apple Maps.")
+        snap("Directions")
+        // A tap outside the menu closes it without opening a maps app.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        XCTAssertTrue(button(startingWith: "On foot, in").waitForNonExistence(timeout: 5), "The Directions menu didn't close.")
+
+        openSettings()
+        reach(app.buttons["Sent log"].firstMatch)
+        XCTAssertTrue(find(text(containing: "Apple Maps")), "The Sent log doesn't list Apple Maps.")
+        XCTAssertFalse(text(containing: "Leisure Centre").exists, "The Sent log names the place.")
+        XCTAssertFalse(text(containing: "Sample Street").exists, "The Sent log names home.")
+        snap("Apple Maps in the Sent log")
+
+        deleteEvent(title)
+    }
+
     /// A date as a school letter writes it, such as "Friday 18 December".
     private func britishDate(daysFromNow days: Int) -> String {
         let formatter = DateFormatter()
