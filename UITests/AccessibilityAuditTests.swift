@@ -414,7 +414,9 @@ final class AccessibilityAuditTests: XCTestCase {
         try auditAtLargeText(app, "Sit with me, noticed", into: &findings)
         XCTAssertTrue(bring(use, in: app))
         use.tap()
-        XCTAssertFalse(use.waitForExistence(timeout: 2), "Once the length matches, the offer goes")
+        // The offer is still there the moment after the tap, so wait for it to go: waitForExistence
+        // returned at once while it was, and failed on a slow runner (run 49165099698).
+        XCTAssertTrue(use.waitForNonExistence(timeout: 5), "Once the length matches, the offer goes")
         app.buttons["Close"].firstMatch.tap()
         settle(app)
 
