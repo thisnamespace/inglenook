@@ -30,6 +30,13 @@ final class AccessibilityAuditTests: XCTestCase {
                     tabBarFindings += 1
                     return true
                 }
+                // A row that sits under iOS's floating tab bar is sampled through its glass. That is
+                // where the list happens to be scrolled, not the row's colours: Settings grew a row
+                // and its last ones moved under the bar.
+                if issue.auditType == .contrast, let element = issue.element, app.tabBars.firstMatch.exists,
+                   app.tabBars.firstMatch.frame.intersects(element.frame) {
+                    return true
+                }
                 // The audit enlarges the text, and a row it saw that is then pushed off screen is
                 // reported as not scaling, whether it does or not. Which rows that hits depends on the
                 // screen size and how full the list is. So a Dynamic Type finding on named text is
