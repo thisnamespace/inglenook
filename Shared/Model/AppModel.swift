@@ -263,6 +263,7 @@ final class AppModel {
     func eraseEverything() {
         try? store.erase()
         oldKeychainKeys.deleteAll()
+        CheckInLedgerStore.erase()
         vault = .fresh
         events = []
         reminders = []
@@ -464,7 +465,7 @@ final class AppModel {
     private func syncBriefing() async {
         guard state == .unlocked, !isUITest else { return }
         absorbBackgroundNudges()
-        let outside = vault.lockScreenSettings
+        let outside = lockScreenNow
         LockScreenStore.save(outside)
         #if os(iOS)
         WidgetCenter.shared.reloadAllTimelines()
@@ -504,7 +505,7 @@ final class AppModel {
         guard state == .unlocked else { return }
         if history != vault.nudgeHistory { update { $0.nudgeHistory = history } }
         // The clashes now known go outside the vault too, so the background check doesn't repeat them.
-        let outside = vault.lockScreenSettings
+        let outside = lockScreenNow
         if outside != LockScreenStore.load() { LockScreenStore.save(outside) }
     }
 

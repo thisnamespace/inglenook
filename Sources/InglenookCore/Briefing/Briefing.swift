@@ -48,15 +48,20 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// Present only while new-clash nudges are on, for the background check: the opaque keys
     /// of clashes already seen, and the nudges it scheduled. No titles, names or times in the clear.
     public var clashNudges: NudgeHistory?
+    /// The check-ins due over the next few days, so the widget and Siri can mark one done without
+    /// the vault. A random id, the day and the first ask's time; the question only at `.details`.
+    /// Nil when there are none.
+    public var checkIns: [LockScreenCheckIn]?
 
     public init(level: BriefingLevel = .off, hour: Int = 7, minute: Int = 0, personTags: [String: String] = [:],
-                remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil) {
+                remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil, checkIns: [LockScreenCheckIn]? = nil) {
         self.level = level
         self.hour = hour
         self.minute = minute
         self.personTags = personTags
         self.remindersReadable = remindersReadable
         self.clashNudges = clashNudges
+        self.checkIns = checkIns
     }
 
     // A file saved before `remindersReadable` existed still loads, with reminders kept private.
@@ -68,6 +73,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         personTags = try c.decode([String: String].self, forKey: .personTags)
         remindersReadable = try c.decodeIfPresent(Bool.self, forKey: .remindersReadable) ?? false
         clashNudges = try c.decodeIfPresent(NudgeHistory.self, forKey: .clashNudges)
+        checkIns = try c.decodeIfPresent([LockScreenCheckIn].self, forKey: .checkIns)
     }
 
     public static let off = LockScreenSettings()
