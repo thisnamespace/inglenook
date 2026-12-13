@@ -571,6 +571,7 @@ final class AppModel {
         if vault.policy.grant(for: .memory).access >= .read {
             items += vault.memory.map(\.contextItem)
         }
+        items += checkInContext()
         return items
     }
 
@@ -635,6 +636,10 @@ final class AppModel {
         try await requireConsent(from: origin)
         let all = await context()
         var visible = ContextGate.filter(all, policy: vault.policy, brain: vault.brain.kind)
+        // An item the question names by id goes first, so a small model's window keeps it: Ask for
+        // a suggestion names its check-in that way.
+        let named = visible.filter { question.contains($0.id) }
+        if !named.isEmpty { visible = named + visible.filter { !question.contains($0.id) } }
         // Apple's on-device model has a small context window, so it gets the nearest items first.
         // How many depends on the phone: see OnDeviceBudget.
         if vault.brain.kind == .onDevice { visible = Array(visible.prefix(OnDeviceBrain.contextItemLimit)) }
@@ -848,6 +853,8 @@ final class AppModel {
             return named("Delete", TidyRules.ids(a["listIDs"]), "list", "lists") {
                 self.sources.collectionTitle(id: $0, list: true)
             }
+        case CheckInChange.tool:
+            return checkInProposal(action, askedBy: who)
         default:
             return .success(sentence(for: action))
         }
@@ -988,6 +995,19 @@ final class AppModel {
             message = try await sources.removeCalendars(TidyRules.ids(action.arguments["listIDs"]), lists: true)
         case OutgoingMessage.tool, OutgoingEmail.tool, InviteFile.tool, ShortcutLink.tool:
             message = try await handOff(action)
+        case CheckInChange.tool:
+            // Only reached after Confirm: the tool always waits (rule 4). The change runs as a trial.
+            guard let id = action.arguments["checkInID"], let change = CheckInChange.parse(action.arguments) else {
+                throw DeviceSourceError.badArgument("change")
+            }
+            // Who suggested it, for What Inglenook knows: the brain by name, or the app or answer it came from.
+            let who = by.map { $0 == BrainKind.onDevice.name ? "Apple's on-device model" : $0 }
+                ?? LearningSource(proposer: proposer, fromMail: action.fromMail).phrase
+            if let problem = await startTrial(change, checkInID: id, suggestedBy: who) {
+                throw DeviceSourceError.invalid(problem)
+            }
+            let ends = checkInTrial(id)?.ends(.current).formatted(date: .abbreviated, time: .omitted) ?? ""
+            message = "Trying for \(CheckInTrial.days) days: \(change.label). On \(ends) Inglenook shows the counts before and after, to keep it or go back."
         default:
             throw DeviceSourceError.badArgument("action")
         }
@@ -1086,6 +1106,7 @@ final class AppModel {
         case "reminders.deleteMany": return "Delete " + TidyRules.count(TidyRules.ids(a["reminderIDs"]).count, "reminder", "reminders")
         case "calendar.deleteCalendars": return "Delete " + TidyRules.count(TidyRules.ids(a["calendarIDs"]).count, "calendar", "calendars")
         case "reminders.deleteLists": return "Delete " + TidyRules.count(TidyRules.ids(a["listIDs"]).count, "list", "lists")
+        case CheckInChange.tool: return CheckInChange.parse(a).map { "Try for 7 days: \($0.label)" } ?? "Change a check-in"
         default: return action.tool
         }
     }

@@ -13,6 +13,9 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
     case macApps
     case family
     case capture
+    /// Check-in history: the patterns Inglenook counts from it, and the changes it or a brain
+    /// suggests. Never a fact in Memory; see `CheckInPatterns` and `CheckInTrials`.
+    case checkIns
 
     /// Who a fact was learned from, given who proposed it. An email wins over everything else.
     public init(proposer: Proposer, fromMail: Bool) {
@@ -36,6 +39,7 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
         case .macApps: "AI apps on this Mac"
         case .family: "Family phones"
         case .capture: "Capture"
+        case .checkIns: "Check-ins"
         }
     }
 
@@ -49,6 +53,7 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
         case .macApps: "an AI app on this Mac"
         case .family: "a family member's phone"
         case .capture: "a capture"
+        case .checkIns: "your check-ins"
         }
     }
 

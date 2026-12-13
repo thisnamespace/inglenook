@@ -447,6 +447,63 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// A 7 day trial that has ended, with the counts before and after and Keep it, and What
+    /// Inglenook knows, Check-ins, where each day says where it came from and shows its note.
+    /// Invented check-ins and days are seeded.
+    @MainActor
+    func testATrialAndCheckInsInWhatInglenookKnowsPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedLearning",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+        let anything = app.descendants(matching: .any)
+
+        open("Today", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "watered the plants")).firstMatch, in: app)
+        settle(app)
+        let history = app.buttons["History"].firstMatch
+        _ = history.waitForExistence(timeout: 3)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(bring(history, in: app), "History should be on the check-in's sheet")
+        history.tap()
+        settle(app)
+        let keep = app.buttons["Keep it"].firstMatch
+        XCTAssertTrue(bring(keep, in: app), "An ended trial should offer Keep it")
+        XCTAssertTrue(app.buttons["Go back to 18:00"].firstMatch.exists, "An ended trial should offer going back")
+        let counts = "In the 7 days before the trial: done 3 of 7 due days. In the 7 days of it: done 6 of 7 due days."
+        XCTAssertTrue(anything.matching(NSPredicate(format: "label CONTAINS %@", counts)).firstMatch.exists,
+                      "The counts before and after should show, each with its count")
+        settle(app)
+        try auditAtLargeText(app, "History, trial ended", into: &findings) { label in
+            label.contains("trial") || label.contains("Keep") || label.contains("Go back") || label.contains("Trying")
+        }
+        // The audit moves the list, and a row scrolled away is unloaded.
+        XCTAssertTrue(bring(keep, in: app))
+        keep.tap()
+        XCTAssertFalse(keep.waitForExistence(timeout: 2), "Keep it closes the trial")
+        app.terminate()
+
+        let knows = XCUIApplication()
+        knows.launchArguments = app.launchArguments
+        knows.launch()
+        open("Settings", in: knows)
+        tapWhenVisible(knows.buttons["What Inglenook knows"].firstMatch, in: knows)
+        settle(knows)
+        let fish = knows.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Have you fed the fish?")).firstMatch
+        XCTAssertTrue(bring(fish, in: knows), "Check-ins should be listed in What Inglenook knows")
+        fish.tap()
+        settle(knows)
+        let all = knows.descendants(matching: .any)
+        let note = all.matching(NSPredicate(format: "label CONTAINS %@", "Note: Ran late after school")).firstMatch
+        XCTAssertTrue(bring(note, in: knows), "A day's note should be listed")
+        XCTAssertTrue(all.matching(NSPredicate(format: "label CONTAINS %@", "Recorded when it was answered.")).firstMatch.exists,
+                      "Each day should say where it came from")
+        settle(knows)
+        try auditAtLargeText(knows, "What Inglenook knows, a check-in", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Audits the screen showing, for a launch at an accessibility text size. Dynamic Type is left
     /// out: at that size the clipped-text check is the one that shows a row that doesn't grow.
     @MainActor

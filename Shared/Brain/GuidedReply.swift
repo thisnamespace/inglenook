@@ -70,13 +70,21 @@ struct GuidedAction {
     var subject: String?
     var body: String?
     var name: String?
+    var checkInID: String?
+    @Guide(description: "24-hour time, such as 08:30")
+    var firstAsk: String?
+    @Guide(description: "24-hour time, such as 11:00")
+    var lastAsk: String?
+    @Guide(description: "Minutes, such as 30")
+    var gap: String?
 
     var proposed: ProposedAction {
         let values: [(String, String?)] = [
             ("title", title), ("start", start), ("end", end), ("person", person), ("eventID", eventID),
             ("eventIDs", eventIDs), ("calendarIDs", calendarIDs), ("due", due), ("list", list), ("reminderID", reminderID),
             ("reminderIDs", reminderIDs), ("listIDs", listIDs), ("text", text), ("query", query), ("photoIDs", photoIDs),
-            ("to", to), ("subject", subject), ("body", body), ("name", name)
+            ("to", to), ("subject", subject), ("body", body), ("name", name), ("checkInID", checkInID),
+            ("firstAsk", firstAsk), ("lastAsk", lastAsk), ("gap", gap)
         ]
         var arguments: [String: String] = [:]
         for (name, value) in values {
