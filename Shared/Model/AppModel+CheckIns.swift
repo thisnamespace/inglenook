@@ -204,7 +204,17 @@ extension AppModel {
         }
         if log != vault.checkInLog { update { $0.checkInLog = log } }
         let routines = Set(checkIns.filter { $0.routineSteps.count > 1 }.map(\.id))
-        let pending = await CheckInScheduler.reschedule(asks, routines: routines, calendar: calendar, now: now)
+        // The spoken clips for voice steps, worded at the same level. Made here, while unlocked;
+        // one no longer wanted, as when its check-in is deleted, is removed.
+        var sounds: [String: String] = [:]
+        #if os(iOS)
+        let clips = CheckInPlanner.clips(checkIns: checkIns, level: vault.lockScreenSettings.level, titles: titles)
+        let made = await CheckInClipStore.sync(clips, voice: VoiceLibrary.voice(saved: vault.voice.identifier))
+        for clip in clips where made.contains(clip.file) {
+            sounds[CheckInScheduler.soundKey(clip.checkInID, clip.step)] = clip.file
+        }
+        #endif
+        let pending = await CheckInScheduler.reschedule(asks, routines: routines, sounds: sounds, calendar: calendar, now: now)
         // The widget and Siri see the same list: what is still waiting, and nothing once answered.
         let outside = lockScreenNow
         if outside != LockScreenStore.load() {
