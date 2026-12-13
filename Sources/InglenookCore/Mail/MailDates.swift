@@ -27,17 +27,30 @@ public enum MailDates {
                                   now: Date, calendar: Calendar) -> MailSuggestion? {
         let provenance = MailProvenance(message, warnings: SenderChecks.warnings(for: message, knownSenders: knownSenders))
 
-        if message.senderCheck == .passed, let html = message.html,
-           let draft = SchemaOrgEvents.draft(in: html, calendar: calendar), isAhead(draft, now: now, calendar: calendar) {
+        if let draft = schemaDraft(for: message, now: now, calendar: calendar) {
             return MailSuggestion(kind: .event, draft: draft, provenance: provenance)
         }
 
-        let known = SenderChecks.knownSender(for: message, in: knownSenders) != nil
-        guard known || mentionsKeyword(message) else { return nil }
+        guard worthReading(message, knownSenders: knownSenders) else { return nil }
         guard let found = find(in: message, calendar: calendar), isAhead(found.draft, now: now, calendar: calendar) else {
             return nil
         }
         return MailSuggestion(kind: found.kind, draft: found.draft, provenance: provenance)
+    }
+
+    /// The event in the sender's schema.org data, used only when Gmail checked the sender and the
+    /// event hasn't passed.
+    static func schemaDraft(for message: MailSummary, now: Date, calendar: Calendar) -> EventDraft? {
+        guard message.senderCheck == .passed, let html = message.html,
+              let draft = SchemaOrgEvents.draft(in: html, calendar: calendar),
+              isAhead(draft, now: now, calendar: calendar) else { return nil }
+        return draft
+    }
+
+    /// True for a message from a known sender, or one that mentions one of the `keywords`. Only these
+    /// are read for dates, by the rules or by Apple's model.
+    static func worthReading(_ message: MailSummary, knownSenders: [KnownSender]) -> Bool {
+        SenderChecks.knownSender(for: message, in: knownSenders) != nil || mentionsKeyword(message)
     }
 
     // MARK: Reading the text
