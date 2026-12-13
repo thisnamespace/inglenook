@@ -204,6 +204,9 @@ struct ConversationThread: View {
             .sensoryFeedback(trigger: confirmFeedback) { _, feedback in
                 feedback.map { $0.refused ? .warning : .success }
             }
+            // The keyboard stays up after Send and covers the tab bar. Dragging the thread down
+            // puts it away, as in Messages.
+            .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) {
                 HStack(alignment: .bottom) {
                     TextField(model.exchanges.isEmpty ? "What's on this week?" : "Reply", text: $question, axis: .vertical)
