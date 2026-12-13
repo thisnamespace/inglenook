@@ -56,4 +56,58 @@ struct ExtraSupportTests {
         empty["extraSupport"] = nil
         #expect(try JSONDecoder().decode(Vault.self, from: JSONSerialization.data(withJSONObject: empty)).extraSupport == .off)
     }
+
+    // MARK: The spoken clip
+
+    var medication: CheckIn {
+        CheckIn(id: "med", subject: .own(question: "Have you taken your morning medication?"), person: "Sam Rivers",
+                start: 8 * 60, lastAsk: 11 * 60, keepAsking: true, steps: [.banner, .voice, .voiceTwice],
+                shrinkingGap: true, created: date("2026-12-07T00:00:00Z"))
+    }
+
+    @Test func atCountsOnlyAClipSaysAFirstNameAndNoQuestion() {
+        #expect(CheckInPlanner.clipText(medication, step: .voice, level: .summary) == "Sam, check-in.")
+        #expect(CheckInPlanner.clipText(medication, step: .voiceTwice, level: .summary) == "Sam, check-in. Sam, check-in.")
+        var nobody = medication
+        nobody.person = nil
+        #expect(CheckInPlanner.clipText(nobody, step: .voice, level: .summary) == "Check-in.")
+        for clip in CheckInPlanner.clips(checkIns: [medication], level: .summary) {
+            #expect(!clip.text.contains("medication"))
+            #expect(!clip.text.contains("Rivers"))
+        }
+    }
+
+    @Test func atTitlesAClipSaysTheQuestionAndWithTheBriefingOffThereIsNone() {
+        #expect(CheckInPlanner.clipText(medication, step: .voice, level: .details) == "Sam, Have you taken your morning medication?")
+        #expect(CheckInPlanner.clipText(medication, step: .banner, level: .details) == nil)
+        #expect(CheckInPlanner.clips(checkIns: [medication], level: .off).isEmpty)
+    }
+
+    @Test func aClipsFileNameSaysNothingAndChangesWithTheWords() {
+        let clips = CheckInPlanner.clips(checkIns: [medication], level: .details)
+        #expect(clips.map(\.step) == [.voice, .voiceTwice])
+        for clip in clips {
+            #expect(clip.file.hasPrefix(CheckInPlanner.clipPrefix))
+            #expect(clip.file.hasSuffix(".caf"))
+            #expect(!clip.file.contains("med"))
+            #expect(!clip.file.lowercased().contains("sam"))
+        }
+        let counts = CheckInPlanner.clips(checkIns: [medication], level: .summary)
+        #expect(Set(clips.map(\.file)).isDisjoint(with: counts.map(\.file)))
+    }
+
+    @Test func aDeletedCheckInOrOneWithStrongerAsksOffWantsNoClip() {
+        #expect(CheckInPlanner.clips(checkIns: [], level: .details).isEmpty)
+        let plain = ExtraSupport(asked: true, features: [.keepAsking]).applied(to: medication)
+        #expect(plain.steps == [.banner])
+        #expect(!plain.shrinkingGap)
+        #expect(CheckInPlanner.clips(checkIns: [plain], level: .details).isEmpty)
+    }
+
+    @Test func aClipLongerThanIOSPlaysIsNotKept() {
+        #expect(CheckInPlanner.clipFits(seconds: 4))
+        #expect(CheckInPlanner.clipFits(seconds: 29))
+        #expect(!CheckInPlanner.clipFits(seconds: 29.5))
+        #expect(!CheckInPlanner.clipFits(seconds: 0))
+    }
 }

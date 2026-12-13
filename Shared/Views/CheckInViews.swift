@@ -228,6 +228,10 @@ struct CheckInEditor: View {
     @State private var isMedication: Bool
     @State private var routine: [String]
     @State private var afterLastEvent: Bool
+    /// How far the asks climb: 0 is the sound each time, 1 speaks from the second ask, 2 also
+    /// says it twice from the third.
+    @State private var voiceSteps: Int
+    @State private var shrinkingGap: Bool
     private let original: CheckIn
     private let isNew: Bool
 
@@ -246,6 +250,8 @@ struct CheckInEditor: View {
         _last = State(initialValue: Self.date(checkIn.lastAsk))
         _keepAsking = State(initialValue: checkIn.keepAsking)
         _gap = State(initialValue: checkIn.gap)
+        _voiceSteps = State(initialValue: checkIn.steps.contains(.voiceTwice) ? 2 : checkIn.steps.contains(.voice) ? 1 : 0)
+        _shrinkingGap = State(initialValue: checkIn.shrinkingGap)
         _maxTries = State(initialValue: checkIn.maxTries)
         _isMedication = State(initialValue: checkIn.isMedication)
         _routine = State(initialValue: checkIn.routineSteps)
@@ -297,6 +303,27 @@ struct CheckInEditor: View {
                         : "After the last ask, an unanswered check-in is Not marked. Tomorrow starts clean.")
                 }
 
+                // Stronger asks, part of Extra support: absent while off, and what was saved is kept.
+                if keepAsking, model.extraSupport.has(.keepAsking), model.extraSupport.has(.ladder) {
+                    Section {
+                        // Two switches, not a picker: a picker's value is cut short at large text sizes.
+                        Toggle("Say it aloud from the second ask", isOn: Binding(
+                            get: { voiceSteps >= 1 },
+                            set: { voiceSteps = $0 ? max(voiceSteps, 1) : 0 }))
+                        if voiceSteps >= 1 {
+                            Toggle("Say it twice from the third ask", isOn: Binding(
+                                get: { voiceSteps >= 2 },
+                                set: { voiceSteps = $0 ? 2 : 1 }))
+                        }
+                        Toggle("Ask more often from the third ask", isOn: $shrinkingGap)
+                    } footer: {
+                        FooterText("Said aloud, the ask is a short clip in the voice chosen in Settings, made on this device. "
+                            + "The clip sits outside the vault so iOS can play it while Inglenook is locked. "
+                            + "At Counts only it says a first name and \"check-in\". At Titles, times and names it says the question. "
+                            + "With the briefing off there is no clip, only the sound. It is deleted with the check-in.")
+                    }
+                }
+
                 if case .own = original.subject, model.extraSupport.has(.routines) {
                     Section {
                         ForEach(routine.indices, id: \.self) { index in
@@ -341,6 +368,15 @@ struct CheckInEditor: View {
         return !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !weekdays.isEmpty
     }
 
+    /// The steps chosen. An alarm step saved by a later build is kept.
+    private var steps: [CheckInStep] {
+        var steps: [CheckInStep] = [.banner]
+        if voiceSteps >= 1 { steps.append(.voice) }
+        if voiceSteps >= 2 { steps.append(.voiceTwice) }
+        if original.steps.contains(.alarm) { steps.append(.alarm) }
+        return steps
+    }
+
     private var lockScreenNote: String {
         switch model.vault.lockScreenSettings.level {
         case .details: "On the lock screen it shows the question and whose it is, as your briefing level allows."
@@ -355,8 +391,8 @@ struct CheckInEditor: View {
         }
         let saved = CheckIn(id: checkIn.id, subject: checkIn.subject, person: person.isEmpty ? nil : person,
                             weekdays: weekdays, start: Self.minutes(start), lastAsk: Self.minutes(last), gap: gap,
-                            maxTries: maxTries, keepAsking: keepAsking, steps: checkIn.steps,
-                            shrinkingGap: checkIn.shrinkingGap, isMedication: isMedication, created: checkIn.created,
+                            maxTries: maxTries, keepAsking: keepAsking, steps: steps,
+                            shrinkingGap: shrinkingGap, isMedication: isMedication, created: checkIn.created,
                             routine: routine, afterLastEvent: afterLastEvent)
         Task {
             await model.saveCheckIn(saved)

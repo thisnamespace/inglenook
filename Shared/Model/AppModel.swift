@@ -268,6 +268,9 @@ final class AppModel {
         try? store.erase()
         oldKeychainKeys.deleteAll()
         CheckInLedgerStore.erase()
+        #if os(iOS)
+        CheckInClipStore.eraseAll()
+        #endif
         vault = .fresh
         events = []
         reminders = []

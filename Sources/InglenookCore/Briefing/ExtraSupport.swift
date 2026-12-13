@@ -3,6 +3,7 @@ import Foundation
 /// A feature of the Extra support add-on. Each has its own switch, and is absent while off.
 public enum ExtraSupportFeature: String, Codable, Sendable, CaseIterable, Identifiable {
     case keepAsking
+    case ladder
     case routines
     case nowView
     case roughDay
@@ -12,6 +13,7 @@ public enum ExtraSupportFeature: String, Codable, Sendable, CaseIterable, Identi
     public var title: String {
         switch self {
         case .keepAsking: "Keep asking until answered"
+        case .ladder: "Stronger asks"
         case .routines: "Routines, one step at a time"
         case .nowView: "Now view"
         case .roughDay: "Rough day switch"
@@ -21,6 +23,7 @@ public enum ExtraSupportFeature: String, Codable, Sendable, CaseIterable, Identi
     public var detail: String {
         switch self {
         case .keepAsking: "A check-in can ask again every few minutes until you answer, up to its last ask."
+        case .ladder: "From the second ask, a check-in can say its words aloud in place of the sound, then say them twice and ask more often."
         case .routines: "A check-in can be a list of steps, such as Medication, Breakfast, Teeth, shown one at a time."
         case .nowView: "A button on Today that shows only what is on, the one thing to do, and what is next."
         case .roughDay: "A button on Today that offers to move what can wait to tomorrow."
@@ -53,6 +56,11 @@ public struct ExtraSupport: Codable, Sendable, Equatable {
     public func applied(to checkIn: CheckIn) -> CheckIn {
         var result = checkIn
         if !has(.keepAsking) { result.keepAsking = false }
+        // The ladder only climbs while a check-in keeps asking.
+        if !has(.ladder) || !result.keepAsking {
+            result.steps = [.banner]
+            result.shrinkingGap = false
+        }
         if !has(.routines) { result.routine = nil }
         return result
     }
