@@ -81,7 +81,7 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
   - The idea: share a screenshot, a photo of a school letter, some text or a link to Inglenook, and it proposes events and reminders for you to confirm.
   - The hard part: a share extension can't open the vault, and rule 10 allows nothing else outside it. Write `docs/plans/capture.md` first. It should answer how the item reaches the app (held in memory and handed over as the app opens, or a rule change for one short-lived encrypted file), and read text from images on the device with Vision. Ask Michael before building.
   - Plan in review: `docs/plans/capture.md`, pull request #23. It has 7 decisions for Michael.
-- [ ] **2.5 Mail-style event rows and the Confirm / Skip control from the mockups.** **Ready**: Michael said yes on 13 Dec 2026. Branch `feat/mail-style-rows`.
+- [x] **2.5 Mail-style event rows and the Confirm / Skip control from the mockups.** **In review**, #PR. Michael said yes on 13 Dec 2026. Branch `feat/mail-style-rows`. Event rows on Today, Now and under answers in Ask have the person's disc, the time and a chevron on the right, and the clash in words; a tap opens an event Inglenook may change. Confirm and Skip are a capsule pair at equal width, also on Capture. The Board's cards have the disc and say each clash.
 - [x] **2.6 Choose how each action is approved.** #29, **Done**. Agreed with Michael on 10 Dec 2026. Branch `feat/approvals`.
   - Replace the single "Ask before every change" switch per source with a choice per kind of action: Ask each time (the default), Allow and tell me, or Never.
   - "Allow and tell me" runs the action, sends a notification and offers undo for a few minutes. Every such action is listed, as sends are in the Sent log.
@@ -217,3 +217,4 @@ Plan: `docs/plans/extra-support.md`, written 12 Dec 2026 from a conversation wit
 - Apps can't read or set who a reminder is assigned to in Apple's Reminders. Family connecting has to carry "who does this chore" itself.
 - The same shared calendar has a different `calendarIdentifier` on each phone.
 - The Homebase screens mockups (a Claude design canvas, not in this repo) still show a Skills tab. Michael's to update.
+- An event Inglenook may not change has no details sheet, so its row has no chevron and a tap does nothing; `EventRow.md` asks for one (found in 2.5).
