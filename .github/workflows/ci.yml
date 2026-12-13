@@ -128,8 +128,9 @@ jobs:
               -skip-testing:InglenookUITests/BrainFlowTests
               -skip-testing:InglenookUITests/PrivacyFlowTests
           # What a person does, start to finish: by hand, with a scripted brain, and the privacy
-          # promises. About 18 minutes on a Mac at a desk, so the limit leaves room for a slow runner
-          # and for the one retry.
+          # promises. About 18 minutes on a Mac at a desk and 30 to 41 on a runner, so the limit
+          # leaves room for a slow runner and for the one retry, which runs only the tests that
+          # stalled. Running them all again didn't fit (run 49107632484).
           - name: iPhone flows
             device: iphone
             report: iphone-flows
@@ -199,6 +200,9 @@ jobs:
       # A failure is retried once, and only when the log shows the runner stalled and not the app:
       # the simulator's accessibility service never loaded (run 49034273313), or a UI query timed
       # out (run 48996457057). The simulator is restarted first. Any other failure fails first time.
+      # The retry runs only the tests that failed, since the rest have passed already; a full second
+      # run of the flows took longer than their limit (run 49107632484). The first try's report is
+      # kept beside the retry's.
       - name: Tests (blocking)
         timeout-minutes: ${{ matrix.minutes }}
         run: |
@@ -208,9 +212,9 @@ jobs:
             xcodebuild test-without-building -project Inglenook.xcodeproj -scheme Inglenook \
               -destination "platform=iOS Simulator,id=$SIM_ID" \
               -resultBundlePath TestResults.xcresult \
-              ${{ matrix.tests }} CODE_SIGNING_ALLOWED=NO 2>&1 | tee tests.log
+              "$@" CODE_SIGNING_ALLOWED=NO 2>&1 | tee tests.log
           }
-          if run_tests; then exit 0; fi
+          if run_tests ${{ matrix.tests }}; then exit 0; fi
           STALL='Timed out waiting for AX loaded notification|failed to initialize for UI testing|Timed out while evaluating UI query|Timed out while loading Accessibility'
           if ! grep -qE "$STALL" tests.log; then
             echo "The tests failed, and not from a runner stall. Not retrying."
@@ -220,7 +224,17 @@ jobs:
           xcrun simctl shutdown "$SIM_ID" || true
           xcrun simctl boot "$SIM_ID"
           xcrun simctl bootstatus "$SIM_ID" -b
-          run_tests
+          # xcodebuild lists each failed test under "Failing tests:" as "Class.test()". With no list,
+          # such as when the runner never started, everything runs again.
+          FAILED="$(awk '/^Failing tests:/ { f = 1; next } f && !/^[[:space:]]+[A-Za-z0-9_]+\.[A-Za-z0-9_]+\(\)$/ { f = 0 } f' tests.log \
+            | sed -E 's/^[[:space:]]+([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)\(\)$/-only-testing:InglenookUITests\/\1\/\2/' | sort -u)"
+          mv TestResults.xcresult TestResults-first-try.xcresult || true
+          if [ -n "$FAILED" ]; then
+            echo "Running again: $(echo "$FAILED" | paste -sd ' ' -)"
+            run_tests $FAILED
+          else
+            run_tests ${{ matrix.tests }}
+          fi
       # The report Xcode opens: each flow's screenshots, and a screen recording of any test that
       # failed. The simulator is new each run and the flows use invented names (AGENTS.md rule 7).
       - name: Keep the test report
@@ -228,7 +242,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-report-${{ matrix.report }}
-          path: TestResults.xcresult
+          path: |
+            TestResults.xcresult
+            TestResults-first-try.xcresult
           retention-days: 14
           if-no-files-found: ignore
       - name: What the app logged (only when the tests fail)
