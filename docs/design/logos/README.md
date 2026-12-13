@@ -5,6 +5,7 @@ The mark is the arch with an ember in it: a fireplace opening that also reads as
 - `app-icon.svg`: the app icon artwork, full bleed at 1024px. The ground is `mark-ground`, the arch is `mark-arch`, the ember is `mark-ember`. iOS, macOS and Android apply their own corner mask, so the file has square corners. Ship it in the light, dark and tinted appearances, with the arch and the ember as separate layers over the ground, so each system can apply its own treatment.
 - `mark.svg`: the mark for light grounds (`plaster`, `plaster-raised`). The arch is near-black (#1C1B18), the ember is light `ember`.
 - `mark-on-dark.svg`: the mark for dark grounds. The arch is off-white (#F3EFE7), the ember is dark `ember`.
+- `social-preview.png`: the 1280 by 640 image shown when a link to the repository or the page is shared: the icon, the name and one sentence on `plaster`. `scripts/make-social-preview.swift` writes it. Upload it in the repository's Settings, General, Social preview.
 
 The colours are fixed in each file, because an image cannot take its colour from the page. Pick the file for the ground.
 

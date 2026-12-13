@@ -1,3 +1,5 @@
+<img src="docs/design/logos/app-icon.svg" width="96" alt="">
+
 # Inglenook
 
 A family assistant for iPhone, iPad and Mac that orchestrates your calendars, reminders and the AI you choose. It lives on the device. There is no Inglenook server.
