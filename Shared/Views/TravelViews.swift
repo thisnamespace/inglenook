@@ -155,10 +155,9 @@ struct TravelSettingsView: View {
     }
 }
 
-/// A menu picker, which at the accessibility text sizes becomes its label on one row and a row
-/// for each choice, where the label and a menu side by side would clip.
+/// A picker whose choices open on their own screen on iPhone and iPad, where a menu beside its
+/// label would clip at the accessibility text sizes.
 private struct StackedPicker<Choice: Hashable>: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
     let title: String
     @Binding var selection: Choice
     let choices: [Choice]
@@ -173,13 +172,11 @@ private struct StackedPicker<Choice: Hashable>: View {
 
     var body: some View {
         #if os(iOS)
-        if typeSize.isAccessibilitySize {
-            // The label on its own row, then a row for each choice, so neither has to share the width.
-            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-            picker.pickerStyle(.inline).labelsHidden()
-        } else {
-            picker
-        }
+        // One layout at every size: the choices open on their own screen, and the row stacks its
+        // label over the choice at the larger sizes. Switching to a different layout at the
+        // accessibility sizes cut the label off while the text size changed (the iPad audit's
+        // clipped-text check, 13 Dec 2026).
+        picker.pickerStyle(.navigationLink)
         #else
         picker
         #endif
