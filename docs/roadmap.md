@@ -137,7 +137,7 @@ Plan: `docs/plans/email.md`. Its 7 decisions were agreed on 10 Dec 2026: all the
 - [x] 4.2 Core: PKCE and Google OAuth requests, all through `NetworkGuard`. #25, **Done**.
 - [x] 4.3 Core: finding dates, sender checks, the forged-sender test. #35, **Done**.
 - [ ] 4.4 On-device extraction with Apple's model behind `#available`. The model gets no tools.
-- [ ] 4.5 Clean-up: newsletter groups, archive in approved batches, one-click unsubscribe.
+- [ ] 4.5 Clean-up: newsletter groups, archive in approved batches, one-click unsubscribe. Core **In review**: grouping by `List-Id`, batches of 1,000, the label-and-archive request refused below Read and write, the RFC 8058 POST, and the one-off allowance for the sender's host. Still to build once Gmail can be signed in to: the Clean up screen with counts and Approve, the sheet naming the host, sending through `GuardedHTTP`, and the README rows.
 - [ ] 4.6 Outlook through Microsoft Graph, if Michael chooses it.
 - [ ] 4.7 README section for email.
 
