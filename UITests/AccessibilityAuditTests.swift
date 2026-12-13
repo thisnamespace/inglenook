@@ -326,6 +326,67 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Learning what works, with five invented days and sessions seeded: what was noticed about a
+    /// task in Sit with me, and about a check-in in its History, where Not now sends the offer away.
+    @MainActor
+    func testLearningWhatWorksPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedLearning",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+        let anything = app.descendants(matching: .any)
+
+        open("Today", in: app)
+        tapWhenVisible(app.buttons["Sit with me"].firstMatch, in: app)
+        let task = app.textFields.firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Use 15 minutes"].exists, "Nothing is noticed before a task is named")
+        task.tap()
+        task.typeText("washing up\n")
+        let use = app.buttons["Use 15 minutes"].firstMatch
+        // Below the first rows at this text size.
+        var swipes = 0
+        while !use.waitForExistence(timeout: 2) && swipes < 6 {
+            app.swipeUp()
+            swipes += 1
+        }
+        XCTAssertTrue(use.exists, "Five sessions of about 14 minutes should offer 15")
+        XCTAssertTrue(anything.matching(NSPredicate(format: "label CONTAINS %@", "takes about 14 minutes. You usually plan 20. From 5 sessions.")).firstMatch.exists)
+        settle(app)
+        try auditAtLargeText(app, "Sit with me, noticed", into: &findings)
+        XCTAssertTrue(bring(use, in: app))
+        use.tap()
+        XCTAssertFalse(use.waitForExistence(timeout: 2), "Once the length matches, the offer goes")
+        app.buttons["Close"].firstMatch.tap()
+        settle(app)
+
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "fed the fish")).firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons["History"].firstMatch, in: app)
+        settle(app)
+        let notNow = app.buttons["Not now"].firstMatch
+        XCTAssertTrue(bring(notNow, in: app), "Five late days should bring an offer")
+        settle(app)
+        notNow.tap()
+        // A tap while the list is still settling can miss.
+        if notNow.waitForExistence(timeout: 2), notNow.isHittable { notNow.tap() }
+        XCTAssertFalse(notNow.waitForExistence(timeout: 2), "Not now sends the offer away")
+        // The rows above the offer scrolled off while reaching it.
+        let counted = anything.matching(NSPredicate(format: "label CONTAINS %@", "Usually marked done at about")).firstMatch
+        swipes = 0
+        while !counted.waitForExistence(timeout: 2) && swipes < 4 {
+            app.swipeDown()
+            swipes += 1
+        }
+        XCTAssertTrue(counted.exists, "What was counted stays")
+        settle(app)
+        try auditAtLargeText(app, "History, noticed", into: &findings) { label in
+            label.contains("Usually") || label.contains("Noticed") || label.contains("Counted")
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Audits the screen showing, for a launch at an accessibility text size. Dynamic Type is left
     /// out: at that size the clipped-text check is the one that shows a row that doesn't grow.
     @MainActor
@@ -484,6 +545,18 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["History"].firstMatch, in: app)
         settle(app)
         visit("History")
+    }
+
+    /// Scrolls until the element can be tapped, down the screen first and then back up, since a
+    /// list drops rows that have scrolled away. Returns whether it got there.
+    @MainActor
+    @discardableResult
+    private func bring(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        for step in 0..<12 {
+            if element.waitForExistence(timeout: 1), element.isHittable { return true }
+            if step < 5 { app.swipeUp() } else { app.swipeDown() }
+        }
+        return element.exists && element.isHittable
     }
 
     @MainActor
