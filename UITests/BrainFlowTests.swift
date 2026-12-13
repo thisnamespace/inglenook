@@ -172,6 +172,45 @@ final class BrainFlowTests: FlowTestCase {
         snap("Fact listed as the brain's")
     }
 
+    /// Ask for a suggestion on a check-in's History goes through Ask; the brain's change waits with
+    /// the check-in named and Inglenook's own counts, and Confirm starts a 7 day trial (roadmap 8.9).
+    @MainActor
+    func testABrainsCheckInChangeWaitsThenRunsAsATrial() throws {
+        try launch(brain: .scripted, script: [
+            "suggest at most one change": [
+                "reply": "It is usually done later than it first asks.",
+                "actions": [["tool": "checkins.change",
+                             "arguments": ["checkInID": "{{id:Have you fed the fish?}}", "firstAsk": "08:30"]]]]
+        ], arguments: ["-InglenookSeedLearning"])
+        turnOn("Check-ins")
+
+        open("Today")
+        reach(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "fed the fish")).firstMatch)
+        let history = app.buttons["History"].firstMatch
+        reach(history)
+        let askFor = app.buttons["Ask for a suggestion"].firstMatch
+        XCTAssertTrue(find(askFor), "History doesn't offer Ask for a suggestion with Check-ins on.")
+        snap("Ask for a suggestion on History")
+        askFor.tap()
+
+        XCTAssertTrue(app.staticTexts["Inglenook: It is usually done later than it first asks."].firstMatch.waitForExistence(timeout: 10),
+                      "Ask did not answer the suggestion.")
+        XCTAssertTrue(text(containing: "Try for 7 days: Have you fed the fish?, first ask at 08:30, not 08:00").waitForExistence(timeout: 5),
+                      "The change doesn't name the check-in and what it changes.")
+        XCTAssertTrue(text(containing: "from 5 days").exists, "The change doesn't show Inglenook's own counts.")
+        snap("Check-in change waiting in Ask")
+        reach(app.buttons["Confirm"].firstMatch)
+        XCTAssertTrue(text(containing: "Trying for 7 days: first ask at 08:30").waitForExistence(timeout: 5),
+                      "Confirm didn't start the trial.")
+
+        open("Today")
+        reach(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "fed the fish")).firstMatch)
+        reach(app.buttons["History"].firstMatch)
+        XCTAssertTrue(find(app.staticTexts["On a 7 day trial"].firstMatch), "History doesn't show the trial.")
+        XCTAssertTrue(text(containing: "Suggested by Apple's on-device model").exists, "The trial doesn't say who suggested it.")
+        snap("Trial on History")
+    }
+
     /// A skill the brain proposes does nothing until it is approved in Settings (rule 5: skills are data).
     @MainActor
     func testAProposedSkillWaitsForApproval() throws {

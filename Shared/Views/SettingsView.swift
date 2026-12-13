@@ -707,8 +707,11 @@ struct KnowsView: View {
                     : "Memory is off in Connections, so no brain sees these and none can add to them.")
             }
 
+            CheckInsKnownSection()
+
             Section {
-                ForEach(LearningSource.allCases, id: \.self) { source in
+                // Check-ins learn only with Learning what works on in Extra support; otherwise the switch is absent.
+                ForEach(LearningSource.allCases.filter { $0 != .checkIns || model.extraSupport.has(.learning) }, id: \.self) { source in
                     Picker(source.name, selection: Binding(
                         get: { model.vault.policy.learning.mode(for: source) },
                         set: { mode in model.update { $0.policy.learning.set(mode, for: source) } }
@@ -728,7 +731,10 @@ struct KnowsView: View {
             } header: {
                 Text("Learning from")
             } footer: {
-                FooterText("Ask me puts each new fact under Waiting for you. Learn and show me saves it, then shows it in Ask with Undo. Only your own questions can learn without asking, and only with Apple's on-device brain unless you let cloud brains too. Learning keeps the fact, never the event, email or photo it came from. It needs Memory set to read and write in Connections.")
+                FooterText("Ask me puts each new fact under Waiting for you. Learn and show me saves it, then shows it in Ask with Undo. Only your own questions can learn without asking, and only with Apple's on-device brain unless you let cloud brains too. Learning keeps the fact, never the event, email or photo it came from. It needs Memory set to read and write in Connections."
+                    + (model.extraSupport.has(.learning)
+                        ? " Check-ins at Ask me counts patterns in their history and offers changes for you to choose. Off stops the counting and the offers; the history itself is kept."
+                        : ""))
             }
         }
         .navigationTitle("What Inglenook knows")

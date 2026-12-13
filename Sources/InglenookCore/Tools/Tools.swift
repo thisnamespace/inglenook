@@ -99,6 +99,15 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
         ToolDescriptor(id: "shortcuts.run", connector: .shortcuts, effect: .write,
                        summary: "Run one of your Shortcuts",
                        arguments: ["name": "a Shortcut name from the list you were given"],
+                       alwaysConfirm: true),
+        // A suggestion, never a change made for you: it waits for a tap, then runs as a 7 day trial
+        // (roadmap 8.9). Only when a check-in asks: nothing here can touch a dose.
+        ToolDescriptor(id: CheckInChange.tool, connector: .checkIns, effect: .write,
+                       summary: "Suggest one change to when a check-in asks, tried for 7 days",
+                       arguments: ["checkInID": "id from the context",
+                                   "firstAsk": "new first ask, 24-hour HH:mm; fill only one of firstAsk, lastAsk and gap",
+                                   "lastAsk": "new last ask, 24-hour HH:mm",
+                                   "gap": "new minutes between asks, 5 to 120"],
                        alwaysConfirm: true)
     ]
 
@@ -217,6 +226,10 @@ public enum ActionValidator {
         // A fact to remember follows the learning switch for where it came from (rule 6), in
         // place of the action's own approval. The fixed limits below still apply.
         let learns = tool.id == MemoryItem.saveTool
+        // A change to a check-in is learning from its history, so it follows that switch too (rule 6).
+        if tool.connector == .checkIns && policy.learning.mode(for: .checkIns) == .off {
+            return .denied("Not changed: learning from \(LearningSource.checkIns.phrase) is off")
+        }
         if learns {
             let source = LearningSource(proposer: proposer, fromMail: action.fromMail)
             switch policy.learning.mode(for: source) {
@@ -250,7 +263,7 @@ public enum ActionValidator {
 /// Every argument name an action takes. Apple's models propose actions through a guided type with
 /// one field per name (`GuidedAction` in the app), so a test keeps this list in step with the tools.
 public enum GuidedActionFields {
-    public static let names = ["title", "start", "end", "person", "eventID", "eventIDs", "calendarIDs", "due", "list", "reminderID", "reminderIDs", "listIDs", "text", "query", "photoIDs", "to", "subject", "body", "name"]
+    public static let names = ["title", "start", "end", "person", "eventID", "eventIDs", "calendarIDs", "due", "list", "reminderID", "reminderIDs", "listIDs", "text", "query", "photoIDs", "to", "subject", "body", "name", "checkInID", "firstAsk", "lastAsk", "gap"]
 }
 
 /// Small models sometimes propose adding what they were just shown. A proposal to add an event or
