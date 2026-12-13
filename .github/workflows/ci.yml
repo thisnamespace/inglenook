@@ -101,28 +101,49 @@ jobs:
           xcodebuild build -project Inglenook.xcodeproj -scheme InglenookMac \
             -destination "platform=macOS" CODE_SIGNING_ALLOWED=NO
 
-  # The iPhone and iPad run side by side on their own runners. Each boots its simulator in the
-  # background while it builds, so the slow first boot (11 minutes for the iPad in run
-  # 48921452707) overlaps the build instead of following it.
+  # The iPhone, the flows and the iPad run side by side on their own runners. Each boots its
+  # simulator in the background while it builds, so the slow first boot (11 minutes for the iPad
+  # in run 48921452707) overlaps the build instead of following it.
   ios:
     name: ${{ matrix.name }} (Xcode 27)
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: xcode-27
-    # Room for the build and for the tests twice, should the runner stall once.
-    timeout-minutes: 60
+    # Room for the build and for the tests twice, should the runner stall once. The flows take
+    # the longest, so the limit is theirs; each step's own limit stops a hung run sooner.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
         include:
           # The tests run on the iPhone 17 Pro on the newest iOS.
+          # The flows have their own runner below, so this one stays as quick as it was.
           - name: iPhone build and tests
             device: iphone
-            tests: -skip-testing:InglenookUITests/AccessibilityAuditTests/testEveryTabPassesTheAudit
+            report: iphone
+            minutes: 35
+            tests: >-
+              -skip-testing:InglenookUITests/AccessibilityAuditTests/testEveryTabPassesTheAudit
+              -skip-testing:InglenookUITests/FlowTests
+              -skip-testing:InglenookUITests/BrainFlowTests
+              -skip-testing:InglenookUITests/PrivacyFlowTests
+          # What a person does, start to finish: by hand, with a scripted brain, and the privacy
+          # promises. About 18 minutes on a Mac at a desk, so the limit leaves room for a slow runner
+          # and for the one retry.
+          - name: iPhone flows
+            device: iphone
+            report: iphone-flows
+            minutes: 70
+            tests: >-
+              -only-testing:InglenookUITests/FlowTests
+              -only-testing:InglenookUITests/BrainFlowTests
+              -only-testing:InglenookUITests/PrivacyFlowTests
           # Blocking since issue #2: the only findings allowed are the ones iPadOS draws in its tab
           # bar. Runs on iPad, so the sidebar layout and the Board are audited too.
           - name: iPad accessibility audit
             device: ipad
+            report: ipad
+            minutes: 35
             tests: -only-testing:InglenookUITests/AccessibilityAuditTests
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -179,7 +200,7 @@ jobs:
       # the simulator's accessibility service never loaded (run 49034273313), or a UI query timed
       # out (run 48996457057). The simulator is restarted first. Any other failure fails first time.
       - name: Tests (blocking)
-        timeout-minutes: 35
+        timeout-minutes: ${{ matrix.minutes }}
         run: |
           set -o pipefail
           run_tests() {
@@ -206,7 +227,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-report-${{ matrix.device }}
+          name: test-report-${{ matrix.report }}
           path: TestResults.xcresult
           retention-days: 14
           if-no-files-found: ignore

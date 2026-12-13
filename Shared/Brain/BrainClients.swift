@@ -11,6 +11,10 @@ enum OnDeviceBrain {
 
     /// Apple's availability value, mapped onto Inglenook's own so the wording is tested in InglenookCore.
     static var status: OnDeviceStatus {
+        #if DEBUG
+        // A UI test chose a stand-in: scripted answers, or no model at all.
+        if let mode = UITestBrain.mode { return mode == .scripted ? .ready : .deviceNotEligible }
+        #endif
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
             switch SystemLanguageModel.default.availability {
@@ -56,6 +60,9 @@ enum OnDeviceBrain {
 
     /// An answer in `BrainReply`'s shape through guided generation, so it can't be malformed.
     static func reply(system: String, user: String) async throws -> BrainReply {
+        #if DEBUG
+        if UITestBrain.mode == .scripted { return UITestBrain.reply(to: user) }
+        #endif
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
             let session = LanguageModelSession(instructions: system)
