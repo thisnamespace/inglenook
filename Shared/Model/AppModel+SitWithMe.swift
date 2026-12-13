@@ -75,6 +75,27 @@ extension AppModel {
             vault.sitSessions.append(SitSession(task: "Washing up", planned: 20, started: at,
                                                 ended: at.addingTimeInterval(TimeInterval((11 + back) * 60)), done: true))
         }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: today) {
+            vault.checkInLog.annotate(checkIn.id, day: CheckInPlanner.stamp(yesterday, calendar), note: "Ran late after school",
+                                      planned: 5)
+        }
+
+        // A second check-in whose 7 day trial of a later first ask has just ended: done 3 of the 7
+        // days before it and 6 of the 7 days of it. The other due days close as Not marked.
+        guard let longAgo = calendar.date(byAdding: .day, value: -20, to: today),
+              let trialStart = calendar.date(byAdding: .day, value: -8, to: today).flatMap({
+                  calendar.date(bySettingHour: 12, minute: 0, second: 0, of: $0) }) else { return vault }
+        let plants = CheckIn(id: "seed-plants", subject: .own(question: "Have you watered the plants?"), start: 19 * 60,
+                             lastAsk: 23 * 60 + 59, created: longAgo)
+        vault.checkIns.append(plants)
+        for back in [2, 3, 4, 5, 6, 8, 10, 12, 14] {
+            guard let day = calendar.date(byAdding: .day, value: -back, to: today),
+                  let at = calendar.date(bySettingHour: 19, minute: 30, second: 0, of: day) else { continue }
+            try? vault.checkInLog.answer(.done(at: at), for: plants, now: at, calendar: calendar)
+        }
+        vault.checkInTrials = [CheckInTrial(checkInID: plants.id, change: .firstAsk(19 * 60), before: .firstAsk(18 * 60),
+                                            started: trialStart)]
+        vault.checkInLog.close(checkIns: vault.checkIns, now: now, calendar: calendar)
         return vault
     }
 }

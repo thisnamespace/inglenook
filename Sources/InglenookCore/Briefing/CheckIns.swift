@@ -61,11 +61,15 @@ public struct CheckIn: Codable, Sendable, Hashable, Identifiable {
     /// On: the first ask waits for the day's last timed event to end, in place of `start`. A day
     /// with no events starts at `start`. Optional so check-ins saved before it still load.
     public var afterLastEvent: Bool?
+    /// Minutes the user plans for it, written on each day's entry when it is answered. Nil when
+    /// not set. Optional so check-ins saved before it still load. Part of Learning what works.
+    public var planned: Int?
 
     public init(id: String = UUID().uuidString, subject: CheckInSubject, person: String? = nil,
                 weekdays: Set<Int> = Set(1...7), start: Int, lastAsk: Int, gap: Int = 20, maxTries: Int = 10,
                 keepAsking: Bool = false, steps: [CheckInStep] = [.banner], shrinkingGap: Bool = false,
-                isMedication: Bool = false, created: Date, routine: [String] = [], afterLastEvent: Bool = false) {
+                isMedication: Bool = false, created: Date, routine: [String] = [], afterLastEvent: Bool = false,
+                planned: Int? = nil) {
         self.id = id
         self.subject = subject
         self.person = person
@@ -83,6 +87,7 @@ public struct CheckIn: Codable, Sendable, Hashable, Identifiable {
         let cleaned = routine.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         self.routine = cleaned.isEmpty ? nil : cleaned
         self.afterLastEvent = afterLastEvent ? true : nil
+        self.planned = CheckInEntry.cleanPlanned(planned)
     }
 
     public var startsAfterLastEvent: Bool { afterLastEvent ?? false }
@@ -132,9 +137,13 @@ public struct CheckInEntry: Codable, Sendable, Hashable {
     public var putOffs: Int
     /// Corrected afterwards, not answered on the day.
     public var addedLater: Bool
+    /// The user's own words about the day, if they added any. Optional so older entries still load.
+    public var note: String?
+    /// Minutes planned for it that day. Nil when not set.
+    public var planned: Int?
 
     public init(checkInID: String, day: String, outcome: CheckInOutcome, at: Date? = nil, asks: Int = 0,
-                putOffs: Int = 0, addedLater: Bool = false) {
+                putOffs: Int = 0, addedLater: Bool = false, note: String? = nil, planned: Int? = nil) {
         self.checkInID = checkInID
         self.day = day
         self.outcome = outcome
@@ -142,6 +151,25 @@ public struct CheckInEntry: Codable, Sendable, Hashable {
         self.asks = asks
         self.putOffs = putOffs
         self.addedLater = addedLater
+        self.note = Self.cleanNote(note)
+        self.planned = Self.cleanPlanned(planned)
+    }
+
+    /// The longest note kept: a sentence or two, like a note in Sit with me.
+    public static let longestNote = 280
+    /// The longest planned length: a check-in is one thing, not a day.
+    public static let longestPlanned = 240
+
+    /// Trimmed and cut short; nil when there is nothing left.
+    public static func cleanNote(_ note: String?) -> String? {
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? nil : String(trimmed.prefix(longestNote))
+    }
+
+    /// Between 1 minute and `longestPlanned`; nil for none.
+    public static func cleanPlanned(_ minutes: Int?) -> Int? {
+        guard let minutes, minutes > 0 else { return nil }
+        return min(minutes, longestPlanned)
     }
 }
 
@@ -266,19 +294,22 @@ public struct CheckInLog: Codable, Sendable, Equatable {
             throw CheckInError.notDue
         }
         let day = CheckInPlanner.stamp(now, calendar)
-        if let existing = entry(checkIn.id, day: day) {
+        let existing = entry(checkIn.id, day: day)
+        if let existing {
             if checkIn.isMedication, existing.outcome == .done { throw CheckInError.alreadyDone }
             entries.removeAll { $0.checkInID == checkIn.id && $0.day == day }
         }
+        // A note already written for today stays; the planned length is the check-in's unless the day has its own.
+        let note = existing?.note, planned = existing?.planned ?? checkIn.planned
         var today = openDay(checkIn.id, day: day) ?? CheckInToday(checkInID: checkIn.id, day: day)
         open.removeAll { $0.checkInID == checkIn.id && $0.day == day }
         switch answer {
         case .done(let at):
             entries.append(CheckInEntry(checkInID: checkIn.id, day: day, outcome: .done, at: at,
-                                        asks: today.asks(by: now), putOffs: today.putOffs))
+                                        asks: today.asks(by: now), putOffs: today.putOffs, note: note, planned: planned))
         case .skip(let at):
             entries.append(CheckInEntry(checkInID: checkIn.id, day: day, outcome: .skipped, at: at,
-                                        asks: today.asks(by: now), putOffs: today.putOffs))
+                                        asks: today.asks(by: now), putOffs: today.putOffs, note: note, planned: planned))
         case .later(let until):
             today.asked = today.asks(by: now)
             today.scheduled = []
@@ -352,7 +383,38 @@ public struct CheckInLog: Codable, Sendable, Equatable {
         let old = entry(checkIn.id, day: stamp)
         entries.removeAll { $0.checkInID == checkIn.id && $0.day == stamp }
         entries.append(CheckInEntry(checkInID: checkIn.id, day: stamp, outcome: doneAt == nil ? .notMarked : .done,
-                                    at: doneAt, asks: old?.asks ?? 0, putOffs: old?.putOffs ?? 0, addedLater: true))
+                                    at: doneAt, asks: old?.asks ?? 0, putOffs: old?.putOffs ?? 0, addedLater: true,
+                                    note: old?.note, planned: old?.planned))
+    }
+
+    // MARK: Learning what works
+
+    /// A note and a planned length on one day's entry, from What Inglenook knows or the History.
+    /// Nothing else about the day changes. Returns false when the day has no entry.
+    @discardableResult
+    public mutating func annotate(_ checkInID: String, day: String, note: String?, planned: Int?) -> Bool {
+        guard let index = entries.firstIndex(where: { $0.checkInID == checkInID && $0.day == day }) else { return false }
+        entries[index].note = CheckInEntry.cleanNote(note)
+        entries[index].planned = CheckInEntry.cleanPlanned(planned)
+        return true
+    }
+
+    /// Deletes what was recorded for one past day: its time, asks, note and planned length. Every
+    /// due day keeps one entry, so the day stays as a bare Not marked. Today is left alone: Undo
+    /// is how today's answer is taken back.
+    @discardableResult
+    public mutating func clear(_ checkInID: String, day: String, now: Date, calendar: Calendar) -> Bool {
+        guard day < CheckInPlanner.stamp(now, calendar),
+              let index = entries.firstIndex(where: { $0.checkInID == checkInID && $0.day == day }) else { return false }
+        entries[index] = CheckInEntry(checkInID: checkInID, day: day, outcome: .notMarked)
+        return true
+    }
+
+    /// Deletes every past day recorded for a check-in, keeping today's answer. The caller moves the
+    /// check-in's first day to today, so the deleted days are not written up again as Not marked.
+    public mutating func clearHistory(_ checkInID: String, now: Date, calendar: Calendar) {
+        let today = CheckInPlanner.stamp(now, calendar)
+        entries.removeAll { $0.checkInID == checkInID && $0.day < today }
     }
 
     /// A chore ticked in Apple's Reminders counts as done at the time it was ticked.
@@ -601,8 +663,9 @@ public enum CheckInPlanner {
 /// when they share it.
 public enum CheckInExport {
     public static func csv(_ checkIn: CheckIn, title: String, log: CheckInLog, calendar: Calendar) -> String {
-        var lines = ["Check-in,Day,Outcome,Time,Asks,Put off,Added later"]
-        let name = "\"" + title.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        var lines = ["Check-in,Day,Outcome,Time,Asks,Put off,Added later,Planned minutes,Note"]
+        func quoted(_ text: String) -> String { "\"" + text.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }
+        let name = quoted(title)
         for entry in log.entries.filter({ $0.checkInID == checkIn.id }).sorted(by: { $0.day < $1.day }) {
             let outcome: String
             switch entry.outcome {
@@ -612,7 +675,8 @@ public enum CheckInExport {
             }
             let time = entry.at.map { BriefingBuilder.time($0, calendar) } ?? ""
             lines.append([name, entry.day, outcome, time, String(entry.asks), String(entry.putOffs),
-                          entry.addedLater ? "Yes" : "No"].joined(separator: ","))
+                          entry.addedLater ? "Yes" : "No", entry.planned.map(String.init) ?? "",
+                          entry.note.map(quoted) ?? ""].joined(separator: ","))
         }
         return lines.joined(separator: "\n") + "\n"
     }

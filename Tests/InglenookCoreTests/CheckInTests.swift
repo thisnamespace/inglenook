@@ -303,16 +303,17 @@ struct CheckInTests {
 
     @Test func exportsHistoryAsCSV() {
         let log = CheckInLog(entries: [
-            CheckInEntry(checkInID: "med", day: "2026-12-08", outcome: .done, at: date("2026-12-08T08:14:00Z"), asks: 2),
+            CheckInEntry(checkInID: "med", day: "2026-12-08", outcome: .done, at: date("2026-12-08T08:14:00Z"), asks: 2,
+                         note: "Before \"breakfast\"", planned: 5),
             CheckInEntry(checkInID: "med", day: "2026-12-07", outcome: .notMarked, asks: 10, putOffs: 1, addedLater: true),
             CheckInEntry(checkInID: "bins", day: "2026-12-08", outcome: .skipped)
         ])
         let csv = CheckInExport.csv(medication(), title: "Morning \"meds\"", log: log, calendar: utc)
         let quoted = #""Morning ""meds""""#
         #expect(csv == [
-            "Check-in,Day,Outcome,Time,Asks,Put off,Added later",
-            quoted + ",2026-12-07,Not marked,,10,1,Yes",
-            quoted + ",2026-12-08,Done,08:14,2,0,No"
+            "Check-in,Day,Outcome,Time,Asks,Put off,Added later,Planned minutes,Note",
+            quoted + ",2026-12-07,Not marked,,10,1,Yes,,",
+            quoted + #",2026-12-08,Done,08:14,2,0,No,5,"Before ""breakfast""""#
         ].joined(separator: "\n") + "\n")
     }
 

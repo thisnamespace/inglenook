@@ -71,6 +71,7 @@ extension AppModel {
             vault.checkIns.removeAll { $0.id == checkIn.id }
             vault.checkInLog.forget(checkIn.id)
             vault.suggestionSkips[checkIn.id] = nil
+            vault.checkInTrials.removeAll { $0.checkInID == checkIn.id }
         }
         await syncCheckIns()
     }
@@ -161,18 +162,137 @@ extension AppModel {
 
     // MARK: Learning what works
 
-    /// The one change on offer for a check-in, if its history shows one and Not now isn't in force.
+    /// True when Learning what works is on in Extra support and learning from check-ins isn't Off
+    /// in What Inglenook knows. Otherwise nothing is counted or offered, and no brain is shown counts.
+    var checkInLearningOn: Bool {
+        extraSupport.has(.learning) && vault.policy.learning.mode(for: .checkIns) != .off
+    }
+
+    /// The one change on offer for a check-in, if its history shows one, Not now isn't in force
+    /// and no trial is running for it.
     func checkInSuggestion(_ checkIn: CheckIn, now: Date = Date()) -> CheckInSuggestion? {
-        guard extraSupport.has(.learning) else { return nil }
+        guard checkInLearningOn, checkInTrial(checkIn.id) == nil else { return nil }
         return CheckInPatterns.suggestion(checkIn, log: vault.checkInLog, skippedUntil: vault.suggestionSkips[checkIn.id],
                                           now: now, calendar: .current)
     }
 
-    /// The user chose the change: the first ask moves, and nothing else about the check-in does.
+    /// The user chose the change for good: it is made, and nothing else about the check-in changes.
     func accept(_ suggestion: CheckInSuggestion) async {
-        guard var checkIn = vault.checkIns.first(where: { $0.id == suggestion.checkInID }) else { return }
-        checkIn.start = min(suggestion.start, checkIn.lastAsk)
-        await saveCheckIn(checkIn)
+        guard let checkIn = vault.checkIns.first(where: { $0.id == suggestion.checkInID }),
+              let changed = suggestion.change.applied(to: checkIn) else { return }
+        await saveCheckIn(changed)
+    }
+
+    /// The user chose to try the change for 7 days. Returns a sentence if it couldn't start.
+    @discardableResult
+    func tryFor7Days(_ suggestion: CheckInSuggestion, now: Date = Date()) async -> String? {
+        await startTrial(suggestion.change, checkInID: suggestion.checkInID, suggestedBy: nil, now: now)
+    }
+
+    /// Starts a 7 day trial of a change, from the user's own tap: on Inglenook's offer, or on Confirm
+    /// under a brain's proposal. Returns a sentence if it couldn't start, otherwise nil.
+    func startTrial(_ change: CheckInChange, checkInID: String, suggestedBy: String?, now: Date = Date()) async -> String? {
+        guard let checkIn = vault.checkIns.first(where: { $0.id == checkInID }) else {
+            return "That check-in has been deleted."
+        }
+        guard checkInTrial(checkInID) == nil else { return "A trial is already running for this check-in." }
+        guard let started = CheckInTrials.start(change, on: checkIn, running: vault.checkInTrials, now: now,
+                                                suggestedBy: suggestedBy) else {
+            return "That change doesn't fit this check-in's times."
+        }
+        update { $0.checkInTrials.append(started.trial) }
+        await saveCheckIn(started.checkIn)
+        return nil
+    }
+
+    func checkInTrial(_ checkInID: String) -> CheckInTrial? {
+        vault.checkInTrials.first { $0.checkInID == checkInID }
+    }
+
+    /// Keep, at the end of a trial or before: the change stays, and the trial is closed.
+    func keep(_ trial: CheckInTrial) {
+        update { $0.checkInTrials.removeAll { $0.checkInID == trial.checkInID } }
+    }
+
+    /// Go back: the check-in returns to what it was before the trial, and the trial is closed.
+    func goBack(_ trial: CheckInTrial) async {
+        update { $0.checkInTrials.removeAll { $0.checkInID == trial.checkInID } }
+        guard let checkIn = vault.checkIns.first(where: { $0.id == trial.checkInID }) else { return }
+        await saveCheckIn(trial.before.restored(in: checkIn))
+    }
+
+    /// A note and a planned length on one day. The user's own words, kept in the vault.
+    func annotate(_ checkIn: CheckIn, day: String, note: String?, planned: Int?) {
+        update { $0.checkInLog.annotate(checkIn.id, day: day, note: note, planned: planned) }
+    }
+
+    /// Deletes what was recorded for a past day. It stays as a bare Not marked.
+    func clearDay(_ checkIn: CheckIn, day: String) {
+        update { $0.checkInLog.clear(checkIn.id, day: day, now: Date(), calendar: .current) }
+    }
+
+    /// Deletes every past day of a check-in. Its history starts again today, so the deleted days
+    /// aren't written up again as Not marked.
+    func clearHistory(_ checkIn: CheckIn) async {
+        let now = Date()
+        update { vault in
+            vault.checkInLog.clearHistory(checkIn.id, now: now, calendar: .current)
+            if let index = vault.checkIns.firstIndex(where: { $0.id == checkIn.id }) {
+                vault.checkIns[index].created = max(vault.checkIns[index].created, Calendar.current.startOfDay(for: now))
+            }
+            vault.checkInTrials.removeAll { $0.checkInID == checkIn.id }
+            vault.suggestionSkips[checkIn.id] = nil
+        }
+        await syncCheckIns()
+    }
+
+    /// True when "Ask for a suggestion" can go through Ask: a brain is set up, learning from
+    /// check-ins is on, and Check-ins is set to Read and write in Connections.
+    var canAskForCheckInSuggestion: Bool {
+        brainAvailable && checkInLearningOn && vault.policy.allows(.write, on: .checkIns)
+    }
+
+    /// Puts the question through Ask, like Break this down: the brain sees check-ins at the level
+    /// Connections allows, and any change it proposes waits under Waiting for you.
+    func askForSuggestion(_ checkIn: CheckIn) {
+        IntentInbox.shared.pendingAsk = CheckInLearning.askPrompt(checkInID: checkIn.id)
+    }
+
+    /// What a brain may be shown of check-ins: nothing unless Check-ins can be read. `ContextGate`
+    /// then cuts it to the brain's visibility.
+    func checkInContext() -> [ContextItem] {
+        guard vault.policy.allows(.read, on: .checkIns) else { return [] }
+        var titles: [String: String] = [:]
+        for checkIn in checkIns { titles[checkIn.id] = checkInTitle(checkIn) }
+        return CheckInLearning.contextItems(checkIns: checkIns, titles: titles, log: vault.checkInLog,
+                                            trials: vault.checkInTrials, counting: checkInLearningOn, calendar: .current)
+    }
+
+    /// The card under Waiting for you for a brain's change: the check-in by name, read live, the
+    /// change against what it is now, and what Inglenook has counted, with the counts. Refused when
+    /// the check-in can't be found, the change can't apply, or a trial is already running.
+    func checkInProposal(_ action: ProposedAction, askedBy who: String) -> Result<String, PastedRefusal> {
+        guard let checkIn = vault.checkIns.first(where: { $0.id == action.arguments["checkInID"] }) else {
+            return .failure(PastedRefusal("\(who) named a check-in Inglenook can't find"))
+        }
+        guard let change = CheckInChange.parse(action.arguments), change.applied(to: checkIn) != nil else {
+            return .failure(PastedRefusal("\(who) suggested a change that doesn't fit that check-in's times"))
+        }
+        guard checkInTrial(checkIn.id) == nil else {
+            return .failure(PastedRefusal("A trial is already running for that check-in"))
+        }
+        let counted = CheckInPatterns.lines(checkIn, log: vault.checkInLog, calendar: .current)
+        let evidence = counted.isEmpty
+            ? "Inglenook has fewer than \(CheckInPatterns.minimumEntries) days of this check-in to count."
+            : "Counted by Inglenook: " + counted.joined(separator: " ")
+        let title = ProposalSentence.clean(checkInTitle(checkIn))
+        return .success("Try for \(CheckInTrial.days) days: \(title), \(change.sentence(for: checkIn)). \(evidence)")
+    }
+
+    /// A trial that has run its 7 days, waiting for Keep or Go back.
+    var finishedTrials: [CheckInTrial] {
+        let now = Date()
+        return vault.checkInTrials.filter { $0.isOver(now: now, calendar: .current) }
     }
 
     /// Not now: the offer stays away for a month.
