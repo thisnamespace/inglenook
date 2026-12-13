@@ -1,45 +1,24 @@
 import XCTest
 
-/// Walks through what a person does in Inglenook, start to finish, the way Playwright does on the
-/// web projects. Each flow is plain code with no brain (AGENTS.md rule 12), and keeps a screenshot
-/// of each step in the test report. The app starts in test mode: unlocked with a throwaway key,
-/// a fresh vault and no disk writes, so every source starts off.
-///
-/// Events and reminders go into the simulator's own Calendar and Reminders, and each flow deletes
-/// what it added. The names are invented (rule 7).
-final class FlowTests: XCTestCase {
-    override func setUp() {
-        continueAfterFailure = false
-    }
-
+/// What a person does by hand, start to finish, the way Playwright walks a page on the web
+/// projects. None of it needs a brain (AGENTS.md rule 12), so every flow runs as on a phone that
+/// can't run Apple's model. Each keeps a screenshot of every step in the test report.
+final class FlowTests: FlowTestCase {
     /// Calendars on, an event added by hand, changed, then deleted with its second tap.
     @MainActor
     func testAddChangeAndDeleteAnEvent() throws {
-        let app = launch()
+        try launch()
         XCTAssertTrue(app.staticTexts["Calendars are off"].waitForExistence(timeout: 5),
                       "A fresh install reads no calendar until it is turned on.")
         snap("Today with Calendars off")
 
-        turnOn("Calendars", in: app)
-        open("Today", in: app)
-        let add = app.buttons["Add event"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 5), "Calendars could not be set to read and write.")
-        add.tap()
-
-        let title = "Dentist \(Int.random(in: 1000...9999))"
-        let field = app.textFields["Title"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText(title)
-        snap("New event form")
-        app.buttons["Add"].firstMatch.tap()
-
-        let row = text(containing: title, in: app)
-        XCTAssertTrue(find(row, in: app), "The new event is not on Today.")
+        turnOn("Calendars")
+        let title = unique("Dentist")
+        addEvent(title)
         snap("Event on Today")
 
         // Change it: the form opens on the event, and Save puts the new title on the row.
-        row.swipeLeft()
+        eventRow(title).swipeLeft()
         app.buttons["Edit"].firstMatch.tap()
         let editing = app.textFields["Title"].firstMatch
         XCTAssertTrue(editing.waitForExistence(timeout: 5))
@@ -47,8 +26,8 @@ final class FlowTests: XCTestCase {
         editing.tap()
         editing.typeText(" moved")
         app.buttons["Save"].firstMatch.tap()
-        let moved = text(containing: "\(title) moved", in: app)
-        XCTAssertTrue(find(moved, in: app), "The changed title is not on Today.")
+        let moved = eventRow("\(title) moved")
+        XCTAssertTrue(find(moved), "The changed title is not on Today.")
         snap("Event changed")
 
         // Delete always takes a second tap (rule 4).
@@ -59,9 +38,7 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(moved.exists, "The event went before the delete was confirmed.")
         snap("Delete asks first")
         confirm.tap()
-        let done = app.alerts["Done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 5))
-        done.buttons["OK"].tap()
+        dismissAlert("Done")
         XCTAssertTrue(moved.waitForNonExistence(timeout: 5), "The event is still on Today after Delete.")
         snap("Event deleted")
     }
@@ -69,38 +46,23 @@ final class FlowTests: XCTestCase {
     /// Reminders on, a reminder added, ticked off, then deleted.
     @MainActor
     func testAddTickOffAndDeleteAReminder() throws {
-        let app = launch()
-        open("To do", in: app)
+        try launch()
+        open("To do")
         XCTAssertTrue(app.staticTexts["Reminders are off"].waitForExistence(timeout: 5),
                       "A fresh install reads no reminders until they are turned on.")
 
-        turnOn("Reminders", in: app)
-        open("To do", in: app)
-        let add = app.buttons["Add reminder"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 5), "Reminders could not be set to read and write.")
-        add.tap()
-
-        let title = "Water the plants \(Int.random(in: 1000...9999))"
-        let field = app.textFields["Title"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText(title)
-        snap("New reminder form")
-        app.buttons["Add"].firstMatch.tap()
-
-        let tick = app.buttons["Mark \(title) as done"].firstMatch
-        XCTAssertTrue(find(tick, in: app), "The new reminder is not on To do.")
+        turnOn("Reminders")
+        let title = unique("Water the plants")
+        addReminder(title)
         snap("Reminder on To do")
-        tick.tap()
+        app.buttons["Mark \(title) as done"].firstMatch.tap()
 
         let untick = app.buttons["Mark \(title) as not done"].firstMatch
-        XCTAssertTrue(find(untick, in: app), "The reminder was not ticked off.")
+        XCTAssertTrue(find(untick), "The reminder was not ticked off.")
+        XCTAssertTrue(app.staticTexts["Done today"].exists, "A ticked-off reminder is not under Done today.")
         snap("Reminder ticked off")
 
-        // Swipe on the title: the tick is too small to drag the row by.
-        text(containing: title, in: app).swipeLeft()
-        app.buttons["Delete"].firstMatch.tap()
-        XCTAssertTrue(untick.waitForNonExistence(timeout: 5), "The reminder is still on To do after Delete.")
+        deleteReminder(title)
         snap("Reminder deleted")
     }
 
@@ -108,23 +70,13 @@ final class FlowTests: XCTestCase {
     /// stops. In test mode nothing is handed to iOS, so no notification or Live Activity appears.
     @MainActor
     func testStartAndStopATimerOnAToDo() throws {
-        let app = launch()
-        turnOn("Reminders", in: app)
-        open("To do", in: app)
-        let add = app.buttons["Add reminder"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 5), "Reminders could not be set to read and write.")
-        add.tap()
-
-        let title = "Ring the plumber \(Int.random(in: 1000...9999))"
-        let field = app.textFields["Title"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText(title)
-        app.buttons["Add"].firstMatch.tap()
-        XCTAssertTrue(find(app.buttons["Mark \(title) as done"].firstMatch, in: app), "The new reminder is not on To do.")
+        try launch()
+        turnOn("Reminders")
+        let title = unique("Ring the plumber")
+        addReminder(title)
 
         // A long press, as a right click on the Mac: a quick swipe right would tick it off.
-        text(containing: title, in: app).press(forDuration: 1.2)
+        text(containing: title).press(forDuration: 1.2)
         let start = app.buttons["Start a timer"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 5), "The to-do's menu has no Start a timer.")
         start.tap()
@@ -136,7 +88,7 @@ final class FlowTests: XCTestCase {
         let stop = app.buttons["Stop the timer"].firstMatch
         XCTAssertTrue(stop.waitForExistence(timeout: 5), "The timer is not at the top of To do.")
         XCTAssertTrue(app.buttons["Done: \(title)"].firstMatch.exists, "The timer has no Done for its to-do.")
-        XCTAssertTrue(text(containing: "5 minutes left", in: app).exists, "A new 5 minute timer should say 5 minutes left.")
+        XCTAssertTrue(text(containing: "5 minutes left").exists, "A new 5 minute timer should say 5 minutes left.")
         snap("Timer running on To do")
 
         // The timer's own text and buttons must pass; the rest of To do has its own audit.
@@ -154,33 +106,205 @@ final class FlowTests: XCTestCase {
         }
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings on the timer:\n" + findings.joined(separator: "\n"))
 
-        open("Today", in: app)
+        open("Today")
         XCTAssertTrue(app.buttons["Stop the timer"].firstMatch.waitForExistence(timeout: 5), "The timer is not on Today.")
         snap("Timer running on Today")
         app.buttons["Stop the timer"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Stop the timer"].firstMatch.waitForNonExistence(timeout: 5), "The timer is still showing after Stop.")
 
         // Leave Reminders as it was found.
-        open("To do", in: app)
-        XCTAssertTrue(find(app.buttons["Mark \(title) as done"].firstMatch, in: app))
-        text(containing: title, in: app).swipeLeft()
+        deleteReminder(title)
+    }
+
+    /// A chore is a reminder that repeats. Search narrows the list by title, and says when nothing matches.
+    @MainActor
+    func testAddAChoreAndSearchToDo() throws {
+        try launch()
+        turnOn("Reminders")
+        let reminder = unique("Post the card")
+        let chore = unique("Put the bins out")
+        addReminder(reminder)
+        addReminder(chore) {
+            // Picking a repeat turns the date on, since a repeat needs one.
+            reach(button(startingWith: "Repeats"))
+            app.buttons["Every week"].firstMatch.tap()
+            snap("New chore form")
+        }
+        XCTAssertTrue(find(text(containing: "Every week")), "The chore doesn't say how often it repeats.")
+        snap("Reminder and chore on To do")
+
+        let search = app.textFields["Search"].firstMatch
+        type("bins", into: search)
+        XCTAssertTrue(app.buttons["Mark \(reminder) as done"].firstMatch.waitForNonExistence(timeout: 5),
+                      "Search did not narrow the list.")
+        XCTAssertTrue(app.buttons["Mark \(chore) as done"].firstMatch.exists, "Search hid the chore it should have found.")
+        snap("Search narrows To do")
+
+        app.buttons["Clear search"].firstMatch.tap()
+        type("xylophone", into: search)
+        XCTAssertTrue(app.staticTexts["No matches"].waitForExistence(timeout: 5), "Search with no match doesn't say so.")
+        snap("Search with no match")
+        app.buttons["Clear search"].firstMatch.tap()
+
+        deleteReminder(reminder)
+        deleteReminder(chore)
+    }
+
+    /// Two events at once for the same person show as a clash on Today and on the Board. The person
+    /// comes from the name given to their calendar in Settings, People.
+    @MainActor
+    func testAClashShowsOnTodayAndTheBoard() throws {
+        try launch()
+        turnOn("Calendars")
+        openSettings()
+        reach(app.buttons["People"].firstMatch)
+        // The simulator's own calendar, which new events go to.
+        let whose = app.textFields.matching(NSPredicate(
+            format: "placeholderValue == 'Who is Calendar for?' OR label == 'Calendar'")).firstMatch
+        type("Robin", into: whose)
+        snap("Robin's calendar named in People")
+        goBack()
+
+        // Both start at the next full hour.
+        let first = unique("Football")
+        let second = unique("Piano")
+        addEvent(first)
+        addEvent(second)
+        open("Today")
+        let clash = app.staticTexts.matching(NSPredicate(
+            format: "label CONTAINS ' overlaps ' AND label CONTAINS %@ AND label CONTAINS %@", first, second)).firstMatch
+        XCTAssertTrue(find(clash), "Today doesn't show the clash.")
+        snap("Clash on Today")
+
+        open("Board")
+        XCTAssertTrue(text(containing: "Robin: ").waitForExistence(timeout: 5), "The Board doesn't show Robin's clash.")
+        snap("Clash on the Board")
+
+        deleteEvent(first)
+        XCTAssertTrue(text(containing: "\(first) overlaps").waitForNonExistence(timeout: 5)
+                      && text(containing: "overlaps \(first)").waitForNonExistence(timeout: 5),
+                      "The clash is still shown with one event gone.")
+        deleteEvent(second)
+    }
+
+    /// The briefing has nothing to say until Calendars are on, then shows what it would say at the level chosen.
+    @MainActor
+    func testBriefingPreviewFollowsCalendarsAndLevel() throws {
+        try launch()
+        openSettings()
+        reach(button(startingWith: "Briefing"))
+        XCTAssertTrue(find(text(containing: "Calendars are off in Connections")),
+                      "The briefing doesn't say why it has nothing to show.")
+        snap("Briefing with Calendars off")
+
+        turnOn("Calendars", to: "Read only")
+        openSettings()
+        reach(button(startingWith: "Briefing"))
+        choose("Counts only", for: "Show")
+        XCTAssertTrue(find(app.staticTexts["Today's briefing"].firstMatch), "No briefing preview at Counts only.")
+        XCTAssertTrue(text(containing: "No titles or names").exists, "Counts only doesn't say what it leaves out.")
+        snap("Briefing at Counts only")
+    }
+
+    /// A check-in is asked on Today from the day it is added, and goes when it is deleted in Settings.
+    @MainActor
+    func testACheckInIsAskedThenDeleted() throws {
+        try launch()
+        openSettings()
+        reach(button(startingWith: "Check-ins"))
+        XCTAssertTrue(app.staticTexts["No check-ins"].waitForExistence(timeout: 5))
+        app.buttons["Add a check-in"].firstMatch.tap()
+        let question = "Have you fed the fish?"
+        type(question, into: growingField)
+        snap("New check-in")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(button(startingWith: question).waitForExistence(timeout: 5), "The check-in is not listed in Settings.")
+
+        open("Today")
+        let row = button(startingWith: question)
+        XCTAssertTrue(find(row), "The check-in is not on Today.")
+        snap("Check-in on Today")
+        // Done is only offered while the check-in is waiting, which depends on the time of day.
+        let done = app.buttons["Done: \(question)"].firstMatch
+        if done.exists {
+            done.tap()
+            XCTAssertTrue(done.waitForNonExistence(timeout: 5), "Done is still offered after it was tapped.")
+            snap("Check-in done")
+        }
+
+        openSettings()
+        reach(button(startingWith: "Check-ins"))
+        button(startingWith: question).swipeLeft()
         app.buttons["Delete"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Mark \(title) as done"].firstMatch.waitForNonExistence(timeout: 5),
-                      "The reminder is still on To do after Delete.")
+        XCTAssertTrue(app.staticTexts["No check-ins"].waitForExistence(timeout: 5), "The check-in is still listed after Delete.")
+        open("Today")
+        XCTAssertFalse(button(startingWith: question).exists, "A deleted check-in is still on Today.")
+    }
+
+    /// "Rough day?" moves a to-do due today to tomorrow.
+    @MainActor
+    func testRoughDayMovesAToDoToTomorrow() throws {
+        // A new reminder's date starts at the next full hour, which in the last hour of the day is tomorrow.
+        try XCTSkipIf(Calendar.current.component(.hour, from: Date()) == 23, "No full hour is left today.")
+        try launch()
+        turnOn("Reminders")
+        let title = unique("Renew the library books")
+        addReminder(title) { switchOn("Due date") }
+
+        open("Today")
+        reach(button(startingWith: "Rough day?"))
+        XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), "Rough day doesn't offer to move the to-do.")
+        snap("Rough day sheet")
+        app.buttons["Move"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Moved 1 to-do to tomorrow."].waitForExistence(timeout: 5))
+        snap("Rough day moved it")
+        app.buttons["Done"].firstMatch.tap()
+
+        open("To do")
+        XCTAssertTrue(find(text(containing: "Tomorrow")), "The to-do is not due tomorrow.")
+        snap("To-do due tomorrow")
+
+        deleteReminder(title)
+    }
+
+    /// Capture reads a date out of pasted text with plain code. Nothing is added until Add is tapped.
+    @MainActor
+    func testCaptureProposesAnEventFromPastedText() throws {
+        try launch()
+        turnOn("Capture", to: "Read only")
+        turnOn("Calendars")
+        open("Today")
+
+        let title = unique("School trip")
+        UIPasteboard.general.string = "\(title) on \(britishDate(daysFromNow: 2)) at 9am. Bring a packed lunch."
+        app.buttons["Capture"].firstMatch.tap()
+        reach(app.buttons["Paste"].firstMatch)
+        // Today's own Add event button is still in the tree behind the sheet; the draft's is the last.
+        XCTAssertTrue(app.staticTexts["Found"].waitForExistence(timeout: 10), "Capture found no date in the pasted text.")
+        let adds = app.buttons.matching(identifier: "Add event")
+        let add = adds.element(boundBy: adds.count - 1)
+        XCTAssertTrue(text(containing: "Nothing is added until you tap Add").exists)
+        snap("Capture found an event")
+        add.tap()
+        XCTAssertTrue(text(containing: "Added").waitForExistence(timeout: 5), "Capture didn't say the event was added.")
+        snap("Capture added it")
+        app.buttons["Done"].firstMatch.tap()
+
+        XCTAssertTrue(find(eventRow(title)), "The captured event is not on Today.")
+        snap("Captured event on Today")
+        deleteEvent(title)
     }
 
     /// A fact added to Memory is listed as the person's own, and can be deleted (rule 6).
     @MainActor
     func testRememberAndForgetAFact() throws {
-        let app = launch()
-        open("Settings", in: app)
-        reach(app.buttons["Memory"].firstMatch, in: app)
+        try launch()
+        openSettings()
+        reach(app.buttons["Memory"].firstMatch)
 
         let fact = "Robin drives on Tuesdays"
         let field = app.textFields["Add a fact, such as who drives on Tuesdays"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText(fact)
+        type(fact, into: field)
         app.buttons["Remember"].firstMatch.tap()
 
         let row = app.staticTexts[fact].firstMatch
@@ -199,16 +323,12 @@ final class FlowTests: XCTestCase {
     /// Calendars off, the form says so and can't add it.
     @MainActor
     func testQuickAddWithNoBrainFillsInTheForm() throws {
-        let app = launch()
-        open("Ask", in: app)
+        try launch(brain: .none)
+        open("Ask")
         let quickAdd = app.buttons["Add to calendar"].firstMatch
-        try XCTSkipUnless(quickAdd.waitForExistence(timeout: 5),
-                          "Apple's model runs here, so Ask shows the conversation instead of Quick add.")
+        XCTAssertTrue(quickAdd.waitForExistence(timeout: 5), "With no AI model, Ask doesn't offer Quick add.")
 
-        // A field that grows to several lines can show up as a text view.
-        let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
-        field.tap()
-        field.typeText("Swimming tomorrow 5pm")
+        type("Swimming tomorrow 5pm", into: growingField)
         snap("Quick add")
         quickAdd.tap()
 
@@ -219,73 +339,11 @@ final class FlowTests: XCTestCase {
         app.buttons["Cancel"].firstMatch.tap()
     }
 
-    // MARK: Helpers
-
-    @MainActor
-    private func launch() -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = ["-InglenookUITestMode"]
-        app.launch()
-        return app
-    }
-
-    /// Keeps a picture of the screen in the test report, whether the test passes or fails.
-    @MainActor
-    private func snap(_ name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-
-    /// Sets a source to Read and write in Settings, Connections, allowing it when iOS asks.
-    @MainActor
-    private func turnOn(_ source: String, in app: XCUIApplication) {
-        open("Settings", in: app)
-        reach(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Connections'")).firstMatch, in: app)
-        reach(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", source)).firstMatch, in: app)
-        reach(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inglenook may'")).firstMatch, in: app)
-        app.buttons["Read and write"].firstMatch.tap()
-        // iOS asks the first time, unless the simulator was given the permission beforehand, as in CI.
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"].firstMatch
-        if allow.waitForExistence(timeout: 15) { allow.tap() }
-        let chosen = app.buttons.matching(NSPredicate(
-            format: "label BEGINSWITH 'Inglenook may' AND (label CONTAINS 'Read and write' OR value CONTAINS 'Read and write')")).firstMatch
-        XCTAssertTrue(chosen.waitForExistence(timeout: 10), "\(source) could not be set to read and write.")
-        snap("\(source) set to read and write")
-    }
-
-    @MainActor
-    private func text(containing words: String, in app: XCUIApplication) -> XCUIElement {
-        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
-    }
-
-    /// Waits for a row, looking down the list if it is below the fold.
-    @MainActor
-    private func find(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
-        var swipes = 0
-        while !(element.waitForExistence(timeout: 3) && element.isHittable) && swipes < 5 {
-            app.swipeUp()
-            swipes += 1
-        }
-        return element.exists && element.isHittable
-    }
-
-    /// Scrolls to a row if it is below the fold, then taps it.
-    @MainActor
-    private func reach(_ element: XCUIElement, in app: XCUIApplication) {
-        XCTAssertTrue(find(element, in: app), "Could not find \(element)")
-        element.tap()
-    }
-
-    /// iPhone shows a tab bar; iPad shows a floating tab bar or a sidebar, which isn't always a tabBars element.
-    @MainActor
-    private func open(_ tab: String, in app: XCUIApplication) {
-        let inTabBar = app.tabBars.buttons[tab]
-        if inTabBar.waitForExistence(timeout: 3) {
-            inTabBar.tap()
-        } else {
-            app.buttons[tab].firstMatch.tap()
-        }
+    /// A date as a school letter writes it, such as "Friday 18 December".
+    private func britishDate(daysFromNow days: Int) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.dateFormat = "EEEE d MMMM"
+        return formatter.string(from: Calendar.current.date(byAdding: .day, value: days, to: Date()) ?? Date())
     }
 }
