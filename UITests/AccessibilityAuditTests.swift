@@ -364,7 +364,13 @@ final class AccessibilityAuditTests: XCTestCase {
 
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "fed the fish")).firstMatch, in: app)
         settle(app)
-        tapWhenVisible(app.buttons["History"].firstMatch, in: app)
+        // The sheet is still sliding in on a slow machine, and a button asked about mid-slide has
+        // no point to tap yet. On a phone the button is further down and not loaded until scrolled to.
+        let history = app.buttons["History"].firstMatch
+        _ = history.waitForExistence(timeout: 3)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(bring(history, in: app), "History should be on the check-in's sheet")
+        history.tap()
         settle(app)
         let notNow = app.buttons["Not now"].firstMatch
         XCTAssertTrue(bring(notNow, in: app), "Five late days should bring an offer")
@@ -393,7 +399,28 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     private func auditAtLargeText(_ app: XCUIApplication, _ screen: String, into findings: inout [String],
                                   only: ((String) -> Bool)? = nil) throws {
-        var found: [String] = []
+        let first = try largeTextPass(app, screen, only: only)
+        findings += first.other
+        guard !first.contrast.isEmpty else { return }
+        // A row cut by the edge of the screen or of an iPad sheet is sampled against whatever is
+        // behind the edge, and reported as low contrast. Which row that is depends on where the
+        // list sits. So the list is moved a little and audited again: a row whose colours are
+        // really wrong fails in both places, and one that was only cut passes the second time.
+        let window = app.windows.firstMatch
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+            .press(forDuration: 0.1, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+        settle(app)
+        let second = try largeTextPass(app, screen, only: only)
+        let stillFailing = Set(second.contrast.map(\.label))
+        findings += first.contrast.filter { stillFailing.contains($0.label) }.map(\.finding)
+    }
+
+    /// One audit of the screen as it sits. Contrast findings come back apart, with their labels.
+    @MainActor
+    private func largeTextPass(_ app: XCUIApplication, _ screen: String, only: ((String) -> Bool)?) throws
+        -> (contrast: [(label: String, finding: String)], other: [String]) {
+        var contrast: [(label: String, finding: String)] = []
+        var other: [String] = []
         try app.performAccessibilityAudit(for: [.contrast, .hitRegion, .sufficientElementDescription, .textClipped, .elementDetection]) { issue in
             if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
             // iOS's own navigation bar buttons on glass, and rows scrolled past the edge, as in
@@ -416,13 +443,17 @@ final class AccessibilityAuditTests: XCTestCase {
             // On iPad the screen behind a sheet stays in view, dimmed. The audit reads its text from
             // the screenshot and reports low contrast with no element to point at.
             if issue.element == nil, issue.auditType == .contrast { return true }
-            // For a screen scrolled part way, where rows cut by the edge give false findings: only
-            // the rows being checked count.
+            // For a screen scrolled part way: only the rows being checked count.
             if let only, !only(issue.element?.label ?? "") { return true }
-            found.append("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))")
+            let finding = "\(screen): \(issue.compactDescription) on \(self.describe(issue.element))"
+            if issue.auditType == .contrast {
+                contrast.append((issue.element?.label ?? "", finding))
+            } else {
+                other.append(finding)
+            }
             return true
         }
-        findings += found
+        return (contrast, other)
     }
 
     /// Adds a check-in in Settings, then audits it on Today, in its sheet and in its History.

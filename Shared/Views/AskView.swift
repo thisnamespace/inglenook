@@ -17,6 +17,18 @@ struct AskView: View {
             }
             .navigationTitle("Ask")
             .toolbar {
+                // Part of Extra support: type or say everything on your mind, then sort it into tasks.
+                if model.brainAvailable, model.extraSupport.has(.breakDown) {
+                    Button {
+                        guard let prompt = DayShaping.brainDump(question) else { return }
+                        question = ""
+                        Task { await model.say(prompt, handedOver: true) }
+                    } label: {
+                        Label("Sort what's on my mind", systemImage: "list.bullet.indent")
+                    }
+                    .disabled(DayShaping.brainDump(question) == nil)
+                    .accessibilityHint("Turns what you have typed into separate tasks for you to confirm")
+                }
                 if model.brainAvailable && !model.exchanges.isEmpty {
                     Button {
                         model.newConversation()
@@ -40,6 +52,13 @@ struct AskView: View {
                 } else {
                     quickAdd(phrase)
                 }
+            }
+            // "Break this down" on a to-do. The to-do's title may be someone else's words, from a
+            // shared list, so everything the answer drafts waits for your Confirm.
+            .onChange(of: IntentInbox.shared.pendingAsk, initial: true) { _, ask in
+                guard let ask else { return }
+                IntentInbox.shared.pendingAsk = nil
+                if model.brainAvailable { Task { await model.say(ask, handedOver: true) } }
             }
             // "Talk to Inglenook" with no AI model, or on a Mac with no mic button: nothing to start.
             .onChange(of: IntentInbox.shared.startTalking, initial: true) { _, talk in
