@@ -104,6 +104,16 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    NavigationLink {
+                        ExtraSupportView()
+                    } label: {
+                        ValueRow("Extra support", value: model.extraSupport.isOn ? "On" : "Off")
+                    }
+                } footer: {
+                    FooterText("Extra help with remembering and starting things. Designed with ADHD in mind.")
+                }
+
+                Section {
                     NavigationLink("People") { PeopleView() }
                     NavigationLink("Memory") { MemoryView() }
                     NavigationLink("Sent log") { LedgerView() }

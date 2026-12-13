@@ -48,6 +48,8 @@ public struct Vault: Codable, Sendable, Equatable {
     public var checkInLog: CheckInLog
     /// How long check-in history is kept. A year unless the user chooses otherwise.
     public var checkInHistory: CheckInHistoryLength
+    /// The Extra support add-on: which of its features are on. Off on a fresh install.
+    public var extraSupport: ExtraSupport
     /// The timer running on a to-do, if any. Holds the to-do's id, never its title.
     public var taskTimer: TaskTimer?
     /// Brains off the device the user has agreed to send to, with what each was shown. Withdrawn
@@ -79,7 +81,8 @@ public struct Vault: Codable, Sendable, Equatable {
         checkIns: [CheckIn] = [],
         checkInLog: CheckInLog = .empty,
         taskTimer: TaskTimer? = nil,
-        checkInHistory: CheckInHistoryLength = .oneYear
+        checkInHistory: CheckInHistoryLength = .oneYear,
+        extraSupport: ExtraSupport = .off
     ) {
         self.version = Vault.currentVersion
         self.policy = policy
@@ -101,6 +104,7 @@ public struct Vault: Codable, Sendable, Equatable {
         self.checkIns = checkIns
         self.checkInLog = checkInLog
         self.checkInHistory = checkInHistory
+        self.extraSupport = extraSupport
         self.taskTimer = taskTimer
         self.cloudConsents = []
         self.brainKeys = [:]
@@ -110,7 +114,7 @@ public struct Vault: Codable, Sendable, Equatable {
     enum CodingKeys: String, CodingKey {
         case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
-        case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, cloudConsents, brainKeys, sharedWithOthers
+        case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, cloudConsents, brainKeys, sharedWithOthers
         case taskTimer
     }
 
@@ -137,6 +141,7 @@ public struct Vault: Codable, Sendable, Equatable {
         checkIns = try c.decodeIfPresent([CheckIn].self, forKey: .checkIns) ?? []
         checkInLog = try c.decodeIfPresent(CheckInLog.self, forKey: .checkInLog) ?? .empty
         checkInHistory = (try? c.decodeIfPresent(CheckInHistoryLength.self, forKey: .checkInHistory)) ?? .oneYear
+        extraSupport = (try? c.decodeIfPresent(ExtraSupport.self, forKey: .extraSupport)) ?? ExtraSupport.inferred(from: checkIns)
         taskTimer = try? c.decodeIfPresent(TaskTimer.self, forKey: .taskTimer)
         // One record this build can't read (a brain or source from a newer one) is dropped, so it
         // asks again, rather than stopping the vault opening.

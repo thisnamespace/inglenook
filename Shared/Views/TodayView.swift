@@ -71,7 +71,11 @@ struct TodayView: View {
                     }
                 }
 
-                if !model.roughDayProposal(now: now).isEmpty {
+                if !model.extraSupport.asked {
+                    ExtraSupportQuestion()
+                }
+
+                if model.extraSupport.has(.roughDay), !model.roughDayProposal(now: now).isEmpty {
                     Section {
                         // Plain text: a label with an icon in a list button is reported as clipped by
                         // the accessibility audit, as Export as CSV was.
@@ -119,12 +123,14 @@ struct TodayView: View {
                 }
             }
             .toolbar {
-                Button {
-                    showingNow = true
-                } label: {
-                    Label("Now", systemImage: "scope")
+                if model.extraSupport.has(.nowView) {
+                    Button {
+                        showingNow = true
+                    } label: {
+                        Label("Now", systemImage: "scope")
+                    }
+                    .accessibilityHint("Shows only what is on, the one thing to do, and what is next")
                 }
-                .accessibilityHint("Shows only what is on, the one thing to do, and what is next")
                 if model.captureOn {
                     Button {
                         capturing = true
