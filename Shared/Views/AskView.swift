@@ -78,7 +78,8 @@ struct AskView: View {
             return "Answered by Apple's larger model on Private Cloud Compute. Your question and only the sources you've shared with cloud brains go to Apple's servers, which Apple says keep nothing. Every send is listed in Settings, Sent log."
         }
         let hosts = brain.hosts.joined(separator: ", ")
-        return "Answered by \(brain.kind.name). Your question and only the sources you've shared with it are sent to \(hosts). Every send is listed in Settings, Sent log."
+        let keeps = ConsentBook.keepsInBrief(brain.kind).map { " " + $0 } ?? ""
+        return "Answered by \(brain.kind.name). Your question and only the sources you've shared with it are sent to \(hosts).\(keeps) Every send is listed in Settings, Sent log."
     }
 
     private func quickAdd(_ phrase: String) {
@@ -136,9 +137,16 @@ struct ConversationThread: View {
                                 .accessibilityLabel("You: \(exchange.question)")
                         }
                         if let result = exchange.result {
-                            Text(result.reply.isEmpty ? "No answer." : result.reply)
-                                .textSelection(.enabled)
-                                .accessibilityLabel("\(exchange.pasted ? "Claude" : "Inglenook"): \(result.reply.isEmpty ? "No answer." : result.reply)")
+                            // The label goes on a wrapper, not on the text. On the Mac, selectable text
+                            // is an AppKit text view, and a label set on it sent SwiftUI and AppKit asking
+                            // each other for it until the app ran out of stack (found by the Mac flows, 13 Dec 2026).
+                            VStack(alignment: .leading) {
+                                Text(result.reply.isEmpty ? "No answer." : result.reply)
+                                    .textSelection(.enabled)
+                            }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityAddTraits(.isStaticText)
+                            .accessibilityLabel("\(exchange.pasted ? "Claude" : "Inglenook"): \(result.reply.isEmpty ? "No answer." : result.reply)")
                             // By position: the same message can come back twice, such as two unusable facts.
                             ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
                             // Made without asking, because the user chose "Allow and tell me".
