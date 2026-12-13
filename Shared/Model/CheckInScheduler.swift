@@ -128,10 +128,13 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
         await MainActor.run { NotificationResponder.shared.pendingCheckIn = answer }
     }
 
-    /// While Inglenook is open, a check-in still shows as a banner. The briefing and nudges
-    /// don't, as before.
+    /// While Inglenook is open, a check-in still shows as a banner, and so does a task timer's
+    /// time's-up. The briefing and nudges don't, as before.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
         async -> UNNotificationPresentationOptions {
-        CheckInScheduler.categories.contains(notification.request.content.categoryIdentifier) ? [.banner, .sound, .list] : []
+        let request = notification.request
+        let shows = CheckInScheduler.categories.contains(request.content.categoryIdentifier)
+            || request.identifier == TaskTimer.notificationID
+        return shows ? [.banner, .sound, .list] : []
     }
 }
