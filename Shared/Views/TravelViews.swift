@@ -65,11 +65,10 @@ struct TravelSettingsView: View {
         Form {
             Section {
                 ForEach(HandOffRoute.allCases, id: \.self) { route in
-                    Picker(route.label, selection: Binding(
+                    StackedPicker(route.label, selection: Binding(
                         get: { travel.apps.app(for: route) },
-                        set: { app in Task { await model.updateTravel { $0.apps.set(app, for: route) } } })) {
-                        ForEach(route.choices, id: \.self) { Text($0.name).tag($0) }
-                    }
+                        set: { app in Task { await model.updateTravel { $0.apps.set(app, for: route) } } }),
+                                  choices: route.choices, name: \.name)
                 }
             } header: {
                 Text("Directions open in")
@@ -82,33 +81,37 @@ struct TravelSettingsView: View {
                     get: { model.vault.policy.grant(for: .travel).access >= .read },
                     set: { on in Task { await model.setTravelTimes(on: on) } }))
                 if model.vault.policy.grant(for: .travel).access >= .read {
-                    Picker("Usually travel by", selection: Binding(
+                    StackedPicker("Usually travel by", selection: Binding(
                         get: { travel.usualMode },
-                        set: { mode in Task { await model.updateTravel { $0.usualMode = mode } } })) {
-                        ForEach(TravelMode.allCases, id: \.self) { Text($0.label).tag($0) }
-                    }
-                    Picker("Start from", selection: Binding(
+                        set: { mode in Task { await model.updateTravel { $0.usualMode = mode } } }),
+                                  choices: TravelMode.allCases, name: \.label)
+                    StackedPicker("Start from", selection: Binding(
                         get: { travel.start },
-                        set: { start in Task { await model.updateTravel { $0.start = start } } })) {
-                        ForEach(TravelStart.allCases, id: \.self) { Text($0.label).tag($0) }
-                    }
+                        set: { start in Task { await model.updateTravel { $0.start = start } } }),
+                                  choices: TravelStart.allCases, name: \.label)
                     Stepper(value: Binding(
                         get: { travel.marginMinutes },
                         set: { minutes in Task { await model.updateTravel { $0.marginMinutes = minutes } } }),
                             in: TravelSettings.marginRange, step: 5) {
                         Text(travel.marginMinutes == 0 ? "No time to spare" : "\(travel.marginMinutes) minutes to spare")
                     }
-                    if model.vault.policy.grant(for: .calendar).access < .read {
-                        Text("Calendars are off in Connections, so there's nothing to time yet.")
-                    }
-                    if let problem = model.travelProblem {
-                        Label(problem, systemImage: "exclamationmark.circle")
-                    }
                 }
             } header: {
                 Text("Travel times")
             } footer: {
                 FooterText("For events with a place in the next day, Apple Maps works out how long the journey takes, and Inglenook shows when to leave on Today, the Board and the briefing. Apple gets the start and end of each journey, as it does when you use Apple Maps. Each lookup is listed in the Sent log, without the places. The times are kept only while Inglenook is open.")
+            }
+
+            if model.vault.policy.grant(for: .travel).access >= .read {
+                if model.vault.policy.grant(for: .calendar).access < .read {
+                    Section {
+                        Text("Calendars are off in Connections, so there's nothing to time yet.")
+                    }
+                } else if let problem = model.travelProblem {
+                    Section {
+                        Label(problem, systemImage: "exclamationmark.circle")
+                    }
+                }
             }
 
             Section {
@@ -149,5 +152,42 @@ struct TravelSettingsView: View {
             }
         }
         .navigationTitle("Travel")
+    }
+}
+
+/// A menu picker, which at the accessibility text sizes becomes its label on one row and a row
+/// for each choice, where the label and a menu side by side would clip.
+private struct StackedPicker<Choice: Hashable>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let title: String
+    @Binding var selection: Choice
+    let choices: [Choice]
+    let name: KeyPath<Choice, String>
+
+    init(_ title: String, selection: Binding<Choice>, choices: [Choice], name: KeyPath<Choice, String>) {
+        self.title = title
+        _selection = selection
+        self.choices = choices
+        self.name = name
+    }
+
+    var body: some View {
+        #if os(iOS)
+        if typeSize.isAccessibilitySize {
+            // The label on its own row, then a row for each choice, so neither has to share the width.
+            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+            picker.pickerStyle(.inline).labelsHidden()
+        } else {
+            picker
+        }
+        #else
+        picker
+        #endif
+    }
+
+    private var picker: some View {
+        Picker(title, selection: $selection) {
+            ForEach(choices, id: \.self) { Text($0[keyPath: name]).tag($0) }
+        }
     }
 }

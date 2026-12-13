@@ -419,7 +419,9 @@ final class FlowTests: FlowTestCase {
                       "Directions doesn't offer Citymapper for public transport in London.")
         XCTAssertTrue(button(startingWith: "On foot, in Apple Maps").exists, "Walking doesn't open Apple Maps.")
         snap("Directions")
-        app.swipeDown()
+        // A tap outside the menu closes it without opening a maps app.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        XCTAssertTrue(button(startingWith: "On foot, in").waitForNonExistence(timeout: 5), "The Directions menu didn't close.")
 
         openSettings()
         reach(app.buttons["Sent log"].firstMatch)
