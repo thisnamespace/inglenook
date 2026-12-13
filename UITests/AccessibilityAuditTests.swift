@@ -30,6 +30,13 @@ final class AccessibilityAuditTests: XCTestCase {
                     tabBarFindings += 1
                     return true
                 }
+                // A row that sits under iOS's floating tab bar is sampled through its glass. That is
+                // where the list happens to be scrolled, not the row's colours: Settings grew a row
+                // and its last ones moved under the bar.
+                if issue.auditType == .contrast, let element = issue.element, app.tabBars.firstMatch.exists,
+                   app.tabBars.firstMatch.frame.intersects(element.frame) {
+                    return true
+                }
                 // The audit enlarges the text, and a row it saw that is then pushed off screen is
                 // reported as not scaling, whether it does or not. Which rows that hits depends on the
                 // screen size and how full the list is. So a Dynamic Type finding on named text is
@@ -197,6 +204,110 @@ final class AccessibilityAuditTests: XCTestCase {
             swipes += 1
         }
         XCTAssertTrue(line.exists)
+    }
+
+    /// The Extra support add-on: the setup question on Today, then Settings, Extra support with its
+    /// switches. Run at an accessibility text size, so clipped text shows. Also checks that a
+    /// feature is absent until switched on, and absent again once switched off.
+    @MainActor
+    func testExtraSupportPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-InglenookExtraSupportUnasked",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+        func audit(_ screen: String) throws { try auditAtLargeText(app, screen, into: &findings) }
+
+        open("Today", in: app)
+        let yes = app.buttons["Yes, switch it on"].firstMatch
+        XCTAssertTrue(yes.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Now"].exists, "The Now view is absent until Extra support is on")
+        try audit("Today with the question")
+        tapWhenVisible(yes, in: app)
+        XCTAssertTrue(app.buttons["Now"].firstMatch.waitForExistence(timeout: 3))
+        XCTAssertFalse(yes.exists, "The question is asked once")
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Extra support")).firstMatch, in: app)
+        settle(app)
+        try audit("Extra support")
+        let nowSwitch = app.switches["Now view"].firstMatch
+        tapWhenVisible(nowSwitch, in: app)
+        // A switch's tap can land on its label; the small switch inside it always takes it.
+        if nowSwitch.value as? String == "1" { nowSwitch.switches.firstMatch.tap() }
+        XCTAssertEqual(nowSwitch.value as? String, "0")
+
+        open("Today", in: app)
+        XCTAssertFalse(app.buttons["Now"].waitForExistence(timeout: 2), "Switched off, the Now view is absent")
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// The check-in editor with Keep asking on, which brings in the gap, the tries and the stronger
+    /// asks. At an accessibility text size, like the Extra support test.
+    @MainActor
+    func testStrongerAsksPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Check-ins")).firstMatch, in: app)
+        settle(app)
+        app.buttons["Add a check-in"].firstMatch.tap()
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.switches["Ask more often from the third ask"].exists, "Stronger asks wait for Keep asking")
+        let keepAsking = app.switches["Keep asking until answered"].firstMatch
+        tapWhenVisible(keepAsking, in: app)
+        if keepAsking.value as? String == "0" { keepAsking.switches.firstMatch.tap() }
+        let stronger = app.switches["Ask more often from the third ask"].firstMatch
+        // Say it aloud brings in Say it twice.
+        let aloud = app.switches["Say it aloud from the second ask"].firstMatch
+        tapWhenVisible(aloud, in: app)
+        if aloud.value as? String == "0" { aloud.switches.firstMatch.tap() }
+        XCTAssertTrue(app.switches["Say it twice from the third ask"].firstMatch.waitForExistence(timeout: 3))
+        tapWhenVisible(stronger, in: app)
+        if stronger.value as? String == "1" { stronger.switches.firstMatch.tap() }
+        settle(app)
+        // The rows Keep asking brings in fade in; half-faded text fails contrast.
+        Thread.sleep(forTimeInterval: 1.5)
+        try auditAtLargeText(app, "Check-in editor, keeps asking", into: &findings)
+        app.swipeUp()
+        settle(app)
+        try auditAtLargeText(app, "Check-in editor, stronger asks", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Audits the screen showing, for a launch at an accessibility text size. Dynamic Type is left
+    /// out: at that size the clipped-text check is the one that shows a row that doesn't grow.
+    @MainActor
+    private func auditAtLargeText(_ app: XCUIApplication, _ screen: String, into findings: inout [String]) throws {
+        var found: [String] = []
+        try app.performAccessibilityAudit(for: [.contrast, .hitRegion, .sufficientElementDescription, .textClipped, .elementDetection]) { issue in
+            if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
+            // iOS's own navigation bar buttons on glass, and rows scrolled past the edge, as in
+            // testCheckInScreensPassTheAudit.
+            if let element = issue.element, element.elementType == .button,
+               app.navigationBars.firstMatch.exists, app.navigationBars.firstMatch.frame.contains(element.frame) {
+                return true
+            }
+            if issue.auditType == .contrast || issue.auditType == .textClipped, let element = issue.element,
+               !self.visibleArea(of: app).contains(element.frame) {
+                return true
+            }
+            // A row that has scrolled under iOS's floating tab bar or a navigation bar is sampled
+            // through its glass.
+            if issue.auditType == .contrast, let element = issue.element {
+                let bars = app.tabBars.allElementsBoundByIndex + app.navigationBars.allElementsBoundByIndex
+                if bars.contains(where: { $0.frame.intersects(element.frame) }) { return true }
+            }
+            if issue.element == nil, issue.auditType == .elementDetection || issue.auditType == .textClipped { return true }
+            // On iPad the screen behind a sheet stays in view, dimmed. The audit reads its text from
+            // the screenshot and reports low contrast with no element to point at.
+            if issue.element == nil, issue.auditType == .contrast { return true }
+            found.append("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))")
+            return true
+        }
+        findings += found
     }
 
     /// Adds a check-in in Settings, then audits it on Today, in its sheet and in its History.

@@ -44,9 +44,11 @@ enum CheckInScheduler {
 
     /// Replaces every scheduled ask. Returns how many iOS holds afterwards, across the briefing,
     /// nudges and check-ins, so the most can be checked against the limit of 64.
+    /// `sounds` maps a check-in's id and a voice step to its spoken clip's file name, for the clips
+    /// that exist. An ask with none plays the ordinary sound.
     @discardableResult
-    static func reschedule(_ asks: [CheckInAsk], routines: Set<String> = [], calendar: Calendar = .current,
-                           now: Date = Date()) async -> Int {
+    static func reschedule(_ asks: [CheckInAsk], routines: Set<String> = [], sounds: [String: String] = [:],
+                           calendar: Calendar = .current, now: Date = Date()) async -> Int {
         let center = UNUserNotificationCenter.current()
         let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
         center.removePendingNotificationRequests(withIdentifiers: old)
@@ -57,7 +59,11 @@ enum CheckInScheduler {
                 let content = UNMutableNotificationContent()
                 content.title = ask.title
                 content.body = ask.body
-                content.sound = .default
+                if let clip = sounds[soundKey(ask.checkInID, ask.step)] {
+                    content.sound = UNNotificationSound(named: UNNotificationSoundName(clip))
+                } else {
+                    content.sound = .default
+                }
                 content.categoryIdentifier = routines.contains(ask.checkInID) ? routineCategory : category
                 content.threadIdentifier = prefix + ask.checkInID
                 // The check-in's random id and the day: no title, name or question.
@@ -68,6 +74,10 @@ enum CheckInScheduler {
             }
         }
         return await center.pendingNotificationRequests().count
+    }
+
+    static func soundKey(_ checkInID: String, _ step: CheckInStep) -> String {
+        checkInID + "|" + step.rawValue
     }
 
     /// Clears a check-in's asks already showing, once it is answered.

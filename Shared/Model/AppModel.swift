@@ -147,6 +147,10 @@ final class AppModel {
             // UI tests run in the simulator with no passcode: use a throwaway key and never touch disk.
             key = VaultCrypto.newKey()
             state = .unlocked
+            // The add-on's features are on, so the tests reach them, unless a test asks to see the
+            // setup question.
+            let unasked = ProcessInfo.processInfo.arguments.contains("-InglenookExtraSupportUnasked")
+            vault.extraSupport = unasked ? .off : ExtraSupport(asked: true, features: ExtraSupport.recommended)
         }
         #else
         isUITest = false
@@ -264,6 +268,9 @@ final class AppModel {
         try? store.erase()
         oldKeychainKeys.deleteAll()
         CheckInLedgerStore.erase()
+        #if os(iOS)
+        CheckInClipStore.eraseAll()
+        #endif
         vault = .fresh
         events = []
         reminders = []
