@@ -158,6 +158,8 @@ final class AppModel {
         #else
         isUITest = false
         #endif
+        // Before unlock: anything left in Capture's inbox over 24 hours is deleted unread.
+        sweepCaptureInbox()
         #if os(macOS)
         // A Mac's app doesn't go to the background when the lid shuts or the screen locks, so
         // watch for those: the vault and the connector close with the Mac.
@@ -181,6 +183,8 @@ final class AppModel {
             self.key = key
             state = .unlocked
             moveKeysIntoVault()
+            // Opens what the share extension sealed, deletes it, and hands it to Capture.
+            syncCaptureInbox()
             logUnloggedHandovers()
             syncConnector()
             await refresh()
@@ -264,6 +268,8 @@ final class AppModel {
         }
         if grant.access > .off, id == .photos, !(await photos.requestAccess()) { grant = .off }
         update { $0.policy.set(grant, for: id) }
+        // Capture on makes the inbox's key; Capture off deletes the key, the inbox and the private key.
+        if id == .capture { syncCaptureInbox() }
         await refresh()
     }
 
@@ -271,6 +277,7 @@ final class AppModel {
         try? store.erase()
         oldKeychainKeys.deleteAll()
         CheckInLedgerStore.erase()
+        eraseCaptureInbox()
         SitWithMeSession.shared.cancel()
         #if os(iOS)
         CheckInClipStore.eraseAll()

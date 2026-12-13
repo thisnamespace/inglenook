@@ -67,6 +67,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// add to. iOS can't tell Inglenook which lists are shared, so the user marks them. What is
     /// in them counts as other people's words: a brain shown one has its actions wait (rule 4).
     public var sharedWithOthers: Set<String>
+    /// The private half of Capture's inbox key (`CaptureInbox`), while Capture is on. Its public half
+    /// sits in the app group for the share extension; only this one opens what it sealed.
+    public var captureInboxKey: Data?
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -118,12 +121,14 @@ public struct Vault: Codable, Sendable, Equatable {
         self.cloudConsents = []
         self.brainKeys = [:]
         self.sharedWithOthers = []
+        self.captureInboxKey = nil
     }
 
     enum CodingKeys: String, CodingKey {
         case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers
+        case captureInboxKey
         case taskTimer
     }
 
@@ -160,6 +165,7 @@ public struct Vault: Codable, Sendable, Equatable {
             .compactMap(\.value) ?? []
         brainKeys = try c.decodeIfPresent([String: String].self, forKey: .brainKeys) ?? [:]
         sharedWithOthers = try c.decodeIfPresent(Set<String>.self, forKey: .sharedWithOthers) ?? []
+        captureInboxKey = try? c.decodeIfPresent(Data.self, forKey: .captureInboxKey)
     }
 
     /// The saved key for a brain on the user's own account, or nil.
