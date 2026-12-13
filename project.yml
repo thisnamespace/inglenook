@@ -5,6 +5,8 @@
 #   InglenookMac     Mac (macOS 26), with the connector for Claude Desktop
 # and one extension:
 #   InglenookWidget  the home screen briefing widget, embedded in Inglenook
+# The flows a person goes through are tested on each: InglenookUITests on iPhone and iPad,
+# InglenookMacUITests on the Mac.
 name: Inglenook
 options:
   bundleIdPrefix: com.thisnamespace
@@ -152,6 +154,18 @@ targets:
         # Without this, a signed build of the tests fails: the target has no Info.plist.
         GENERATE_INFOPLIST_FILE: YES
 
+  InglenookMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [MacUITests]
+    dependencies:
+      - target: InglenookMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.inglenook.mac.uitests
+        TEST_TARGET_NAME: InglenookMac
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
   Inglenook:
     build:
@@ -165,3 +179,7 @@ schemes:
     build:
       targets:
         InglenookMac: all
+        InglenookMacUITests: [test]
+    test:
+      targets:
+        - InglenookMacUITests
