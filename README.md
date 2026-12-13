@@ -82,8 +82,24 @@ Every source starts switched off. For each one you choose what Inglenook may do 
 | Claude app hand-over (iPhone and iPad) | Your latest question, the conversation so far, and only the sources you share with cloud brains, at the same level. Never mail. Inglenook's own answers are left out when Apple's on-device model wrote them | A line in the Sent log saying where it went and which sources, without the text. A pasted answer stays in memory and goes nowhere; its changes wait for your tap | Only when you tap Share on the preview and choose the Claude app (or another destination) in the share sheet. No host of Inglenook's own: iOS passes the text to the app you pick |
 | AI apps on your Mac (connector) | Only the sources you share with cloud brains, at the same level | Nothing directly: every proposal waits for you | To the AI app on your Mac, which may send it to its provider. Each read is listed in the Sent log |
 | Google sign-in for Gmail (not in the app yet) | Nothing from mail | The refresh token, into the vault | Only while Gmail is on: the sign-in page at `accounts.google.com`, in Apple's sign-in sheet; the sign-in code, PKCE verifier and tokens to `oauth2.googleapis.com`. Signing out asks `oauth2.googleapis.com` to revoke the token |
+| Gmail reading (not in the app yet) | Messages from the last 30 days that match a search: headers, the snippet and the plain text, held in memory only. The HTML only for a sender's schema.org event data, and only when Gmail checked the sender. Apple's model, when it is your brain, reads one message at a time on the device, with no tools | The ids of messages you have dealt with, into the vault. Never a subject, snippet or body. Events and reminders only when you tap Add on a suggestion | Requests to `gmail.googleapis.com`, only while Gmail is on. No cloud brain sees any mail, your own key included |
 
 Gmail, Home Assistant and Family sharing are listed in the app as planned and can't be switched on yet.
+
+## Email
+
+Email reading is built but not switched on yet: Gmail needs a Google Cloud project with an iOS sign-in client, which hasn't been made. Until then Gmail is listed in Settings, Connections as planned and can't be switched on. The design and its sources are in `docs/plans/email.md`.
+
+What it will do, once Gmail is on:
+- **Find dates.** Inglenook reads the last 30 days of mail on your phone and suggests an event or reminder for a message with a date in it, such as "Sports day on Friday, 14:00". It looks only at senders on a short list, such as the school or a club, and at messages with words like "match" or "appointment". Each suggestion shows the real sender address, whether Gmail checked the sender, a warning for a lookalike or forged sender, and the snippet.
+- **Three ways to read a date.** The event data some senders put in their email, trusted only when Gmail checked the sender. Plain rules, on every phone, with no brain. And, when Apple's on-device model is your brain and Apple Intelligence is on, the model reads one message at a time on the phone. It is given the message as fenced data and no tools, so all it can do is fill in a draft, which plain code checks. If it finds nothing, the rules still answer.
+- **Always ask.** Anything from an email waits for your tap, whatever you choose under "When the brain proposes a change". Add opens the event form already filled in, and no links or attachments go into the event.
+- **Keep nothing.** Mail is read live and held in memory. The vault keeps only the sign-in token and the ids of messages you have dealt with. Suggestions are not kept between launches.
+- **Tidy the inbox** (later, with Read and write). Newsletters grouped by sender, archived with an "Inglenook/Noise" label in batches you approve, never deleted, and one-click unsubscribe after a sheet naming the sender's host.
+
+What is sent where: requests to `gmail.googleapis.com`, and sign-in to `accounts.google.com` and `oauth2.googleapis.com`, all through Inglenook's network guard and listed in the table above. No mail goes to any cloud brain, your own key included. Inglenook never sends email: it has no send path, and a test checks that none is built.
+
+Google setup, still to do by the owner: a Google Cloud project with the Gmail API on, the audience set to Personal (only the account that made it can sign in), the `gmail.readonly` and `gmail.modify` scopes, and an iOS client whose id goes in `Config/Local.xcconfig`. Gmail won't be in a public release until Google's restricted-scope verification is done, which isn't planned yet.
 
 ## What shows outside the lock
 
