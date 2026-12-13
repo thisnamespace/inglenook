@@ -277,10 +277,60 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Sit with me, from Today: setting a session up, the countdown, "Done?", and the session kept.
+    /// At an accessibility text size. Invented wording only (rule 7).
+    @MainActor
+    func testSitWithMePassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+        open("Today", in: app)
+        tapWhenVisible(app.buttons["Sit with me"].firstMatch, in: app)
+        let task = app.textFields.firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 5))
+        settle(app)
+        try auditAtLargeText(app, "Sit with me, setting up", into: &findings)
+        task.tap()
+        task.typeText("Washing up\n")
+        tapWhenVisible(app.buttons["Start"].firstMatch, in: app)
+
+        let finished = app.buttons["I've finished"].firstMatch
+        XCTAssertTrue(finished.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "20 minutes left")).firstMatch.exists,
+                      "A new 20 minute session should say 20 minutes left")
+        settle(app)
+        try auditAtLargeText(app, "Sit with me, counting down", into: &findings)
+        finished.tap()
+
+        let done = app.buttons["Yes, done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        settle(app)
+        try auditAtLargeText(app, "Sit with me, done?", into: &findings)
+        done.tap()
+
+        let kept = NSPredicate(format: "label CONTAINS %@", "Planned 20 minutes, took 1. Done.")
+        // Below the set-up rows, which fill the screen at this text size.
+        let listed = app.descendants(matching: .any).matching(kept).firstMatch
+        var swipes = 0
+        while !listed.waitForExistence(timeout: 2) && swipes < 6 {
+            app.swipeUp()
+            swipes += 1
+        }
+        XCTAssertTrue(listed.exists, "The session should be listed with what it took")
+        settle(app)
+        // The set-up rows above were audited before; scrolled here, the sheet's edge cuts some.
+        try auditAtLargeText(app, "Sit with me, past sessions", into: &findings) { label in
+            label.contains("Washing up") || label.contains("Planned") || label.contains("Past sessions") || label.contains("Swipe")
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Audits the screen showing, for a launch at an accessibility text size. Dynamic Type is left
     /// out: at that size the clipped-text check is the one that shows a row that doesn't grow.
     @MainActor
-    private func auditAtLargeText(_ app: XCUIApplication, _ screen: String, into findings: inout [String]) throws {
+    private func auditAtLargeText(_ app: XCUIApplication, _ screen: String, into findings: inout [String],
+                                  only: ((String) -> Bool)? = nil) throws {
         var found: [String] = []
         try app.performAccessibilityAudit(for: [.contrast, .hitRegion, .sufficientElementDescription, .textClipped, .elementDetection]) { issue in
             if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
@@ -304,6 +354,9 @@ final class AccessibilityAuditTests: XCTestCase {
             // On iPad the screen behind a sheet stays in view, dimmed. The audit reads its text from
             // the screenshot and reports low contrast with no element to point at.
             if issue.element == nil, issue.auditType == .contrast { return true }
+            // For a screen scrolled part way, where rows cut by the edge give false findings: only
+            // the rows being checked count.
+            if let only, !only(issue.element?.label ?? "") { return true }
             found.append("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))")
             return true
         }
