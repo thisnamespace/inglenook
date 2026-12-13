@@ -295,12 +295,12 @@ final class FlowTests: FlowTestCase {
         deleteEvent(title)
     }
 
-    /// A fact added to Memory is listed as the person's own, and can be deleted (rule 6).
+    /// A fact added in What Inglenook knows is listed as the person's own, and can be deleted (rule 6).
     @MainActor
     func testRememberAndForgetAFact() throws {
         try launch()
         openSettings()
-        reach(app.buttons["Memory"].firstMatch)
+        reach(app.buttons["What Inglenook knows"].firstMatch)
 
         let fact = "Robin drives on Tuesdays"
         let field = app.textFields["Add a fact, such as who drives on Tuesdays"].firstMatch
@@ -308,14 +308,14 @@ final class FlowTests: FlowTestCase {
         app.buttons["Remember"].firstMatch.tap()
 
         let row = app.staticTexts[fact].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "The fact is not listed in Memory.")
-        XCTAssertTrue(app.staticTexts["Added by you"].firstMatch.exists, "The fact doesn't say where it came from.")
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "The fact is not listed in What Inglenook knows.")
+        XCTAssertTrue(text(containing: "Added by you").exists, "The fact doesn't say where it came from.")
         XCTAssertNotEqual(field.value as? String, fact, "The field was not cleared for the next fact.")
-        snap("Fact in Memory")
+        snap("Fact in What Inglenook knows")
 
         row.swipeLeft()
         app.buttons["Delete"].firstMatch.tap()
-        XCTAssertTrue(row.waitForNonExistence(timeout: 5), "The fact is still in Memory after Delete.")
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5), "The fact is still in What Inglenook knows after Delete.")
         snap("Fact deleted")
     }
 
