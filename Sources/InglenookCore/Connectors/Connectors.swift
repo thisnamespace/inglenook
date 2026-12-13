@@ -14,6 +14,7 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case family
     case capture
     case profiles
+    case travel
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -149,8 +150,20 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             // such as "Child B, 9", with every allergy; names and notes go only to a brain on the
             // user's own key, and only if they choose Everything (Michael's decision, 13 Dec 2026).
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .summary,
-            ownKeyMaxCloudVisibility: .full)
+            ownKeyMaxCloudVisibility: .full),
+        ConnectorManifest(
+            id: .travel, name: "Travel times",
+            reads: "The place of each event in the next day, and your home if you save it in Settings, Travel, or where this device is while Inglenook is open",
+            writes: "Nothing. Leave-by times are worked out while Inglenook is open and kept in memory only",
+            // MapKit makes the request itself, as Apple Maps does, so there is no host for NetworkGuard
+            // (rule 1 names Apple Maps, 13 Dec 2026). Apple gets the start and end of each journey.
+            // Each lookup goes in the Sent log as "Apple Maps", with the time and no places. No brain
+            // sees anything of it.
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read)
     ]
+
+    /// Where a travel time lookup goes, as the Sent log names it.
+    public static let appleMapsDestination = "Apple Maps"
 
     /// True for a source that only acts and reads nothing, such as Messages.
     public var actsOnly: Bool { leavesDeviceThrough != nil }

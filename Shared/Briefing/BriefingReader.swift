@@ -1,3 +1,4 @@
+import CoreLocation
 import EventKit
 import Foundation
 import InglenookCore
@@ -24,8 +25,15 @@ enum CalendarReader {
                 location: event.location,
                 notes: event.notes,
                 person: personTags[event.calendar.calendarIdentifier],
-                fromOthers: isFromOthers(event))
+                fromOthers: isFromOthers(event),
+                place: place(of: event))
         }
+    }
+
+    /// The place's position, when it was picked from Maps. Read from the event on the device: no lookup.
+    static func place(of event: EKEvent) -> GeoPoint? {
+        guard let coordinate = event.structuredLocation?.geoLocation?.coordinate else { return nil }
+        return GeoPoint(latitude: coordinate.latitude, longitude: coordinate.longitude)
     }
 
     /// True for an invitation someone else organised, or an event in a calendar the family only
@@ -143,7 +151,9 @@ enum BriefingReader {
         let start = calendar.startOfDay(for: now)
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? now
         let events = CalendarReader.events(store: EKEventStore(), from: start, to: end, personTags: settings.personTags)
-        return BriefingBuilder.build(for: now, events: events, level: settings.level, calendar: calendar)
+        // Leave-by times the app worked out while unlocked, under hashed keys (rule 10).
+        let leaveBy = LeaveByPlanner.times(fromLockScreen: settings.leaveBy, events: events)
+        return BriefingBuilder.build(for: now, events: events, level: settings.level, calendar: calendar, leaveBy: leaveBy)
     }
 }
 

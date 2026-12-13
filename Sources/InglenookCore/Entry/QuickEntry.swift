@@ -10,8 +10,11 @@ public struct EventDraft: Sendable, Equatable {
     public var isAllDay: Bool
     /// A family member's name, used to pick their calendar.
     public var person: String?
+    /// Where it is, typed by hand. Nil leaves an existing event's place as it is.
+    public var location: String?
 
-    public init(title: String, start: Date, end: Date, isAllDay: Bool = false, person: String? = nil) {
+    public init(title: String, start: Date, end: Date, isAllDay: Bool = false, person: String? = nil, location: String? = nil) {
+        self.location = location
         self.title = title
         self.start = start
         self.end = end

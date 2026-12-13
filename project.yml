@@ -57,6 +57,7 @@ targets:
         NSMicrophoneUsageDescription: Inglenook listens only after you tap the mic in Ask, until you tap it again. Your voice is turned into text on this device and never leaves it.
         NSSpeechRecognitionUsageDescription: Inglenook turns what you say into text on this device only. It never sends your voice to Apple's servers.
         NSPhotoLibraryUsageDescription: Inglenook looks through your photos on this device to find old screenshots, extra burst shots, near-duplicates and blurry shots, and to look photos up. It deletes, shares or adds to an album only the photos you choose.
+        NSLocationWhenInUseUsageDescription: Inglenook uses where you are, only while it's open and only if you turn on leave-by times without saving home, to ask Apple Maps how long the journey to your next event takes. It is never stored.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         # Background app refresh for new-clash nudges (2.3). Needs both keys; no entitlement.
@@ -117,6 +118,8 @@ targets:
         com.apple.security.network.client: true
         com.apple.security.personal-information.calendars: true
         com.apple.security.personal-information.photos-library: true
+        # Leave-by times from where the Mac is, only if Travel times is on and no home is saved (2.11).
+        com.apple.security.personal-information.location: true
     info:
       path: Platforms/macOS/Info.plist
       properties:
@@ -127,6 +130,8 @@ targets:
         NSRemindersFullAccessUsageDescription: Inglenook reads your reminders on this Mac and adds or ticks off the ones you confirm.
         NSPhotoLibraryUsageDescription: Inglenook looks through your photos on this device to find old screenshots, extra burst shots, near-duplicates and blurry shots, and to look photos up. It deletes, shares or adds to an album only the photos you choose.
         NSLocalNetworkUsageDescription: Inglenook talks to Ollama or Home Assistant on your home network, only if you turn them on.
+        NSLocationUsageDescription: Inglenook uses where you are, only while it's open and only if you turn on leave-by times without saving home, to ask Apple Maps how long the journey to your next event takes. It is never stored.
+        NSLocationWhenInUseUsageDescription: Inglenook uses where you are, only while it's open and only if you turn on leave-by times without saving home, to ask Apple Maps how long the journey to your next event takes. It is never stored.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
     settings:
