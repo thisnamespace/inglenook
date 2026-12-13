@@ -2,7 +2,6 @@
 import Observation
 import SwiftUI
 import UIKit
-import UIKit.UIGestureRecognizerSubclass
 
 /// A hands-free conversation, held like a phone call with Inglenook: it carries on across every tab,
 /// not just Ask. While it lasts the phone doesn't auto-lock, so Inglenook stays in front and stays
@@ -17,26 +16,19 @@ import UIKit.UIGestureRecognizerSubclass
 final class HandsFreeCall {
     static let shared = HandsFreeCall()
 
-    /// How long without a touch before the screen dims.
-    static let dimAfter = Duration.seconds(20)
-    /// Brightness while dimmed, unless the user's own setting is already lower.
-    static let dimmedBrightness: CGFloat = 0.1
     /// How long the conversation may sit with nobody listening or speaking, such as when an answer
     /// is stopped part way, before it ends. Keeps the phone from staying awake by mistake.
     static let stallLimit = Duration.seconds(60)
 
     /// A conversation is going.
     private(set) var isOn = false
-    /// The screen is dimmed and the call screen covers the app.
-    private(set) var dimmed = false
+    /// The screen is dimmed and the call screen covers the app. `ScreenDimmer` does the dimming.
+    var dimmed: Bool { isOn && ScreenDimmer.shared.dimmed }
     /// The microphone, shared with the Ask tab's button so it shows what's being heard.
     let speech = SpeechInput()
 
     private var send: ((String) -> Void)?
-    private var savedBrightness: CGFloat?
-    private var dimTimer: Task<Void, Never>?
     private var watchdog: Task<Void, Never>?
-    private var touchWatcher: TouchWatcher?
 
     /// Starts listening. Each pause sends what was said to `send`; the answer is read aloud, then
     /// Inglenook listens again.
@@ -81,9 +73,7 @@ final class HandsFreeCall {
 
     /// A touch on the call screen: brightness back, the app back, and the dimming clock restarted.
     func wake() {
-        restoreBrightness()
-        dimmed = false
-        scheduleDim()
+        ScreenDimmer.shared.wake()
     }
 
     // MARK: Turns
@@ -99,57 +89,17 @@ final class HandsFreeCall {
     private func stayAwake() {
         UIApplication.shared.isIdleTimerDisabled = true
         UIDevice.current.isProximityMonitoringEnabled = true
-        if touchWatcher == nil, let window = Self.activeScene?.keyWindow {
-            let watcher = TouchWatcher()
-            watcher.onTouch = { [weak self] in
-                // On the call screen a touch wakes it through its own tap, so the End button works.
-                guard let self, !self.dimmed else { return }
-                self.scheduleDim()
-            }
-            window.addGestureRecognizer(watcher)
-            touchWatcher = watcher
-        }
-        scheduleDim()
+        ScreenDimmer.shared.hold(.call)
         watchForStall()
     }
 
     private func sleepAgain() {
-        dimTimer?.cancel()
-        dimTimer = nil
         watchdog?.cancel()
         watchdog = nil
-        restoreBrightness()
-        dimmed = false
-        if let touchWatcher {
-            touchWatcher.view?.removeGestureRecognizer(touchWatcher)
-            self.touchWatcher = nil
-        }
+        ScreenDimmer.shared.release(.call)
         UIDevice.current.isProximityMonitoringEnabled = false
-        UIApplication.shared.isIdleTimerDisabled = false
-    }
-
-    private func scheduleDim() {
-        dimTimer?.cancel()
-        // VoiceOver users don't see the screen dim, and the cover would only be in their way.
-        guard isOn, !UIAccessibility.isVoiceOverRunning else { return }
-        dimTimer = Task { [weak self] in
-            try? await Task.sleep(for: Self.dimAfter)
-            guard let self, !Task.isCancelled, self.isOn else { return }
-            self.dim()
-        }
-    }
-
-    private func dim() {
-        guard let screen = Self.activeScene?.screen else { return }
-        if savedBrightness == nil { savedBrightness = screen.brightness }
-        screen.brightness = min(screen.brightness, Self.dimmedBrightness)
-        dimmed = true
-    }
-
-    private func restoreBrightness() {
-        guard let saved = savedBrightness else { return }
-        savedBrightness = nil
-        Self.activeScene?.screen.brightness = saved
+        // A Sit with me session keeps the phone awake for itself.
+        if SitWithMeSession.shared.phase != .running { UIApplication.shared.isIdleTimerDisabled = false }
     }
 
     /// Ends a conversation that has sat with nobody listening or speaking for `stallLimit`.
@@ -168,34 +118,6 @@ final class HandsFreeCall {
                 }
             }
         }
-    }
-
-    private static var activeScene: UIWindowScene? {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
-    }
-}
-
-/// Notices any touch on the window without taking it from the view underneath.
-private final class TouchWatcher: UIGestureRecognizer, UIGestureRecognizerDelegate {
-    var onTouch: (() -> Void)?
-
-    init() {
-        super.init(target: nil, action: nil)
-        cancelsTouchesInView = false
-        delaysTouchesBegan = false
-        delaysTouchesEnded = false
-        delegate = self
-    }
-
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        onTouch?()
-        state = .failed
-    }
-
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
-                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-        true
     }
 }
 

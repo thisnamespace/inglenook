@@ -2,14 +2,16 @@ import InglenookCore
 import SwiftUI
 
 /// Sit with me: one task, a length, and Inglenook counting down beside you. Part of Extra support.
-/// Plain code, no brain. It doesn't praise or scold, and a session always ends.
+/// Plain code, except the third level, which talks to the brain the way Ask does. It doesn't praise
+/// or scold, and a session always ends.
 struct SitWithMeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @State private var task = ""
     @State private var minutes = 20
-    @State private var speaks = true
+    @State private var level = SitLevel.prompts
+    @State private var said = ""
     @State private var halfway = true
     @State private var fiveLeft = true
     @State private var stillOn = false
@@ -51,8 +53,31 @@ struct SitWithMeView: View {
                     session.tick(now: now)
                 }
             }
+            .cloudConsentSheet(for: .sitWithMe, model: model)
+        }
+        #if os(iOS)
+        // While the countdown shows, the screen dims after a short time without a touch, as in a
+        // hands-free conversation, and a dark cover keeps only the task and the time.
+        .overlay {
+            if ScreenDimmer.shared.dimmed, session.phase == .running {
+                SitWithMeCover(now: now, ask: { Task { await model.talkWhileSitting() } })
+            }
+        }
+        .onChange(of: session.phase, initial: true) { _, _ in dimWhileRunning() }
+        .onChange(of: scenePhase) { _, _ in dimWhileRunning() }
+        .onDisappear { ScreenDimmer.shared.release(.sitting) }
+        #endif
+    }
+
+    #if os(iOS)
+    private func dimWhileRunning() {
+        if session.phase == .running, scenePhase == .active {
+            ScreenDimmer.shared.hold(.sitting)
+        } else {
+            ScreenDimmer.shared.release(.sitting)
         }
     }
+    #endif
 
     // MARK: Before
 
@@ -83,23 +108,24 @@ struct SitWithMeView: View {
         }
 
         Section {
-            Toggle("Speak during the session", isOn: $speaks)
-            if speaks {
+            Picker("During the session", selection: $level) {
+                ForEach(SitLevel.allCases) { Text(Self.name(of: $0)).tag($0) }
+            }
+            if level.speaks {
                 Toggle("Halfway", isOn: $halfway)
                 Toggle("5 minutes left", isOn: $fiveLeft)
                 Toggle("Ask if I'm still on it every 10 minutes", isOn: $stillOn)
             }
         } footer: {
-            FooterText(speaks
-                ? "It says the task and the time at the start, then only at the points you choose, in the voice chosen in Settings."
-                : "Nothing is said. The countdown shows on this screen.")
+            FooterText(levelFooter)
         }
 
         Section {
             Button("Start") {
-                let plan = SitPlan(task: task, minutes: minutes, level: speaks ? .prompts : .quiet,
+                let plan = SitPlan(task: task, minutes: minutes, level: level,
                                    halfway: halfway, fiveLeft: fiveLeft, stillOn: stillOn)
                 note = ""
+                said = ""
                 Task { await model.startSitting(plan) }
             }
             .disabled(task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -124,10 +150,106 @@ struct SitWithMeView: View {
                 }
                 .accessibilityElement(children: .combine)
             }
+            if plan.level.talksToBrain { talk }
             Section {
                 Button("I've finished") { session.finishEarly() }
                 Button("Stop without keeping this", role: .destructive) { session.cancel() }
             }
+        }
+    }
+
+    /// The third level: "I'm stuck", and a box to say something. With no brain the button stays
+    /// and says plainly what it needs, and the countdown carries on (rule 12).
+    @ViewBuilder private var talk: some View {
+        Section {
+            // One row each, as in Ask: a row holding several lines is cut short at large text sizes.
+            ForEach(session.exchanges) { exchange in
+                Text(exchange.said)
+                    .font(.body.weight(.semibold))
+                if let result = exchange.result {
+                    answer(result, from: exchange.brain)
+                } else if let error = exchange.error {
+                    Label(error, systemImage: "exclamationmark.octagon")
+                } else {
+                    ProgressView("Thinking…")
+                }
+            }
+            Button("I'm stuck") { Task { await model.talkWhileSitting() } }
+                .disabled(!model.brainAvailable || session.waitingForBrain)
+            if model.brainAvailable {
+                HStack(alignment: .bottom) {
+                    TextField("Say something", text: $said, axis: .vertical)
+                        .lineLimit(1...4)
+                        .accessibilityLabel("Say something to Inglenook")
+                    Button {
+                        let words = said
+                        said = ""
+                        Task { await model.talkWhileSitting(words) }
+                    } label: {
+                        Image(systemName: "arrow.up.circle.fill").imageScale(.large)
+                    }
+                    .accessibilityLabel("Send")
+                    .disabled(session.waitingForBrain || SitWithMe.question(said, task: "", minutesLeft: 0) == nil)
+                }
+            }
+        } header: {
+            SectionHeader("Talk it through")
+        } footer: {
+            FooterText(model.brainAvailable
+                ? whereItGoes + " Nothing said here is kept."
+                : "\u{201C}I'm stuck\u{201D} needs an AI model, chosen in Settings. The countdown and the spoken lines carry on without one.")
+        }
+    }
+
+    /// The brain's answer, which brain gave it and where it went, and what it did or proposed.
+    /// Every change went through `ActionValidator` in `AppModel.ask`, as in Ask.
+    @ViewBuilder private func answer(_ result: AppModel.AskResult, from brain: String) -> some View {
+        let reply = result.reply.isEmpty ? "No answer." : result.reply
+        Text(reply)
+            .textSelection(.enabled)
+            .accessibilityLabel("Inglenook: \(reply)")
+        Text("Answered by: \(brain)").font(.footnote).foregroundStyle(Color.primary)
+        BoundaryBadge(leavesTo: result.sentTo)
+        ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
+        ForEach(result.doneForYou) { DoneForYouRow(item: $0) }
+        ForEach(Array(result.refused.enumerated()), id: \.offset) { Label("Not allowed: \($0.element)", systemImage: "nosign") }
+        ForEach(result.proposed, id: \.self) { id in
+            if let item = model.pending.first(where: { $0.id == id }) {
+                PendingRow(item: item) { _, _ in }
+            }
+        }
+    }
+
+    private var whereItGoes: String {
+        let brain = model.vault.brain
+        switch brain.kind {
+        case .onDevice:
+            return "\u{201C}I'm stuck\u{201D} asks Apple's model on this device for the next small step. Nothing is sent anywhere."
+        case .privateCloud:
+            return "\u{201C}I'm stuck\u{201D} sends the task, and only the sources you've shared with cloud brains, to Apple's Private Cloud Compute. Every send is listed in Settings, Sent log."
+        default:
+            return "\u{201C}I'm stuck\u{201D} sends the task, and only the sources you've shared with it, to \(brain.kind.name) at \(brain.hosts.joined(separator: ", ")). Every send is listed in Settings, Sent log."
+        }
+    }
+
+    private static func name(of level: SitLevel) -> String {
+        switch level {
+        case .quiet: "Countdown only"
+        case .prompts: "Spoken lines"
+        case .conversation: "Spoken lines and the AI model"
+        }
+    }
+
+    private var levelFooter: String {
+        switch level {
+        case .quiet:
+            return "Nothing is said. The countdown shows on this screen."
+        case .prompts:
+            return "It says the task and the time at the start, then only at the points you choose, in the voice chosen in Settings."
+        case .conversation:
+            return model.brainAvailable
+                ? "As spoken lines, with \u{201C}I'm stuck\u{201D}, which asks \(model.vault.brain.kind.name) for the next small step, and a box to say something. Answers are read aloud. Nothing said is kept."
+                : "Talking to an AI model needs one, chosen in Settings. Without one the session runs with spoken lines."
         }
     }
 
@@ -172,3 +294,55 @@ struct SitWithMeView: View {
         }
     }
 }
+
+#if os(iOS)
+/// Covers Sit with me while the screen is dimmed: mostly black, which costs almost nothing on an
+/// OLED screen. Shows only the task, the time left, "I'm stuck" at the third level with a brain,
+/// and a way back. A touch anywhere brings the screen back.
+struct SitWithMeCover: View {
+    @Environment(AppModel.self) private var model
+    let now: Date
+    let ask: () -> Void
+    private var session: SitWithMeSession { .shared }
+
+    var body: some View {
+        ZStack {
+            Color.black
+                .ignoresSafeArea()
+                .onTapGesture { ScreenDimmer.shared.wake() }
+                .accessibilityHidden(true)
+            VStack(spacing: 24) {
+                Spacer()
+                if let plan = session.plan, let started = session.started {
+                    VStack(spacing: 8) {
+                        Text(plan.task)
+                            .font(.title3)
+                        Text(SitWithMe.leftLabel(started: started, minutes: plan.minutes, at: max(now, started)))
+                            .font(.largeTitle.weight(.semibold))
+                            .contentTransition(.numericText())
+                    }
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .accessibilityElement(children: .combine)
+                    if plan.level.talksToBrain, model.brainAvailable {
+                        Button("I'm stuck") {
+                            ScreenDimmer.shared.wake()
+                            ask()
+                        }
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .disabled(session.waitingForBrain)
+                    }
+                }
+                Spacer()
+                Button("Show Inglenook") { ScreenDimmer.shared.wake() }
+                    .foregroundStyle(.white)
+                    .padding(.bottom, 32)
+            }
+            .padding()
+        }
+        .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
+    }
+}
+#endif

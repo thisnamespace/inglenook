@@ -1,13 +1,22 @@
 import Foundation
 
-/// How much Inglenook says during a session. Neither level needs a brain.
+/// How much Inglenook says during a session. The first two levels need no brain (rule 12).
 public enum SitLevel: String, Codable, Sendable, CaseIterable, Identifiable {
     /// The countdown only. Nothing is said.
     case quiet
     /// Short spoken lines at the points chosen.
     case prompts
+    /// The spoken lines, and the brain to talk to: "I'm stuck" gets the next small step. With no
+    /// brain the session still runs as `prompts`, and says the rest needs one.
+    case conversation
 
     public var id: String { rawValue }
+
+    /// The lines at the points chosen are said aloud, and so are the brain's answers.
+    public var speaks: Bool { self != .quiet }
+
+    /// The session offers "I'm stuck" and a box to say something to the brain.
+    public var talksToBrain: Bool { self == .conversation }
 }
 
 /// What the user asked for: one task, a length, and when to speak.
@@ -73,7 +82,8 @@ public struct SitSession: Codable, Sendable, Equatable, Identifiable {
 }
 
 /// Sit with me: a timed session in which Inglenook keeps you company while you do one task.
-/// It has no personality, and a session always has an end. Plain code, no brain (rule 12).
+/// It has no personality, and a session always has an end. Plain code, except the brain the
+/// conversation level talks to (rule 12).
 public enum SitWithMe {
     public static let shortest = 5
     /// A session always has an end.
@@ -89,7 +99,7 @@ public enum SitWithMe {
     /// The lines to say and when, in order. None at the quiet level. The first says the task and
     /// the time back; the last, at the end, asks "Done?".
     public static func prompts(for plan: SitPlan) -> [SitPrompt] {
-        guard plan.level == .prompts else { return [] }
+        guard plan.level.speaks else { return [] }
         let total = TimeInterval(plan.minutes * 60)
         let task = plan.task.isEmpty ? "Your task" : plan.task
         var prompts = [SitPrompt(after: 0, text: "\(task), \(minutes(plan.minutes)). Starting now.")]
@@ -130,6 +140,45 @@ public enum SitWithMe {
         if left <= 0 { return "Time's up" }
         if left < 60 { return "Less than a minute left" }
         return "\(minutes(Int((left / 60).rounded(.up)))) left"
+    }
+
+    /// Whole minutes left, rounded up, and never below 0.
+    public static func minutesLeft(started: Date, minutes planned: Int, at now: Date) -> Int {
+        let left = started.addingTimeInterval(TimeInterval(planned * 60)).timeIntervalSince(now)
+        return left <= 0 ? 0 : Int((left / 60).rounded(.up))
+    }
+
+    // MARK: Talking to the brain
+
+    /// The longest thing said to the brain in one go during a session.
+    public static let longestSaid = 500
+
+    /// "I'm stuck": asks the brain for the next small step on the task. Goes through Ask's path,
+    /// so the brain sees only what the user's grants allow, and anything it proposes passes
+    /// `ActionValidator`. Says nothing about the person, the add-on or why they want company.
+    public static func stuckQuestion(task: String, minutesLeft: Int) -> String {
+        framing(task: task, minutesLeft: minutesLeft)
+            + "I'm stuck. What is the next small step, one thing I can start on now?"
+    }
+
+    /// Something the user says to the brain during a session. Nil when there is nothing to send.
+    public static func question(_ said: String, task: String, minutesLeft: Int) -> String? {
+        let clean = String(said.trimmingCharacters(in: .whitespacesAndNewlines).prefix(longestSaid))
+        guard !clean.isEmpty else { return nil }
+        return framing(task: task, minutesLeft: minutesLeft) + clean
+    }
+
+    /// What the brain is told about the session. The task is the user's own words, quoted and kept
+    /// to one line so it can't close its own quotation.
+    static func framing(task: String, minutesLeft: Int) -> String {
+        let flat = task.split(whereSeparator: \.isNewline).joined(separator: " ")
+            .replacingOccurrences(of: "\"", with: "'")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let named = flat.isEmpty ? "one task" : "\"\(String(flat.prefix(200)))\""
+        let left = minutesLeft > 0 ? "\(minutes(minutesLeft)) left" : "no time left"
+        return "I'm in a timed session doing \(named), with \(left). "
+            + "Answer in one or two short sentences that can be read aloud. "
+            + "Don't praise or scold, and don't add tasks I didn't mention.\n\n"
     }
 
     /// Adds a session, newest first, keeping the most allowed.
