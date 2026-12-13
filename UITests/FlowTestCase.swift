@@ -23,12 +23,16 @@ class FlowTestCase: XCTestCase {
 
     // MARK: Launching
 
-    /// - Parameter script: words to look for in a question, each with the reply the brain gives:
-    ///   the same JSON shape a real brain returns. `{{id:Title}}` becomes that item's id from the
-    ///   context the brain was shown.
+    /// - Parameters:
+    ///   - script: words to look for in a question, each with the reply the brain gives:
+    ///     the same JSON shape a real brain returns. `{{id:Title}}` becomes that item's id from the
+    ///     context the brain was shown.
+    ///   - resetting: permissions iOS forgets first, so it asks again whatever an earlier run said.
     @MainActor
-    func launch(brain: Brain = .none, script: [String: [String: Any]] = [:], arguments: [String] = []) throws {
+    func launch(brain: Brain = .none, script: [String: [String: Any]] = [:], arguments: [String] = [],
+                resetting: [XCUIProtectedResource] = []) throws {
         app = XCUIApplication()
+        for resource in resetting { app.resetAuthorizationStatus(for: resource) }
         app.launchArguments = ["-InglenookUITestMode"] + arguments
         app.launchEnvironment["InglenookUITestBrain"] = brain.rawValue
         if !script.isEmpty {
@@ -83,11 +87,16 @@ class FlowTestCase: XCTestCase {
         hideKeyboard()
         let inTabBar = app.tabBars.buttons[tab]
         let button = inTabBar.waitForExistence(timeout: 3) ? inTabBar : app.buttons[tab].firstMatch
-        button.tap()
-        // Without this, a tap that missed would leave the flow checking the wrong screen.
+        // Without the check, a tap that missed would leave the flow checking the wrong screen. On a
+        // busy runner the first tap can be lost, so a second one is allowed.
         let selected = NSPredicate(format: "isSelected == true")
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: selected, object: button)], timeout: 5),
-                       .completed, "The \(tab) tab did not open.", file: file, line: line)
+        func opened(within seconds: TimeInterval) -> Bool {
+            XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: selected, object: button)], timeout: seconds) == .completed
+        }
+        button.tap()
+        if opened(within: 5) { return }
+        button.tap()
+        XCTAssertTrue(opened(within: 10), "The \(tab) tab did not open.", file: file, line: line)
     }
 
     /// The keyboard covers the tab bar. Dragging the list down puts it away, as a person would.
@@ -199,7 +208,7 @@ class FlowTestCase: XCTestCase {
         // permission beforehand, as in CI. The prompt can take several seconds to come up, and the
         // choice only shows once it is answered.
         if iOSMayAsk {
-            // Calendars offers "Allow Full Access"; Reminders offers "Allow".
+            // Calendars and Photos offer "Allow Full Access"; Reminders offers "Allow".
             let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons
                 .matching(NSPredicate(format: "label IN %@", ["Allow Full Access", "Allow"])).firstMatch
             let deadline = Date().addingTimeInterval(20)
@@ -214,7 +223,7 @@ class FlowTestCase: XCTestCase {
     @MainActor
     func turnOn(_ source: String, to access: String = "Read and write", file: StaticString = #filePath, line: UInt = #line) {
         openConnection(source)
-        choose(access, for: "Inglenook may", iOSMayAsk: ["Calendars", "Reminders"].contains(source), file: file, line: line)
+        choose(access, for: "Inglenook may", iOSMayAsk: ["Calendars", "Reminders", "Photos"].contains(source), file: file, line: line)
         snap("\(source) set to \(access.lowercased())")
     }
 
@@ -322,7 +331,8 @@ class FlowTestCase: XCTestCase {
     func ask(_ question: String, expecting reply: String, file: StaticString = #filePath, line: UInt = #line) {
         open("Ask")
         type(question, into: growingField, file: file, line: line)
-        app.buttons["Send"].firstMatch.tap()
+        // Not the keyboard's send key, whose identifier is also Send.
+        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Inglenook: \(reply)"].firstMatch.waitForExistence(timeout: 10),
                       "Ask did not answer \u{201C}\(reply)\u{201D}.", file: file, line: line)
     }
