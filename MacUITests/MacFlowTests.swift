@@ -111,6 +111,14 @@ final class MacFlowTests: XCTestCase {
         XCTAssertTrue(window(titled: "Today").waitForExistence(timeout: 10))
         app.typeKey("f", modifierFlags: .command)
         XCTAssertTrue(window(titled: "To do").waitForExistence(timeout: 10), "Command-F didn't open To do.")
+        // Search shows only once Reminders is on and has to-dos. Turning it on asks macOS for access,
+        // which no one can grant on a CI runner, so there To do says Reminders is off and the test stops.
+        let off = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@ OR value BEGINSWITH %@", "Reminders are off", "Reminders are off")).firstMatch
+        if off.waitForExistence(timeout: 3) {
+            snap("Find in To do, Reminders off")
+            throw XCTSkip("Reminders is off on this Mac, so To do has no search field to put the cursor in.")
+        }
         // On the Mac a TextField's title is its placeholder, not its label.
         let search = app.textFields.matching(NSPredicate(format: "placeholderValue == %@ OR label == %@", "Search", "Search")).firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5), "To do has no search field.")
