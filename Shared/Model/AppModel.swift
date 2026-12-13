@@ -268,6 +268,7 @@ final class AppModel {
         try? store.erase()
         oldKeychainKeys.deleteAll()
         CheckInLedgerStore.erase()
+        SitWithMeSession.shared.cancel()
         #if os(iOS)
         CheckInClipStore.eraseAll()
         #endif

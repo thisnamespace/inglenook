@@ -7,6 +7,7 @@ public enum ExtraSupportFeature: String, Codable, Sendable, CaseIterable, Identi
     case routines
     case nowView
     case roughDay
+    case sitWithMe
 
     public var id: String { rawValue }
 
@@ -17,6 +18,7 @@ public enum ExtraSupportFeature: String, Codable, Sendable, CaseIterable, Identi
         case .routines: "Routines, one step at a time"
         case .nowView: "Now view"
         case .roughDay: "Rough day switch"
+        case .sitWithMe: "Sit with me"
         }
     }
 
@@ -27,6 +29,7 @@ public enum ExtraSupportFeature: String, Codable, Sendable, CaseIterable, Identi
         case .routines: "A check-in can be a list of steps, such as Medication, Breakfast, Teeth, shown one at a time."
         case .nowView: "A button on Today that shows only what is on, the one thing to do, and what is next."
         case .roughDay: "A button on Today that offers to move what can wait to tomorrow."
+        case .sitWithMe: "A timed session for one task. Inglenook counts down, can speak at the points you choose, and asks whether it is done at the end."
         }
     }
 }
