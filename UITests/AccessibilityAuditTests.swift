@@ -393,7 +393,25 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     private func auditAtLargeText(_ app: XCUIApplication, _ screen: String, into findings: inout [String],
                                   only: ((String) -> Bool)? = nil) throws {
-        var found: [String] = []
+        let first = try auditOnce(app, screen, only: only)
+        // Rows that fade in are sampled half drawn on a slow runner, and fail contrast then only
+        // (CI, 13 Dec 2026, on the check-in editor, Extra support and Sit with me). So low contrast
+        // is looked at again a moment later, and counts only if it is still there. Real low contrast
+        // stays; every other kind of finding counts the first time.
+        guard first.contains(where: \.contrast) else {
+            findings += first.map(\.text)
+            return
+        }
+        Thread.sleep(forTimeInterval: 2)
+        let again = Set(try auditOnce(app, screen, only: only).filter(\.contrast).map(\.text))
+        findings += first.filter { !$0.contrast || again.contains($0.text) }.map(\.text)
+    }
+
+    /// One audit of the screen as it is now, with the findings Inglenook can't act on left out.
+    @MainActor
+    private func auditOnce(_ app: XCUIApplication, _ screen: String,
+                           only: ((String) -> Bool)?) throws -> [(text: String, contrast: Bool)] {
+        var found: [(text: String, contrast: Bool)] = []
         try app.performAccessibilityAudit(for: [.contrast, .hitRegion, .sufficientElementDescription, .textClipped, .elementDetection]) { issue in
             if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
             // iOS's own navigation bar buttons on glass, and rows scrolled past the edge, as in
@@ -419,10 +437,11 @@ final class AccessibilityAuditTests: XCTestCase {
             // For a screen scrolled part way, where rows cut by the edge give false findings: only
             // the rows being checked count.
             if let only, !only(issue.element?.label ?? "") { return true }
-            found.append("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))")
+            found.append(("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))",
+                          issue.auditType == .contrast))
             return true
         }
-        findings += found
+        return found
     }
 
     /// Adds a check-in in Settings, then audits it on Today, in its sheet and in its History.
