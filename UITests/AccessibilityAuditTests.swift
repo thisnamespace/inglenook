@@ -390,29 +390,28 @@ final class AccessibilityAuditTests: XCTestCase {
 
     /// Audits the screen showing, for a launch at an accessibility text size. Dynamic Type is left
     /// out: at that size the clipped-text check is the one that shows a row that doesn't grow.
+    ///
+    /// Contrast goes first, on its own. The clipped-text check steps the text through every size and
+    /// back, and the list reflows and scrolls as it goes. In the same pass, contrast was read from a
+    /// screenshot taken while the list still sat at another size, then matched to where the rows end
+    /// up, so plain black text was measured against whatever was there before. The slower the runner,
+    /// the more the list lags, so it failed only some of the time (CI, 13 Dec 2026, on the check-in
+    /// editor, Extra support and Sit with me). testCheckInScreensPassTheAudit keeps contrast apart
+    /// for the same reason.
     @MainActor
     private func auditAtLargeText(_ app: XCUIApplication, _ screen: String, into findings: inout [String],
                                   only: ((String) -> Bool)? = nil) throws {
-        let first = try auditOnce(app, screen, only: only)
-        // Rows that fade in are sampled half drawn on a slow runner, and fail contrast then only
-        // (CI, 13 Dec 2026, on the check-in editor, Extra support and Sit with me). So low contrast
-        // is looked at again a moment later, and counts only if it is still there. Real low contrast
-        // stays; every other kind of finding counts the first time.
-        guard first.contains(where: \.contrast) else {
-            findings += first.map(\.text)
-            return
-        }
-        Thread.sleep(forTimeInterval: 2)
-        let again = Set(try auditOnce(app, screen, only: only).filter(\.contrast).map(\.text))
-        findings += first.filter { !$0.contrast || again.contains($0.text) }.map(\.text)
+        findings += try auditOnce(app, screen, for: .contrast, only: only)
+        findings += try auditOnce(app, screen, for: [.hitRegion, .sufficientElementDescription, .textClipped, .elementDetection],
+                                  only: only)
     }
 
     /// One audit of the screen as it is now, with the findings Inglenook can't act on left out.
     @MainActor
-    private func auditOnce(_ app: XCUIApplication, _ screen: String,
-                           only: ((String) -> Bool)?) throws -> [(text: String, contrast: Bool)] {
-        var found: [(text: String, contrast: Bool)] = []
-        try app.performAccessibilityAudit(for: [.contrast, .hitRegion, .sufficientElementDescription, .textClipped, .elementDetection]) { issue in
+    private func auditOnce(_ app: XCUIApplication, _ screen: String, for types: XCUIAccessibilityAuditType,
+                           only: ((String) -> Bool)?) throws -> [String] {
+        var found: [String] = []
+        try app.performAccessibilityAudit(for: types) { issue in
             if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
             // iOS's own navigation bar buttons on glass, and rows scrolled past the edge, as in
             // testCheckInScreensPassTheAudit.
@@ -437,8 +436,7 @@ final class AccessibilityAuditTests: XCTestCase {
             // For a screen scrolled part way, where rows cut by the edge give false findings: only
             // the rows being checked count.
             if let only, !only(issue.element?.label ?? "") { return true }
-            found.append(("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))",
-                          issue.auditType == .contrast))
+            found.append("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))")
             return true
         }
         return found
