@@ -453,6 +453,7 @@ struct BriefingWidget: Widget {
 struct InglenookWidgetBundle: WidgetBundle {
     var body: some Widget {
         BriefingWidget()
+        TaskTimerLiveActivity()
     }
 }
 
