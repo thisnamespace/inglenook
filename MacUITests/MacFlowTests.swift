@@ -4,8 +4,8 @@ import XCTest
 /// the test report. The app starts unlocked with a throwaway key and no disk writes, as on iPhone.
 ///
 /// macOS can't be told beforehand to let the app read Calendars or Reminders, as a simulator can,
-/// so these flows stay with what needs no permission: the Go menu, Settings, the connector for AI
-/// apps, and Ask. Names are invented (AGENTS.md rule 7).
+/// so these flows stay with what needs no permission: the Go menu, Find, Settings, the connector
+/// for AI apps, and Ask. Names are invented (AGENTS.md rule 7).
 final class MacFlowTests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -81,6 +81,37 @@ final class MacFlowTests: XCTestCase {
         XCTAssertTrue(text(containing: "Not allowed:").waitForExistence(timeout: 5), "A change to Memory, which is off, wasn't refused.")
         XCTAssertFalse(app.buttons["Confirm"].exists, "A change to Memory was offered while Memory is off.")
         snap("Change refused")
+    }
+
+    /// Every line of an answer can be read, as VoiceOver reads it, again and again. A label on the
+    /// answer's selectable text once made SwiftUI and AppKit ask each other for it until the app
+    /// crashed (13 Dec 2026).
+    @MainActor
+    func testAnAnswerCanBeReadAloudByVoiceOver() throws {
+        try launch(script: ["swimming": ["reply": "Swimming is at half past five on Tuesday."]])
+        app.typeKey("4", modifierFlags: .command)
+        ask("When is swimming?", expecting: "Swimming is at half past five on Tuesday.")
+        for _ in 0..<5 {
+            let labels = app.staticTexts.allElementsBoundByIndex.map(\.label)
+            XCTAssertTrue(labels.contains("Inglenook: Swimming is at half past five on Tuesday."),
+                          "VoiceOver can't read the answer.")
+        }
+        XCTAssertEqual(app.state, .runningForeground, "Inglenook stopped while its answer was read.")
+        snap("Answer read by VoiceOver")
+    }
+
+    /// Command-F, from any place, opens To do with the cursor in its search field.
+    @MainActor
+    func testCommandFFindsInToDo() throws {
+        launch()
+        app.typeKey("1", modifierFlags: .command)
+        XCTAssertTrue(window(titled: "Today").waitForExistence(timeout: 10))
+        app.typeKey("f", modifierFlags: .command)
+        XCTAssertTrue(window(titled: "To do").waitForExistence(timeout: 10), "Command-F didn't open To do.")
+        let search = app.textFields["Search"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "To do has no search field.")
+        XCTAssertEqual(search.value(forKey: "hasKeyboardFocus") as? Bool, true, "Command-F didn't put the cursor in Search.")
+        snap("Find in To do")
     }
 
     /// Inglenook, Settings (Command-comma) opens the same Settings in its own window.
