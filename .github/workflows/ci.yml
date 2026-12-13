@@ -24,6 +24,7 @@ jobs:
     outputs:
       mac: ${{ steps.diff.outputs.mac }}
       ios: ${{ steps.diff.outputs.ios }}
+      ios_tests: ${{ steps.tests.outputs.ios_tests }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -50,6 +51,40 @@ jobs:
           echo "Mac: $mac. iPhone and iPad: $ios."
           echo "mac=$mac" >> "$GITHUB_OUTPUT"
           echo "ios=$ios" >> "$GITHUB_OUTPUT"
+      # The iPhone and iPad test jobs. Each runs from the one build below. FlowTests (15 minutes on
+      # a runner in run 49106700417) and the brain and privacy flows (14) run side by side, so
+      # neither waits on the other. The device flows run on pushes to main only: they were the
+      # fifth Mac job of a pull request, and with four runners free they waited 30 minutes for one.
+      - id: tests
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os
+          jobs = [
+              # The tests run on an iPhone 17 Pro, the current Pro model, on the newest iOS.
+              {"name": "iPhone build and tests", "device": "iphone", "report": "iphone", "minutes": 35,
+               "tests": "-skip-testing:InglenookUITests/AccessibilityAuditTests/testEveryTabPassesTheAudit"
+                        " -skip-testing:InglenookUITests/FlowTests -skip-testing:InglenookUITests/BrainFlowTests"
+                        " -skip-testing:InglenookUITests/PrivacyFlowTests -skip-testing:InglenookUITests/DeviceFlowTests"},
+              # What a person does by hand, start to finish. The limit leaves room for a slow runner
+              # and for the one retry, which runs only the tests that stalled.
+              {"name": "iPhone flows", "device": "iphone", "report": "iphone-flows", "minutes": 45,
+               "tests": "-only-testing:InglenookUITests/FlowTests"},
+              # The same with a scripted brain, and the privacy promises.
+              {"name": "iPhone brain and privacy flows", "device": "iphone", "report": "iphone-brain-flows", "minutes": 45,
+               "tests": "-only-testing:InglenookUITests/BrainFlowTests -only-testing:InglenookUITests/PrivacyFlowTests"},
+              # Blocking since issue #2: the only findings allowed are the ones iPadOS draws in its
+              # tab bar. Runs on iPad, so the sidebar layout and the Board are audited too.
+              {"name": "iPad accessibility audit", "device": "ipad", "report": "ipad", "minutes": 35,
+               "tests": "-only-testing:InglenookUITests/AccessibilityAuditTests"},
+          ]
+          if os.environ["EVENT"] == "push":
+              # Tidy, Photos, Shortcuts and voice, with photos added to the simulator.
+              jobs.append({"name": "iPhone device flows", "device": "iphone", "report": "iphone-device-flows",
+                           "minutes": 45, "photos": True, "tests": "-only-testing:InglenookUITests/DeviceFlowTests"})
+          print("ios_tests=" + json.dumps(jobs))
+          EOF
 
   core-linux:
     name: Core tests and connector helper (Linux)
@@ -120,59 +155,15 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # The iPhone, the flows and the iPad run side by side on their own runners. Each boots its
-  # simulator in the background while it builds, so the slow first boot (11 minutes for the iPad
-  # in run 48921452707) overlaps the build instead of following it.
-  ios:
-    name: ${{ matrix.name }} (Xcode 27)
+  # The iPhone and iPad app is built once, here, and each test job below runs that build. Each
+  # used to build it for itself: four builds of 9 to 14 minutes on a pull request (run
+  # 49106700417), holding Mac runners the other jobs were waiting for.
+  ios-build:
+    name: iPhone and iPad build (Xcode 27)
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: xcode-27
-    # Room for the build and for the tests twice, should the runner stall once. The flows take
-    # the longest, so the limit is theirs; each step's own limit stops a hung run sooner.
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # The tests run on an iPhone 17 Pro, the current Pro model, on the newest iOS.
-          # The flows have their own runner below, so this one stays as quick as it was.
-          - name: iPhone build and tests
-            device: iphone
-            report: iphone
-            minutes: 35
-            tests: >-
-              -skip-testing:InglenookUITests/AccessibilityAuditTests/testEveryTabPassesTheAudit
-              -skip-testing:InglenookUITests/FlowTests
-              -skip-testing:InglenookUITests/BrainFlowTests
-              -skip-testing:InglenookUITests/PrivacyFlowTests
-              -skip-testing:InglenookUITests/DeviceFlowTests
-          # What a person does, start to finish: by hand, with a scripted brain, and the privacy
-          # promises. About 18 minutes on a Mac at a desk and 30 to 41 on a runner, so the limit
-          # leaves room for a slow runner and for the one retry, which runs only the tests that
-          # stalled. Running them all again didn't fit (run 49107632484).
-          - name: iPhone flows
-            device: iphone
-            report: iphone-flows
-            minutes: 70
-            tests: >-
-              -only-testing:InglenookUITests/FlowTests
-              -only-testing:InglenookUITests/BrainFlowTests
-              -only-testing:InglenookUITests/PrivacyFlowTests
-          # Tidy, Photos, Shortcuts and voice, on a runner of their own so the flows above don't wait.
-          - name: iPhone device flows
-            device: iphone
-            report: iphone-device-flows
-            minutes: 45
-            photos: true
-            tests: -only-testing:InglenookUITests/DeviceFlowTests
-          # Blocking since issue #2: the only findings allowed are the ones iPadOS draws in its tab
-          # bar. Runs on iPad, so the sidebar layout and the Board are audited too.
-          - name: iPad accessibility audit
-            device: ipad
-            report: ipad
-            minutes: 35
-            tests: -only-testing:InglenookUITests/AccessibilityAuditTests
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Select the newest released Xcode 27
@@ -182,9 +173,51 @@ jobs:
           sudo xcode-select -s "$NEWEST"
       - name: Generate the Xcode project
         run: scripts/setup-mac.sh --no-open
+      # For any simulator, so the iPhone and the iPad run the same build. Apple silicon only, as
+      # every runner is, which keeps it to one architecture. A hung build (55 minutes in run
+      # 48997658359) fails here instead of holding a Mac runner until the job's own limit.
+      - name: Build for testing
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project Inglenook.xcodeproj -scheme Inglenook \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath DerivedData \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO
+      # The app, the test runner and the .xctestrun file that says how to run them, about 50 MB.
+      # Packed with tar, which keeps the bundles' links and permissions.
+      - name: Pack the build
+        run: tar -czf ios-build.tgz -C DerivedData/Build/Products .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-build
+          path: ios-build.tgz
+          retention-days: 1
+          if-no-files-found: error
+
+  # The iPhone tests, the flows and the iPad audit run side by side, each on its own runner, from
+  # the build above. A new iPhone simulator boots in about a minute; the iPad is one the image ships.
+  ios:
+    name: ${{ matrix.name }} (Xcode 27)
+    needs: [changes, ios-build]
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: xcode-27
+    # Room for the tests twice, should the runner stall once. Each step's own limit stops a hung
+    # run sooner.
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.ios_tests) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Select the newest released Xcode 27
+        run: |
+          NEWEST="$(ls -d /Applications/Xcode_27.[0-9].app | sort -t. -k2 -n | tail -1)"
+          echo "Using $NEWEST"
+          sudo xcode-select -s "$NEWEST"
       # The image only ships this year's phones, so the iPhone 17 Pro is created here. The iPad is
       # the first one the image ships on the newest runtime. Booting starts now and is waited for
-      # after the build, so a cold start doesn't count against the app's launch.
+      # after the build is unpacked, so a cold start doesn't count against the app's launch.
       - name: Start the simulator booting
         run: |
           xcrun simctl list runtimes
@@ -209,14 +242,16 @@ jobs:
           echo "${{ matrix.device }} on $RUNTIME: $SIM_ID"
           echo "SIM_ID=$SIM_ID" >> "$GITHUB_ENV"
           xcrun simctl boot "$SIM_ID"
-      # Usually 11 minutes. A hung build (55 minutes in run 48997658359) now fails here instead of
-      # holding a Mac runner until the job's own limit.
-      - name: Build for testing
-        timeout-minutes: 25
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: ios-build
+      - name: Unpack the build
         run: |
-          set -o pipefail
-          xcodebuild build-for-testing -project Inglenook.xcodeproj -scheme Inglenook \
-            -destination "platform=iOS Simulator,id=$SIM_ID" CODE_SIGNING_ALLOWED=NO
+          mkdir Products
+          tar -xzf ios-build.tgz -C Products
+          XCTESTRUN="$(ls Products/*.xctestrun | head -1)"
+          test -n "$XCTESTRUN"
+          echo "XCTESTRUN=$XCTESTRUN" >> "$GITHUB_ENV"
       - name: Wait for the simulator to finish booting
         timeout-minutes: 20
         run: |
@@ -247,7 +282,7 @@ jobs:
           set -o pipefail
           run_tests() {
             rm -rf TestResults.xcresult
-            xcodebuild test-without-building -project Inglenook.xcodeproj -scheme Inglenook \
+            xcodebuild test-without-building -xctestrun "$XCTESTRUN" \
               -destination "platform=iOS Simulator,id=$SIM_ID" \
               -resultBundlePath TestResults.xcresult \
               "$@" CODE_SIGNING_ALLOWED=NO 2>&1 | tee tests.log
@@ -301,7 +336,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [changes, core-linux, mac, ios]
+    needs: [changes, core-linux, mac, ios-build, ios]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was rightly skipped
