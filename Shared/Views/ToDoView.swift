@@ -56,6 +56,8 @@ struct ToDoView: View {
                             message: "Turn them on in Settings, Connections. Inglenook reads them on this device only.")
                     }
                 } else {
+                    TaskTimerSection(onError: { error = $0 })
+
                     if !board.sections.isEmpty || !search.isEmpty {
                         Section { searchField }
                     }
@@ -182,6 +184,7 @@ struct ReminderRow: View {
     /// Set where tapping the title should open the form.
     var onEdit: (() -> Void)?
     let onError: (String) -> Void
+    @State private var choosingTimer = false
 
     private var detail: String {
         var parts: [String] = []
@@ -222,6 +225,9 @@ struct ReminderRow: View {
                        action: toggleDone)
                     .tint(.accentColor)
             }
+            if !reminder.isDone {
+                Button("Timer", systemImage: "timer") { choosingTimer = true }
+            }
         }
         // No full swipe: deleting a chore removes every repeat of it.
         .swipeActions(allowsFullSwipe: false) {
@@ -231,6 +237,9 @@ struct ReminderRow: View {
         }
         // The same actions as the swipes, for a long press or a right click.
         .contextMenu {
+            if !reminder.isDone {
+                Button("Start a timer", systemImage: "timer") { choosingTimer = true }
+            }
             if model.canWriteReminders {
                 Button(reminder.isDone ? "Mark as not done" : "Mark as done",
                        systemImage: reminder.isDone ? "circle" : "checkmark.circle", action: toggleDone)
@@ -239,6 +248,15 @@ struct ReminderRow: View {
                 }
                 Button("Delete", systemImage: "trash", role: .destructive, action: delete)
             }
+        }
+        // A timer is the person's own tap and changes nothing in Reminders.
+        .confirmationDialog("Timer on \(reminder.title)", isPresented: $choosingTimer, titleVisibility: .visible) {
+            ForEach(TaskTimer.presets, id: \.self) { minutes in
+                Button("\(minutes) minutes") { Task { await model.startTimer(on: reminder, minutes: minutes) } }
+            }
+        } message: {
+            Text(model.taskTimer == nil ? "It shows on Today and on the Lock Screen while it runs."
+                                        : "This takes the place of the timer already running.")
         }
     }
 

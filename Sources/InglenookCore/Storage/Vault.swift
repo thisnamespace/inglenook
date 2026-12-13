@@ -55,6 +55,8 @@ public struct Vault: Codable, Sendable, Equatable {
     public var sitSessions: [SitSession]
     /// A check-in's id to the date until which its suggestion stays away, after Not now.
     public var suggestionSkips: [String: Date]
+    /// The timer running on a to-do, if any. Holds the to-do's id, never its title.
+    public var taskTimer: TaskTimer?
     /// Brains off the device the user has agreed to send to, with what each was shown. Withdrawn
     /// in Settings, Brain. No text, no names.
     public private(set) var cloudConsents: [CloudConsent]
@@ -83,6 +85,7 @@ public struct Vault: Codable, Sendable, Equatable {
         removeLocationWhenSharing: Bool = true,
         checkIns: [CheckIn] = [],
         checkInLog: CheckInLog = .empty,
+        taskTimer: TaskTimer? = nil,
         checkInHistory: CheckInHistoryLength = .oneYear,
         extraSupport: ExtraSupport = .off,
         sitSessions: [SitSession] = [],
@@ -111,6 +114,7 @@ public struct Vault: Codable, Sendable, Equatable {
         self.extraSupport = extraSupport
         self.sitSessions = sitSessions
         self.suggestionSkips = suggestionSkips
+        self.taskTimer = taskTimer
         self.cloudConsents = []
         self.brainKeys = [:]
         self.sharedWithOthers = []
@@ -120,6 +124,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers
+        case taskTimer
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -148,6 +153,7 @@ public struct Vault: Codable, Sendable, Equatable {
         extraSupport = (try? c.decodeIfPresent(ExtraSupport.self, forKey: .extraSupport)) ?? ExtraSupport.inferred(from: checkIns)
         sitSessions = (try? c.decodeIfPresent([SitSession].self, forKey: .sitSessions)) ?? []
         suggestionSkips = (try? c.decodeIfPresent([String: Date].self, forKey: .suggestionSkips)) ?? [:]
+        taskTimer = try? c.decodeIfPresent(TaskTimer.self, forKey: .taskTimer)
         // One record this build can't read (a brain or source from a newer one) is dropped, so it
         // asks again, rather than stopping the vault opening.
         cloudConsents = (try? c.decodeIfPresent([Lenient<CloudConsent>].self, forKey: .cloudConsents))?
