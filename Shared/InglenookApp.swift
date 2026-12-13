@@ -82,14 +82,25 @@ struct InglenookCommands: Commands {
                     .disabled(selectedTab == nil)
             }
         }
-        CommandGroup(after: .textEditing) {
-            Button("Find in To do") {
-                selectedTab?.wrappedValue = .toDo
-                findRequest?.wrappedValue += 1
-            }
-            .keyboardShortcut("f")
-            .disabled(findRequest == nil)
+        #if os(iOS)
+        // UIKit's own Find also takes Command-F, and which one wins is undefined. Nothing in
+        // Inglenook uses UIKit's Find, so Find in To do takes its place.
+        CommandGroup(replacing: .textEditing) { findInToDo }
+        #else
+        // On the Mac this group also holds Spelling, Substitutions and Speech, so it stays.
+        CommandGroup(after: .textEditing) { findInToDo }
+        #endif
+    }
+}
+
+extension InglenookCommands {
+    private var findInToDo: some View {
+        Button("Find in To do") {
+            selectedTab?.wrappedValue = .toDo
+            findRequest?.wrappedValue += 1
         }
+        .keyboardShortcut("f")
+        .disabled(findRequest == nil)
     }
 }
 
