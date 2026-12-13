@@ -136,10 +136,10 @@ Plan: `docs/plans/email.md`. Its 7 decisions were agreed on 10 Dec 2026: all the
 - [x] 4.1 Core: mail types, and the rule that anything from an email always waits for a tap. #22, **Done**.
 - [x] 4.2 Core: PKCE and Google OAuth requests, all through `NetworkGuard`. #25, **Done**.
 - [x] 4.3 Core: finding dates, sender checks, the forged-sender test. #35, **Done**.
-- [ ] 4.4 On-device extraction with Apple's model behind `#available`. The model gets no tools.
+- [x] 4.4 On-device extraction with Apple's model behind `#available`. The model gets no tools. **In review**, PR #PRNUM: the fenced prompt, the checks on the answer and the choice between schema.org, the model and the rules in `MailExtraction`; `@Generable` reading in `MailOnDevice`. Phone check still to do once Gmail can be signed in to.
 - [ ] 4.5 Clean-up: newsletter groups, archive in approved batches, one-click unsubscribe. Core **In review**: grouping by `List-Id`, batches of 1,000, the label-and-archive request refused below Read and write, the RFC 8058 POST, and the one-off allowance for the sender's host. Still to build once Gmail can be signed in to: the Clean up screen with counts and Approve, the sheet naming the host, sending through `GuardedHTTP`, and the README rows.
 - [ ] 4.6 Outlook through Microsoft Graph. **Later**: Michael chose not to build it on 13 Dec 2026.
-- [ ] 4.7 README section for email.
+- [x] 4.7 README section for email. **In review**, PR #PRNUM: what it does, what goes where, the Google setup still to do, and a Gmail reading row in the table.
 
 ## 5. Family connecting
 
