@@ -91,10 +91,13 @@ final class MacFlowTests: XCTestCase {
         try launch(script: ["swimming": ["reply": "Swimming is at half past five on Tuesday."]])
         app.typeKey("4", modifierFlags: .command)
         ask("When is swimming?", expecting: "Swimming is at half past five on Tuesday.")
+        // On the Mac the answer's words can come back as its value rather than its label, as in ask().
+        let answer = "Inglenook: Swimming is at half past five on Tuesday."
         for _ in 0..<5 {
-            let labels = app.staticTexts.allElementsBoundByIndex.map(\.label)
-            XCTAssertTrue(labels.contains("Inglenook: Swimming is at half past five on Tuesday."),
-                          "VoiceOver can't read the answer.")
+            let read = app.staticTexts.allElementsBoundByIndex.contains { element in
+                element.label == answer || (element.value as? String) == answer
+            }
+            XCTAssertTrue(read, "VoiceOver can't read the answer.")
         }
         XCTAssertEqual(app.state, .runningForeground, "Inglenook stopped while its answer was read.")
         snap("Answer read by VoiceOver")
@@ -108,7 +111,8 @@ final class MacFlowTests: XCTestCase {
         XCTAssertTrue(window(titled: "Today").waitForExistence(timeout: 10))
         app.typeKey("f", modifierFlags: .command)
         XCTAssertTrue(window(titled: "To do").waitForExistence(timeout: 10), "Command-F didn't open To do.")
-        let search = app.textFields["Search"].firstMatch
+        // On the Mac a TextField's title is its placeholder, not its label.
+        let search = app.textFields.matching(NSPredicate(format: "placeholderValue == %@ OR label == %@", "Search", "Search")).firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5), "To do has no search field.")
         XCTAssertEqual(search.value(forKey: "hasKeyboardFocus") as? Bool, true, "Command-F didn't put the cursor in Search.")
         snap("Find in To do")
