@@ -81,7 +81,7 @@ final class AccessibilityAuditTests: XCTestCase {
             let element = text.identifier.isEmpty ? self.text(labelled: text.label, in: app.staticTexts) : app.staticTexts[text.identifier].firstMatch
             // The audit doesn't list findings top to bottom, so look down the screen, then back up.
             var swipes = 0
-            while !(element.exists && element.isHittable) && swipes < 30 {
+            while !(element.exists && Self.canTap(element)) && swipes < 30 {
                 if swipes < 15 { app.swipeUp() } else { app.swipeDown() }
                 swipes += 1
             }
@@ -128,7 +128,7 @@ final class AccessibilityAuditTests: XCTestCase {
             for text in toMeasure {
                 let element = self.text(labelled: text.label, in: large.staticTexts)
                 var swipes = 0
-                while !(element.exists && element.isHittable) && swipes < 20 {
+                while !(element.exists && Self.canTap(element)) && swipes < 20 {
                     if swipes < 10 { large.swipeUp() } else { large.swipeDown() }
                     swipes += 1
                 }
@@ -156,7 +156,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
         let link = app.buttons["Shared outside the family"].firstMatch
         var swipes = 0
-        while !(link.waitForExistence(timeout: 2) && link.isHittable) && swipes < 10 {
+        while !(link.waitForExistence(timeout: 2) && Self.canTap(link)) && swipes < 10 {
             app.swipeUp()
             swipes += 1
         }
@@ -184,7 +184,7 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     private func tap(_ element: XCUIElement, in app: XCUIApplication) {
         var swipes = 0
-        while !(element.waitForExistence(timeout: 2) && element.isHittable) && swipes < 5 {
+        while !(element.waitForExistence(timeout: 2) && Self.canTap(element)) && swipes < 5 {
             app.swipeUp()
             swipes += 1
         }
@@ -294,6 +294,7 @@ final class AccessibilityAuditTests: XCTestCase {
         try auditAtLargeText(app, "Sit with me, setting up", into: &findings)
         task.tap()
         task.typeText("Washing up\n")
+        settle(app)
         tapWhenVisible(app.buttons["Start"].firstMatch, in: app)
 
         let finished = app.buttons["I've finished"].firstMatch
@@ -353,7 +354,9 @@ final class AccessibilityAuditTests: XCTestCase {
             swipes += 1
         }
         XCTAssertTrue(use.exists, "Five sessions of about 14 minutes should offer 15")
-        XCTAssertTrue(anything.matching(NSPredicate(format: "label CONTAINS %@", "takes about 14 minutes. You usually plan 20. From 5 sessions.")).firstMatch.exists)
+        // On an iPad sheet the sentence sits above the offer and can scroll out of the list.
+        let sentence = anything.matching(NSPredicate(format: "label CONTAINS %@", "takes about 14 minutes. You usually plan 20. From 5 sessions.")).firstMatch
+        XCTAssertTrue(reveal(sentence, in: app), "What was noticed should say what the task takes")
         settle(app)
         try auditAtLargeText(app, "Sit with me, noticed", into: &findings)
         XCTAssertTrue(bring(use, in: app))
@@ -364,14 +367,20 @@ final class AccessibilityAuditTests: XCTestCase {
 
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "fed the fish")).firstMatch, in: app)
         settle(app)
-        tapWhenVisible(app.buttons["History"].firstMatch, in: app)
+        // The sheet is still sliding in on a slow machine, and a button asked about mid-slide has
+        // no point to tap yet. On a phone the button is further down and not loaded until scrolled to.
+        let history = app.buttons["History"].firstMatch
+        _ = history.waitForExistence(timeout: 3)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(bring(history, in: app), "History should be on the check-in's sheet")
+        history.tap()
         settle(app)
         let notNow = app.buttons["Not now"].firstMatch
         XCTAssertTrue(bring(notNow, in: app), "Five late days should bring an offer")
         settle(app)
         notNow.tap()
         // A tap while the list is still settling can miss.
-        if notNow.waitForExistence(timeout: 2), notNow.isHittable { notNow.tap() }
+        if notNow.waitForExistence(timeout: 2), Self.canTap(notNow) { notNow.tap() }
         XCTAssertFalse(notNow.waitForExistence(timeout: 2), "Not now sends the offer away")
         // The rows above the offer scrolled off while reaching it.
         let counted = anything.matching(NSPredicate(format: "label CONTAINS %@", "Usually marked done at about")).firstMatch
@@ -445,8 +454,7 @@ final class AccessibilityAuditTests: XCTestCase {
             // On iPad the screen behind a sheet stays in view, dimmed. The audit reads its text from
             // the screenshot and reports low contrast with no element to point at.
             if issue.element == nil, issue.auditType == .contrast { return true }
-            // For a screen scrolled part way, where rows cut by the edge give false findings: only
-            // the rows being checked count.
+            // For a screen scrolled part way: only the rows being checked count.
             if let only, !only(issue.element?.label ?? "") { return true }
             found.append("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))")
             return true
@@ -520,7 +528,7 @@ final class AccessibilityAuditTests: XCTestCase {
                 for text in toMeasure where text.tab == screen {
                     let element = self.text(labelled: text.label, in: large.descendants(matching: .any))
                     var swipes = 0
-                    while !(element.exists && element.isHittable) && swipes < 8 {
+                    while !(element.exists && Self.canTap(element)) && swipes < 8 {
                         large.swipeUp()
                         swipes += 1
                     }
@@ -583,16 +591,34 @@ final class AccessibilityAuditTests: XCTestCase {
     @discardableResult
     private func bring(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         for step in 0..<12 {
-            if element.waitForExistence(timeout: 1), element.isHittable { return true }
+            if element.waitForExistence(timeout: 1), Self.canTap(element) { return true }
             if step < 5 { app.swipeUp() } else { app.swipeDown() }
         }
-        return element.exists && element.isHittable
+        return element.exists && Self.canTap(element)
+    }
+
+    /// Finds text that may have scrolled out of a list: up a little, then back down. Unlike `bring`,
+    /// it needs the element to exist, not to be tappable.
+    @MainActor
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        for step in 0..<10 {
+            if element.waitForExistence(timeout: 1) { return true }
+            if step < 4 { app.swipeDown() } else { app.swipeUp() }
+        }
+        return element.exists
+    }
+
+    /// Asking `isHittable` of an element with no frame yet, as while a sheet slides or the keyboard
+    /// goes, records a failure instead of answering false. So the frame is checked first.
+    @MainActor
+    private static func canTap(_ element: XCUIElement) -> Bool {
+        !element.frame.isEmpty && element.isHittable
     }
 
     @MainActor
     private func tapWhenVisible(_ element: XCUIElement, in app: XCUIApplication) {
         var swipes = 0
-        while !(element.waitForExistence(timeout: 1) && element.isHittable) && swipes < 8 {
+        while !(element.waitForExistence(timeout: 1) && Self.canTap(element)) && swipes < 8 {
             app.swipeUp()
             swipes += 1
         }

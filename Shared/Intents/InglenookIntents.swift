@@ -10,6 +10,9 @@ import UniformTypeIdentifiers
 final class IntentInbox {
     static let shared = IntentInbox()
     var pendingPhrase: String?
+    /// A question for Ask written by Inglenook around someone's words, such as "Break this down" on
+    /// a to-do. Whatever it leads to waits for your Confirm.
+    var pendingAsk: String?
     /// From "Add a chore in Inglenook": a title for the reminder form, which you check and save.
     var pendingChore: String?
     /// From "Talk to Inglenook": Ask starts a hands-free conversation once Inglenook is unlocked.
