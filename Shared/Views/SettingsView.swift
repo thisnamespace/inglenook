@@ -376,6 +376,18 @@ struct ConnectorView: View {
                 }
             }
 
+            #if os(iOS)
+            if manifest.id == .capture {
+                Section {
+                    FooterText(grant.access > .off
+                               ? "In Photos, Safari, Messages or any app, share and choose Inglenook. It reads the text on this device, drops any picture and seals the text so only Inglenook can open it. Once you unlock Inglenook, Capture shows what it found, and the sealed copy is deleted. Anything not read within 24 hours is deleted unread, and at most 10 can wait. Links are never opened."
+                               : "With Capture on, Inglenook appears in the share sheet. Turning Capture off deletes anything waiting there, and its key.")
+                } header: {
+                    Text("Inglenook in the share sheet")
+                }
+            }
+            #endif
+
             if manifest.id == .capture {
                 Section {
                     Text("1. In Shortcuts, make a new shortcut and add the action Read this in Inglenook.")

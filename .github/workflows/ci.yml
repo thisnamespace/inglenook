@@ -41,7 +41,7 @@ jobs:
               case "$file" in
                 docs/*|*.md|LICENSE) ;;
                 Sources/inglenook-mcp/*|Sources/InglenookSocket/*|Assets/macOS/*|Tests/*) mac=true ;;
-                Widget/*|UITests/*|Assets/iOS/*|Assets/Widget/*) ios=true ;;
+                Widget/*|ShareExtension/*|UITests/*|Assets/iOS/*|Assets/Widget/*) ios=true ;;
                 *) mac=true ios=true ;;
               esac
               echo "$file"
