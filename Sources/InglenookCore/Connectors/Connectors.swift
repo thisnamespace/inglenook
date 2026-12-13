@@ -13,6 +13,7 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case homeAssistant
     case family
     case capture
+    case profiles
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -139,7 +140,16 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             // on it, and then at most the lines with a date in them, or all of it for a brain on the
             // user's own key if they choose Everything. It starts at Nothing, like every source.
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .summary,
-            ownKeyMaxCloudVisibility: .full, maxAccess: .read)
+            ownKeyMaxCloudVisibility: .full, maxAccess: .read),
+        ConnectorManifest(
+            id: .profiles, name: "Profiles",
+            reads: "The family profiles you keep in Settings, People: ages, likes, dislikes, food, allergies, access needs, memberships and notes, and your home area, travel and budget for days out",
+            writes: "Adds a like, food, allergy or other tag to a profile when you say yes, or, if you choose, under Learn and show me. Each one is listed in What Inglenook knows",
+            // Kept in the vault, so no host. A cloud brain gets at most ages and interests under labels
+            // such as "Child B, 9", with every allergy; names and notes go only to a brain on the
+            // user's own key, and only if they choose Everything (Michael's decision, 13 Dec 2026).
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .summary,
+            ownKeyMaxCloudVisibility: .full)
     ]
 
     /// True for a source that only acts and reads nothing, such as Messages.
@@ -171,6 +181,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         // A capture has no titles of its own: it's the lines of the text that hold a date.
         if id == .capture && visibility == .summary { return "Only lines with a date" }
         if id == .capture && visibility == .full { return "All of it" }
+        if id == .profiles && visibility == .summary { return "Ages and interests, no names" }
         return visibility.label
     }
 

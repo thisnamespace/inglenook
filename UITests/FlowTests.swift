@@ -359,6 +359,28 @@ final class FlowTests: FlowTestCase {
         app.buttons["Cancel"].firstMatch.tap()
     }
 
+    /// A profile keeps an allergy you add, and What Inglenook knows lists it to change or delete (rule 6).
+    @MainActor
+    func testAProfileKeepsAnAllergyAndCanBeDeleted() throws {
+        try launch()
+        addProfile("Pip")
+        let allergy = app.textFields["Add an allergy"].firstMatch
+        type("sesame", into: allergy)
+        hideKeyboard()
+        reach(app.buttons["Add to allergies"].firstMatch)
+        XCTAssertTrue(app.staticTexts["sesame"].waitForExistence(timeout: 5), "The allergy isn't in the profile.")
+        snap("Profile with an allergy")
+
+        openSettings()
+        reach(app.buttons["What Inglenook knows"].firstMatch)
+        let row = button(startingWith: "Pip")
+        XCTAssertTrue(find(row), "The profile isn't in What Inglenook knows.")
+        snap("Profile in What Inglenook knows")
+        row.swipeLeft()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5), "The profile is still there after Delete.")
+    }
+
     /// A date as a school letter writes it, such as "Friday 18 December".
     private func britishDate(daysFromNow days: Int) -> String {
         let formatter = DateFormatter()

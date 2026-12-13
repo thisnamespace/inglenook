@@ -12,6 +12,7 @@ struct TodayView: View {
     @State private var roughDay: RoughDayProposal?
     @State private var showingNow = false
     @State private var sitting = false
+    @State private var findingTime = false
     /// Set after each Confirm: success when it ran, a warning when it was refused or failed.
     @State private var confirmFeedback: ConfirmFeedback?
     /// The event waiting for its delete to be confirmed.
@@ -148,6 +149,12 @@ struct TodayView: View {
                 }
                 if calendarOn {
                     Button {
+                        findingTime = true
+                    } label: {
+                        Label("Find a time", systemImage: "calendar.badge.clock")
+                    }
+                    .accessibilityHint("Finds when everyone is free")
+                    Button {
                         editor = EditorSeed(draft: model.blankDraft())
                     } label: {
                         Label("Add event", systemImage: "plus")
@@ -163,6 +170,7 @@ struct TodayView: View {
             .sheet(item: $roughDay) { proposal in RoughDaySheet(proposal: proposal) }
             .sheet(isPresented: $showingNow) { NowView() }
             .sheet(isPresented: $sitting) { SitWithMeView() }
+            .sheet(isPresented: $findingTime, onDismiss: { Task { await model.refresh() } }) { FindTimeView() }
             // "Read this in Inglenook": Capture picks the item up. If Capture is off, it is dropped unread.
             .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
                 guard pending else { return }
