@@ -239,6 +239,14 @@ struct ReminderRow: View {
                 }
                 Button("Delete", systemImage: "trash", role: .destructive, action: delete)
             }
+            // Part of Extra support, and only with an AI model: Ask drafts the steps as reminders,
+            // each waiting for a tap.
+            if model.brainAvailable, model.extraSupport.has(.breakDown), !reminder.isDone,
+               let prompt = DayShaping.breakDown(title: reminder.title) {
+                Button("Break this down", systemImage: "list.bullet.indent") {
+                    IntentInbox.shared.pendingAsk = prompt
+                }
+            }
         }
     }
 
