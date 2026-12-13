@@ -448,9 +448,11 @@ public enum CheckInPlanner {
     }
 
     /// The most pending requests check-ins may use: iOS's limit, less the 7 mornings of the
-    /// briefing and the most nudges `NudgeBuilder` schedules, so together they never pass 64.
+    /// briefing, the most nudges `NudgeBuilder` schedules and a task timer's time's-up, so
+    /// together they never pass 64.
     public static let budget = systemLimit - 7
         - (NudgeBuilder.maxClashNudges + 1 + NudgeBuilder.maxBirthdayNudges)
+        - TaskTimer.notifications
 
     /// Every check-in's asks for today and the next `days - 1` days, cut to the soonest `budget`.
     /// Inglenook plans again at each unlock, so later days fill in as the nearer ones pass.
