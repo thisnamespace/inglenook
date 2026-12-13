@@ -1,0 +1,298 @@
+import XCTest
+
+/// What the flow tests share: launching the app in test mode, keeping screenshots, and the steps
+/// most flows repeat, such as turning a source on or adding an event by hand.
+///
+/// The app starts unlocked with a throwaway key, a fresh vault and no disk writes, so every source
+/// starts off. Events and reminders go into the simulator's own Calendar and Reminders, and each
+/// flow deletes what it added. Names are invented (AGENTS.md rule 7).
+class FlowTestCase: XCTestCase {
+    /// What stands in for Apple's on-device model, so a flow runs the same on any simulator.
+    enum Brain: String {
+        /// As on a phone that can't run the model: Ask shows Quick add.
+        case none
+        /// Answers from the script the flow passes in. See `UITestBrain` in the app.
+        case scripted
+    }
+
+    private(set) var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    // MARK: Launching
+
+    /// - Parameter script: words to look for in a question, each with the reply the brain gives:
+    ///   the same JSON shape a real brain returns. `{{id:Title}}` becomes that item's id from the
+    ///   context the brain was shown.
+    @MainActor
+    func launch(brain: Brain = .none, script: [String: [String: Any]] = [:], arguments: [String] = []) throws {
+        app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode"] + arguments
+        app.launchEnvironment["InglenookUITestBrain"] = brain.rawValue
+        if !script.isEmpty {
+            let replies = try script.mapValues { reply in
+                String(decoding: try JSONSerialization.data(withJSONObject: reply), as: UTF8.self)
+            }
+            app.launchEnvironment["InglenookUITestBrainScript"] =
+                String(decoding: try JSONSerialization.data(withJSONObject: replies), as: UTF8.self)
+        }
+        app.launch()
+    }
+
+    /// Keeps a picture of the screen in the test report, whether the test passes or fails.
+    @MainActor
+    func snap(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    /// A title no earlier run left behind.
+    func unique(_ words: String) -> String {
+        "\(words) \(Int.random(in: 1000...9999))"
+    }
+
+    // MARK: Finding and tapping
+
+    /// iPhone shows a tab bar; iPad shows a floating tab bar or a sidebar, which isn't always a tabBars element.
+    @MainActor
+    func open(_ tab: String, file: StaticString = #filePath, line: UInt = #line) {
+        hideKeyboard()
+        let inTabBar = app.tabBars.buttons[tab]
+        let button = inTabBar.waitForExistence(timeout: 3) ? inTabBar : app.buttons[tab].firstMatch
+        button.tap()
+        // Without this, a tap that missed would leave the flow checking the wrong screen.
+        let selected = NSPredicate(format: "isSelected == true")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: selected, object: button)], timeout: 5),
+                       .completed, "The \(tab) tab did not open.", file: file, line: line)
+    }
+
+    /// The keyboard covers the tab bar. Dragging the list down puts it away, as a person would.
+    @MainActor
+    func hideKeyboard() {
+        guard app.keyboards.firstMatch.exists else { return }
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+        let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))
+        top.press(forDuration: 0.1, thenDragTo: bottom)
+    }
+
+    @MainActor
+    func button(startingWith words: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch
+    }
+
+    @MainActor
+    func text(containing words: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    }
+
+    /// An event's row on Today, the Board or under an answer: its time, then its title.
+    @MainActor
+    func eventRow(_ title: String) -> XCUIElement {
+        // Not the clash line, which names the same events.
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND NOT label CONTAINS ' overlaps '", ", \(title)")).firstMatch
+    }
+
+    /// Waits for a row, looking down the list if it is below the fold or behind the floating tab bar,
+    /// where a tap or swipe would land on the bar instead.
+    @MainActor
+    func find(_ element: XCUIElement, swipes: Int = 5) -> Bool {
+        func inReach() -> Bool {
+            guard element.exists, element.isHittable else { return false }
+            let bar = app.tabBars.firstMatch
+            return !bar.exists || element.frame.midY < bar.frame.minY
+        }
+        var done = 0
+        while !(element.waitForExistence(timeout: 3) && inReach()) && done < swipes {
+            app.swipeUp()
+            done += 1
+        }
+        return inReach()
+    }
+
+    /// Scrolls to a row if it is below the fold, then taps it.
+    @MainActor
+    func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(find(element), "Could not find \(element)", file: file, line: line)
+        element.tap()
+    }
+
+    /// Types into a field, tapping it first.
+    @MainActor
+    func type(_ words: String, into field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Could not find \(field)", file: file, line: line)
+        field.tap()
+        // On a slow runner the first tap can land before the field takes it.
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 3) { field.tap() }
+        field.typeText(words)
+    }
+
+    /// A field that grows to several lines can show up as a text view.
+    @MainActor
+    var growingField: XCUIElement {
+        app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+    }
+
+    /// The top-left button of a pushed screen.
+    @MainActor
+    func goBack() {
+        app.navigationBars.buttons.firstMatch.tap()
+    }
+
+    // MARK: Settings
+
+    /// Opens the Settings tab at its first screen, stepping back from whatever was pushed on it.
+    @MainActor
+    func openSettings() {
+        open("Settings")
+        var steps = 0
+        while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
+            goBack()
+            steps += 1
+        }
+    }
+
+    /// Opens a source's screen in Settings, Connections.
+    @MainActor
+    func openConnection(_ source: String) {
+        openSettings()
+        reach(button(startingWith: "Connections"))
+        reach(button(startingWith: source))
+    }
+
+    /// Chooses from a menu picker on the screen in front, and waits for the choice to show.
+    /// - Parameter iOSMayAsk: the choice turns on a source iOS asks permission for.
+    @MainActor
+    func choose(_ choice: String, for picker: String, iOSMayAsk: Bool = false,
+                file: StaticString = #filePath, line: UInt = #line) {
+        reach(button(startingWith: picker), file: file, line: line)
+        app.buttons[choice].firstMatch.tap()
+        let chosen = app.buttons.matching(NSPredicate(
+            format: "label BEGINSWITH %@ AND (label CONTAINS %@ OR value CONTAINS %@)", picker, choice, choice)).firstMatch
+        // iOS asks the first time a source is turned on, unless the simulator was given the
+        // permission beforehand, as in CI. The prompt can take several seconds to come up, and the
+        // choice only shows once it is answered.
+        if iOSMayAsk {
+            // Calendars offers "Allow Full Access"; Reminders offers "Allow".
+            let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons
+                .matching(NSPredicate(format: "label IN %@", ["Allow Full Access", "Allow"])).firstMatch
+            let deadline = Date().addingTimeInterval(20)
+            while !chosen.exists && Date() < deadline {
+                if allow.waitForExistence(timeout: 1) { allow.tap() }
+            }
+        }
+        XCTAssertTrue(chosen.waitForExistence(timeout: 10), "\(picker) could not be set to \(choice).", file: file, line: line)
+    }
+
+    /// Sets a source's access in Settings, Connections, allowing it when iOS asks.
+    @MainActor
+    func turnOn(_ source: String, to access: String = "Read and write", file: StaticString = #filePath, line: UInt = #line) {
+        openConnection(source)
+        choose(access, for: "Inglenook may", iOSMayAsk: ["Calendars", "Reminders"].contains(source), file: file, line: line)
+        snap("\(source) set to \(access.lowercased())")
+    }
+
+    // MARK: Events and reminders by hand
+
+    /// Adds an event from Today's plus button. It starts at the next full hour.
+    @MainActor
+    func addEvent(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        open("Today")
+        let add = app.buttons["Add event"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "Today has no Add event button.", file: file, line: line)
+        add.tap()
+        type(title, into: app.textFields["Title"].firstMatch, file: file, line: line)
+        app.buttons["Add"].firstMatch.tap()
+        XCTAssertTrue(find(eventRow(title)), "\(title) is not on Today.", file: file, line: line)
+    }
+
+    /// Deletes an event from its row on Today, with the second tap a delete always takes.
+    @MainActor
+    func deleteEvent(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        open("Today")
+        let row = eventRow(title)
+        XCTAssertTrue(find(row), "\(title) is not on Today to delete.", file: file, line: line)
+        row.swipeLeft()
+        app.buttons["Delete"].firstMatch.tap()
+        let confirm = app.buttons["Delete event"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Delete did not ask first.", file: file, line: line)
+        confirm.tap()
+        dismissAlert("Done")
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5), "\(title) is still on Today after Delete.", file: file, line: line)
+    }
+
+    /// Adds a reminder from To do's plus button. `fillIn` runs with the form open, after the title.
+    @MainActor
+    func addReminder(_ title: String, fillIn: () -> Void = {}, file: StaticString = #filePath, line: UInt = #line) {
+        open("To do")
+        let add = app.buttons["Add reminder"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "To do has no Add reminder button.", file: file, line: line)
+        add.tap()
+        type(title, into: app.textFields["Title"].firstMatch, file: file, line: line)
+        fillIn()
+        app.buttons["Add"].firstMatch.tap()
+        XCTAssertTrue(find(app.buttons["Mark \(title) as done"].firstMatch), "\(title) is not on To do.", file: file, line: line)
+    }
+
+    /// Deletes a reminder from its row on To do.
+    @MainActor
+    func deleteReminder(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        open("To do")
+        let row = text(containing: title)
+        XCTAssertTrue(find(row), "\(title) is not on To do to delete.", file: file, line: line)
+        // Swipe on the title: the tick is too small to drag the row by.
+        row.swipeLeft()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mark \(title) as")).firstMatch
+            .waitForNonExistence(timeout: 5), "\(title) is still on To do after Delete.", file: file, line: line)
+    }
+
+    /// Turns a switch on. A tap in the middle of a form row can miss the switch, so check and try its own end.
+    @MainActor
+    func switchOn(_ label: String) {
+        let toggle = app.switches[label].firstMatch
+        XCTAssertTrue(find(toggle), "Could not find the \(label) switch.")
+        if toggle.value as? String == "1" { return }
+        toggle.tap()
+        if toggle.value as? String != "1" {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        }
+        XCTAssertEqual(toggle.value as? String, "1", "\(label) did not turn on.")
+    }
+
+    /// Taps OK on an alert with this title, and returns what it said.
+    @MainActor
+    @discardableResult
+    func dismissAlert(_ title: String, file: StaticString = #filePath, line: UInt = #line) -> String {
+        let alert = app.alerts[title]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "No \(title) alert came up.", file: file, line: line)
+        let message = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+        alert.buttons["OK"].tap()
+        return message
+    }
+
+    // MARK: Ask
+
+    /// Sends a question in Ask and waits for the answer.
+    @MainActor
+    func ask(_ question: String, expecting reply: String, file: StaticString = #filePath, line: UInt = #line) {
+        open("Ask")
+        type(question, into: growingField, file: file, line: line)
+        app.buttons["Send"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Inglenook: \(reply)"].firstMatch.waitForExistence(timeout: 10),
+                      "Ask did not answer \u{201C}\(reply)\u{201D}.", file: file, line: line)
+    }
+
+    /// A date and time tomorrow, in the form a brain writes it.
+    func tomorrow(at hour: Int) -> String {
+        let day = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
+        let date = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: day) ?? day
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        return formatter.string(from: date)
+    }
+}

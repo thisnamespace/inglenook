@@ -150,8 +150,9 @@ final class AccessibilityAuditTests: XCTestCase {
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Calendars'")).firstMatch, in: app)
         tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inglenook may'")).firstMatch, in: app)
         app.buttons["Read only"].firstMatch.tap()
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"]
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        // iOS lists the prompt's button more than once, and the prompt can take several seconds to come up.
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"].firstMatch
+        if allow.waitForExistence(timeout: 15) { allow.tap() }
 
         let link = app.buttons["Shared outside the family"].firstMatch
         var swipes = 0
