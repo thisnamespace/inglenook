@@ -75,8 +75,9 @@ jobs:
               {"name": "iPhone brain and privacy flows", "device": "iphone", "report": "iphone-brain-flows", "minutes": 45,
                "tests": "-only-testing:InglenookUITests/BrainFlowTests -only-testing:InglenookUITests/PrivacyFlowTests"},
               # Blocking since issue #2: the only findings allowed are the ones iPadOS draws in its
-              # tab bar. Runs on iPad, so the sidebar layout and the Board are audited too.
-              {"name": "iPad accessibility audit", "device": "ipad", "report": "ipad", "minutes": 35,
+              # tab bar. Runs on iPad, so the sidebar layout and the Board are audited too. About 32
+              # minutes on a runner (run 49165099698), so the limit leaves room for the one retry.
+              {"name": "iPad accessibility audit", "device": "ipad", "report": "ipad", "minutes": 60,
                "tests": "-only-testing:InglenookUITests/AccessibilityAuditTests"},
           ]
           if os.environ["EVENT"] == "push":
@@ -268,8 +269,8 @@ jobs:
             xcrun simctl addmedia "$SIM_ID" "$RUNNER_TEMP"/test-photos/*
           fi
       # A failure is retried once, and only when the log shows the runner stalled and not the app:
-      # the simulator's accessibility service never loaded (run 49034273313), or a UI query timed
-      # out (run 48996457057). The simulator is restarted first. Any other failure fails first time.
+      # the simulator's accessibility service never loaded (run 49034273313), a UI query timed
+      # out (run 48996457057), or the app never started (run 49165099698). The simulator is restarted first. Any other failure fails first time.
       # The retry runs only the tests that failed, since the rest have passed already; a full second
       # run of the flows took longer than their limit (run 49107632484). The first try's report is
       # kept beside the retry's.
@@ -288,7 +289,7 @@ jobs:
               "$@" CODE_SIGNING_ALLOWED=NO 2>&1 | tee tests.log
           }
           if run_tests ${{ matrix.tests }}; then exit 0; fi
-          STALL='Timed out waiting for AX loaded notification|failed to initialize for UI testing|Timed out while evaluating UI query|Timed out while loading Accessibility'
+          STALL='Timed out waiting for AX loaded notification|failed to initialize for UI testing|Timed out while evaluating UI query|Timed out while loading Accessibility|does not have a process ID'
           if ! grep -qE "$STALL" tests.log; then
             echo "The tests failed, and not from a runner stall. Not retrying."
             exit 1
