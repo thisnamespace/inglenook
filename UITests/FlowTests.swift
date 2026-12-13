@@ -104,6 +104,71 @@ final class FlowTests: XCTestCase {
         snap("Reminder deleted")
     }
 
+    /// A timer started on a to-do shows at the top of To do and of Today, passes the audit, and
+    /// stops. In test mode nothing is handed to iOS, so no notification or Live Activity appears.
+    @MainActor
+    func testStartAndStopATimerOnAToDo() throws {
+        let app = launch()
+        turnOn("Reminders", in: app)
+        open("To do", in: app)
+        let add = app.buttons["Add reminder"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "Reminders could not be set to read and write.")
+        add.tap()
+
+        let title = "Ring the plumber \(Int.random(in: 1000...9999))"
+        let field = app.textFields["Title"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(title)
+        app.buttons["Add"].firstMatch.tap()
+        XCTAssertTrue(find(app.buttons["Mark \(title) as done"].firstMatch, in: app), "The new reminder is not on To do.")
+
+        // A long press, as a right click on the Mac: a quick swipe right would tick it off.
+        text(containing: title, in: app).press(forDuration: 1.2)
+        let start = app.buttons["Start a timer"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "The to-do's menu has no Start a timer.")
+        start.tap()
+        let five = app.buttons["5 minutes"].firstMatch
+        XCTAssertTrue(five.waitForExistence(timeout: 5), "The timer lengths were not offered.")
+        snap("Timer lengths")
+        five.tap()
+
+        let stop = app.buttons["Stop the timer"].firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 5), "The timer is not at the top of To do.")
+        XCTAssertTrue(app.buttons["Done: \(title)"].firstMatch.exists, "The timer has no Done for its to-do.")
+        XCTAssertTrue(text(containing: "5 minutes left", in: app).exists, "A new 5 minute timer should say 5 minutes left.")
+        snap("Timer running on To do")
+
+        // The timer's own text and buttons must pass; the rest of To do has its own audit.
+        var findings: [String] = []
+        try app.performAccessibilityAudit { issue in
+            guard let element = issue.element else { return true }
+            // Dynamic Type findings are measured at an accessibility size in the audit tests; here
+            // the to-do's own row shares the title and was being counted as the timer's.
+            if issue.auditType == .dynamicType { return true }
+            let label = element.label
+            if label.contains(title) || label.contains("timer") || label == "Timer" || label.contains("left") {
+                findings.append("\(issue.compactDescription) on \(label)")
+            }
+            return true
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings on the timer:\n" + findings.joined(separator: "\n"))
+
+        open("Today", in: app)
+        XCTAssertTrue(app.buttons["Stop the timer"].firstMatch.waitForExistence(timeout: 5), "The timer is not on Today.")
+        snap("Timer running on Today")
+        app.buttons["Stop the timer"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Stop the timer"].firstMatch.waitForNonExistence(timeout: 5), "The timer is still showing after Stop.")
+
+        // Leave Reminders as it was found.
+        open("To do", in: app)
+        XCTAssertTrue(find(app.buttons["Mark \(title) as done"].firstMatch, in: app))
+        text(containing: title, in: app).swipeLeft()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Mark \(title) as done"].firstMatch.waitForNonExistence(timeout: 5),
+                      "The reminder is still on To do after Delete.")
+    }
+
     /// A fact added to Memory is listed as the person's own, and can be deleted (rule 6).
     @MainActor
     func testRememberAndForgetAFact() throws {
