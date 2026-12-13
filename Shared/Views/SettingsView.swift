@@ -240,7 +240,7 @@ struct BrainSettingsView: View {
                         Text("Only what you ask. No source is shared with it yet.")
                     }
                     ForEach(summary.shares) { share in
-                        ValueRow(share.name, value: share.visibility.label)
+                        ValueRow(share.name, value: ConnectorManifest.manifest(for: share.source).label(for: share.visibility))
                     }
                 } header: {
                     Text("What \(summary.recipient) gets")
@@ -300,7 +300,7 @@ struct ConnectorView: View {
     /// The changes the brain may propose for this source, each with its own approval choice.
     private var writeTools: [ToolDescriptor] {
         // Remembering a fact follows the learning switches in What Inglenook knows instead.
-        ToolDescriptor.all.filter { $0.connector == manifest.id && $0.effect == .write && $0.id != MemoryItem.saveTool }
+        ToolDescriptor.all.filter { $0.connector == manifest.id && $0.effect == .write && !$0.learns }
     }
 
     var body: some View {
@@ -367,6 +367,14 @@ struct ConnectorView: View {
             if manifest.id == .memory {
                 Section {
                     FooterText("What Inglenook learns, and from where, is set in Settings, What Inglenook knows. You can see, change and delete every fact there.")
+                }
+            }
+
+            if manifest.id == .profiles {
+                Section {
+                    NavigationLink("People and profiles") { PeopleView() }
+                } footer: {
+                    FooterText("At Ages and interests, a cloud brain sees each person as a label such as Child B, 9, with their likes, dislikes, food, access needs and memberships, and every allergy, because a suggestion that ignores one is worse than none. Names and notes go only to Claude, ChatGPT or Gemini on your own key, and only at Everything. Answers still show names on this device. With read and write, the brain can propose adding to a profile, under the learning switches in What Inglenook knows.")
                 }
             }
 
@@ -542,10 +550,10 @@ struct PeopleView: View {
     var body: some View {
         let calendars = model.sources.calendars()
         Form {
-            if calendars.isEmpty {
-                Text("Turn on Calendars or Reminders in Connections first.")
-            }
             Section {
+                if calendars.isEmpty {
+                    Text("Turn on Calendars or Reminders in Connections first.")
+                }
                 ForEach(calendars) { calendar in
                     TextField(calendar.title, text: Binding(
                         get: { model.vault.personTags[calendar.id] ?? "" },
@@ -556,9 +564,14 @@ struct PeopleView: View {
                             }
                         }), prompt: Text("Who is \(calendar.title) for?"))
                 }
+            } header: {
+                Text("Calendars and lists")
             } footer: {
                 FooterText("Type a family member's name next to each calendar or list. Clashes and briefings use these names.")
             }
+
+            ProfilesSection()
+            DaysOutSection()
         }
         .navigationTitle("People")
         // Names feed the briefing, so bring the widget and notifications up to date.
@@ -708,6 +721,7 @@ struct KnowsView: View {
             }
 
             CheckInsKnownSection()
+            KnowsProfilesSections()
 
             Section {
                 // Check-ins learn only with Learning what works on in Extra support; otherwise the switch is absent.
@@ -722,16 +736,12 @@ struct KnowsView: View {
                 if model.vault.policy.learning.mode(for: .ask) == .learnAndShow {
                     Toggle("Cloud brains may learn without asking", isOn: Binding(
                         get: { memory.cloudMayAct },
-                        set: { value in
-                            var next = memory
-                            next.cloudMayAct = value
-                            Task { await model.setGrant(next, for: .memory) }
-                        }))
+                        set: { value in model.setCloudMayLearn(value) }))
                 }
             } header: {
                 Text("Learning from")
             } footer: {
-                FooterText("Ask me puts each new fact under Waiting for you. Learn and show me saves it, then shows it in Ask with Undo. Only your own questions can learn without asking, and only with Apple's on-device brain unless you let cloud brains too. Learning keeps the fact, never the event, email or photo it came from. It needs Memory set to read and write in Connections."
+                FooterText("Ask me puts each new fact under Waiting for you. Learn and show me saves it, then shows it in Ask with Undo. Only your own questions can learn without asking, and only with Apple's on-device brain unless you let cloud brains too. Learning keeps the fact, never the event, email or photo it came from. Facts need Memory, and profiles need Profiles, set to read and write in Connections."
                     + (model.extraSupport.has(.learning)
                         ? " Check-ins at Ask me counts patterns in their history and offers changes for you to choose. Off stops the counting and the offers; the history itself is kept."
                         : ""))

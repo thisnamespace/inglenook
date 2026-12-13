@@ -520,6 +520,75 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// People with a profile, the profile itself, and Connections, Profiles, at an accessibility text size.
+    @MainActor
+    func testProfilesPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons["People"].firstMatch, in: app)
+        settle(app)
+        let field = app.textFields["Name"].firstMatch
+        tapWhenVisible(field, in: app)
+        field.typeText("Pip\n")
+        tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "People", into: &findings)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pip'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Profile", into: &findings)
+
+        open("Settings", in: app)
+        var steps = 0
+        while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
+            app.navigationBars.buttons.firstMatch.tap()
+            steps += 1
+        }
+        // Settings keeps where it was scrolled to (People, further down), and Connections is above that.
+        let connections = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Connections'")).firstMatch
+        var swipes = 0
+        while !(connections.waitForExistence(timeout: 1) && connections.isHittable) && swipes < 8 {
+            app.swipeDown()
+            swipes += 1
+        }
+        tapWhenVisible(connections, in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Profiles'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Connections, Profiles", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Find a time, from Today. It needs Calendars on, so iOS is allowed when it asks.
+    @MainActor
+    func testFindATimePassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        open("Settings", in: app)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Connections'")).firstMatch, in: app)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Calendars'")).firstMatch, in: app)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inglenook may'")).firstMatch, in: app)
+        app.buttons["Read only"].firstMatch.tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"].firstMatch
+        if allow.waitForExistence(timeout: 15) { allow.tap() }
+
+        open("Today", in: app)
+        let find = app.buttons["Find a time"].firstMatch
+        guard find.waitForExistence(timeout: 10) else {
+            throw XCTSkip("iOS didn't allow Calendars here, so Today has no Find a time.")
+        }
+        find.tap()
+        XCTAssertTrue(app.navigationBars["Find a time"].waitForExistence(timeout: 5))
+        settle(app)
+        var findings: [String] = []
+        // The free times come first, so this pass covers them and the audit needn't scroll to them.
+        try auditAtLargeText(app, "Find a time", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Audits the screen showing, for a launch at an accessibility text size. Dynamic Type is left
     /// out: at that size the clipped-text check is the one that shows a row that doesn't grow.
     ///
