@@ -40,7 +40,7 @@ jobs:
             while IFS= read -r file; do
               case "$file" in
                 docs/*|*.md|LICENSE) ;;
-                Sources/inglenook-mcp/*|Sources/InglenookSocket/*|Assets/macOS/*|Tests/*) mac=true ;;
+                Sources/inglenook-mcp/*|Sources/InglenookSocket/*|Assets/macOS/*|Tests/*|MacUITests/*) mac=true ;;
                 Widget/*|ShareExtension/*|UITests/*|Assets/iOS/*|Assets/Widget/*) ios=true ;;
                 *) mac=true ios=true ;;
               esac
@@ -100,6 +100,25 @@ jobs:
           set -o pipefail
           xcodebuild build -project Inglenook.xcodeproj -scheme InglenookMac \
             -destination "platform=macOS" CODE_SIGNING_ALLOWED=NO
+      # The Mac's flows: the Go menu, Settings, the connector for AI apps, and Ask. A Mac UI test
+      # needs a signed app, so these are signed to run on this Mac only, with no team.
+      - name: Let UI tests drive this Mac
+        run: sudo automationmodetool enable-automationmode-without-authentication || true
+      - name: Mac flows (blocking)
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          xcodebuild test -project Inglenook.xcodeproj -scheme InglenookMac \
+            -destination "platform=macOS" -resultBundlePath MacTestResults.xcresult \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+      - name: Keep the Mac test report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-report-mac
+          path: MacTestResults.xcresult
+          retention-days: 14
+          if-no-files-found: ignore
 
   # The iPhone, the flows and the iPad run side by side on their own runners. Each boots its
   # simulator in the background while it builds, so the slow first boot (11 minutes for the iPad
@@ -127,6 +146,7 @@ jobs:
               -skip-testing:InglenookUITests/FlowTests
               -skip-testing:InglenookUITests/BrainFlowTests
               -skip-testing:InglenookUITests/PrivacyFlowTests
+              -skip-testing:InglenookUITests/DeviceFlowTests
           # What a person does, start to finish: by hand, with a scripted brain, and the privacy
           # promises. About 18 minutes on a Mac at a desk and 30 to 41 on a runner, so the limit
           # leaves room for a slow runner and for the one retry, which runs only the tests that
@@ -139,6 +159,13 @@ jobs:
               -only-testing:InglenookUITests/FlowTests
               -only-testing:InglenookUITests/BrainFlowTests
               -only-testing:InglenookUITests/PrivacyFlowTests
+          # Tidy, Photos, Shortcuts and voice, on a runner of their own so the flows above don't wait.
+          - name: iPhone device flows
+            device: iphone
+            report: iphone-device-flows
+            minutes: 45
+            photos: true
+            tests: -only-testing:InglenookUITests/DeviceFlowTests
           # Blocking since issue #2: the only findings allowed are the ones iPadOS draws in its tab
           # bar. Runs on iPad, so the sidebar layout and the Board are audited too.
           - name: iPad accessibility audit
@@ -197,6 +224,14 @@ jobs:
           # So the audit and the flows can turn Calendars and Reminders on without iOS asking.
           xcrun simctl privacy "$SIM_ID" grant calendar com.thisnamespace.inglenook
           xcrun simctl privacy "$SIM_ID" grant reminders com.thisnamespace.inglenook
+          # Only for the device flows: an old screenshot and two photos from today, for Clean up and
+          # Find. Invented (rule 7). Adding photos sets Photos analysing them in the background, which
+          # slowed the iPad enough for its audit to catch rows still fading in.
+          if [ "${{ matrix.photos }}" = true ]; then
+            xcrun simctl privacy "$SIM_ID" grant photos com.thisnamespace.inglenook
+            swift scripts/make-test-photos.swift "$RUNNER_TEMP/test-photos"
+            xcrun simctl addmedia "$SIM_ID" "$RUNNER_TEMP"/test-photos/*
+          fi
       # A failure is retried once, and only when the log shows the runner stalled and not the app:
       # the simulator's accessibility service never loaded (run 49034273313), or a UI query timed
       # out (run 48996457057). The simulator is restarted first. Any other failure fails first time.
@@ -205,6 +240,9 @@ jobs:
       # kept beside the retry's.
       - name: Tests (blocking)
         timeout-minutes: ${{ matrix.minutes }}
+        env:
+          # Tells the Photos flows the simulator has the photos added above.
+          TEST_RUNNER_INGLENOOK_SEEDED_PHOTOS: ${{ matrix.photos && '1' || '0' }}
         run: |
           set -o pipefail
           run_tests() {
