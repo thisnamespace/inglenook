@@ -24,7 +24,11 @@ final class DeviceFlowTests: FlowTestCase {
         // Both start at the next full hour, so they are the same event twice.
         addEvent(title)
         addEvent(title)
-        let copies = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND NOT label CONTAINS ' overlaps '", ", \(title)"))
+        // A row Inglenook may change is a button, as in eventRow(); count both kinds, once the first shows.
+        let copies = app.descendants(matching: .any).matching(NSPredicate(
+            format: "(elementType == %lu OR elementType == %lu) AND label CONTAINS %@ AND NOT label CONTAINS ' overlaps '",
+            XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.staticText.rawValue, ", \(title)"))
+        XCTAssertTrue(find(copies.firstMatch), "Today doesn't show the event.")
         XCTAssertEqual(copies.count, 2, "Today doesn't show both copies.")
 
         openConnection("Calendars")
