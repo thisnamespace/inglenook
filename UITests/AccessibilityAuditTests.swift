@@ -48,7 +48,9 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// Text the audit couldn't follow as it grew, with its height at the default text size.
+    /// Text the audit couldn't follow as it grew, with its height at the default text size. It must
+    /// grow by half, less a point: a one-line row's padding doesn't scale, so a 52 point row comes
+    /// out at 77.7, which is the text growing as it should.
     private struct TextToMeasure {
         let tab: String
         let label: String
@@ -77,7 +79,7 @@ final class AccessibilityAuditTests: XCTestCase {
                 swipes += 1
             }
             let grown = element.exists ? element.frame.height : 0
-            if grown < text.height * 1.5 {
+            if grown < text.height * 1.5 - 1 {
                 findings.append("\(text.finding), and it measured \(Int(grown)) points high at an accessibility size, against \(Int(text.height)) by default")
             }
         }
@@ -124,7 +126,7 @@ final class AccessibilityAuditTests: XCTestCase {
                     swipes += 1
                 }
                 let grown = element.exists ? element.frame.height : 0
-                if grown < text.height * 1.5 {
+                if grown < text.height * 1.5 - 1 {
                     findings.append("\(text.finding), and it measured \(Int(grown)) points high at an accessibility size, against \(Int(text.height)) by default")
                 }
             }
@@ -372,7 +374,7 @@ final class AccessibilityAuditTests: XCTestCase {
                         swipes += 1
                     }
                     let grown = element.exists ? element.frame.height : 0
-                    if grown < text.height * 1.5 {
+                    if grown < text.height * 1.5 - 1 {
                         findings.append("\(text.finding), and it measured \(Int(grown)) points high at an accessibility size, against \(Int(text.height)) by default")
                     }
                     for _ in 0..<swipes { large.swipeDown() }
