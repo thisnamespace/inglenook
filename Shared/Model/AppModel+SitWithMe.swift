@@ -2,7 +2,8 @@ import Foundation
 import InglenookCore
 
 /// Sit with me: starting a session and keeping what it ends with. The session itself runs in
-/// `SitWithMeSession`, in memory. Plain code, no brain (rule 12).
+/// `SitWithMeSession`, in memory. Plain code, except talking to the brain at the conversation
+/// level, which takes Ask's path (rules 4 and 12).
 extension AppModel {
     func startSitting(_ plan: SitPlan) async {
         // UI tests don't speak: the simulator's voice would hold the test up.
@@ -17,6 +18,40 @@ extension AppModel {
 
     func deleteSittings(_ ids: [String]) {
         update { vault in vault.sitSessions.removeAll { ids.contains($0.id) } }
+    }
+
+    /// The conversation level: "I'm stuck" when `said` is nil, or something the user typed. It goes
+    /// the way a question in Ask does: the consent sheet before a first send off the device, only
+    /// what each source's grant lets this brain see, the Sent log, and every change the brain
+    /// proposes through `ActionValidator` (rule 4). The turns stay in memory, apart from Ask's
+    /// conversation, and go when the session ends. With no brain nothing is sent (rule 12).
+    func talkWhileSitting(_ said: String? = nil) async {
+        let session = SitWithMeSession.shared
+        guard brainAvailable, session.phase == .running, let plan = session.plan, plan.level.talksToBrain,
+              let started = session.started, !session.waitingForBrain else { return }
+        let left = SitWithMe.minutesLeft(started: started, minutes: plan.minutes, at: Date())
+        let question: String
+        if let said {
+            guard let typed = SitWithMe.question(said, task: plan.task, minutesLeft: left) else { return }
+            question = typed
+        } else {
+            question = SitWithMe.stuckQuestion(task: plan.task, minutesLeft: left)
+        }
+        let shown = said?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "I'm stuck"
+        let brain = vault.brain.kind, policy = vault.policy
+        guard let id = session.open(shown, brain: brain.name) else { return }
+        do {
+            let result = try await ask(question, history: session.conversation.history(brain: brain, policy: policy),
+                                       consentFrom: .sitWithMe, ownThreadSawOthers: session.sawOthers)
+            // Locked, or the session ended, while waiting: the answer is dropped.
+            guard state == .unlocked,
+                  session.answer(id, question: question, with: result, brain: brain, policy: policy) else { return }
+            if session.phase == .running, plan.level.speaks, !isUITest {
+                AnswerSpeaker.shared.speak(result.reply.isEmpty ? "No answer." : result.reply, voice: vault.voice.identifier)
+            }
+        } catch {
+            session.fail(id, error.localizedDescription)
+        }
     }
 }
 

@@ -78,6 +78,8 @@ final class AppModel {
         var mentions: [ContextItem] = []
         /// Changes this answer proposed, which wait under it for Confirm or Skip.
         var proposed: [PendingAction.ID] = []
+        /// The brain was shown something another person wrote, such as an invitation.
+        var sawOthers = false
     }
 
     private(set) var state: LockState = .locked
@@ -111,7 +113,7 @@ final class AppModel {
     private(set) var consentRequest: ConsentRequest?
 
     /// Where a send that needs consent started, so only that screen shows the sheet.
-    enum ConsentOrigin { case ask, capture }
+    enum ConsentOrigin { case ask, capture, sitWithMe }
 
     struct ConsentRequest: Identifiable {
         let id = UUID()
@@ -205,6 +207,8 @@ final class AppModel {
         finishOutbound()
         undone = []
         newConversation()
+        // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
+        SitWithMeSession.shared.forgetConversation()
         state = .locked
         syncConnector()
     }
@@ -622,8 +626,12 @@ final class AppModel {
     /// - Parameter consentFrom: the screen that may show the consent sheet. Nil for a skill,
     ///   which then fails until you've agreed from Ask.
     /// - Parameter mustConfirm: every action this turn proposes waits for a tap.
+    /// - Parameter ownThreadSawOthers: for a conversation held outside Ask, such as Sit with me's:
+    ///   whether its earlier turns were answered from another person's words. That caller keeps
+    ///   track from `AskResult.sawOthers`, and Ask's own thread is left alone.
     func ask(_ question: String, fromSkill skill: Skill? = nil, history: [ConversationTurn] = [],
-             consentFrom origin: ConsentOrigin? = nil, mustConfirm: Bool = false) async throws -> AskResult {
+             consentFrom origin: ConsentOrigin? = nil, mustConfirm: Bool = false,
+             ownThreadSawOthers: Bool? = nil) async throws -> AskResult {
         try await requireConsent(from: origin)
         let all = await context()
         var visible = ContextGate.filter(all, policy: vault.policy, brain: vault.brain.kind)
@@ -672,13 +680,15 @@ final class AppModel {
         result.mentions = reply.mentioned(in: visible)
 
         // Anything from a brain that was shown an email or another person's words waits for a tap.
-        if skill == nil {
+        result.sawOthers = visible.contains(where: \.fromOthers)
+        if skill == nil, ownThreadSawOthers == nil {
             if history.isEmpty && !mustConfirm { threadSawOthers = false }
-            if visible.contains(where: \.fromOthers) { threadSawOthers = true }
+            if result.sawOthers { threadSawOthers = true }
         }
+        let earlierSawOthers = skill == nil && (ownThreadSawOthers ?? threadSawOthers)
         // Only the arguments each action declares: a brain is told those and no others.
         let tagged = MailRule.actions(in: reply, shown: visible,
-                                      earlierTurnsSawOthers: mustConfirm || (skill == nil && threadSawOthers))
+                                      earlierTurnsSawOthers: mustConfirm || earlierSawOthers)
             .map(\.keepingDeclaredArguments)
         let reminderTitles = visible.filter { $0.source == .reminders }.map(\.title)
         var actions = RepeatedProposals.dropping(tagged, events: events, reminderTitles: reminderTitles, calendar: .current)
