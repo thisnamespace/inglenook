@@ -370,10 +370,13 @@ public struct CheckInLog: Codable, Sendable, Equatable {
 
     /// Writes "Not marked" for every due day that has ended unanswered, from each check-in's first
     /// day to today, so every due day ends with exactly one entry. Paused and not-due days get none,
-    /// and entries for check-ins that no longer exist are kept until `forget` removes them.
-    public mutating func close(checkIns: [CheckIn], now: Date, calendar: Calendar, keepDays: Int = CheckInPlanner.keepDays) {
+    /// and entries for check-ins that no longer exist are kept until `forget` removes them. Days
+    /// older than `keepDays` are deleted; nil keeps them until the user deletes them.
+    public mutating func close(checkIns: [CheckIn], now: Date, calendar: Calendar, keepDays: Int? = CheckInPlanner.keepDays) {
         let today = calendar.startOfDay(for: now)
-        let oldest = calendar.date(byAdding: .day, value: -keepDays, to: today) ?? today
+        // Never written up further back than a year, however long history is kept.
+        let back = min(keepDays ?? CheckInPlanner.keepDays, CheckInPlanner.keepDays)
+        let oldest = calendar.date(byAdding: .day, value: -back, to: today) ?? today
         for checkIn in checkIns {
             var day = max(calendar.startOfDay(for: checkIn.created), oldest)
             while day <= today {
@@ -393,6 +396,11 @@ public struct CheckInLog: Codable, Sendable, Equatable {
         open.removeAll { $0.day != todayStamp }
         open.removeAll { today in entries.contains { $0.checkInID == today.checkInID && $0.day == today.day } }
         pauses.removeAll { $0.until <= oldest }
+        if keepDays != nil {
+            // Stamps are year, month, day, so they sort as text.
+            let cut = CheckInPlanner.stamp(oldest, calendar)
+            entries.removeAll { $0.day < cut }
+        }
     }
 
     /// Deletes everything recorded for a check-in.
@@ -418,13 +426,40 @@ public struct CheckInAsk: Sendable, Equatable, Identifiable {
     public var id: String { key }
 }
 
+/// How long a check-in's history is kept, chosen in Settings, Check-ins.
+public enum CheckInHistoryLength: String, Codable, Sendable, CaseIterable, Identifiable {
+    case threeMonths
+    case oneYear
+    case untilDeleted
+
+    public var id: String { rawValue }
+
+    /// Nil keeps every day until the user deletes it.
+    public var days: Int? {
+        switch self {
+        case .threeMonths: 92
+        case .oneYear: CheckInPlanner.keepDays
+        case .untilDeleted: nil
+        }
+    }
+
+    public var label: String {
+        switch self {
+        case .threeMonths: "3 months"
+        case .oneYear: "1 year"
+        case .untilDeleted: "Until I delete it"
+        }
+    }
+}
+
 /// Plans the day's asks for each check-in and words them. Plain code, no AI.
 public enum CheckInPlanner {
     /// iOS keeps at most 64 pending notification requests per app.
     public static let systemLimit = 64
     /// No gap is shorter than this.
     public static let shortestGap = 5
-    /// History older than this is dropped by default. Decision 6 in the plan is still open.
+    /// How far back an unanswered day is written up as Not marked, and how long history is kept
+    /// unless Settings, Check-ins says otherwise (`CheckInHistoryLength`).
     public static let keepDays = 365
 
     /// The asks still to come for one check-in on the day of `now`. None when it isn't due, is

@@ -140,4 +140,38 @@ struct CheckInLedgerTests {
         #expect(CheckInPlanner.waiting(items, ledger: [], now: now, started: true, calendar: utc).map(\.checkIn) == ["med"])
         #expect(CheckInPlanner.waiting(items, ledger: [line("2026-12-10T08:05:00Z")], now: now, calendar: utc).map(\.checkIn) == ["bins"])
     }
+
+    // MARK: How long history is kept
+
+    @Test func historyIsKeptForTheTimeChosen() throws {
+        var log = CheckInLog.empty
+        let old = date("2026-06-01T08:05:00Z"), recent = date("2026-12-09T08:05:00Z")
+        var early = medication
+        early.created = date("2026-05-01T00:00:00Z")
+        try log.answer(.done(at: old), for: early, now: old, calendar: utc)
+        try log.answer(.done(at: recent), for: early, now: recent, calendar: utc)
+        let now = date("2026-12-10T07:00:00Z")
+
+        var year = log
+        year.close(checkIns: [early], now: now, calendar: utc, keepDays: CheckInHistoryLength.oneYear.days)
+        #expect(year.entry("med", day: "2026-06-01")?.outcome == .done)
+
+        var forGood = log
+        forGood.close(checkIns: [early], now: now, calendar: utc, keepDays: CheckInHistoryLength.untilDeleted.days)
+        #expect(forGood.entry("med", day: "2026-06-01")?.outcome == .done)
+
+        var months = log
+        months.close(checkIns: [early], now: now, calendar: utc, keepDays: CheckInHistoryLength.threeMonths.days)
+        #expect(months.entry("med", day: "2026-06-01") == nil)
+        #expect(months.entry("med", day: "2026-12-09")?.outcome == .done)
+        #expect(months.entries.allSatisfy { $0.day >= "2026-09-09" })
+    }
+
+    @Test func aVaultFromBeforeTheSettingKeepsAYear() throws {
+        var vault = Vault.fresh
+        #expect(vault.checkInHistory == .oneYear)
+        vault.checkInHistory = .threeMonths
+        let back = try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault))
+        #expect(back.checkInHistory == .threeMonths)
+    }
 }
