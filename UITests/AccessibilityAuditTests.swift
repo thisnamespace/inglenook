@@ -415,7 +415,14 @@ final class AccessibilityAuditTests: XCTestCase {
             app.navigationBars.buttons.firstMatch.tap()
             steps += 1
         }
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Connections'")).firstMatch, in: app)
+        // Settings keeps where it was scrolled to (People, further down), and Connections is above that.
+        let connections = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Connections'")).firstMatch
+        var swipes = 0
+        while !(connections.waitForExistence(timeout: 1) && connections.isHittable) && swipes < 8 {
+            app.swipeDown()
+            swipes += 1
+        }
+        tapWhenVisible(connections, in: app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Profiles'")).firstMatch, in: app)
         settle(app)
         try auditAtLargeText(app, "Connections, Profiles", into: &findings)
