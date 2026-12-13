@@ -58,8 +58,10 @@ final class MacFlowTests: XCTestCase {
     func testAskWithNoBrainIsQuickAdd() throws {
         launch()
         app.typeKey("4", modifierFlags: .command)
-        let field = app.textFields.matching(NSPredicate(format: "placeholderValue BEGINSWITH %@", "For example")).firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "Ask without a brain isn't Quick add.")
+        // A Mac form puts the example beside the field as its label, not inside it.
+        XCTAssertTrue(app.staticTexts["Quick add"].waitForExistence(timeout: 10), "Ask without a brain isn't Quick add.")
+        XCTAssertTrue(text(containing: "For example: Swimming").exists, "Quick add doesn't show an example.")
+        XCTAssertTrue(app.textFields.firstMatch.exists, "Quick add has nowhere to type.")
         snap("Quick add")
     }
 
