@@ -69,7 +69,9 @@ public enum CaptureInbox {
             var address = link?.trimmingCharacters(in: .whitespacesAndNewlines)
             if address?.isEmpty == true || (address?.count ?? 0) > maxLinkCharacters { address = nil }
             guard !words.isEmpty || address != nil else { return nil }
-            return Item(kind: kind, text: words, link: address, sharedAt: sharedAt)
+            // Whole seconds: all an expiry needs, and exactly what the sealed JSON keeps.
+            let second = Date(timeIntervalSince1970: sharedAt.timeIntervalSince1970.rounded(.down))
+            return Item(kind: kind, text: words, link: address, sharedAt: second)
         }
     }
 
