@@ -68,7 +68,7 @@ The three providers differ in what they keep:
 
 ## Email: organise first, trust later
 
-Michael's aim: tidy the inbox and unsubscribe from noise, moving mail to folders so you can check and delete it yourself, until you trust Inglenook to do it on its own.
+The aim: tidy the inbox and unsubscribe from noise, moving mail to folders so you can check and delete it yourself, until you trust Inglenook to do it on its own.
 
 1. **Read on the device only.** Plain code spots noise from the message headers:
    - a List-Unsubscribe header;

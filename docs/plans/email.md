@@ -49,7 +49,7 @@ Release routes:
 
 Inglenook never sends mail. `gmail.modify` would let it; the code has no send path and a test checks no send endpoint is built.
 
-## 4. Setup Michael does himself, and review risks
+## 4. Setup done by hand, and review risks
 
 1. Google Cloud console: new project, Gmail API on, branding page, audience **Personal** for your own mailbox.
 2. Data access: add `gmail.readonly` and `gmail.modify`.
@@ -83,9 +83,9 @@ App Store risks: guideline 4.8 shouldn't apply, as Google sign-in reads mail and
 
 ## 6a. Added on 11 Dec 2026: organise first, trust later
 
-Michael's aim: tidy the inbox and unsubscribe from noise, by moving mail to folders that he checks and deletes himself, until he trusts Inglenook to do it on its own.
+The aim: tidy the inbox and unsubscribe from noise, by moving mail to folders that you check and delete yourself, until you trust Inglenook to do it on its own.
 - Step 5's clean-up applies a label such as "Inglenook/Noise" and archives. It never deletes.
-- After a sender's batches have been confirmed a few times without Undo, Inglenook offers "Allow and tell me" for that sender. It then says what it moved and offers Undo. That choice is per sender, and Michael can turn it back to "Ask each time" at any time.
+- After a sender's batches have been confirmed a few times without Undo, Inglenook offers "Allow and tell me" for that sender. It then says what it moved and offers Undo. That choice is per sender, and you can turn it back to "Ask each time" at any time.
 - Mail still reaches no cloud brain, your own key included (decision 3). `docs/privacy-tiers.md` has the full flow.
 
 ## 7. Sources
