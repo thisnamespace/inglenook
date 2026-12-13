@@ -35,6 +35,10 @@ The app is Inglenook, renamed from Homebase on 10 Dec 2026. Words people see or 
 
 The assistant answers to "Inglenook" and to "Ingle", the old word for a hearth fire, so that one name fits whichever voice is picked. Michael chose a spoken name on 12 Dec 2026: first "Nook", then "Ingle" later that day, because Nook is Barnes & Noble's e-reader brand. Write "Inglenook" on screen. "Ingle" is for speech: it is an app-name synonym for Siri (`INAlternativeAppNames` in `project.yml`), so every phrase works with either name, and people may say it in Ask. It has no other name, no face and no personality, and it never stands in for the brain's name: the boundary badge still says which model answered. "Ingle" is "good for now" and no trade mark register has been checked for it, so keep it out of the App Store listing and the public page until that check is done.
 
+## Plans and the roadmap
+
+The roadmap, the hand-off notes, the research plans and the draft public page are not in this repository. They live on the owner's Mac, outside the checkout, and `.gitignore` keeps them out if they are copied back. Never commit them. Code comments that cite `docs/plans/` or a roadmap number refer to those notes.
+
 ## Before you push
 
 - `swift test` passes.

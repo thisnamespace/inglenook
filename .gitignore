@@ -9,3 +9,9 @@ Platforms/*/*.entitlements
 Config/Local.xcconfig
 .DS_Store
 /build/
+
+# Plans, the roadmap and the hand-off are kept on the owner's Mac, not here.
+docs/handoff.md
+docs/roadmap.md
+docs/plans/
+docs/page.md
