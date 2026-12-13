@@ -1,0 +1,488 @@
+import InglenookCore
+import SwiftUI
+
+// Family profiles (roadmap 2.12): kept in the vault, edited here and in What Inglenook knows (rule 6).
+// What a brain sees of them is set in Connections, Profiles.
+
+/// The profiles in Settings, People: one row each, a quick add for each person tag without one,
+/// and a field for anyone else.
+struct ProfilesSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var newName = ""
+    @State private var error: String?
+
+    var body: some View {
+        let book = model.vault.profiles
+        let untagged = model.vault.people.filter { book.resolve($0) == nil }
+        Section {
+            ForEach(book.people) { profile in
+                NavigationLink {
+                    ProfileEditor(profileID: profile.id)
+                } label: {
+                    ProfileRow(profile: profile)
+                }
+            }
+            .onDelete { offsets in
+                model.update { $0.profiles.people.remove(atOffsets: offsets) }
+            }
+            ForEach(untagged, id: \.self) { name in
+                Button("Add a profile for \(name)") { add(name) }
+            }
+            TextField("Name", text: $newName)
+                .onSubmit { add(newName) }
+            Button("Add profile") { add(newName) }
+                .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            if let error {
+                Text(error)
+            }
+        } header: {
+            Text("Profiles")
+        } footer: {
+            FooterText("Ages, likes, food, allergies and more, so suggestions suit everyone. Kept in Inglenook's vault on this device. What a brain may see of them is set in Settings, Connections, Profiles.")
+        }
+    }
+
+    private func add(_ name: String) {
+        var book = model.vault.profiles
+        do {
+            try book.addProfile(named: name)
+            model.update { $0.profiles = book }
+            newName = ""
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+/// A profile's name, with whether it's a child and their age.
+struct ProfileRow: View {
+    let profile: FamilyProfile
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(profile.name)
+            Text(summary)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var summary: String {
+        var parts = [profile.stage.label]
+        if let age = profile.age(on: Date(), calendar: .current) { parts.append("\(age)") }
+        let learned = profile.learnedTags.count
+        if learned > 0 { parts.append(learned == 1 ? "1 thing learned" : "\(learned) things learned") }
+        return parts.joined(separator: ", ")
+    }
+}
+
+/// The family-wide settings for days out: where home is, how far you'll go, and the budget.
+struct DaysOutSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var area = ""
+
+    var body: some View {
+        let book = model.vault.profiles
+        Section {
+            TextField("Home area", text: $area)
+                .onSubmit(saveArea)
+            Picker("How far you'll travel", selection: Binding(
+                get: { book.travel },
+                set: { travel in model.update { $0.profiles.travel = travel } })) {
+                ForEach(TravelLimit.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            Picker("Budget", selection: Binding(
+                get: { book.budget },
+                set: { budget in model.update { $0.profiles.budget = budget } })) {
+                ForEach(Budget.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+        } header: {
+            Text("Days out")
+        } footer: {
+            FooterText("A town, or the first half of your postcode. Never your address: a full postcode is cut to its first half.")
+        }
+        .onAppear { area = book.homeArea }
+        .onDisappear(perform: saveArea)
+    }
+
+    private func saveArea() {
+        let cleaned = HomeArea.cleaned(area)
+        area = cleaned
+        guard cleaned != model.vault.profiles.homeArea else { return }
+        model.update { $0.profiles.homeArea = cleaned }
+    }
+}
+
+/// One profile, to change or delete. Each tag a brain added says where it came from (rule 6).
+struct ProfileEditor: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let profileID: FamilyProfile.ID
+    @State private var name = ""
+    @State private var notes = ""
+    @State private var newTags: [FamilyProfile.Field: String] = [:]
+    @State private var error: String?
+    @State private var confirmDelete = false
+
+    private static let months = Calendar(identifier: .gregorian).monthSymbols
+
+    var body: some View {
+        if let profile = model.vault.profiles.profile(profileID) {
+            form(profile)
+        } else {
+            Text("This profile has been deleted.")
+                .navigationTitle("Profile")
+        }
+    }
+
+    private func form(_ profile: FamilyProfile) -> some View {
+        Form {
+            Section {
+                TextField("Name", text: $name)
+                    .onSubmit(saveName)
+                Picker("Adult or child", selection: binding(\.stage, in: profile)) {
+                    ForEach(FamilyProfile.Stage.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                Picker("Birth month", selection: binding(\.birthMonth, in: profile)) {
+                    Text("Not set").tag(Int?.none)
+                    ForEach(1...12, id: \.self) { Text(Self.months[$0 - 1]).tag(Int?.some($0)) }
+                }
+                Picker("Birth year", selection: binding(\.birthYear, in: profile)) {
+                    Text("Not set").tag(Int?.none)
+                    ForEach(years, id: \.self) { Text(String($0)).tag(Int?.some($0)) }
+                }
+            } footer: {
+                FooterText(ageLine(profile))
+            }
+
+            if let error {
+                Section { Text(error) }
+            }
+
+            ForEach(FamilyProfile.Field.allCases, id: \.self) { field in
+                tagSection(field, in: profile)
+            }
+
+            Section {
+                TextField("Such as gets tired after 2 hours", text: $notes, axis: .vertical)
+                    .onChange(of: notes) { _, value in
+                        if value.count > FamilyProfile.maxNotesLength { notes = FamilyProfile.trimmedNotes(value) }
+                    }
+                    .onSubmit(saveNotes)
+            } header: {
+                Text("Notes")
+            } footer: {
+                FooterText("Up to \(FamilyProfile.maxNotesLength) characters. Only Claude, ChatGPT or Gemini on your own key sees notes, and only with Profiles set to Everything.")
+            }
+
+            Section {
+                Button(role: .destructive) { confirmDelete = true } label: {
+                    Text("Delete profile").foregroundStyle(Brand.danger)
+                }
+            }
+        }
+        .navigationTitle(profile.name)
+        .onAppear {
+            name = profile.name
+            notes = profile.notes
+        }
+        .onDisappear {
+            saveName()
+            saveNotes()
+        }
+        .confirmationDialog("Delete \(profile.name)'s profile?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete profile", role: .destructive) {
+                model.update { $0.profiles.people.removeAll { $0.id == profileID } }
+                dismiss()
+            }
+        } message: {
+            Text("Everything in it goes, including what Inglenook learned. Calendars and person tags are not touched.")
+        }
+    }
+
+    private func tagSection(_ field: FamilyProfile.Field, in profile: FamilyProfile) -> some View {
+        let tags = profile.tags(field)
+        return Section {
+            ForEach(tags) { tag in
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(tag.text)
+                        if tag.learned {
+                            Text(tag.provenance)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    #if os(macOS)
+                    Spacer()
+                    Button(role: .destructive) {
+                        model.update { $0.profiles.removeTag(tag.id, from: field, for: profileID) }
+                    } label: {
+                        Label("Remove \(tag.text)", systemImage: "minus.circle")
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    #endif
+                }
+                .accessibilityElement(children: .combine)
+            }
+            .onDelete { offsets in
+                let gone = offsets.map { tags[$0].id }
+                model.update { vault in gone.forEach { vault.profiles.removeTag($0, from: field, for: profileID) } }
+            }
+            TextField(field.newPrompt, text: Binding(get: { newTags[field] ?? "" }, set: { newTags[field] = $0 }))
+                .onSubmit { addTag(field) }
+            Button("Add to \(field.phrase)") { addTag(field) }
+                .disabled((newTags[field] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        } header: {
+            Text(field.name)
+        } footer: {
+            FooterText(field == .allergies
+                ? "\(field.example). Allergies go to a brain whenever it may see ages and interests, so no suggestion ignores one."
+                : "\(field.example).")
+        }
+    }
+
+    private var years: [Int] {
+        let now = Calendar.current.component(.year, from: Date())
+        return Array((now - 100)...now).reversed()
+    }
+
+    private func ageLine(_ profile: FamilyProfile) -> String {
+        let age = profile.age(on: Date(), calendar: .current).map { " Age \($0)." } ?? ""
+        return "Month and year only, never the full date.\(age)"
+    }
+
+    private func binding<Value>(_ path: WritableKeyPath<FamilyProfile, Value>, in profile: FamilyProfile) -> Binding<Value> {
+        Binding(
+            get: { profile[keyPath: path] },
+            set: { value in
+                model.update { vault in
+                    guard let index = vault.profiles.people.firstIndex(where: { $0.id == profileID }) else { return }
+                    vault.profiles.people[index][keyPath: path] = value
+                }
+            })
+    }
+
+    private func addTag(_ field: FamilyProfile.Field) {
+        var book = model.vault.profiles
+        do {
+            try book.addTag(newTags[field] ?? "", to: field, for: profileID)
+            model.update { $0.profiles = book }
+            newTags[field] = ""
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func saveName() {
+        guard let profile = model.vault.profiles.profile(profileID) else { return }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed != profile.name else { return }
+        let taken = model.vault.profiles.people.contains {
+            $0.id != profileID && $0.name.caseInsensitiveCompare(trimmed) == .orderedSame
+        }
+        guard !trimmed.isEmpty, trimmed.count <= FamilyProfile.maxNameLength, !taken else {
+            error = trimmed.isEmpty ? ProfileError.emptyName.localizedDescription
+                : taken ? ProfileError.nameTaken(trimmed).localizedDescription : ProfileError.nameTooLong.localizedDescription
+            name = profile.name
+            return
+        }
+        error = nil
+        model.update { vault in
+            guard let index = vault.profiles.people.firstIndex(where: { $0.id == profileID }) else { return }
+            vault.profiles.people[index].name = trimmed
+        }
+    }
+
+    private func saveNotes() {
+        guard let profile = model.vault.profiles.profile(profileID) else { return }
+        let trimmed = FamilyProfile.trimmedNotes(notes.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard trimmed != profile.notes else { return }
+        model.update { vault in
+            guard let index = vault.profiles.people.firstIndex(where: { $0.id == profileID }) else { return }
+            vault.profiles.people[index].notes = trimmed
+        }
+    }
+}
+
+/// What Inglenook knows about each person: their profiles, and every tag a brain added, with
+/// where it came from, to change or delete (rule 6).
+struct KnowsProfilesSections: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let book = model.vault.profiles
+        let learned = book.people.flatMap { person in person.learnedTags.map { (person, $0.field, $0.tag) } }
+        Section {
+            if book.people.isEmpty {
+                Text("No profiles yet")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(book.people) { profile in
+                NavigationLink {
+                    ProfileEditor(profileID: profile.id)
+                } label: {
+                    ProfileRow(profile: profile)
+                }
+            }
+            .onDelete { offsets in
+                model.update { $0.profiles.people.remove(atOffsets: offsets) }
+            }
+            NavigationLink("People and profiles") { PeopleView() }
+        } header: {
+            Text("Profiles")
+        } footer: {
+            FooterText(model.vault.policy.grant(for: .profiles).access >= .read
+                ? "Tap a profile to change or delete anything in it. Brains see profiles as Profiles in Connections allows."
+                : "Profiles is off in Connections, so no brain sees these and none can add to them.")
+        }
+
+        if !learned.isEmpty {
+            Section {
+                ForEach(learned, id: \.2.id) { person, field, tag in
+                    NavigationLink {
+                        ProfileEditor(profileID: person.id)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(person.name), \(field.phrase): \(tag.text)")
+                            Text("\(tag.provenance). \(tag.addedAt.formatted(date: .abbreviated, time: .omitted))")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .onDelete { offsets in
+                    let gone = offsets.map { learned[$0] }
+                    model.update { vault in
+                        for (person, field, tag) in gone { vault.profiles.removeTag(tag.id, from: field, for: person.id) }
+                    }
+                }
+            } header: {
+                Text("Learned for profiles")
+            }
+        }
+    }
+}
+
+/// "Find a time" across the family's calendars, in plain code on this device (roadmap 2.12).
+struct FindTimeView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var left: Set<String> = []
+    @State private var minutes = 120
+    @State private var days = 14
+    @State private var weekendsOnly = false
+    @State private var fromHour = 8
+    @State private var untilHour = 20
+    @State private var found: [FreeTime] = []
+    @State private var editor: EditorSeed?
+    /// Moves on when an event is added, so the free times are read again.
+    @State private var version = 0
+
+    private struct Ask: Hashable {
+        let people: Set<String>, minutes: Int, days: Int, weekendsOnly: Bool, from: Int, until: Int, version: Int
+    }
+
+    var body: some View {
+        let people = model.vault.people
+        let chosen = Set(people).subtracting(left)
+        NavigationStack {
+            Form {
+                Section {
+                    if found.isEmpty {
+                        Text(chosen.isEmpty && !people.isEmpty ? "Choose someone first." : "No free time that long. Try fewer people, a shorter time or more weeks.")
+                    }
+                    ForEach(found) { slot in
+                        Button {
+                            let end = slot.start.addingTimeInterval(TimeInterval(minutes * 60))
+                            editor = EditorSeed(draft: EventDraft(title: "", start: slot.start, end: min(end, slot.end),
+                                                                  person: chosen.count == 1 ? chosen.first : nil))
+                        } label: {
+                            // Primary text: the tint on a sheet's row misses 4.5:1 at the largest sizes.
+                            Text(FindATime.describe(slot, calendar: .current))
+                                .foregroundStyle(Color.primary)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Adds an event at this time")
+                    }
+                } header: {
+                    SheetHeader("Free")
+                } footer: {
+                    FooterText("Worked out on this device from your calendars. Nothing is sent or kept. All-day events, such as birthdays, don't count. Tap a time to add an event. Change who and when below.")
+                }
+
+                Section {
+                    if people.isEmpty {
+                        Text("Everyone")
+                    }
+                    ForEach(people, id: \.self) { person in
+                        Toggle(person, isOn: Binding(
+                            get: { !left.contains(person) },
+                            set: { on in if on { left.remove(person) } else { left.insert(person) } }))
+                    }
+                } header: {
+                    SheetHeader("Who")
+                } footer: {
+                    FooterText(people.isEmpty
+                        ? "Name the person for each calendar in Settings, People, to choose who."
+                        : "Events on a calendar with no person count for everyone.")
+                }
+
+                Section {
+                    Picker("How long", selection: $minutes) {
+                        ForEach(FindATime.lengths, id: \.self) { Text(FindATime.lengthLabel(minutes: $0)).tag($0) }
+                    }
+                    Picker("Look ahead", selection: $days) {
+                        Text("1 week").tag(7)
+                        Text("2 weeks").tag(14)
+                        Text("4 weeks").tag(28)
+                    }
+                    Toggle("Weekends only", isOn: $weekendsOnly)
+                    Picker("From", selection: $fromHour) {
+                        ForEach(5..<untilHour, id: \.self) { Text(hour($0)).tag($0) }
+                    }
+                    Picker("Until", selection: $untilHour) {
+                        ForEach((fromHour + 1)...24, id: \.self) { Text(hour($0)).tag($0) }
+                    }
+                } header: {
+                    SheetHeader("When")
+                }
+            }
+            .navigationTitle("Find a time")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            .task(id: Ask(people: chosen, minutes: minutes, days: days, weekendsOnly: weekendsOnly, from: fromHour,
+                          until: untilHour, version: version)) {
+                found = people.isEmpty || !chosen.isEmpty
+                    ? model.freeTimes(people: people.isEmpty ? [] : chosen, days: days, minutes: minutes,
+                                      weekendsOnly: weekendsOnly, dayStartHour: fromHour, dayEndHour: untilHour)
+                    : []
+            }
+            .sheet(item: $editor, onDismiss: { version += 1 }) { seed in
+                EventEditorView(seed: seed)
+            }
+        }
+    }
+
+    private func hour(_ value: Int) -> String {
+        value == 24 ? "Midnight" : String(format: "%02d:00", value)
+    }
+}
+
+/// A section header on a sheet. The system's grey header misses 4.5:1 on a sheet's background at
+/// the largest text sizes, so it takes the primary colour, as `FooterText` does.
+private struct SheetHeader: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text).foregroundStyle(Color.primary)
+    }
+}

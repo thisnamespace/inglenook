@@ -67,6 +67,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// add to. iOS can't tell Inglenook which lists are shared, so the user marks them. What is
     /// in them counts as other people's words: a brain shown one has its actions wait (rule 4).
     public var sharedWithOthers: Set<String>
+    /// Family profiles, and the home area, travel and budget for days out. Empty by default.
+    /// Listed in Settings, People and What Inglenook knows, where each can be edited or deleted (rule 6).
+    public var profiles: ProfileBook
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -89,7 +92,8 @@ public struct Vault: Codable, Sendable, Equatable {
         checkInHistory: CheckInHistoryLength = .oneYear,
         extraSupport: ExtraSupport = .off,
         sitSessions: [SitSession] = [],
-        suggestionSkips: [String: Date] = [:]
+        suggestionSkips: [String: Date] = [:],
+        profiles: ProfileBook = .empty
     ) {
         self.version = Vault.currentVersion
         self.policy = policy
@@ -118,13 +122,14 @@ public struct Vault: Codable, Sendable, Equatable {
         self.cloudConsents = []
         self.brainKeys = [:]
         self.sharedWithOthers = []
+        self.profiles = profiles
     }
 
     enum CodingKeys: String, CodingKey {
         case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers
-        case taskTimer
+        case taskTimer, profiles
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -160,6 +165,7 @@ public struct Vault: Codable, Sendable, Equatable {
             .compactMap(\.value) ?? []
         brainKeys = try c.decodeIfPresent([String: String].self, forKey: .brainKeys) ?? [:]
         sharedWithOthers = try c.decodeIfPresent(Set<String>.self, forKey: .sharedWithOthers) ?? []
+        profiles = (try? c.decodeIfPresent(ProfileBook.self, forKey: .profiles)) ?? .empty
     }
 
     /// The saved key for a brain on the user's own account, or nil.
