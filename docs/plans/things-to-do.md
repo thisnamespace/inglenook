@@ -74,15 +74,17 @@ Each of these is a new source, off by default, with its hosts declared and every
 3. Apple Maps candidates with plain-code scoring, and suggestions from Apple's on-device model. Nothing new leaves the phone except through Apple.
 4. Weather.
 5. Brains: a profile brief at your chosen level, plus web search on your own key.
-6. Ticketmaster events.
+6. Events. **Later**, and then only through a cloud brain that searches the web (decision 3).
 7. "How was it?" and profile proposals.
 8. The Weekend ideas skill.
 
-## 6. Questions for Michael
+## 6. Decisions
 
-1. Should names ever reach a cloud brain, even on your own key? The plan allows it at "Everything" only.
-2. Should allergies always go with "Ages and interests"? The plan says yes, for safety.
+Michael answered these on 13 Dec 2026.
+
+1. Should names ever reach a cloud brain, even on your own key? **As planned: at "Everything" only.**
+2. Should allergies always go with "Ages and interests"? **Yes, for safety.**
 3. Rule 1, decided once for all the plans:
-   - Add Apple Maps and Apple Weather to its list of Apple channels.
-   - Ticketmaster (like TfL) needs a key for the app, not each user's own. Allow public-data services on the app's key, sending nothing personal beyond an area and dates? Or ask each user for their own free key?
-4. Learning from calendars for profiles starts at Ask me. Is that the right default, or should it start at Learn and show me?
+   - Add Apple Maps and Apple Weather to its list of Apple channels. **Yes.** Rule 1 changes in the pull request that first uses them.
+   - Ticketmaster, and events in general: **events wait.** When they come, they come only through a cloud brain that can search the web, so no events API and no app key. Step 6 is **Later**, and rule 1 stays as it is.
+4. Learning from calendars for profiles starts at Ask me? **Yes.**

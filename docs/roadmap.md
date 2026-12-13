@@ -77,11 +77,11 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
 - [x] **2.3 Nudges from the background.** **Done**, #37. Branch `feat/nudges-background`. Hashed keys of the clashes seen sit in `LockScreenSettings`, only while the briefing and new-clash nudges are on: a decision for Michael in the pull request.
   - A `BGAppRefreshTask` that reads only EventKit and `LockScreenSettings`, as the widget does, to catch a clash added while Inglenook hasn't been opened. It can't open the vault, run skills or ask a brain.
   - Done when a clash added in Apple's Calendar produces a nudge without opening Inglenook, at the briefing level. iOS decides when background tasks run, so the pull request says how it was tested.
-- [ ] **2.4 Capture from anywhere.** Steps 1 to 4 **Done**: core rules and in-app capture (#41), brains (#44), the "Read this in Inglenook" Shortcuts action (#45). Step 5, the share extension, is **Waiting on Michael**: it needs rule 10 changed. Step 5 to come. Built with the plan's recommended answers; Michael to confirm. Branch `docs/plan-capture`, then `feat/capture`.
+- [ ] **2.4 Capture from anywhere.** Steps 1 to 4 **Done**: core rules and in-app capture (#41), brains (#44), the "Read this in Inglenook" Shortcuts action (#45). Step 5, the share extension, is **Ready**: Michael confirmed all seven answers on 13 Dec 2026, including the rule 10 change, which goes in the same pull request. Branch `docs/plan-capture`, then `feat/capture`.
   - The idea: share a screenshot, a photo of a school letter, some text or a link to Inglenook, and it proposes events and reminders for you to confirm.
   - The hard part: a share extension can't open the vault, and rule 10 allows nothing else outside it. Write `docs/plans/capture.md` first. It should answer how the item reaches the app (held in memory and handed over as the app opens, or a rule change for one short-lived encrypted file), and read text from images on the device with Vision. Ask Michael before building.
   - Plan in review: `docs/plans/capture.md`, pull request #23. It has 7 decisions for Michael.
-- [ ] **2.5 Mail-style event rows and the Confirm / Skip control from the mockups.** **Waiting on Michael**: offered on 8 Dec, not agreed. Branch `feat/mail-style-rows`.
+- [ ] **2.5 Mail-style event rows and the Confirm / Skip control from the mockups.** **Ready**: Michael said yes on 13 Dec 2026. Branch `feat/mail-style-rows`.
 - [x] **2.6 Choose how each action is approved.** #29, **Done**. Agreed with Michael on 10 Dec 2026. Branch `feat/approvals`.
   - Replace the single "Ask before every change" switch per source with a choice per kind of action: Ask each time (the default), Allow and tell me, or Never.
   - "Allow and tell me" runs the action, sends a notification and offers undo for a few minutes. Every such action is listed, as sends are in the Sent log.
@@ -104,16 +104,16 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
   - Continue in Claude is hidden once a brain on your own key is set up.
   - Each source gets a second ceiling, `ownKeyMaxCloudVisibility`, for Claude, ChatGPT or Gemini on your key. Capture can go to "All of it"; Photos and Gmail keep their caps. Everything else, Mac apps included, keeps the standard limits.
   - `docs/privacy-tiers.md`: what each brain sees, what each provider keeps, six gaps (a consent screen first), and the email plan that earns trust.
-- [ ] **2.11 Out and about.** Plan merged (#52); **Waiting on Michael** for its questions. Asked for by Michael on 11 Dec 2026. Branch `docs/plan-out-and-about`, then `feat/journey-handoff`.
+- [ ] **2.11 Out and about.** Plan merged (#52); **Ready**: Michael answered its questions on 13 Dec 2026. Home may be saved, the leave-by margin is a setting starting at 5 minutes, Apple Maps joins rule 1, and TfL is **Later**. Asked for by Michael on 11 Dec 2026. Branch `docs/plan-out-and-about`, then `feat/journey-handoff`.
   - Apple Maps works out leave-by times; the journey opens in Citymapper for public transport in London, Google Maps for other public transport and driving, and Apple Maps for walking and cycling, each a setting.
-  - Then London transport warnings (TfL), booking hand-off proposals and National Trust places through Apple Maps.
+  - Then booking hand-off proposals and National Trust places through Apple Maps. London transport warnings (TfL) are **Later**.
   - Plan: `docs/plans/out-and-about.md`. It has 4 questions for Michael, two of them about rule 1.
-- [ ] **2.12 Things to do, and family profiles.** Plan merged (#52); **Waiting on Michael** for its questions. Asked for by Michael on 11 Dec 2026. Branch `docs/plan-out-and-about`, then `feat/profiles`.
+- [ ] **2.12 Things to do, and family profiles.** Plan merged (#52); **Ready**: Michael kept the plan's answers on 13 Dec 2026. Apple Maps and Apple Weather join rule 1. Events are **Later**, and then only through a cloud brain that searches the web. Asked for by Michael on 11 Dec 2026. Branch `docs/plan-out-and-about`, then `feat/profiles`.
   - A profile per family member in the vault: age (month and year), likes, dislikes, food, access, memberships, notes. A new Profiles source: Nothing, "Ages and interests, no names" (labels like "Child B, 9"), or Everything on your own key.
-  - Suggestions: who's free, the weather, Apple Maps places, Ticketmaster events and your brain's web search, scored against everyone's profile, as proposal cards with leave-by, directions and booking links.
+  - Suggestions: who's free, the weather, Apple Maps places and your brain's web search, scored against everyone's profile, as proposal cards with leave-by, directions and booking links.
   - Profiles grow only through proposals you confirm, after "How was it?".
   - Plan: `docs/plans/things-to-do.md`, with 4 questions for Michael.
-- [ ] **2.13 Wishlists and deals.** Plan merged (#52); **Waiting on Michael** for its questions. Asked for by Michael on 11 Dec 2026. Branch `docs/plan-out-and-about`, then `feat/wishlists`.
+- [ ] **2.13 Wishlists and deals.** Plan merged (#52); **Ready**: Michael kept the plan's answers on 13 Dec 2026. Asked for by Michael on 11 Dec 2026. Branch `docs/plan-out-and-about`, then `feat/wishlists`.
   - A Reminders list per person ("Wishlist: Sam"), with target prices and prices seen kept in the vault. Gift ideas and "Got it" marks stay private, never on the person's shared list.
   - Deals: your brain's web search checks item names and target prices, weekly when the app opens and more often before birthdays and Christmas. Cards open the shop's page; Inglenook never buys, and has no affiliate links.
   - Plan: `docs/plans/wishlists.md`, with 3 questions for Michael.
@@ -138,16 +138,16 @@ Plan: `docs/plans/email.md`. Its 7 decisions were agreed on 10 Dec 2026: all the
 - [x] 4.3 Core: finding dates, sender checks, the forged-sender test. #35, **Done**.
 - [ ] 4.4 On-device extraction with Apple's model behind `#available`. The model gets no tools.
 - [ ] 4.5 Clean-up: newsletter groups, archive in approved batches, one-click unsubscribe. Core **In review**: grouping by `List-Id`, batches of 1,000, the label-and-archive request refused below Read and write, the RFC 8058 POST, and the one-off allowance for the sender's host. Still to build once Gmail can be signed in to: the Clean up screen with counts and Approve, the sheet naming the host, sending through `GuardedHTTP`, and the README rows.
-- [ ] 4.6 Outlook through Microsoft Graph, if Michael chooses it.
+- [ ] 4.6 Outlook through Microsoft Graph. **Later**: Michael chose not to build it on 13 Dec 2026.
 - [ ] 4.7 README section for email.
 
 ## 5. Family connecting
 
-Plan: `docs/plans/family.md`. **Waiting on Michael** for its 8 decisions and for the paid Apple Developer Program: iCloud for this doesn't work with a free account. Branches `feat/family-1-model` and so on.
+Plan: `docs/plans/family.md`. Michael confirmed its 8 decisions on 13 Dec 2026, and the paid Apple Developer Program is active. Branches `feat/family-1-model` and so on.
 
-- [x] 5.1 Family model (core). #34, **Done**. Uses the plan's recommended answers; Michael to confirm.
-- [x] 5.2 Family encryption (core), with test vectors. #36, **Done**. Uses the plan's recommended answers; Michael to confirm.
-- [x] 5.3 Rules (core). #38, **Done**. Uses the plan's recommended answers; Michael to confirm.
+- [x] 5.1 Family model (core). #34, **Done**. Uses the plan's recommended answers, confirmed on 13 Dec 2026.
+- [x] 5.2 Family encryption (core), with test vectors. #36, **Done**. Uses the plan's recommended answers, confirmed on 13 Dec 2026.
+- [x] 5.3 Rules (core). #38, **Done**. Uses the plan's recommended answers, confirmed on 13 Dec 2026.
 - [ ] 5.4 Join a family, with the safety code. Needs two phones.
 - [ ] 5.5 Share person tags, chores and facts.
 - [ ] 5.6 "Please add this" requests between parents.
@@ -204,6 +204,8 @@ Plan: `docs/plans/extra-support.md`, written 12 Dec 2026 from a conversation wit
 
 ## Found along the way
 
+- [x] **What Inglenook knows.** #58, then landed on `main` in the pull request that found it stranded, 13 Dec 2026. #58 was merged into `feat/cloud-consent` after that branch had reached `main` another way, so it never arrived. Rule 6 promises it. Settings, What Inglenook knows replaces Memory: every fact with where it came from and who proposed it, to change or delete, and a learning switch for each source (Off, Ask me, Learn and show me), starting at Ask me. Only your own questions in Ask may learn without asking; email, skills, pasted answers, Mac apps, family and capture stop at Ask me. `ActionValidator` follows the switch for `memory.save` in place of its approval in Connections. Phone check still to do: a fact from Ask under each switch, then edit and delete it.
+- [x] **Privacy review gaps 2, 3 and 6.** #59, stranded with #58 and landed with it. Ask's footer says what the provider keeps; Settings, Brain lists what the chosen brain gets and warns about Gemini's free tier before a key is saved.
 - [x] **Apply the design system.** #60, #61, #63, **In review**. Michael asked on 12 Dec 2026 for everything `docs/design` calls for: the app icon from the mark, the colour sets, the speech bubble for Ask, the meaning colours and serif, the polish list, the arch on the lock screen and in empty states, and search on To do. Editing and deleting events from their rows is #64. Not done: `@SceneStorage` (rule 10), and hover effects (no tappable cards yet).
 - [x] **Consent before the first send off the device.** **In review**, 12 Dec 2026. Gap 1 in `docs/privacy-tiers.md`: Apple's guideline 5.1.2(i) needs it, and App Review would refuse without it. Before the first question or capture to any brain off the device, a sheet names who gets it, which sources at what level, and what they keep. It asks again for a new brain or host, or when a source would show more than was agreed. Skills wait until you've agreed from Ask. Settings, Brain lists what you agreed to, with Take back. Phone check still to do: the sheet with Claude on a key, Don't send, then Agree and send.
 

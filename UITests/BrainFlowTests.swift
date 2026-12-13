@@ -150,7 +150,7 @@ final class BrainFlowTests: FlowTestCase {
                       "The reminder is still on To do after Undo.")
     }
 
-    /// A fact the brain wants to keep waits for Confirm, then is listed as the brain's in Memory (rule 6).
+    /// A fact the brain wants to keep waits for Confirm, then is listed as learned in What Inglenook knows (rule 6).
     @MainActor
     func testAFactFromTheBrainWaitsThenIsListedAsTheBrains() throws {
         let fact = "Sam is allergic to peanuts"
@@ -166,9 +166,9 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertTrue(text(containing: "Remembered: \(fact)").waitForExistence(timeout: 5))
 
         openSettings()
-        reach(app.buttons["Memory"].firstMatch)
-        XCTAssertTrue(app.staticTexts[fact].waitForExistence(timeout: 5), "The fact is not in Memory.")
-        XCTAssertTrue(app.staticTexts["Saved by the brain"].exists, "The fact doesn't say the brain saved it.")
+        reach(app.buttons["What Inglenook knows"].firstMatch)
+        XCTAssertTrue(app.staticTexts[fact].waitForExistence(timeout: 5), "The fact is not in What Inglenook knows.")
+        XCTAssertTrue(text(containing: "Learned from a question in Ask").exists, "The fact doesn't say where it was learned.")
         snap("Fact listed as the brain's")
     }
 
