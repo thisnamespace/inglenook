@@ -163,6 +163,7 @@ jobs:
             device: iphone
             report: iphone-device-flows
             minutes: 45
+            photos: true
             tests: -only-testing:InglenookUITests/DeviceFlowTests
           # Blocking since issue #2: the only findings allowed are the ones iPadOS draws in its tab
           # bar. Runs on iPad, so the sidebar layout and the Board are audited too.
@@ -222,10 +223,14 @@ jobs:
           # So the audit and the flows can turn Calendars and Reminders on without iOS asking.
           xcrun simctl privacy "$SIM_ID" grant calendar com.thisnamespace.inglenook
           xcrun simctl privacy "$SIM_ID" grant reminders com.thisnamespace.inglenook
-          xcrun simctl privacy "$SIM_ID" grant photos com.thisnamespace.inglenook
-          # An old screenshot and two photos from today, for Clean up and Find. Invented (rule 7).
-          swift scripts/make-test-photos.swift "$RUNNER_TEMP/test-photos"
-          xcrun simctl addmedia "$SIM_ID" "$RUNNER_TEMP"/test-photos/*
+          # Only for the device flows: an old screenshot and two photos from today, for Clean up and
+          # Find. Invented (rule 7). Adding photos sets Photos analysing them in the background, which
+          # slowed the iPad enough for its audit to catch rows still fading in.
+          if [ "${{ matrix.photos }}" = true ]; then
+            xcrun simctl privacy "$SIM_ID" grant photos com.thisnamespace.inglenook
+            swift scripts/make-test-photos.swift "$RUNNER_TEMP/test-photos"
+            xcrun simctl addmedia "$SIM_ID" "$RUNNER_TEMP"/test-photos/*
+          fi
       # A failure is retried once, and only when the log shows the runner stalled and not the app:
       # the simulator's accessibility service never loaded (run 49034273313), or a UI query timed
       # out (run 48996457057). The simulator is restarted first. Any other failure fails first time.
@@ -233,7 +238,7 @@ jobs:
         timeout-minutes: ${{ matrix.minutes }}
         env:
           # Tells the Photos flows the simulator has the photos added above.
-          TEST_RUNNER_INGLENOOK_SEEDED_PHOTOS: "1"
+          TEST_RUNNER_INGLENOOK_SEEDED_PHOTOS: ${{ matrix.photos && '1' || '0' }}
         run: |
           set -o pipefail
           run_tests() {
