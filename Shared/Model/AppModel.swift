@@ -432,6 +432,7 @@ final class AppModel {
     func refreshReminders() async {
         await loadReminders()
         await syncNudges()
+        await syncTaskTimer()
     }
 
     private func loadReminders() async {
@@ -529,6 +530,7 @@ final class AppModel {
         await loadReminders()
         await syncBriefing()
         await syncCheckIns()
+        await syncTaskTimer()
         await runDueSkills()
     }
 
