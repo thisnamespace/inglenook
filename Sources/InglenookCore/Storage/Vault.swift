@@ -73,6 +73,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Family profiles, and the home area, travel and budget for days out. Empty by default.
     /// Listed in Settings, People and What Inglenook knows, where each can be edited or deleted (rule 6).
     public var profiles: ProfileBook
+    /// The private half of Capture's inbox key (`CaptureInbox`), while Capture is on. Its public half
+    /// sits in the app group for the share extension; only this one opens what it sealed.
+    public var captureInboxKey: Data?
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -127,12 +130,14 @@ public struct Vault: Codable, Sendable, Equatable {
         self.brainKeys = [:]
         self.sharedWithOthers = []
         self.profiles = profiles
+        self.captureInboxKey = nil
     }
 
     enum CodingKeys: String, CodingKey {
         case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers
+        case captureInboxKey
         case taskTimer, checkInTrials, profiles
     }
 
@@ -173,6 +178,7 @@ public struct Vault: Codable, Sendable, Equatable {
         brainKeys = try c.decodeIfPresent([String: String].self, forKey: .brainKeys) ?? [:]
         sharedWithOthers = try c.decodeIfPresent(Set<String>.self, forKey: .sharedWithOthers) ?? []
         profiles = (try? c.decodeIfPresent(ProfileBook.self, forKey: .profiles)) ?? .empty
+        captureInboxKey = try? c.decodeIfPresent(Data.self, forKey: .captureInboxKey)
     }
 
     /// The saved key for a brain on the user's own account, or nil.
