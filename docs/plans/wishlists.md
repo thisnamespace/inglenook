@@ -65,8 +65,10 @@ A new source, **Wishlists**, off by default. Its cloud choices are Nothing, or "
 4. Mac companion overnight checks, once the companion exists.
 5. Optional: eBay, then PriceRunner if they'll give access.
 
-## 7. Questions for Michael
+## 7. Decisions
 
-1. Gift ideas: in the vault (the default; this phone, and your other devices once the Mac companion or family channel syncs them, sealed), or also in a private Reminders list?
-2. Is "Item names and prices" all right to send to your brain's provider for price checks?
-3. How often: weekly, plus twice a week before occasions?
+Michael answered these on 13 Dec 2026.
+
+1. Gift ideas: in the vault, or also in a private Reminders list? **The vault only.**
+2. Is "Item names and prices" all right to send to your brain's provider for price checks? **Yes.**
+3. How often: weekly, plus twice a week before occasions? **Yes.**

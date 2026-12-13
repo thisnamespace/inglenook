@@ -73,13 +73,15 @@ It never books on its own: that would mean signing in as you on someone else's s
 
 1. `JourneyLink` and the hand-off settings, with a Directions button on events that have a location. No new source: nothing leaves until you tap.
 2. Travel times with MapKit: leave-by on rows, the Board and the briefing, and the leave-by nudge.
-3. London transport (TfL) warnings.
+3. London transport (TfL) warnings. **Later** (decision 3).
 4. Booking hand-off proposals.
 5. National Trust places through Apple Maps.
 
-## 8. Questions for Michael
+## 8. Decisions
 
-1. Is "home" worth saving as a starting point, or only your current location?
-2. Leave-by margin: a fixed 5 minutes, or a setting?
-3. TfL: each user pastes their own free key (fits rule 1 as it stands), or one key for the app registered by thisnamespace (needs rule 1 to allow a public-data service with the app's key, where nothing personal is sent beyond the journey)?
-4. Add Apple Maps to rule 1's list of Apple channels?
+Michael answered these on 13 Dec 2026.
+
+1. Is "home" worth saving as a starting point, or only your current location? **Home can be saved in the vault as a starting point, with current location as the alternative.**
+2. Leave-by margin: a fixed 5 minutes, or a setting? **A setting, starting at 5 minutes.**
+3. TfL: each user's own key, or one key for the app? **Neither for now. Apple Maps covers journeys; TfL waits.** Rule 1 stays as it is.
+4. Add Apple Maps to rule 1's list of Apple channels? **Yes, with Apple Weather.** Rule 1 changes in the pull request that first uses them.
