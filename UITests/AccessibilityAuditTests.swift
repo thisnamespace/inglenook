@@ -354,7 +354,9 @@ final class AccessibilityAuditTests: XCTestCase {
             swipes += 1
         }
         XCTAssertTrue(use.exists, "Five sessions of about 14 minutes should offer 15")
-        XCTAssertTrue(anything.matching(NSPredicate(format: "label CONTAINS %@", "takes about 14 minutes. You usually plan 20. From 5 sessions.")).firstMatch.exists)
+        // On an iPad sheet the sentence sits above the offer and can scroll out of the list.
+        let sentence = anything.matching(NSPredicate(format: "label CONTAINS %@", "takes about 14 minutes. You usually plan 20. From 5 sessions.")).firstMatch
+        XCTAssertTrue(reveal(sentence, in: app), "What was noticed should say what the task takes")
         settle(app)
         try auditAtLargeText(app, "Sit with me, noticed", into: &findings)
         XCTAssertTrue(bring(use, in: app))
@@ -590,6 +592,17 @@ final class AccessibilityAuditTests: XCTestCase {
             if step < 5 { app.swipeUp() } else { app.swipeDown() }
         }
         return element.exists && Self.canTap(element)
+    }
+
+    /// Finds text that may have scrolled out of a list: up a little, then back down. Unlike `bring`,
+    /// it needs the element to exist, not to be tappable.
+    @MainActor
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        for step in 0..<10 {
+            if element.waitForExistence(timeout: 1) { return true }
+            if step < 4 { app.swipeDown() } else { app.swipeUp() }
+        }
+        return element.exists
     }
 
     /// Asking `isHittable` of an element with no frame yet, as while a sheet slides or the keyboard
