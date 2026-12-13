@@ -193,4 +193,62 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertTrue(app.buttons["Pause"].firstMatch.waitForExistence(timeout: 5), "The skill is not running after Approve.")
         snap("Skill approved")
     }
+
+    // MARK: Sit with me
+
+    /// Starts a Sit with me session from Today at the level that talks to the brain.
+    @MainActor
+    func startSittingWithTheBrain(_ task: String) {
+        open("Today")
+        reach(app.buttons["Sit with me"].firstMatch)
+        type(task, into: app.textFields.firstMatch)
+        hideKeyboard()
+        choose("Spoken lines and the AI model", for: "During the session")
+        reach(app.buttons["Start"].firstMatch)
+        XCTAssertTrue(app.buttons["I've finished"].firstMatch.waitForExistence(timeout: 5), "The session didn't start.")
+    }
+
+    /// "I'm stuck" during a session goes the way a question in Ask does: the brain's answer says
+    /// which model gave it and where, and a change it proposes is still checked against the grant
+    /// (rule 4). Nothing said is kept with the session.
+    @MainActor
+    func testImStuckInSitWithMeGoesThroughTheBrainPath() throws {
+        let title = unique("Glasses")
+        try launch(brain: .scripted, script: [
+            "stuck": ["reply": "Start with the glasses.",
+                      "actions": [["tool": "calendar.create",
+                                   "arguments": ["title": title, "start": tomorrow(at: 10), "end": tomorrow(at: 11)]]]]
+        ])
+        startSittingWithTheBrain("Washing up")
+
+        reach(app.buttons["I'm stuck"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Inglenook: Start with the glasses."].firstMatch.waitForExistence(timeout: 10),
+                      "I'm stuck got no answer.")
+        XCTAssertTrue(text(containing: "Answered by").exists, "The answer doesn't say which model gave it.")
+        XCTAssertTrue(text(containing: "On this device").exists, "The answer has no boundary badge.")
+        // Calendars are off, so the change the brain proposed is refused, not offered or made.
+        XCTAssertTrue(find(text(containing: "Not allowed:")), "A change from the brain wasn't checked against the grant.")
+        XCTAssertFalse(app.buttons["Confirm"].exists, "A change was offered while Calendars are off.")
+        snap("I'm stuck answered")
+
+        reach(app.buttons["I've finished"].firstMatch)
+        reach(app.buttons["Yes, done"].firstMatch)
+        let kept = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Planned 20 minutes")).firstMatch
+        XCTAssertTrue(find(kept), "The session wasn't kept.")
+        XCTAssertFalse(app.staticTexts["Inglenook: Start with the glasses."].exists, "What was said outlived the session.")
+    }
+
+    /// With no brain the session still runs, and "I'm stuck" says plainly that it needs one (rule 12).
+    @MainActor
+    func testWithNoBrainImStuckSaysItNeedsOne() throws {
+        try launch(brain: .none)
+        startSittingWithTheBrain("Emails")
+        let stuck = app.buttons["I'm stuck"].firstMatch
+        XCTAssertTrue(find(stuck), "I'm stuck isn't shown.")
+        XCTAssertFalse(stuck.isEnabled, "I'm stuck can be tapped with no brain.")
+        XCTAssertTrue(find(text(containing: "needs an AI model")), "Nothing says I'm stuck needs a brain.")
+        let countdown = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "minutes left")).firstMatch
+        XCTAssertTrue(countdown.exists, "The countdown isn't showing with no brain.")
+        snap("I'm stuck with no brain")
+    }
 }
