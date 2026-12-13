@@ -116,7 +116,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Michael's phone is an iPhone 17 Pro, so the tests run on that model on the newest iOS.
+          # The tests run on an iPhone 17 Pro, the current Pro model, on the newest iOS.
           # The flows have their own runner below, so this one stays as quick as it was.
           - name: iPhone build and tests
             device: iphone
