@@ -28,6 +28,8 @@ final class AppModel {
         let from: String?
         /// Who proposed it. The grant is checked again on Confirm, for the same proposer.
         var proposer: Proposer = .onDeviceBrain
+        /// The brain or app behind it, kept with a fact it asks to remember.
+        var by: String?
     }
 
     /// How to take back a change made without asking. Held in memory only, for `undoWindow`.
@@ -688,10 +690,10 @@ final class AppModel {
         for action in actions {
             switch ActionValidator.decide(action, policy: vault.policy, from: proposer) {
             case .run where skill == nil:
-                do { result.done.append(try await perform(action).message) } catch { result.refused.append(error.localizedDescription) }
+                do { result.done.append(try await perform(action, from: proposer, by: vault.brain.kind.name).message) } catch { result.refused.append(error.localizedDescription) }
             case .runAndTell:
                 do {
-                    let outcome = try await perform(action)
+                    let outcome = try await perform(action, from: proposer, by: vault.brain.kind.name)
                     let record = ActionRecord(tool: action.tool, by: vault.brain.kind.name)
                     update { $0.record(record) }
                     result.doneForYou.append(DoneForYou(summary: outcome.message, undo: outcome.undo, record: record.id))
@@ -702,7 +704,8 @@ final class AppModel {
                 switch summary(for: action, askedBy: skill == nil ? "The brain" : "The skill") {
                 case .success(let summary):
                     let waiting = PendingAction(action: action, summary: summary,
-                                                from: skill.map { "Skill: " + $0.draft.name }, proposer: proposer)
+                                                from: skill.map { "Skill: " + $0.draft.name }, proposer: proposer,
+                                                by: vault.brain.kind.name)
                     pending.append(waiting)
                     result.proposed.append(waiting.id)
                 case .failure(let refusal):
@@ -862,7 +865,7 @@ final class AppModel {
             switch pastedSummary(action) {
             case .success(let summary):
                 pending.append(PendingAction(action: action, summary: summary,
-                                             from: "Claude's answer you pasted", proposer: .pastedAnswer))
+                                             from: "Claude's answer you pasted", proposer: .pastedAnswer, by: "Claude"))
             case .failure(let refusal):
                 result.refused.append(refusal.reason)
             }
@@ -878,7 +881,7 @@ final class AppModel {
         if case .denied(let reason) = ActionValidator.decide(item.action, policy: vault.policy, from: item.proposer) {
             return (reason, true)
         }
-        do { return (try await perform(item.action).message, false) } catch { return (error.localizedDescription, true) }
+        do { return (try await perform(item.action, from: item.proposer, by: item.by).message, false) } catch { return (error.localizedDescription, true) }
     }
 
     /// The Clean up screen's button. It is the person's own tap, so it counts as the confirm that
@@ -930,7 +933,11 @@ final class AppModel {
 
     func clearActionLog() { update { $0.clearActionLog() } }
 
-    private func perform(_ action: ProposedAction) async throws -> (message: String, undo: UndoStep?) {
+    /// - Parameters:
+    ///   - proposer: who proposed it, so a fact to remember keeps where it came from (rule 6).
+    ///   - by: the brain or app behind it, for the same.
+    private func perform(_ action: ProposedAction, from proposer: Proposer = .onDeviceBrain,
+                         by: String? = nil) async throws -> (message: String, undo: UndoStep?) {
         let message: String
         var undo: UndoStep?
         switch action.tool {
@@ -954,9 +961,10 @@ final class AppModel {
                 throw DeviceSourceError.invalid("That's too long to remember as one fact. Keep it to a sentence or two.")
             }
             guard vault.memory.filter({ $0.origin == .brain }).count < MemoryItem.maxBrainItems else {
-                throw DeviceSourceError.invalid("Memory is full. Delete some facts in Settings, Memory, first.")
+                throw DeviceSourceError.invalid("Memory is full. Delete some facts in Settings, What Inglenook knows, first.")
             }
-            let item = MemoryItem(text: text, origin: .brain)
+            let item = MemoryItem(text: text, origin: .brain,
+                                  source: LearningSource(proposer: proposer, fromMail: action.fromMail), learnedBy: by)
             update { $0.memory.append(item) }
             message = "Remembered: \(text)"
             undo = .forgetMemory(id: item.id)

@@ -45,7 +45,7 @@ final class PrivacyFlowTests: FlowTestCase {
         turnOn("Memory")
         openSettings()
         XCTAssertTrue(button(startingWith: "Connections").label.contains("1 on"))
-        reach(app.buttons["Memory"].firstMatch)
+        reach(app.buttons["What Inglenook knows"].firstMatch)
         let fact = "Robin drives on Tuesdays"
         type(fact, into: app.textFields["Add a fact, such as who drives on Tuesdays"].firstMatch)
         app.buttons["Remember"].firstMatch.tap()
@@ -61,8 +61,8 @@ final class PrivacyFlowTests: FlowTestCase {
         openSettings()
         XCTAssertTrue(find(button(startingWith: "Connections")))
         XCTAssertTrue(button(startingWith: "Connections").label.contains("All off"), "A source is still on after Erase.")
-        reach(app.buttons["Memory"].firstMatch)
-        XCTAssertFalse(app.staticTexts[fact].waitForExistence(timeout: 2), "A fact is still in Memory after Erase.")
-        snap("Memory empty after Erase")
+        reach(app.buttons["What Inglenook knows"].firstMatch)
+        XCTAssertFalse(app.staticTexts[fact].waitForExistence(timeout: 2), "A fact is still in What Inglenook knows after Erase.")
+        snap("What Inglenook knows empty after Erase")
     }
 }

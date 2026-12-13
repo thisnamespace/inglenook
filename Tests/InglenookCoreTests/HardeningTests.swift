@@ -12,7 +12,9 @@ struct HardeningTests {
         var policy = AccessPolicy()
         policy.set(Grant(access: .readWrite, cloudVisibility: .full,
                          approvals: ["calendar.create": .allowAndTell], cloudMayAct: true), for: .calendar)
-        policy.set(Grant(access: .readWrite, approvals: ["memory.save": .allowAndTell]), for: .memory)
+        policy.set(Grant(access: .readWrite), for: .memory)
+        // Remembering follows the learning switch for Ask, not an approval in Connections (rule 6).
+        policy.learning.set(.learnAndShow, for: .ask)
         return policy
     }
 
