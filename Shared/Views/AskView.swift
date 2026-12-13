@@ -152,10 +152,10 @@ struct ConversationThread: View {
                             // The changes this answer proposed, waiting here for Confirm or Skip.
                             ForEach(result.proposed, id: \.self) { id in
                                 if let item = model.pending.first(where: { $0.id == id }) {
-                                    PendingRow(item: item) { message, refused in
+                                    PendingRow(item: item, onResult: { message, refused in
                                         confirmFeedback = ConfirmFeedback(refused: refused)
                                         outcomes[id] = message
-                                    }
+                                    }, showsWaitingLabel: true)
                                 } else if let outcome = outcomes[id] {
                                     Label(outcome, systemImage: "checkmark.circle")
                                 }
@@ -365,18 +365,8 @@ struct MentionedItemRow: View {
 
     var body: some View {
         if item.source == .calendar, let event = model.events.first(where: { $0.id == item.id }) {
-            VStack(alignment: .leading, spacing: 4) {
-                EventRow(event: event, showsDay: true)
-                if let other = clash(with: event) {
-                    // Said in words; the symbol only supports it.
-                    Label {
-                        Text("Clashes with \(other.title)")
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                    }
-                    .font(.footnote)
-                }
-            }
+            // The row says any clash itself, in words.
+            EventRow(event: event, showsDay: true)
         } else if item.source == .reminders, let reminder = model.reminders.first(where: { $0.id == item.id }) {
             ReminderRow(reminder: reminder, onError: onError)
         } else {
@@ -399,14 +389,6 @@ struct MentionedItemRow: View {
         case .memory: "brain"
         default: "doc.text"
         }
-    }
-
-    private func clash(with event: FamilyEvent) -> FamilyEvent? {
-        for clash in ClashDetector.clashes(in: model.events) {
-            if clash.first.id == event.id { return clash.second }
-            if clash.second.id == event.id { return clash.first }
-        }
-        return nil
     }
 }
 

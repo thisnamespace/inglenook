@@ -35,11 +35,7 @@ struct TodayView: View {
                             }
                         }
                     } header: {
-                        // The ember dot: something is waiting for you. The words say it; the dot supports them.
-                        HStack(spacing: 6) {
-                            Circle().fill(Brand.ember).frame(width: 8, height: 8).accessibilityHidden(true)
-                            Text("Waiting for you")
-                        }
+                        WaitingForYouLabel()
                     }
                 }
 
@@ -104,9 +100,12 @@ struct TodayView: View {
                             let nowAt = DayTimeline.nowIndex(list, day: day, now: now, calendar: .current)
                             ForEach(Array(list.enumerated()), id: \.element.id) { index, event in
                                 if index == nowAt { NowLine(now: now) }
+                                let canChange = model.canChange(event)
+                                // A tap opens the event to change, where Inglenook may change it.
                                 EventRow(event: event,
-                                         countdown: DayTimeline.countdown(event, now: now, calendar: .current))
-                                    .modifier(EventActions(event: event, canChange: model.canChange(event),
+                                         countdown: DayTimeline.countdown(event, now: now, calendar: .current),
+                                         onOpen: canChange ? { editor = EditorSeed(editing: event) } : nil)
+                                    .modifier(EventActions(event: event, canChange: canChange,
                                                            onEdit: { editor = EditorSeed(editing: event) },
                                                            onDelete: { deleting = event }))
                             }
@@ -242,42 +241,6 @@ struct EventActions: ViewModifier {
     }
 }
 
-struct EventRow: View {
-    let event: FamilyEvent
-    /// In Ask, where an answer can span the week, the day goes above the time.
-    var showsDay = false
-    /// "In 25 minutes" or "On now", on Today's own day.
-    var countdown: String?
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            VStack(alignment: .leading, spacing: 0) {
-                if showsDay {
-                    Text(event.start, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
-                }
-                if event.isAllDay {
-                    Text("All day")
-                } else {
-                    Text(event.start, format: .dateTime.hour().minute())
-                }
-            }
-            .font(.subheadline.monospacedDigit())
-            .frame(minWidth: 56, alignment: .leading)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(event.title)
-                if let person = event.person {
-                    Text(person).font(.footnote)
-                }
-                if let countdown {
-                    Text(countdown).font(.footnote.weight(.semibold))
-                }
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
 /// The line for now in today's events, with the time.
 struct NowLine: View {
     let now: Date
@@ -300,25 +263,28 @@ struct PendingRow: View {
     /// What happened, and whether it was refused or failed.
     let onResult: (String, Bool) -> Void
 
+    /// In an Ask conversation there is no section header, so the card says it is waiting itself.
+    var showsWaitingLabel = false
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(item.summary)
-            if let from = item.from {
-                Text("From: \(from)").font(.footnote)
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                if showsWaitingLabel {
+                    WaitingForYouLabel().font(.subheadline.weight(.semibold))
+                }
+                Text(item.summary)
+                if let from = item.from {
+                    Text("From: \(from)").font(.footnote)
+                }
             }
+            .accessibilityElement(children: .combine)
             // A message, an email, an invite or a Shortcut leaves the device once you send it.
             if let destination = ToolDescriptor.descriptor(item.action.tool)?.leavesDeviceTo {
                 BoundaryBadge(leavesTo: destination)
             }
-            HStack {
-                Button("Confirm", action: confirm)
-                    .buttonStyle(.borderedProminent)
-                    .foregroundStyle(Brand.onTile)
-                Button("Skip", role: .cancel) { model.skip(item) }
-                    .buttonStyle(.bordered)
-            }
+            ConfirmSkipButtons(onConfirm: confirm, onSkip: { model.skip(item) })
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
         // The same two choices as the buttons, each still the user's own tap.
         .swipeActions(allowsFullSwipe: false) {
             Button("Skip") { model.skip(item) }
@@ -333,6 +299,17 @@ struct PendingRow: View {
         Task {
             let result = await model.confirm(item)
             onResult(result.message, result.refused)
+        }
+    }
+}
+
+/// "Waiting for you" with the ember dot, the one place the dot appears. The words say it; the dot
+/// supports them.
+struct WaitingForYouLabel: View {
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(Brand.ember).frame(width: 8, height: 8).accessibilityHidden(true)
+            Text("Waiting for you")
         }
     }
 }

@@ -25,4 +25,9 @@ enum Brand {
     /// Destructive buttons still take `role: .destructive`.
     static let danger = Color("Danger")
     static let dangerWash = Color("DangerWash")
+    /// A family member's colour, `person-1` to `person-6`, for an avatar disc. Text on it is the
+    /// system's label colour. Slot 6 is also Everyone's.
+    static func person(_ slot: Int) -> Color {
+        Color("Person\(min(max(slot, 1), 6))")
+    }
 }
