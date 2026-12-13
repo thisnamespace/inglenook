@@ -195,6 +195,10 @@ struct MainTabs: View {
         .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in
             if phrase != nil { selection = .ask }
         }
+        // "Break this down" on a to-do: show Ask, which asks it.
+        .onChange(of: IntentInbox.shared.pendingAsk, initial: true) { _, ask in
+            if ask != nil { selection = .ask }
+        }
         // "Talk to Inglenook": show Ask, where the mic starts listening.
         .onChange(of: IntentInbox.shared.startTalking, initial: true) { _, talk in
             if talk { selection = .ask }
