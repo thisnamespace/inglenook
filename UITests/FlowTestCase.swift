@@ -55,6 +55,26 @@ class FlowTestCase: XCTestCase {
         "\(words) \(Int.random(in: 1000...9999))"
     }
 
+    /// Runs Apple's accessibility audit on the screen as it is, and fails on any finding whose element's
+    /// label contains one of `words`. The rest of each screen has its own audit in AccessibilityAuditTests;
+    /// Dynamic Type is measured there at an accessibility size, so it is left out here.
+    @MainActor
+    func auditElements(labelled words: [String], on screen: String, file: StaticString = #filePath, line: UInt = #line) throws {
+        var findings: [String] = []
+        let tabBar = app.tabBars.firstMatch
+        try app.performAccessibilityAudit { issue in
+            guard let element = issue.element, issue.auditType != .dynamicType else { return true }
+            // Sampled through the floating tab bar's glass: where the list is scrolled, not the row's colours.
+            if issue.auditType == .contrast, tabBar.exists, tabBar.frame.intersects(element.frame) { return true }
+            if words.contains(where: { element.label.contains($0) }) {
+                findings.append("\(issue.compactDescription) on \(element.label)")
+            }
+            return true
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings on \(screen):\n" + findings.joined(separator: "\n"),
+                      file: file, line: line)
+    }
+
     // MARK: Finding and tapping
 
     /// iPhone shows a tab bar; iPad shows a floating tab bar or a sidebar, which isn't always a tabBars element.
@@ -89,11 +109,14 @@ class FlowTestCase: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
     }
 
-    /// An event's row on Today, the Board or under an answer: its time, then its title.
+    /// An event's row on Today, the Board or under an answer: its time, then its title. A row
+    /// Inglenook may change is a button, since a tap opens it; any other row is text.
     @MainActor
     func eventRow(_ title: String) -> XCUIElement {
         // Not the clash line, which names the same events.
-        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND NOT label CONTAINS ' overlaps '", ", \(title)")).firstMatch
+        app.descendants(matching: .any).matching(NSPredicate(
+            format: "(elementType == %lu OR elementType == %lu) AND label CONTAINS %@ AND NOT label CONTAINS ' overlaps '",
+            XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.staticText.rawValue, ", \(title)")).firstMatch
     }
 
     /// Waits for a row, looking down the list if it is below the fold or behind the floating tab bar,

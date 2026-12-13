@@ -18,12 +18,20 @@ final class BrainFlowTests: FlowTestCase {
         ask("Add swimming tomorrow at 10", expecting: "I can add that for you.")
         XCTAssertTrue(text(containing: "Answered on this device").exists, "Ask doesn't say where the answer came from.")
         XCTAssertTrue(text(containing: "Add event: \(title)").waitForExistence(timeout: 5), "The proposal is not under the answer.")
+        XCTAssertTrue(text(containing: "Waiting for you, Add event: \(title)").exists,
+                      "The card under the answer doesn't say it is waiting.")
         snap("Proposal waiting in Ask")
+        try auditElements(labelled: [title, "Confirm", "Skip"], on: "the card in Ask")
 
         open("Today")
         XCTAssertTrue(app.staticTexts["Waiting for you"].waitForExistence(timeout: 5), "Today doesn't show what is waiting.")
         XCTAssertFalse(eventRow(title).exists, "The event was added before Confirm.")
+        // Confirm and Skip side by side at the same width, Confirm first.
+        let confirmButton = app.buttons["Confirm"].firstMatch, skipButton = app.buttons["Skip"].firstMatch
+        XCTAssertLessThan(confirmButton.frame.minX, skipButton.frame.minX, "Confirm is not on the left.")
+        XCTAssertEqual(confirmButton.frame.width, skipButton.frame.width, accuracy: 1, "Confirm and Skip differ in width.")
         snap("Proposal waiting on Today")
+        try auditElements(labelled: [title, "Confirm", "Skip"], on: "Today's Waiting for you")
 
         app.buttons["Confirm"].firstMatch.tap()
         XCTAssertTrue(dismissAlert("Done").contains(title), "Confirm didn't say what it added.")

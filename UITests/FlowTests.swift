@@ -30,6 +30,15 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(find(moved), "The changed title is not on Today.")
         snap("Event changed")
 
+        // A tap on the row opens it too, as Mail opens a message.
+        moved.tap()
+        let opened = app.textFields["Title"].firstMatch
+        XCTAssertTrue(opened.waitForExistence(timeout: 5), "A tap on the row didn't open the event.")
+        XCTAssertEqual(opened.value as? String, "\(title) moved")
+        snap("Event opened from its row")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(opened.waitForNonExistence(timeout: 5))
+
         // Delete always takes a second tap (rule 4).
         moved.swipeLeft()
         app.buttons["Delete"].firstMatch.tap()
@@ -176,9 +185,20 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(find(clash), "Today doesn't show the clash.")
         snap("Clash on Today")
 
+        // Each event's own row says whose it is and what it clashes with, in words.
+        let row = eventRow(first)
+        XCTAssertTrue(find(row), "\(first) is not on Today.")
+        XCTAssertTrue(row.label.contains(", Robin, Clashes with \(second)"),
+                      "The row doesn't name Robin and the clash: \(row.label)")
+        snap("Clash on the event's row")
+        try auditElements(labelled: [first, second], on: "Today's event rows")
+
         open("Board")
         XCTAssertTrue(text(containing: "Robin: ").waitForExistence(timeout: 5), "The Board doesn't show Robin's clash.")
+        XCTAssertTrue(text(containing: "Clashes with \(second)").waitForExistence(timeout: 5),
+                      "Robin's card doesn't say the clash beside the event.")
         snap("Clash on the Board")
+        try auditElements(labelled: [first, second, "Robin"], on: "the Board")
 
         deleteEvent(first)
         XCTAssertTrue(text(containing: "\(first) overlaps").waitForNonExistence(timeout: 5)
