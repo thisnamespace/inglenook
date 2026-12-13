@@ -73,11 +73,11 @@ struct TodayView: View {
 
                 if !model.roughDayProposal(now: now).isEmpty {
                     Section {
-                        Button {
-                            roughDay = model.roughDayProposal()
-                        } label: {
-                            Label("Rough day? Move things to tomorrow", systemImage: "arrow.uturn.forward")
-                        }
+                        // Plain text: a label with an icon in a list button is reported as clipped by
+                        // the accessibility audit, as Export as CSV was.
+                        Button("Rough day?") { roughDay = model.roughDayProposal() }
+                    } footer: {
+                        FooterText("Move what can wait to tomorrow.")
                     }
                 }
 
