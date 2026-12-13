@@ -82,7 +82,7 @@ final class DeviceSources {
             start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
             calendarID: event.calendar.calendarIdentifier, calendarTitle: event.calendar.title,
             location: event.location, person: personTags[event.calendar.calendarIdentifier],
-            fromOthers: CalendarReader.isFromOthers(event))
+            fromOthers: CalendarReader.isFromOthers(event), place: CalendarReader.place(of: event))
     }
 
     // Titles for the card under "Waiting for you", read live so it names what it would change.
@@ -237,6 +237,10 @@ final class DeviceSources {
         event.startDate = draft.start
         event.endDate = draft.isAllDay ? max(draft.end, draft.start) : max(draft.end, draft.start.addingTimeInterval(60))
         event.calendar = calendar
+        if let location = draft.location {
+            let place = location.trimmingCharacters(in: .whitespacesAndNewlines)
+            if place != (event.location ?? "") { event.location = place.isEmpty ? nil : place }
+        }
         try store.save(event, span: .thisEvent, commit: true)
         return id == nil ? "Added \(draft.cleanTitle) to \(calendar.title)" : "Saved \(draft.cleanTitle)"
     }
