@@ -282,10 +282,18 @@ public enum PromptBuilder {
 
         You may also propose a skill: a routine Inglenook runs on a schedule, such as checking next week for clashes
         every Sunday. A skill is an instruction to you plus the actions it may use. The family approves it first.
-        You may propose short facts to remember, such as who drives on Tuesdays.
+        You may propose short facts to remember, such as who drives on Tuesdays.\(profileLine(policy))
 
         \(guided ? guidedFormat : jsonFormat)
         """
+    }
+
+    /// Profiles may reach the brain as labels such as "Child B". It is told to keep to them, so the
+    /// family sees names on the device and the brain never needs them.
+    private static func profileLine(_ policy: AccessPolicy) -> String {
+        guard policy.allows(.read, on: .profiles) else { return "" }
+        return "\nFamily profiles in the context name each person by a label such as Child B. Use the label, or the name "
+            + "if the profile gives one; never guess a name. Always respect every allergy and access need in a profile."
     }
 
     /// The reply itself, for every brain: words for the family, with the items it is about named by id

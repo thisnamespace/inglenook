@@ -8,13 +8,16 @@ public struct ConnectorSnapshot: Sendable {
     public var events: [FamilyEvent]
     public var reminders: [ContextItem]
     public var memory: [MemoryItem]
+    public var profiles: ProfileBook
 
-    public init(enabled: Bool, policy: AccessPolicy, events: [FamilyEvent] = [], reminders: [ContextItem] = [], memory: [MemoryItem] = []) {
+    public init(enabled: Bool, policy: AccessPolicy, events: [FamilyEvent] = [], reminders: [ContextItem] = [], memory: [MemoryItem] = [],
+                profiles: ProfileBook = .empty) {
         self.enabled = enabled
         self.policy = policy
         self.events = events
         self.reminders = reminders
         self.memory = memory
+        self.profiles = profiles
     }
 }
 
@@ -93,6 +96,7 @@ public struct MCPHandler: Sendable {
              ["days": ["type": "integer", "minimum": 1, "maximum": 14, "description": "How many days ahead, 1 to 14. Default 7."]]),
         tool("inglenook_reminders", "Open reminders, shared lists included.", [:]),
         tool("inglenook_memory", "Facts and preferences the family has saved, such as who drives on Tuesdays.", [:]),
+        tool("inglenook_profiles", "Family members as labels such as Child B, 9, with ages, likes, dislikes, food, allergies, access needs and memberships, and the family's home area, travel and budget for days out. No names.", [:]),
         tool("inglenook_propose_action",
              "Propose a change. Nothing happens until the family confirms it in Inglenook. Actions: " +
              ToolDescriptor.all.map { "\($0.id) (\($0.arguments.keys.sorted().joined(separator: ", ")))" }.joined(separator: "; "),
@@ -144,6 +148,13 @@ public struct MCPHandler: Sendable {
             let items = ContextGate.filter(snapshot.memory.map(\.contextItem), policy: policy, leavesDevice: true, yourKey: false)
             await source.record(tool: name, sources: ContextGate.sources(of: items))
             return (Self.lines(items, empty: Self.hiddenOrEmpty(.memory, policy, "Nothing saved yet.")), false)
+
+        case "inglenook_profiles":
+            // Never names or notes: an AI app is not on the user's key (rule 8).
+            let items = ProfileBrief.items(snapshot.profiles, policy: policy, leavesDevice: true, yourKey: false,
+                                           now: Date(), calendar: .current)
+            await source.record(tool: name, sources: ContextGate.sources(of: items))
+            return (Self.lines(items, empty: Self.hiddenOrEmpty(.profiles, policy, "No profiles yet.")), false)
 
         case "inglenook_propose_action":
             let raw = arguments["arguments"] as? [String: Any] ?? [:]

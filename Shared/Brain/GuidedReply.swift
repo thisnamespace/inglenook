@@ -70,13 +70,15 @@ struct GuidedAction {
     var subject: String?
     var body: String?
     var name: String?
+    @Guide(description: "For profiles.add only: likes, dislikes, food, allergies, access or memberships")
+    var field: String?
 
     var proposed: ProposedAction {
         let values: [(String, String?)] = [
             ("title", title), ("start", start), ("end", end), ("person", person), ("eventID", eventID),
             ("eventIDs", eventIDs), ("calendarIDs", calendarIDs), ("due", due), ("list", list), ("reminderID", reminderID),
             ("reminderIDs", reminderIDs), ("listIDs", listIDs), ("text", text), ("query", query), ("photoIDs", photoIDs),
-            ("to", to), ("subject", subject), ("body", body), ("name", name)
+            ("to", to), ("subject", subject), ("body", body), ("name", name), ("field", field)
         ]
         var arguments: [String: String] = [:]
         for (name, value) in values {

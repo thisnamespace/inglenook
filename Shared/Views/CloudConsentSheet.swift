@@ -21,7 +21,7 @@ struct CloudConsentSheet: View {
                         Text("Nothing from your sources, only what you ask")
                     } else {
                         ForEach(summary.shares) { share in
-                            ValueRow(share.name, value: share.visibility.label)
+                            ValueRow(share.name, value: ConnectorManifest.manifest(for: share.source).label(for: share.visibility))
                         }
                     }
                     Text("The names of your family and today's date")
