@@ -168,6 +168,67 @@ struct CaptureHandoverError: LocalizedError {
     var errorDescription: String? { problem.message }
 }
 
+/// A check-in still waiting today, as Siri may name it. Read from the small file outside the
+/// vault: the question at Titles, times and names, and only "Check-in" at Counts only.
+struct WaitingCheckIn: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Check-in"
+    static let defaultQuery = WaitingCheckInQuery()
+
+    /// The check-in's random id, which stays the same from day to day.
+    var id: String
+    var title: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(title)")
+    }
+}
+
+struct WaitingCheckInQuery: EntityStringQuery {
+    /// Today's waiting check-ins. At Counts only there are no questions to tell them apart, so
+    /// one is offered only when it is the only one.
+    static func waiting() -> [WaitingCheckIn] {
+        let items = CheckInTick.waiting()
+        if items.contains(where: { $0.title == nil }) {
+            return items.count == 1 ? [WaitingCheckIn(id: items[0].checkIn, title: "Check-in")] : []
+        }
+        return items.map { WaitingCheckIn(id: $0.checkIn, title: $0.title ?? "Check-in") }
+    }
+
+    func entities(for identifiers: [String]) async throws -> [WaitingCheckIn] {
+        Self.waiting().filter { identifiers.contains($0.id) }
+    }
+
+    func entities(matching string: String) async throws -> [WaitingCheckIn] {
+        Self.waiting().filter { $0.title.localizedCaseInsensitiveContains(string) }
+    }
+
+    func suggestedEntities() async throws -> [WaitingCheckIn] {
+        Self.waiting()
+    }
+}
+
+/// "I've done a check-in in Inglenook". Recorded without unlocking, through the ledger (rule 10):
+/// a line with the check-in's random id, the day and the time. Inglenook isn't opened.
+struct CheckInDoneIntent: AppIntent {
+    static let title: LocalizedStringResource = "Mark a check-in done"
+    static let description = IntentDescription(
+        "Marks one of today's check-ins done without opening Inglenook.")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
+
+    @Parameter(title: "Check-in", requestValueDialog: "Which check-in?")
+    var checkIn: WaitingCheckIn
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let item = CheckInTick.waiting().first(where: { $0.checkIn == checkIn.id }) else {
+            return .result(dialog: "That check-in isn't waiting today.")
+        }
+        guard await CheckInTick.record(checkInID: item.checkIn, day: item.day) else {
+            return .result(dialog: "Inglenook couldn't record that. Unlock your phone and try again.")
+        }
+        return .result(dialog: "Marked done.")
+    }
+}
+
 /// The phrases work as soon as the app is installed. The app's name has to be in each one.
 /// "Ingle" counts as the name too: `INAlternativeAppNames` in `project.yml` makes it a synonym.
 struct InglenookShortcuts: AppShortcutsProvider {
@@ -213,5 +274,14 @@ struct InglenookShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Add chore",
             systemImageName: "checklist.unchecked")
+        AppShortcut(
+            intent: CheckInDoneIntent(),
+            phrases: [
+                "I've done a check-in in \(.applicationName)",
+                "I've done \(\.$checkIn) in \(.applicationName)",
+                "Mark \(\.$checkIn) done in \(.applicationName)"
+            ],
+            shortTitle: "Check-in done",
+            systemImageName: "checkmark.circle")
     }
 }

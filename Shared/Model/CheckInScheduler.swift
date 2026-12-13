@@ -10,34 +10,43 @@ enum CheckInScheduler {
     /// Every ask's key already starts with this.
     static let prefix = "checkin-"
     static let category = "inglenook.checkin"
+    /// A routine's asks. Its Done ticks one step, which needs the vault, so it opens Inglenook.
+    static let routineCategory = "inglenook.checkin.routine"
+    static let categories: Set<String> = [category, routineCategory]
     /// How far ahead to plan. Inglenook plans again at each unlock.
     static let daysAhead = 7
 
     enum Action: String {
         case done = "inglenook.checkin.done"
+        /// Done without unlocking: a line in the ledger, and Inglenook stays shut.
+        case tick = "inglenook.checkin.tick"
         case later = "inglenook.checkin.later"
         case skip = "inglenook.checkin.skip"
     }
 
-    /// Done, Ask me later and Skip today. Each opens Inglenook, which asks for Face ID before it
-    /// records anything (rule 10; decision 1 in docs/plans/extra-support.md is still open).
+    /// Done, Ask me later and Skip today. Done on a plain check-in is recorded without unlocking,
+    /// through the ledger (rule 10; decision 1 in docs/plans/extra-support.md). The others open
+    /// Inglenook, which asks for Face ID before it records anything.
     static func registerCategory() {
-        let options: UNNotificationActionOptions = [.foreground, .authenticationRequired]
-        let category = UNNotificationCategory(
+        let opens: UNNotificationActionOptions = [.foreground, .authenticationRequired]
+        let later = UNNotificationAction(identifier: Action.later.rawValue, title: "Ask me in 10 minutes", options: opens)
+        let skip = UNNotificationAction(identifier: Action.skip.rawValue, title: "Skip today", options: opens)
+        let plain = UNNotificationCategory(
             identifier: category,
-            actions: [
-                UNNotificationAction(identifier: Action.done.rawValue, title: "Done", options: options),
-                UNNotificationAction(identifier: Action.later.rawValue, title: "Ask me in 10 minutes", options: options),
-                UNNotificationAction(identifier: Action.skip.rawValue, title: "Skip today", options: options)
-            ],
+            actions: [UNNotificationAction(identifier: Action.tick.rawValue, title: "Done", options: []), later, skip],
             intentIdentifiers: [])
-        UNUserNotificationCenter.current().setNotificationCategories([category])
+        let routine = UNNotificationCategory(
+            identifier: routineCategory,
+            actions: [UNNotificationAction(identifier: Action.done.rawValue, title: "Done", options: opens), later, skip],
+            intentIdentifiers: [])
+        UNUserNotificationCenter.current().setNotificationCategories([plain, routine])
     }
 
     /// Replaces every scheduled ask. Returns how many iOS holds afterwards, across the briefing,
     /// nudges and check-ins, so the most can be checked against the limit of 64.
     @discardableResult
-    static func reschedule(_ asks: [CheckInAsk], calendar: Calendar = .current, now: Date = Date()) async -> Int {
+    static func reschedule(_ asks: [CheckInAsk], routines: Set<String> = [], calendar: Calendar = .current,
+                           now: Date = Date()) async -> Int {
         let center = UNUserNotificationCenter.current()
         let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
         center.removePendingNotificationRequests(withIdentifiers: old)
@@ -49,7 +58,7 @@ enum CheckInScheduler {
                 content.title = ask.title
                 content.body = ask.body
                 content.sound = .default
-                content.categoryIdentifier = category
+                content.categoryIdentifier = routines.contains(ask.checkInID) ? routineCategory : category
                 content.threadIdentifier = prefix + ask.checkInID
                 // The check-in's random id and the day: no title, name or question.
                 content.userInfo = ["checkIn": ask.checkInID, "day": CheckInPlanner.stamp(ask.fire, calendar)]
@@ -86,6 +95,8 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
 
     /// Waiting for the vault. `AppModel` takes it after unlocking.
     var pendingCheckIn: CheckInResponse?
+    /// Goes up when Done is written to the ledger, so an unlocked Inglenook takes it in at once.
+    var ledgerTicks = 0
 
     func install() {
         UNUserNotificationCenter.current().delegate = self
@@ -96,6 +107,13 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
         let info = response.notification.request.content.userInfo
         guard let id = info["checkIn"] as? String, let day = info["day"] as? String else { return }
         let action = CheckInScheduler.Action(rawValue: response.actionIdentifier)
+        if action == .tick {
+            // Inglenook isn't opened. If the line can't be written the asks stay, and keep asking.
+            if await CheckInTick.record(checkInID: id, day: day) {
+                await MainActor.run { NotificationResponder.shared.ledgerTicks += 1 }
+            }
+            return
+        }
         let answer = CheckInResponse(checkInID: id, day: day, action: action, at: Date())
         await MainActor.run { NotificationResponder.shared.pendingCheckIn = answer }
     }
@@ -105,7 +123,7 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
         async -> UNNotificationPresentationOptions {
         let request = notification.request
-        let shows = request.content.categoryIdentifier == CheckInScheduler.category
+        let shows = CheckInScheduler.categories.contains(request.content.categoryIdentifier)
             || request.identifier == TaskTimer.notificationID
         return shows ? [.banner, .sound, .list] : []
     }
