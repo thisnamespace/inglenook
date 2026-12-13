@@ -68,6 +68,20 @@ struct SitWithMeView: View {
             FooterText("Inglenook counts down while you do one task, and asks whether it is done at the end. The screen stays on until then.")
         }
 
+        // Learning what works: what this task has taken before, from five sessions up.
+        if model.extraSupport.has(.learning), let fact = SitPatterns.fact(for: task, in: model.vault.sitSessions) {
+            Section {
+                Text(fact.sentence)
+                if fact.suggestedMinutes != minutes {
+                    Button("Use \(SitWithMe.minutes(fact.suggestedMinutes))") { minutes = fact.suggestedMinutes }
+                }
+            } header: {
+                SectionHeader("Noticed")
+            } footer: {
+                FooterText("Counted on this device from your past sessions.")
+            }
+        }
+
         Section {
             Toggle("Speak during the session", isOn: $speaks)
             if speaks {
