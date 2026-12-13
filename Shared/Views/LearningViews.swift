@@ -252,8 +252,9 @@ struct CheckInKnownView: View {
                             FooterText("Counted from the days below each time they are shown, and never stored. Deleting days changes them. Learning from check-ins set to Off stops the counting.")
                         }
                     }
-                    CheckInTrialSection(checkInID: checkInID)
                 }
+                // Shown whenever one is running, so a trial can always be undone, even with learning switched off.
+                CheckInTrialSection(checkInID: checkInID)
 
                 Section {
                     if days.isEmpty { Text("Nothing recorded yet") }
@@ -270,7 +271,7 @@ struct CheckInKnownView: View {
                                 if let note = entry.note {
                                     Text("Note: \(note)").font(.footnote).foregroundStyle(Color.primary)
                                 }
-                                Text(CheckInText.provenance(entry)).font(.footnote).foregroundStyle(.secondary)
+                                Text(CheckInText.provenance(entry)).font(.footnote).foregroundStyle(Color.primary)
                             }
                         }
                         .accessibilityHint("Change or delete this day")

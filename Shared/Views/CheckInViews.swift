@@ -135,7 +135,7 @@ struct CheckInSheet: View {
                 Section {
                     NavigationLink("History") { CheckInHistoryView(checkIn: checkIn) }
                 } footer: {
-                    if model.checkInLearningOn, model.finishedTrials.contains(where: { $0.checkInID == checkIn.id }) {
+                    if model.finishedTrials.contains(where: { $0.checkInID == checkIn.id }) {
                         FooterText("A 7 day trial has ended. History shows the counts before and after, to keep the change or go back.")
                     }
                 }
@@ -453,10 +453,9 @@ struct CheckInHistoryView: View {
                 FooterText("Filled: done. Dash: skipped. Dotted: not marked. Empty: not due.")
             }
 
-            if model.checkInLearningOn {
-                CheckInTrialSection(checkInID: checkIn.id)
-                CheckInNoticed(checkInID: checkIn.id)
-            }
+            // A running trial shows whatever the switches say, so it can always be undone.
+            CheckInTrialSection(checkInID: checkIn.id)
+            if model.checkInLearningOn { CheckInNoticed(checkInID: checkIn.id) }
 
             Section {
                 if recent.isEmpty { Text("Nothing recorded yet") }
