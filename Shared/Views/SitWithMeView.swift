@@ -71,9 +71,14 @@ struct SitWithMeView: View {
         // Learning what works: what this task has taken before, from five sessions up.
         if model.extraSupport.has(.learning), let fact = SitPatterns.fact(for: task, in: model.vault.sitSessions) {
             Section {
-                Text(fact.sentence)
-                if fact.suggestedMinutes != minutes {
-                    Button("Use \(SitWithMe.minutes(fact.suggestedMinutes))") { minutes = fact.suggestedMinutes }
+                // One row, so the offer never scrolls apart from what it is based on. Borderless,
+                // so only the button takes the tap and VoiceOver still reads the sentence alone.
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(fact.sentence)
+                    if fact.suggestedMinutes != minutes {
+                        Button("Use \(SitWithMe.minutes(fact.suggestedMinutes))") { minutes = fact.suggestedMinutes }
+                            .buttonStyle(.borderless)
+                    }
                 }
             } header: {
                 SectionHeader("Noticed")
