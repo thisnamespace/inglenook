@@ -27,21 +27,20 @@ struct ShareSheetView: View {
                             Text("Reading the text on this device")
                         }
                     case .kept:
-                        Label {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Waiting for Inglenook").font(.headline)
-                                Text("Open Inglenook within a day.")
-                            }
-                        } icon: {
-                            Image(systemName: "tray.and.arrow.down")
-                        }
+                        Text("Waiting for Inglenook")
+                            .font(.headline)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("Open Inglenook within a day.")
+                            .fixedSize(horizontal: false, vertical: true)
                     case .refused(let message):
-                        Label(message, systemImage: "exclamationmark.circle")
+                        Text(message)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 } footer: {
                     if outcome == .kept {
                         Text("Only Inglenook can open it, once you unlock it. Then it proposes events and reminders for you to add. Anything not read within 24 hours is deleted unread. A picture isn't kept, only its text, and links are never opened.")
-                            .foregroundStyle(.secondary)
+                            // Color.primary, as `FooterText` uses in the app: the footer grey fails contrast.
+                            .foregroundStyle(Color.primary)
                     }
                 }
             }
