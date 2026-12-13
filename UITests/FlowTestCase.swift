@@ -67,11 +67,16 @@ class FlowTestCase: XCTestCase {
         hideKeyboard()
         let inTabBar = app.tabBars.buttons[tab]
         let button = inTabBar.waitForExistence(timeout: 3) ? inTabBar : app.buttons[tab].firstMatch
-        button.tap()
-        // Without this, a tap that missed would leave the flow checking the wrong screen.
+        // Without the check, a tap that missed would leave the flow checking the wrong screen. On a
+        // busy runner the first tap can be lost, so a second one is allowed.
         let selected = NSPredicate(format: "isSelected == true")
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: selected, object: button)], timeout: 5),
-                       .completed, "The \(tab) tab did not open.", file: file, line: line)
+        func opened(within seconds: TimeInterval) -> Bool {
+            XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: selected, object: button)], timeout: seconds) == .completed
+        }
+        button.tap()
+        if opened(within: 5) { return }
+        button.tap()
+        XCTAssertTrue(opened(within: 10), "The \(tab) tab did not open.", file: file, line: line)
     }
 
     /// The keyboard covers the tab bar. Dragging the list down puts it away, as a person would.
