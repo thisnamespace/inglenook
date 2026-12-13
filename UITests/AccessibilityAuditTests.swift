@@ -819,6 +819,36 @@ final class AccessibilityAuditTests: XCTestCase {
         }
     }
 
+    /// The share extension's sheet, shown in the app in test mode since a test can't open the share
+    /// sheet: once with the item kept, and once refused because 10 are waiting.
+    @MainActor
+    func testShareSheetPassesTheAudit() throws {
+        var findings: [String] = []
+        for (argument, screen) in [("-InglenookShareSheetKept", "Kept"), ("-InglenookShareSheetRefused", "Refused")] {
+            for size in [nil, "UICTContentSizeCategoryAccessibilityXL"] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", argument]
+                if let size { app.launchArguments += ["-UIPreferredContentSizeCategoryName", size] }
+                app.launch()
+                XCTAssertTrue(app.navigationBars["Inglenook"].waitForExistence(timeout: 10))
+                XCTAssertTrue(app.buttons["Done"].exists)
+                if screen == "Kept" { XCTAssertTrue(app.staticTexts["Open Inglenook within a day."].exists) }
+                try app.performAccessibilityAudit { issue in
+                    // A text button in the navigation bar sits on iOS's glass, as in the check-in sheets.
+                    if let element = issue.element, element.elementType == .button,
+                       [.contrast, .dynamicType].contains(issue.auditType),
+                       app.navigationBars.firstMatch.frame.contains(element.frame) {
+                        return true
+                    }
+                    findings.append("\(screen)\(size == nil ? "" : " at XL"): \(issue.compactDescription) on \(self.describe(issue.element))")
+                    return true
+                }
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Names the element in a finding. Many have no label, so the type, identifier and position say where it is.
     @MainActor
     private func describe(_ element: XCUIElement?) -> String {

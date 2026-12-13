@@ -45,7 +45,9 @@ struct InglenookApp: App {
                 #if os(iOS)
                 BackgroundNudges.schedule()
                 #endif
-            case .active: Task { await model.refresh() }
+            case .active:
+                model.sweepCaptureInbox()
+                Task { await model.refresh() }
             default: break
             }
         }
@@ -122,6 +124,31 @@ struct RootView<Unlocked: View>: View {
     let unlocked: () -> Unlocked
 
     var body: some View {
+        #if DEBUG
+        // UI tests audit the share extension's sheet here, as the extension can't be driven from them.
+        if let outcome = Self.shareSheetPreview {
+            ShareSheetView(outcome: outcome) {}
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+
+    #if DEBUG
+    private static var shareSheetPreview: ShareOutcome? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains("-InglenookUITestMode") else { return nil }
+        if arguments.contains("-InglenookShareSheetKept") { return .kept }
+        if arguments.contains("-InglenookShareSheetRefused") {
+            return .refused(CaptureInbox.Problem.full.message)
+        }
+        return nil
+    }
+    #endif
+
+    @ViewBuilder private var content: some View {
         switch model.state {
         case .unlocked:
             unlocked()

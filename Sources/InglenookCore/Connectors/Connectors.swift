@@ -136,8 +136,8 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .planned),
         ConnectorManifest(
             id: .capture, name: "Capture",
-            reads: "Only the text, photo or link you paste, pick or drop on the Capture sheet. Text in a photo is read on this device. Nothing is kept: it is dropped when you close the sheet.",
-            writes: "Nothing itself. Events and reminders you add from it go through Calendars and Reminders.",
+            reads: "Only the text, photo or link you paste, pick or drop on the Capture sheet, or share to Inglenook. Text in a photo is read on this device. Nothing is kept: it is dropped when you close the sheet.",
+            writes: "Nothing itself. Events and reminders you add from it go through Calendars and Reminders. On iPhone and iPad, what you share to Inglenook waits sealed until you next unlock it, for at most 24 hours.",
             // Links are never fetched, so no host. A cloud brain sees a capture only after you tap Ask
             // on it, and then at most the lines with a date in them, or all of it for a brain on the
             // user's own key if they choose Everything. It starts at Nothing, like every source.
