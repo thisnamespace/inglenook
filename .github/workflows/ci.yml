@@ -261,7 +261,7 @@ jobs:
           test -n "$XCTESTRUN"
           echo "XCTESTRUN=$XCTESTRUN" >> "$GITHUB_ENV"
       - name: Wait for the simulator to finish booting
-        timeout-minutes: 20
+        timeout-minutes: 35
         run: |
           xcrun simctl bootstatus "$SIM_ID" -b
           # So the audit and the flows can turn Calendars and Reminders on without iOS asking.
@@ -275,9 +275,13 @@ jobs:
             swift scripts/make-test-photos.swift "$RUNNER_TEMP/test-photos"
             xcrun simctl addmedia "$SIM_ID" "$RUNNER_TEMP"/test-photos/*
           fi
+          # A new simulator spends its first minutes setting itself up, and UI tests started then
+          # time out. The tests start once it has gone quiet.
+          scripts/wait-for-quiet-simulator.sh 15
       # A failure is retried once, and only when the log shows the runner stalled and not the app:
       # the simulator's accessibility service never loaded (run 49034273313), a UI query timed
-      # out (run 48996457057), or the app never started (run 49165099698). The simulator is restarted first. Any other failure fails first time.
+      # out (run 48996457057), or the app never started (run 49165099698). The simulator is restarted
+      # first, and the tests wait for it to go quiet again. Any other failure fails first time.
       # The retry runs only the tests that failed, since the rest have passed already; a full second
       # run of the flows took longer than their limit (run 49107632484). The first try's report is
       # kept beside the retry's.
@@ -305,6 +309,7 @@ jobs:
           xcrun simctl shutdown "$SIM_ID" || true
           xcrun simctl boot "$SIM_ID"
           xcrun simctl bootstatus "$SIM_ID" -b
+          scripts/wait-for-quiet-simulator.sh 5
           # xcodebuild lists each failed test under "Failing tests:" as "Class.test()". With no list,
           # such as when the runner never started, everything runs again.
           FAILED="$(awk '/^Failing tests:/ { f = 1; next } f && !/^[[:space:]]+[A-Za-z0-9_]+\.[A-Za-z0-9_]+\(\)$/ { f = 0 } f' tests.log \
