@@ -201,7 +201,7 @@ struct PhotoCleanupTests {
         let tiles = PhotoCleanupRules.tiles(extras)
         #expect(tiles.map(\.id) == ["b2", "b3"])
         #expect(tiles.map(\.created) == [extras[0].created, extras[1].created])
-        #expect(tiles.allSatisfy(\.showsPreview))
+        #expect(tiles.map(\.showsPreview) == [true, true])
     }
 
     @Test func aHiddenPhotoKeepsItsPlaceButIsNeverShown() {
