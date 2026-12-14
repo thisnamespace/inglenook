@@ -634,6 +634,15 @@ final class AccessibilityAuditTests: XCTestCase {
                            only: ((String) -> Bool)?) throws -> [String] {
         var found: [String] = []
         try app.performAccessibilityAudit(for: types) { issue in
+            // A list can reflow while the audit runs, so the element an issue points at may be gone.
+            // Reading its frame or label then fails the test outright, as it did on "Done 5 of the
+            // last 8 days" in run 49364897909. `exists` just says false. A gone row's contrast or
+            // clipping can't be judged, like a row scrolled past the edge; anything else still counts.
+            if let element = issue.element, !element.exists {
+                if issue.auditType == .contrast || issue.auditType == .textClipped { return true }
+                found.append("\(screen): \(issue.compactDescription) on an element that went before it could be read")
+                return true
+            }
             if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
             // iOS's own navigation bar buttons on glass, and rows scrolled past the edge, as in
             // testCheckInScreensPassTheAudit.

@@ -77,7 +77,9 @@ jobs:
                             " -skip-testing:InglenookUITests/FlowTests -skip-testing:InglenookUITests/BrainFlowTests"
                             " -skip-testing:InglenookUITests/DeviceFlowTests"},
                   # What a person does by hand, start to finish. The retry runs only the tests that stalled.
-                  {"name": "iPhone flows", "device": "iphone", "report": "iphone-flows", "minutes": 45,
+                  # 60 minutes: a full run takes about 33 on a runner, so after a stall 45 left
+                  # about 12 for the retry, too few (run 49364897909).
+                  {"name": "iPhone flows", "device": "iphone", "report": "iphone-flows", "minutes": 60,
                    "tests": "-only-testing:InglenookUITests/FlowTests"},
                   # The same with a scripted brain.
                   {"name": "iPhone brain flows", "device": "iphone", "report": "iphone-brain-flows", "minutes": 45,
