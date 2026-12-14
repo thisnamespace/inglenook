@@ -336,3 +336,47 @@ public enum DueRules {
         return formatter.string(from: date)
     }
 }
+
+// MARK: From Reminders, and back
+
+extension DueRules {
+    /// The things that are due among these reminders: the open ones in the four lists, each with
+    /// what Inglenook has noted about it. One added straight to a list, by Siri or in Reminders,
+    /// has no note yet and is taken to be its list's usual kind.
+    /// - Parameter created: when each reminder was made, by id, for how long something has been
+    ///   lent or waited for.
+    public static func items(in reminders: [FamilyReminder], extras: [String: DueExtras],
+                             created: [String: Date] = [:]) -> [DueItem] {
+        reminders.compactMap { reminder in
+            guard !reminder.isDone, let list = DueList.named(reminder.listTitle) else { return nil }
+            return DueItem(id: reminder.id, title: reminder.title, due: reminder.due, since: created[reminder.id],
+                           extras: extras[reminder.id] ?? DueExtras(kind: list.assumedKind))
+        }
+    }
+
+    /// How a new item repeats in Reminders, so ticking it off brings it back for next time. An MOT
+    /// and insurance come round each year; a subscription as often as it is paid. A passport, a
+    /// trial, a loan and a wait happen once.
+    public static func repeats(for extras: DueExtras) -> ReminderRepeat {
+        switch extras.kind {
+        case .mot, .insurance:
+            return .yearly
+        case .subscription:
+            switch extras.price?.period {
+            case .weekly: return .weekly
+            case .monthly: return .monthly
+            case .yearly: return .yearly
+            case .quarterly, nil: return .never
+            }
+        case .passport, .renewal, .trial, .library, .lent, .borrowed, .waiting:
+            return .never
+        }
+    }
+
+    /// The notes to drop from the vault: those whose reminder no longer exists. Inglenook keeps
+    /// nothing about a reminder that has gone.
+    /// - Parameter existing: the ids of every reminder still in Reminders, ticked off or not.
+    public static func stale(_ extras: [String: DueExtras], existing: Set<String>) -> Set<String> {
+        Set(extras.keys).subtracting(existing)
+    }
+}

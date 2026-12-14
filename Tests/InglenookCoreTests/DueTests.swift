@@ -169,6 +169,40 @@ struct DueTests {
         #expect(newer.leadDays == 10)
     }
 
+    // MARK: From Reminders, and back
+
+    static func reminder(_ id: String, _ title: String, list: String, done: Bool = false) -> FamilyReminder {
+        FamilyReminder(id: id, title: title, due: day(3), listID: "l-" + list, listTitle: list, isDone: done)
+    }
+
+    @Test func remindersInTheFourListsBecomeItemsWithTheirNotes() {
+        let items = DueRules.items(in: [
+            Self.reminder("mot", "MOT", list: "Renewals and subscriptions"), Self.reminder("books", "Library books", list: "Library"),
+            Self.reminder("drill", "Drill, lent to Tom", list: "Lent and borrowed"), Self.reminder("quote", "Plumber's quote", list: "Waiting on"),
+            Self.reminder("milk", "Buy milk", list: "Shopping"), Self.reminder("old", "Old loan", list: "Library", done: true)
+        ], extras: ["mot": DueExtras(kind: .mot)], created: ["drill": Self.day(-36)])
+        #expect(items.map(\.id) == ["mot", "books", "drill", "quote"])
+        #expect(items.map(\.kind) == [.mot, .library, .lent, .waiting])
+        #expect(items.first { $0.id == "drill" }?.since == Self.day(-36))
+    }
+
+    @Test func aNewItemRepeatsAsOftenAsItComesRound() {
+        #expect(DueRules.repeats(for: DueExtras(kind: .mot)) == .yearly)
+        #expect(DueRules.repeats(for: DueExtras(kind: .insurance)) == .yearly)
+        #expect(DueRules.repeats(for: DueExtras(kind: .subscription, price: Price(pence: 999, period: .monthly))) == .monthly)
+        #expect(DueRules.repeats(for: DueExtras(kind: .subscription, price: Price(pence: 9900, period: .yearly))) == .yearly)
+        #expect(DueRules.repeats(for: DueExtras(kind: .subscription)) == .never)
+        for once in [DueKind.passport, .trial, .library, .lent, .borrowed, .waiting] {
+            #expect(DueRules.repeats(for: DueExtras(kind: once)) == .never)
+        }
+    }
+
+    @Test func aNoteGoesWhenItsReminderHasGone() {
+        let extras = ["mot": DueExtras(kind: .mot), "gone": DueExtras(kind: .library)]
+        #expect(DueRules.stale(extras, existing: ["mot", "milk"]) == ["gone"])
+        #expect(DueRules.stale(extras, existing: ["mot", "gone"]).isEmpty)
+    }
+
     // MARK: What subscriptions cost
 
     static func sub(_ id: String, _ title: String, service: String?, pence: Int? = nil, _ period: BillingPeriod = .monthly) -> DueItem {
