@@ -1,5 +1,10 @@
 import Foundation
 import Testing
+#if canImport(CryptoKit)
+import CryptoKit
+#else
+import Crypto
+#endif
 @testable import InglenookCore
 
 /// The tests behind the public claim: with every connector off and the on-device brain,
@@ -172,6 +177,45 @@ struct VaultTests {
         #expect(throws: VaultError.cannotOpen) {
             try VaultCrypto.open(sealed, key: VaultCrypto.newKey())
         }
+    }
+
+    @Test func sealedFilesStartWithTheHeader() throws {
+        let sealed = try VaultCrypto.seal(.fresh, key: VaultCrypto.newKey())
+        #expect(sealed.starts(with: Data("IGNKVLT".utf8) + [VaultCrypto.format]))
+    }
+
+    @Test func aChangedHeaderCannotOpen() throws {
+        let key = VaultCrypto.newKey()
+        var sealed = try VaultCrypto.seal(.fresh, key: key)
+        // A later format number on the same bytes: refused, not read as this format.
+        sealed[sealed.startIndex + 7] = VaultCrypto.format + 1
+        #expect(throws: VaultError.cannotOpen) { try VaultCrypto.open(sealed, key: key) }
+    }
+
+    @Test func aChangedByteCannotOpen() throws {
+        let key = VaultCrypto.newKey()
+        var sealed = try VaultCrypto.seal(.fresh, key: key)
+        sealed[sealed.endIndex - 20] ^= 0x01
+        #expect(throws: VaultError.cannotOpen) { try VaultCrypto.open(sealed, key: key) }
+    }
+
+    @Test func aVaultSavedWithoutTheHeaderStillOpens() throws {
+        // Format 1: AES-GCM's combined bytes and nothing else, as builds before the header wrote.
+        var vault = Vault.fresh
+        vault.personTags["cal-1"] = "Ella"
+        let key = VaultCrypto.newKey()
+        let plain = try JSONEncoder().encode(vault)
+        let old = try #require(try AES.GCM.seal(plain, using: SymmetricKey(data: key)).combined)
+        let opened = try VaultCrypto.open(old, key: key)
+        #expect(opened == vault)
+        // Saving it again writes the header.
+        #expect(try VaultCrypto.seal(opened, key: key).starts(with: Data("IGNKVLT".utf8)))
+    }
+
+    @Test func aHeaderlessVaultCannotOpenWithTheWrongKey() throws {
+        let plain = try JSONEncoder().encode(Vault.fresh)
+        let old = try #require(try AES.GCM.seal(plain, using: SymmetricKey(data: VaultCrypto.newKey())).combined)
+        #expect(throws: VaultError.cannotOpen) { try VaultCrypto.open(old, key: VaultCrypto.newKey()) }
     }
 
     @Test func olderVaultsStillOpen() throws {
