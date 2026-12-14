@@ -193,6 +193,87 @@ struct PhotoCleanupTests {
         }
     }
 
+    // MARK: Previews
+
+    @Test func aRowShowsEveryPhotoOnceInOrderWithItsDate() {
+        let extras = [Self.burst("b2", "burst", second: 1), Self.burst("b3", "burst", second: 2),
+                      Self.burst("b2", "burst", second: 1)]
+        let tiles = PhotoCleanupRules.tiles(extras)
+        #expect(tiles.map(\.id) == ["b2", "b3"])
+        #expect(tiles.map(\.created) == [extras[0].created, extras[1].created])
+        #expect(tiles.map(\.showsPreview) == [true, true])
+    }
+
+    @Test func aHiddenPhotoKeepsItsPlaceButIsNeverShown() {
+        let kept = [Self.burst("b-hidden", "burst", second: 0, hidden: true),
+                    Self.burst("b-favourite", "burst", second: 1, favourite: true)]
+        let tiles = PhotoCleanupRules.tiles(kept)
+        #expect(tiles.map(\.id) == ["b-hidden", "b-favourite"])
+        #expect(tiles.map(\.showsPreview) == [false, true])
+    }
+
+    /// The burst rules keep a hidden photo, so a burst's row is where one could have come on screen.
+    @Test func aBurstThatKeepsAHiddenPhotoShowsNoPreviewOfIt() throws {
+        let result = findings([
+            Self.burst("b1", "burst", second: 0, hidden: true),
+            Self.burst("b2", "burst", second: 1),
+            Self.burst("b3", "burst", second: 2)
+        ])
+        let burst = try #require(result.bursts.first)
+        let kept = PhotoCleanupRules.tiles(burst.kept)
+        #expect(kept.map(\.id) == ["b1"])
+        #expect(kept.map(\.showsPreview) == [false])
+        #expect(PhotoCleanupRules.tiles(burst.extras).map(\.id) == ["b2", "b3"])
+    }
+
+    @Test func aProposedDeleteShowsEachPhotoOnceInTheOrderAsked() {
+        let tiles = PhotoCleanupRules.tiles(ids: ["p2", "p1", "p2", "p3"])
+        #expect(tiles == [PhotoTile(id: "p2"), PhotoTile(id: "p1"), PhotoTile(id: "p3")])
+    }
+
+    // MARK: Keeping a photo after a look
+
+    @Test func aKeptScreenshotLeavesTheList() {
+        let result = findings([Self.shot("s1", daysAgo: 45), Self.shot("s2", daysAgo: 40)]).keeping(["s1"])
+        #expect(result.oldScreenshots.map(\.id) == ["s2"])
+    }
+
+    @Test func aKeptExtraJoinsThePhotosItsBurstKeeps() throws {
+        let result = findings([
+            Self.burst("b1", "burst", second: 0, userPick: true),
+            Self.burst("b2", "burst", second: 1),
+            Self.burst("b3", "burst", second: 2)
+        ]).keeping(["b2"])
+        let burst = try #require(result.bursts.first)
+        #expect(burst.kept.map(\.id) == ["b1", "b2"])
+        #expect(burst.extras.map(\.id) == ["b3"])
+        #expect(result.burstExtras.map(\.id) == ["b3"])
+    }
+
+    @Test func aBurstWithEveryExtraKeptIsDropped() {
+        let result = findings([
+            Self.burst("b1", "burst", second: 0, userPick: true),
+            Self.burst("b2", "burst", second: 1),
+            Self.shot("s1", daysAgo: 45)
+        ]).keeping(["b2"])
+        #expect(result.bursts.isEmpty)
+        #expect(result.oldScreenshots.map(\.id) == ["s1"])
+    }
+
+    /// Keeping only ever takes photos off the list: the ones a burst kept already stay kept.
+    @Test func keepingNeverOffersAPhotoThatWasKept() throws {
+        let found = findings([
+            Self.burst("b1", "burst", second: 0, userPick: true),
+            Self.burst("b2", "burst", second: 1),
+            Self.burst("b3", "burst", second: 2)
+        ])
+        let result = found.keeping(["b1", "b3", "not-a-photo"])
+        let burst = try #require(result.bursts.first)
+        #expect(burst.extras.map(\.id) == ["b2"])
+        #expect(Set(burst.kept.map(\.id)) == ["b1", "b3"])
+        #expect(found.keeping([]) == found)
+    }
+
     @Test func photosCanNowBeSwitchedOnButStillStartOff() {
         let manifest = ConnectorManifest.manifest(for: .photos)
         #expect(manifest.status == .ready)

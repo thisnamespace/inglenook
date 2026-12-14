@@ -274,6 +274,32 @@ struct PhotoLooksTests {
         #expect(after.isEmpty)
     }
 
+    // MARK: Keeping a photo after a look
+
+    @Test func aKeptNearDuplicateJoinsThePhotosItsSetKeeps() throws {
+        let photos = (0..<3).map { Self.photo("p\($0)", minute: Double($0) * 0.2) }
+        let result = findings(photos, [
+            Self.look("p0", nudge: 0.05, sharpness: 300), Self.look("p1", nudge: 0.10, sharpness: 900),
+            Self.look("p2", nudge: 0.02, sharpness: 500)
+        ])
+        #expect(result.duplicateExtras.map(\.id) == ["p0", "p2"])
+        let after = result.keeping(["p2"])
+        let group = try #require(after.nearDuplicates.first)
+        #expect(group.kept.map(\.id) == ["p1", "p2"])
+        #expect(group.extras.map(\.id) == ["p0"])
+        #expect(after.offeredIDs == ["p0"])
+    }
+
+    @Test func keepingEveryExtraAndTheBlurryShotLeavesNothing() {
+        let photos = [Self.photo("keep", minute: 0), Self.photo("copy", minute: 1), Self.photo("blur", minute: 2)]
+        let result = findings(photos, [
+            Self.look("keep", sharpness: 400), Self.look("copy", nudge: 0.05), Self.look("blur", axis: 4, sharpness: 1)
+        ])
+        #expect(result.keeping(["blur"]).offeredIDs == ["copy"])
+        #expect(result.keeping(["copy", "blur"]).isEmpty)
+        #expect(result.keeping([]) == result)
+    }
+
     @Test func theSummarySaysHowManyAndHowLong() {
         #expect(PhotoScanSummary(photos: 1_204, compared: 310, seconds: 41.6).text == "Scanned 1204 photos in 42 seconds.")
         #expect(PhotoScanSummary(photos: 1, compared: 0, seconds: 0.2).text == "Scanned 1 photo in under a second.")

@@ -2,7 +2,9 @@ import InglenookCore
 import SwiftUI
 
 /// Old screenshots, burst extras, near-duplicates and blurry shots, found on the device. The person picks
-/// what goes; nothing is chosen for them. What the scans found is held here only while the screen is open.
+/// what goes; nothing is chosen for them. Each row shows the photos it is about, read from this device as
+/// the row comes on screen. Tapping a photo shows it larger, with the choice to keep it, which takes it
+/// off the list. What the scans found, and what was kept, is held here only while the screen is open.
 struct PhotoCleanupView: View {
     @Environment(AppModel.self) private var model
     @State private var findings: PhotoCleanupFindings?
@@ -13,13 +15,17 @@ struct PhotoCleanupView: View {
     @State private var looks: PhotoLibrarySource.LookScan?
     @State private var looksFailure: String?
     @State private var looked = (done: 0, total: 0)
+    /// Photos the person looked at and chose to keep. Never stored (rule 6), so another visit may
+    /// offer them again.
+    @State private var kept: Set<String> = []
+    @State private var looking: PhotoTile?
 
     var body: some View {
         Form {
             if let failure {
                 EmptyState(title: "Couldn't look through your photos", systemImage: "photo.on.rectangle", message: failure)
             } else if let findings {
-                found(findings)
+                found(findings.keeping(kept))
             } else {
                 HStack(spacing: 12) {
                     ProgressView()
@@ -28,6 +34,14 @@ struct PhotoCleanupView: View {
             }
         }
         .navigationTitle("Clean up")
+        .sheet(item: $looking) { photo in
+            CleanupPhotoSheet(photo: photo, standing: standing(photo.id)) {
+                kept.insert(photo.id)
+                chosen.remove(photo.id)
+            } putBack: {
+                kept.remove(photo.id)
+            }
+        }
         .task {
             await scan()
             await scanLooks()
@@ -36,18 +50,21 @@ struct PhotoCleanupView: View {
 
     @ViewBuilder
     private func found(_ findings: PhotoCleanupFindings) -> some View {
-        if findings.isEmpty, looks?.findings.isEmpty == true {
-            EmptyState(title: "Nothing to clean up", systemImage: "checkmark.circle",
-                       message: "No screenshots older than 30 days, extra burst shots, near-duplicates or blurry shots.")
+        if findings.isEmpty, shownLooks?.isEmpty == true {
+            if kept.isEmpty {
+                EmptyState(title: "Nothing to clean up", systemImage: "checkmark.circle",
+                           message: "No screenshots older than 30 days, extra burst shots, near-duplicates or blurry shots.")
+            } else {
+                EmptyState(title: "Nothing left to clean up", systemImage: "checkmark.circle",
+                           message: "You kept everything Inglenook found.")
+            }
         }
 
         if !findings.oldScreenshots.isEmpty {
             Section {
                 selectAll(findings.oldScreenshots.map(\.id))
                 ForEach(findings.oldScreenshots) { photo in
-                    Toggle(isOn: binding(for: [photo.id])) {
-                        Text(photo.created.map { "Screenshot, " + $0.formatted(date: .abbreviated, time: .omitted) } ?? "Screenshot")
-                    }
+                    photoRow(photo, photo.created.map { "Screenshot, " + $0.formatted(date: .abbreviated, time: .omitted) } ?? "Screenshot")
                 }
             } header: {
                 Text("Screenshots older than 30 days: \(findings.oldScreenshots.count)").foregroundStyle(Color.primary)
@@ -58,21 +75,25 @@ struct PhotoCleanupView: View {
             Section {
                 selectAll(findings.burstExtras.map(\.id))
                 ForEach(findings.bursts) { burst in
-                    Toggle(isOn: binding(for: burst.extras.map(\.id))) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(burstTitle(burst))
-                            Text("\(burst.extras.count) extra, keeps \(burst.kept.count)").font(.footnote)
-                        }
-                    }
+                    setRow(burstTitle(burst), kept: burst.kept, extras: burst.extras)
                 }
             } header: {
                 Text("Extra shots in bursts: \(findings.burstExtras.count)").foregroundStyle(Color.primary)
             } footer: {
-                FooterText("Each burst keeps the photo you picked in Photos, or else its favourite or edited one. Favourites and hidden photos are never offered.")
+                FooterText("Each burst keeps the photo you picked in Photos, or else its favourite or edited one. Favourites and hidden photos are never offered. Tap a photo to see it larger and keep it.")
             }
         }
 
         lookSections()
+
+        if !kept.isEmpty {
+            Section {
+                Text("You kept \(kept.count) \(kept.count == 1 ? "photo" : "photos"), so \(kept.count == 1 ? "it is" : "they are") off the list.")
+                Button(kept.count == 1 ? "Put it back in the list" : "Put them back in the list") { kept = [] }
+            } footer: {
+                FooterText("Inglenook doesn't remember what you kept, so another visit to Clean up may offer \(kept.count == 1 ? "it" : "them") again. A favourite is never offered.")
+            }
+        }
 
         Section {
             Button(PhotoCleanupRules.moveLabel(chosen.count), role: .destructive) {
@@ -84,7 +105,7 @@ struct PhotoCleanupView: View {
             FooterText(footerText(findings))
         }
 
-        if !findings.isEmpty || looks?.findings.isEmpty == false {
+        if !findings.isEmpty || shownLooks?.isEmpty == false {
             PhotoShareSection(ids: chosen)
         }
     }
@@ -92,17 +113,12 @@ struct PhotoCleanupView: View {
     @ViewBuilder
     private func lookSections() -> some View {
         if let looks {
-            let found = looks.findings
+            let found = looks.findings.keeping(kept)
             if !found.nearDuplicates.isEmpty {
                 Section {
                     selectAll(found.duplicateExtras.map(\.id))
                     ForEach(found.nearDuplicates) { group in
-                        Toggle(isOn: binding(for: group.extras.map(\.id))) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(similarTitle(group))
-                                Text("\(group.extras.count) extra, keeps \(group.kept.count)").font(.footnote)
-                            }
-                        }
+                        setRow(similarTitle(group), kept: group.kept, extras: group.extras)
                     }
                 } header: {
                     Text("Near-duplicates: \(found.duplicateExtras.count)").foregroundStyle(Color.primary)
@@ -114,9 +130,7 @@ struct PhotoCleanupView: View {
                 Section {
                     selectAll(found.blurry.map(\.id))
                     ForEach(found.blurry) { photo in
-                        Toggle(isOn: binding(for: [photo.id])) {
-                            Text(photo.created.map { "Blurry photo, " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "Blurry photo")
-                        }
+                        photoRow(photo, photo.created.map { "Blurry photo, " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "Blurry photo")
                     }
                 } header: {
                     Text("Blurry shots: \(found.blurry.count)").foregroundStyle(Color.primary)
@@ -149,6 +163,45 @@ struct PhotoCleanupView: View {
                 FooterText("This runs while Clean up is open, on this device.")
             }
         }
+    }
+
+    /// One photo that can go: the photo, which opens a larger look, then the switch that chooses it.
+    private func photoRow(_ photo: PhotoFacts, _ text: String) -> some View {
+        HStack(spacing: 12) {
+            Button {
+                looking = PhotoTile(id: photo.id, created: photo.created)
+            } label: {
+                PhotoThumbnail(id: photo.id, side: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(PhotoTileStrip.lookLabel(photo.created))
+            Toggle(isOn: binding(for: [photo.id])) { Text(text) }
+        }
+    }
+
+    /// A burst or a set of near-duplicates: the switch that chooses its extras, the photos it keeps,
+    /// then the extras. Each photo opens a larger look.
+    private func setRow(_ title: String, kept: [PhotoFacts], extras: [PhotoFacts]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: binding(for: extras.map(\.id))) { Text(title) }
+            Text("Keeps \(kept.count)").font(.footnote)
+            PhotoTileStrip(tiles: PhotoCleanupRules.tiles(kept)) { looking = $0 }
+            Text("\(extras.count) extra").font(.footnote)
+            PhotoTileStrip(tiles: PhotoCleanupRules.tiles(extras)) { looking = $0 }
+        }
+    }
+
+    /// The near-duplicates and blurry shots still on the list, once the scan has finished.
+    private var shownLooks: PhotoLookFindings? { looks?.findings.keeping(kept) }
+
+    /// Whether a photo can go, was kept by the person on this visit, or is one the rules keep.
+    private func standing(_ id: String) -> CleanupPhotoSheet.Standing {
+        if kept.contains(id) { return .keptByYou }
+        let shown = findings?.keeping(kept)
+        var offered = Set((shown?.oldScreenshots ?? []).map(\.id) + (shown?.burstExtras ?? []).map(\.id))
+        offered.formUnion(shownLooks?.offeredIDs ?? [])
+        return offered.contains(id) ? .offered : .keptByRules
     }
 
     private func similarTitle(_ group: SimilarShots) -> String {
@@ -233,5 +286,74 @@ struct PhotoCleanupView: View {
             looks?.findings = current.findings.removing(gone)
         }
         await scan()
+    }
+}
+
+/// One photo from Clean up, larger, read from this device only. A photo on the list can be kept, which
+/// takes it off the list; one the person kept can go back on it.
+private struct CleanupPhotoSheet: View {
+    enum Standing {
+        case offered
+        case keptByYou
+        case keptByRules
+    }
+
+    @Environment(\.dismiss) private var dismiss
+    let photo: PhotoTile
+    let standing: Standing
+    let keep: () -> Void
+    let putBack: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    PhotoThumbnail(id: photo.id, side: 1024, fill: false)
+                        .frame(maxWidth: .infinity)
+                    ValueRow("Taken", value: photo.created.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "No date")
+                }
+                Section {
+                    switch standing {
+                    case .offered:
+                        Button("Keep this photo") {
+                            keep()
+                            dismiss()
+                        }
+                    case .keptByYou:
+                        Button("Put it back in the list") {
+                            putBack()
+                            dismiss()
+                        }
+                    case .keptByRules:
+                        Text("Inglenook keeps this one.")
+                    }
+                } footer: {
+                    FooterText(footer)
+                }
+            }
+            .navigationTitle("Photo")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 440, minHeight: 480)
+        #endif
+    }
+
+    private var footer: String {
+        switch standing {
+        case .offered:
+            "Keeping takes this photo off the list, so nothing here can move it. Inglenook doesn't remember the choice, and another visit to Clean up may offer it again."
+        case .keptByYou:
+            "You kept this photo, so it is off the list."
+        case .keptByRules:
+            "Each burst or set of similar photos keeps at least one, and this is one of them, so it is never on the list."
+        }
     }
 }
