@@ -97,7 +97,7 @@ struct TodayView: View {
 
                 if calendarOn {
                     ForEach(days, id: \.self) { day in
-                        Section(day.formatted(.dateTime.weekday(.wide).day().month(.wide))) {
+                        Section(dayHeader(day)) {
                             let list = model.events.filter { Calendar.current.isDate($0.start, inSameDayAs: day) }
                             if list.isEmpty {
                                 Text("Nothing on")
@@ -238,6 +238,17 @@ struct TodayView: View {
     private var days: [Date] {
         let start = Calendar.current.startOfDay(for: Date())
         return (0..<7).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    /// "Monday 14 December", with the week's name on today and on the first day of each new week:
+    /// "Monday 21 December, Week A".
+    private func dayHeader(_ day: Date) -> String {
+        let date = day.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        guard let name = model.weekName(on: day) else { return date }
+        let calendar = Calendar.current
+        let isFirst = calendar.isDateInToday(day)
+        let startsWeek = calendar.dateInterval(of: .weekOfYear, for: day)?.start == calendar.startOfDay(for: day)
+        return isFirst || startsWeek ? "\(date), \(name)" : date
     }
 }
 

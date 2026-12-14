@@ -81,6 +81,8 @@ public struct Vault: Codable, Sendable, Equatable {
     public var travel: TravelSettings
     /// Choices about the app itself: when it locks, and whether the first-run list is put away.
     public var app: AppSettings
+    /// Settings, Week names: names that take turns week by week, such as "Week A" and "Week B". Off by default.
+    public var weekCycle: WeekCycle
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -106,7 +108,8 @@ public struct Vault: Codable, Sendable, Equatable {
         suggestionSkips: [String: Date] = [:],
         profiles: ProfileBook = .empty,
         travel: TravelSettings = .standard,
-        app: AppSettings = .standard
+        app: AppSettings = .standard,
+        weekCycle: WeekCycle = .off
     ) {
         self.version = Vault.currentVersion
         self.policy = policy
@@ -140,6 +143,7 @@ public struct Vault: Codable, Sendable, Equatable {
         self.captureInboxKey = nil
         self.travel = travel
         self.app = app
+        self.weekCycle = weekCycle
     }
 
     enum CodingKeys: String, CodingKey {
@@ -147,7 +151,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers
         case captureInboxKey
-        case taskTimer, checkInTrials, profiles, travel
+        case taskTimer, checkInTrials, profiles, travel, weekCycle
         case app
     }
 
@@ -191,6 +195,7 @@ public struct Vault: Codable, Sendable, Equatable {
         captureInboxKey = try? c.decodeIfPresent(Data.self, forKey: .captureInboxKey)
         travel = (try? c.decodeIfPresent(TravelSettings.self, forKey: .travel)) ?? .standard
         app = (try? c.decodeIfPresent(AppSettings.self, forKey: .app)) ?? .standard
+        weekCycle = (try? c.decodeIfPresent(WeekCycle.self, forKey: .weekCycle)) ?? .off
     }
 
     /// The saved key for a brain on the user's own account, or nil.
@@ -220,7 +225,8 @@ public struct Vault: Codable, Sendable, Equatable {
             calendarReadable: policy.grant(for: .calendar).access >= .read,
             personTags: personTags,
             remindersReadable: policy.grant(for: .reminders).access >= .read,
-            clashNudges: nudges.newClash ? nudgeHistory.lockScreenCopy : nil)
+            clashNudges: nudges.newClash ? nudgeHistory.lockScreenCopy : nil,
+            weekCycle: weekCycle)
     }
 
     public var networkGuard: NetworkGuard {

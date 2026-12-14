@@ -19,8 +19,9 @@ enum BriefingScheduler {
     }
 
     /// Replaces every scheduled briefing. With the level off, it only removes them.
+    /// - Parameter weekCycle: the copy that may go outside the lock, nil below Titles, times and names.
     static func reschedule(level: BriefingLevel, hour: Int, minute: Int, events: [FamilyEvent], leaveBy: [String: Date] = [:],
-                           now: Date = Date(), calendar: Calendar = .current) async {
+                           weekCycle: WeekCycle? = nil, now: Date = Date(), calendar: Calendar = .current) async {
         await cancelAll()
         guard level != .off else { return }
         let center = UNUserNotificationCenter.current()
@@ -32,7 +33,8 @@ enum BriefingScheduler {
             guard let day = calendar.date(byAdding: .day, value: offset, to: today),
                   let fire = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day),
                   fire > now,
-                  let briefing = BriefingBuilder.build(for: day, events: events, level: level, calendar: calendar, leaveBy: leaveBy) else { continue }
+                  let briefing = BriefingBuilder.build(for: day, events: events, level: level, calendar: calendar,
+                                                        leaveBy: leaveBy, weekCycle: weekCycle) else { continue }
             let content = UNMutableNotificationContent()
             content.title = briefing.title
             content.body = briefing.body
