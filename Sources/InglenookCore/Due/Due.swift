@@ -17,6 +17,8 @@ public enum DueKind: String, Codable, Sendable, CaseIterable, Identifiable {
     case library
     case lent
     case borrowed
+    /// Something asked of someone else that hasn't come back yet: a reply, a quote, a form.
+    case waiting
 
     public var id: String { rawValue }
 
@@ -31,6 +33,7 @@ public enum DueKind: String, Codable, Sendable, CaseIterable, Identifiable {
         case .library: "Library loan"
         case .lent: "Lent to someone"
         case .borrowed: "Borrowed"
+        case .waiting: "Waiting on someone"
         }
     }
 
@@ -40,6 +43,7 @@ public enum DueKind: String, Codable, Sendable, CaseIterable, Identifiable {
         case .mot, .insurance, .passport, .renewal, .subscription, .trial: .renewals
         case .library: .library
         case .lent, .borrowed: .lending
+        case .waiting: .waiting
         }
     }
 
@@ -53,6 +57,8 @@ public enum DueKind: String, Codable, Sendable, CaseIterable, Identifiable {
         case .passport: 90
         case .renewal, .subscription: 14
         case .trial, .library, .borrowed, .lent: 2
+        // A date on something you are waiting for is the day you meant to chase it.
+        case .waiting: 0
         }
     }
 
@@ -63,6 +69,7 @@ public enum DueKind: String, Codable, Sendable, CaseIterable, Identifiable {
         case .subscription: ("renews", "renewed")
         case .trial: ("ends", "ended")
         case .library, .lent, .borrowed: ("due back", "due back")
+        case .waiting: ("chase", "meant to chase")
         }
     }
 
@@ -76,6 +83,7 @@ public enum DueList: String, Sendable, CaseIterable, Identifiable {
     case renewals
     case library
     case lending
+    case waiting
 
     public var id: String { rawValue }
 
@@ -84,6 +92,7 @@ public enum DueList: String, Sendable, CaseIterable, Identifiable {
         case .renewals: "Renewals and subscriptions"
         case .library: "Library"
         case .lending: "Lent and borrowed"
+        case .waiting: "Waiting on"
         }
     }
 
@@ -94,6 +103,7 @@ public enum DueList: String, Sendable, CaseIterable, Identifiable {
         case .renewals: .renewal
         case .library: .library
         case .lending: .lent
+        case .waiting: .waiting
         }
     }
 
@@ -227,13 +237,17 @@ public struct DueLine: Sendable, Hashable, Identifiable {
 public enum DueRules {
     /// Something lent with no date is mentioned once it has been gone this long.
     public static let lentWeeks = 4
+    /// Something waited for with no date is mentioned once this many days have passed.
+    public static let waitingDays = 3
 
-    /// The lines for Today, soonest first, then what is lent with no date, longest gone first.
+    /// The lines for Today: dated things soonest first, then what you are waiting for, then what
+    /// is lent with no date, each longest first.
     /// An item shows from its lead time until it is ticked off. Nothing is counted as late: a date
     /// that has passed is said as a fact.
     public static func comingUp(_ items: [DueItem], now: Date, calendar: Calendar) -> [DueLine] {
         var dated: [DueLine] = []
         var lent: [(weeks: Int, line: DueLine)] = []
+        var waiting: [(days: Int, line: DueLine)] = []
         for item in items {
             if let due = item.due {
                 let days = daysBetween(now, due, calendar)
@@ -246,11 +260,16 @@ public enum DueRules {
                 guard weeks >= lentWeeks else { continue }
                 let words = item.kind == .lent ? "gone for \(weeks) weeks" : "here for \(weeks) weeks"
                 lent.append((weeks, DueLine(id: item.id, kind: item.kind, text: "\(item.title): \(words)", detail: nil, days: nil)))
+            } else if item.kind == .waiting, let since = item.since {
+                let days = daysBetween(since, now, calendar)
+                guard days >= waitingDays else { continue }
+                waiting.append((days, DueLine(id: item.id, kind: item.kind, text: "\(item.title): waiting \(days) days", detail: nil, days: nil)))
             }
         }
         dated.sort { ($0.days ?? 0, $0.text) < ($1.days ?? 0, $1.text) }
         lent.sort { ($0.weeks, $1.line.text) > ($1.weeks, $0.line.text) }
-        return dated + lent.map(\.line)
+        waiting.sort { ($0.days, $1.line.text) > ($1.days, $0.line.text) }
+        return dated + waiting.map(\.line) + lent.map(\.line)
     }
 
     /// "runs out in 23 days", "ends tomorrow", "due back 3 days ago".

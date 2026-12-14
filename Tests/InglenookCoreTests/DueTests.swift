@@ -116,6 +116,24 @@ struct DueTests {
         #expect(shown.map(\.id) == ["mot", "drill"])
     }
 
+    // MARK: Waiting on someone
+
+    @Test func somethingWaitedForIsMentionedAfterThreeDays() {
+        let shown = lines([
+            Self.item("quote", "Plumber's quote", .waiting, since: -6), Self.item("form", "Reply from school", .waiting, since: -2),
+            Self.item("drill", "Drill, lent to Tom", .lent, since: -36)
+        ])
+        #expect(shown.map(\.text) == ["Plumber's quote: waiting 6 days", "Drill, lent to Tom: gone for 5 weeks"])
+    }
+
+    @Test func aDateOnSomethingWaitedForIsTheDayToChase() {
+        #expect(lines([Self.item("quote", "Plumber's quote", .waiting, in: 0)]).first?.text == "Plumber's quote: chase today")
+        #expect(lines([Self.item("quote", "Plumber's quote", .waiting, in: -2)]).first?.text == "Plumber's quote: meant to chase 2 days ago")
+        #expect(lines([Self.item("quote", "Plumber's quote", .waiting, in: 1)]).isEmpty)
+        #expect(DueKind.waiting.list == .waiting)
+        #expect(DueList.named("waiting on") == .waiting)
+    }
+
     // MARK: The briefing line
 
     @Test func countsOnlyNeverSaysWhat() {
