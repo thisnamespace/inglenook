@@ -167,6 +167,59 @@ final class DeviceSources {
         return "Deleted \(title)"
     }
 
+    /// What an event held when it was deleted from Today, so Undo can add it back. Held in memory
+    /// by the model for a few minutes and never stored (rule 6).
+    struct EventCopy {
+        let title: String
+        let calendarID: String
+        let start: Date
+        let end: Date
+        let isAllDay: Bool
+        let location: String?
+        let notes: String?
+        let url: URL?
+        let timeZone: TimeZone?
+        let alarms: [EKAlarm]
+        let availability: EKEventAvailability
+        let hadGuests: Bool
+    }
+
+    /// A copy of an event as it is now, taken just before a delete the person confirmed.
+    func copyOfEvent(id: String) -> EventCopy? {
+        guard calendarAllowed, let event = store.event(withIdentifier: id) else { return nil }
+        return EventCopy(
+            title: event.title ?? "Untitled", calendarID: event.calendar.calendarIdentifier,
+            start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
+            location: event.location, notes: event.notes, url: event.url, timeZone: event.timeZone,
+            alarms: (event.alarms ?? []).compactMap { $0.copy() as? EKAlarm },
+            availability: event.availability, hadGuests: event.hasAttendees)
+    }
+
+    /// Undo for a delete from Today: adds the event back to the calendar it was in, as one event.
+    /// A repeating event comes back as the one occurrence that was deleted.
+    func restoreEvent(_ copy: EventCopy) throws -> String {
+        guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
+        guard let calendar = store.calendar(withIdentifier: copy.calendarID), calendar.allowsContentModifications else {
+            throw DeviceSourceError.invalid("The calendar it was in can no longer be changed, so Inglenook couldn't add \(copy.title) back.")
+        }
+        let event = EKEvent(eventStore: store)
+        event.title = copy.title
+        event.calendar = calendar
+        event.isAllDay = copy.isAllDay
+        event.startDate = copy.start
+        event.endDate = copy.end
+        event.timeZone = copy.timeZone
+        event.location = copy.location
+        event.notes = copy.notes
+        event.url = copy.url
+        // A calendar that has no free and busy setting refuses one.
+        if copy.availability != .notSupported { event.availability = copy.availability }
+        for alarm in copy.alarms { event.addAlarm(alarm) }
+        try store.save(event, span: .thisEvent, commit: true)
+        let back = "Added \(copy.title) back to \(calendar.title)."
+        return copy.hadGuests ? back + " Its guests couldn't be added back: iOS lets no app set them." : back
+    }
+
     /// Returns what was done and the new reminder's id, so "Allow and tell me" can undo it.
     func createReminder(_ arguments: [String: String]) throws -> (message: String, id: String) {
         guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }

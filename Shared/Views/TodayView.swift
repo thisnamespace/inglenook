@@ -23,6 +23,10 @@ struct TodayView: View {
     var body: some View {
         NavigationStack {
             List {
+                SaveProblemSection()
+
+                SetupSection()
+
                 TaskTimerSection(onError: { message = $0 })
 
                 CheckInSection(open: $checkIn)
@@ -119,6 +123,9 @@ struct TodayView: View {
                             title: "Calendars are off",
                             systemImage: "calendar.badge.exclamationmark",
                             message: "Turn them on in Settings, Connections. Inglenook reads them on this device only.")
+                        NavigationLink("Open Calendars in Connections") {
+                            ConnectorView(manifest: ConnectorManifest.manifest(for: .calendar))
+                        }
                     }
                 }
             }
@@ -203,6 +210,17 @@ struct TodayView: View {
             }
             .alert("Done", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
                 Button("OK") { message = nil }
+                // Apple's Calendar has no bin, so the moment after a delete is the chance to undo it.
+                if let deleted = model.deletedEvent, deleted.message == message {
+                    Button("Undo") {
+                        Task {
+                            let result = await model.undoDeleteEvent()
+                            // After this alert has closed, so its closing doesn't clear the result.
+                            try? await Task.sleep(for: .milliseconds(400))
+                            message = result
+                        }
+                    }
+                }
             } message: {
                 Text(message ?? "")
             }

@@ -37,7 +37,7 @@ public struct LedgerSummary: Sendable, Equatable {
     }
 
     /// The log's records by day, newest day first, each day's records in the order given.
-    public static func byDay(_ ledger: [EgressRecord], calendar: Calendar) -> [(day: Date, records: [EgressRecord])] {
+    public static func byDay(_ ledger: [EgressRecord], calendar: Calendar) -> [LedgerDay] {
         var order: [Date] = []
         var groups: [Date: [EgressRecord]] = [:]
         for record in ledger {
@@ -45,6 +45,14 @@ public struct LedgerSummary: Sendable, Equatable {
             if groups[day] == nil { order.append(day) }
             groups[day, default: []].append(record)
         }
-        return order.sorted(by: >).map { ($0, groups[$0] ?? []) }
+        return order.sorted(by: >).map { LedgerDay(day: $0, records: groups[$0] ?? []) }
     }
+}
+
+/// One day of the Sent log.
+public struct LedgerDay: Sendable, Equatable, Identifiable {
+    /// The start of the day.
+    public let day: Date
+    public let records: [EgressRecord]
+    public var id: Date { day }
 }

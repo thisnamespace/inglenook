@@ -6,12 +6,15 @@ import Security
 enum KeyVaultError: LocalizedError {
     case noPasscode
     case cancelled
+    /// Face ID, Touch ID or the passcode failed for a reason iOS names, such as a lockout.
+    case failed(String)
     case keychain(OSStatus)
 
     var errorDescription: String? {
         switch self {
         case .noPasscode: "Inglenook needs a device passcode and Face ID or Touch ID to protect your data."
         case .cancelled: "Unlock was cancelled."
+        case .failed(let reason): "Inglenook couldn't unlock. \(reason)"
         case .keychain(let status): "The Keychain refused the key (\(status))."
         }
     }
@@ -33,6 +36,14 @@ struct KeyVault {
         }
         do {
             _ = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+        } catch let error as LAError {
+            switch error.code {
+            case .userCancel, .appCancel, .systemCancel:
+                throw KeyVaultError.cancelled
+            default:
+                // iOS's own sentence: a lockout, no passcode, biometry unavailable.
+                throw KeyVaultError.failed(error.localizedDescription)
+            }
         } catch {
             throw KeyVaultError.cancelled
         }
