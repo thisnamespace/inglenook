@@ -1,0 +1,144 @@
+import InglenookCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The copy as a file for iOS's own save sheet, so Inglenook writes it nowhere itself: it goes
+/// straight to the place the person picks.
+struct EncryptedCopyDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.data] }
+    var data: Data
+
+    init(data: Data) { self.data = data }
+
+    init(configuration: ReadConfiguration) throws {
+        data = configuration.file.regularFileContents ?? Data()
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
+/// Settings, Encrypted copy: make a copy of what Inglenook has stored, sealed with a passphrase,
+/// and restore from one. For moving to a new phone, since the vault is in no backup.
+struct BackupView: View {
+    @Environment(AppModel.self) private var model
+    @State private var passphrase = ""
+    @State private var again = ""
+    @State private var working = false
+    @State private var document: EncryptedCopyDocument?
+    @State private var saving = false
+    @State private var madeResult: String?
+
+    @State private var choosing = false
+    @State private var chosen: Data?
+    @State private var restorePassphrase = ""
+    @State private var confirmRestore = false
+    @State private var restoreResult: String?
+
+    var body: some View {
+        Form {
+            Section {
+                SecureField("Passphrase", text: $passphrase)
+                    .plainInput()
+                SecureField("Passphrase again", text: $again)
+                    .plainInput()
+                Button(working ? "Sealing the copy" : "Make an encrypted copy") { make() }
+                    .disabled(working || passphrase.isEmpty || again.isEmpty)
+                    // On the button, not the form: two file sheets on one view and only the last works.
+                    .fileExporter(isPresented: $saving, document: document, contentType: .data,
+                                  defaultFilename: "Inglenook copy") { result in
+                        document = nil
+                        switch result {
+                        case .success: madeResult = "Saved. Keep the passphrase somewhere safe: without it the copy can't be opened by anyone, you included."
+                        case .failure(let error): madeResult = "The copy wasn't saved. \(error.localizedDescription)"
+                        }
+                    }
+                if let madeResult { Text(madeResult) }
+            } header: {
+                Text("Make a copy")
+            } footer: {
+                FooterText("The copy holds what Inglenook has stored: your settings, people and profiles, skills, check-ins and their history, and what Inglenook knows. It leaves out your brain keys, the Sent log and the list of changes made without asking. It is sealed with your passphrase and saved where you choose. Inglenook keeps no copy of the file or the passphrase, and sends it nowhere.")
+            }
+
+            Section {
+                Button(chosen == nil ? "Choose a copy" : "Choose a different copy") { choosing = true }
+                    .fileImporter(isPresented: $choosing, allowedContentTypes: [.data]) { result in
+                        read(result)
+                    }
+                if chosen != nil {
+                    SecureField("The copy's passphrase", text: $restorePassphrase)
+                        .plainInput()
+                    Button(working ? "Opening the copy" : "Restore from this copy") { confirmRestore = true }
+                        .disabled(working || restorePassphrase.isEmpty)
+                }
+                if let restoreResult { Text(restoreResult) }
+            } header: {
+                Text("Restore from a copy")
+            } footer: {
+                FooterText("Restoring replaces what Inglenook has stored on this device with what the copy holds. This device's brain keys and logs stay as they are. iOS asks again for calendars, reminders and photos, because its permissions don't travel.")
+            }
+        }
+        .navigationTitle("Encrypted copy")
+        .confirmationDialog("Replace what Inglenook has stored on this device?", isPresented: $confirmRestore, titleVisibility: .visible) {
+            Button("Restore", role: .destructive) { restore() }
+        } message: {
+            Text("Settings, people, skills, check-ins and what Inglenook knows are replaced by the copy's. Your calendars, reminders and photos are not touched.")
+        }
+    }
+
+    private func make() {
+        if let problem = VaultBackup.passphraseProblem(passphrase, again: again) {
+            madeResult = problem
+            return
+        }
+        working = true
+        madeResult = nil
+        let phrase = passphrase
+        Task {
+            do {
+                document = EncryptedCopyDocument(data: try await model.makeEncryptedCopy(passphrase: phrase))
+                passphrase = ""
+                again = ""
+                saving = true
+            } catch {
+                madeResult = "The copy couldn't be made. \(error.localizedDescription)"
+            }
+            working = false
+        }
+    }
+
+    /// Reads the chosen file into memory. It is still sealed; nothing is opened until Restore.
+    private func read(_ result: Result<URL, Error>) {
+        restoreResult = nil
+        switch result {
+        case .success(let url):
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            do {
+                chosen = try Data(contentsOf: url)
+            } catch {
+                chosen = nil
+                restoreResult = "That file couldn't be read. \(error.localizedDescription)"
+            }
+        case .failure(let error):
+            restoreResult = "No file was chosen. \(error.localizedDescription)"
+        }
+    }
+
+    private func restore() {
+        guard let file = chosen else { return }
+        working = true
+        restoreResult = nil
+        let phrase = restorePassphrase
+        Task {
+            let result = await model.restoreEncryptedCopy(file, passphrase: phrase)
+            restoreResult = result.message
+            if result.restored {
+                chosen = nil
+                restorePassphrase = ""
+            }
+            working = false
+        }
+    }
+}

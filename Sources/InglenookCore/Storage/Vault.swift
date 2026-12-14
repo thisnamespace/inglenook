@@ -246,6 +246,36 @@ public struct Vault: Codable, Sendable, Equatable {
 
     public mutating func clearActionLog() { actionLog.removeAll() }
 
+    /// What an encrypted copy carries to another device: everything except what belongs to this
+    /// one. Brain keys stay behind, so a copy that is opened never gives up a key. So do the Sent
+    /// log and the list of changes made without asking, which record what this device did, the
+    /// consents given here, Capture's inbox key, the Mac connector switch and a running timer.
+    public func forAnotherDevice() -> Vault {
+        var copy = self
+        copy.brainKeys = [:]
+        copy.ledger = []
+        copy.actionLog = []
+        copy.cloudConsents = []
+        copy.captureInboxKey = nil
+        copy.localConnectorEnabled = false
+        copy.taskTimer = nil
+        return copy
+    }
+
+    /// This vault after a copy is restored into it: the copy's contents, with what belongs to
+    /// this device kept as it was. A restore can't bring in a key, and can't wipe the Sent log.
+    public func restoring(_ copy: Vault) -> Vault {
+        var next = copy.forAnotherDevice()
+        next.brainKeys = brainKeys
+        next.ledger = ledger
+        next.actionLog = actionLog
+        next.cloudConsents = cloudConsents
+        next.captureInboxKey = captureInboxKey
+        next.localConnectorEnabled = localConnectorEnabled
+        next.taskTimer = taskTimer
+        return next
+    }
+
     /// True when a send to the chosen brain must wait for the consent sheet.
     public var needsCloudConsent: Bool {
         ConsentBook.needsConsent(policy: policy, settings: brain, consents: cloudConsents)

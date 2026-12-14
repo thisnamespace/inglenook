@@ -125,6 +125,16 @@ struct SettingsView: View {
                     FooterText("Extra help with remembering and starting things. Designed with ADHD in mind.")
                 }
 
+                #if os(iOS)
+                // iPhone and iPad for now: the Mac's sandbox has no entitlement for the open and
+                // save panels, and adding one is a decision of its own.
+                Section {
+                    NavigationLink("Encrypted copy") { BackupView() }
+                } footer: {
+                    FooterText("For moving to a new phone. What Inglenook has stored is in no backup, so a copy sealed with your own passphrase is the only way to take it with you.")
+                }
+                #endif
+
                 Section {
                     NavigationLink("People") { PeopleView() }
                     NavigationLink("What Inglenook knows") { KnowsView() }
