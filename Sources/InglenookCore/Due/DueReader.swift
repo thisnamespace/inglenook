@@ -30,6 +30,11 @@ public enum DueReader {
         let all = lines.joined(separator: "\n")
         func has(_ pattern: String) -> Bool { CaptureReader.match(pattern, in: all) != nil }
 
+        // Two or more services, each with its own date, is a list of subscriptions whatever other
+        // words are on the screen, such as a link to a privacy policy.
+        let found = subscriptions(lines, now: now, calendar: calendar)
+        if found.count > 1 { return found }
+
         if has("\\bMOT\\b") {
             return one(.mot, title: "MOT", lines: lines, now: now, calendar: calendar)
         }
@@ -45,7 +50,6 @@ public enum DueReader {
         if has("\\b(library|libraries|loans?|borrowed)\\b") {
             return library(lines, now: now, calendar: calendar)
         }
-        let found = subscriptions(lines, now: now, calendar: calendar)
         if !found.isEmpty { return found }
         return one(.renewal, title: "Renewal", lines: lines, words: renewalWords, now: now, calendar: calendar)
     }

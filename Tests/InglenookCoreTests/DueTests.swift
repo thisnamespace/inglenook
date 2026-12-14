@@ -351,6 +351,18 @@ struct DueReaderTests {
         #expect(found.map { day($0.due) } == ["2027-4-3", "2027-6-20", "2027-3-17"])
     }
 
+    @Test func aListIsStillAListWithOtherWordsOnTheScreen() {
+        let found = read("""
+        Tunes
+        Renews 3 April
+        Cloudbox
+        Renews 20 June
+        Read our privacy policy. Insurance for your devices is sold separately.
+        """)
+        #expect(found.map(\.title) == ["Tunes", "Cloudbox"])
+        #expect(found.map(\.kind) == [.subscription, .subscription])
+    }
+
     @Test func aDateWithNoYearIsTheNextOne() {
         let found = read("Tunes\nRenews 3 January")
         #expect(day(found.first?.due) == "2028-1-3")
