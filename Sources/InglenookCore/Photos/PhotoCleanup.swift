@@ -51,12 +51,15 @@ public struct BurstExtras: Sendable, Hashable, Identifiable {
 /// preview itself is read on the device when the square comes on screen, and is never kept.
 public struct PhotoTile: Sendable, Hashable, Identifiable {
     public let id: String
+    /// When it was taken, for the words beside a larger look at it.
+    public let created: Date?
     /// False for a hidden photo. Its square shows an icon and the photo is never read: it is hidden
     /// in Photos, so Inglenook doesn't put it on screen.
     public let showsPreview: Bool
 
-    public init(id: String, showsPreview: Bool = true) {
+    public init(id: String, created: Date? = nil, showsPreview: Bool = true) {
         self.id = id
+        self.created = created
         self.showsPreview = showsPreview
     }
 }
@@ -76,6 +79,22 @@ public struct PhotoCleanupFindings: Sendable, Hashable {
 
     public var burstExtras: [PhotoFacts] { bursts.flatMap(\.extras) }
     public var isEmpty: Bool { oldScreenshots.isEmpty && bursts.isEmpty }
+
+    /// The same findings once the person has looked at these photos and chosen to keep them. A kept
+    /// screenshot leaves the list. A kept extra joins the photos its burst keeps, and a burst with
+    /// no extras left is dropped. Nothing here can make a photo that was kept into one that can go.
+    public func keeping(_ ids: Set<String>) -> PhotoCleanupFindings {
+        guard !ids.isEmpty else { return self }
+        var result = self
+        result.oldScreenshots.removeAll { ids.contains($0.id) }
+        result.bursts = bursts.compactMap { burst in
+            let staying = burst.extras.filter { ids.contains($0.id) }
+            guard !staying.isEmpty else { return burst }
+            let extras = burst.extras.filter { !ids.contains($0.id) }
+            return extras.isEmpty ? nil : BurstExtras(burstID: burst.burstID, kept: burst.kept + staying, extras: extras)
+        }
+        return result
+    }
 }
 
 /// Which photos the Clean up screen offers, and which a delete may touch. Plain values, so the
@@ -151,7 +170,7 @@ public enum PhotoCleanupRules {
     /// A hidden photo, which a burst always keeps, has its place in the row, so the counts beside
     /// it still add up, but shows no preview.
     public static func tiles(_ photos: [PhotoFacts]) -> [PhotoTile] {
-        unique(photos).map { PhotoTile(id: $0.id, showsPreview: !$0.isHidden) }
+        unique(photos).map { PhotoTile(id: $0.id, created: $0.created, showsPreview: !$0.isHidden) }
     }
 
     /// The squares on the card for a delete a brain proposed: one for each id, in the order asked

@@ -46,23 +46,45 @@ struct PhotoThumbnail: View {
 
 /// A row of small previews, scrolled sideways: the photos a burst keeps, the ones that can go, or the
 /// photos a card asks to move. Each preview is read as it comes on screen, so a long row reads only
-/// what is looked at.
+/// what is looked at. With `onLook`, tapping a preview asks for a larger look at that photo.
 struct PhotoTileStrip: View {
     let tiles: [PhotoTile]
     var side: CGFloat = 64
+    var onLook: ((PhotoTile) -> Void)?
 
     var body: some View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 6) {
                 ForEach(tiles) { tile in
-                    PhotoThumbnail(id: tile.id, side: side, showsPreview: tile.showsPreview)
-                        .background(Color.secondary.opacity(0.15))
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                    // A hidden photo can't be looked at, so its square is not a button.
+                    if let onLook, tile.showsPreview {
+                        Button {
+                            onLook(tile)
+                        } label: {
+                            square(tile)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(Self.lookLabel(tile.created))
+                    } else {
+                        square(tile)
+                    }
                 }
             }
         }
         .scrollIndicators(.hidden)
         .frame(height: side)
-        .accessibilityHidden(true)
+        // With nothing to tap, VoiceOver skips the row: the words beside it say what it holds.
+        .accessibilityHidden(onLook == nil)
+    }
+
+    private func square(_ tile: PhotoTile) -> some View {
+        PhotoThumbnail(id: tile.id, side: side, showsPreview: tile.showsPreview)
+            .background(Color.secondary.opacity(0.15))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+    }
+
+    /// What VoiceOver says for a preview that opens a larger look.
+    static func lookLabel(_ created: Date?) -> String {
+        "Look at photo" + (created.map { " from " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "")
     }
 }
