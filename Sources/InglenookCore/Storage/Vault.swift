@@ -276,7 +276,17 @@ public enum VaultError: Error, Equatable, Sendable {
 
 /// AES-256-GCM over the vault's JSON. The key lives in the Keychain behind Face ID or Touch ID;
 /// this type only ever sees it in memory while the app is unlocked.
+///
+/// A file starts with an 8-byte header: the magic `IGNKVLT` and a format number. The header is
+/// passed to AES-GCM as authenticated data, so a file whose header has been changed doesn't open,
+/// and a later format can never be read as this one. Files saved before the header (format 1)
+/// still open, and are rewritten with it on the next save.
 public enum VaultCrypto {
+    static let magic = Data("IGNKVLT".utf8)
+    /// The format this build writes.
+    public static let format: UInt8 = 2
+    static var header: Data { magic + [format] }
+
     public static func newKey() -> Data {
         SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
     }
@@ -285,21 +295,38 @@ public enum VaultCrypto {
         guard key.count == 32 else { throw VaultError.wrongKeySize }
         let encoder = JSONEncoder()
         let plain = try encoder.encode(vault)
-        let box = try AES.GCM.seal(plain, using: SymmetricKey(data: key))
+        let header = header
+        let box = try AES.GCM.seal(plain, using: SymmetricKey(data: key), authenticating: header)
         guard let combined = box.combined else { throw VaultError.cannotOpen }
-        return combined
+        return header + combined
     }
 
     public static func open(_ sealed: Data, key: Data) throws -> Vault {
         guard key.count == 32 else { throw VaultError.wrongKeySize }
+        let symmetric = SymmetricKey(data: key)
+        let plain: Data
+        if let headed = try? openHeaded(sealed, key: symmetric) {
+            plain = headed
+        } else if let legacy = try? AES.GCM.open(AES.GCM.SealedBox(combined: sealed), using: symmetric) {
+            // Format 1 had no header. Its first bytes are a random nonce, which could start with
+            // the magic by chance (1 in 2^56), so it is tried whenever the headed open fails.
+            plain = legacy
+        } else {
+            throw VaultError.cannotOpen
+        }
         do {
-            let box = try AES.GCM.SealedBox(combined: sealed)
-            let plain = try AES.GCM.open(box, using: SymmetricKey(data: key))
-            let decoder = JSONDecoder()
-            return try decoder.decode(Vault.self, from: plain)
+            return try JSONDecoder().decode(Vault.self, from: plain)
         } catch {
             throw VaultError.cannotOpen
         }
+    }
+
+    /// Opens a file with a header. A format other than this build's is refused, never guessed at.
+    private static func openHeaded(_ sealed: Data, key: SymmetricKey) throws -> Data {
+        let header = header
+        guard sealed.count > header.count, sealed.starts(with: header) else { throw VaultError.cannotOpen }
+        let box = try AES.GCM.SealedBox(combined: sealed.dropFirst(header.count))
+        return try AES.GCM.open(box, using: key, authenticating: header)
     }
 }
 
