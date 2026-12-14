@@ -61,6 +61,20 @@ public struct PhotoLookFindings: Sendable, Hashable {
     public var offeredIDs: Set<String> { Set(duplicateExtras.map(\.id) + blurry.map(\.id)) }
     public var isEmpty: Bool { nearDuplicates.isEmpty && blurry.isEmpty }
 
+    /// The same findings once the person has looked at these photos and chosen to keep them. A kept
+    /// blurry shot leaves the list. A kept near-duplicate joins the photos its set keeps, and a set
+    /// with no extras left is dropped.
+    public func keeping(_ ids: Set<String>) -> PhotoLookFindings {
+        guard !ids.isEmpty else { return self }
+        let groups = nearDuplicates.compactMap { group -> SimilarShots? in
+            let staying = group.extras.filter { ids.contains($0.id) }
+            guard !staying.isEmpty else { return group }
+            let extras = group.extras.filter { !ids.contains($0.id) }
+            return extras.isEmpty ? nil : SimilarShots(kept: group.kept + staying, extras: extras)
+        }
+        return PhotoLookFindings(nearDuplicates: groups, blurry: blurry.filter { !ids.contains($0.id) })
+    }
+
     /// The same findings without photos that are gone, for after a move.
     public func removing(_ gone: Set<String>) -> PhotoLookFindings {
         let groups = nearDuplicates.compactMap { group -> SimilarShots? in

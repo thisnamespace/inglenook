@@ -56,11 +56,15 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// next day, so Siri's briefing can say them. Hashed keys of each event's id and start, and the
     /// time: no title, place or travel time. Nil when there are none or Travel times is off.
     public var leaveBy: [String: Date]?
+    /// The week names, so the widget can say "Week B". Only at `.details`, since a name such as
+    /// "With Dad" is a title. Nil at `.summary` and while week names are off.
+    public var weekCycle: WeekCycle?
 
     public init(level: BriefingLevel = .off, hour: Int = 7, minute: Int = 0, personTags: [String: String] = [:],
                 remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil, checkIns: [LockScreenCheckIn]? = nil,
-                leaveBy: [String: Date]? = nil) {
+                leaveBy: [String: Date]? = nil, weekCycle: WeekCycle? = nil) {
         self.leaveBy = leaveBy
+        self.weekCycle = weekCycle
         self.level = level
         self.hour = hour
         self.minute = minute
@@ -81,6 +85,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         clashNudges = try c.decodeIfPresent(NudgeHistory.self, forKey: .clashNudges)
         checkIns = try c.decodeIfPresent([LockScreenCheckIn].self, forKey: .checkIns)
         leaveBy = try? c.decodeIfPresent([String: Date].self, forKey: .leaveBy)
+        weekCycle = try? c.decodeIfPresent(WeekCycle.self, forKey: .weekCycle)
     }
 
     public static let off = LockScreenSettings()
@@ -88,7 +93,8 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// Cuts the vault's settings down to what this level allows outside the lock.
     /// With Calendars switched off in Inglenook, the result is always off.
     public static func make(briefing: BriefingSettings, calendarReadable: Bool, personTags: [String: String],
-                            remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil) -> LockScreenSettings {
+                            remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil,
+                            weekCycle: WeekCycle = .off) -> LockScreenSettings {
         guard calendarReadable else { return .off }
         let tags: [String: String]
         switch briefing.level {
@@ -102,8 +108,10 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         case .details:
             tags = personTags
         }
+        // A week's name is a title, so it goes outside the lock only at `.details`.
+        let cycle = briefing.level == .details && weekCycle.on ? weekCycle : nil
         return LockScreenSettings(level: briefing.level, hour: briefing.hour, minute: briefing.minute, personTags: tags,
-                                  remindersReadable: remindersReadable, clashNudges: clashNudges)
+                                  remindersReadable: remindersReadable, clashNudges: clashNudges, weekCycle: cycle)
     }
 }
 
@@ -130,8 +138,9 @@ public enum BriefingBuilder {
 
     /// The briefing for `day`, or nil when the level is off. Plain code, no AI.
     /// - Parameter leaveBy: leave-by times by event id, worked out by the app from Travel times.
+    /// - Parameter weekCycle: adds "It's Week B" at `.details` while week names are on.
     public static func build(for day: Date, events: [FamilyEvent], level: BriefingLevel, calendar: Calendar,
-                             leaveBy: [String: Date] = [:]) -> Briefing? {
+                             leaveBy: [String: Date] = [:], weekCycle: WeekCycle? = nil) -> Briefing? {
         guard level != .off else { return nil }
         let start = calendar.startOfDay(for: day)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return nil }
@@ -150,9 +159,14 @@ public enum BriefingBuilder {
         formatter.dateFormat = "EEEE d MMMM"
         let title = formatter.string(from: start)
 
-        guard !todays.isEmpty else { return Briefing(title: title, lines: ["Nothing on."]) }
-
+        // A week's name is a title, so it is said only at `.details`.
         var lines: [String] = []
+        if level == .details, let name = weekCycle?.nameIfOn(on: start, calendar: calendar) {
+            lines.append("It's \(name)")
+        }
+
+        guard !todays.isEmpty else { return Briefing(title: title, lines: lines + ["Nothing on."]) }
+
         switch level {
         case .off:
             return nil

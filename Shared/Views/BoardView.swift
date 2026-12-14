@@ -46,6 +46,11 @@ struct BoardView: View {
                             Text(context.date, format: .dateTime.hour().minute())
                                 .font(.title)
                                 .accessibilityIdentifier("board.time")
+                            if let weekName = model.weekName(on: context.date) {
+                                Text(weekName)
+                                    .font(.title2)
+                                    .accessibilityIdentifier("board.weekName")
+                            }
                         }
                         .accessibilityElement(children: .combine)
                     }

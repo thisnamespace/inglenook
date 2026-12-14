@@ -84,7 +84,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .ready),
         ConnectorManifest(
             id: .photos, name: "Photos",
-            reads: "Dates, places, types and small previews of photos on this device, to find duplicates and blurry shots and to look photos up. Photos only in iCloud are not downloaded.",
+            reads: "Dates, places, types and small previews of photos on this device, to find duplicates and blurry shots, to look photos up, and to show you what it found. Photos only in iCloud are not downloaded.",
             writes: "Moves photos you confirm to Recently Deleted (iOS asks too), favourites, and albums you name.",
             // Read on the device with PhotoKit and Vision, so no host. A cloud brain gets dates, counts
             // and labels at most: never pixels, places or text found in a photo. That's all `photos.find`

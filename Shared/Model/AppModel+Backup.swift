@@ -1,0 +1,45 @@
+import Foundation
+import InglenookCore
+
+/// The encrypted copy for moving to a new phone. The vault's key never leaves this device, so the
+/// copy is sealed with a passphrase the person chooses, and goes only where they save it.
+extension AppModel {
+    /// Seals what may travel with the passphrase. Brain keys, the Sent log and the rest of what
+    /// belongs to this device stay behind (`Vault.forAnotherDevice`). Stretching the passphrase
+    /// takes a second or two, so it runs off the main thread.
+    func makeEncryptedCopy(passphrase: String) async throws -> Data {
+        let travelling = vault.forAnotherDevice()
+        return try await Task.detached(priority: .userInitiated) {
+            try VaultBackup.seal(travelling, passphrase: passphrase)
+        }.value
+    }
+
+    /// Opens a copy and takes it in, keeping this device's own keys and logs. Returns what
+    /// happened, in words. Nothing changes unless the file opens.
+    func restoreEncryptedCopy(_ file: Data, passphrase: String) async -> (message: String, restored: Bool) {
+        let copy: Vault
+        do {
+            copy = try await Task.detached(priority: .userInitiated) {
+                try VaultBackup.open(file, passphrase: passphrase)
+            }.value
+        } catch {
+            return (error.localizedDescription, false)
+        }
+        guard state == .unlocked else {
+            return ("Inglenook locked before the copy was read, so nothing was changed. Unlock and try again.", false)
+        }
+        update { $0 = $0.restoring(copy) }
+        // iOS's own permissions don't travel. Each source the copy had on asks iOS here, and is
+        // switched off again if iOS says no. Capture makes this device its own inbox key.
+        for id in [ConnectorID.calendar, .reminders, .photos, .capture] {
+            let grant = vault.policy.grant(for: id)
+            if grant.access > .off { await setGrant(grant, for: id) }
+        }
+        await refresh()
+        var message = "Restored. Brain keys aren't in a copy, so add yours again in Settings, Brain."
+        if !vault.personTags.isEmpty {
+            message += " Check who each calendar and list belongs to in Settings, People: iOS names them differently on each device."
+        }
+        return (message, true)
+    }
+}

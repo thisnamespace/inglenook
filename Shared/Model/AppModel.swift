@@ -166,6 +166,9 @@ final class AppModel {
             let unasked = ProcessInfo.processInfo.arguments.contains("-InglenookExtraSupportUnasked")
             vault.extraSupport = unasked ? .off : ExtraSupport(asked: true, features: ExtraSupport.recommended)
             if ProcessInfo.processInfo.arguments.contains("-InglenookSeedLearning") { vault = Self.seededForLearning(vault) }
+            // The first-run list is put away, so the flows start on the Today they were written for,
+            // unless a test asks to see it.
+            vault.app.setupHidden = !ProcessInfo.processInfo.arguments.contains("-InglenookShowSetup")
         }
         #else
         isUITest = false
@@ -184,6 +187,27 @@ final class AppModel {
     /// True when the user chose a briefing but iOS notifications are off for Inglenook.
     private(set) var notificationsDenied = false
 
+    /// True when the vault file is on this device but this device's key can't open it. The lock
+    /// screen then offers Start again. A cancelled or failed Face ID never sets it.
+    private(set) var vaultCannotOpen = false
+    /// Why the last save to the vault failed, or nil. Today shows it until a save works.
+    private(set) var saveProblem: String?
+    /// The tab last in front. In memory only, and kept through a lock, so unlocking returns to it.
+    /// Which tab was open says nothing about the family.
+    var selectedTab = AppTab.today
+    /// When Inglenook left the foreground with a grace before locking, on a clock that can't be set back.
+    @ObservationIgnored private var leftForegroundAt: ContinuousClock.Instant?
+    /// The event just deleted from Today, held so the delete can be undone. In memory only, for
+    /// `undoWindow`, and dropped on lock (rule 6).
+    private(set) var deletedEvent: DeletedEvent?
+
+    struct DeletedEvent {
+        /// What Today said when it went, so Undo is offered beside that message only.
+        let message: String
+        let date: Date
+        fileprivate let copy: DeviceSources.EventCopy
+    }
+
     // MARK: Lock
 
     func unlock() async {
@@ -191,7 +215,16 @@ final class AppModel {
         state = .unlocking
         do {
             let key = try await keyVault.unlock(reason: "Unlock Inglenook")
-            vault = try store.load(key: key)
+            do {
+                vault = try store.load(key: key)
+            } catch let error as VaultError {
+                // The key was read, or made because the Keychain had none, and the file wasn't
+                // sealed with it. Unlocking again can't help, so the lock screen offers Start again.
+                vaultCannotOpen = true
+                state = .failed(error.localizedDescription)
+                return
+            }
+            vaultCannotOpen = false
             self.key = key
             state = .unlocked
             moveKeysIntoVault()
@@ -211,6 +244,9 @@ final class AppModel {
         persist()
         // An answer isn't read out once Inglenook is locked.
         AnswerSpeaker.shared.stop()
+        leftForegroundAt = nil
+        deletedEvent = nil
+        saveProblem = nil
         key = nil
         vault = .fresh
         events = []
@@ -269,10 +305,64 @@ final class AppModel {
         guard let key, !isUITest else { return }
         do {
             try store.save(vault, key: key)
+            saveProblem = nil
         } catch {
-            // A failed save keeps the in-memory copy; the next change tries again.
+            // A failed save keeps the in-memory copy; the next change tries again. The person is
+            // told, because what is only in memory goes when Inglenook locks.
+            saveProblem = "Inglenook couldn't save your last change on this device, so it would be lost when Inglenook locks. \(error.localizedDescription)"
             print("Inglenook: vault save failed: \(error)")
         }
+    }
+
+    /// Today's Try again, after a save failed.
+    func retrySave() { persist() }
+
+    // MARK: Leaving and coming back
+
+    /// The app went to the background. With "At once", the key and all decrypted data leave
+    /// memory now. With a grace they stay until its time is up; reading aloud stops either way.
+    func leftForeground() {
+        guard state == .unlocked else { return }
+        if vault.app.lockAfter == .atOnce {
+            lock()
+            return
+        }
+        persist()
+        AnswerSpeaker.shared.stop()
+        if leftForegroundAt == nil { leftForegroundAt = ContinuousClock.now }
+    }
+
+    /// The app is coming back. Locks if it was away for longer than the grace allows.
+    func cameToForeground() {
+        guard let left = leftForegroundAt else { return }
+        leftForegroundAt = nil
+        guard state == .unlocked else { return }
+        let away = (ContinuousClock.now - left) / .seconds(1)
+        if vault.app.lockAfter.mustLock(awayFor: away) { lock() }
+    }
+
+    /// The phone is locking while Inglenook is still running: Inglenook locks with it, whatever
+    /// the grace.
+    func deviceLocked() {
+        lock()
+    }
+
+    /// From the lock screen, and only when the vault can't be opened: deletes the file nobody can
+    /// read and what sits outside it, makes a new key, and opens an empty Inglenook. It reveals
+    /// nothing, so it needs no Face ID; the unlock that follows does.
+    func startAgain() async {
+        guard vaultCannotOpen, state != .unlocked, state != .unlocking else { return }
+        try? store.erase()
+        _ = try? keyVault.replaceKey()
+        oldKeychainKeys.deleteAll()
+        CheckInLedgerStore.erase()
+        eraseCaptureInbox()
+        #if os(iOS)
+        CheckInClipStore.eraseAll()
+        #endif
+        vaultCannotOpen = false
+        state = .locked
+        await unlock()
     }
 
     func setGrant(_ grant: Grant, for id: ConnectorID) async {
@@ -313,6 +403,7 @@ final class AppModel {
         events = []
         reminders = []
         // Nothing from before the erase is left in memory either.
+        deletedEvent = nil
         pending = []
         outbound = nil
         finishOutbound()
@@ -354,12 +445,60 @@ final class AppModel {
     func deleteEvent(_ event: FamilyEvent) async -> String {
         let action = ProposedAction(tool: "calendar.delete", arguments: ["eventID": event.id])
         if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .onDeviceBrain) { return reason }
+        // Apple's Calendar has no bin, so what the event held is kept in memory for Undo.
+        let copy = sources.copyOfEvent(id: event.id)
         do {
             let message = try await perform(action).message
+            deletedEvent = copy.map { DeletedEvent(message: message, date: Date(), copy: $0) }
             await refresh()
             return message
         } catch {
             return error.localizedDescription
+        }
+    }
+
+    /// Adds back the event just deleted from Today, within `undoWindow`. The person's own tap, on
+    /// their own delete. Guests can't be added back: iOS lets no app set them.
+    func undoDeleteEvent() async -> String {
+        guard let deleted = deletedEvent else { return "There is nothing to undo." }
+        deletedEvent = nil
+        guard Date().timeIntervalSince(deleted.date) <= Self.undoWindow else {
+            return "This can no longer be undone here."
+        }
+        guard canWriteCalendar else { return DeviceSourceError.readOnly.localizedDescription }
+        do {
+            let message = try sources.restoreEvent(deleted.copy)
+            await refresh()
+            return message
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    // MARK: Checking a brain's key
+
+    /// Asks the chosen provider which models it offers, with the key typed or else the one saved.
+    /// The request carries the key and nothing else, goes through the network guard, and is listed
+    /// in the Sent log when it reached the provider.
+    func checkBrain(typedKey: String) async -> (message: String, models: [String]) {
+        let settings = vault.brain
+        let typed = typedKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let purpose = settings.kind == .ollama ? "Checked the connection" : "Checked the key"
+        do {
+            let request = try BrainKeyCheck.request(settings: settings, apiKey: typed.isEmpty ? brainKey(for: settings.kind) : typed)
+            let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
+            if state == .unlocked {
+                update { $0.record(EgressRecord(host: sent.host, purpose: purpose, sources: [], bytesSent: sent.bytesSent)) }
+            }
+            let models = BrainKeyCheck.models(in: sent.data, kind: settings.kind)
+            return (BrainKeyCheck.worked(settings.kind, models: models.count), models)
+        } catch {
+            // A refusal still means the request reached the provider, so it is logged too.
+            if let refused = error as? BrainError, case .provider = refused, state == .unlocked,
+               let host = settings.hosts.first {
+                update { $0.record(EgressRecord(host: host, purpose: purpose, sources: [], bytesSent: 0)) }
+            }
+            return (BrainKeyCheck.problem(error, kind: settings.kind), [])
         }
     }
 
@@ -493,7 +632,24 @@ final class AppModel {
     // MARK: Briefing: the morning notification, the widget and Siri
 
     var briefingPreview: Briefing? {
-        BriefingBuilder.build(for: Date(), events: events, level: vault.briefing.level, calendar: .current, leaveBy: leaveByTimes)
+        BriefingBuilder.build(for: Date(), events: events, level: vault.briefing.level, calendar: .current, leaveBy: leaveByTimes,
+                              weekCycle: vault.weekCycle)
+    }
+
+    // MARK: Week names
+
+    /// The week's name for `date`, such as "Week B", or nil while week names are off.
+    func weekName(on date: Date) -> String? {
+        vault.weekCycle.nameIfOn(on: date, calendar: .current)
+    }
+
+    /// Changes the week names, then brings the widget and the morning notifications up to date.
+    func setWeekCycle(_ change: (inout WeekCycle) -> Void) {
+        var cycle = vault.weekCycle
+        change(&cycle)
+        guard cycle != vault.weekCycle else { return }
+        update { $0.weekCycle = cycle }
+        Task { await syncBriefing() }
     }
 
     func setBriefing(level: BriefingLevel, hour: Int, minute: Int) async {
@@ -518,7 +674,8 @@ final class AppModel {
         WidgetCenter.shared.reloadAllTimelines()
         #endif
         await BriefingScheduler.reschedule(
-            level: outside.level, hour: outside.hour, minute: outside.minute, events: events, leaveBy: leaveByTimes)
+            level: outside.level, hour: outside.hour, minute: outside.minute, events: events, leaveBy: leaveByTimes,
+            weekCycle: outside.weekCycle)
         await syncNudges()
     }
 

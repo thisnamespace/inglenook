@@ -79,6 +79,10 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Settings, Travel: which app opens each journey, how the family usually travels, the margin,
     /// and home if the user saves it as a starting point. Home is listed there, to change or delete.
     public var travel: TravelSettings
+    /// Choices about the app itself: when it locks, and whether the first-run list is put away.
+    public var app: AppSettings
+    /// Settings, Week names: names that take turns week by week, such as "Week A" and "Week B". Off by default.
+    public var weekCycle: WeekCycle
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -103,7 +107,9 @@ public struct Vault: Codable, Sendable, Equatable {
         sitSessions: [SitSession] = [],
         suggestionSkips: [String: Date] = [:],
         profiles: ProfileBook = .empty,
-        travel: TravelSettings = .standard
+        travel: TravelSettings = .standard,
+        app: AppSettings = .standard,
+        weekCycle: WeekCycle = .off
     ) {
         self.version = Vault.currentVersion
         self.policy = policy
@@ -136,6 +142,8 @@ public struct Vault: Codable, Sendable, Equatable {
         self.profiles = profiles
         self.captureInboxKey = nil
         self.travel = travel
+        self.app = app
+        self.weekCycle = weekCycle
     }
 
     enum CodingKeys: String, CodingKey {
@@ -143,7 +151,8 @@ public struct Vault: Codable, Sendable, Equatable {
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers
         case captureInboxKey
-        case taskTimer, checkInTrials, profiles, travel
+        case taskTimer, checkInTrials, profiles, travel, weekCycle
+        case app
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -185,6 +194,8 @@ public struct Vault: Codable, Sendable, Equatable {
         profiles = (try? c.decodeIfPresent(ProfileBook.self, forKey: .profiles)) ?? .empty
         captureInboxKey = try? c.decodeIfPresent(Data.self, forKey: .captureInboxKey)
         travel = (try? c.decodeIfPresent(TravelSettings.self, forKey: .travel)) ?? .standard
+        app = (try? c.decodeIfPresent(AppSettings.self, forKey: .app)) ?? .standard
+        weekCycle = (try? c.decodeIfPresent(WeekCycle.self, forKey: .weekCycle)) ?? .off
     }
 
     /// The saved key for a brain on the user's own account, or nil.
@@ -214,7 +225,8 @@ public struct Vault: Codable, Sendable, Equatable {
             calendarReadable: policy.grant(for: .calendar).access >= .read,
             personTags: personTags,
             remindersReadable: policy.grant(for: .reminders).access >= .read,
-            clashNudges: nudges.newClash ? nudgeHistory.lockScreenCopy : nil)
+            clashNudges: nudges.newClash ? nudgeHistory.lockScreenCopy : nil,
+            weekCycle: weekCycle)
     }
 
     public var networkGuard: NetworkGuard {
@@ -239,6 +251,36 @@ public struct Vault: Codable, Sendable, Equatable {
     }
 
     public mutating func clearActionLog() { actionLog.removeAll() }
+
+    /// What an encrypted copy carries to another device: everything except what belongs to this
+    /// one. Brain keys stay behind, so a copy that is opened never gives up a key. So do the Sent
+    /// log and the list of changes made without asking, which record what this device did, the
+    /// consents given here, Capture's inbox key, the Mac connector switch and a running timer.
+    public func forAnotherDevice() -> Vault {
+        var copy = self
+        copy.brainKeys = [:]
+        copy.ledger = []
+        copy.actionLog = []
+        copy.cloudConsents = []
+        copy.captureInboxKey = nil
+        copy.localConnectorEnabled = false
+        copy.taskTimer = nil
+        return copy
+    }
+
+    /// This vault after a copy is restored into it: the copy's contents, with what belongs to
+    /// this device kept as it was. A restore can't bring in a key, and can't wipe the Sent log.
+    public func restoring(_ copy: Vault) -> Vault {
+        var next = copy.forAnotherDevice()
+        next.brainKeys = brainKeys
+        next.ledger = ledger
+        next.actionLog = actionLog
+        next.cloudConsents = cloudConsents
+        next.captureInboxKey = captureInboxKey
+        next.localConnectorEnabled = localConnectorEnabled
+        next.taskTimer = taskTimer
+        return next
+    }
 
     /// True when a send to the chosen brain must wait for the consent sheet.
     public var needsCloudConsent: Bool {
@@ -272,6 +314,16 @@ public struct Vault: Codable, Sendable, Equatable {
 public enum VaultError: Error, Equatable, Sendable {
     case wrongKeySize
     case cannotOpen
+}
+
+extension VaultError: LocalizedError {
+    /// Words for the lock screen. Without them the person would read "VaultError error 1".
+    public var errorDescription: String? {
+        switch self {
+        case .wrongKeySize: "Inglenook's key on this device isn't the right size, so it can't be used."
+        case .cannotOpen: "Inglenook's data on this device can't be opened with this device's key."
+        }
+    }
 }
 
 /// AES-256-GCM over the vault's JSON. The key lives in the Keychain behind Face ID or Touch ID;

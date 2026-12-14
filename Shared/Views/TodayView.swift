@@ -23,6 +23,10 @@ struct TodayView: View {
     var body: some View {
         NavigationStack {
             List {
+                SaveProblemSection()
+
+                SetupSection()
+
                 TaskTimerSection(onError: { message = $0 })
 
                 CheckInSection(open: $checkIn)
@@ -93,7 +97,7 @@ struct TodayView: View {
 
                 if calendarOn {
                     ForEach(days, id: \.self) { day in
-                        Section(day.formatted(.dateTime.weekday(.wide).day().month(.wide))) {
+                        Section(dayHeader(day)) {
                             let list = model.events.filter { Calendar.current.isDate($0.start, inSameDayAs: day) }
                             if list.isEmpty {
                                 Text("Nothing on")
@@ -119,6 +123,9 @@ struct TodayView: View {
                             title: "Calendars are off",
                             systemImage: "calendar.badge.exclamationmark",
                             message: "Turn them on in Settings, Connections. Inglenook reads them on this device only.")
+                        NavigationLink("Open Calendars in Connections") {
+                            ConnectorView(manifest: ConnectorManifest.manifest(for: .calendar))
+                        }
                     }
                 }
             }
@@ -203,6 +210,17 @@ struct TodayView: View {
             }
             .alert("Done", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
                 Button("OK") { message = nil }
+                // Apple's Calendar has no bin, so the moment after a delete is the chance to undo it.
+                if let deleted = model.deletedEvent, deleted.message == message {
+                    Button("Undo") {
+                        Task {
+                            let result = await model.undoDeleteEvent()
+                            // After this alert has closed, so its closing doesn't clear the result.
+                            try? await Task.sleep(for: .milliseconds(400))
+                            message = result
+                        }
+                    }
+                }
             } message: {
                 Text(message ?? "")
             }
@@ -220,6 +238,17 @@ struct TodayView: View {
     private var days: [Date] {
         let start = Calendar.current.startOfDay(for: Date())
         return (0..<7).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    /// "Monday 14 December", with the week's name on today and on the first day of each new week:
+    /// "Monday 21 December, Week A".
+    private func dayHeader(_ day: Date) -> String {
+        let date = day.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        guard let name = model.weekName(on: day) else { return date }
+        let calendar = Calendar.current
+        let isFirst = calendar.isDateInToday(day)
+        let startsWeek = calendar.dateInterval(of: .weekOfYear, for: day)?.start == calendar.startOfDay(for: day)
+        return isFirst || startsWeek ? "\(date), \(name)" : date
     }
 }
 
@@ -286,6 +315,11 @@ struct PendingRow: View {
                 }
             }
             .accessibilityElement(children: .combine)
+            // A photo has no title to name, so a card that asks to move photos shows them, read from
+            // this device while the card is on screen. Confirm is the tap rule 4 rests on.
+            if item.action.tool == "photos.delete", model.vault.policy.allows(.read, on: .photos) {
+                PhotoTileStrip(tiles: PhotoCleanupRules.tiles(ids: AppModel.photoIDs(item.action.arguments)))
+            }
             // A message, an email, an invite or a Shortcut leaves the device once you send it.
             if let destination = ToolDescriptor.descriptor(item.action.tool)?.leavesDeviceTo {
                 BoundaryBadge(leavesTo: destination)
