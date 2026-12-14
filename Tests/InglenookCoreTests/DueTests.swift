@@ -236,3 +236,117 @@ struct DueTests {
         #expect(SubscriptionReview.question([Self.sub("a", "Music", service: nil), Self.sub("b", "Films", service: " ")]) == nil)
     }
 }
+
+/// Reading captured text for things that are due. Every letter, receipt and list here is invented.
+@Suite("Due and lent: reading a capture")
+struct DueReaderTests {
+    static let utc = DueTests.utc
+    /// 15 Mar 2027, 12:00 UTC.
+    static let now = DueTests.now
+
+    func read(_ text: String) -> [DueProposal] { DueReader.read(text, now: Self.now, calendar: Self.utc) }
+
+    func day(_ date: Date?) -> String {
+        guard let date else { return "none" }
+        let parts = Self.utc.dateComponents([.year, .month, .day], from: date)
+        return "\(parts.year ?? 0)-\(parts.month ?? 0)-\(parts.day ?? 0)"
+    }
+
+    @Test func anMOTReminderLetterBecomesAnMOT() {
+        let found = read("""
+        Sample Garage
+        Your vehicle's MOT expires on 10 April 2027.
+        Call us to book.
+        """)
+        #expect(found.map(\.kind) == [.mot])
+        #expect(found.first?.title == "MOT")
+        #expect(day(found.first?.due) == "2027-4-10")
+        #expect(found.first?.from == "Your vehicle's MOT expires on 10 April 2027.")
+    }
+
+    @Test func anInsuranceLetterSaysWhichKind() {
+        let found = read("Sample Insurance Ltd\nYour car insurance policy renews on 2 May 2027.\nYour renewal price is £412.50.")
+        #expect(found.map(\.title) == ["Car insurance"])
+        #expect(found.first?.kind == .insurance)
+        #expect(day(found.first?.due) == "2027-5-2")
+    }
+
+    @Test func aPassportsExpiryIsRead() {
+        let found = read("Passport\nDate of expiry 14/08/2027")
+        #expect(found.map(\.kind) == [.passport])
+        #expect(found.first?.title == "Passport")
+        #expect(day(found.first?.due) == "2027-8-14")
+    }
+
+    @Test func textThatNamesNoKindNeedsPlainRenewalWords() {
+        let found = read("Your renewal date is 1 June 2027")
+        #expect(found.map(\.kind) == [.renewal])
+        #expect(found.first?.title == "Renewal")
+        #expect(day(found.first?.due) == "2027-6-1")
+        #expect(read("Homework is due on Friday 19 March").isEmpty)
+    }
+
+    @Test func aMembershipWithANameIsReadAsASubscription() {
+        let found = read("Sample Club\nMembership renewal date: 1 June 2027")
+        #expect(found.map(\.kind) == [.subscription])
+        #expect(found.first?.title == "Sample Club")
+        #expect(day(found.first?.due) == "2027-6-1")
+    }
+
+    @Test func aLibraryReceiptBecomesOneLoanWithTheSoonestDate() {
+        let found = read("""
+        Sample Town Library
+        The Invented Bear   Due 05/04/2027
+        A Made-up Atlas     Due 29/03/2027
+        Stories Nobody Wrote  Due 05/04/2027
+        Thank you for borrowing
+        """)
+        #expect(found.count == 1)
+        #expect(found.first?.title == "Library books")
+        #expect(found.first?.extras.count == 3)
+        #expect(day(found.first?.due) == "2027-3-29")
+    }
+
+    @Test func aReceiptsOwnCountIsUsed() {
+        let found = read("Sample Library loans\n6 items due back 01/04/2027")
+        #expect(found.first?.extras.count == 6)
+        #expect(read("Sample Library\n1 item due 01/04/2027").first?.title == "Library book")
+    }
+
+    @Test func aListOfSubscriptionsBecomesOneProposalEach() {
+        let found = read("""
+        Subscriptions
+        Tunes
+        Individual (Monthly) £10.99
+        Renews 3 April
+        Cloudbox
+        200 GB £29.99 a year
+        Next billing date 20 June 2027
+        Film Club
+        Free trial, then £7.99
+        Trial ends 17 March
+        """)
+        #expect(found.map(\.title) == ["Tunes", "Cloudbox", "Film Club trial"])
+        #expect(found.map(\.kind) == [.subscription, .subscription, .trial])
+        #expect(found.map { $0.extras.service ?? "" } == ["Tunes", "Cloudbox", "Film Club"])
+        #expect(found.map { $0.extras.price?.text ?? "" } == ["£10.99 a month", "£29.99 a year", "£7.99 a month"])
+        #expect(found.map { day($0.due) } == ["2027-4-3", "2027-6-20", "2027-3-17"])
+    }
+
+    @Test func aDateWithNoYearIsTheNextOne() {
+        let found = read("Tunes\nRenews 3 January")
+        #expect(day(found.first?.due) == "2028-1-3")
+    }
+
+    @Test func textWithNothingDueProposesNothing() {
+        #expect(read("Swimming is on Tuesday at 5pm. Bring a towel.").isEmpty)
+        #expect(read("").isEmpty)
+    }
+
+    @Test func pricesAreReadWithTheirPeriod() {
+        #expect(DueReader.price(in: "£9.99 per month") == Price(pence: 999, period: .monthly))
+        #expect(DueReader.price(in: "Annual plan £120") == Price(pence: 12000, period: .yearly))
+        #expect(DueReader.price(in: "£3 weekly") == Price(pence: 300, period: .weekly))
+        #expect(DueReader.price(in: "no price here") == nil)
+    }
+}
