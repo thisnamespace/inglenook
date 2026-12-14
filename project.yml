@@ -27,6 +27,16 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.4.0"
     CURRENT_PROJECT_VERSION: "1"
+    # Apple's Enhanced Security: pointer authentication (arm64e), typed allocators, stack zeroing
+    # and the security warnings, for every target. The runtime half is the hardened-process
+    # entitlements on the two apps below.
+    ENABLE_ENHANCED_SECURITY: YES
+    # Except pointer authentication: it builds the apps for arm64e, but Xcode builds Swift
+    # packages (InglenookCore, InglenookSocket) for arm64 only, so the two can't link. Inglenook's
+    # own code is Swift and its crypto is CryptoKit, so little is lost. Apple's only switch for
+    # packages is a workspace setting for iOS (iOSPackagesShouldBuildARM64e) in the project
+    # XcodeGen makes and nobody commits.
+    ENABLE_POINTER_AUTHENTICATION: NO
 targets:
   Inglenook:
     type: application
@@ -43,6 +53,16 @@ targets:
         # Shared with the widget and the share extension: holds only what rule 10 allows outside the
         # vault, which includes Capture's sealed inbox.
         com.apple.security.application-groups: [group.com.thisnamespace.inglenook]
+        # Enhanced Security, version 2: a hardened heap, read-only dyld state and the platform
+        # restrictions. Memory tagging (A19 and M5 chips on) runs in soft mode: a memory bug
+        # writes a crash report instead of stopping the app, until those reports are read.
+        com.apple.security.hardened-process: true
+        com.apple.security.hardened-process.enhanced-security-version-string: "2"
+        com.apple.security.hardened-process.hardened-heap: true
+        com.apple.security.hardened-process.dyld-ro: true
+        com.apple.security.hardened-process.platform-restrictions-string: "2"
+        com.apple.security.hardened-process.checked-allocations: true
+        com.apple.security.hardened-process.checked-allocations.soft-mode: true
     info:
       path: Platforms/iOS/Info.plist
       properties:
@@ -166,6 +186,16 @@ targets:
         com.apple.security.personal-information.photos-library: true
         # Leave-by times from where the Mac is, only if Travel times is on and no home is saved (2.11).
         com.apple.security.personal-information.location: true
+        # Enhanced Security, version 2: a hardened heap, read-only dyld state and the platform
+        # restrictions. Memory tagging (A19 and M5 chips on) runs in soft mode: a memory bug
+        # writes a crash report instead of stopping the app, until those reports are read.
+        com.apple.security.hardened-process: true
+        com.apple.security.hardened-process.enhanced-security-version-string: "2"
+        com.apple.security.hardened-process.hardened-heap: true
+        com.apple.security.hardened-process.dyld-ro: true
+        com.apple.security.hardened-process.platform-restrictions-string: "2"
+        com.apple.security.hardened-process.checked-allocations: true
+        com.apple.security.hardened-process.checked-allocations.soft-mode: true
     info:
       path: Platforms/macOS/Info.plist
       properties:
