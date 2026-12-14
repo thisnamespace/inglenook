@@ -493,7 +493,24 @@ final class AppModel {
     // MARK: Briefing: the morning notification, the widget and Siri
 
     var briefingPreview: Briefing? {
-        BriefingBuilder.build(for: Date(), events: events, level: vault.briefing.level, calendar: .current, leaveBy: leaveByTimes)
+        BriefingBuilder.build(for: Date(), events: events, level: vault.briefing.level, calendar: .current, leaveBy: leaveByTimes,
+                              weekCycle: vault.weekCycle)
+    }
+
+    // MARK: Week names
+
+    /// The week's name for `date`, such as "Week B", or nil while week names are off.
+    func weekName(on date: Date) -> String? {
+        vault.weekCycle.nameIfOn(on: date, calendar: .current)
+    }
+
+    /// Changes the week names, then brings the widget and the morning notifications up to date.
+    func setWeekCycle(_ change: (inout WeekCycle) -> Void) {
+        var cycle = vault.weekCycle
+        change(&cycle)
+        guard cycle != vault.weekCycle else { return }
+        update { $0.weekCycle = cycle }
+        Task { await syncBriefing() }
     }
 
     func setBriefing(level: BriefingLevel, hour: Int, minute: Int) async {
@@ -518,7 +535,8 @@ final class AppModel {
         WidgetCenter.shared.reloadAllTimelines()
         #endif
         await BriefingScheduler.reschedule(
-            level: outside.level, hour: outside.hour, minute: outside.minute, events: events, leaveBy: leaveByTimes)
+            level: outside.level, hour: outside.hour, minute: outside.minute, events: events, leaveBy: leaveByTimes,
+            weekCycle: outside.weekCycle)
         await syncNudges()
     }
 

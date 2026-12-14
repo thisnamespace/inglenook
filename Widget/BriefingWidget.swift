@@ -58,7 +58,8 @@ struct BriefingProvider: TimelineProvider {
         return dates.sorted().map { date in
             BriefingEntry(
                 date: date,
-                board: WidgetBoardBuilder.build(now: date, events: snapshot.events, level: settings.level, calendar: calendar),
+                board: WidgetBoardBuilder.build(now: date, events: snapshot.events, level: settings.level, calendar: calendar,
+                                                weekCycle: settings.weekCycle),
                 colours: snapshot.colours,
                 checkIns: CheckInPlanner.waiting(items, ledger: ticked, now: date, started: true, calendar: calendar))
         }
@@ -126,9 +127,16 @@ private struct DateBlock: View {
                 .widgetAccentable()
             Text(board.dayNumber)
                 .font(.system(.largeTitle, design: .serif, weight: .bold))
+            // Present only at Titles, times and names.
+            if let weekName = board.weekName {
+                Text(weekName)
+                    .font(.caption)
+                    .lineLimit(1)
+                    .padding(.top, 2)
+            }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(board.weekday) \(board.dayNumber)")
+        .accessibilityLabel([board.weekday + " " + board.dayNumber, board.weekName].compactMap { $0 }.joined(separator: ", "))
     }
 }
 
@@ -354,7 +362,12 @@ private struct SmallBoard: View {
                     .font(.system(.title2, design: .serif, weight: .bold))
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(board.weekday) \(board.dayNumber)")
+            .accessibilityLabel([board.weekday + " " + board.dayNumber, board.weekName].compactMap { $0 }.joined(separator: ", "))
+            if let weekName = board.weekName {
+                Text(weekName)
+                    .font(.caption)
+                    .lineLimit(1)
+            }
             ViewThatFits(in: .vertical) {
                 VStack(alignment: .leading, spacing: 6) {
                     AllDayChips(board: board, colours: colours, count: 1)

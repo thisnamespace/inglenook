@@ -117,6 +117,8 @@ Inglenook's own data sits behind Face ID. A notification, a widget and Siri all 
 
 The notifications are local. Inglenook works them out for the next 7 mornings each time you open it, so a briefing can be out of date if the calendar changed since. The widget reads the calendar live and hides its events and counts when the phone is locked. It shows today's date and all-day events, then the rest of today, or tomorrow once today's events are over. At Titles, times and names it also reads each calendar's colour to draw the bar beside an event, and marks clashing events. At Counts only it shows the number of events, the next start time and the number of clashes.
 
+Week names (Settings, Week names, off by default) take turns each week, such as "Week A" and "Week B" or "With Mum" and "With Dad". They show beside the date on Today and the Board. A name such as "With Dad" is a title, so only at Titles, times and names does the file outside the vault hold the names and the week they start from, the widget show this week's name under the date, and the morning notification say "It's Week B". At Counts only none of them does.
+
 Leave-by times are worked out by the app while it is unlocked, so they can be out of date until Inglenook is next opened. The widget doesn't show them yet.
 
 Siri's "What's left to do" follows the same level: at Counts only it says how many reminders are due today and overdue, with no titles or names. It says nothing about reminders unless Reminders are switched on in Inglenook.

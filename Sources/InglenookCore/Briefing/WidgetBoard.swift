@@ -52,10 +52,12 @@ public struct WidgetBoard: Sendable, Equatable {
     public var listed: [Item]
     /// Events left out of `listed` because of the cap.
     public var more: Int
+    /// This week's name, such as "Week B". Nil at `.summary` and while week names are off.
+    public var weekName: String?
 
     public init(level: BriefingLevel, weekday: String, dayNumber: String, showsTomorrow: Bool = false, eventCount: Int = 0,
                 clashCount: Int = 0, nextNote: String? = nil, emptyNote: String? = nil, allDay: [Item] = [],
-                listed: [Item] = [], more: Int = 0) {
+                listed: [Item] = [], more: Int = 0, weekName: String? = nil) {
         self.level = level
         self.weekday = weekday
         self.dayNumber = dayNumber
@@ -67,6 +69,7 @@ public struct WidgetBoard: Sendable, Equatable {
         self.allDay = allDay
         self.listed = listed
         self.more = more
+        self.weekName = weekName
     }
 }
 
@@ -75,7 +78,8 @@ public enum WidgetBoardBuilder {
     public static let maxAllDay = 4
 
     /// The board at `now`, or nil when the level is off. `events` should cover today and tomorrow.
-    public static func build(now: Date, events: [FamilyEvent], level: BriefingLevel, calendar: Calendar) -> WidgetBoard? {
+    public static func build(now: Date, events: [FamilyEvent], level: BriefingLevel, calendar: Calendar,
+                             weekCycle: WeekCycle? = nil) -> WidgetBoard? {
         guard level != .off else { return nil }
         let today = calendar.startOfDay(for: now)
         guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: today),
@@ -142,6 +146,7 @@ public enum WidgetBoardBuilder {
                 item($0, dayStart: dayStart, dayEnd: dayEnd, clashing: clashing, calendar: calendar)
             }
             board.more = max(0, listedEvents.count - maxListed)
+            board.weekName = weekCycle?.nameIfOn(on: today, calendar: calendar)
         }
         return board
     }

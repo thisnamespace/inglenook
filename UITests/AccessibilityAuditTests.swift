@@ -610,6 +610,26 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Settings, Week names, off and then with the names showing.
+    @MainActor
+    func testWeekNamesPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Week names'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Week names", into: &findings)
+        let toggle = app.switches["Week names"].firstMatch
+        tapWhenVisible(toggle, in: app)
+        if toggle.value as? String != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        settle(app)
+        XCTAssertTrue(app.textFields["Name of week 1"].waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "Week names, on", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Audits the screen showing, for a launch at an accessibility text size. Dynamic Type is left
     /// out: at that size the clipped-text check is the one that shows a row that doesn't grow.
     ///

@@ -115,6 +115,16 @@ struct SettingsView: View {
 
                 Section {
                     NavigationLink {
+                        WeekNamesView()
+                    } label: {
+                        ValueRow("Week names", value: model.weekName(on: Date()) ?? "Off")
+                    }
+                } footer: {
+                    FooterText("Names that take turns each week, such as Week A and Week B.")
+                }
+
+                Section {
+                    NavigationLink {
                         ExtraSupportView()
                     } label: {
                         ValueRow("Extra support", value: model.extraSupport.isOn ? "On" : "Off")

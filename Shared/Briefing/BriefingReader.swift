@@ -153,7 +153,8 @@ enum BriefingReader {
         let events = CalendarReader.events(store: EKEventStore(), from: start, to: end, personTags: settings.personTags)
         // Leave-by times the app worked out while unlocked, under hashed keys (rule 10).
         let leaveBy = LeaveByPlanner.times(fromLockScreen: settings.leaveBy, events: events)
-        return BriefingBuilder.build(for: now, events: events, level: settings.level, calendar: calendar, leaveBy: leaveBy)
+        return BriefingBuilder.build(for: now, events: events, level: settings.level, calendar: calendar, leaveBy: leaveBy,
+                                     weekCycle: settings.weekCycle)
     }
 }
 
