@@ -36,6 +36,8 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                ToolsSection()
+
                 Section {
                     NavigationLink {
                         BrainSettingsView()
@@ -133,6 +135,16 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Picker("Lock when you leave", selection: Binding(
+                        get: { model.vault.app.lockAfter },
+                        set: { delay in model.update { $0.app.lockAfter = delay } })) {
+                        ForEach(LockDelay.allCases) { Text($0.label).tag($0) }
+                    }
+                } footer: {
+                    FooterText(model.vault.app.lockAfter.footer)
+                }
+
+                Section {
                     Button("Lock now") { model.lock() }
                     // The system's red misses 4.5:1 on a grouped row, so the label takes the brand's danger.
                     Button(role: .destructive) { confirmErase = true } label: {
@@ -185,6 +197,10 @@ struct BrainSettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var apiKey = ""
     @State private var saved = false
+    @State private var checking = false
+    @State private var checkResult: String?
+    /// The models the provider listed at the last check. In memory only.
+    @State private var offered: [String] = []
 
     var body: some View {
         let brain = model.vault.brain
@@ -206,6 +222,15 @@ struct BrainSettingsView: View {
                         get: { brain.model },
                         set: { value in model.update { $0.brain.model = value } }))
                         .plainInput()
+                    // Filled by a check below, so a model's name needn't be typed from memory.
+                    if !offered.isEmpty {
+                        Picker("From \(brain.kind.name)", selection: Binding(
+                            get: { brain.model },
+                            set: { value in model.update { $0.brain.model = value } })) {
+                            if !offered.contains(brain.model) { Text(brain.model).tag(brain.model) }
+                            ForEach(offered, id: \.self) { Text($0).tag($0) }
+                        }
+                    }
                 }
             }
 
@@ -216,6 +241,9 @@ struct BrainSettingsView: View {
                         set: { value in model.update { $0.brain.ollamaHost = value } }))
                         .plainInput()
                         .urlKeyboard()
+                    Button(checking ? "Checking" : "Check connection") { check() }
+                        .disabled(checking || brain.ollamaHost.trimmingCharacters(in: .whitespaces).isEmpty)
+                    if let checkResult { Text(checkResult) }
                 }
             }
 
@@ -236,10 +264,13 @@ struct BrainSettingsView: View {
                         model.setBrainKey(nil, for: brain.kind)
                         saved = false
                     }
+                    Button(checking ? "Checking" : "Check key") { check() }
+                        .disabled(checking || (apiKey.isEmpty && !saved))
+                    if let checkResult { Text(checkResult) }
                 } header: {
                     Text("Your key")
                 } footer: {
-                    FooterText("Kept in Inglenook's encrypted vault on this device only, behind Face ID. It's sent to \(brain.hosts.joined(separator: ", ")) with each question, and nowhere else.")
+                    FooterText("Kept in Inglenook's encrypted vault on this device only, behind Face ID. It's sent to \(brain.hosts.joined(separator: ", ")) with each question, and nowhere else. Check key asks which models the key can use: it sends the key and nothing else, and is listed in the Sent log.")
                 }
             }
 
@@ -285,7 +316,24 @@ struct BrainSettingsView: View {
         }
         .navigationTitle("Brain")
         .onAppear { saved = model.brainKey(for: brain.kind) != nil }
-        .onChange(of: brain.kind) { _, kind in saved = model.brainKey(for: kind) != nil }
+        .onChange(of: brain.kind) { _, kind in
+            saved = model.brainKey(for: kind) != nil
+            checkResult = nil
+            offered = []
+        }
+    }
+
+    /// Checks the key typed, or else the one saved, and fills the model list from the answer.
+    private func check() {
+        checking = true
+        checkResult = nil
+        let typed = apiKey
+        Task {
+            let result = await model.checkBrain(typedKey: typed)
+            checkResult = result.message
+            offered = result.models
+            checking = false
+        }
     }
 
     private func footer(for kind: BrainKind) -> String {
@@ -822,30 +870,47 @@ struct FactEditor: View {
 
 struct LedgerView: View {
     @Environment(AppModel.self) private var model
+    @State private var confirmClear = false
 
     var body: some View {
+        let ledger = model.vault.ledger
         List {
-            if model.vault.ledger.isEmpty {
+            if ledger.isEmpty {
                 EmptyState(title: "Nothing sent", systemImage: "checkmark.shield",
                            message: "Inglenook hasn't sent anything off this device.")
-            }
-            ForEach(model.vault.ledger) { record in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(record.host).font(.headline)
-                    // MapKit and the Mac connector don't count bytes, so none is claimed.
-                    Text(record.bytesSent > 0 ? "\(record.purpose), \(record.bytesSent) bytes" : record.purpose)
-                    Text(record.sources.isEmpty ? "No sources shared" : "Shared: " + record.sources.map { ConnectorManifest.manifest(for: $0).name }.joined(separator: ", "))
-                        .font(.footnote)
-                    Text(record.date, format: .dateTime).font(.footnote)
+            } else {
+                // The log in one sentence, worked out from the rows below.
+                Section {
+                    Text(LedgerSummary.recent(ledger, now: Date()).text)
                 }
-                .accessibilityElement(children: .combine)
+            }
+            ForEach(LedgerSummary.byDay(ledger, calendar: .current)) { day in
+                Section(day.day.formatted(.dateTime.weekday(.wide).day().month(.wide))) {
+                    ForEach(day.records) { record in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(record.host).font(.headline)
+                            // MapKit and the Mac connector don't count bytes, so none is claimed.
+                            Text(record.bytesSent > 0 ? "\(record.purpose), \(record.bytesSent) bytes" : record.purpose)
+                            Text(record.sources.isEmpty ? "No sources shared" : "Shared: " + record.sources.map { ConnectorManifest.manifest(for: $0).name }.joined(separator: ", "))
+                                .font(.footnote)
+                            Text(record.date, format: .dateTime).font(.footnote)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
             }
         }
         .navigationTitle("Sent log")
         .toolbar {
-            if !model.vault.ledger.isEmpty {
-                Button("Clear") { model.update { $0.clearLedger() } }
+            if !ledger.isEmpty {
+                Button("Clear") { confirmClear = true }
             }
+        }
+        // The log is the proof of what left this device, so clearing it takes a second tap.
+        .confirmationDialog("Clear the Sent log?", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("Clear the log", role: .destructive) { model.update { $0.clearLedger() } }
+        } message: {
+            Text("The record of what left this device is deleted and can't be brought back. Nothing else changes.")
         }
     }
 }
@@ -894,6 +959,7 @@ struct ConnectorHelpView: View {
 /// Changes made under "Allow and tell me". Like the Sent log: what happened, never what it was about.
 struct ActionLogView: View {
     @Environment(AppModel.self) private var model
+    @State private var confirmClear = false
 
     var body: some View {
         List {
@@ -913,8 +979,13 @@ struct ActionLogView: View {
         .navigationTitle("Done without asking")
         .toolbar {
             if !model.vault.actionLog.isEmpty {
-                Button("Clear") { model.clearActionLog() }
+                Button("Clear") { confirmClear = true }
             }
+        }
+        .confirmationDialog("Clear this list?", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("Clear the list", role: .destructive) { model.clearActionLog() }
+        } message: {
+            Text("The record of changes made without asking is deleted and can't be brought back. The changes themselves stay.")
         }
     }
 }

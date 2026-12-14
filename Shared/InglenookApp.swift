@@ -1,5 +1,8 @@
 import InglenookCore
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 @main
 struct InglenookApp: App {
@@ -24,6 +27,12 @@ struct InglenookApp: App {
                         PrivacyCover()
                     }
                 }
+                // The phone is locking with Inglenook still running: it locks too, whatever grace
+                // is set in Settings. A suspended app isn't told, so the grace's own time is the
+                // limit then.
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
+                    model.deviceLocked()
+                }
                 #endif
         }
         #if os(macOS)
@@ -41,11 +50,16 @@ struct InglenookApp: App {
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .background:
-                model.lock()
+                // Locks at once unless a grace is set in Settings, which starts the clock instead.
+                model.leftForeground()
                 #if os(iOS)
                 BackgroundNudges.schedule()
                 #endif
+            case .inactive:
+                // On the way back from the background, behind the cover: lock if the grace is over.
+                model.cameToForeground()
             case .active:
+                model.cameToForeground()
                 model.sweepCaptureInbox()
                 Task { await model.refresh() }
             default: break
@@ -178,12 +192,22 @@ enum AppTab: Hashable, CaseIterable {
 
 struct MainTabs: View {
     @Environment(AppModel.self) private var model
-    @State private var selection = AppTab.today
+    /// This window's tab, once one is chosen in it. Until then it shows the tab last in front, which
+    /// the model keeps through a lock: unlocking returns to where you were, not to Today.
+    @State private var chosen: AppTab?
     @State private var findRequest = 0
+
+    private var selection: Binding<AppTab> {
+        Binding(get: { chosen ?? model.selectedTab },
+                set: { tab in
+                    chosen = tab
+                    model.selectedTab = tab
+                })
+    }
 
     var body: some View {
         // A tab bar on iPhone; a sidebar on iPad and Mac.
-        TabView(selection: $selection) {
+        TabView(selection: selection) {
             // Five tabs is the most an iPhone shows without a "More" tab. Skills live under Settings.
             Tab("Today", systemImage: "calendar", value: AppTab.today) { TodayView() }
             Tab("To do", systemImage: "checklist", value: AppTab.toDo) { ToDoView(findRequest: findRequest) }
@@ -192,36 +216,36 @@ struct MainTabs: View {
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
         }
         .tabViewStyle(.sidebarAdaptable)
-        .focusedSceneValue(\.selectedTab, $selection)
+        .focusedSceneValue(\.selectedTab, selection)
         .focusedSceneValue(\.findRequest, $findRequest)
         // The speaking mark floats above every tab while an answer is read aloud.
         .overlay(alignment: .topTrailing) {
-            SpeakingMarkOverlay { selection = .ask }
+            SpeakingMarkOverlay { selection.wrappedValue = .ask }
         }
         #if os(iOS)
         // A hands-free conversation carries on from any tab, like a call, with a bar to end it.
-        .handsFreeCall { selection = .ask }
+        .handsFreeCall { selection.wrappedValue = .ask }
         #endif
         // Siri handed over an event to add: show Ask, which picks it up.
         .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in
-            if phrase != nil { selection = .ask }
+            if phrase != nil { selection.wrappedValue = .ask }
         }
         // "Break this down" on a to-do: show Ask, which asks it.
         .onChange(of: IntentInbox.shared.pendingAsk, initial: true) { _, ask in
-            if ask != nil { selection = .ask }
+            if ask != nil { selection.wrappedValue = .ask }
         }
         // "Talk to Inglenook": show Ask, where the mic starts listening.
         .onChange(of: IntentInbox.shared.startTalking, initial: true) { _, talk in
-            if talk { selection = .ask }
+            if talk { selection.wrappedValue = .ask }
         }
         // Siri handed over a chore: show To do, which opens the form.
         .onChange(of: IntentInbox.shared.pendingChore, initial: true) { _, chore in
-            if chore != nil { selection = .toDo }
+            if chore != nil { selection.wrappedValue = .toDo }
         }
         // A check-in's notification was tapped: show Today and record the button pressed.
         .onChange(of: NotificationResponder.shared.pendingCheckIn, initial: true) { _, response in
             guard response != nil else { return }
-            selection = .today
+            selection.wrappedValue = .today
             Task { await model.takeCheckInResponse() }
         }
         // Done was pressed on a check-in's notification without opening Inglenook: take it in now
@@ -231,13 +255,15 @@ struct MainTabs: View {
         }
         // "Read this in Inglenook" handed something over: show Today, which opens Capture.
         .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
-            if pending { selection = .today }
+            if pending { selection.wrappedValue = .today }
         }
     }
 }
 
 struct LockView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var confirmStartAgain = false
 
     var body: some View {
         VStack(spacing: 24) {
@@ -252,7 +278,22 @@ struct LockView: View {
                 Label(message, systemImage: "exclamationmark.octagon")
                     .multilineTextAlignment(.center)
             }
+            if model.vaultCannotOpen {
+                // Unlocking again can't help: the key that sealed the data is gone from this device.
+                Text("This happens when the key was removed from this device, for example because the phone's passcode was turned off. What Inglenook stored can't be recovered. Your calendars, reminders and photos are not touched.")
+                    .multilineTextAlignment(.center)
+            }
             Spacer()
+            if model.vaultCannotOpen {
+                Button {
+                    confirmStartAgain = true
+                } label: {
+                    Text("Start again")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+            }
             Button {
                 Task { await model.unlock() }
             } label: {
@@ -265,8 +306,18 @@ struct LockView: View {
             .disabled(model.state == .unlocking)
         }
         .padding(32)
-        .task {
-            if model.state == .locked { await model.unlock() }
+        .confirmationDialog("Start again with an empty Inglenook?", isPresented: $confirmStartAgain, titleVisibility: .visible) {
+            Button("Erase and start again", role: .destructive) {
+                Task { await model.startAgain() }
+            }
+        } message: {
+            Text("What Inglenook stored on this device is deleted: grants, skills, memory, the logs and brain keys. It can't be opened as it is. Your calendars, reminders and photos are not touched.")
+        }
+        // Face ID can't run while the app is in the background, which is where a lock on leaving
+        // happens. So Inglenook asks once it is in front, at launch and on every return.
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            guard phase == .active, model.state == .locked else { return }
+            Task { await model.unlock() }
         }
     }
 }

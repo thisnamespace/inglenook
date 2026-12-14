@@ -140,6 +140,13 @@ struct ConversationThread: View {
                 if model.exchanges.isEmpty {
                     Section {
                         Text("Ask about the week, then follow up: \u{201C}And Saturday?\u{201D} Inglenook remembers the conversation until it locks.")
+                        // Somewhere to start, from what is switched on. Fixed text, sent like a typed question.
+                        ForEach(AskStarters.questions(policy: model.vault.policy), id: \.self) { starter in
+                            Button(starter) {
+                                Task { await model.say(starter) }
+                            }
+                            .disabled(thinking)
+                        }
                     } footer: {
                         FooterText(footer)
                     }
@@ -154,6 +161,8 @@ struct ConversationThread: View {
                             Text(exchange.question)
                                 .font(.body.weight(.semibold))
                                 .accessibilityLabel("You: \(exchange.question)")
+                            // A screen of Inglenook's own that does this, if the question asks for one.
+                            AskShortcutRow(question: exchange.question)
                         }
                         if let result = exchange.result {
                             // The label goes on a wrapper, not on the text. On the Mac, selectable text

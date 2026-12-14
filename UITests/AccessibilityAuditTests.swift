@@ -243,6 +243,26 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// The first-run list on Today: the promise, the four steps and Put this list away, at an
+    /// accessibility text size. Every other test starts with the list put away.
+    @MainActor
+    func testFirstRunListPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-InglenookShowSetup",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        open("Today", in: app)
+        XCTAssertTrue(app.staticTexts["Nothing goes to us. There is no Inglenook server."].firstMatch.waitForExistence(timeout: 5),
+                      "Today doesn't open with the promise")
+        try auditAtLargeText(app, "Today with the first-run list", into: &findings)
+        let away = app.buttons["Put this list away"].firstMatch
+        tapWhenVisible(away, in: app)
+        XCTAssertTrue(away.waitForNonExistence(timeout: 3), "The list stays after Put this list away")
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// The check-in editor with Keep asking on, which brings in the gap, the tries and the stronger
     /// asks. At an accessibility text size, like the Extra support test.
     @MainActor

@@ -1,0 +1,70 @@
+import Foundation
+
+/// How long Inglenook stays unlocked after it leaves the foreground. "At once" is how it has
+/// always worked, and is where a new install starts.
+public enum LockDelay: String, Codable, Sendable, CaseIterable, Identifiable {
+    case atOnce
+    case oneMinute
+    case fiveMinutes
+
+    public var id: String { rawValue }
+
+    public var seconds: TimeInterval {
+        switch self {
+        case .atOnce: 0
+        case .oneMinute: 60
+        case .fiveMinutes: 300
+        }
+    }
+
+    public var label: String {
+        switch self {
+        case .atOnce: "At once"
+        case .oneMinute: "After 1 minute"
+        case .fiveMinutes: "After 5 minutes"
+        }
+    }
+
+    /// True when Inglenook must lock, having been out of the foreground for this long. The app
+    /// measures the time with a clock that can't be set back. A time it can't trust, less than
+    /// zero or not a number, locks.
+    public func mustLock(awayFor seconds: TimeInterval) -> Bool {
+        guard seconds.isFinite, seconds >= 0 else { return true }
+        return seconds >= self.seconds
+    }
+
+    /// What Settings says under the choice.
+    public var footer: String {
+        switch self {
+        case .atOnce:
+            "Inglenook locks every time you leave it, and asks for Face ID, Touch ID or your passcode when you come back."
+        case .oneMinute, .fiveMinutes:
+            "If you come back within \(self == .oneMinute ? "1 minute" : "5 minutes"), Inglenook is as you left it, with no Face ID. Until then its key stays in this device's memory. It locks sooner if the phone locks while Inglenook is still running, and it is always hidden in the app switcher."
+        }
+    }
+}
+
+/// Choices about the app itself, kept in the vault with everything else. Nothing here is about
+/// the family.
+public struct AppSettings: Codable, Sendable, Equatable {
+    /// How long Inglenook stays unlocked after it leaves the foreground.
+    public var lockAfter: LockDelay
+    /// True once the person has put the first-run list on Today away.
+    public var setupHidden: Bool
+
+    public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false) {
+        self.lockAfter = lockAfter
+        self.setupHidden = setupHidden
+    }
+
+    public static let standard = AppSettings()
+
+    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden }
+
+    /// A choice this build can't read, from a newer one, falls back to locking at once.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        lockAfter = (try? c.decodeIfPresent(LockDelay.self, forKey: .lockAfter)) ?? .atOnce
+        setupHidden = (try? c.decodeIfPresent(Bool.self, forKey: .setupHidden)) ?? false
+    }
+}
