@@ -2,7 +2,8 @@ import InglenookCore
 import SwiftUI
 
 /// Old screenshots, burst extras, near-duplicates and blurry shots, found on the device. The person picks
-/// what goes; nothing is chosen for them. What the scans found is held here only while the screen is open.
+/// what goes; nothing is chosen for them. Each row shows the photos it is about, read from this device as
+/// the row comes on screen. What the scans found is held here only while the screen is open.
 struct PhotoCleanupView: View {
     @Environment(AppModel.self) private var model
     @State private var findings: PhotoCleanupFindings?
@@ -46,7 +47,7 @@ struct PhotoCleanupView: View {
                 selectAll(findings.oldScreenshots.map(\.id))
                 ForEach(findings.oldScreenshots) { photo in
                     Toggle(isOn: binding(for: [photo.id])) {
-                        Text(photo.created.map { "Screenshot, " + $0.formatted(date: .abbreviated, time: .omitted) } ?? "Screenshot")
+                        photoLabel(photo, photo.created.map { "Screenshot, " + $0.formatted(date: .abbreviated, time: .omitted) } ?? "Screenshot")
                     }
                 }
             } header: {
@@ -59,10 +60,7 @@ struct PhotoCleanupView: View {
                 selectAll(findings.burstExtras.map(\.id))
                 ForEach(findings.bursts) { burst in
                     Toggle(isOn: binding(for: burst.extras.map(\.id))) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(burstTitle(burst))
-                            Text("\(burst.extras.count) extra, keeps \(burst.kept.count)").font(.footnote)
-                        }
+                        setLabel(burstTitle(burst), kept: burst.kept, extras: burst.extras)
                     }
                 }
             } header: {
@@ -98,10 +96,7 @@ struct PhotoCleanupView: View {
                     selectAll(found.duplicateExtras.map(\.id))
                     ForEach(found.nearDuplicates) { group in
                         Toggle(isOn: binding(for: group.extras.map(\.id))) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(similarTitle(group))
-                                Text("\(group.extras.count) extra, keeps \(group.kept.count)").font(.footnote)
-                            }
+                            setLabel(similarTitle(group), kept: group.kept, extras: group.extras)
                         }
                     }
                 } header: {
@@ -115,7 +110,7 @@ struct PhotoCleanupView: View {
                     selectAll(found.blurry.map(\.id))
                     ForEach(found.blurry) { photo in
                         Toggle(isOn: binding(for: [photo.id])) {
-                            Text(photo.created.map { "Blurry photo, " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "Blurry photo")
+                            photoLabel(photo, photo.created.map { "Blurry photo, " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "Blurry photo")
                         }
                     }
                 } header: {
@@ -148,6 +143,26 @@ struct PhotoCleanupView: View {
             } footer: {
                 FooterText("This runs while Clean up is open, on this device.")
             }
+        }
+    }
+
+    /// One photo that can go: the photo, then the words for it.
+    private func photoLabel(_ photo: PhotoFacts, _ text: String) -> some View {
+        HStack(spacing: 12) {
+            PhotoThumbnail(id: photo.id, side: 64)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+            Text(text)
+        }
+    }
+
+    /// A burst or a set of near-duplicates: the photos it keeps, then the ones the switch chooses.
+    private func setLabel(_ title: String, kept: [PhotoFacts], extras: [PhotoFacts]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+            Text("Keeps \(kept.count)").font(.footnote)
+            PhotoTileStrip(tiles: PhotoCleanupRules.tiles(kept))
+            Text("\(extras.count) extra").font(.footnote)
+            PhotoTileStrip(tiles: PhotoCleanupRules.tiles(extras))
         }
     }
 

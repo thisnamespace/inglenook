@@ -47,6 +47,20 @@ public struct BurstExtras: Sendable, Hashable, Identifiable {
     public var id: String { burstID }
 }
 
+/// One square in a row of previews. Only the id and a mark, so the app knows what to draw; the
+/// preview itself is read on the device when the square comes on screen, and is never kept.
+public struct PhotoTile: Sendable, Hashable, Identifiable {
+    public let id: String
+    /// False for a hidden photo. Its square shows an icon and the photo is never read: it is hidden
+    /// in Photos, so Inglenook doesn't put it on screen.
+    public let showsPreview: Bool
+
+    public init(id: String, showsPreview: Bool = true) {
+        self.id = id
+        self.showsPreview = showsPreview
+    }
+}
+
 /// What a scan found. Held in memory while the Clean up screen is open.
 public struct PhotoCleanupFindings: Sendable, Hashable {
     public var oldScreenshots: [PhotoFacts] = []
@@ -131,6 +145,21 @@ public enum PhotoCleanupRules {
             }
         }
         return (allowed, asked.count - allowed.count)
+    }
+
+    /// The squares a Clean up row shows for these photos, in the order given and each once.
+    /// A hidden photo, which a burst always keeps, has its place in the row, so the counts beside
+    /// it still add up, but shows no preview.
+    public static func tiles(_ photos: [PhotoFacts]) -> [PhotoTile] {
+        unique(photos).map { PhotoTile(id: $0.id, showsPreview: !$0.isHidden) }
+    }
+
+    /// The squares on the card for a delete a brain proposed: one for each id, in the order asked
+    /// and each once. Nothing is known about these photos yet, so the app's photo source decides
+    /// whether each may be shown, and never shows a hidden one.
+    public static func tiles(ids: [String]) -> [PhotoTile] {
+        var seen = Set<String>()
+        return ids.filter { seen.insert($0).inserted }.map { PhotoTile(id: $0) }
     }
 
     /// The button and the result, worded as what happens: never a claim about space freed.

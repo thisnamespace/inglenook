@@ -247,36 +247,3 @@ private struct FoundPhotoView: View {
         .navigationTitle("Photo")
     }
 }
-
-/// A small preview read from this device when the row appears. Photos only in iCloud show an icon instead.
-private struct PhotoThumbnail: View {
-    @Environment(AppModel.self) private var model
-    let id: String
-    let side: CGFloat
-    var fill = true
-    @State private var image: CGImage?
-    @State private var loaded = false
-
-    var body: some View {
-        Group {
-            if let image {
-                if fill {
-                    Image(decorative: image, scale: 1).resizable().scaledToFill()
-                        .frame(width: side, height: side).clipped()
-                } else {
-                    Image(decorative: image, scale: 1).resizable().scaledToFit()
-                        .frame(maxHeight: 360)
-                }
-            } else {
-                Image(systemName: loaded ? "icloud" : "photo")
-                    .foregroundStyle(.secondary)
-                    .frame(width: fill ? side : nil, height: fill ? side : 120)
-            }
-        }
-        .accessibilityHidden(true)
-        .task(id: id) {
-            image = await model.photos.image(id, side: fill ? side * 2 : side)
-            loaded = true
-        }
-    }
-}

@@ -244,11 +244,14 @@ final class PhotoLibrarySource {
         }.value
     }
 
-    /// A preview of one photo from this device, to show in Find. Never downloads: nil when the photo
-    /// is only in iCloud.
+    /// A preview of one photo from this device, to show in Find, in Clean up and on a card that asks to
+    /// move photos. Never downloads: nil when the photo is only in iCloud. Never a hidden photo, whoever
+    /// names it: it is hidden in Photos, so it stays off the screen here.
     func image(_ id: String, side: CGFloat) async -> CGImage? {
-        await Task.detached(priority: .userInitiated) {
-            Self.assets([id]).first.flatMap { Self.preview(of: $0, side: side) }
+        guard allowed else { return nil }
+        return await Task.detached(priority: .userInitiated) { () -> CGImage? in
+            guard let asset = Self.assets([id]).first, !asset.isHidden else { return nil }
+            return Self.preview(of: asset, side: side)
         }.value
     }
 

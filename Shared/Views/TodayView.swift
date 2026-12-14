@@ -286,6 +286,11 @@ struct PendingRow: View {
                 }
             }
             .accessibilityElement(children: .combine)
+            // A photo has no title to name, so a card that asks to move photos shows them, read from
+            // this device while the card is on screen. Confirm is the tap rule 4 rests on.
+            if item.action.tool == "photos.delete", model.vault.policy.allows(.read, on: .photos) {
+                PhotoTileStrip(tiles: PhotoCleanupRules.tiles(ids: AppModel.photoIDs(item.action.arguments)))
+            }
             // A message, an email, an invite or a Shortcut leaves the device once you send it.
             if let destination = ToolDescriptor.descriptor(item.action.tool)?.leavesDeviceTo {
                 BoundaryBadge(leavesTo: destination)

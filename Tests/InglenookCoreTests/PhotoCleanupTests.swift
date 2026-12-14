@@ -193,6 +193,39 @@ struct PhotoCleanupTests {
         }
     }
 
+    // MARK: Previews
+
+    @Test func aRowShowsEveryPhotoOnceInOrder() {
+        let extras = [Self.burst("b2", "burst", second: 1), Self.burst("b3", "burst", second: 2),
+                      Self.burst("b2", "burst", second: 1)]
+        #expect(PhotoCleanupRules.tiles(extras) == [PhotoTile(id: "b2"), PhotoTile(id: "b3")])
+    }
+
+    @Test func aHiddenPhotoKeepsItsPlaceButIsNeverShown() {
+        let kept = [Self.burst("b-hidden", "burst", second: 0, hidden: true),
+                    Self.burst("b-favourite", "burst", second: 1, favourite: true)]
+        let tiles = PhotoCleanupRules.tiles(kept)
+        #expect(tiles.map(\.id) == ["b-hidden", "b-favourite"])
+        #expect(tiles.map(\.showsPreview) == [false, true])
+    }
+
+    /// The burst rules keep a hidden photo, so a burst's row is where one could have come on screen.
+    @Test func aBurstThatKeepsAHiddenPhotoShowsNoPreviewOfIt() throws {
+        let result = findings([
+            Self.burst("b1", "burst", second: 0, hidden: true),
+            Self.burst("b2", "burst", second: 1),
+            Self.burst("b3", "burst", second: 2)
+        ])
+        let burst = try #require(result.bursts.first)
+        #expect(PhotoCleanupRules.tiles(burst.kept) == [PhotoTile(id: "b1", showsPreview: false)])
+        #expect(PhotoCleanupRules.tiles(burst.extras) == [PhotoTile(id: "b2"), PhotoTile(id: "b3")])
+    }
+
+    @Test func aProposedDeleteShowsEachPhotoOnceInTheOrderAsked() {
+        let tiles = PhotoCleanupRules.tiles(ids: ["p2", "p1", "p2", "p3"])
+        #expect(tiles == [PhotoTile(id: "p2"), PhotoTile(id: "p1"), PhotoTile(id: "p3")])
+    }
+
     @Test func photosCanNowBeSwitchedOnButStillStartOff() {
         let manifest = ConnectorManifest.manifest(for: .photos)
         #expect(manifest.status == .ready)
