@@ -1,0 +1,319 @@
+import Foundation
+
+/// Things with a date that costs you if you miss it, and things that have left the house and should
+/// come back: renewals, subscriptions, library loans, and what is lent or borrowed.
+///
+/// Each one is a reminder in Apple's Reminders, read live (rule 6). What Inglenook adds to it,
+/// `DueExtras`, sits in the vault keyed by the reminder's external identifier, and is listed in What
+/// Inglenook knows. The rules here work on plain values, so they are tested without EventKit and the
+/// core still builds on Linux.
+public enum DueKind: String, Codable, Sendable, CaseIterable, Identifiable {
+    case mot
+    case insurance
+    case passport
+    case renewal
+    case subscription
+    case trial
+    case library
+    case lent
+    case borrowed
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .mot: "MOT"
+        case .insurance: "Insurance"
+        case .passport: "Passport"
+        case .renewal: "Other renewal"
+        case .subscription: "Subscription"
+        case .trial: "Free trial"
+        case .library: "Library loan"
+        case .lent: "Lent to someone"
+        case .borrowed: "Borrowed"
+        }
+    }
+
+    /// The Reminders list this kind is kept in.
+    public var list: DueList {
+        switch self {
+        case .mot, .insurance, .passport, .renewal, .subscription, .trial: .renewals
+        case .library: .library
+        case .lent, .borrowed: .lending
+        }
+    }
+
+    /// How many days before its date Inglenook starts saying so. Each can be changed per item.
+    /// - MOT: a test up to a month, minus a day, before it runs out keeps the same date (gov.uk).
+    /// - Passport: three months, since some countries want months left on it.
+    public var leadDays: Int {
+        switch self {
+        case .mot: 30
+        case .insurance: 28
+        case .passport: 90
+        case .renewal, .subscription: 14
+        case .trial, .library, .borrowed, .lent: 2
+        }
+    }
+
+    /// The verb for its date: a passport runs out, a trial ends, a book is due back.
+    var verb: (ahead: String, past: String) {
+        switch self {
+        case .mot, .insurance, .passport, .renewal: ("runs out", "ran out")
+        case .subscription: ("renews", "renewed")
+        case .trial: ("ends", "ended")
+        case .library, .lent, .borrowed: ("due back", "due back")
+        }
+    }
+
+    /// True for the kinds whose title may be several things, such as "Library books". Their line
+    /// reads "Library books: due back tomorrow", which is right for one thing or many.
+    var isLoan: Bool { list != .renewals }
+}
+
+/// The three lists in Apple's Reminders. They sync through iCloud and can be shared as any list can.
+public enum DueList: String, Sendable, CaseIterable, Identifiable {
+    case renewals
+    case library
+    case lending
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .renewals: "Renewals and subscriptions"
+        case .library: "Library"
+        case .lending: "Lent and borrowed"
+        }
+    }
+
+    /// The kind an item added straight to this list, by Siri or in Reminders, is taken to be until
+    /// the person says otherwise.
+    public var assumedKind: DueKind {
+        switch self {
+        case .renewals: .renewal
+        case .library: .library
+        case .lending: .lent
+        }
+    }
+
+    public static func named(_ title: String) -> DueList? {
+        allCases.first { $0.title.caseInsensitiveCompare(title.trimmingCharacters(in: .whitespaces)) == .orderedSame }
+    }
+}
+
+public enum BillingPeriod: String, Codable, Sendable, CaseIterable, Identifiable {
+    case weekly
+    case monthly
+    case quarterly
+    case yearly
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .weekly: "a week"
+        case .monthly: "a month"
+        case .quarterly: "every 3 months"
+        case .yearly: "a year"
+        }
+    }
+
+    /// How many of these there are in a year.
+    var perYear: Int {
+        switch self {
+        case .weekly: 52
+        case .monthly: 12
+        case .quarterly: 4
+        case .yearly: 1
+        }
+    }
+}
+
+/// What a subscription costs. Whole pence, so sums are exact.
+public struct Price: Codable, Sendable, Hashable {
+    public var pence: Int
+    public var period: BillingPeriod
+
+    public init(pence: Int, period: BillingPeriod) {
+        self.pence = max(0, pence)
+        self.period = period
+    }
+
+    public var yearlyPence: Int { pence * period.perYear }
+
+    /// "£9.99 a month".
+    public var text: String { "\(Price.pounds(pence)) \(period.label)" }
+
+    /// "£9.99", and "£63" when there are no pence.
+    public static func pounds(_ pence: Int) -> String {
+        let whole = pence / 100, rest = pence % 100
+        return rest == 0 ? "£\(whole)" : "£\(whole).\(rest < 10 ? "0" : "")\(rest)"
+    }
+}
+
+/// Inglenook's own note on one reminder. Never the reminder's title or the name of a person: those
+/// stay in Reminders and are read live.
+public struct DueExtras: Codable, Sendable, Hashable {
+    public var kind: DueKind
+    /// The person's own lead time, in place of the kind's.
+    public var leadDays: Int?
+    /// For a subscription or a trial: what it costs, or will cost once the trial ends.
+    public var price: Price?
+    /// For a subscription: the service's own name, such as the name on the bill. The reminder's title
+    /// may say whose it is; this never does, so it is what a brain may be shown.
+    public var service: String?
+    /// For a subscription: what it is for, when the person has corrected Inglenook's guess.
+    public var group: SubscriptionGroup?
+    /// For a library loan or a loan to someone: how many things.
+    public var count: Int?
+
+    public init(kind: DueKind, leadDays: Int? = nil, price: Price? = nil, service: String? = nil,
+                group: SubscriptionGroup? = nil, count: Int? = nil) {
+        self.kind = kind
+        self.leadDays = leadDays
+        self.price = price
+        self.service = service
+        self.group = group
+        self.count = count
+    }
+
+    enum CodingKeys: String, CodingKey { case kind, leadDays, price, service, group, count }
+
+    /// A kind from a newer build falls back to a plain renewal, so the item still shows.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = (try? c.decode(DueKind.self, forKey: .kind)) ?? .renewal
+        leadDays = try? c.decodeIfPresent(Int.self, forKey: .leadDays)
+        price = try? c.decodeIfPresent(Price.self, forKey: .price)
+        service = try? c.decodeIfPresent(String.self, forKey: .service)
+        group = try? c.decodeIfPresent(SubscriptionGroup.self, forKey: .group)
+        count = try? c.decodeIfPresent(Int.self, forKey: .count)
+    }
+}
+
+/// One reminder with its extras, as the app reads it. Held in memory, never stored.
+public struct DueItem: Sendable, Hashable, Identifiable {
+    public let id: String
+    public let title: String
+    public let due: Date?
+    /// When the reminder was made: for something lent with no date, how long it has been gone.
+    public let since: Date?
+    public let extras: DueExtras
+
+    public init(id: String, title: String, due: Date?, since: Date? = nil, extras: DueExtras) {
+        self.id = id
+        self.title = title
+        self.due = due
+        self.since = since
+        self.extras = extras
+    }
+
+    public var kind: DueKind { extras.kind }
+}
+
+/// One line under "Coming up" on Today.
+public struct DueLine: Sendable, Hashable, Identifiable {
+    public let id: String
+    public let kind: DueKind
+    /// "MOT runs out in 23 days".
+    public let text: String
+    /// A second line of fact, such as the first day an MOT can be booked.
+    public let detail: String?
+    /// Days until its date, negative once past. Nil for something lent with no date.
+    public let days: Int?
+}
+
+public enum DueRules {
+    /// Something lent with no date is mentioned once it has been gone this long.
+    public static let lentWeeks = 4
+
+    /// The lines for Today, soonest first, then what is lent with no date, longest gone first.
+    /// An item shows from its lead time until it is ticked off. Nothing is counted as late: a date
+    /// that has passed is said as a fact.
+    public static func comingUp(_ items: [DueItem], now: Date, calendar: Calendar) -> [DueLine] {
+        var dated: [DueLine] = []
+        var lent: [(weeks: Int, line: DueLine)] = []
+        for item in items {
+            if let due = item.due {
+                let days = daysBetween(now, due, calendar)
+                guard days <= (item.extras.leadDays ?? item.kind.leadDays) else { continue }
+                let text = item.title + (item.kind.isLoan ? ": " : " ") + phrase(item.kind, days: days)
+                dated.append(DueLine(id: item.id, kind: item.kind, text: text,
+                                     detail: detail(item, due: due, calendar: calendar), days: days))
+            } else if item.kind == .lent || item.kind == .borrowed, let since = item.since {
+                let weeks = daysBetween(since, now, calendar) / 7
+                guard weeks >= lentWeeks else { continue }
+                let words = item.kind == .lent ? "gone for \(weeks) weeks" : "here for \(weeks) weeks"
+                lent.append((weeks, DueLine(id: item.id, kind: item.kind, text: "\(item.title): \(words)", detail: nil, days: nil)))
+            }
+        }
+        dated.sort { ($0.days ?? 0, $0.text) < ($1.days ?? 0, $1.text) }
+        lent.sort { ($0.weeks, $1.line.text) > ($1.weeks, $0.line.text) }
+        return dated + lent.map(\.line)
+    }
+
+    /// "runs out in 23 days", "ends tomorrow", "due back 3 days ago".
+    static func phrase(_ kind: DueKind, days: Int) -> String {
+        switch days {
+        case 0: "\(kind.verb.ahead) today"
+        case 1: "\(kind.verb.ahead) tomorrow"
+        case 2...: "\(kind.verb.ahead) in \(days) days"
+        case -1: "\(kind.verb.past) yesterday"
+        default: "\(kind.verb.past) \(-days) days ago"
+        }
+    }
+
+    static func detail(_ item: DueItem, due: Date, calendar: Calendar) -> String? {
+        switch item.kind {
+        case .mot:
+            guard let earliest = motEarliest(runsOut: due, calendar: calendar) else { return nil }
+            return "A test from \(dayText(earliest, calendar)) keeps the same date for next year."
+        case .trial:
+            return item.extras.price.map { "\($0.text) after that." }
+        case .subscription:
+            return item.extras.price.map { "\($0.text)." }
+        case .library, .lent, .borrowed:
+            guard let count = item.extras.count, count > 1 else { return nil }
+            return "\(count) things."
+        default:
+            return nil
+        }
+    }
+
+    /// The earliest day an MOT can be taken and keep its renewal date: a month, minus a day, before
+    /// it runs out. gov.uk's example: runs out on 15 May, earliest 16 April.
+    public static func motEarliest(runsOut: Date, calendar: Calendar) -> Date? {
+        guard let monthBefore = calendar.date(byAdding: .month, value: -1, to: calendar.startOfDay(for: runsOut)) else { return nil }
+        return calendar.date(byAdding: .day, value: 1, to: monthBefore)
+    }
+
+    /// The line the morning briefing may add, at its level. Counts only says how many and never
+    /// what; nothing is said with the briefing off.
+    public static func briefingLine(_ lines: [DueLine], level: BriefingLevel) -> String? {
+        let soon = lines.filter { ($0.days ?? 8) <= 7 }
+        guard !soon.isEmpty else { return nil }
+        switch level {
+        case .off:
+            return nil
+        case .summary:
+            return soon.count == 1 ? "1 thing due this week" : "\(soon.count) things due this week"
+        case .details:
+            let first = soon[0].text
+            return soon.count == 1 ? first : "\(first), and \(soon.count - 1) more due this week"
+        }
+    }
+
+    static func daysBetween(_ from: Date, _ to: Date, _ calendar: Calendar) -> Int {
+        calendar.dateComponents([.day], from: calendar.startOfDay(for: from), to: calendar.startOfDay(for: to)).day ?? 0
+    }
+
+    static func dayText(_ date: Date, _ calendar: Calendar) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.dateFormat = "d MMMM"
+        return formatter.string(from: date)
+    }
+}
