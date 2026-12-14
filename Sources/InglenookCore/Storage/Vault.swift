@@ -55,6 +55,9 @@ public struct Vault: Codable, Sendable, Equatable {
     public var sitSessions: [SitSession]
     /// A check-in's id to the date until which its suggestion stays away, after Not now.
     public var suggestionSkips: [String: Date]
+    /// Changes being tried for 7 days, one per check-in, with what to go back to. Listed in What
+    /// Inglenook knows.
+    public var checkInTrials: [CheckInTrial]
     /// The timer running on a to-do, if any. Holds the to-do's id, never its title.
     public var taskTimer: TaskTimer?
     /// Brains off the device the user has agreed to send to, with what each was shown. Withdrawn
@@ -67,6 +70,15 @@ public struct Vault: Codable, Sendable, Equatable {
     /// add to. iOS can't tell Inglenook which lists are shared, so the user marks them. What is
     /// in them counts as other people's words: a brain shown one has its actions wait (rule 4).
     public var sharedWithOthers: Set<String>
+    /// Family profiles, and the home area, travel and budget for days out. Empty by default.
+    /// Listed in Settings, People and What Inglenook knows, where each can be edited or deleted (rule 6).
+    public var profiles: ProfileBook
+    /// The private half of Capture's inbox key (`CaptureInbox`), while Capture is on. Its public half
+    /// sits in the app group for the share extension; only this one opens what it sealed.
+    public var captureInboxKey: Data?
+    /// Settings, Travel: which app opens each journey, how the family usually travels, the margin,
+    /// and home if the user saves it as a starting point. Home is listed there, to change or delete.
+    public var travel: TravelSettings
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -89,7 +101,9 @@ public struct Vault: Codable, Sendable, Equatable {
         checkInHistory: CheckInHistoryLength = .oneYear,
         extraSupport: ExtraSupport = .off,
         sitSessions: [SitSession] = [],
-        suggestionSkips: [String: Date] = [:]
+        suggestionSkips: [String: Date] = [:],
+        profiles: ProfileBook = .empty,
+        travel: TravelSettings = .standard
     ) {
         self.version = Vault.currentVersion
         self.policy = policy
@@ -114,17 +128,22 @@ public struct Vault: Codable, Sendable, Equatable {
         self.extraSupport = extraSupport
         self.sitSessions = sitSessions
         self.suggestionSkips = suggestionSkips
+        self.checkInTrials = []
         self.taskTimer = taskTimer
         self.cloudConsents = []
         self.brainKeys = [:]
         self.sharedWithOthers = []
+        self.profiles = profiles
+        self.captureInboxKey = nil
+        self.travel = travel
     }
 
     enum CodingKeys: String, CodingKey {
         case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers
-        case taskTimer
+        case captureInboxKey
+        case taskTimer, checkInTrials, profiles, travel
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -153,6 +172,9 @@ public struct Vault: Codable, Sendable, Equatable {
         extraSupport = (try? c.decodeIfPresent(ExtraSupport.self, forKey: .extraSupport)) ?? ExtraSupport.inferred(from: checkIns)
         sitSessions = (try? c.decodeIfPresent([SitSession].self, forKey: .sitSessions)) ?? []
         suggestionSkips = (try? c.decodeIfPresent([String: Date].self, forKey: .suggestionSkips)) ?? [:]
+        // One trial this build can't read is dropped, not the vault.
+        checkInTrials = (try? c.decodeIfPresent([Lenient<CheckInTrial>].self, forKey: .checkInTrials))?
+            .compactMap(\.value) ?? []
         taskTimer = try? c.decodeIfPresent(TaskTimer.self, forKey: .taskTimer)
         // One record this build can't read (a brain or source from a newer one) is dropped, so it
         // asks again, rather than stopping the vault opening.
@@ -160,6 +182,9 @@ public struct Vault: Codable, Sendable, Equatable {
             .compactMap(\.value) ?? []
         brainKeys = try c.decodeIfPresent([String: String].self, forKey: .brainKeys) ?? [:]
         sharedWithOthers = try c.decodeIfPresent(Set<String>.self, forKey: .sharedWithOthers) ?? []
+        profiles = (try? c.decodeIfPresent(ProfileBook.self, forKey: .profiles)) ?? .empty
+        captureInboxKey = try? c.decodeIfPresent(Data.self, forKey: .captureInboxKey)
+        travel = (try? c.decodeIfPresent(TravelSettings.self, forKey: .travel)) ?? .standard
     }
 
     /// The saved key for a brain on the user's own account, or nil.

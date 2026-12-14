@@ -81,7 +81,7 @@ final class AccessibilityAuditTests: XCTestCase {
             let element = text.identifier.isEmpty ? self.text(labelled: text.label, in: app.staticTexts) : app.staticTexts[text.identifier].firstMatch
             // The audit doesn't list findings top to bottom, so look down the screen, then back up.
             var swipes = 0
-            while !(element.exists && element.isHittable) && swipes < 30 {
+            while !(element.exists && Self.canTap(element)) && swipes < 30 {
                 if swipes < 15 { app.swipeUp() } else { app.swipeDown() }
                 swipes += 1
             }
@@ -128,7 +128,7 @@ final class AccessibilityAuditTests: XCTestCase {
             for text in toMeasure {
                 let element = self.text(labelled: text.label, in: large.staticTexts)
                 var swipes = 0
-                while !(element.exists && element.isHittable) && swipes < 20 {
+                while !(element.exists && Self.canTap(element)) && swipes < 20 {
                     if swipes < 10 { large.swipeUp() } else { large.swipeDown() }
                     swipes += 1
                 }
@@ -156,7 +156,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
         let link = app.buttons["Shared outside the family"].firstMatch
         var swipes = 0
-        while !(link.waitForExistence(timeout: 2) && link.isHittable) && swipes < 10 {
+        while !(link.waitForExistence(timeout: 2) && Self.canTap(link)) && swipes < 10 {
             app.swipeUp()
             swipes += 1
         }
@@ -184,7 +184,7 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     private func tap(_ element: XCUIElement, in app: XCUIApplication) {
         var swipes = 0
-        while !(element.waitForExistence(timeout: 2) && element.isHittable) && swipes < 5 {
+        while !(element.waitForExistence(timeout: 2) && Self.canTap(element)) && swipes < 5 {
             app.swipeUp()
             swipes += 1
         }
@@ -294,6 +294,7 @@ final class AccessibilityAuditTests: XCTestCase {
         try auditAtLargeText(app, "Sit with me, setting up", into: &findings)
         task.tap()
         task.typeText("Washing up\n")
+        settle(app)
         tapWhenVisible(app.buttons["Start"].firstMatch, in: app)
 
         let finished = app.buttons["I've finished"].firstMatch
@@ -327,6 +328,59 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Sit with me at the level that talks to the brain: "I'm stuck" answered by the scripted
+    /// stand-in, then, launched again with the screen set to dim soon, the dark cover. At an
+    /// accessibility text size. Invented wording only (rule 7).
+    @MainActor
+    func testSitWithMeTalkingAndItsCoverPassTheAudit() throws {
+        var findings: [String] = []
+        let script = #"{"stuck": "{\"reply\": \"Start with the glasses.\"}"}"#
+
+        func start(dimSoon: Bool) -> XCUIApplication {
+            let app = XCUIApplication()
+            app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+                + (dimSoon ? ["-InglenookDimSoon"] : [])
+            app.launchEnvironment["InglenookUITestBrain"] = "scripted"
+            app.launchEnvironment["InglenookUITestBrainScript"] = script
+            app.launch()
+            open("Today", in: app)
+            tapWhenVisible(app.buttons["Sit with me"].firstMatch, in: app)
+            let task = app.textFields.firstMatch
+            XCTAssertTrue(task.waitForExistence(timeout: 5))
+            settle(app)
+            task.tap()
+            // On a slow machine the first tap can land while the sheet is still sliding in.
+            if !app.keyboards.firstMatch.waitForExistence(timeout: 3) { task.tap() }
+            task.typeText("Washing up\n")
+            tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "During the session")).firstMatch, in: app)
+            let level = app.buttons["Spoken lines and the AI model"].firstMatch
+            XCTAssertTrue(level.waitForExistence(timeout: 5))
+            level.tap()
+            tapWhenVisible(app.buttons["Start"].firstMatch, in: app)
+            return app
+        }
+
+        let app = start(dimSoon: false)
+        tapWhenVisible(app.buttons["I'm stuck"].firstMatch, in: app)
+        XCTAssertTrue(app.staticTexts["Inglenook: Start with the glasses."].firstMatch.waitForExistence(timeout: 10),
+                      "I'm stuck should be answered")
+        settle(app)
+        // The boundary badge is a Label with an icon on a tinted shape, alone in its row. The audit
+        // reports its text as clipped, though a screenshot at this size shows it whole and its row
+        // grows to fit; the badge's own audit belongs with the design system, not this screen.
+        try auditAtLargeText(app, "Sit with me, talking it through", into: &findings) { $0 != "On this device" }
+        app.terminate()
+
+        let dimming = start(dimSoon: true)
+        let back = dimming.buttons["Show Inglenook"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 10), "The screen should dim and show the cover")
+        XCTAssertTrue(dimming.buttons["I'm stuck"].firstMatch.exists, "The cover should offer I'm stuck")
+        try auditAtLargeText(dimming, "Sit with me, dimmed", into: &findings)
+        back.tap()
+        XCTAssertTrue(dimming.buttons["I've finished"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Learning what works, with five invented days and sessions seeded: what was noticed about a
     /// task in Sit with me, and about a check-in in its History, where Not now sends the offer away.
     @MainActor
@@ -353,25 +407,35 @@ final class AccessibilityAuditTests: XCTestCase {
             swipes += 1
         }
         XCTAssertTrue(use.exists, "Five sessions of about 14 minutes should offer 15")
-        XCTAssertTrue(anything.matching(NSPredicate(format: "label CONTAINS %@", "takes about 14 minutes. You usually plan 20. From 5 sessions.")).firstMatch.exists)
+        // On an iPad sheet the sentence sits above the offer and can scroll out of the list.
+        let sentence = anything.matching(NSPredicate(format: "label CONTAINS %@", "takes about 14 minutes. You usually plan 20. From 5 sessions.")).firstMatch
+        XCTAssertTrue(reveal(sentence, in: app), "What was noticed should say what the task takes")
         settle(app)
         try auditAtLargeText(app, "Sit with me, noticed", into: &findings)
         XCTAssertTrue(bring(use, in: app))
         use.tap()
-        XCTAssertFalse(use.waitForExistence(timeout: 2), "Once the length matches, the offer goes")
+        // The offer is still there the moment after the tap, so wait for it to go: waitForExistence
+        // returned at once while it was, and failed on a slow runner (run 49165099698).
+        XCTAssertTrue(use.waitForNonExistence(timeout: 5), "Once the length matches, the offer goes")
         app.buttons["Close"].firstMatch.tap()
         settle(app)
 
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "fed the fish")).firstMatch, in: app)
         settle(app)
-        tapWhenVisible(app.buttons["History"].firstMatch, in: app)
+        // The sheet is still sliding in on a slow machine, and a button asked about mid-slide has
+        // no point to tap yet. On a phone the button is further down and not loaded until scrolled to.
+        let history = app.buttons["History"].firstMatch
+        _ = history.waitForExistence(timeout: 3)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(bring(history, in: app), "History should be on the check-in's sheet")
+        history.tap()
         settle(app)
         let notNow = app.buttons["Not now"].firstMatch
         XCTAssertTrue(bring(notNow, in: app), "Five late days should bring an offer")
         settle(app)
         notNow.tap()
         // A tap while the list is still settling can miss.
-        if notNow.waitForExistence(timeout: 2), notNow.isHittable { notNow.tap() }
+        if notNow.waitForExistence(timeout: 2), Self.canTap(notNow) { notNow.tap() }
         XCTAssertFalse(notNow.waitForExistence(timeout: 2), "Not now sends the offer away")
         // The rows above the offer scrolled off while reaching it.
         let counted = anything.matching(NSPredicate(format: "label CONTAINS %@", "Usually marked done at about")).firstMatch
@@ -381,6 +445,18 @@ final class AccessibilityAuditTests: XCTestCase {
             swipes += 1
         }
         XCTAssertTrue(counted.exists, "What was counted stays")
+        // The counted row can show while the Noticed header still sits under the navigation bar's
+        // blur. The audit then re-lays out the list and reports the header at its new place, past
+        // the check for bars, so bring the header clear of the bar first.
+        let noticed = app.staticTexts["Noticed"].firstMatch
+        let bar = app.navigationBars.allElementsBoundByIndex.last
+        swipes = 0
+        while swipes < 4, !(noticed.exists && noticed.frame.minY >= (bar?.frame.maxY ?? 0)) {
+            app.swipeDown()
+            swipes += 1
+            settle(app)
+        }
+        XCTAssertTrue(noticed.exists && noticed.frame.minY >= (bar?.frame.maxY ?? 0), "The Noticed header shows below the bar")
         settle(app)
         try auditAtLargeText(app, "History, noticed", into: &findings) { label in
             label.contains("Usually") || label.contains("Noticed") || label.contains("Counted")
@@ -388,31 +464,176 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// A 7 day trial that has ended, with the counts before and after and Keep it, and What
+    /// Inglenook knows, Check-ins, where each day says where it came from and shows its note.
+    /// Invented check-ins and days are seeded.
+    @MainActor
+    func testATrialAndCheckInsInWhatInglenookKnowsPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedLearning",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+        let anything = app.descendants(matching: .any)
+
+        open("Today", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "watered the plants")).firstMatch, in: app)
+        settle(app)
+        let history = app.buttons["History"].firstMatch
+        _ = history.waitForExistence(timeout: 3)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(bring(history, in: app), "History should be on the check-in's sheet")
+        history.tap()
+        settle(app)
+        let keep = app.buttons["Keep it"].firstMatch
+        XCTAssertTrue(bring(keep, in: app), "An ended trial should offer Keep it")
+        // At accessibility sizes Go back can sit below Keep it, past the edge, so bring it on too.
+        XCTAssertTrue(bring(app.buttons["Go back to 18:00"].firstMatch, in: app), "An ended trial should offer going back")
+        let counts = "In the 7 days before the trial: done 3 of 7 due days. In the 7 days of it: done 6 of 7 due days."
+        XCTAssertTrue(bring(anything.matching(NSPredicate(format: "label CONTAINS %@", counts)).firstMatch, in: app),
+                      "The counts before and after should show, each with its count")
+        settle(app)
+        try auditAtLargeText(app, "History, trial ended", into: &findings) { label in
+            label.contains("trial") || label.contains("Keep") || label.contains("Go back") || label.contains("Trying")
+        }
+        // The audit moves the list, and a row scrolled away is unloaded.
+        XCTAssertTrue(bring(keep, in: app))
+        keep.tap()
+        XCTAssertFalse(keep.waitForExistence(timeout: 2), "Keep it closes the trial")
+        app.terminate()
+
+        let knows = XCUIApplication()
+        knows.launchArguments = app.launchArguments
+        knows.launch()
+        open("Settings", in: knows)
+        tapWhenVisible(knows.buttons["What Inglenook knows"].firstMatch, in: knows)
+        settle(knows)
+        let fish = knows.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Have you fed the fish?")).firstMatch
+        XCTAssertTrue(bring(fish, in: knows), "Check-ins should be listed in What Inglenook knows")
+        fish.tap()
+        settle(knows)
+        let all = knows.descendants(matching: .any)
+        let note = all.matching(NSPredicate(format: "label CONTAINS %@", "Note: Ran late after school")).firstMatch
+        XCTAssertTrue(bring(note, in: knows), "A day's note should be listed")
+        XCTAssertTrue(all.matching(NSPredicate(format: "label CONTAINS %@", "Recorded when it was answered.")).firstMatch.exists,
+                      "Each day should say where it came from")
+        settle(knows)
+        try auditAtLargeText(knows, "What Inglenook knows, a check-in", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// People with a profile, the profile itself, and Connections, Profiles, at an accessibility text size.
+    @MainActor
+    func testProfilesPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons["People"].firstMatch, in: app)
+        settle(app)
+        let field = app.textFields["Name"].firstMatch
+        tapWhenVisible(field, in: app)
+        field.typeText("Pip\n")
+        tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "People", into: &findings)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pip'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Profile", into: &findings)
+
+        open("Settings", in: app)
+        var steps = 0
+        while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
+            app.navigationBars.buttons.firstMatch.tap()
+            steps += 1
+        }
+        // Settings keeps where it was scrolled to (People, further down), and Connections is above that.
+        let connections = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Connections'")).firstMatch
+        var swipes = 0
+        while !(connections.waitForExistence(timeout: 1) && connections.isHittable) && swipes < 8 {
+            app.swipeDown()
+            swipes += 1
+        }
+        tapWhenVisible(connections, in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Profiles'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Connections, Profiles", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Find a time, from Today. It needs Calendars on, so iOS is allowed when it asks.
+    @MainActor
+    func testFindATimePassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        open("Settings", in: app)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Connections'")).firstMatch, in: app)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Calendars'")).firstMatch, in: app)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inglenook may'")).firstMatch, in: app)
+        app.buttons["Read only"].firstMatch.tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"].firstMatch
+        if allow.waitForExistence(timeout: 15) { allow.tap() }
+
+        open("Today", in: app)
+        let find = app.buttons["Find a time"].firstMatch
+        guard find.waitForExistence(timeout: 10) else {
+            throw XCTSkip("iOS didn't allow Calendars here, so Today has no Find a time.")
+        }
+        find.tap()
+        XCTAssertTrue(app.navigationBars["Find a time"].waitForExistence(timeout: 5))
+        settle(app)
+        var findings: [String] = []
+        // The free times come first, so this pass covers them and the audit needn't scroll to them.
+        try auditAtLargeText(app, "Find a time", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Settings, Travel, with Travel times on, and the Travel times source.
+    @MainActor
+    func testTravelPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Travel'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Travel", into: &findings)
+        let toggle = app.switches["Leave-by times"].firstMatch
+        tapWhenVisible(toggle, in: app)
+        if toggle.value as? String != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        settle(app)
+        try auditAtLargeText(app, "Travel, with times on", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Audits the screen showing, for a launch at an accessibility text size. Dynamic Type is left
     /// out: at that size the clipped-text check is the one that shows a row that doesn't grow.
+    ///
+    /// Contrast goes first, on its own. The clipped-text check steps the text through every size and
+    /// back, and the list reflows and scrolls as it goes. In the same pass, contrast was read from a
+    /// screenshot taken while the list still sat at another size, then matched to where the rows end
+    /// up, so plain black text was measured against whatever was there before. The slower the runner,
+    /// the more the list lags, so it failed only some of the time (CI, 13 Dec 2026, on the check-in
+    /// editor, Extra support and Sit with me). testCheckInScreensPassTheAudit keeps contrast apart
+    /// for the same reason.
     @MainActor
     private func auditAtLargeText(_ app: XCUIApplication, _ screen: String, into findings: inout [String],
                                   only: ((String) -> Bool)? = nil) throws {
-        let first = try auditOnce(app, screen, only: only)
-        // Rows that fade in are sampled half drawn on a slow runner, and fail contrast then only
-        // (CI, 13 Dec 2026, on the check-in editor, Extra support and Sit with me). So low contrast
-        // is looked at again a moment later, and counts only if it is still there. Real low contrast
-        // stays; every other kind of finding counts the first time.
-        guard first.contains(where: \.contrast) else {
-            findings += first.map(\.text)
-            return
-        }
-        Thread.sleep(forTimeInterval: 2)
-        let again = Set(try auditOnce(app, screen, only: only).filter(\.contrast).map(\.text))
-        findings += first.filter { !$0.contrast || again.contains($0.text) }.map(\.text)
+        findings += try auditOnce(app, screen, for: .contrast, only: only)
+        findings += try auditOnce(app, screen, for: [.hitRegion, .sufficientElementDescription, .textClipped, .elementDetection],
+                                  only: only)
     }
 
     /// One audit of the screen as it is now, with the findings Inglenook can't act on left out.
     @MainActor
-    private func auditOnce(_ app: XCUIApplication, _ screen: String,
-                           only: ((String) -> Bool)?) throws -> [(text: String, contrast: Bool)] {
-        var found: [(text: String, contrast: Bool)] = []
-        try app.performAccessibilityAudit(for: [.contrast, .hitRegion, .sufficientElementDescription, .textClipped, .elementDetection]) { issue in
+    private func auditOnce(_ app: XCUIApplication, _ screen: String, for types: XCUIAccessibilityAuditType,
+                           only: ((String) -> Bool)?) throws -> [String] {
+        var found: [String] = []
+        try app.performAccessibilityAudit(for: types) { issue in
             if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
             // iOS's own navigation bar buttons on glass, and rows scrolled past the edge, as in
             // testCheckInScreensPassTheAudit.
@@ -434,11 +655,9 @@ final class AccessibilityAuditTests: XCTestCase {
             // On iPad the screen behind a sheet stays in view, dimmed. The audit reads its text from
             // the screenshot and reports low contrast with no element to point at.
             if issue.element == nil, issue.auditType == .contrast { return true }
-            // For a screen scrolled part way, where rows cut by the edge give false findings: only
-            // the rows being checked count.
+            // For a screen scrolled part way: only the rows being checked count.
             if let only, !only(issue.element?.label ?? "") { return true }
-            found.append(("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))",
-                          issue.auditType == .contrast))
+            found.append("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))")
             return true
         }
         return found
@@ -510,7 +729,7 @@ final class AccessibilityAuditTests: XCTestCase {
                 for text in toMeasure where text.tab == screen {
                     let element = self.text(labelled: text.label, in: large.descendants(matching: .any))
                     var swipes = 0
-                    while !(element.exists && element.isHittable) && swipes < 8 {
+                    while !(element.exists && Self.canTap(element)) && swipes < 8 {
                         large.swipeUp()
                         swipes += 1
                     }
@@ -573,16 +792,34 @@ final class AccessibilityAuditTests: XCTestCase {
     @discardableResult
     private func bring(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         for step in 0..<12 {
-            if element.waitForExistence(timeout: 1), element.isHittable { return true }
+            if element.waitForExistence(timeout: 1), Self.canTap(element) { return true }
             if step < 5 { app.swipeUp() } else { app.swipeDown() }
         }
-        return element.exists && element.isHittable
+        return element.exists && Self.canTap(element)
+    }
+
+    /// Finds text that may have scrolled out of a list: up a little, then back down. Unlike `bring`,
+    /// it needs the element to exist, not to be tappable.
+    @MainActor
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        for step in 0..<10 {
+            if element.waitForExistence(timeout: 1) { return true }
+            if step < 4 { app.swipeDown() } else { app.swipeUp() }
+        }
+        return element.exists
+    }
+
+    /// Asking `isHittable` of an element with no frame yet, as while a sheet slides or the keyboard
+    /// goes, records a failure instead of answering false. So the frame is checked first.
+    @MainActor
+    private static func canTap(_ element: XCUIElement) -> Bool {
+        !element.frame.isEmpty && element.isHittable
     }
 
     @MainActor
     private func tapWhenVisible(_ element: XCUIElement, in app: XCUIApplication) {
         var swipes = 0
-        while !(element.waitForExistence(timeout: 1) && element.isHittable) && swipes < 8 {
+        while !(element.waitForExistence(timeout: 1) && Self.canTap(element)) && swipes < 8 {
             app.swipeUp()
             swipes += 1
         }
@@ -601,6 +838,36 @@ final class AccessibilityAuditTests: XCTestCase {
             if frame == last, !frame.isNull { return }
             last = frame
         }
+    }
+
+    /// The share extension's sheet, shown in the app in test mode since a test can't open the share
+    /// sheet: once with the item kept, and once refused because 10 are waiting.
+    @MainActor
+    func testShareSheetPassesTheAudit() throws {
+        var findings: [String] = []
+        for (argument, screen) in [("-InglenookShareSheetKept", "Kept"), ("-InglenookShareSheetRefused", "Refused")] {
+            for size in [nil, "UICTContentSizeCategoryAccessibilityXL"] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", argument]
+                if let size { app.launchArguments += ["-UIPreferredContentSizeCategoryName", size] }
+                app.launch()
+                XCTAssertTrue(app.navigationBars["Inglenook"].waitForExistence(timeout: 10))
+                XCTAssertTrue(app.buttons["Done"].exists)
+                if screen == "Kept" { XCTAssertTrue(app.staticTexts["Open Inglenook within a day."].exists) }
+                try app.performAccessibilityAudit { issue in
+                    // A text button in the navigation bar sits on iOS's glass, as in the check-in sheets.
+                    if let element = issue.element, element.elementType == .button,
+                       [.contrast, .dynamicType].contains(issue.auditType),
+                       app.navigationBars.firstMatch.frame.contains(element.frame) {
+                        return true
+                    }
+                    findings.append("\(screen)\(size == nil ? "" : " at XL"): \(issue.compactDescription) on \(self.describe(issue.element))")
+                    return true
+                }
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
     /// Names the element in a finding. Many have no label, so the type, identifier and position say where it is.

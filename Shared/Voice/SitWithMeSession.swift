@@ -29,6 +29,29 @@ final class SitWithMeSession {
     private(set) var stopped: Date?
     private var speaking: Task<Void, Never>?
 
+    /// One turn of talking to the brain during the session: what the user said or "I'm stuck",
+    /// and the answer, with which brain gave it.
+    struct Exchange: Identifiable {
+        let id = UUID()
+        let said: String
+        /// The brain's name when the turn was sent, for the line under the answer.
+        let brain: String
+        var result: AppModel.AskResult?
+        var error: String?
+    }
+
+    /// The conversation level's turns. In memory only: never kept, and gone when the session ends
+    /// or Inglenook locks. Only a note the user writes at the end is kept.
+    private(set) var exchanges: [Exchange] = []
+    /// What goes back to the brain with the next turn.
+    private(set) var conversation = Conversation()
+    /// An earlier turn was answered from another person's words, so later proposals wait for a tap.
+    private(set) var sawOthers = false
+
+    var waitingForBrain: Bool {
+        exchanges.last.map { $0.result == nil && $0.error == nil } ?? false
+    }
+
     var ends: Date? {
         guard let plan, let started else { return nil }
         return started.addingTimeInterval(TimeInterval(plan.minutes * 60))
@@ -81,6 +104,40 @@ final class SitWithMeSession {
         ask()
     }
 
+    // MARK: Talking to the brain
+
+    /// Adds a turn waiting for its answer. Nil when the session isn't running.
+    func open(_ said: String, brain: String) -> Exchange.ID? {
+        guard phase == .running else { return nil }
+        let exchange = Exchange(said: said, brain: brain)
+        exchanges.append(exchange)
+        return exchange.id
+    }
+
+    /// The answer to a turn. Dropped if the session ended or Inglenook locked while waiting.
+    /// Returns false when it was dropped.
+    @discardableResult
+    func answer(_ id: Exchange.ID, question: String, with result: AppModel.AskResult, brain: BrainKind,
+                policy: AccessPolicy) -> Bool {
+        guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return false }
+        exchanges[index].result = result
+        conversation.record(question: question, reply: result.reply, brain: brain, policy: policy)
+        if result.sawOthers { sawOthers = true }
+        return true
+    }
+
+    func fail(_ id: Exchange.ID, _ message: String) {
+        guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
+        exchanges[index].error = message
+    }
+
+    /// Clears what was said to the brain, keeping the countdown.
+    func forgetConversation() {
+        exchanges = []
+        conversation.clear()
+        sawOthers = false
+    }
+
     private func ask() {
         speaking?.cancel()
         speaking = nil
@@ -106,6 +163,7 @@ final class SitWithMeSession {
         plan = nil
         started = nil
         stopped = nil
+        forgetConversation()
         letSleep()
     }
 

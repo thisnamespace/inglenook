@@ -64,7 +64,12 @@ struct BoardView: View {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 16, alignment: .top)],
                                   alignment: .leading, spacing: 16) {
                             ForEach(personColumns) { column in
-                                PersonCard(name: column.name, events: column.events)
+                                PersonCard(name: column.name, events: column.events,
+                                           person: column.name == EventRowStyle.everyone ? nil : column.name,
+                                           slot: EventRowStyle.colourSlot(
+                                               for: column.name == EventRowStyle.everyone ? nil : column.name,
+                                               among: model.vault.people),
+                                           clashes: model.clashes, leaveBy: model.leaveByTimes)
                             }
                         }
                     }
@@ -128,23 +133,50 @@ struct BoardView: View {
 struct PersonCard: View {
     let name: String
     let events: [FamilyEvent]
+    /// Nil for the Everyone card.
+    var person: String?
+    /// The person's colour, as on their event rows.
+    var slot = EventRowStyle.colourCount
+    var clashes: [Clash] = []
+    /// Leave-by times by event id, from Travel times.
+    var leaveBy: [String: Date] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(name).font(.title2.bold())
+            // The same disc as on Today's rows; the name beside it says whose card it is.
+            HStack(spacing: 12) {
+                PersonAvatar(person: person, slot: slot)
+                Text(name).font(.title2.bold())
+            }
             ForEach(events) { event in
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Group {
-                        if event.isAllDay {
-                            Text("All day")
-                        } else if Calendar.current.isDateInToday(event.start) {
-                            Text(event.start, format: .dateTime.hour().minute())
-                        } else {
-                            Text(event.start, format: .dateTime.weekday(.abbreviated).hour().minute())
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Group {
+                            if event.isAllDay {
+                                Text("All day")
+                            } else if Calendar.current.isDateInToday(event.start) {
+                                Text(event.start, format: .dateTime.hour().minute())
+                            } else {
+                                Text(event.start, format: .dateTime.weekday(.abbreviated).hour().minute())
+                            }
                         }
+                        .font(.title3.monospacedDigit())
+                        Text(event.title).font(.title3)
                     }
-                    .font(.title3.monospacedDigit())
-                    Text(event.title).font(.title3)
+                    if let clash = EventRowStyle.clashLine(for: event, in: clashes) {
+                        // Said in words; the colour and the symbol only support it.
+                        Label {
+                            Text(clash)
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                        }
+                        .font(.body)
+                        .foregroundStyle(Brand.emberInk)
+                    }
+                    if let leave = leaveBy[event.id] {
+                        Label(LeaveByPlanner.label(leave, calendar: .current), systemImage: "figure.walk.departure")
+                            .font(.body.weight(.semibold))
+                    }
                 }
                 .accessibilityElement(children: .combine)
             }

@@ -17,6 +17,18 @@ struct AskView: View {
             }
             .navigationTitle("Ask")
             .toolbar {
+                // Part of Extra support: type or say everything on your mind, then sort it into tasks.
+                if model.brainAvailable, model.extraSupport.has(.breakDown) {
+                    Button {
+                        guard let prompt = DayShaping.brainDump(question) else { return }
+                        question = ""
+                        Task { await model.say(prompt, handedOver: true) }
+                    } label: {
+                        Label("Sort what's on my mind", systemImage: "list.bullet.indent")
+                    }
+                    .disabled(DayShaping.brainDump(question) == nil)
+                    .accessibilityHint("Turns what you have typed into separate tasks for you to confirm")
+                }
                 if model.brainAvailable && !model.exchanges.isEmpty {
                     Button {
                         model.newConversation()
@@ -40,6 +52,13 @@ struct AskView: View {
                 } else {
                     quickAdd(phrase)
                 }
+            }
+            // "Break this down" on a to-do. The to-do's title may be someone else's words, from a
+            // shared list, so everything the answer drafts waits for your Confirm.
+            .onChange(of: IntentInbox.shared.pendingAsk, initial: true) { _, ask in
+                guard let ask else { return }
+                IntentInbox.shared.pendingAsk = nil
+                if model.brainAvailable { Task { await model.say(ask, handedOver: true) } }
             }
             // "Talk to Inglenook" with no AI model, or on a Mac with no mic button: nothing to start.
             .onChange(of: IntentInbox.shared.startTalking, initial: true) { _, talk in
@@ -159,10 +178,10 @@ struct ConversationThread: View {
                             // The changes this answer proposed, waiting here for Confirm or Skip.
                             ForEach(result.proposed, id: \.self) { id in
                                 if let item = model.pending.first(where: { $0.id == id }) {
-                                    PendingRow(item: item) { message, refused in
+                                    PendingRow(item: item, onResult: { message, refused in
                                         confirmFeedback = ConfirmFeedback(refused: refused)
                                         outcomes[id] = message
-                                    }
+                                    }, showsWaitingLabel: true)
                                 } else if let outcome = outcomes[id] {
                                     Label(outcome, systemImage: "checkmark.circle")
                                 }
@@ -372,18 +391,8 @@ struct MentionedItemRow: View {
 
     var body: some View {
         if item.source == .calendar, let event = model.events.first(where: { $0.id == item.id }) {
-            VStack(alignment: .leading, spacing: 4) {
-                EventRow(event: event, showsDay: true)
-                if let other = clash(with: event) {
-                    // Said in words; the symbol only supports it.
-                    Label {
-                        Text("Clashes with \(other.title)")
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                    }
-                    .font(.footnote)
-                }
-            }
+            // The row says any clash itself, in words.
+            EventRow(event: event, showsDay: true)
         } else if item.source == .reminders, let reminder = model.reminders.first(where: { $0.id == item.id }) {
             ReminderRow(reminder: reminder, onError: onError)
         } else {
@@ -406,14 +415,6 @@ struct MentionedItemRow: View {
         case .memory: "brain"
         default: "doc.text"
         }
-    }
-
-    private func clash(with event: FamilyEvent) -> FamilyEvent? {
-        for clash in ClashDetector.clashes(in: model.events) {
-            if clash.first.id == event.id { return clash.second }
-            if clash.second.id == event.id { return clash.first }
-        }
-        return nil
     }
 }
 

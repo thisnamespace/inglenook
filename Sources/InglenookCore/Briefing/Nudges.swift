@@ -13,12 +13,15 @@ public enum NudgeKind: String, Codable, Sendable, CaseIterable {
     case choresOverdue
     /// A birthday in the next few days with nothing else planned that day.
     case birthday
+    /// Ten minutes before the time to leave for an event with a place. Needs Travel times on.
+    case leaveBy
 
     public var label: String {
         switch self {
         case .newClash: "New clashes"
         case .choresOverdue: "Chores overdue"
         case .birthday: "Birthdays with nothing planned"
+        case .leaveBy: "Time to leave"
         }
     }
 }
@@ -28,11 +31,13 @@ public struct NudgeSettings: Codable, Sendable, Hashable {
     public var newClash: Bool
     public var choresOverdue: Bool
     public var birthday: Bool
+    public var leaveBy: Bool
 
-    public init(newClash: Bool = false, choresOverdue: Bool = false, birthday: Bool = false) {
+    public init(newClash: Bool = false, choresOverdue: Bool = false, birthday: Bool = false, leaveBy: Bool = false) {
         self.newClash = newClash
         self.choresOverdue = choresOverdue
         self.birthday = birthday
+        self.leaveBy = leaveBy
     }
 
     /// A file saved before a switch existed still loads, with that switch off.
@@ -41,6 +46,7 @@ public struct NudgeSettings: Codable, Sendable, Hashable {
         newClash = try c.decodeIfPresent(Bool.self, forKey: .newClash) ?? false
         choresOverdue = try c.decodeIfPresent(Bool.self, forKey: .choresOverdue) ?? false
         birthday = try c.decodeIfPresent(Bool.self, forKey: .birthday) ?? false
+        leaveBy = try c.decodeIfPresent(Bool.self, forKey: .leaveBy) ?? false
     }
 
     public static let off = NudgeSettings()
@@ -50,6 +56,7 @@ public struct NudgeSettings: Codable, Sendable, Hashable {
         case .newClash: newClash
         case .choresOverdue: choresOverdue
         case .birthday: birthday
+        case .leaveBy: leaveBy
         }
     }
 
@@ -58,6 +65,7 @@ public struct NudgeSettings: Codable, Sendable, Hashable {
         case .newClash: newClash = on
         case .choresOverdue: choresOverdue = on
         case .birthday: birthday = on
+        case .leaveBy: leaveBy = on
         }
     }
 

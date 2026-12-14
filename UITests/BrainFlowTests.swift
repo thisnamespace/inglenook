@@ -18,12 +18,20 @@ final class BrainFlowTests: FlowTestCase {
         ask("Add swimming tomorrow at 10", expecting: "I can add that for you.")
         XCTAssertTrue(text(containing: "Answered on this device").exists, "Ask doesn't say where the answer came from.")
         XCTAssertTrue(text(containing: "Add event: \(title)").waitForExistence(timeout: 5), "The proposal is not under the answer.")
+        XCTAssertTrue(text(containing: "Waiting for you, Add event: \(title)").exists,
+                      "The card under the answer doesn't say it is waiting.")
         snap("Proposal waiting in Ask")
+        try auditElements(labelled: [title, "Confirm", "Skip"], on: "the card in Ask")
 
         open("Today")
         XCTAssertTrue(app.staticTexts["Waiting for you"].waitForExistence(timeout: 5), "Today doesn't show what is waiting.")
         XCTAssertFalse(eventRow(title).exists, "The event was added before Confirm.")
+        // Confirm and Skip side by side at the same width, Confirm first.
+        let confirmButton = app.buttons["Confirm"].firstMatch, skipButton = app.buttons["Skip"].firstMatch
+        XCTAssertLessThan(confirmButton.frame.minX, skipButton.frame.minX, "Confirm is not on the left.")
+        XCTAssertEqual(confirmButton.frame.width, skipButton.frame.width, accuracy: 1, "Confirm and Skip differ in width.")
         snap("Proposal waiting on Today")
+        try auditElements(labelled: [title, "Confirm", "Skip"], on: "Today's Waiting for you")
 
         app.buttons["Confirm"].firstMatch.tap()
         XCTAssertTrue(dismissAlert("Done").contains(title), "Confirm didn't say what it added.")
@@ -172,6 +180,69 @@ final class BrainFlowTests: FlowTestCase {
         snap("Fact listed as the brain's")
     }
 
+    /// Ask for a suggestion on a check-in's History goes through Ask; the brain's change waits with
+    /// the check-in named and Inglenook's own counts, and Confirm starts a 7 day trial (roadmap 8.9).
+    @MainActor
+    func testABrainsCheckInChangeWaitsThenRunsAsATrial() throws {
+        try launch(brain: .scripted, script: [
+            "suggest at most one change": [
+                "reply": "It is usually done later than it first asks.",
+                "actions": [["tool": "checkins.change",
+                             "arguments": ["checkInID": "{{id:Have you fed the fish?}}", "firstAsk": "08:30"]]]]
+        ], arguments: ["-InglenookSeedLearning"])
+        turnOn("Check-ins")
+
+        open("Today")
+        reach(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "fed the fish")).firstMatch)
+        let history = app.buttons["History"].firstMatch
+        reach(history)
+        let askFor = app.buttons["Ask for a suggestion"].firstMatch
+        XCTAssertTrue(find(askFor), "History doesn't offer Ask for a suggestion with Check-ins on.")
+        snap("Ask for a suggestion on History")
+        askFor.tap()
+
+        XCTAssertTrue(app.staticTexts["Inglenook: It is usually done later than it first asks."].firstMatch.waitForExistence(timeout: 10),
+                      "Ask did not answer the suggestion.")
+        XCTAssertTrue(text(containing: "Try for 7 days: Have you fed the fish?, first ask at 08:30, not 08:00").waitForExistence(timeout: 5),
+                      "The change doesn't name the check-in and what it changes.")
+        XCTAssertTrue(text(containing: "from 5 days").exists, "The change doesn't show Inglenook's own counts.")
+        snap("Check-in change waiting in Ask")
+        reach(app.buttons["Confirm"].firstMatch)
+        XCTAssertTrue(text(containing: "Trying for 7 days: first ask at 08:30").waitForExistence(timeout: 5),
+                      "Confirm didn't start the trial.")
+
+        open("Today")
+        reach(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "fed the fish")).firstMatch)
+        reach(app.buttons["History"].firstMatch)
+        XCTAssertTrue(find(app.staticTexts["On a 7 day trial"].firstMatch), "History doesn't show the trial.")
+        XCTAssertTrue(text(containing: "Suggested by Apple's on-device model").exists, "The trial doesn't say who suggested it.")
+        snap("Trial on History")
+    }
+
+    /// A brain's addition to a profile waits for Confirm, names the person rather than the label, and
+    /// is then listed in What Inglenook knows with where it came from (rules 4 and 6).
+    @MainActor
+    func testAProfileChangeFromTheBrainWaitsThenSaysWhereItCameFrom() throws {
+        try launch(brain: .scripted, script: [
+            "museum": ["reply": "Adult A would enjoy more museums.",
+                       "actions": [["tool": "profiles.add", "arguments": ["person": "Adult A", "field": "likes", "text": "museums"]]]]
+        ])
+        turnOn("Profiles")
+        addProfile("Robin")
+
+        ask("Robin loved the museum", expecting: "Robin would enjoy more museums.")
+        XCTAssertTrue(text(containing: "to Robin's likes").waitForExistence(timeout: 5), "The change is not waiting under the answer.")
+        snap("Profile change waiting in Ask")
+        reach(app.buttons["Confirm"].firstMatch)
+        XCTAssertTrue(text(containing: "Added").waitForExistence(timeout: 5))
+
+        openSettings()
+        reach(app.buttons["What Inglenook knows"].firstMatch)
+        XCTAssertTrue(find(text(containing: "Robin, likes: museums")), "The learned like is not in What Inglenook knows.")
+        XCTAssertTrue(text(containing: "Learned from a question in Ask").exists, "The like doesn't say where it was learned.")
+        snap("Profile change listed as the brain's")
+    }
+
     /// A skill the brain proposes does nothing until it is approved in Settings (rule 5: skills are data).
     @MainActor
     func testAProposedSkillWaitsForApproval() throws {
@@ -192,5 +263,63 @@ final class BrainFlowTests: FlowTestCase {
         reach(app.buttons["Approve"].firstMatch)
         XCTAssertTrue(app.buttons["Pause"].firstMatch.waitForExistence(timeout: 5), "The skill is not running after Approve.")
         snap("Skill approved")
+    }
+
+    // MARK: Sit with me
+
+    /// Starts a Sit with me session from Today at the level that talks to the brain.
+    @MainActor
+    func startSittingWithTheBrain(_ task: String) {
+        open("Today")
+        reach(app.buttons["Sit with me"].firstMatch)
+        type(task, into: app.textFields.firstMatch)
+        hideKeyboard()
+        choose("Spoken lines and the AI model", for: "During the session")
+        reach(app.buttons["Start"].firstMatch)
+        XCTAssertTrue(app.buttons["I've finished"].firstMatch.waitForExistence(timeout: 5), "The session didn't start.")
+    }
+
+    /// "I'm stuck" during a session goes the way a question in Ask does: the brain's answer says
+    /// which model gave it and where, and a change it proposes is still checked against the grant
+    /// (rule 4). Nothing said is kept with the session.
+    @MainActor
+    func testImStuckInSitWithMeGoesThroughTheBrainPath() throws {
+        let title = unique("Glasses")
+        try launch(brain: .scripted, script: [
+            "stuck": ["reply": "Start with the glasses.",
+                      "actions": [["tool": "calendar.create",
+                                   "arguments": ["title": title, "start": tomorrow(at: 10), "end": tomorrow(at: 11)]]]]
+        ])
+        startSittingWithTheBrain("Washing up")
+
+        reach(app.buttons["I'm stuck"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Inglenook: Start with the glasses."].firstMatch.waitForExistence(timeout: 10),
+                      "I'm stuck got no answer.")
+        XCTAssertTrue(text(containing: "Answered by").exists, "The answer doesn't say which model gave it.")
+        XCTAssertTrue(text(containing: "On this device").exists, "The answer has no boundary badge.")
+        // Calendars are off, so the change the brain proposed is refused, not offered or made.
+        XCTAssertTrue(find(text(containing: "Not allowed:")), "A change from the brain wasn't checked against the grant.")
+        XCTAssertFalse(app.buttons["Confirm"].exists, "A change was offered while Calendars are off.")
+        snap("I'm stuck answered")
+
+        reach(app.buttons["I've finished"].firstMatch)
+        reach(app.buttons["Yes, done"].firstMatch)
+        let kept = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Planned 20 minutes")).firstMatch
+        XCTAssertTrue(find(kept), "The session wasn't kept.")
+        XCTAssertFalse(app.staticTexts["Inglenook: Start with the glasses."].exists, "What was said outlived the session.")
+    }
+
+    /// With no brain the session still runs, and "I'm stuck" says plainly that it needs one (rule 12).
+    @MainActor
+    func testWithNoBrainImStuckSaysItNeedsOne() throws {
+        try launch(brain: .none)
+        startSittingWithTheBrain("Emails")
+        let stuck = app.buttons["I'm stuck"].firstMatch
+        XCTAssertTrue(find(stuck), "I'm stuck isn't shown.")
+        XCTAssertFalse(stuck.isEnabled, "I'm stuck can be tapped with no brain.")
+        XCTAssertTrue(find(text(containing: "needs an AI model")), "Nothing says I'm stuck needs a brain.")
+        let countdown = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "minutes left")).firstMatch
+        XCTAssertTrue(countdown.exists, "The countdown isn't showing with no brain.")
+        snap("I'm stuck with no brain")
     }
 }

@@ -7,6 +7,9 @@ and the ember are separate layers over it, so iOS and macOS can draw the light, 
 appearances and the Liquid Glass treatment themselves (docs/design/native.md). Xcode builds flat
 icons from it for iOS 18. The colours come from docs/design/tokens.json; the shapes are those of
 app-icon.svg, with the arch's stroke turned into an outline.
+
+After changing the colours or shapes, also run swift scripts/make-icon-sets.swift, which writes the
+classic AppIcon sets that Xcode's own panels show.
 """
 import json
 import pathlib

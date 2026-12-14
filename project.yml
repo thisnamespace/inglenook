@@ -3,8 +3,11 @@
 # Two apps share the code in Shared/:
 #   Inglenook        iPhone and iPad (iOS 27 and later)
 #   InglenookMac     Mac (macOS 26), with the connector for Claude Desktop
-# and one extension:
-#   InglenookWidget  the home screen briefing widget, embedded in Inglenook
+# and two extensions, embedded in Inglenook:
+#   InglenookWidget  the home screen briefing widget
+#   InglenookShare   Inglenook in the share sheet, which seals what you share for the app to read
+# The flows a person goes through are tested on each: InglenookUITests on iPhone and iPad,
+# InglenookMacUITests on the Mac.
 name: Inglenook
 options:
   bundleIdPrefix: com.thisnamespace
@@ -32,11 +35,13 @@ targets:
     dependencies:
       - package: InglenookCore
       - target: InglenookWidget
+      - target: InglenookShare
     entitlements:
       path: Platforms/iOS/Inglenook.entitlements
       properties:
         com.apple.developer.default-data-protection: NSFileProtectionComplete
-        # Shared with the widget: holds only the small "what may show outside the lock" file.
+        # Shared with the widget and the share extension: holds only what rule 10 allows outside the
+        # vault, which includes Capture's sealed inbox.
         com.apple.security.application-groups: [group.com.thisnamespace.inglenook]
     info:
       path: Platforms/iOS/Info.plist
@@ -57,6 +62,7 @@ targets:
         NSMicrophoneUsageDescription: Inglenook listens only after you tap the mic in Ask, until you tap it again. Your voice is turned into text on this device and never leaves it.
         NSSpeechRecognitionUsageDescription: Inglenook turns what you say into text on this device only. It never sends your voice to Apple's servers.
         NSPhotoLibraryUsageDescription: Inglenook looks through your photos on this device to find old screenshots, extra burst shots, near-duplicates and blurry shots, and to look photos up. It deletes, shares or adds to an album only the photos you choose.
+        NSLocationWhenInUseUsageDescription: Inglenook uses where you are, only while it's open and only if you turn on leave-by times without saving home, to ask Apple Maps how long the journey to your next event takes. It is never stored.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         # Background app refresh for new-clash nudges (2.3). Needs both keys; no entitlement.
@@ -102,6 +108,47 @@ targets:
         # The widget is its own target, so it has its own copy of the brand's colours.
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
 
+  InglenookShare:
+    type: app-extension
+    platform: iOS
+    # Only these files: no InglenookCore, so no vault, no keys, no model and no network (rule 10).
+    # CaptureInbox.swift is compiled in on its own: HPKE sealing to the public key, nothing else.
+    sources:
+      - ShareExtension
+      - Shared/Capture/CaptureImageText.swift
+      - Shared/Capture/CaptureInboxLocation.swift
+      - Shared/Capture/ShareSheetView.swift
+      - Shared/Briefing/Brand.swift
+      - Sources/InglenookCore/Capture/CaptureInbox.swift
+      - Assets/Widget/Assets.xcassets
+    entitlements:
+      path: Platforms/iOS/InglenookShare.entitlements
+      properties:
+        # What it writes can't be read while the phone is locked.
+        com.apple.developer.default-data-protection: NSFileProtectionComplete
+        com.apple.security.application-groups: [group.com.thisnamespace.inglenook]
+    info:
+      path: Platforms/iOS/InglenookShare-Info.plist
+      properties:
+        CFBundleDisplayName: Inglenook
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareViewController
+          NSExtensionAttributes:
+            # Text, a link or up to three pictures. No web page script: Safari's JavaScript
+            # preprocessing would run our code in the page (rule 5).
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 3
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.inglenook.share
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+
   InglenookMac:
     type: application
     platform: macOS
@@ -117,6 +164,8 @@ targets:
         com.apple.security.network.client: true
         com.apple.security.personal-information.calendars: true
         com.apple.security.personal-information.photos-library: true
+        # Leave-by times from where the Mac is, only if Travel times is on and no home is saved (2.11).
+        com.apple.security.personal-information.location: true
     info:
       path: Platforms/macOS/Info.plist
       properties:
@@ -127,6 +176,8 @@ targets:
         NSRemindersFullAccessUsageDescription: Inglenook reads your reminders on this Mac and adds or ticks off the ones you confirm.
         NSPhotoLibraryUsageDescription: Inglenook looks through your photos on this device to find old screenshots, extra burst shots, near-duplicates and blurry shots, and to look photos up. It deletes, shares or adds to an album only the photos you choose.
         NSLocalNetworkUsageDescription: Inglenook talks to Ollama or Home Assistant on your home network, only if you turn them on.
+        NSLocationUsageDescription: Inglenook uses where you are, only while it's open and only if you turn on leave-by times without saving home, to ask Apple Maps how long the journey to your next event takes. It is never stored.
+        NSLocationWhenInUseUsageDescription: Inglenook uses where you are, only while it's open and only if you turn on leave-by times without saving home, to ask Apple Maps how long the journey to your next event takes. It is never stored.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
     settings:
@@ -152,6 +203,18 @@ targets:
         # Without this, a signed build of the tests fails: the target has no Info.plist.
         GENERATE_INFOPLIST_FILE: YES
 
+  InglenookMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [MacUITests]
+    dependencies:
+      - target: InglenookMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.inglenook.mac.uitests
+        TEST_TARGET_NAME: InglenookMac
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
   Inglenook:
     build:
@@ -165,3 +228,7 @@ schemes:
     build:
       targets:
         InglenookMac: all
+        InglenookMacUITests: [test]
+    test:
+      targets:
+        - InglenookMacUITests

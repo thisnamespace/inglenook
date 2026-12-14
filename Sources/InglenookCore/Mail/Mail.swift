@@ -116,11 +116,14 @@ public struct MailSuggestion: Sendable, Equatable, Identifiable {
     public var kind: Kind
     public var draft: EventDraft
     public var provenance: MailProvenance
+    /// Who read the date out of the message, shown on the card: Apple's model, or nil for plain rules.
+    public var readBy: String?
 
-    public init(kind: Kind = .event, draft: EventDraft, provenance: MailProvenance) {
+    public init(kind: Kind = .event, draft: EventDraft, provenance: MailProvenance, readBy: String? = nil) {
         self.kind = kind
         self.draft = draft
         self.provenance = provenance
+        self.readBy = readBy
     }
 
     /// The action this suggestion becomes. It is marked as from mail, so `ActionValidator`

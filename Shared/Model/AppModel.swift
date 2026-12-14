@@ -38,6 +38,7 @@ final class AppModel {
         case removeReminder(id: String)
         case reopenReminder(id: String)
         case forgetMemory(id: UUID)
+        case removeProfileTag(profile: UUID, field: FamilyProfile.Field, tag: UUID)
     }
 
     /// A change made under "Allow and tell me", shown in Ask with an Undo button.
@@ -78,6 +79,8 @@ final class AppModel {
         var mentions: [ContextItem] = []
         /// Changes this answer proposed, which wait under it for Confirm or Skip.
         var proposed: [PendingAction.ID] = []
+        /// The brain was shown something another person wrote, such as an invitation.
+        var sawOthers = false
     }
 
     private(set) var state: LockState = .locked
@@ -96,6 +99,15 @@ final class AppModel {
     private(set) var conversation = Conversation()
     /// What happened on each of your turns, for the thread in Ask. Cleared with the conversation.
     private(set) var exchanges: [Exchange] = []
+    /// How long each journey takes, from Apple Maps, by event id. In memory only, cleared on lock:
+    /// never written to the vault (rule 6).
+    var travelEstimates: [String: TravelEstimate] = [:]
+    /// Where this device was at the last travel lookup. In memory only.
+    var lastLocation: GeoPoint?
+    /// Why there are no leave-by times, for Settings, Travel.
+    var travelProblem: String?
+    @ObservationIgnored lazy var travelTimes = TravelTimes(isUITest: isUITest)
+    @ObservationIgnored lazy var locationFinder = LocationFinder()
 
     struct Exchange: Identifiable {
         let id = UUID()
@@ -111,7 +123,7 @@ final class AppModel {
     private(set) var consentRequest: ConsentRequest?
 
     /// Where a send that needs consent started, so only that screen shows the sheet.
-    enum ConsentOrigin { case ask, capture }
+    enum ConsentOrigin { case ask, capture, sitWithMe }
 
     struct ConsentRequest: Identifiable {
         let id = UUID()
@@ -158,6 +170,8 @@ final class AppModel {
         #else
         isUITest = false
         #endif
+        // Before unlock: anything left in Capture's inbox over 24 hours is deleted unread.
+        sweepCaptureInbox()
         #if os(macOS)
         // A Mac's app doesn't go to the background when the lid shuts or the screen locks, so
         // watch for those: the vault and the connector close with the Mac.
@@ -181,6 +195,8 @@ final class AppModel {
             self.key = key
             state = .unlocked
             moveKeysIntoVault()
+            // Opens what the share extension sealed, deletes it, and hands it to Capture.
+            syncCaptureInbox()
             logUnloggedHandovers()
             syncConnector()
             await refresh()
@@ -205,6 +221,9 @@ final class AppModel {
         finishOutbound()
         undone = []
         newConversation()
+        // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
+        SitWithMeSession.shared.forgetConversation()
+        forgetTravel()
         state = .locked
         syncConnector()
     }
@@ -264,6 +283,8 @@ final class AppModel {
         }
         if grant.access > .off, id == .photos, !(await photos.requestAccess()) { grant = .off }
         update { $0.policy.set(grant, for: id) }
+        // Capture on makes the inbox's key; Capture off deletes the key, the inbox and the private key.
+        if id == .capture { syncCaptureInbox() }
         await refresh()
     }
 
@@ -271,6 +292,7 @@ final class AppModel {
         try? store.erase()
         oldKeychainKeys.deleteAll()
         CheckInLedgerStore.erase()
+        eraseCaptureInbox()
         SitWithMeSession.shared.cancel()
         #if os(iOS)
         CheckInClipStore.eraseAll()
@@ -285,6 +307,7 @@ final class AppModel {
         undone = []
         unloggedHandovers = []
         newConversation()
+        forgetTravel()
         persist()
         Task { await syncBriefing() }
     }
@@ -457,7 +480,7 @@ final class AppModel {
     // MARK: Briefing: the morning notification, the widget and Siri
 
     var briefingPreview: Briefing? {
-        BriefingBuilder.build(for: Date(), events: events, level: vault.briefing.level, calendar: .current)
+        BriefingBuilder.build(for: Date(), events: events, level: vault.briefing.level, calendar: .current, leaveBy: leaveByTimes)
     }
 
     func setBriefing(level: BriefingLevel, hour: Int, minute: Int) async {
@@ -473,7 +496,7 @@ final class AppModel {
 
     /// Brings everything outside the lock in line with the vault: the small settings file,
     /// the widget, and the next 7 mornings' notifications. With the briefing off, all three are cleared.
-    private func syncBriefing() async {
+    func syncBriefing() async {
         guard state == .unlocked, !isUITest else { return }
         absorbBackgroundNudges()
         let outside = lockScreenNow
@@ -482,7 +505,7 @@ final class AppModel {
         WidgetCenter.shared.reloadAllTimelines()
         #endif
         await BriefingScheduler.reschedule(
-            level: outside.level, hour: outside.hour, minute: outside.minute, events: events)
+            level: outside.level, hour: outside.hour, minute: outside.minute, events: events, leaveBy: leaveByTimes)
         await syncNudges()
     }
 
@@ -509,7 +532,9 @@ final class AppModel {
             events: events, reminders: remindersOn ? reminders : [],
             birthdayCalendarIDs: sources.birthdayCalendarIDs(),
             history: vault.nudgeHistory, calendar: .current)
-        let added = await NudgeScheduler.reschedule(plan.nudges, now: now)
+        // Leave-by nudges are worked out afresh each time from the travel times, so none is kept in the history.
+        let leaving = leaveByNudges(level: vault.lockScreenSettings.level, now: now)
+        let added = await NudgeScheduler.reschedule(plan.nudges + leaving, now: now)
         var history = plan.history
         // A nudge iOS didn't take, such as with notifications off, isn't remembered as sent.
         history.scheduled = history.scheduled.filter { $0.value <= now || added.contains($0.key) }
@@ -543,6 +568,7 @@ final class AppModel {
         await syncCheckIns()
         await syncTaskTimer()
         await runDueSkills()
+        await syncTravelTimes()
     }
 
     /// Open reminders for the board, or none if Reminders is off.
@@ -566,6 +592,12 @@ final class AppModel {
         }
         if vault.policy.grant(for: .memory).access >= .read {
             items += vault.memory.map(\.contextItem)
+        }
+        items += checkInContext()
+        // Built in full, with names and notes in each item's detail. `ContextGate` then cuts them
+        // for each brain: a brain at "Ages and interests" sees labels such as "Child B, 9" (rule 8).
+        if vault.policy.grant(for: .profiles).access >= .read {
+            items += ProfileBrief.items(vault.profiles, level: .full, now: Date(), calendar: .current)
         }
         return items
     }
@@ -622,11 +654,19 @@ final class AppModel {
     /// - Parameter consentFrom: the screen that may show the consent sheet. Nil for a skill,
     ///   which then fails until you've agreed from Ask.
     /// - Parameter mustConfirm: every action this turn proposes waits for a tap.
+    /// - Parameter ownThreadSawOthers: for a conversation held outside Ask, such as Sit with me's:
+    ///   whether its earlier turns were answered from another person's words. That caller keeps
+    ///   track from `AskResult.sawOthers`, and Ask's own thread is left alone.
     func ask(_ question: String, fromSkill skill: Skill? = nil, history: [ConversationTurn] = [],
-             consentFrom origin: ConsentOrigin? = nil, mustConfirm: Bool = false) async throws -> AskResult {
+             consentFrom origin: ConsentOrigin? = nil, mustConfirm: Bool = false,
+             ownThreadSawOthers: Bool? = nil) async throws -> AskResult {
         try await requireConsent(from: origin)
         let all = await context()
         var visible = ContextGate.filter(all, policy: vault.policy, brain: vault.brain.kind)
+        // An item the question names by id goes first, so a small model's window keeps it: Ask for
+        // a suggestion names its check-in that way.
+        let named = visible.filter { question.contains($0.id) }
+        if !named.isEmpty { visible = named + visible.filter { !question.contains($0.id) } }
         // Apple's on-device model has a small context window, so it gets the nearest items first.
         // How many depends on the phone: see OnDeviceBudget.
         if vault.brain.kind == .onDevice { visible = Array(visible.prefix(OnDeviceBrain.contextItemLimit)) }
@@ -668,18 +708,25 @@ final class AppModel {
             reply = BrainReply.parse(try BrainRequest.text(from: sent.data, kind: vault.brain.kind))
         }
 
-        result.reply = reply.reply
-        result.mentions = reply.mentioned(in: visible)
+        // The brain may only have seen labels such as "Child B"; the family reads names.
+        result.reply = visible.contains(where: { $0.source == .profiles })
+            ? vault.profiles.labels.restoringNames(in: reply.reply, people: vault.profiles.people)
+            : reply.reply
+        // A profile isn't an event or reminder to show under the answer, and its row would show the label.
+        result.mentions = reply.mentioned(in: visible.filter { $0.source != .profiles })
 
         // Anything from a brain that was shown an email or another person's words waits for a tap.
-        if skill == nil {
+        result.sawOthers = visible.contains(where: \.fromOthers)
+        if skill == nil, ownThreadSawOthers == nil {
             if history.isEmpty && !mustConfirm { threadSawOthers = false }
-            if visible.contains(where: \.fromOthers) { threadSawOthers = true }
+            if result.sawOthers { threadSawOthers = true }
         }
+        let earlierSawOthers = skill == nil && (ownThreadSawOthers ?? threadSawOthers)
         // Only the arguments each action declares: a brain is told those and no others.
         let tagged = MailRule.actions(in: reply, shown: visible,
-                                      earlierTurnsSawOthers: mustConfirm || (skill == nil && threadSawOthers))
+                                      earlierTurnsSawOthers: mustConfirm || earlierSawOthers)
             .map(\.keepingDeclaredArguments)
+            .map(vault.profiles.resolvingLabels(in:))
         let reminderTitles = visible.filter { $0.source == .reminders }.map(\.title)
         var actions = RepeatedProposals.dropping(tagged, events: events, reminderTitles: reminderTitles, calendar: .current)
         if let skill {
@@ -838,6 +885,16 @@ final class AppModel {
             return named("Delete", TidyRules.ids(a["listIDs"]), "list", "lists") {
                 self.sources.collectionTitle(id: $0, list: true)
             }
+        case CheckInChange.tool:
+            return checkInProposal(action, askedBy: who)
+        case ProfileBook.addTool:
+            guard vault.profiles.resolve(a["person"] ?? "") != nil else {
+                return .failure(PastedRefusal("\(who) named someone without a profile"))
+            }
+            guard FamilyProfile.Field(rawValue: (a["field"] ?? "").lowercased()) != nil else {
+                return .failure(PastedRefusal("\(who) named a part of a profile Inglenook doesn't have"))
+            }
+            return .success(sentence(for: action))
         default:
             return .success(sentence(for: action))
         }
@@ -856,8 +913,11 @@ final class AppModel {
     func addPastedAnswer(_ text: String) {
         let answer = PastedAnswer.parse(text)
         guard !answer.reply.isEmpty || !answer.actions.isEmpty else { return }
-        var result = AskResult(reply: answer.reply)
-        for action in answer.actions.map(\.keepingDeclaredArguments) {
+        // The Claude app saw profiles by label only, so names are put back here, on the device.
+        var result = AskResult(reply: vault.policy.allows(.read, on: .profiles)
+            ? vault.profiles.labels.restoringNames(in: answer.reply, people: vault.profiles.people)
+            : answer.reply)
+        for action in answer.actions.map(\.keepingDeclaredArguments).map(vault.profiles.resolvingLabels(in:)) {
             if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .pastedAnswer) {
                 result.refused.append(reason)
                 continue
@@ -917,6 +977,7 @@ final class AppModel {
             case .removeReminder(let id): try sources.deleteReminder(id: id)
             case .reopenReminder(let id): try sources.setReminder(id: id, done: false)
             case .forgetMemory(let id): update { $0.memory.removeAll { $0.id == id } }
+            case .removeProfileTag(let profile, let field, let tag): update { $0.profiles.removeTag(tag, from: field, for: profile) }
             }
         } catch {
             return error.localizedDescription
@@ -968,6 +1029,10 @@ final class AppModel {
             update { $0.memory.append(item) }
             message = "Remembered: \(text)"
             undo = .forgetMemory(id: item.id)
+        case ProfileBook.addTool:
+            let added = try addToProfile(action, from: proposer, by: by)
+            message = added.message
+            undo = added.undo
         case "photos.find": message = try await photos.find(action.arguments)
         case "photos.delete": message = try await photos.delete(ids: Self.photoIDs(action.arguments))
         case "calendar.deleteMany": message = try await sources.deleteEvents(TidyRules.ids(action.arguments["eventIDs"]))
@@ -978,11 +1043,71 @@ final class AppModel {
             message = try await sources.removeCalendars(TidyRules.ids(action.arguments["listIDs"]), lists: true)
         case OutgoingMessage.tool, OutgoingEmail.tool, InviteFile.tool, ShortcutLink.tool:
             message = try await handOff(action)
+        case CheckInChange.tool:
+            // Only reached after Confirm: the tool always waits (rule 4). The change runs as a trial.
+            guard let id = action.arguments["checkInID"], let change = CheckInChange.parse(action.arguments) else {
+                throw DeviceSourceError.badArgument("change")
+            }
+            // Who suggested it, for What Inglenook knows: the brain by name, or the app or answer it came from.
+            let who = by.map { $0 == BrainKind.onDevice.name ? "Apple's on-device model" : $0 }
+                ?? LearningSource(proposer: proposer, fromMail: action.fromMail).phrase
+            if let problem = await startTrial(change, checkInID: id, suggestedBy: who) {
+                throw DeviceSourceError.invalid(problem)
+            }
+            let ends = checkInTrial(id)?.ends(.current).formatted(date: .abbreviated, time: .omitted) ?? ""
+            message = "Trying for \(CheckInTrial.days) days: \(change.label). On \(ends) Inglenook shows the counts before and after, to keep it or go back."
         default:
             throw DeviceSourceError.badArgument("action")
         }
         Task { await refresh() }
         return (message, undo)
+    }
+
+    // MARK: Profiles (roadmap 2.12)
+
+    /// Adds a tag a brain proposed to a profile, keeping where it came from (rule 6). Reached only
+    /// after `ActionValidator`, which follows the learning switches.
+    private func addToProfile(_ action: ProposedAction, from proposer: Proposer,
+                              by: String?) throws -> (message: String, undo: UndoStep?) {
+        let a = action.arguments
+        guard let profile = vault.profiles.resolve(a["person"] ?? "") else {
+            throw ProfileError.noSuchPerson(a["person"] ?? "")
+        }
+        guard let field = FamilyProfile.Field(rawValue: (a["field"] ?? "").lowercased()) else {
+            throw DeviceSourceError.badArgument("field")
+        }
+        var profiles = vault.profiles
+        let tag = try profiles.addTag(a["text"] ?? "", to: field, for: profile.id,
+                                      source: LearningSource(proposer: proposer, fromMail: action.fromMail), learnedBy: by)
+        guard let tag else { return ("\(profile.name)'s \(field.phrase) already include that.", nil) }
+        update { $0.profiles = profiles }
+        return ("Added \u{201C}\(tag.text)\u{201D} to \(profile.name)'s \(field.phrase).",
+                .removeProfileTag(profile: profile.id, field: field, tag: tag.id))
+    }
+
+    /// Lets cloud brains learn without asking, for facts and profiles together: What Inglenook
+    /// knows has one switch for both.
+    func setCloudMayLearn(_ on: Bool) {
+        for id in [ConnectorID.memory, .profiles] {
+            var grant = vault.policy.grant(for: id)
+            grant.cloudMayAct = on
+            update { $0.policy.set(grant, for: id) }
+        }
+    }
+
+    // MARK: Find a time (roadmap 2.12)
+
+    /// Free times for the people chosen, read live from the calendars and not kept. Empty when
+    /// Calendars is off.
+    func freeTimes(people: Set<String>, days: Int, minutes: Int, weekendsOnly: Bool,
+                   dayStartHour: Int, dayEndHour: Int) -> [FreeTime] {
+        guard state == .unlocked, vault.policy.grant(for: .calendar).access >= .read else { return [] }
+        let now = Date()
+        let end = Calendar.current.date(byAdding: .day, value: days, to: Calendar.current.startOfDay(for: now)) ?? now
+        let events = sources.events(from: now, to: end, personTags: vault.personTags)
+        return FindATime.slots(in: events, people: people, from: now, to: end, minutes: minutes,
+                               dayStartHour: dayStartHour, dayEndHour: dayEndHour, weekendsOnly: weekendsOnly,
+                               calendar: .current, limit: 12)
     }
 
     // MARK: Acting for you: Messages, Mail, invites and Shortcuts (roadmap 2.7)
@@ -1070,12 +1195,16 @@ final class AppModel {
         case "reminders.create": return "Add reminder: \(clean(a["title"]))"
         case "reminders.complete": return "Tick off a reminder"
         case "memory.save": return "Remember: \(a["text"] ?? "?")"
+        case ProfileBook.addTool:
+            let field = FamilyProfile.Field(rawValue: (a["field"] ?? "").lowercased())?.phrase ?? clean(a["field"])
+            return "Add \u{201C}\(clean(a["text"]))\u{201D} to \(clean(a["person"]))'s \(field)"
         case "photos.find": return "Find photos: \(a["query"] ?? "?")"
         case "photos.delete": return PhotoCleanupRules.moveLabel(photoIDs(a).count)
         case "calendar.deleteMany": return "Delete " + TidyRules.count(TidyRules.ids(a["eventIDs"]).count, "event", "events")
         case "reminders.deleteMany": return "Delete " + TidyRules.count(TidyRules.ids(a["reminderIDs"]).count, "reminder", "reminders")
         case "calendar.deleteCalendars": return "Delete " + TidyRules.count(TidyRules.ids(a["calendarIDs"]).count, "calendar", "calendars")
         case "reminders.deleteLists": return "Delete " + TidyRules.count(TidyRules.ids(a["listIDs"]).count, "list", "lists")
+        case CheckInChange.tool: return CheckInChange.parse(a).map { "Try for 7 days: \($0.label)" } ?? "Change a check-in"
         default: return action.tool
         }
     }
@@ -1144,12 +1273,15 @@ final class AppModel {
         if policy.grant(for: .memory).access >= .read {
             snapshot.memory = vault.memory
         }
+        if policy.grant(for: .profiles).access >= .read {
+            snapshot.profiles = vault.profiles
+        }
         return snapshot
     }
 
     /// An AI app's proposal always waits for you, whatever the approval choices say (rule 8).
     func queueFromConnector(_ action: ProposedAction) -> String {
-        let action = action.keepingDeclaredArguments
+        let action = vault.profiles.resolvingLabels(in: action.keepingDeclaredArguments)
         // An AI app can't bury "Waiting for you" under proposals.
         guard pending.filter({ $0.proposer == .macApp }).count < Self.maxWaitingFromConnector else {
             return "Not queued: too many changes from AI apps are already waiting in Inglenook. Ask the family to confirm or skip them first."

@@ -24,6 +24,10 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
         effect == .write ? ConnectorManifest.manifest(for: connector).leavesDeviceThrough : nil
     }
 
+    /// True for an action that keeps something Inglenook learned: a fact, or a tag on a profile.
+    /// It follows the learning switches in What Inglenook knows rather than an approval choice (rule 6).
+    public var learns: Bool { id == MemoryItem.saveTool || id == ProfileBook.addTool }
+
     /// True when the user may choose "Allow and tell me" for this action.
     public var mayRunWithoutAsking: Bool { effect == .write && !alwaysConfirm }
 
@@ -71,6 +75,12 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
                        alwaysConfirm: true),
         ToolDescriptor(id: "memory.save", connector: .memory, effect: .write,
                        summary: "Remember a fact or preference", arguments: ["text": "one sentence"]),
+        // Follows the learning switches, as memory.save does. Only adds: removing a tag is the family's own tap.
+        ToolDescriptor(id: "profiles.add", connector: .profiles, effect: .write,
+                       summary: "Add something to a family member's profile",
+                       arguments: ["person": "a name or label from the profiles in the context, such as Child B",
+                                   "field": "one of likes, dislikes, food, allergies, access, memberships",
+                                   "text": "a word or two, such as climbing"]),
         // Answers with photo ids, dates and labels only: never pixels, places or text found in a photo.
         ToolDescriptor(id: "photos.find", connector: .photos, effect: .read,
                        summary: "Find photos by date, type or label",
@@ -99,6 +109,15 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
         ToolDescriptor(id: "shortcuts.run", connector: .shortcuts, effect: .write,
                        summary: "Run one of your Shortcuts",
                        arguments: ["name": "a Shortcut name from the list you were given"],
+                       alwaysConfirm: true),
+        // A suggestion, never a change made for you: it waits for a tap, then runs as a 7 day trial
+        // (roadmap 8.9). Only when a check-in asks: nothing here can touch a dose.
+        ToolDescriptor(id: CheckInChange.tool, connector: .checkIns, effect: .write,
+                       summary: "Suggest one change to when a check-in asks, tried for 7 days",
+                       arguments: ["checkInID": "id from the context",
+                                   "firstAsk": "new first ask, 24-hour HH:mm; fill only one of firstAsk, lastAsk and gap",
+                                   "lastAsk": "new last ask, 24-hour HH:mm",
+                                   "gap": "new minutes between asks, 5 to 120"],
                        alwaysConfirm: true)
     ]
 
@@ -207,16 +226,20 @@ public enum ActionValidator {
         }
         let grant = policy.grant(for: tool.connector)
         // A fact to remember follows the learning switches instead, so an old approval on it is ignored.
-        if tool.effect == .write && tool.id != MemoryItem.saveTool && grant.approval(for: tool.id) == .never {
+        let learns = tool.learns
+        if tool.effect == .write && !learns && grant.approval(for: tool.id) == .never {
             return .denied("\(name) is set to never allow this")
         }
         // Inglenook only opens a Shortcut the user named in Settings (rule 5: data, not code).
         if tool.id == ShortcutLink.tool && policy.allowedShortcut(named: action.arguments["name"] ?? "") == nil {
             return .denied("Shortcuts may only run the Shortcuts on your list in Settings")
         }
-        // A fact to remember follows the learning switch for where it came from (rule 6), in
-        // place of the action's own approval. The fixed limits below still apply.
-        let learns = tool.id == MemoryItem.saveTool
+        // A fact to remember, or a tag for a profile, follows the learning switch for where it came
+        // from (rule 6), in place of the action's own approval. The fixed limits below still apply.
+        // A change to a check-in is learning from its history, so it follows that switch too (rule 6).
+        if tool.connector == .checkIns && policy.learning.mode(for: .checkIns) == .off {
+            return .denied("Not changed: learning from \(LearningSource.checkIns.phrase) is off")
+        }
         if learns {
             let source = LearningSource(proposer: proposer, fromMail: action.fromMail)
             switch policy.learning.mode(for: source) {
@@ -250,7 +273,7 @@ public enum ActionValidator {
 /// Every argument name an action takes. Apple's models propose actions through a guided type with
 /// one field per name (`GuidedAction` in the app), so a test keeps this list in step with the tools.
 public enum GuidedActionFields {
-    public static let names = ["title", "start", "end", "person", "eventID", "eventIDs", "calendarIDs", "due", "list", "reminderID", "reminderIDs", "listIDs", "text", "query", "photoIDs", "to", "subject", "body", "name"]
+    public static let names = ["title", "start", "end", "person", "eventID", "eventIDs", "calendarIDs", "due", "list", "reminderID", "reminderIDs", "listIDs", "text", "query", "photoIDs", "to", "subject", "body", "name", "checkInID", "firstAsk", "lastAsk", "gap", "field"]
 }
 
 /// Small models sometimes propose adding what they were just shown. A proposal to add an event or

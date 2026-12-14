@@ -30,6 +30,15 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(find(moved), "The changed title is not on Today.")
         snap("Event changed")
 
+        // A tap on the row opens it too, as Mail opens a message.
+        moved.tap()
+        let opened = app.textFields["Title"].firstMatch
+        XCTAssertTrue(opened.waitForExistence(timeout: 5), "A tap on the row didn't open the event.")
+        XCTAssertEqual(opened.value as? String, "\(title) moved")
+        snap("Event opened from its row")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(opened.waitForNonExistence(timeout: 5))
+
         // Delete always takes a second tap (rule 4).
         moved.swipeLeft()
         app.buttons["Delete"].firstMatch.tap()
@@ -176,9 +185,20 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(find(clash), "Today doesn't show the clash.")
         snap("Clash on Today")
 
+        // Each event's own row says whose it is and what it clashes with, in words.
+        let row = eventRow(first)
+        XCTAssertTrue(find(row), "\(first) is not on Today.")
+        XCTAssertTrue(row.label.contains(", Robin, Clashes with \(second)"),
+                      "The row doesn't name Robin and the clash: \(row.label)")
+        snap("Clash on the event's row")
+        try auditElements(labelled: [first, second], on: "Today's event rows")
+
         open("Board")
         XCTAssertTrue(text(containing: "Robin: ").waitForExistence(timeout: 5), "The Board doesn't show Robin's clash.")
+        XCTAssertTrue(text(containing: "Clashes with \(second)").waitForExistence(timeout: 5),
+                      "Robin's card doesn't say the clash beside the event.")
         snap("Clash on the Board")
+        try auditElements(labelled: [first, second, "Robin"], on: "the Board")
 
         deleteEvent(first)
         XCTAssertTrue(text(containing: "\(first) overlaps").waitForNonExistence(timeout: 5)
@@ -337,6 +357,80 @@ final class FlowTests: FlowTestCase {
         XCTAssertFalse(app.buttons["Add"].firstMatch.isEnabled, "Add is offered while Calendars are off.")
         snap("Quick add filled in the form")
         app.buttons["Cancel"].firstMatch.tap()
+    }
+
+    /// A profile keeps an allergy you add, and What Inglenook knows lists it to change or delete (rule 6).
+    @MainActor
+    func testAProfileKeepsAnAllergyAndCanBeDeleted() throws {
+        try launch()
+        addProfile("Pip")
+        let allergy = app.textFields["Add an allergy"].firstMatch
+        type("sesame", into: allergy)
+        hideKeyboard()
+        reach(app.buttons["Add to allergies"].firstMatch)
+        XCTAssertTrue(app.staticTexts["sesame"].waitForExistence(timeout: 5), "The allergy isn't in the profile.")
+        snap("Profile with an allergy")
+
+        openSettings()
+        reach(app.buttons["What Inglenook knows"].firstMatch)
+        let row = button(startingWith: "Pip")
+        XCTAssertTrue(find(row), "The profile isn't in What Inglenook knows.")
+        snap("Profile in What Inglenook knows")
+        row.swipeLeft()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5), "The profile is still there after Delete.")
+    }
+
+    /// Home saved, Travel times on, and an event with a place: its row says when to leave, Directions
+    /// names the app each way of travelling opens, and the Sent log lists Apple Maps with no place.
+    /// In test mode Apple Maps isn't asked: every journey takes 20 minutes and home is a made-up point.
+    @MainActor
+    func testAnEventWithAPlaceSaysWhenToLeaveAndOffersDirections() throws {
+        try launch()
+        turnOn("Calendars")
+        openSettings()
+        reach(button(startingWith: "Travel"))
+        type("1 Sample Street", into: app.textFields["Home address"].firstMatch)
+        hideKeyboard()
+        reach(app.buttons["Save home"].firstMatch)
+        XCTAssertTrue(find(app.buttons["Delete home"].firstMatch), "Home wasn't saved.")
+        switchOn("Leave-by times")
+        XCTAssertTrue(find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Usually travel by'")).firstMatch),
+                      "Travel times has no way of travelling to choose.")
+        snap("Settings, Travel")
+
+        let title = unique("Swimming")
+        open("Today")
+        app.buttons["Add event"].firstMatch.tap()
+        type(title, into: app.textFields["Title"].firstMatch)
+        type("Leisure Centre, London", into: app.textFields["Location"].firstMatch)
+        app.buttons["Add"].firstMatch.tap()
+        let row = eventRow(title)
+        XCTAssertTrue(find(row), "\(title) is not on Today.")
+        let leaving = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@ AND label CONTAINS 'Leave by '", title)).firstMatch
+        XCTAssertTrue(leaving.waitForExistence(timeout: 10), "The row doesn't say when to leave: \(row.label)")
+        snap("Leave by on the row")
+
+        let directions = app.buttons["Directions to \(title)"].firstMatch
+        reach(directions)
+        // No Citymapper app in the simulator, so London's public transport opens its website.
+        XCTAssertTrue(button(startingWith: "By public transport, in Citymapper").waitForExistence(timeout: 5),
+                      "Directions doesn't offer Citymapper for public transport in London.")
+        XCTAssertTrue(button(startingWith: "On foot, in Apple Maps").exists, "Walking doesn't open Apple Maps.")
+        snap("Directions")
+        // A tap outside the menu closes it without opening a maps app.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        XCTAssertTrue(button(startingWith: "On foot, in").waitForNonExistence(timeout: 5), "The Directions menu didn't close.")
+
+        openSettings()
+        reach(app.buttons["Sent log"].firstMatch)
+        XCTAssertTrue(find(text(containing: "Apple Maps")), "The Sent log doesn't list Apple Maps.")
+        XCTAssertFalse(text(containing: "Leisure Centre").exists, "The Sent log names the place.")
+        XCTAssertFalse(text(containing: "Sample Street").exists, "The Sent log names home.")
+        snap("Apple Maps in the Sent log")
+
+        deleteEvent(title)
     }
 
     /// A date as a school letter writes it, such as "Friday 18 December".

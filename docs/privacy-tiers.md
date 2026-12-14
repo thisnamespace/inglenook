@@ -38,6 +38,7 @@ The three providers differ in what they keep:
 | Calendars (next 7 days) | Title, time, person, place, notes | Title, time, person, place, notes. "Titles and times" drops all but title and time | Same as standard |
 | Reminders | Title, due date, list, person | Same | Same |
 | Memory (saved facts) | The fact | The fact | Same |
+| Profiles | Names, ages, every tag and notes | "Ages and interests, no names": each person as a label such as "Child B, 9", with likes, dislikes, food, access needs, memberships and every allergy, plus home area, travel and budget | Names and notes too, if you choose "Everything" |
 | Capture (something you paste or share) | All of it | Only the lines with a date, and only after you tap Ask, then Send | All of it, if you choose "All of it" |
 | Photos | Photo ids, dates and labels. Inglenook's own code reads the photos, text in them and places (for duplicates), but no brain is given those | Photo ids, dates and labels. Never the photos, places or text in them | Same as standard. Nothing more is sent to any brain yet |
 | Gmail (planned) | Messages from the last 30 days, read on the device | Nothing | Nothing |
@@ -79,7 +80,7 @@ The aim: tidy the inbox and unsubscribe from noise, moving mail to folders so yo
 2. **Suggest.** For example: "42 newsletters from 9 senders this month". Nothing has moved yet.
 3. **Move.** One tap applies a label such as "Inglenook/Noise" and archives the mail. It's reversible, and Inglenook never deletes. You check the folder and delete it yourself.
 4. **Earn trust per sender.** After you've confirmed a sender's batches a few times without undoing, Inglenook offers "Allow and tell me" for that sender. It then says what it moved and offers undo. You can turn it back to "Ask each time" whenever you like.
-5. **Unsubscribe.** Every unsubscribe waits for your tap: it leaves the house, and it tells the sender your address is live. As agreed in `docs/plans/email.md` (decision 5), Inglenook sends the sender's one-click unsubscribe request (RFC 8058) itself. It does this only after a sheet naming the sender's host, and through a one-off `NetworkGuard` allowance for that one address, once. Senders without one-click get their unsubscribe page opened for you instead.
+5. **Unsubscribe.** Every unsubscribe waits for your tap: it leaves the house, and it tells the sender your address is live. Inglenook sends the sender's one-click unsubscribe request (RFC 8058) itself. It does this only after a sheet naming the sender's host, and through a one-off `NetworkGuard` allowance for that one address, once. Senders without one-click get their unsubscribe page opened for you instead.
 6. **Google's rules.** Reading and labelling Gmail needs `gmail.modify`, which is a restricted scope.
    - Personal use and testing with up to 100 people need no verification.
    - A public release needs Google's restricted-scope verification. The yearly security assessment is tied to storing or sending the data to servers, which Inglenook doesn't do.

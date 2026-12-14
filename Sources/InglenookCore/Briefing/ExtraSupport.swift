@@ -9,6 +9,7 @@ public enum ExtraSupportFeature: String, Codable, Sendable, CaseIterable, Identi
     case roughDay
     case sitWithMe
     case learning
+    case breakDown
 
     public var id: String { rawValue }
 
@@ -21,6 +22,7 @@ public enum ExtraSupportFeature: String, Codable, Sendable, CaseIterable, Identi
         case .roughDay: "Rough day switch"
         case .sitWithMe: "Sit with me"
         case .learning: "Learning what works"
+        case .breakDown: "Break this down, and sort what's on my mind"
         }
     }
 
@@ -32,7 +34,8 @@ public enum ExtraSupportFeature: String, Codable, Sendable, CaseIterable, Identi
         case .nowView: "A button on Today that shows only what is on, the one thing to do, and what is next."
         case .roughDay: "A button on Today that offers to move what can wait to tomorrow."
         case .learning: "From five entries up, Inglenook shows what it has counted, such as how long a task usually takes, and may offer one change to when a check-in asks. You choose."
-        case .sitWithMe: "A timed session for one task. Inglenook counts down, can speak at the points you choose, and asks whether it is done at the end."
+        case .breakDown: "With an AI model chosen: a to-do can be broken into small steps, and Ask can sort everything on your mind into tasks. Each one waits for you to confirm it."
+        case .sitWithMe: "A timed session for one task. Inglenook counts down, can speak at the points you choose, and asks whether it is done at the end. With an AI model chosen, \u{201C}I'm stuck\u{201D} asks it for the next small step."
         }
     }
 }

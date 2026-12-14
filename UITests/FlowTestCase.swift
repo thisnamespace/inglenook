@@ -23,12 +23,16 @@ class FlowTestCase: XCTestCase {
 
     // MARK: Launching
 
-    /// - Parameter script: words to look for in a question, each with the reply the brain gives:
-    ///   the same JSON shape a real brain returns. `{{id:Title}}` becomes that item's id from the
-    ///   context the brain was shown.
+    /// - Parameters:
+    ///   - script: words to look for in a question, each with the reply the brain gives:
+    ///     the same JSON shape a real brain returns. `{{id:Title}}` becomes that item's id from the
+    ///     context the brain was shown.
+    ///   - resetting: permissions iOS forgets first, so it asks again whatever an earlier run said.
     @MainActor
-    func launch(brain: Brain = .none, script: [String: [String: Any]] = [:], arguments: [String] = []) throws {
+    func launch(brain: Brain = .none, script: [String: [String: Any]] = [:], arguments: [String] = [],
+                resetting: [XCUIProtectedResource] = []) throws {
         app = XCUIApplication()
+        for resource in resetting { app.resetAuthorizationStatus(for: resource) }
         app.launchArguments = ["-InglenookUITestMode"] + arguments
         app.launchEnvironment["InglenookUITestBrain"] = brain.rawValue
         if !script.isEmpty {
@@ -55,6 +59,26 @@ class FlowTestCase: XCTestCase {
         "\(words) \(Int.random(in: 1000...9999))"
     }
 
+    /// Runs Apple's accessibility audit on the screen as it is, and fails on any finding whose element's
+    /// label contains one of `words`. The rest of each screen has its own audit in AccessibilityAuditTests;
+    /// Dynamic Type is measured there at an accessibility size, so it is left out here.
+    @MainActor
+    func auditElements(labelled words: [String], on screen: String, file: StaticString = #filePath, line: UInt = #line) throws {
+        var findings: [String] = []
+        let tabBar = app.tabBars.firstMatch
+        try app.performAccessibilityAudit { issue in
+            guard let element = issue.element, issue.auditType != .dynamicType else { return true }
+            // Sampled through the floating tab bar's glass: where the list is scrolled, not the row's colours.
+            if issue.auditType == .contrast, tabBar.exists, tabBar.frame.intersects(element.frame) { return true }
+            if words.contains(where: { element.label.contains($0) }) {
+                findings.append("\(issue.compactDescription) on \(element.label)")
+            }
+            return true
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings on \(screen):\n" + findings.joined(separator: "\n"),
+                      file: file, line: line)
+    }
+
     // MARK: Finding and tapping
 
     /// iPhone shows a tab bar; iPad shows a floating tab bar or a sidebar, which isn't always a tabBars element.
@@ -63,11 +87,16 @@ class FlowTestCase: XCTestCase {
         hideKeyboard()
         let inTabBar = app.tabBars.buttons[tab]
         let button = inTabBar.waitForExistence(timeout: 3) ? inTabBar : app.buttons[tab].firstMatch
-        button.tap()
-        // Without this, a tap that missed would leave the flow checking the wrong screen.
+        // Without the check, a tap that missed would leave the flow checking the wrong screen. On a
+        // busy runner the first tap can be lost, so a second one is allowed.
         let selected = NSPredicate(format: "isSelected == true")
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: selected, object: button)], timeout: 5),
-                       .completed, "The \(tab) tab did not open.", file: file, line: line)
+        func opened(within seconds: TimeInterval) -> Bool {
+            XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: selected, object: button)], timeout: seconds) == .completed
+        }
+        button.tap()
+        if opened(within: 5) { return }
+        button.tap()
+        XCTAssertTrue(opened(within: 10), "The \(tab) tab did not open.", file: file, line: line)
     }
 
     /// The keyboard covers the tab bar. Dragging the list down puts it away, as a person would.
@@ -89,11 +118,14 @@ class FlowTestCase: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
     }
 
-    /// An event's row on Today, the Board or under an answer: its time, then its title.
+    /// An event's row on Today, the Board or under an answer: its time, then its title. A row
+    /// Inglenook may change is a button, since a tap opens it; any other row is text.
     @MainActor
     func eventRow(_ title: String) -> XCUIElement {
         // Not the clash line, which names the same events.
-        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND NOT label CONTAINS ' overlaps '", ", \(title)")).firstMatch
+        app.descendants(matching: .any).matching(NSPredicate(
+            format: "(elementType == %lu OR elementType == %lu) AND label CONTAINS %@ AND NOT label CONTAINS ' overlaps '",
+            XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.staticText.rawValue, ", \(title)")).firstMatch
     }
 
     /// Waits for a row, looking down the list if it is below the fold or behind the floating tab bar,
@@ -176,7 +208,7 @@ class FlowTestCase: XCTestCase {
         // permission beforehand, as in CI. The prompt can take several seconds to come up, and the
         // choice only shows once it is answered.
         if iOSMayAsk {
-            // Calendars offers "Allow Full Access"; Reminders offers "Allow".
+            // Calendars and Photos offer "Allow Full Access"; Reminders offers "Allow".
             let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons
                 .matching(NSPredicate(format: "label IN %@", ["Allow Full Access", "Allow"])).firstMatch
             let deadline = Date().addingTimeInterval(20)
@@ -191,8 +223,26 @@ class FlowTestCase: XCTestCase {
     @MainActor
     func turnOn(_ source: String, to access: String = "Read and write", file: StaticString = #filePath, line: UInt = #line) {
         openConnection(source)
-        choose(access, for: "Inglenook may", iOSMayAsk: ["Calendars", "Reminders"].contains(source), file: file, line: line)
+        choose(access, for: "Inglenook may", iOSMayAsk: ["Calendars", "Reminders", "Photos"].contains(source), file: file, line: line)
         snap("\(source) set to \(access.lowercased())")
+    }
+
+    // MARK: Profiles
+
+    /// Adds a profile in Settings, People, and opens it.
+    @MainActor
+    func addProfile(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        // From another tab, so Settings opens at its first screen.
+        open("Today", file: file, line: line)
+        openSettings()
+        reach(app.buttons["People"].firstMatch, file: file, line: line)
+        let field = app.textFields["Name"].firstMatch
+        XCTAssertTrue(find(field), "People has no field for a new profile.", file: file, line: line)
+        type(name, into: field, file: file, line: line)
+        hideKeyboard()
+        reach(app.buttons["Add profile"].firstMatch, file: file, line: line)
+        reach(button(startingWith: name), file: file, line: line)
+        XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 5), "The profile didn't open.", file: file, line: line)
     }
 
     // MARK: Events and reminders by hand
@@ -281,7 +331,8 @@ class FlowTestCase: XCTestCase {
     func ask(_ question: String, expecting reply: String, file: StaticString = #filePath, line: UInt = #line) {
         open("Ask")
         type(question, into: growingField, file: file, line: line)
-        app.buttons["Send"].firstMatch.tap()
+        // Not the keyboard's send key, whose identifier is also Send.
+        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Inglenook: \(reply)"].firstMatch.waitForExistence(timeout: 10),
                       "Ask did not answer \u{201C}\(reply)\u{201D}.", file: file, line: line)
     }

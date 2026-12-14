@@ -2,7 +2,8 @@ import Foundation
 import InglenookCore
 
 /// Sit with me: starting a session and keeping what it ends with. The session itself runs in
-/// `SitWithMeSession`, in memory. Plain code, no brain (rule 12).
+/// `SitWithMeSession`, in memory. Plain code, except talking to the brain at the conversation
+/// level, which takes Ask's path (rules 4 and 12).
 extension AppModel {
     func startSitting(_ plan: SitPlan) async {
         // UI tests don't speak: the simulator's voice would hold the test up.
@@ -17,6 +18,40 @@ extension AppModel {
 
     func deleteSittings(_ ids: [String]) {
         update { vault in vault.sitSessions.removeAll { ids.contains($0.id) } }
+    }
+
+    /// The conversation level: "I'm stuck" when `said` is nil, or something the user typed. It goes
+    /// the way a question in Ask does: the consent sheet before a first send off the device, only
+    /// what each source's grant lets this brain see, the Sent log, and every change the brain
+    /// proposes through `ActionValidator` (rule 4). The turns stay in memory, apart from Ask's
+    /// conversation, and go when the session ends. With no brain nothing is sent (rule 12).
+    func talkWhileSitting(_ said: String? = nil) async {
+        let session = SitWithMeSession.shared
+        guard brainAvailable, session.phase == .running, let plan = session.plan, plan.level.talksToBrain,
+              let started = session.started, !session.waitingForBrain else { return }
+        let left = SitWithMe.minutesLeft(started: started, minutes: plan.minutes, at: Date())
+        let question: String
+        if let said {
+            guard let typed = SitWithMe.question(said, task: plan.task, minutesLeft: left) else { return }
+            question = typed
+        } else {
+            question = SitWithMe.stuckQuestion(task: plan.task, minutesLeft: left)
+        }
+        let shown = said?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "I'm stuck"
+        let brain = vault.brain.kind, policy = vault.policy
+        guard let id = session.open(shown, brain: brain.name) else { return }
+        do {
+            let result = try await ask(question, history: session.conversation.history(brain: brain, policy: policy),
+                                       consentFrom: .sitWithMe, ownThreadSawOthers: session.sawOthers)
+            // Locked, or the session ended, while waiting: the answer is dropped.
+            guard state == .unlocked,
+                  session.answer(id, question: question, with: result, brain: brain, policy: policy) else { return }
+            if session.phase == .running, plan.level.speaks, !isUITest {
+                AnswerSpeaker.shared.speak(result.reply.isEmpty ? "No answer." : result.reply, voice: vault.voice.identifier)
+            }
+        } catch {
+            session.fail(id, error.localizedDescription)
+        }
     }
 }
 
@@ -40,6 +75,27 @@ extension AppModel {
             vault.sitSessions.append(SitSession(task: "Washing up", planned: 20, started: at,
                                                 ended: at.addingTimeInterval(TimeInterval((11 + back) * 60)), done: true))
         }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: today) {
+            vault.checkInLog.annotate(checkIn.id, day: CheckInPlanner.stamp(yesterday, calendar), note: "Ran late after school",
+                                      planned: 5)
+        }
+
+        // A second check-in whose 7 day trial of a later first ask has just ended: done 3 of the 7
+        // days before it and 6 of the 7 days of it. The other due days close as Not marked.
+        guard let longAgo = calendar.date(byAdding: .day, value: -20, to: today),
+              let trialStart = calendar.date(byAdding: .day, value: -8, to: today).flatMap({
+                  calendar.date(bySettingHour: 12, minute: 0, second: 0, of: $0) }) else { return vault }
+        let plants = CheckIn(id: "seed-plants", subject: .own(question: "Have you watered the plants?"), start: 19 * 60,
+                             lastAsk: 23 * 60 + 59, created: longAgo)
+        vault.checkIns.append(plants)
+        for back in [2, 3, 4, 5, 6, 8, 10, 12, 14] {
+            guard let day = calendar.date(byAdding: .day, value: -back, to: today),
+                  let at = calendar.date(bySettingHour: 19, minute: 30, second: 0, of: day) else { continue }
+            try? vault.checkInLog.answer(.done(at: at), for: plants, now: at, calendar: calendar)
+        }
+        vault.checkInTrials = [CheckInTrial(checkInID: plants.id, change: .firstAsk(19 * 60), before: .firstAsk(18 * 60),
+                                            started: trialStart)]
+        vault.checkInLog.close(checkIns: vault.checkIns, now: now, calendar: calendar)
         return vault
     }
 }

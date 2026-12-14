@@ -78,4 +78,56 @@ struct SitWithMeTests {
         vault.sitSessions = Array(sessions.prefix(2))
         #expect(try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault)).sitSessions == vault.sitSessions)
     }
+
+    // MARK: The conversation level
+
+    @Test func theConversationLevelSpeaksTheSameLinesAsThePromptsLevel() {
+        let prompts = SitWithMe.prompts(for: SitPlan(task: "Washing up", minutes: 20, level: .prompts))
+        #expect(SitWithMe.prompts(for: SitPlan(task: "Washing up", minutes: 20, level: .conversation)) == prompts)
+        #expect(SitLevel.conversation.speaks && SitLevel.conversation.talksToBrain)
+        #expect(!SitLevel.prompts.talksToBrain && !SitLevel.quiet.talksToBrain && !SitLevel.quiet.speaks)
+    }
+
+    @Test func imStuckAsksForTheNextSmallStepOnTheTask() {
+        let question = SitWithMe.stuckQuestion(task: "Sort the \"spare\" room\nupstairs", minutesLeft: 12)
+        #expect(question.contains("\"Sort the 'spare' room upstairs\""))
+        #expect(question.contains("12 minutes left"))
+        #expect(question.contains("I'm stuck"))
+        #expect(question.contains("next small step"))
+        #expect(SitWithMe.stuckQuestion(task: "Emails", minutesLeft: 0).contains("no time left"))
+    }
+
+    @Test func somethingSaidGoesWithTheTaskAndNothingIsSentForEmptyWords() {
+        #expect(SitWithMe.question("   \n ", task: "Emails", minutesLeft: 5) == nil)
+        let question = SitWithMe.question("Which one first?", task: "Emails", minutesLeft: 5)
+        #expect(question?.hasSuffix("Which one first?") == true)
+        #expect(question?.contains("\"Emails\"") == true)
+        let long = SitWithMe.question(String(repeating: "a", count: 2000), task: "Emails", minutesLeft: 5) ?? ""
+        #expect(long.count < SitWithMe.longestSaid + 400)
+    }
+
+    @Test func noQuestionToTheBrainDescribesThePersonOrTheAddOn() {
+        let questions = [SitWithMe.stuckQuestion(task: "Washing up", minutesLeft: 8),
+                         SitWithMe.question("What now?", task: "Washing up", minutesLeft: 8) ?? ""]
+        for question in questions.map({ $0.lowercased() }) {
+            for word in ["adhd", "extra support", "diagnos", "accessibility", "attention"] {
+                #expect(!question.contains(word))
+            }
+        }
+    }
+
+    @Test func minutesLeftRoundUpAndStopAtNought() {
+        let started = date("2026-12-10T18:00:00Z")
+        #expect(SitWithMe.minutesLeft(started: started, minutes: 20, at: started) == 20)
+        #expect(SitWithMe.minutesLeft(started: started, minutes: 20, at: started.addingTimeInterval(61)) == 19)
+        #expect(SitWithMe.minutesLeft(started: started, minutes: 20, at: started.addingTimeInterval(1300)) == 0)
+    }
+
+    @Test func aKeptSessionHasNoPlaceForTheConversation() throws {
+        let started = date("2026-12-10T18:00:00Z")
+        let session = SitSession(task: "Washing up", planned: 20, started: started, ended: started.addingTimeInterval(600),
+                                 done: true, note: "Left the pans")
+        let json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(session)) as? [String: Any])
+        #expect(Set(json.keys) == ["id", "task", "planned", "started", "ended", "done", "note"])
+    }
 }

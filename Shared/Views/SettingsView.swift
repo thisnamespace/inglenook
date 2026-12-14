@@ -95,6 +95,16 @@ struct SettingsView: View {
 
                 Section {
                     NavigationLink {
+                        TravelSettingsView()
+                    } label: {
+                        ValueRow("Travel", value: model.vault.travel.usualMode.label)
+                    }
+                } footer: {
+                    FooterText("Which app opens directions, and when to leave for events with a place.")
+                }
+
+                Section {
+                    NavigationLink {
                         CheckInsSettingsView()
                     } label: {
                         ValueRow("Check-ins", value: model.checkIns.isEmpty ? "None" : String(model.checkIns.count))
@@ -240,7 +250,7 @@ struct BrainSettingsView: View {
                         Text("Only what you ask. No source is shared with it yet.")
                     }
                     ForEach(summary.shares) { share in
-                        ValueRow(share.name, value: share.visibility.label)
+                        ValueRow(share.name, value: ConnectorManifest.manifest(for: share.source).label(for: share.visibility))
                     }
                 } header: {
                     Text("What \(summary.recipient) gets")
@@ -300,7 +310,7 @@ struct ConnectorView: View {
     /// The changes the brain may propose for this source, each with its own approval choice.
     private var writeTools: [ToolDescriptor] {
         // Remembering a fact follows the learning switches in What Inglenook knows instead.
-        ToolDescriptor.all.filter { $0.connector == manifest.id && $0.effect == .write && $0.id != MemoryItem.saveTool }
+        ToolDescriptor.all.filter { $0.connector == manifest.id && $0.effect == .write && !$0.learns }
     }
 
     var body: some View {
@@ -370,11 +380,39 @@ struct ConnectorView: View {
                 }
             }
 
+            if manifest.id == .profiles {
+                Section {
+                    NavigationLink("People and profiles") { PeopleView() }
+                } footer: {
+                    FooterText("At Ages and interests, a cloud brain sees each person as a label such as Child B, 9, with their likes, dislikes, food, access needs and memberships, and every allergy, because a suggestion that ignores one is worse than none. Names and notes go only to Claude, ChatGPT or Gemini on your own key, and only at Everything. Answers still show names on this device. With read and write, the brain can propose adding to a profile, under the learning switches in What Inglenook knows.")
+                }
+            }
+
+            if manifest.id == .travel {
+                Section {
+                    NavigationLink("Travel settings") { TravelSettingsView() }
+                } footer: {
+                    FooterText("No brain sees anything of it. Directions works without it: it only hands a place to the maps app you tap.")
+                }
+            }
+
             if manifest.id == .capture {
                 Section {
                     FooterText("When it's on, Capture is a button at the top of Today. Paste text, choose a photo or drop something on it, and Inglenook proposes the events and reminders it finds. Each waits for your tap, and adding them needs Calendars or Reminders set to read and write. With Apple's model as your brain, it reads each capture too, on this device. A cloud brain sees a capture only if you allow it below, and only after you tap Ask on the Capture sheet and see what goes.")
                 }
             }
+
+            #if os(iOS)
+            if manifest.id == .capture {
+                Section {
+                    FooterText(grant.access > .off
+                               ? "In Photos, Safari, Messages or any app, share and choose Inglenook. It reads the text on this device, drops any picture and seals the text so only Inglenook can open it. Once you unlock Inglenook, Capture shows what it found, and the sealed copy is deleted. Anything not read within 24 hours is deleted unread, and at most 10 can wait. Links are never opened."
+                               : "With Capture on, Inglenook appears in the share sheet. Turning Capture off deletes anything waiting there, and its key.")
+                } header: {
+                    Text("Inglenook in the share sheet")
+                }
+            }
+            #endif
 
             if manifest.id == .capture {
                 Section {
@@ -420,8 +458,9 @@ struct ConnectorView: View {
                 }
             }
 
-            // A source that only acts reads nothing, so there's nothing for a cloud brain to see.
-            if !manifest.actsOnly {
+            // A source that only acts reads nothing, so there's nothing for a cloud brain to see, and
+            // Travel times shows a brain nothing at all.
+            if !manifest.actsOnly && manifest.ownKeyMaxCloudVisibility > .none {
                 Section {
                     Picker("A cloud brain may see", selection: Binding(
                         get: { grant.cloudVisibility },
@@ -542,10 +581,10 @@ struct PeopleView: View {
     var body: some View {
         let calendars = model.sources.calendars()
         Form {
-            if calendars.isEmpty {
-                Text("Turn on Calendars or Reminders in Connections first.")
-            }
             Section {
+                if calendars.isEmpty {
+                    Text("Turn on Calendars or Reminders in Connections first.")
+                }
                 ForEach(calendars) { calendar in
                     TextField(calendar.title, text: Binding(
                         get: { model.vault.personTags[calendar.id] ?? "" },
@@ -556,9 +595,14 @@ struct PeopleView: View {
                             }
                         }), prompt: Text("Who is \(calendar.title) for?"))
                 }
+            } header: {
+                Text("Calendars and lists")
             } footer: {
                 FooterText("Type a family member's name next to each calendar or list. Clashes and briefings use these names.")
             }
+
+            ProfilesSection()
+            DaysOutSection()
         }
         .navigationTitle("People")
         // Names feed the briefing, so bring the widget and notifications up to date.
@@ -635,7 +679,8 @@ struct BriefingSettingsView: View {
 
     private func nudgeExplanation(for level: BriefingLevel) -> String {
         let what = "A clash that wasn't there before, chores past their date, or a birthday in the next 3 days with nothing else planned. "
-            + "Each comes once, at the morning notification time, and is worked out when you open Inglenook."
+            + "Each comes once, at the morning notification time, and is worked out when you open Inglenook. "
+            + "Time to leave comes 10 minutes before the leave-by time for an event with a place, and needs leave-by times on in Settings, Travel."
         switch level {
         case .off:
             return what + " With Show set to Off, no nudge is sent."
@@ -707,8 +752,12 @@ struct KnowsView: View {
                     : "Memory is off in Connections, so no brain sees these and none can add to them.")
             }
 
+            CheckInsKnownSection()
+            KnowsProfilesSections()
+
             Section {
-                ForEach(LearningSource.allCases, id: \.self) { source in
+                // Check-ins learn only with Learning what works on in Extra support; otherwise the switch is absent.
+                ForEach(LearningSource.allCases.filter { $0 != .checkIns || model.extraSupport.has(.learning) }, id: \.self) { source in
                     Picker(source.name, selection: Binding(
                         get: { model.vault.policy.learning.mode(for: source) },
                         set: { mode in model.update { $0.policy.learning.set(mode, for: source) } }
@@ -719,16 +768,15 @@ struct KnowsView: View {
                 if model.vault.policy.learning.mode(for: .ask) == .learnAndShow {
                     Toggle("Cloud brains may learn without asking", isOn: Binding(
                         get: { memory.cloudMayAct },
-                        set: { value in
-                            var next = memory
-                            next.cloudMayAct = value
-                            Task { await model.setGrant(next, for: .memory) }
-                        }))
+                        set: { value in model.setCloudMayLearn(value) }))
                 }
             } header: {
                 Text("Learning from")
             } footer: {
-                FooterText("Ask me puts each new fact under Waiting for you. Learn and show me saves it, then shows it in Ask with Undo. Only your own questions can learn without asking, and only with Apple's on-device brain unless you let cloud brains too. Learning keeps the fact, never the event, email or photo it came from. It needs Memory set to read and write in Connections.")
+                FooterText("Ask me puts each new fact under Waiting for you. Learn and show me saves it, then shows it in Ask with Undo. Only your own questions can learn without asking, and only with Apple's on-device brain unless you let cloud brains too. Learning keeps the fact, never the event, email or photo it came from. Facts need Memory, and profiles need Profiles, set to read and write in Connections."
+                    + (model.extraSupport.has(.learning)
+                        ? " Check-ins at Ask me counts patterns in their history and offers changes for you to choose. Off stops the counting and the offers; the history itself is kept."
+                        : ""))
             }
         }
         .navigationTitle("What Inglenook knows")
@@ -784,7 +832,8 @@ struct LedgerView: View {
             ForEach(model.vault.ledger) { record in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(record.host).font(.headline)
-                    Text("\(record.purpose), \(record.bytesSent) bytes")
+                    // MapKit and the Mac connector don't count bytes, so none is claimed.
+                    Text(record.bytesSent > 0 ? "\(record.purpose), \(record.bytesSent) bytes" : record.purpose)
                     Text(record.sources.isEmpty ? "No sources shared" : "Shared: " + record.sources.map { ConnectorManifest.manifest(for: $0).name }.joined(separator: ", "))
                         .font(.footnote)
                     Text(record.date, format: .dateTime).font(.footnote)

@@ -13,6 +13,10 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case homeAssistant
     case family
     case capture
+    /// Inglenook's own check-ins and their history, for a brain to suggest when they ask (roadmap 8.9).
+    case checkIns
+    case profiles
+    case travel
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -133,14 +137,43 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .planned),
         ConnectorManifest(
             id: .capture, name: "Capture",
-            reads: "Only the text, photo or link you paste, pick or drop on the Capture sheet. Text in a photo is read on this device. Nothing is kept: it is dropped when you close the sheet.",
-            writes: "Nothing itself. Events and reminders you add from it go through Calendars and Reminders.",
+            reads: "Only the text, photo or link you paste, pick or drop on the Capture sheet, or share to Inglenook. Text in a photo is read on this device. Nothing is kept: it is dropped when you close the sheet.",
+            writes: "Nothing itself. Events and reminders you add from it go through Calendars and Reminders. On iPhone and iPad, what you share to Inglenook waits sealed until you next unlock it, for at most 24 hours.",
             // Links are never fetched, so no host. A cloud brain sees a capture only after you tap Ask
             // on it, and then at most the lines with a date in them, or all of it for a brain on the
             // user's own key if they choose Everything. It starts at Nothing, like every source.
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .summary,
-            ownKeyMaxCloudVisibility: .full, maxAccess: .read)
+            ownKeyMaxCloudVisibility: .full, maxAccess: .read),
+        ConnectorManifest(
+            id: .checkIns, name: "Check-ins",
+            reads: "Your check-ins: each one's words and times, what Inglenook has counted from its history, and notes you added to a day",
+            writes: "Changes to when a check-in asks, which you confirm. Each runs as a 7 day trial you can keep or undo",
+            // Kept in the vault, so no host. A cloud brain sees at most the words, times and counts;
+            // notes go only to a brain on the user's own key, and only if they choose Everything.
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .summary,
+            ownKeyMaxCloudVisibility: .full),
+        ConnectorManifest(
+            id: .profiles, name: "Profiles",
+            reads: "The family profiles you keep in Settings, People: ages, likes, dislikes, food, allergies, access needs, memberships and notes, and your home area, travel and budget for days out",
+            writes: "Adds a like, food, allergy or other tag to a profile when you say yes, or, if you choose, under Learn and show me. Each one is listed in What Inglenook knows",
+            // Kept in the vault, so no host. A cloud brain gets at most ages and interests under labels
+            // such as "Child B, 9", with every allergy; names and notes go only to a brain on the
+            // user's own key, and only if they choose Everything (Michael's decision, 13 Dec 2026).
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .summary,
+            ownKeyMaxCloudVisibility: .full),
+        ConnectorManifest(
+            id: .travel, name: "Travel times",
+            reads: "The place of each event in the next day, and your home if you save it in Settings, Travel, or where this device is while Inglenook is open",
+            writes: "Nothing. Leave-by times are worked out while Inglenook is open and kept in memory only",
+            // MapKit makes the request itself, as Apple Maps does, so there is no host for NetworkGuard
+            // (rule 1 names Apple Maps, 13 Dec 2026). Apple gets the start and end of each journey.
+            // Each lookup goes in the Sent log as "Apple Maps", with the time and no places. No brain
+            // sees anything of it.
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read)
     ]
+
+    /// Where a travel time lookup goes, as the Sent log names it.
+    public static let appleMapsDestination = "Apple Maps"
 
     /// True for a source that only acts and reads nothing, such as Messages.
     public var actsOnly: Bool { leavesDeviceThrough != nil }
@@ -171,6 +204,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         // A capture has no titles of its own: it's the lines of the text that hold a date.
         if id == .capture && visibility == .summary { return "Only lines with a date" }
         if id == .capture && visibility == .full { return "All of it" }
+        if id == .profiles && visibility == .summary { return "Ages and interests, no names" }
         return visibility.label
     }
 
