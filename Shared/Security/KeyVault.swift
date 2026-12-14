@@ -41,6 +41,20 @@ struct KeyVault {
         return try create()
     }
 
+    /// Deletes the vault key and makes a new one, for Erase: whatever the old key sealed, a copy
+    /// of the file included, can't be opened by this phone again. Deleting needs no Face ID; the
+    /// new key is behind it as the old one was.
+    func replaceKey() throws -> Data {
+        let match: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        let status = SecItemDelete(match.withDataProtectionKeychain() as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw KeyVaultError.keychain(status) }
+        return try create()
+    }
+
     private func read(context: LAContext) throws -> Data? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
