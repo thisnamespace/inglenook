@@ -269,6 +269,18 @@ final class AppModel {
 
     func eraseEverything() {
         try? store.erase()
+        // A new vault key, so nothing sealed with the old one opens again. If the Keychain refuses,
+        // the key is dropped and Inglenook locks: the next unlock makes a key for the empty vault,
+        // rather than saving under a key the Keychain no longer holds.
+        var keyReplaced = isUITest
+        if !isUITest {
+            do {
+                key = try keyVault.replaceKey()
+                keyReplaced = true
+            } catch {
+                key = nil
+            }
+        }
         oldKeychainKeys.deleteAll()
         CheckInLedgerStore.erase()
         SitWithMeSession.shared.cancel()
@@ -287,6 +299,7 @@ final class AppModel {
         newConversation()
         persist()
         Task { await syncBriefing() }
+        if !keyReplaced { lock() }
     }
 
     // MARK: Adding by hand, with no brain
