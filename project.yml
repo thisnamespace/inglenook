@@ -31,6 +31,12 @@ settings:
     # and the security warnings, for every target. The runtime half is the hardened-process
     # entitlements on the two apps below.
     ENABLE_ENHANCED_SECURITY: YES
+    # Except pointer authentication: it builds the apps for arm64e, but Xcode builds Swift
+    # packages (InglenookCore, InglenookSocket) for arm64 only, so the two can't link. Inglenook's
+    # own code is Swift and its crypto is CryptoKit, so little is lost. Apple's only switch for
+    # packages is a workspace setting for iOS (iOSPackagesShouldBuildARM64e) in the project
+    # XcodeGen makes and nobody commits.
+    ENABLE_POINTER_AUTHENTICATION: NO
 targets:
   Inglenook:
     type: application
