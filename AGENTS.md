@@ -42,7 +42,7 @@ The roadmap, the hand-off notes, the research plans and the draft public page ar
 ## Before you push
 
 - `swift test` passes.
-- Anything with UI keeps `performAccessibilityAudit()` passing in `UITests`. A pull request's CI runs only the privacy checks, so run `scripts/ui-tests.sh audit` and the flows your change touches on the Mac first. The full set runs on main, and a failure there is fixed forward (Michael's decision, 14 Dec 2026).
+- Anything with UI keeps `performAccessibilityAudit()` passing in `UITests`. A pull request's CI runs only the privacy checks, so run `scripts/ui-tests.sh audit` and the flows your change touches on the Mac first. The full set runs on main, and a failure there is fixed forward (Michael's decision, 14 Dec 2026). Text in section headers and footers uses `Color.primary`, not the hierarchical `.primary`, which resolves against the footer grey.
 - A new host or source updates the table in README.md.
 - Prose follows the Humanise skill: British English, no em dashes, no filler.
 
