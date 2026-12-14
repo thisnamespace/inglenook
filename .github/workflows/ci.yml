@@ -51,40 +51,46 @@ jobs:
           echo "Mac: $mac. iPhone and iPad: $ios."
           echo "mac=$mac" >> "$GITHUB_OUTPUT"
           echo "ios=$ios" >> "$GITHUB_OUTPUT"
-      # The iPhone and iPad test jobs. Each runs from the one build below. FlowTests (15 minutes on
-      # a runner in run 49106700417) and the brain and privacy flows (14) run side by side, so
-      # neither waits on the other. The device flows run on pushes to main only: they were the
-      # fifth Mac job of a pull request, and with four runners free they waited 30 minutes for one.
+      # The iPhone and iPad test jobs. Each runs from the one build below. A pull request runs only
+      # the privacy checks, about 5 minutes: the promise is what must never break, even for one
+      # merge. Everything else runs on pushes to main, where a failure is fixed forward, and on the
+      # Mac before a push with scripts/ui-tests.sh. A pull request used to run the lot, five Mac
+      # jobs of up to 32 minutes each on four runners, so it took over an hour (run 49179475338).
       - id: tests
         env:
           EVENT: ${{ github.event_name }}
         run: |
           python3 - <<'EOF' >> "$GITHUB_OUTPUT"
           import json, os
-          jobs = [
-              # The tests run on an iPhone 17 Pro, the current Pro model, on the newest iOS. About 31
-              # minutes on a runner (run 49171109247), so the limit leaves room for the one retry.
-              {"name": "iPhone build and tests", "device": "iphone", "report": "iphone", "minutes": 60,
-               "tests": "-skip-testing:InglenookUITests/AccessibilityAuditTests/testEveryTabPassesTheAudit"
-                        " -skip-testing:InglenookUITests/FlowTests -skip-testing:InglenookUITests/BrainFlowTests"
-                        " -skip-testing:InglenookUITests/PrivacyFlowTests -skip-testing:InglenookUITests/DeviceFlowTests"},
-              # What a person does by hand, start to finish. The limit leaves room for a slow runner
-              # and for the one retry, which runs only the tests that stalled.
-              {"name": "iPhone flows", "device": "iphone", "report": "iphone-flows", "minutes": 45,
-               "tests": "-only-testing:InglenookUITests/FlowTests"},
-              # The same with a scripted brain, and the privacy promises.
-              {"name": "iPhone brain and privacy flows", "device": "iphone", "report": "iphone-brain-flows", "minutes": 45,
-               "tests": "-only-testing:InglenookUITests/BrainFlowTests -only-testing:InglenookUITests/PrivacyFlowTests"},
-              # Blocking since issue #2: the only findings allowed are the ones iPadOS draws in its
-              # tab bar. Runs on iPad, so the sidebar layout and the Board are audited too. About 32
-              # minutes on a runner (run 49165099698), so the limit leaves room for the one retry.
-              {"name": "iPad accessibility audit", "device": "ipad", "report": "ipad", "minutes": 60,
-               "tests": "-only-testing:InglenookUITests/AccessibilityAuditTests"},
-          ]
+          # Nothing reaches a brain before the user agrees, a fresh install allows no servers, and
+          # Erase forgets. On an iPhone 17 Pro, the current Pro model, on the newest iOS.
+          privacy = {"name": "iPhone privacy checks", "device": "iphone", "report": "iphone-privacy", "minutes": 20,
+                     "tests": "-only-testing:InglenookUITests/PrivacyFlowTests"
+                              " -only-testing:InglenookUITests/AccessibilityAuditTests/testFreshInstallAllowsNoServers"}
+          jobs = [privacy]
           if os.environ["EVENT"] == "push":
-              # Tidy, Photos, Shortcuts and voice, with photos added to the simulator.
-              jobs.append({"name": "iPhone device flows", "device": "iphone", "report": "iphone-device-flows",
-                           "minutes": 45, "photos": True, "tests": "-only-testing:InglenookUITests/DeviceFlowTests"})
+              jobs = [
+                  # About 31 minutes on a runner (run 49171109247), so the limit leaves room for the
+                  # one retry.
+                  {"name": "iPhone build and tests", "device": "iphone", "report": "iphone", "minutes": 60,
+                   "tests": "-skip-testing:InglenookUITests/AccessibilityAuditTests/testEveryTabPassesTheAudit"
+                            " -skip-testing:InglenookUITests/FlowTests -skip-testing:InglenookUITests/BrainFlowTests"
+                            " -skip-testing:InglenookUITests/DeviceFlowTests"},
+                  # What a person does by hand, start to finish. The retry runs only the tests that stalled.
+                  {"name": "iPhone flows", "device": "iphone", "report": "iphone-flows", "minutes": 45,
+                   "tests": "-only-testing:InglenookUITests/FlowTests"},
+                  # The same with a scripted brain.
+                  {"name": "iPhone brain flows", "device": "iphone", "report": "iphone-brain-flows", "minutes": 45,
+                   "tests": "-only-testing:InglenookUITests/BrainFlowTests"},
+                  # The only findings allowed are the ones iPadOS draws in its tab bar (issue #2). On
+                  # iPad, so the sidebar layout and the Board are audited too. About 32 minutes
+                  # (run 49165099698).
+                  {"name": "iPad accessibility audit", "device": "ipad", "report": "ipad", "minutes": 60,
+                   "tests": "-only-testing:InglenookUITests/AccessibilityAuditTests"},
+                  # Tidy, Photos, Shortcuts and voice, with photos added to the simulator.
+                  {"name": "iPhone device flows", "device": "iphone", "report": "iphone-device-flows",
+                   "minutes": 45, "photos": True, "tests": "-only-testing:InglenookUITests/DeviceFlowTests"},
+              ]
           print("ios_tests=" + json.dumps(jobs))
           EOF
 
@@ -196,8 +202,8 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # The iPhone tests, the flows and the iPad audit run side by side, each on its own runner, from
-  # the build above. A new iPhone simulator boots in about a minute; the iPad is one the image ships.
+  # The iPhone and iPad tests run side by side, each on its own runner, from the build above. A
+  # new iPhone simulator boots in about a minute; the iPad is one the image ships.
   ios:
     name: ${{ matrix.name }} (Xcode 27)
     needs: [changes, ios-build]
