@@ -67,6 +67,9 @@ targets:
       path: Platforms/iOS/Info.plist
       properties:
         CFBundleDisplayName: Inglenook
+        # Only standard encryption (CryptoKit, HTTPS), which is exempt, so App Store Connect
+        # needn't ask the export compliance question for each build.
+        ITSAppUsesNonExemptEncryption: false
         # A second name Siri accepts wherever a phrase has the app's name: "Talk to Ingle".
         INAlternativeAppNames:
           - INAlternativeAppName: Ingle
@@ -200,6 +203,9 @@ targets:
       path: Platforms/macOS/Info.plist
       properties:
         CFBundleDisplayName: Inglenook
+        # Only standard encryption (CryptoKit, HTTPS), which is exempt, so App Store Connect
+        # needn't ask the export compliance question for each build.
+        ITSAppUsesNonExemptEncryption: false
         CFBundleName: Inglenook
         LSApplicationCategoryType: public.app-category.productivity
         NSCalendarsFullAccessUsageDescription: Inglenook reads your calendars on this Mac to build your board and spot clashes, and adds events you confirm.
