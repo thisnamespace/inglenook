@@ -145,6 +145,18 @@ class FlowTestCase: XCTestCase {
         return inReach()
     }
 
+    /// Like `find`, for a row above the fold: scrolls back up until it is on screen. A lazy list
+    /// unloads rows scrolled far past, so a row near the top no longer exists down at the bottom.
+    @MainActor
+    func findAbove(_ element: XCUIElement, swipes: Int = 8) -> Bool {
+        var done = 0
+        while !(element.waitForExistence(timeout: 2) && element.isHittable) && done < swipes {
+            app.swipeDown()
+            done += 1
+        }
+        return element.exists && element.isHittable
+    }
+
     /// Scrolls to a row if it is below the fold, then taps it.
     @MainActor
     func reach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
