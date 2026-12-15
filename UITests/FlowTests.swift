@@ -174,7 +174,8 @@ final class FlowTests: FlowTestCase {
         snap("Robin's calendar named in People")
         goBack()
 
-        // Both start at the next full hour.
+        // Both start at the next full hour, so they mustn't be added either side of it.
+        waitClearOfTheHour()
         let first = unique("Football")
         let second = unique("Piano")
         addEvent(first)
