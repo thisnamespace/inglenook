@@ -271,6 +271,18 @@ class FlowTestCase: XCTestCase {
         XCTAssertTrue(find(eventRow(title)), "\(title) is not on Today.", file: file, line: line)
     }
 
+    /// A new event starts at the next full hour. Two added either side of the hour start an hour
+    /// apart, so a test that needs them together waits for the hour to turn when it is close: at
+    /// 10:59 Football got 11:00 and Piano, added at 11:00, got 12:00 (run on 15 Dec 2026).
+    @MainActor
+    func waitClearOfTheHour(margin minutes: Int = 3) {
+        let now = Date()
+        let parts = Calendar.current.dateComponents([.minute, .second], from: now)
+        let toHour = (59 - (parts.minute ?? 0)) * 60 + (60 - (parts.second ?? 0))
+        guard toHour <= minutes * 60 else { return }
+        Thread.sleep(forTimeInterval: TimeInterval(toHour + 5))
+    }
+
     /// Deletes an event from its row on Today, with the second tap a delete always takes.
     @MainActor
     func deleteEvent(_ title: String, file: StaticString = #filePath, line: UInt = #line) {

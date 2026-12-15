@@ -21,7 +21,8 @@ final class DeviceFlowTests: FlowTestCase {
         let title = unique("Piano lesson")
         try launch()
         turnOn("Calendars")
-        // Both start at the next full hour, so they are the same event twice.
+        // Both start at the next full hour, so they are the same event twice, unless added either side of it.
+        waitClearOfTheHour()
         addEvent(title)
         addEvent(title)
         // A row Inglenook may change is a button, as in eventRow(); count both kinds, once the first shows.
