@@ -21,7 +21,8 @@ final class DeviceFlowTests: FlowTestCase {
         let title = unique("Piano lesson")
         try launch()
         turnOn("Calendars")
-        // Both start at the next full hour, so they are the same event twice.
+        // Both start at the next full hour, so they are the same event twice, unless added either side of it.
+        waitClearOfTheHour()
         addEvent(title)
         addEvent(title)
         // A row Inglenook may change is a button, as in eventRow(); count both kinds, once the first shows.
@@ -83,19 +84,24 @@ final class DeviceFlowTests: FlowTestCase {
                       "Clean up didn't finish looking for near-duplicates.")
         snap("Clean up, looked through")
 
+        // The screenshots' header is the list's first section. Checked before scrolling down to Move:
+        // since the rows show photos (#122) they are tall, and by the Move button the header has
+        // scrolled out of the list and no longer exists (run on main after #132).
+        if seededPhotos {
+            XCTAssertTrue(find(text(containing: "Screenshots older than 30 days: ")), "Clean up didn't find the old screenshot.")
+        }
+
         let move = button(startingWith: "Move ")
         XCTAssertTrue(find(move), "Clean up has no Move button.")
         XCTAssertFalse(move.isEnabled, "Clean up offers to move photos nobody chose.")
-
-        if seededPhotos {
-            XCTAssertTrue(text(containing: "Screenshots older than 30 days: ").exists, "Clean up didn't find the old screenshot.")
-        }
+        // Back up to the first section, which Move's scroll has left behind.
         let chooseAll = app.buttons["Choose all"].firstMatch
-        guard chooseAll.exists else {
-            XCTAssertTrue(text(containing: "Nothing to clean up").exists, "Clean up shows neither findings nor Nothing to clean up.")
+        guard findAbove(chooseAll) else {
+            XCTAssertTrue(findAbove(text(containing: "Nothing to clean up")), "Clean up shows neither findings nor Nothing to clean up.")
             return
         }
-        reach(chooseAll)
+        chooseAll.tap()
+        XCTAssertTrue(find(move), "Clean up has no Move button after choosing.")
         XCTAssertTrue(move.isEnabled, "Choosing photos didn't let them be moved.")
         let label = move.label
         snap("Photos chosen")

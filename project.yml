@@ -70,6 +70,9 @@ targets:
         # Only standard encryption (CryptoKit, HTTPS), which is exempt, so App Store Connect
         # needn't ask the export compliance question for each build.
         ITSAppUsesNonExemptEncryption: false
+        # XcodeGen writes a fixed "1" otherwise, so scripts/testflight.sh could not raise the build number.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # A second name Siri accepts wherever a phrase has the app's name: "Talk to Ingle".
         INAlternativeAppNames:
           - INAlternativeAppName: Ingle
@@ -118,6 +121,9 @@ targets:
       path: Platforms/iOS/InglenookWidget-Info.plist
       properties:
         CFBundleDisplayName: Inglenook
+        # XcodeGen writes a fixed "1" otherwise, so scripts/testflight.sh could not raise the build number.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # The widget reads the calendar itself, under the permission given to the app.
         NSCalendarsFullAccessUsageDescription: Inglenook reads your calendars on this device to build your briefing and spot clashes, and adds events you confirm.
         NSExtension:
@@ -154,6 +160,9 @@ targets:
       path: Platforms/iOS/InglenookShare-Info.plist
       properties:
         CFBundleDisplayName: Inglenook
+        # XcodeGen writes a fixed "1" otherwise, so scripts/testflight.sh could not raise the build number.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: ShareViewController
@@ -206,6 +215,9 @@ targets:
         # Only standard encryption (CryptoKit, HTTPS), which is exempt, so App Store Connect
         # needn't ask the export compliance question for each build.
         ITSAppUsesNonExemptEncryption: false
+        # XcodeGen writes a fixed "1" otherwise, so scripts/testflight.sh could not raise the build number.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleName: Inglenook
         LSApplicationCategoryType: public.app-category.productivity
         NSCalendarsFullAccessUsageDescription: Inglenook reads your calendars on this Mac to build your board and spot clashes, and adds events you confirm.
