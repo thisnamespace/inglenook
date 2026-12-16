@@ -878,10 +878,12 @@ final class AppModel {
             reply = BrainReply.parse(try BrainRequest.text(from: sent.data, kind: vault.brain.kind))
         }
 
+        // Words only: no ids or JSON copied from the context. The items it names show beneath it.
+        let words = reply.readable(shown: visible)
         // The brain may only have seen labels such as "Child B"; the family reads names.
         result.reply = visible.contains(where: { $0.source == .profiles })
-            ? vault.profiles.labels.restoringNames(in: reply.reply, people: vault.profiles.people)
-            : reply.reply
+            ? vault.profiles.labels.restoringNames(in: words, people: vault.profiles.people)
+            : words
         // A profile isn't an event or reminder to show under the answer, and its row would show the label.
         result.mentions = reply.mentioned(in: visible.filter { $0.source != .profiles })
 
