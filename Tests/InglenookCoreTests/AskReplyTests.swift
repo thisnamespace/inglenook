@@ -11,6 +11,47 @@ struct AskReplyTests {
         ContextItem(id: "R1", source: .reminders, title: "Buy a present"),
     ]
 
+    // MARK: Words a person can read
+
+    func readable(_ text: String, shown: [ContextItem]? = nil) -> String {
+        BrainReply(reply: text).readable(shown: shown ?? self.shown)
+    }
+
+    @Test func dropsBracketedIds() {
+        #expect(readable("Sam has Swimming at nine [calendar E1] and the party at half past [E2].")
+                == "Sam has Swimming at nine and the party at half past.")
+        #expect(readable("Buy a present (id: R1) before Saturday.") == "Buy a present before Saturday.")
+        #expect(readable("Swimming [calendar] first.") == "Swimming first.")
+    }
+
+    @Test func dropsALongCalendarIdInTheOpen() {
+        let long = "7F3A9C21-4B6D-4E88-9A11-2C3D4E5F6A7B:0B1C2D3E4F5A6B7C"
+        let items = [ContextItem(id: long, source: .calendar, title: "Swimming", when: "Sat 13 Dec 09:00 to 10:00")]
+        #expect(readable("Swimming, event \(long), starts at nine.", shown: items) == "Swimming, event, starts at nine.")
+    }
+
+    @Test func keepsWordsThatOnlyLookLikeShortIds() {
+        #expect(readable("Gran lives near E1, so it's close.") == "Gran lives near E1, so it's close.")
+        #expect(readable("The party (at the Hall) runs late.") == "The party (at the Hall) runs late.")
+    }
+
+    @Test func unwrapsAWholeAnswerWrittenAsText() {
+        let nested = #"{"reply": "Saturday is busy.", "mentions": ["E1"]}"#
+        #expect(readable(nested) == "Saturday is busy.")
+        #expect(readable("Here you go: {\"id\": \"E1\", \"title\": \"Swimming\"} Swimming at nine.")
+                == "Here you go: Swimming at nine.")
+    }
+
+    @Test func nothingLeftReadsAsUnreadable() {
+        #expect(readable("[calendar E1] [E2]") == BrainReply.unreadable)
+        #expect(readable("{\"id\": \"E1\"}") == BrainReply.unreadable)
+        #expect(readable("") == "")
+    }
+
+    @Test func plainWordsPassThrough() {
+        #expect(readable("Alex is free after four.") == "Alex is free after four.")
+    }
+
     // MARK: Reading the reply
 
     @Test func readsMentions() {

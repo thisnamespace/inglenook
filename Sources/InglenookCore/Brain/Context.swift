@@ -148,6 +148,82 @@ public struct BrainReply: Codable, Sendable, Equatable {
         }
         return result
     }
+
+    /// The reply as the family reads and hears it: the words, without the ids and JSON a model
+    /// sometimes copies from the context or its own format. An id means nothing to a person, and an
+    /// event's id from the calendar is a long run of letters and numbers. The items the reply names
+    /// still show beneath it, from `mentions`.
+    public func readable(shown: [ContextItem]) -> String {
+        var text = reply
+        // A whole answer nested inside the reply, as a model writing JSON into a text field does.
+        if let inner = BrainReply.nested(in: text) { text = inner }
+        // Any other JSON object in the text is format, not words.
+        for object in JSONScan.objects(in: text) { text = text.replacingOccurrences(of: object, with: " ") }
+
+        let ids = Set(shown.map(\.id))
+        let sources = Set(ConnectorID.allCases.map(\.rawValue))
+        text = BrainReply.removingBrackets(from: text) { inside in
+            let words = inside.split(separator: " ").map(String.init)
+            guard let last = words.last else { return false }
+            // "[calendar E1]", "[E1]", "[calendar]" or "[id: E1]".
+            if ids.contains(last) { return true }
+            if let first = words.first, sources.contains(first.lowercased()) { return true }
+            return false
+        }
+        // Ids left in the open, longest first so one id inside another goes whole. Short ids such
+        // as "E1" are kept out here: on their own they could be a word or a postcode.
+        for id in ids.filter({ $0.count >= 8 }).sorted(by: { $0.count > $1.count }) {
+            text = text.replacingOccurrences(of: id, with: " ")
+        }
+        text = BrainReply.tidied(text)
+        if text.isEmpty { return reply.isEmpty ? "" : BrainReply.unreadable }
+        return JSONScan.looksLikeJSON(text) ? BrainReply.unreadable : text
+    }
+
+    /// The reply inside a whole answer written as text, such as {"reply": "...", "mentions": [...]}.
+    static func nested(in text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasPrefix("{") || trimmed.hasPrefix("```") || trimmed.contains("\"reply\"") else { return nil }
+        let parsed = BrainReply.parse(trimmed)
+        return parsed.reply == unreadable ? nil : parsed.reply
+    }
+
+    /// Drops each [square-bracketed] or (bracketed) part that `drop` says is a reference.
+    static func removingBrackets(from text: String, drop: (String) -> Bool) -> String {
+        var out = text
+        for (open, close) in [("[", "]"), ("(", ")")] {
+            var result = ""
+            var rest = Substring(out)
+            while let start = rest.range(of: open) {
+                result += rest[..<start.lowerBound]
+                let after = rest[start.upperBound...]
+                guard let end = after.range(of: close) else {
+                    result += rest[start.lowerBound...]
+                    rest = ""
+                    break
+                }
+                var inside = String(after[..<end.lowerBound]).trimmingCharacters(in: .whitespaces)
+                for prefix in ["id:", "ID:", "id ", "ID "] where inside.hasPrefix(prefix) {
+                    inside = String(inside.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces)
+                }
+                if !drop(inside) { result += rest[start.lowerBound..<end.upperBound] }
+                rest = after[end.upperBound...]
+            }
+            out = result + rest
+        }
+        return out
+    }
+
+    /// One space between words, none before punctuation, and no empty brackets left behind.
+    static func tidied(_ text: String) -> String {
+        var out = text.replacingOccurrences(of: "()", with: " ").replacingOccurrences(of: "[]", with: " ")
+        out = out.split(whereSeparator: { $0 == " " || $0 == "\t" }).joined(separator: " ")
+        for mark in [",", ".", ";", ":", "!", "?"] {
+            out = out.replacingOccurrences(of: " " + mark, with: mark)
+        }
+        out = out.replacingOccurrences(of: ",.", with: ".").replacingOccurrences(of: ",,", with: ",")
+        return out.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 }
 
 /// Decodes one element of an array, or nil if that element is malformed.
