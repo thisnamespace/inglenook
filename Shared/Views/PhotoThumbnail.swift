@@ -9,6 +9,8 @@ struct PhotoThumbnail: View {
     let id: String
     let side: CGFloat
     var fill = true
+    /// The tallest a whole photo (`fill` off) may be drawn.
+    var maxHeight: CGFloat = 360
     /// False for a hidden photo: an icon stands in its place.
     var showsPreview = true
     @State private var image: CGImage?
@@ -22,7 +24,7 @@ struct PhotoThumbnail: View {
                         .frame(width: side, height: side).clipped()
                 } else {
                     Image(decorative: image, scale: 1).resizable().scaledToFit()
-                        .frame(maxHeight: 360)
+                        .frame(maxHeight: maxHeight)
                 }
             } else {
                 Image(systemName: placeholder)
