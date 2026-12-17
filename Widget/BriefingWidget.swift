@@ -21,28 +21,31 @@ struct BriefingEntry: TimelineEntry {
     var checkIns: [LockScreenCheckIn] = []
 }
 
-struct BriefingProvider: TimelineProvider {
+struct BriefingProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> BriefingEntry {
         BriefingEntry.sample
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (BriefingEntry) -> Void) {
-        completion(context.isPreview ? BriefingEntry.sample : Self.entries(from: Date(), until: Date()).first ?? BriefingEntry.sample)
+    func snapshot(for configuration: WhoseDayIntent, in context: Context) async -> BriefingEntry {
+        if context.isPreview { return BriefingEntry.sample }
+        return Self.entries(from: Date(), until: Date(), personKey: configuration.person?.id).first ?? BriefingEntry.sample
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<BriefingEntry>) -> Void) {
+    func timeline(for configuration: WhoseDayIntent, in context: Context) async -> Timeline<BriefingEntry> {
         let now = Date()
         let calendar = Calendar.current
         let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now.addingTimeInterval(3600)
         // Reload every half hour to pick up calendar changes, and at midnight so the day rolls over.
         let next = min(now.addingTimeInterval(30 * 60), midnight)
-        completion(Timeline(entries: Self.entries(from: now, until: next), policy: .after(next)))
+        return Timeline(entries: Self.entries(from: now, until: next, personKey: configuration.person?.id), policy: .after(next))
     }
 
     /// One entry for `now`, and one for each moment before `until` when an event finishes,
     /// so a finished event drops off the list without waiting for the next reload.
-    static func entries(from now: Date, until: Date) -> [BriefingEntry] {
+    /// `personKey` is the widget's Whose day choice; nil, or a person no longer there, is everyone.
+    static func entries(from now: Date, until: Date, personKey: String? = nil) -> [BriefingEntry] {
         let settings = LockScreenStore.load()
+        let person = WidgetPeople.person(forKey: personKey, in: settings)
         if settings.level == .off {
             return [BriefingEntry(date: now, board: nil, message: "Choose what to show in Inglenook: Settings, Briefing.")]
         }
@@ -54,12 +57,13 @@ struct BriefingProvider: TimelineProvider {
         let items = settings.checkIns ?? []
         // Also an entry at each check-in's first ask, so its tick appears on time.
         let starts = items.map(\.from).filter { $0 > now && $0 < until }
-        let dates = Set([now] + WidgetBoardBuilder.changeDates(now: now, until: until, events: snapshot.events, calendar: calendar) + starts)
+        let events = WidgetPeople.events(snapshot.events, for: person)
+        let dates = Set([now] + WidgetBoardBuilder.changeDates(now: now, until: until, events: events, calendar: calendar) + starts)
         return dates.sorted().map { date in
             BriefingEntry(
                 date: date,
                 board: WidgetBoardBuilder.build(now: date, events: snapshot.events, level: settings.level, calendar: calendar,
-                                                weekCycle: settings.weekCycle),
+                                                weekCycle: settings.weekCycle, person: person),
                 colours: snapshot.colours,
                 checkIns: CheckInPlanner.waiting(items, ledger: ticked, now: date, started: true, calendar: calendar))
         }
@@ -90,6 +94,23 @@ extension BriefingEntry {
         ],
         checkIns: [LockScreenCheckIn(checkIn: "s-check", day: "2026-12-08", from: Date(), title: "Put the bins out")])
 
+    static let sampleOnePerson = BriefingEntry(
+        date: Date(),
+        board: WidgetBoard(
+            level: .details,
+            weekday: "Tuesday",
+            dayNumber: "8",
+            eventCount: 2,
+            clashCount: 1,
+            nextNote: "Next at 17:00",
+            listed: [
+                WidgetBoard.Item(id: "s2", title: "Swimming", time: "17:00 – 18:00", calendarID: "ella", clashes: true),
+                WidgetBoard.Item(id: "s3", title: "Piano", time: "17:30 – 18:30", calendarID: "ella", clashes: true)
+            ],
+            weekName: "Week B",
+            person: "Ella"),
+        colours: sample.colours)
+
     static let sampleCounts = BriefingEntry(
         date: Date(),
         board: WidgetBoard(level: .summary, weekday: "Tuesday", dayNumber: "8", eventCount: 4, clashCount: 1, nextNote: "Next at 09:05"))
@@ -113,6 +134,14 @@ extension BriefingEntry {
 
 // MARK: - Pieces
 
+extension WidgetBoard {
+    /// Under the date: whose day it is and the week's name, such as "Ella · Week B".
+    var subtitle: String? {
+        let parts = [person, weekName].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
 /// The weekday in small capitals over the day of the month, as in Apple's Calendar widget, with
 /// the day in the brand's serif numeral.
 private struct DateBlock: View {
@@ -128,15 +157,15 @@ private struct DateBlock: View {
             Text(board.dayNumber)
                 .font(.system(.largeTitle, design: .serif, weight: .bold))
             // Present only at Titles, times and names.
-            if let weekName = board.weekName {
-                Text(weekName)
+            if let subtitle = board.subtitle {
+                Text(subtitle)
                     .font(.caption)
                     .lineLimit(1)
                     .padding(.top, 2)
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([board.weekday + " " + board.dayNumber, board.weekName].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([board.weekday + " " + board.dayNumber, board.person, board.weekName].compactMap { $0 }.joined(separator: ", "))
     }
 }
 
@@ -362,9 +391,9 @@ private struct SmallBoard: View {
                     .font(.system(.title2, design: .serif, weight: .bold))
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel([board.weekday + " " + board.dayNumber, board.weekName].compactMap { $0 }.joined(separator: ", "))
-            if let weekName = board.weekName {
-                Text(weekName)
+            .accessibilityLabel([board.weekday + " " + board.dayNumber, board.person, board.weekName].compactMap { $0 }.joined(separator: ", "))
+            if let subtitle = board.subtitle {
+                Text(subtitle)
                     .font(.caption)
                     .lineLimit(1)
             }
@@ -452,12 +481,13 @@ struct BriefingWidgetView: View {
 
 struct BriefingWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "InglenookBriefing", provider: BriefingProvider()) { entry in
+        // The kind never changes, or widgets already on people's home screens would go blank.
+        AppIntentConfiguration(kind: "InglenookBriefing", intent: WhoseDayIntent.self, provider: BriefingProvider()) { entry in
             BriefingWidgetView(entry: entry)
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Family briefing")
-        .description("Today and what's next, at the level you chose in Inglenook.")
+        .description("Today and what's next, for everyone or one person. Stack a few to swipe between people.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -475,6 +505,7 @@ struct InglenookWidgetBundle: WidgetBundle {
 #Preview("Medium, details", as: .systemMedium) {
     BriefingWidget()
 } timeline: {
+    BriefingEntry.sampleOnePerson
     BriefingEntry.sample
     BriefingEntry.sampleTomorrow
     BriefingEntry.sampleCounts

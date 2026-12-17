@@ -54,10 +54,13 @@ public struct WidgetBoard: Sendable, Equatable {
     public var more: Int
     /// This week's name, such as "Week B". Nil at `.summary` and while week names are off.
     public var weekName: String?
+    /// Whose day this board shows, when the widget is set to one person. Nil for everyone.
+    public var person: String?
 
     public init(level: BriefingLevel, weekday: String, dayNumber: String, showsTomorrow: Bool = false, eventCount: Int = 0,
                 clashCount: Int = 0, nextNote: String? = nil, emptyNote: String? = nil, allDay: [Item] = [],
-                listed: [Item] = [], more: Int = 0, weekName: String? = nil) {
+                listed: [Item] = [], more: Int = 0, weekName: String? = nil, person: String? = nil) {
+        self.person = person
         self.level = level
         self.weekday = weekday
         self.dayNumber = dayNumber
@@ -73,14 +76,49 @@ public struct WidgetBoard: Sendable, Equatable {
     }
 }
 
+/// Who a widget shows: everyone, or one person. Each widget can be set to a person in Edit
+/// widget, so several stacked in a Smart Stack swipe from one person's day to the next.
+///
+/// Only at `.details`, since a person's name is a name: at `.summary` the lock-screen settings
+/// hold numbers, not names, and every widget shows everyone. iOS keeps each widget's choice, so
+/// the choice is an opaque key, never the name (rule 10).
+public enum WidgetPeople {
+    /// The people a widget may be set to, in order, or none below `.details`.
+    public static func choices(_ settings: LockScreenSettings) -> [String] {
+        guard settings.level == .details else { return [] }
+        return Array(Set(settings.personTags.values)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    /// The key iOS keeps for a widget set to `name`.
+    public static func key(for name: String) -> String {
+        NudgeBuilder.key("widget-person", name)
+    }
+
+    /// The person a widget set to `key` shows, or nil for everyone: when the key is nil, the
+    /// level is below `.details`, or that person no longer has a calendar.
+    public static func person(forKey key: String?, in settings: LockScreenSettings) -> String? {
+        guard let key else { return nil }
+        return choices(settings).first { self.key(for: $0) == key }
+    }
+
+    /// The events for one person, or all of them for everyone.
+    public static func events(_ events: [FamilyEvent], for person: String?) -> [FamilyEvent] {
+        guard let person else { return events }
+        return events.filter { $0.person == person }
+    }
+}
+
 public enum WidgetBoardBuilder {
     public static let maxListed = 8
     public static let maxAllDay = 4
 
     /// The board at `now`, or nil when the level is off. `events` should cover today and tomorrow.
-    public static func build(now: Date, events: [FamilyEvent], level: BriefingLevel, calendar: Calendar,
-                             weekCycle: WeekCycle? = nil) -> WidgetBoard? {
+    /// With `person`, only that person's events, and only at `.details`; below that, everyone's.
+    public static func build(now: Date, events allEvents: [FamilyEvent], level: BriefingLevel, calendar: Calendar,
+                             weekCycle: WeekCycle? = nil, person: String? = nil) -> WidgetBoard? {
         guard level != .off else { return nil }
+        let person = level == .details ? person : nil
+        let events = WidgetPeople.events(allEvents, for: person)
         let today = calendar.startOfDay(for: now)
         guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: today),
               let dayAfter = calendar.date(byAdding: .day, value: 2, to: today) else { return nil }
@@ -139,6 +177,7 @@ public enum WidgetBoardBuilder {
 
         // Titles and names leave this function only at `.details`.
         if level == .details {
+            board.person = person
             board.allDay = todays.filter(\.isAllDay).prefix(maxAllDay).map {
                 item($0, dayStart: today, dayEnd: tomorrow, clashing: [], calendar: calendar)
             }
@@ -147,6 +186,11 @@ public enum WidgetBoardBuilder {
             }
             board.more = max(0, listedEvents.count - maxListed)
             board.weekName = weekCycle?.nameIfOn(on: today, calendar: calendar)
+            // The board already says whose day it is, so the rows don't repeat the name.
+            if person != nil {
+                for index in board.allDay.indices { board.allDay[index].person = nil }
+                for index in board.listed.indices { board.listed[index].person = nil }
+            }
         }
         return board
     }
