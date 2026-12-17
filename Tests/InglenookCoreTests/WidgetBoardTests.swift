@@ -149,4 +149,49 @@ struct WidgetBoardTests {
         // Dentist ends 09:35 and Swimming 18:00. Piano ends after `until`; the rest are all day or tomorrow.
         #expect(dates == [date("2026-12-08T09:35:00Z"), date("2026-12-08T18:00:00Z")])
     }
+
+    // MARK: One person, for a Smart Stack
+
+    func settings(_ level: BriefingLevel) -> LockScreenSettings {
+        LockScreenSettings.make(briefing: BriefingSettings(level: level), calendarReadable: true,
+                                personTags: ["ella": "Ella", "sam": "Sam", "ella-school": "Ella"])
+    }
+
+    @Test func aWidgetSetToOnePersonShowsOnlyTheirDay() throws {
+        let board = try #require(WidgetBoardBuilder.build(now: date("2026-12-08T06:00:00Z"), events: events, level: .details,
+                                                          calendar: utc, person: "Ella"))
+        #expect(board.person == "Ella")
+        #expect(board.listed.allSatisfy { $0.person == nil })
+        #expect(board.listed.map(\.title) == ["Swimming", "Piano"])
+        #expect(board.allDay.isEmpty)
+        #expect(board.eventCount == 2)
+        #expect(board.clashCount == 1)
+    }
+
+    @Test func belowDetailsEveryWidgetShowsEveryone() throws {
+        let board = try #require(WidgetBoardBuilder.build(now: date("2026-12-08T06:00:00Z"), events: events, level: .summary,
+                                                          calendar: utc, person: "Ella"))
+        #expect(board.person == nil)
+        #expect(board.eventCount == 4)
+    }
+
+    @Test func theChoicesAreNamesOnlyAtDetails() {
+        #expect(WidgetPeople.choices(settings(.details)) == ["Ella", "Sam"])
+        #expect(WidgetPeople.choices(settings(.summary)).isEmpty)
+        #expect(WidgetPeople.choices(settings(.off)).isEmpty)
+    }
+
+    @Test func theKeyIOSKeepsIsNotTheName() {
+        let key = WidgetPeople.key(for: "Ella")
+        #expect(!key.contains("Ella"))
+        #expect(key == WidgetPeople.key(for: "Ella"))
+        #expect(key != WidgetPeople.key(for: "Sam"))
+        #expect(WidgetPeople.person(forKey: key, in: settings(.details)) == "Ella")
+        // At Counts only, or once Ella has no calendar, the widget goes back to everyone.
+        #expect(WidgetPeople.person(forKey: key, in: settings(.summary)) == nil)
+        let without = LockScreenSettings.make(briefing: BriefingSettings(level: .details), calendarReadable: true,
+                                              personTags: ["sam": "Sam"])
+        #expect(WidgetPeople.person(forKey: key, in: without) == nil)
+        #expect(WidgetPeople.person(forKey: nil, in: settings(.details)) == nil)
+    }
 }
