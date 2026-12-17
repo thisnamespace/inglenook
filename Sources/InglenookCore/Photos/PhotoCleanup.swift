@@ -199,3 +199,37 @@ public enum PhotoCleanupRules {
         photos.sorted { ($0.created ?? .distantPast, $0.id) < ($1.created ?? .distantPast, $1.id) }
     }
 }
+
+/// Choosing photos of a burst or a set of near-duplicates to move, as in Photos' Select mode: a
+/// tick on a photo means it goes. Plain code, so the app can't break the rules: a favourite or
+/// hidden photo can't be ticked, and at least one photo of every set stays unticked.
+public enum PhotoSetChoice {
+    /// Whether the person may tick this photo. Never a favourite or a hidden photo.
+    public static func canGo(_ photo: PhotoFacts) -> Bool {
+        !photo.isFavourite && !photo.isHidden
+    }
+
+    /// `chosen` after tapping one photo of `set`. Ticking does nothing for a photo that can't go,
+    /// or for the last unticked photo of the set.
+    public static func toggled(_ photo: PhotoFacts, in chosen: Set<String>, set: [PhotoFacts]) -> Set<String> {
+        var chosen = chosen
+        if chosen.contains(photo.id) {
+            chosen.remove(photo.id)
+        } else {
+            let staying = set.filter { !chosen.contains($0.id) }
+            guard canGo(photo), staying.count > 1 else { return chosen }
+            chosen.insert(photo.id)
+        }
+        return chosen
+    }
+
+    /// Whether ticking this photo is allowed now.
+    public static func canTick(_ photo: PhotoFacts, in chosen: Set<String>, set: [PhotoFacts]) -> Bool {
+        chosen.contains(photo.id) || toggled(photo, in: chosen, set: set) != chosen
+    }
+
+    /// "2 of 5 selected".
+    public static func selectedLabel(_ chosen: Set<String>, of photos: [PhotoFacts]) -> String {
+        "\(chosen.intersection(photos.map(\.id)).count) of \(photos.count) selected"
+    }
+}

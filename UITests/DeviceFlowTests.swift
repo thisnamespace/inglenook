@@ -95,7 +95,7 @@ final class DeviceFlowTests: FlowTestCase {
         XCTAssertTrue(find(move), "Clean up has no Move button.")
         XCTAssertFalse(move.isEnabled, "Clean up offers to move photos nobody chose.")
         // Back up to the first section, which Move's scroll has left behind.
-        let chooseAll = app.buttons["Choose all"].firstMatch
+        let chooseAll = app.buttons["Select all"].firstMatch
         guard findAbove(chooseAll) else {
             XCTAssertTrue(findAbove(text(containing: "Nothing to clean up")), "Clean up shows neither findings nor Nothing to clean up.")
             return
@@ -121,7 +121,7 @@ final class DeviceFlowTests: FlowTestCase {
         XCTAssertTrue(text(containing: "Looking through your photos").waitForNonExistence(timeout: 60), "Clean up didn't finish looking.")
         XCTAssertTrue(find(text(containing: "Set Photos to Read and write to move photos.")),
                       "Clean up doesn't say why it can't move photos.")
-        let chooseAll = app.buttons["Choose all"].firstMatch
+        let chooseAll = app.buttons["Select all"].firstMatch
         if chooseAll.exists {
             reach(chooseAll)
             XCTAssertFalse(button(startingWith: "Move ").isEnabled, "Clean up may move photos at Read only.")
