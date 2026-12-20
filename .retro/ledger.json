@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "R-001",
+      "added": "2026-12-20T00:38:56.321Z",
+      "friction": "Views shipped that failed the accessibility audit or broke at large text sizes, and needed fix commits after they reached main, two of them made twice",
+      "change": {
+        "file": "AGENTS.md",
+        "summary": "Check each new or changed view at the largest accessibility text size, in light and dark, before pushing",
+        "anchor": "- A view you add or change is checked at the largest accessibility text size, in light and dark, before you push: in an Xcode preview with `.environment(\\.dynamicTypeSize, .accessibility5)`, or with `scripts/ui-tests.sh audit`. Labels wrap, nothing is clipped, and controls keep one layout. If you can't run Xcode where you are, say so in the pull request.",
+        "kind": "instruction"
+      },
+      "signal": {
+        "type": "commit-message",
+        "pattern": "^Fix:.*(audit|text size|largest|contrast|wrap)"
+      },
+      "baseline": {
+        "days": 30,
+        "count": 21,
+        "total": 212,
+        "unit": "commits"
+      },
+      "reviewAfter": "2027-01-03",
+      "checks": [],
+      "status": "active"
+    }
+  ]
+}
