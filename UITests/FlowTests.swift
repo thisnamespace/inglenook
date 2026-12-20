@@ -391,7 +391,10 @@ final class FlowTests: FlowTestCase {
         turnOn("Calendars")
         openSettings()
         reach(button(startingWith: "Travel"))
-        type("1 Sample Street", into: app.textFields["Home address"].firstMatch)
+        // Below the Travel times footer, so off screen on an iPhone until the list is scrolled.
+        let home = app.textFields["Home address"].firstMatch
+        XCTAssertTrue(find(home), "Travel has no field for a home address.")
+        type("1 Sample Street", into: home)
         hideKeyboard()
         reach(app.buttons["Save home"].firstMatch)
         XCTAssertTrue(find(app.buttons["Delete home"].firstMatch), "Home wasn't saved.")

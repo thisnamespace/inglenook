@@ -85,8 +85,7 @@ class FlowTestCase: XCTestCase {
     @MainActor
     func open(_ tab: String, file: StaticString = #filePath, line: UInt = #line) {
         hideKeyboard()
-        let inTabBar = app.tabBars.buttons[tab]
-        let button = inTabBar.waitForExistence(timeout: 3) ? inTabBar : app.buttons[tab].firstMatch
+        let button = app.tab(tab)
         // Without the check, a tap that missed would leave the flow checking the wrong screen. On a
         // busy runner the first tap can be lost, so a second one is allowed.
         let selected = NSPredicate(format: "isSelected == true")
