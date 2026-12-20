@@ -734,6 +734,13 @@ final class AccessibilityAuditTests: XCTestCase {
                    app.navigationBars.firstMatch.exists, app.navigationBars.firstMatch.frame.contains(element.frame) {
                     return true
                 }
+                // A row under iOS's floating tab bar is sampled through its glass, as in
+                // testEveryTabPassesTheAudit. On Today with a check-in, Xcode 27.3 reported the last
+                // row there (run 50562625073).
+                if issue.auditType == .contrast, let element = issue.element, app.tabBars.firstMatch.exists,
+                   app.tabBars.firstMatch.frame.intersects(element.frame) {
+                    return true
+                }
                 // A row scrolled past the edge of the screen or of a sheet is still in the tree. The
                 // audit samples whatever is behind that edge as its background and reports the cut
                 // as clipped text. That is the scroll position, not the layout: the row shows in full
@@ -933,11 +940,6 @@ final class AccessibilityAuditTests: XCTestCase {
     /// iPhone shows a tab bar; iPad shows a floating tab bar or a sidebar, which isn't always a tabBars element.
     @MainActor
     private func open(_ tab: String, in app: XCUIApplication) {
-        let inTabBar = app.tabBars.buttons[tab]
-        if inTabBar.waitForExistence(timeout: 3) {
-            inTabBar.tap()
-        } else {
-            app.buttons[tab].firstMatch.tap()
-        }
+        app.tab(tab).tap()
     }
 }
