@@ -8,9 +8,10 @@ extension XCUIApplication {
     func tab(_ name: String) -> XCUIElement {
         let inTabBar = tabBars.buttons[name]
         if inTabBar.waitForExistence(timeout: 3) { return inTabBar }
-        let button = buttons[name].firstMatch
-        if button.exists { return button }
+        // Cells before buttons: on iPad a button with the tab's name still exists, but tapping it
+        // doesn't switch tabs (run 50684182938), so the floating tab bar's cell has to win.
         let cell = cells[name].firstMatch
-        return cell.waitForExistence(timeout: 2) ? cell : button
+        if cell.waitForExistence(timeout: 2) { return cell }
+        return buttons[name].firstMatch
     }
 }
