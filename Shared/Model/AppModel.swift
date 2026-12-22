@@ -106,6 +106,9 @@ final class AppModel {
     var lastLocation: GeoPoint?
     /// Why there are no leave-by times, for Settings, Travel.
     var travelProblem: String?
+    /// How the last sync with each outside shopping list went, by kind. In memory only.
+    var outsideListNotes: [String: String] = [:]
+    @ObservationIgnored var syncingOutsideLists = false
     @ObservationIgnored lazy var travelTimes = TravelTimes(isUITest: isUITest)
     @ObservationIgnored lazy var locationFinder = LocationFinder()
 
@@ -629,7 +632,9 @@ final class AppModel {
             reminders = []
             return
         }
-        reminders = await sources.reminders(personTags: vault.personTags)
+        // A Reminders list kept in step with the shopping list is shopping, not chores: it stays off To do.
+        let shopping = vault.meals.outsideList(.reminders).flatMap { $0.access == .off ? nil : $0.listID }
+        reminders = await sources.reminders(personTags: vault.personTags).filter { $0.listID != shopping }
     }
 
     // MARK: Briefing: the morning notification, the widget and Siri
@@ -742,6 +747,7 @@ final class AppModel {
         await syncTaskTimer()
         await runDueSkills()
         await syncTravelTimes()
+        await syncOutsideLists()
     }
 
     /// Open reminders for the board, or none if Reminders is off.

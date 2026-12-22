@@ -25,8 +25,14 @@ struct MealsSettingsView: View {
                 } label: {
                     ValueRow("Shopping list", value: model.meals.list.summary)
                 }
+                NavigationLink {
+                    OutsideListsView()
+                } label: {
+                    let on = model.meals.outsideLists.filter { $0.access != .off }
+                    ValueRow("Add by voice", value: on.isEmpty ? "Off" : on.map(\.kind.label).joined(separator: ", "))
+                }
             } footer: {
-                FooterText("One list for everything: what the meals need, and anything you add.")
+                FooterText("One list for everything: what the meals need, and anything you add. Add by voice keeps it in step with a Reminders list, for Siri.")
             }
 
             Section {

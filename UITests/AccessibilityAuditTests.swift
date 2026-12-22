@@ -596,6 +596,13 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch, in: app)
         settle(app)
         try auditAtLargeText(app, "Meals", into: &findings)
+        // Add by voice is off until a list is picked, and says what it needs first.
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add by voice'")).firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.navigationBars["Add by voice"].waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "Add by voice", into: &findings)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)
         settle(app)
         XCTAssertTrue(app.staticTexts["No recipes yet"].waitForExistence(timeout: 5))

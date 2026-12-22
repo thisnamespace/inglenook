@@ -28,6 +28,15 @@ struct GroceryListView: View {
                 }
             }
 
+            // Only when a sync went wrong: the list carries on with its own copy.
+            let problems = model.meals.outsideLists.filter { $0.access != .off }
+                .compactMap { model.outsideListNotes[$0.kind.rawValue] }.filter { !$0.hasPrefix("In step") }
+            if !problems.isEmpty {
+                Section {
+                    ForEach(problems, id: \.self) { Text($0) }
+                }
+            }
+
             ShopListsSection()
 
             ForEach(list.toBuyByAisle, id: \.aisle) { group in
@@ -70,6 +79,11 @@ struct GroceryListView: View {
         }
         .navigationTitle("Shopping list")
         .scrollDismissesKeyboard(.immediately)
+        // Kept in step with the outside lists that are on: when the list opens, on a pull, and
+        // after each change here.
+        .task { await model.syncOutsideLists() }
+        .refreshable { await model.syncOutsideLists() }
+        .onChange(of: model.meals.list) { Task { await model.syncOutsideLists() } }
     }
 
     private func add() {

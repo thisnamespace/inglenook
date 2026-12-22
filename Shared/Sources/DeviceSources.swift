@@ -385,6 +385,37 @@ final class DeviceSources {
         try store.remove(reminder, commit: true)
     }
 
+    // MARK: A Reminders list kept in step with the shopping list (ListBridge, docs/plans/meals.md section 7)
+
+    /// The open reminders on one list. Throws when the list can't be read, so a failed read is
+    /// never mistaken for an empty list.
+    func openListItems(listID: String) async throws -> [OutsideItem] {
+        guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }
+        guard let list = store.calendar(withIdentifier: listID) else { throw DeviceSourceError.notFound }
+        let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: [list])
+        let found: [OutsideItem]? = await withCheckedContinuation { continuation in
+            store.fetchReminders(matching: predicate) { reminders in
+                // Copied to plain values here, so no EventKit object crosses to another thread.
+                continuation.resume(returning: reminders?.prefix(500).map {
+                    OutsideItem(id: $0.calendarItemIdentifier, text: $0.title ?? "")
+                })
+            }
+        }
+        guard let found else { throw DeviceSourceError.notFound }
+        return found
+    }
+
+    /// Adds one line to the list and returns the reminder's id.
+    func addListItem(_ text: String, listID: String) throws -> String {
+        guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }
+        guard let list = store.calendar(withIdentifier: listID), list.allowsContentModifications else { throw DeviceSourceError.notFound }
+        let reminder = EKReminder(eventStore: store)
+        reminder.calendar = list
+        reminder.title = text
+        try store.save(reminder, commit: true)
+        return reminder.calendarItemIdentifier
+    }
+
     private func calendar(forPerson person: String?, personTags: [String: String], type: EKEntityType) -> EKCalendar? {
         guard let person, !person.isEmpty else { return nil }
         let ids = personTags.filter { $0.value.caseInsensitiveCompare(person) == .orderedSame }.map(\.key)

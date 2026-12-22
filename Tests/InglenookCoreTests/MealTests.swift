@@ -1200,3 +1200,136 @@ struct MealWidgetTests {
         #expect(try JSONDecoder().decode(LockScreenSettings.self, from: old).meals == nil)
     }
 }
+
+@Suite("Outside lists")
+struct ListBridgeTests {
+    private func list(_ names: String...) -> GroceryList {
+        var list = GroceryList()
+        for name in names { list.add(name, reason: .added(by: nil)) }
+        return list
+    }
+
+    private func outside(_ access: OutsideListAccess = .bothWays, links: [String: UUID] = [:]) -> OutsideList {
+        OutsideList(kind: .reminders, listID: "list-1", name: "Groceries", access: access, links: links)
+    }
+
+    /// Runs one sync as an adapter would, with the outside list held in memory.
+    private func sync(_ link: inout OutsideList, _ list: inout GroceryList, _ open: inout [OutsideItem]) {
+        let plan = ListBridge.plan(for: link, open: open, list: list)
+        open.removeAll { plan.completeOutside.contains($0.id) }
+        var added: [UUID: String] = [:]
+        for item in plan.addOutside {
+            let id = "r-\(open.count + 1)-\(item.key)"
+            open.append(OutsideItem(id: id, text: item.line))
+            added[item.id] = id
+        }
+        ListBridge.apply(plan, to: &link, list: &list, added: added)
+    }
+
+    @Test func offDoesNothing() {
+        let plan = ListBridge.plan(for: outside(.off), open: [OutsideItem(id: "a", text: "milk")], list: list("Bread"))
+        #expect(plan.isEmpty)
+    }
+
+    @Test func bothWaysMirrorsTheListAndBringsVoiceAddsIn() {
+        var link = outside()
+        var mine = list("Bread", "Eggs")
+        var open = [OutsideItem(id: "a", text: "Milk")]
+        sync(&link, &mine, &open)
+        #expect(mine.items.map(\.name) == ["Bread", "Eggs", "Milk"])
+        #expect(mine.items[2].reasons == [.outside(list: "Groceries")])
+        #expect(Set(open.map(\.text)) == ["Milk", "Bread", "Eggs"])
+        #expect(link.links.count == 3)
+        // A second sync with nothing changed does nothing.
+        #expect(ListBridge.plan(for: link, open: open, list: mine).isEmpty)
+    }
+
+    @Test func tickedOutsideIsTickedHere() {
+        var link = outside()
+        var mine = list("Bread", "Eggs")
+        var open: [OutsideItem] = []
+        sync(&link, &mine, &open)
+        // Bread is ticked off in Reminders, so it is no longer among the open items.
+        open.removeAll { $0.text == "Bread" }
+        sync(&link, &mine, &open)
+        #expect(mine.items.first { $0.name == "Bread" }?.ticked == true)
+        #expect(mine.items.first { $0.name == "Eggs" }?.ticked == false)
+        #expect(link.links.count == 1)
+        // It isn't written out again while it stays ticked.
+        #expect(ListBridge.plan(for: link, open: open, list: mine).isEmpty)
+    }
+
+    @Test func tickedOrRemovedHereIsTickedOutside() {
+        var link = outside()
+        var mine = list("Bread", "Eggs", "Jam")
+        var open: [OutsideItem] = []
+        sync(&link, &mine, &open)
+        mine.tick(mine.items[0].id)
+        mine.items.removeAll { $0.name == "Jam" }
+        sync(&link, &mine, &open)
+        #expect(open.map(\.text) == ["Eggs"])
+        #expect(link.links.count == 1)
+    }
+
+    @Test func saidTwiceIsBoughtOnce() {
+        var link = outside()
+        var mine = list("Milk")
+        var open = [OutsideItem(id: "a", text: "milk"), OutsideItem(id: "b", text: "Milk")]
+        sync(&link, &mine, &open)
+        #expect(mine.items.count == 1)
+        // One outside line stands for it; the repeat is ticked off there, and nothing new is written.
+        #expect(open.map(\.id) == ["a"])
+        #expect(link.links == ["a": mine.items[0].id])
+    }
+
+    @Test func aSpokenAmountIsKept() {
+        var link = outside()
+        var mine = GroceryList()
+        var open = [OutsideItem(id: "a", text: "2 pints of milk"), OutsideItem(id: "b", text: "loo roll")]
+        sync(&link, &mine, &open)
+        #expect(mine.items.map(\.line) == ["Milk, 1.14 l", "Loo roll"])
+    }
+
+    @Test func voiceAddsOnlyIsAnInbox() {
+        var link = outside(.voiceAddsOnly)
+        var mine = list("Bread")
+        var open = [OutsideItem(id: "a", text: "Milk"), OutsideItem(id: "b", text: "bread")]
+        sync(&link, &mine, &open)
+        // Both are taken in and ticked off outside; nothing of Inglenook's is written there.
+        #expect(open.isEmpty)
+        #expect(mine.items.map(\.name) == ["Bread", "Milk"])
+        #expect(link.links.isEmpty)
+        #expect(ListBridge.plan(for: link, open: open, list: mine).isEmpty)
+    }
+
+    @Test func anItemTheAdapterCouldNotWriteIsTriedAgain() {
+        var link = outside()
+        var mine = list("Bread")
+        let plan = ListBridge.plan(for: link, open: [], list: mine)
+        ListBridge.apply(plan, to: &link, list: &mine, added: [:])
+        #expect(link.links.isEmpty)
+        #expect(ListBridge.plan(for: link, open: [], list: mine).addOutside.map(\.name) == ["Bread"])
+    }
+
+    @Test func theBookKeepsItsOutsideLists() throws {
+        var book = MealBook()
+        book.setOutsideList(.reminders, listID: "list-1", name: "Groceries", access: .bothWays)
+        book.outsideLists[0].links = ["a": UUID()]
+        let copy = try JSONDecoder().decode(MealBook.self, from: JSONEncoder().encode(book))
+        #expect(copy == book)
+        // Another list, or a narrower setting, forgets which items were which.
+        book.setOutsideList(.reminders, listID: "list-2", name: "Shopping", access: .bothWays)
+        #expect(book.outsideList(.reminders)?.links.isEmpty == true)
+        #expect(book.outsideLists.count == 1)
+        book.removeOutsideList(.reminders)
+        #expect(book.outsideLists.isEmpty)
+        // A book saved before outside lists existed still loads.
+        #expect(try JSONDecoder().decode(MealBook.self, from: Data("{}".utf8)).outsideLists.isEmpty)
+    }
+
+    @Test func eachSettingSaysWhoSeesWhat() {
+        #expect(OutsideListKind.reminders.sees(.bothWays).contains("Apple"))
+        #expect(OutsideListKind.homeAssistant.sees(.bothWays).contains("Amazon"))
+        #expect(OutsideListKind.reminders.sees(.voiceAddsOnly).contains("only what was said"))
+    }
+}

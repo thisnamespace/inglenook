@@ -17,12 +17,16 @@ public struct MealBook: Codable, Sendable, Equatable {
     /// Whose device this is, as a profile id, so Today and the widget show that person's meals.
     /// Set in Settings, Meals until family connecting can say. Nil shows everyone's.
     public var thisPerson: UUID?
+    /// Lists outside Inglenook the shopping list is kept in step with, so the family can add by
+    /// voice: Reminders for Siri, Home Assistant for Alexa. None until one is switched on.
+    public var outsideLists: [OutsideList]
 
     public static let empty = MealBook()
 
     public init(recipes: [Recipe] = [], plan: MealPlan = MealPlan(), list: GroceryList = GroceryList(),
                 cupboard: [String] = [], shops: ShopRules = ShopRules(), portions: PortionSizes = PortionSizes(),
-                thisPerson: UUID? = nil) {
+                thisPerson: UUID? = nil, outsideLists: [OutsideList] = []) {
+        self.outsideLists = outsideLists
         self.recipes = recipes
         self.plan = plan
         self.list = list
@@ -32,7 +36,7 @@ public struct MealBook: Codable, Sendable, Equatable {
         self.thisPerson = thisPerson
     }
 
-    enum CodingKeys: String, CodingKey { case recipes, plan, list, cupboard, shops, portions, thisPerson }
+    enum CodingKeys: String, CodingKey { case recipes, plan, list, cupboard, shops, portions, thisPerson, outsideLists }
 
     /// Each part is read on its own, and each recipe on its own, so one thing a newer build wrote
     /// that this one can't read doesn't lose the rest of the book.
@@ -45,6 +49,7 @@ public struct MealBook: Codable, Sendable, Equatable {
         shops = (try? c.decodeIfPresent(ShopRules.self, forKey: .shops)) ?? ShopRules()
         portions = (try? c.decodeIfPresent(PortionSizes.self, forKey: .portions)) ?? PortionSizes()
         thisPerson = try? c.decodeIfPresent(UUID.self, forKey: .thisPerson)
+        outsideLists = (try? c.decodeIfPresent([Lenient<OutsideList>].self, forKey: .outsideLists))?.compactMap(\.value) ?? []
     }
 
     public var isEmpty: Bool { self == .empty }
