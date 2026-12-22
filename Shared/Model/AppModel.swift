@@ -267,7 +267,10 @@ final class AppModel {
     // MARK: Vault
 
     func update(_ change: (inout Vault) -> Void) {
+        let people = Set(vault.profiles.people.map(\.id))
         change(&vault)
+        // Someone whose profile was deleted comes off the meal plan too.
+        for gone in people.subtracting(vault.profiles.people.map(\.id)) { vault.meals.forget(person: gone) }
         persist()
         syncConnector()
     }

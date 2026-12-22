@@ -31,6 +31,8 @@ struct TodayView: View {
 
                 CheckInSection(open: $checkIn)
 
+                MealsTodaySection()
+
                 if !model.pending.isEmpty {
                     Section {
                         ForEach(model.pending) { item in

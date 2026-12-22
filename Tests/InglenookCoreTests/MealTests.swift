@@ -679,3 +679,87 @@ struct MealBookTests {
         #expect(vault.forAnotherDevice().meals == vault.meals)
     }
 }
+
+@Suite("Meal days and lines")
+struct MealDayTests {
+    private var london: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/London")!
+        calendar.firstWeekday = 2
+        return calendar
+    }
+    private let people = [FamilyProfile(id: alex, name: "Alex"), FamilyProfile(id: jo, name: "Jo"),
+                          FamilyProfile(id: sam, name: "Sam", stage: .child), FamilyProfile(id: robin, name: "Robin", stage: .child)]
+
+    @Test func aDayStampsAndReadsBack() {
+        let date = london.date(from: DateComponents(year: 2027, month: 1, day: 5, hour: 23, minute: 30))!
+        #expect(MealDay.stamp(date, calendar: london) == "2027-01-05")
+        #expect(MealDay.date("2027-01-05", calendar: london) == london.startOfDay(for: date))
+        #expect(MealDay.date("2027-02-30", calendar: london) == nil)
+        #expect(MealDay.date("tomorrow", calendar: london) == nil)
+    }
+
+    @Test func aWeekStartsOnTheCalendarsFirstDay() {
+        let wednesday = london.date(from: DateComponents(year: 2027, month: 1, day: 6))!
+        #expect(MealDay.week(of: wednesday, calendar: london) == ["2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07",
+                                                                  "2027-01-08", "2027-01-09", "2027-01-10"])
+        #expect(MealDay.week(of: wednesday, offset: 1, calendar: london).first == "2027-01-11")
+        #expect(MealDay.week(of: wednesday, offset: -1, calendar: london).last == "2027-01-03")
+    }
+
+    @Test func onePersonsLinesSayWhoTheyShareWith() {
+        var book = MealBook()
+        book.plan.add(Dish(title: "Porridge", eaters: [alex]), on: monday, at: .breakfast)
+        book.plan.add(Dish(title: "Soup", eaters: [alex, sam]), on: monday, at: .lunch)
+        book.plan.add(Dish(title: "Cottage pie", eaters: family), on: monday, at: .dinner)
+        let lines = book.lines(on: monday, for: alex, people: people)
+        #expect(lines.map(\.title) == ["Porridge", "Soup", "Cottage pie"])
+        #expect(lines.map(\.shared) == [false, true, true])
+        #expect(lines.map(\.with) == [nil, "With Sam", "With everyone"])
+        #expect(lines[2].spoken == "Dinner: Cottage pie, shared with everyone")
+        #expect(lines[0].spoken == "Breakfast: Porridge")
+    }
+
+    @Test func withNoPersonEveryDishIsListedWithWhoItIsFor() {
+        var book = MealBook()
+        book.plan.add(Dish(title: "Salad", eaters: [alex]), on: wednesday, at: .dinner)
+        book.plan.add(Dish(title: "Pasta", eaters: [sam, robin]), on: wednesday, at: .dinner)
+        book.plan.add(Dish(title: "Roast", eaters: family), on: tuesday, at: .dinner)
+        let lines = book.lines(on: wednesday, for: nil, people: people)
+        #expect(lines.map(\.with) == ["For Alex", "For Sam and Robin"])
+        #expect(lines.map(\.shared) == [false, true])
+        #expect(book.lines(on: tuesday, for: nil, people: people)[0].with == "For everyone")
+    }
+
+    @Test func repeatingAWeekReplacesWhatWasThere() {
+        var book = MealBook()
+        book.plan.add(Dish(title: "Chilli", eaters: family), on: monday, at: .dinner)
+        book.plan.add(Dish(title: "Old plan", eaters: family), on: "2027-01-12", at: .dinner)
+        book.repeatWeek(from: [monday, tuesday], onto: ["2027-01-11", "2027-01-12"])
+        #expect(book.plan.meal(on: "2027-01-11", at: .dinner)?.dishes[0].title == "Chilli")
+        #expect(book.plan.meal(on: "2027-01-12", at: .dinner) == nil)
+        #expect(book.plan.meal(on: monday, at: .dinner) != nil)
+    }
+
+    @Test func forgettingAPersonTakesThemOffThePlan() {
+        var book = MealBook(thisPerson: sam)
+        book.plan.add(Dish(title: "Pie", eaters: family, portions: [sam: 0.75], swaps: [DishSwap(eaters: [sam], title: "Veggie pie")]),
+                      on: monday, at: .dinner)
+        book.plan.add(Dish(title: "Toast", eaters: [sam]), on: monday, at: .breakfast)
+        book.forget(person: sam)
+        #expect(book.thisPerson == nil)
+        #expect(book.plan.meal(on: monday, at: .breakfast) == nil)
+        let pie = book.plan.meal(on: monday, at: .dinner)?.dishes[0]
+        #expect(pie?.eaters == [alex, jo, robin])
+        #expect(pie?.swaps.isEmpty == true)
+        #expect(pie?.portions[sam] == nil)
+    }
+
+    @Test func aDishWithNobodyNamedBuysTheRecipeAsItStands() {
+        let pie = recipe("Cottage pie", "500 g mince")
+        var plan = MealPlan()
+        plan.add(Dish(recipeID: pie.id, title: "Cottage pie", eaters: []), on: monday, at: .dinner)
+        let needs = GroceryBuilder.needs(for: plan, days: [monday], recipes: [pie])
+        #expect(needs.toBuy.first?.amount.text == "500 g")
+    }
+}

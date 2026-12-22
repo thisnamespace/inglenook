@@ -26,4 +26,21 @@ extension AppModel {
     func deleteRecipe(_ id: UUID) {
         update { $0.meals.deleteRecipe(id) }
     }
+
+    /// The family, as the meal plan knows them: the profiles in Settings, People.
+    var mealPeople: [FamilyProfile] { vault.profiles.people }
+
+    /// Changes the meal book and saves it, if anything changed.
+    func setMeals(_ change: (inout MealBook) -> Void) {
+        var book = vault.meals
+        change(&book)
+        guard book != vault.meals else { return }
+        update { $0.meals = book }
+    }
+
+    /// The day's meals for Today: this device's person's, or everyone's when none is set.
+    func mealLines(on date: Date) -> [MealLine] {
+        let person = vault.meals.thisPerson.flatMap { id in mealPeople.contains { $0.id == id } ? id : nil }
+        return vault.meals.lines(on: MealDay.stamp(date, calendar: .current), for: person, people: mealPeople)
+    }
 }

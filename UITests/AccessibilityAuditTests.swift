@@ -628,6 +628,72 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// The week of meals: two invented people, a dinner for both of them today, and that dinner on
+    /// Today with who it is for (rule 7).
+    @MainActor
+    func testMealWeekPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons["People"].firstMatch, in: app)
+        settle(app)
+        for person in ["Pip", "Kit"] {
+            let field = app.textFields["Name"].firstMatch
+            tapWhenVisible(field, in: app)
+            field.typeText("\(person)\n")
+            tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", person)).firstMatch.waitForExistence(timeout: 5))
+        }
+
+        open("Settings", in: app)
+        var steps = 0
+        while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
+            app.navigationBars.buttons.firstMatch.tap()
+            steps += 1
+        }
+        // Settings keeps where it was scrolled to (People, further down), and Meals is above that.
+        let meals = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch
+        var swipes = 0
+        while !(meals.waitForExistence(timeout: 1) && meals.isHittable) && swipes < 8 {
+            app.swipeDown()
+            swipes += 1
+        }
+        tapWhenVisible(meals, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Meals, with people", into: &findings)
+        tapWhenVisible(app.buttons["This week's meals"].firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "The week, empty", into: &findings)
+
+        let stamp = DateFormatter()
+        stamp.dateFormat = "yyyy-MM-dd"
+        let dinner = app.buttons["meal-\(stamp.string(from: Date()))-dinner"].firstMatch
+        tapWhenVisible(dinner, in: app)
+        settle(app)
+        try auditAtLargeText(app, "A slot, empty", into: &findings)
+        tapWhenVisible(app.buttons["Add a dish"].firstMatch, in: app)
+        settle(app)
+        // Before typing, so the keyboard doesn't cover the rows being audited.
+        try auditAtLargeText(app, "New dish", into: &findings)
+        XCTAssertEqual(app.switches["Pip"].firstMatch.value as? String, "1", "A new dish starts with everyone eating it")
+        let name = app.textFields["Dish name"].firstMatch
+        tapWhenVisible(name, in: app)
+        name.typeText("Takeaway\n")
+        tapWhenVisible(app.buttons["Add to the plan"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.buttons["Dinner: Takeaway, for everyone"].waitForExistence(timeout: 5), "The dish is in its slot, for both people")
+        try auditAtLargeText(app, "A slot, with a dish", into: &findings)
+
+        open("Today", in: app)
+        XCTAssertTrue(app.staticTexts["Dinner: Takeaway, for everyone"].waitForExistence(timeout: 5)
+                      || app.otherElements["Dinner: Takeaway, for everyone"].exists, "Today shows the day's meals")
+        try auditAtLargeText(app, "Today, with meals", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Find a time, from Today. It needs Calendars on, so iOS is allowed when it asks.
     @MainActor
     func testFindATimePassesTheAudit() throws {

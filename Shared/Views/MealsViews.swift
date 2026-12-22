@@ -11,7 +11,14 @@ struct MealsSettingsView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        let people = model.mealPeople
         Form {
+            Section {
+                NavigationLink("This week's meals") { MealWeekView() }
+            } footer: {
+                FooterText("Who is eating what, for every meal of the week. Once there is a recipe or a meal, today's meals show on Today.")
+            }
+
             Section {
                 NavigationLink {
                     RecipesView()
@@ -20,6 +27,21 @@ struct MealsSettingsView: View {
                 }
             } footer: {
                 FooterText("What the family cooks. Kept in Inglenook's vault on this device, and in an encrypted copy if you make one.")
+            }
+
+            if !people.isEmpty {
+                Section {
+                    Picker("This device is", selection: Binding(
+                        get: { model.meals.thisPerson.flatMap { id in people.contains { $0.id == id } ? id : nil } },
+                        set: { person in model.setMeals { $0.thisPerson = person } })) {
+                        Text("Everyone's").tag(UUID?.none)
+                        ForEach(people) { person in
+                            Text("\(person.name)'s").tag(UUID?.some(person.id))
+                        }
+                    }
+                } footer: {
+                    FooterText("Today shows this person's meals, with a mark beside the ones they share. Everyone's shows every dish.")
+                }
             }
         }
         .navigationTitle("Meals")

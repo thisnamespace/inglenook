@@ -14,20 +14,25 @@ public struct MealBook: Codable, Sendable, Equatable {
     public var cupboard: [String]
     public var shops: ShopRules
     public var portions: PortionSizes
+    /// Whose device this is, as a profile id, so Today and the widget show that person's meals.
+    /// Set in Settings, Meals until family connecting can say. Nil shows everyone's.
+    public var thisPerson: UUID?
 
     public static let empty = MealBook()
 
     public init(recipes: [Recipe] = [], plan: MealPlan = MealPlan(), list: GroceryList = GroceryList(),
-                cupboard: [String] = [], shops: ShopRules = ShopRules(), portions: PortionSizes = PortionSizes()) {
+                cupboard: [String] = [], shops: ShopRules = ShopRules(), portions: PortionSizes = PortionSizes(),
+                thisPerson: UUID? = nil) {
         self.recipes = recipes
         self.plan = plan
         self.list = list
         self.cupboard = cupboard
         self.shops = shops
         self.portions = portions
+        self.thisPerson = thisPerson
     }
 
-    enum CodingKeys: String, CodingKey { case recipes, plan, list, cupboard, shops, portions }
+    enum CodingKeys: String, CodingKey { case recipes, plan, list, cupboard, shops, portions, thisPerson }
 
     /// Each part is read on its own, and each recipe on its own, so one thing a newer build wrote
     /// that this one can't read doesn't lose the rest of the book.
@@ -39,6 +44,7 @@ public struct MealBook: Codable, Sendable, Equatable {
         cupboard = (try? c.decodeIfPresent([String].self, forKey: .cupboard)) ?? []
         shops = (try? c.decodeIfPresent(ShopRules.self, forKey: .shops)) ?? ShopRules()
         portions = (try? c.decodeIfPresent(PortionSizes.self, forKey: .portions)) ?? PortionSizes()
+        thisPerson = try? c.decodeIfPresent(UUID.self, forKey: .thisPerson)
     }
 
     public var isEmpty: Bool { self == .empty }

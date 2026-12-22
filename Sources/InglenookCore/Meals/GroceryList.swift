@@ -349,6 +349,7 @@ public enum GroceryBuilder {
     /// - A recipe that serves 4 and is eaten by portions adding up to 3 buys three quarters of it.
     /// - A dish that is the leftovers of another buys nothing itself; its portions are cooked with the
     ///   dish it comes from, if that dish is among these days.
+    /// - A dish with no eaters named buys the recipe as it stands.
     /// - A swap with its own recipe buys from that recipe for its eaters; otherwise they have the
     ///   dish's recipe less the swap's `without`, plus its `with` for each of their portions.
     public static func needs(for plan: MealPlan, days: [String], recipes: [Recipe], portions: PortionSizes = PortionSizes(),
@@ -391,7 +392,8 @@ public enum GroceryBuilder {
                     if dish.recipeID != nil { notCounted.append(dish.title) }
                     continue
                 }
-                var mainPortions = leftoverPortions[dish.id] ?? 0
+                // A dish with nobody named is cooked as the recipe stands, for a family with no profiles yet.
+                var mainPortions = (leftoverPortions[dish.id] ?? 0) + (dish.eaters.isEmpty ? Double(max(recipe.serves, 1)) : 0)
                 var withoutPortions: [String: Double] = [:]
 
                 for person in Set(dish.eaters) {
