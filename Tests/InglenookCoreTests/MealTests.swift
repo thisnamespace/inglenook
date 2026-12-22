@@ -1,0 +1,606 @@
+import Foundation
+import Testing
+@testable import InglenookCore
+
+// Invented people, meals and prices (AGENTS.md rule 7).
+
+private let alex = UUID(), jo = UUID(), sam = UUID(), robin = UUID()
+private let family = [alex, jo, sam, robin]
+private let butcher = ShopID.custom("Butcher")
+private let monday = "2027-01-04", tuesday = "2027-01-05", wednesday = "2027-01-06"
+
+private func recipe(_ title: String, serves: Int = 4, _ lines: String...) -> Recipe {
+    Recipe(title: title, serves: serves, ingredients: lines.compactMap(IngredientParser.ingredient(from:)))
+}
+
+@Suite("Ingredient parser")
+struct IngredientParserTests {
+    @Test func readsAWeightAttachedOrSpaced() {
+        for line in ["400g mince", "400 g mince", "400 grams of mince"] {
+            let found = IngredientParser.ingredient(from: line)
+            #expect(found?.name == "mince", "\(line)")
+            #expect(found?.amount == 400)
+            #expect(found?.unit == .gram)
+        }
+    }
+
+    @Test func readsCountsAndKeepsTheFoodSingular() {
+        let onions = IngredientParser.ingredient(from: "2 onions, finely chopped")
+        #expect(onions?.name == "onion")
+        #expect(onions?.amount == 2)
+        #expect(onions?.unit == .item)
+        #expect(onions?.note == "finely chopped")
+        #expect(onions?.line == "2 onions, finely chopped")
+    }
+
+    @Test func readsFractionsAndMixedNumbers() {
+        #expect(IngredientParser.ingredient(from: "1/2 tsp salt")?.amount == 0.5)
+        #expect(IngredientParser.ingredient(from: "1 1/2 tbsp olive oil")?.amount == 1.5)
+        #expect(IngredientParser.ingredient(from: "½ lemon")?.amount == 0.5)
+        #expect(IngredientParser.ingredient(from: "1½ litres stock")?.amount == 1.5)
+        #expect(IngredientParser.ingredient(from: "1.5kg potatoes")?.unit == .kilogram)
+        #expect(IngredientParser.ingredient(from: "2-3 carrots")?.amount == 3)
+    }
+
+    @Test func readsWordsForAmounts() {
+        let pinch = IngredientParser.ingredient(from: "a pinch of salt")
+        #expect(pinch?.amount == 1)
+        #expect(pinch?.unit == .named("pinch"))
+        #expect(pinch?.name == "salt")
+        let lemon = IngredientParser.ingredient(from: "half a lemon")
+        #expect(lemon?.amount == 0.5)
+        #expect(lemon?.name == "lemon")
+    }
+
+    @Test func readsTinsWithAPackSize() {
+        let tins = IngredientParser.ingredient(from: "2 x 400g tins chopped tomatoes")
+        #expect(tins?.amount == 2)
+        #expect(tins?.unit == .named("tin"))
+        #expect(tins?.name == "chopped tomatoes")
+        #expect(tins?.note == "400 g")
+        #expect(IngredientParser.ingredient(from: "1 can coconut milk (400 ml)")?.unit == .named("tin"))
+    }
+
+    @Test func aSizeWordBecomesANote() {
+        let onions = IngredientParser.ingredient(from: "2 large onions")
+        #expect(onions?.name == "onion")
+        #expect(onions?.note == "large")
+    }
+
+    @Test func aLineWithNoAmountIsStillAnIngredient() {
+        let seasoning = IngredientParser.ingredient(from: "salt and pepper")
+        #expect(seasoning?.name == "salt and pepper")
+        #expect(seasoning?.amount == nil)
+        #expect(seasoning?.line == "salt and pepper")
+    }
+
+    @Test func aWordStartingWithAUnitLetterIsNotAUnit() {
+        let garlic = IngredientParser.ingredient(from: "3 garlic cloves")
+        #expect(garlic?.unit == .item)
+        #expect(garlic?.name == "garlic clove")
+    }
+
+    @Test func imperialAmountsBecomeMetric() {
+        let flour = IngredientParser.ingredient(from: "8 oz plain flour")
+        #expect(flour?.unit == .gram)
+        #expect(flour?.amount == 226.8)
+        #expect(IngredientParser.ingredient(from: "1 pint milk")?.unit == .millilitre)
+    }
+
+    @Test func linesWithNoFoodAreDropped() {
+        #expect(IngredientParser.ingredient(from: "") == nil)
+        #expect(IngredientParser.ingredient(from: "400 g") == nil)
+        #expect(IngredientParser.ingredient(from: "---") == nil)
+    }
+
+    @Test func aPastedBlockStopsAtTheMethod() {
+        let text = """
+        Ingredients
+        • 500g mince
+        - 1 onion
+
+        2 carrots
+        Method
+        1 Fry the onion.
+        """
+        let found = IngredientParser.ingredients(from: text)
+        #expect(found.map(\.name) == ["mince", "onion", "carrot"])
+    }
+}
+
+@Suite("Recipes")
+struct RecipeTests {
+    @Test func cleaningTrimsAndDropsEmptyLines() throws {
+        let messy = Recipe(title: "  Cottage\npie  ", serves: 0,
+                           ingredients: [Ingredient(name: " mince ", amount: 500, unit: .gram), Ingredient(name: "  "),
+                                         Ingredient(name: "salt", amount: -1)],
+                           steps: ["Brown the mince.", "  ", "Top with mash."], minutes: 5000,
+                           tags: ["Quick", "quick", " freezes well "])
+        let clean = try messy.cleaned()
+        #expect(clean.title == "Cottage pie")
+        #expect(clean.serves == 1)
+        #expect(clean.ingredients.map(\.name) == ["mince", "salt"])
+        #expect(clean.ingredients[1].amount == nil)
+        #expect(clean.steps.count == 2)
+        #expect(clean.minutes == nil)
+        #expect(clean.tags == ["Quick", "freezes well"])
+    }
+
+    @Test func aRecipeNeedsATitleAndAnIngredient() {
+        #expect(throws: RecipeError.noTitle) { try Recipe(title: " ", ingredients: [Ingredient(name: "egg")]).cleaned() }
+        #expect(throws: RecipeError.noIngredients) { try Recipe(title: "Toast").cleaned() }
+        let many = (0...Recipe.maxIngredients).map { Ingredient(name: "thing \($0)") }
+        #expect(throws: RecipeError.tooManyIngredients) { try Recipe(title: "Feast", ingredients: many).cleaned() }
+    }
+
+    @Test func aRecipeFromAnOlderOrNewerBuildStillReads() throws {
+        let json = #"{"title":"Porridge","ingredients":[{"name":"oats","amount":80,"unit":"g"}],"source":"somethingNew"}"#
+        let read = try JSONDecoder().decode(Recipe.self, from: Data(json.utf8))
+        #expect(read.serves == 4)
+        #expect(read.source == .you)
+        #expect(read.ingredients.first?.unit == .gram)
+        let again = try JSONDecoder().decode(Recipe.self, from: JSONEncoder().encode(read))
+        #expect(again == read)
+    }
+
+    @Test func amountsAndPluralsReadNaturally() {
+        #expect(Ingredient(name: "tomato", amount: 3).line == "3 tomatoes")
+        #expect(Ingredient(name: "chopped tomatoes", amount: 2, unit: .named("tin")).line == "2 tins chopped tomatoes")
+        #expect(Ingredient(name: "garlic", amount: 1, unit: .named("clove")).line == "1 clove garlic")
+        #expect(Ingredient(name: "milk", amount: 0.25, unit: .litre).line == "0.25 l milk")
+        #expect(MealText.singular("berries") == "berry")
+        #expect(MealText.singular("couscous") == "couscous")
+        #expect(MealText.singular("glass") == "glass")
+    }
+}
+
+@Suite("Meal plan")
+struct MealPlanTests {
+    private let pie = recipe("Cottage pie", "500 g mince", "1 kg potatoes", "2 onions")
+
+    @Test func aFamilyMealIsSharedByEveryone() {
+        var plan = MealPlan()
+        plan.add(Dish(recipeID: pie.id, title: "Cottage pie", eaters: family), on: tuesday, at: .dinner)
+        let mine = plan.meals(for: sam, on: tuesday)
+        #expect(mine.count == 1)
+        #expect(mine[0].title == "Cottage pie")
+        #expect(mine[0].isShared)
+        #expect(Set(mine[0].sharedWith) == [alex, jo, robin])
+    }
+
+    @Test func aSwapChangesTheTitleAndWhoItIsSharedWith() {
+        var plan = MealPlan()
+        let swap = DishSwap(eaters: [sam], title: "Veggie sausages and mash")
+        plan.add(Dish(title: "Sausages and mash", eaters: family, swaps: [swap]), on: monday, at: .dinner)
+        let samsMeal = plan.meals(for: sam, on: monday)[0]
+        #expect(samsMeal.title == "Veggie sausages and mash")
+        // Nobody else has the veggie version, so it carries no shared mark.
+        #expect(!samsMeal.isShared)
+        let alexMeal = plan.meals(for: alex, on: monday)[0]
+        #expect(alexMeal.title == "Sausages and mash")
+        #expect(Set(alexMeal.sharedWith) == [jo, robin])
+    }
+
+    @Test func separateMealsSitInOneSlot() {
+        var plan = MealPlan()
+        plan.add(Dish(title: "Salad", eaters: [alex]), on: wednesday, at: .dinner)
+        plan.add(Dish(title: "Pasta", eaters: [sam, robin]), on: wednesday, at: .dinner)
+        #expect(plan.meal(on: wednesday, at: .dinner)?.dishes.count == 2)
+        #expect(!plan.meals(for: alex, on: wednesday)[0].isShared)
+        #expect(plan.meals(for: sam, on: wednesday)[0].sharedWith == [robin])
+        // Jo is out, so has nothing in that slot.
+        #expect(plan.meals(for: jo, on: wednesday).isEmpty)
+    }
+
+    @Test func aDaysMealsComeBreakfastFirst() {
+        var plan = MealPlan()
+        plan.add(Dish(title: "Stew", eaters: [alex]), on: monday, at: .dinner)
+        plan.add(Dish(title: "Apple", eaters: [alex]), on: monday, at: .snack)
+        plan.add(Dish(title: "Porridge", eaters: [alex]), on: monday, at: .breakfast)
+        #expect(plan.meals(for: alex, on: monday).map(\.slot) == [.breakfast, .dinner, .snack])
+    }
+
+    @Test func someoneDownForTwoDishesIsFlagged() {
+        let meal = PlannedMeal(day: monday, slot: .lunch, dishes: [Dish(title: "Soup", eaters: [alex, jo]),
+                                                                  Dish(title: "Toastie", eaters: [jo])])
+        #expect(meal.doubleBooked == [jo])
+        #expect(meal.eaters == [alex, jo])
+    }
+
+    @Test func removingADishUnlinksItsLeftovers() {
+        var plan = MealPlan()
+        let chilli = Dish(title: "Chilli", eaters: family)
+        plan.add(chilli, on: monday, at: .dinner)
+        let lunch = Dish(title: "Chilli", eaters: [alex], leftoverOf: chilli.id)
+        plan.add(lunch, on: wednesday, at: .lunch)
+        plan.remove(dish: chilli.id)
+        #expect(plan.meal(on: monday, at: .dinner) == nil)
+        #expect(plan.dish(lunch.id)?.leftoverOf == nil)
+    }
+
+    @Test func repeatingAWeekGivesNewDishesAndKeepsLeftoversLinked() {
+        var plan = MealPlan()
+        let chilli = Dish(title: "Chilli", eaters: family)
+        plan.add(chilli, on: monday, at: .dinner)
+        plan.add(Dish(title: "Chilli", eaters: [alex], leftoverOf: chilli.id), on: tuesday, at: .lunch)
+        let copies = plan.repeating(days: [monday, tuesday], onto: ["2027-01-11", "2027-01-12"])
+        #expect(copies.map(\.day) == ["2027-01-11", "2027-01-12"])
+        let newChilli = copies[0].dishes[0]
+        #expect(newChilli.id != chilli.id)
+        #expect(copies[1].dishes[0].leftoverOf == newChilli.id)
+    }
+
+    @Test func thePlanSurvivesBeingSaved() throws {
+        var plan = MealPlan()
+        plan.add(Dish(recipeID: pie.id, title: "Cottage pie", eaters: family, portions: [sam: 0.75],
+                      swaps: [DishSwap(eaters: [robin], title: "Veggie pie", without: ["mince"],
+                                       with: [Ingredient(name: "lentils", amount: 60, unit: .gram)])]),
+                 on: tuesday, at: .dinner)
+        let read = try JSONDecoder().decode(MealPlan.self, from: JSONEncoder().encode(plan))
+        #expect(read == plan)
+        #expect(read.meal(on: tuesday, at: .dinner)?.dishes[0].portions[sam] == 0.75)
+    }
+
+    @Test func childrenEatHalfUnlessTheDishSaysOtherwise() {
+        let profiles = [FamilyProfile(name: "Alex", stage: .adult), FamilyProfile(name: "Sam", stage: .child)]
+        let sizes = PortionSizes(profiles: profiles)
+        #expect(sizes.size(for: profiles[0].id) == 1)
+        #expect(sizes.size(for: profiles[1].id) == 0.5)
+        #expect(sizes.size(for: UUID()) == 1)
+        let dish = Dish(title: "Pie", eaters: [profiles[1].id], portions: [profiles[1].id: 0.75])
+        #expect(sizes.size(for: profiles[1].id, at: dish) == 0.75)
+    }
+}
+
+@Suite("Grocery list")
+struct GroceryListTests {
+    private let pie = recipe("Cottage pie", "500 g mince", "1 kg potatoes", "2 onions", "salt")
+    private let bolognese = recipe("Bolognese", "400 g mince", "1 onion", "2 x 400g tins chopped tomatoes", "300 g spaghetti")
+    private var sizes: PortionSizes { PortionSizes(sizes: [sam: 0.5, robin: 0.5]) }
+
+    private func plan(_ dishes: (String, MealSlot, Dish)...) -> MealPlan {
+        var plan = MealPlan()
+        for (day, slot, dish) in dishes { plan.add(dish, on: day, at: slot) }
+        return plan
+    }
+
+    private func need(_ name: String, in needs: GroceryNeeds) -> GroceryNeed? {
+        needs.toBuy.first { $0.key == GroceryBuilder.key(for: name) }
+    }
+
+    @Test func likeIsAddedToLikeAcrossMeals() {
+        let week = plan((monday, .dinner, Dish(recipeID: pie.id, title: "Cottage pie", eaters: [alex, jo, UUID(), UUID()])),
+                        (tuesday, .dinner, Dish(recipeID: bolognese.id, title: "Bolognese", eaters: [alex, jo, UUID(), UUID()])))
+        let needs = GroceryBuilder.needs(for: week, days: [monday, tuesday], recipes: [pie, bolognese])
+        #expect(need("mince", in: needs)?.amount.text == "900 g")
+        #expect(need("onion", in: needs)?.amount.text == "3")
+        #expect(need("potatoes", in: needs)?.amount.text == "1 kg")
+        #expect(need("chopped tomatoes", in: needs)?.amount.text == "2 tins")
+        #expect(need("mince", in: needs)?.reasons.count == 2)
+        // No amount in the recipe, so none on the list.
+        #expect(need("salt", in: needs)?.amount.text == "")
+    }
+
+    @Test func portionsScaleTheRecipe() {
+        // Two adults and two children are three portions of a recipe for four.
+        let week = plan((monday, .dinner, Dish(recipeID: pie.id, title: "Cottage pie", eaters: family)))
+        let needs = GroceryBuilder.needs(for: week, days: [monday], recipes: [pie], portions: sizes)
+        #expect(need("mince", in: needs)?.amount.text == "375 g")
+        #expect(need("potato", in: needs)?.amount.text == "750 g")
+        // One and a half onions is two to buy.
+        #expect(need("onion", in: needs)?.amount.text == "2")
+    }
+
+    @Test func onlyTheChosenDaysAreCounted() {
+        let week = plan((monday, .dinner, Dish(recipeID: pie.id, title: "Cottage pie", eaters: [alex])),
+                        (wednesday, .dinner, Dish(recipeID: pie.id, title: "Cottage pie", eaters: [alex])))
+        let needs = GroceryBuilder.needs(for: week, days: [monday], recipes: [pie])
+        #expect(need("mince", in: needs)?.amount.text == "125 g")
+    }
+
+    @Test func leftoversAreCookedWithTheDishTheyComeFrom() {
+        let dinner = Dish(recipeID: pie.id, title: "Cottage pie", eaters: [alex, jo])
+        let lunch = Dish(title: "Cottage pie", eaters: [alex, jo], leftoverOf: dinner.id)
+        let week = plan((monday, .dinner, dinner), (tuesday, .lunch, lunch))
+        let both = GroceryBuilder.needs(for: week, days: [monday, tuesday], recipes: [pie])
+        #expect(need("mince", in: both)?.amount.text == "500 g")
+        // Shopping for Tuesday alone: the pie was cooked on Monday, so the leftovers buy nothing.
+        let later = GroceryBuilder.needs(for: week, days: [tuesday], recipes: [pie])
+        #expect(later.toBuy.isEmpty)
+    }
+
+    @Test func aSwapLeavesThingsOutAndAddsItsOwn() {
+        let sausages = recipe("Sausages and mash", "8 sausages", "1 kg potatoes")
+        let swap = DishSwap(eaters: [sam], title: "Veggie sausages and mash", without: ["sausages"],
+                            with: [Ingredient(name: "veggie sausage", amount: 2)])
+        let week = plan((monday, .dinner, Dish(recipeID: sausages.id, title: "Sausages and mash",
+                                               eaters: [alex, jo, sam, robin], swaps: [swap])))
+        let needs = GroceryBuilder.needs(for: week, days: [monday], recipes: [sausages])
+        #expect(need("sausage", in: needs)?.amount.text == "6")
+        #expect(need("veggie sausage", in: needs)?.amount.text == "2")
+        // Sam still has the mash.
+        #expect(need("potato", in: needs)?.amount.text == "1 kg")
+    }
+
+    @Test func aSwapWithItsOwnRecipeBuysFromThatRecipe() {
+        let salad = recipe("Salad", serves: 1, "1 lettuce", "100 g feta")
+        let swap = DishSwap(eaters: [alex], title: "Salad", recipeID: salad.id)
+        let week = plan((monday, .dinner, Dish(recipeID: pie.id, title: "Cottage pie", eaters: [alex, jo], swaps: [swap])))
+        let needs = GroceryBuilder.needs(for: week, days: [monday], recipes: [pie, salad])
+        #expect(need("mince", in: needs)?.amount.text == "125 g")
+        #expect(need("feta", in: needs)?.amount.text == "100 g")
+    }
+
+    @Test func aCountAndAWeightOfOneFoodStayApart() {
+        let soup = recipe("Soup", "150 g onion")
+        let week = plan((monday, .dinner, Dish(recipeID: pie.id, title: "Cottage pie", eaters: [alex, jo, UUID(), UUID()])),
+                        (tuesday, .lunch, Dish(recipeID: soup.id, title: "Soup", eaters: [alex, jo, UUID(), UUID()])))
+        let needs = GroceryBuilder.needs(for: week, days: [monday, tuesday], recipes: [pie, soup])
+        #expect(need("onion", in: needs)?.amount.text == "2 and 150 g")
+    }
+
+    @Test func spoonsAddUpAsMillilitres() {
+        var amount = GroceryAmount()
+        amount.add(2, .tablespoon)
+        amount.add(1, .teaspoon)
+        amount.add(0.25, .litre)
+        #expect(amount.text == "285 ml")
+        var big = GroceryAmount()
+        big.add(1.2, .kilogram)
+        #expect(big.text == "1.2 kg")
+    }
+
+    @Test func theCupboardIsTakenOff() {
+        let week = plan((monday, .dinner, Dish(recipeID: pie.id, title: "Cottage pie", eaters: family)))
+        let needs = GroceryBuilder.needs(for: week, days: [monday], recipes: [pie], cupboard: ["Salt", "onions"])
+        #expect(need("salt", in: needs) == nil)
+        #expect(need("onion", in: needs) == nil)
+        #expect(Set(needs.inCupboard.map(\.key)) == ["salt", "onion"])
+    }
+
+    @Test func aNoteBuysNothingAndAMissingRecipeIsReported() {
+        let week = plan((monday, .dinner, Dish(title: "Takeaway", eaters: family)),
+                        (tuesday, .dinner, Dish(recipeID: UUID(), title: "Mystery stew", eaters: family)))
+        let needs = GroceryBuilder.needs(for: week, days: [monday, tuesday], recipes: [])
+        #expect(needs.toBuy.isEmpty)
+        #expect(needs.notCounted == ["Mystery stew"])
+    }
+
+    @Test func needsComeInAisleOrder() {
+        let week = plan((monday, .dinner, Dish(recipeID: bolognese.id, title: "Bolognese", eaters: family)))
+        let needs = GroceryBuilder.needs(for: week, days: [monday], recipes: [bolognese])
+        #expect(needs.toBuy.map(\.aisle) == [.fruitAndVeg, .meatAndFish, .tinsAndDry, .tinsAndDry])
+    }
+
+    @Test func aislesAreGuessedFromTheName() {
+        let expected: [(String, Aisle)] = [("red onions", .fruitAndVeg), ("Chicken thighs", .meatAndFish), ("oat milk", .drinks),
+                                           ("milk", .dairyAndEggs), ("coconut milk", .tinsAndDry), ("loo roll", .household),
+                                           ("frozen peas", .frozen), ("chicken stock cube", .tinsAndDry),
+                                           ("wholemeal bread", .bakery), ("butternut squash", .fruitAndVeg),
+                                           ("green beans", .fruitAndVeg), ("baked beans", .tinsAndDry), ("gizmo", .other)]
+        for (name, aisle) in expected { #expect(Aisle.guess(for: name) == aisle, "\(name)") }
+    }
+
+    @Test func theFirstListIsOneProposalToAddEverything() {
+        let week = plan((monday, .dinner, Dish(recipeID: pie.id, title: "Cottage pie", eaters: family)))
+        let needs = GroceryBuilder.needs(for: week, days: [monday], recipes: [pie])
+        var list = GroceryList()
+        let diff = list.diff(toCover: needs.toBuy)
+        #expect(diff.summary == "Add 4 items")
+        list.apply(diff)
+        #expect(list.items.count == 4)
+        #expect(list.items.allSatisfy { $0.fromPlan })
+        #expect(list.diff(toCover: needs.toBuy).isEmpty)
+        #expect(list.items.first { $0.key == "mince" }?.line == "Mince, 500 g")
+    }
+
+    @Test func changingThePlanProposesOnlyTheDifference() {
+        let first = plan((monday, .dinner, Dish(recipeID: pie.id, title: "Cottage pie", eaters: family)))
+        var list = GroceryList()
+        list.apply(list.diff(toCover: GroceryBuilder.needs(for: first, days: [monday], recipes: [pie]).toBuy))
+        list.add("Loo roll", reason: .added(by: "Alex"))
+
+        // Bolognese instead: potatoes and salt go, tomatoes and spaghetti come, mince and onion change.
+        let second = plan((monday, .dinner, Dish(recipeID: bolognese.id, title: "Bolognese", eaters: family)))
+        let diff = list.diff(toCover: GroceryBuilder.needs(for: second, days: [monday], recipes: [bolognese]).toBuy)
+        #expect(Set(diff.remove.map(\.key)) == ["potato", "salt"])
+        #expect(Set(diff.add.map(\.key)) == ["chopped tomato", "spaghetti"])
+        #expect(Set(diff.change.map(\.key)) == ["mince", "onion"])
+        #expect(diff.summary == "Remove 2, add 2, change 2")
+
+        list.apply(diff)
+        #expect(list.items.first { $0.key == "mince" }?.amount.text == "400 g")
+        // What Alex added by hand is never touched.
+        #expect(list.items.contains { $0.key == "loo roll" && !$0.fromPlan })
+        #expect(list.items.count == 5)
+    }
+
+    @Test func somethingAddedByHandStandsInForANeed() {
+        var list = GroceryList()
+        list.add("Onions", reason: .outside(list: "Alexa"))
+        let week = plan((monday, .dinner, Dish(recipeID: pie.id, title: "Cottage pie", eaters: family)))
+        let diff = list.diff(toCover: GroceryBuilder.needs(for: week, days: [monday], recipes: [pie]).toBuy)
+        #expect(!diff.add.contains { $0.key == "onion" })
+        #expect(diff.add.count == 3)
+    }
+
+    @Test func whatIsBoughtIsLeftAlone() {
+        let week = plan((monday, .dinner, Dish(recipeID: pie.id, title: "Cottage pie", eaters: family)))
+        var list = GroceryList()
+        list.apply(list.diff(toCover: GroceryBuilder.needs(for: week, days: [monday], recipes: [pie]).toBuy))
+        let mince = list.items.first { $0.key == "mince" }!
+        list.tick(mince.id)
+        // The plan is emptied: unbought items go, the bought mince stays until the list is cleared.
+        let diff = list.diff(toCover: [])
+        #expect(diff.remove.count == 3)
+        #expect(!diff.remove.contains { $0.id == mince.id })
+        list.apply(diff)
+        #expect(list.items.map(\.key) == ["mince"])
+        list.removeTicked()
+        #expect(list.items.isEmpty)
+    }
+
+    @Test func sayingMilkTwiceBuysItOnce() {
+        var list = GroceryList()
+        list.add("milk", reason: .outside(list: "Alexa"))
+        list.add("Milk", reason: .added(by: "Jo"))
+        #expect(list.items.count == 1)
+        #expect(list.items[0].reasons.count == 2)
+        #expect(list.items[0].aisle == .dairyAndEggs)
+        // Once it is bought, saying it again starts a new line.
+        list.tick(list.items[0].id)
+        list.add("milk", reason: .outside(list: "Alexa"))
+        #expect(list.items.count == 2)
+        #expect(list.add("   ", reason: .added(by: nil)) == nil)
+    }
+
+    @Test func theListSurvivesBeingSaved() throws {
+        var list = GroceryList()
+        list.add("Loo roll", reason: .added(by: "Alex"))
+        list.apply(GroceryDiff(add: [GroceryNeed(key: "mince", name: "Mince", amount: GroceryAmount(grams: 500),
+                                                 aisle: .meatAndFish, brand: nil,
+                                                 reasons: [.meal(day: monday, slot: .dinner, dish: "Cottage pie")])],
+                               change: [], remove: []))
+        let read = try JSONDecoder().decode(GroceryList.self, from: JSONEncoder().encode(list))
+        #expect(read == list)
+    }
+}
+
+@Suite("Shop rules")
+struct ShopRuleTests {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func item(_ name: String, brand: String? = nil) -> GroceryItem {
+        GroceryItem(name: name, brand: brand)
+    }
+
+    // Made once, so each rule keeps its id through a test.
+    private let rules = ShopRules(shops: [.tesco, .waitrose, .asda, butcher],
+                                  rules: [.everythingElse(at: .tesco),
+                                          .aisle(.fruitAndVeg, at: .waitrose),
+                                          .aisle(.meatAndFish, at: butcher),
+                                          ShopRule(subject: .nameBrands, shops: [.tesco, .asda], cheapest: true),
+                                          .item("oat milk", at: .waitrose)])
+
+    @Test func theMostSpecificRuleWins() {
+        #expect(rules.placement(for: item("carrots")).shop == .waitrose)
+        #expect(rules.placement(for: item("mince")).shop == butcher)
+        #expect(rules.placement(for: item("spaghetti")).shop == .tesco)
+        // An item rule beats the name-brand rule, which beats the aisle rule.
+        #expect(rules.placement(for: item("Oat milk", brand: "Oatly")).shop == .waitrose)
+        #expect(rules.placement(for: item("tomato ketchup", brand: "Heinz"), at: now).ruleID == rules.rules[3].id)
+    }
+
+    @Test func cheapestPicksTheLowestFreshPrice() {
+        let beans = item("baked beans", brand: "Heinz")
+        let prices = [PriceSeen(itemKey: beans.key, shop: .tesco, pence: 350, seenAt: now.addingTimeInterval(-86_400)),
+                      PriceSeen(itemKey: beans.key, shop: .asda, pence: 300, seenAt: now.addingTimeInterval(-3_600))]
+        let placement = rules.placement(for: beans, prices: prices, at: now)
+        #expect(placement.shop == .asda)
+        #expect(!placement.pricesNotChecked)
+        #expect(placement.why == "Asda £3.00 (Tesco £3.50)")
+    }
+
+    @Test func cheapestFallsBackToTheFirstShopWithNoFreshPrices() {
+        let beans = item("baked beans", brand: "Heinz")
+        let stale = [PriceSeen(itemKey: beans.key, shop: .asda, pence: 100, seenAt: now.addingTimeInterval(-8 * 86_400))]
+        let placement = rules.placement(for: beans, prices: stale, at: now)
+        #expect(placement.shop == .tesco)
+        #expect(placement.pricesNotChecked)
+        #expect(placement.why == nil)
+    }
+
+    @Test func unitPricesCompareDifferentPackSizes() {
+        let beans = item("baked beans", brand: "Heinz")
+        // Asda's pack costs more but is twice the size.
+        let prices = [PriceSeen(itemKey: beans.key, shop: .tesco, pence: 140, unitPence: 33.7, seenAt: now),
+                      PriceSeen(itemKey: beans.key, shop: .asda, pence: 250, unitPence: 30.1, seenAt: now)]
+        #expect(rules.placement(for: beans, prices: prices, at: now).shop == .asda)
+        // With a size missing, the pack prices are all there is to go on.
+        let partial = [PriceSeen(itemKey: beans.key, shop: .tesco, pence: 140, unitPence: 33.7, seenAt: now),
+                       PriceSeen(itemKey: beans.key, shop: .asda, pence: 250, seenAt: now)]
+        #expect(rules.placement(for: beans, prices: partial, at: now).shop == .tesco)
+    }
+
+    @Test func aRuleForAShopNoLongerUsedIsIgnored() {
+        var fewer = rules
+        fewer.shops = [.tesco, .asda]
+        #expect(fewer.placement(for: item("carrots")).shop == .tesco)
+        #expect(ShopRules().placement(for: item("carrots")).shop == nil)
+    }
+
+    @Test func movingAnItemIsRememberedAsARule() {
+        var changed = rules
+        let rolls = item("Loo roll")
+        #expect(changed.placement(for: rolls).shop == .tesco)
+        changed.move(rolls, to: .asda)
+        #expect(changed.placement(for: item("loo rolls")).shop == .asda)
+        // Moving it again replaces the rule; it doesn't pile them up.
+        changed.move(rolls, to: .waitrose)
+        #expect(changed.rules.filter { $0.subject == .item && $0.value == "Loo roll" }.count == 1)
+        #expect(changed.placement(for: rolls).shop == .waitrose)
+    }
+
+    @Test func theEverythingListSplitsIntoAListForEachShop() {
+        var list = GroceryList()
+        for name in ["carrots", "apples", "mince", "spaghetti", "loo roll", "milk"] { list.add(name, reason: .added(by: nil)) }
+        let lists = rules.shopLists(for: list, at: now)
+        #expect(lists.map(\.shop) == [.tesco, .waitrose, butcher])
+        #expect(lists[0].items.map(\.name) == ["milk", "spaghetti", "loo roll"])
+        #expect(lists[1].title == "Waitrose (2)")
+        #expect(lists[2].title == "Butcher (1)")
+        // Every item is on exactly one shop list.
+        #expect(lists.flatMap(\.items).count == list.items.count)
+    }
+
+    @Test func itemsWithNoRuleGoLast() {
+        var list = GroceryList()
+        list.add("carrots", reason: .added(by: nil))
+        list.add("gizmo", reason: .added(by: nil))
+        let onlyVeg = ShopRules(shops: [.waitrose], rules: [.aisle(.fruitAndVeg, at: .waitrose)])
+        let lists = onlyVeg.shopLists(for: list, at: now)
+        #expect(lists.map(\.shop) == [.waitrose, nil])
+        #expect(lists[1].title == "No shop yet (1)")
+    }
+
+    @Test func aShopListAddsUpWhatHasBeenPriced() {
+        var list = GroceryList()
+        list.add("spaghetti", reason: .added(by: nil))
+        list.add("rice", reason: .added(by: nil))
+        list.add("carrots", reason: .added(by: nil))
+        let prices = [PriceSeen(itemKey: "spaghetti", shop: .tesco, pence: 95, seenAt: now),
+                      PriceSeen(itemKey: "rice", shop: .tesco, pence: 180, seenAt: now)]
+        let lists = rules.shopLists(for: list, prices: prices, at: now)
+        #expect(lists.first { $0.shop == .tesco }?.roughTotalPence == 275)
+        #expect(lists.first { $0.shop == .waitrose }?.roughTotalPence == nil)
+        #expect(PriceSeen.pounds(275) == "£2.75")
+        #expect(PriceSeen.pounds(85) == "85p")
+        #expect(PriceSeen.pounds(1005) == "£10.05")
+    }
+
+    @Test func aShopWithOnlyACoupleOfItemsIsOffered() {
+        var list = GroceryList()
+        for name in ["spaghetti", "rice", "flour", "milk", "mince"] { list.add(name, reason: .added(by: nil)) }
+        let lists = rules.shopLists(for: list, at: now)
+        #expect(ShopRules.smallBaskets(in: lists).map(\.shop) == [butcher])
+        // One shop only, or every shop small: nothing to offer.
+        #expect(ShopRules.smallBaskets(in: Array(lists.prefix(1))).isEmpty)
+        var short = GroceryList()
+        short.add("mince", reason: .added(by: nil))
+        short.add("carrots", reason: .added(by: nil))
+        #expect(ShopRules.smallBaskets(in: rules.shopLists(for: short, at: now)).isEmpty)
+    }
+
+    @Test func rulesReadAsSettingsShowsThem() {
+        #expect(rules.rules[1].line == "Fruit and veg: Waitrose")
+        #expect(rules.rules[3].line == "Name brands: cheapest of Tesco, Asda")
+        #expect(rules.rules[0].line == "Everything else: Tesco")
+        #expect(butcher.name == "Butcher")
+        #expect(ShopID.marksAndSpencer.name == "M&S Food")
+    }
+
+    @Test func rulesSurviveBeingSaved() throws {
+        let read = try JSONDecoder().decode(ShopRules.self, from: JSONEncoder().encode(rules))
+        #expect(read == rules)
+    }
+}
