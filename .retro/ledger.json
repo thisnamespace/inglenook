@@ -24,6 +24,42 @@
       "reviewAfter": "2027-01-03",
       "checks": [],
       "status": "active"
+    },
+    {
+      "id": "R-002",
+      "added": "2026-12-22T22:45:52.497Z",
+      "friction": "Branches that each add rows or bullets to the README conflicted when they were merged, nine times in 14 days",
+      "change": {
+        "file": ".gitattributes",
+        "summary": "Merge README.md by union, so both sides' lines are kept and no conflict is raised",
+        "anchor": "README.md merge=union",
+        "kind": "check"
+      },
+      "signal": {
+        "type": "manual"
+      },
+      "baseline": null,
+      "reviewAfter": "2027-01-05",
+      "checks": [],
+      "status": "active"
+    },
+    {
+      "id": "R-003",
+      "added": "2026-12-22T22:45:52.615Z",
+      "friction": "The landing steps turned auto-merge on with no point where Michael approved, put worktrees back beside the checkout after he had moved them, and deleted branches without asking",
+      "change": {
+        "file": ".claude/skills/land/SKILL.md",
+        "summary": "Wait for Michael's yes before auto-merge, keep worktrees in inglenook-worktrees, and ask before deleting branches",
+        "anchor": "- Don't turn on auto-merge before Michael has said to land it.",
+        "kind": "instruction"
+      },
+      "signal": {
+        "type": "manual"
+      },
+      "baseline": null,
+      "reviewAfter": "2027-01-05",
+      "checks": [],
+      "status": "active"
     }
   ]
 }

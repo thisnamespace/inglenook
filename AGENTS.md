@@ -51,7 +51,7 @@ The roadmap, the hand-off notes, the research plans and the draft public page ar
 
 Conventional Commits with a capital subject, as in the other thisnamespace repositories. Agents work on branches and pull requests. Michael reviews and merges.
 
-One piece of work, one branch from main. Finished branches go to main together through one landing pull request (`land/22-dec`), not one pull request each: GitHub gives this repository few macOS runners, and a job that queues for about 15 minutes is cancelled and shown as failed (Michael's decision, 22 Dec 2026). The steps are in `.claude/skills/land/SKILL.md`. Turn on auto-merge for the landing pull request and carry on with the next piece of work: don't wait for CI to merge it (12 Dec 2026).
+One piece of work, one branch from main. Finished branches go to main together through one landing pull request (`land/22-dec`), not one pull request each: GitHub gives this repository few macOS runners, and a job that queues for about 15 minutes is cancelled and shown as failed (Michael's decision, 22 Dec 2026). The steps are in `.claude/skills/land/SKILL.md`. Michael reviews the landing pull request. Once he has said to land it, turn on auto-merge and carry on with the next piece of work: don't wait for CI to merge it (12 Dec 2026; his yes first, 22 Dec 2026).
 
 ## Skills
 
