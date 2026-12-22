@@ -78,3 +78,41 @@ extension View {
         #endif
     }
 }
+
+/// A row in Settings, as in Apple's Settings app: a small symbol on a coloured square, the name,
+/// and the current value on the right. VoiceOver reads the name and the value; the symbol is decoration.
+struct SettingsRow: View {
+    let label: String
+    var value: String?
+    let systemImage: String
+    let tint: Color
+
+    init(_ label: String, value: String? = nil, systemImage: String, tint: Color) {
+        self.label = label
+        self.value = value
+        self.systemImage = systemImage
+        self.tint = tint
+    }
+
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 29
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: systemImage)
+                .font(.system(size: side * 0.55, weight: .medium))
+                .foregroundStyle(.white)
+                .frame(width: side, height: side)
+                .background(tint.gradient, in: RoundedRectangle(cornerRadius: side * 0.24))
+                .accessibilityHidden(true)
+            Text(label)
+            if let value {
+                Spacer(minLength: 16)
+                // Full strength: the system's grey misses the audit's contrast on a grouped row.
+                Text(value)
+                    .foregroundStyle(Color.primary)
+                    .multilineTextAlignment(.trailing)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}

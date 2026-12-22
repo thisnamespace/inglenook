@@ -42,33 +42,22 @@ struct SettingsView: View {
                     NavigationLink {
                         BrainSettingsView()
                     } label: {
-                        ValueRow("Brain", value: model.vault.brain.kind.name)
+                        SettingsRow("Brain", value: model.vault.brain.kind.name, systemImage: "brain", tint: .pink)
                     }
-                } footer: {
-                    FooterText(model.vault.brain.kind.leavesDevice
-                         ? "This brain runs off the device. It only sees the sources you share with it in Connections."
-                         : "Runs on this device. Nothing is sent anywhere.")
-                }
-
-                Section {
-                    NavigationLink {
-                        SkillsView()
-                    } label: {
-                        ValueRow("Skills", value: skillsSummary)
-                    }
-                } footer: {
-                    FooterText("Routines the brain proposed. None runs until you approve it.")
-                }
-
-                // One row rather than every source, so Settings fits on one iPad screen and reads at a glance.
-                Section {
                     NavigationLink {
                         ConnectionsView()
                     } label: {
-                        ValueRow("Connections", value: connectionsSummary)
+                        SettingsRow("Connections", value: connectionsSummary, systemImage: "switch.2", tint: .green)
+                    }
+                    NavigationLink {
+                        SkillsView()
+                    } label: {
+                        SettingsRow("Skills", value: skillsSummary, systemImage: "wand.and.stars", tint: .purple)
                     }
                 } footer: {
-                    FooterText("What Inglenook may read and change, and what each brain may see.")
+                    FooterText(model.vault.brain.kind.leavesDevice
+                         ? "This brain runs off the device and sees only what you share with it in Connections."
+                         : "The brain runs on this device. Nothing is sent anywhere.")
                 }
 
                 #if os(macOS)
@@ -89,72 +78,69 @@ struct SettingsView: View {
                     NavigationLink {
                         BriefingSettingsView()
                     } label: {
-                        ValueRow("Briefing", value: model.vault.briefing.level.label)
+                        SettingsRow("Briefing", value: model.vault.briefing.level.label, systemImage: "sun.horizon", tint: .orange)
                     }
-                } footer: {
-                    FooterText("The morning notification, the widget and what Siri may read out.")
-                }
-
-                Section {
-                    NavigationLink {
-                        TravelSettingsView()
-                    } label: {
-                        ValueRow("Travel", value: model.vault.travel.usualMode.label)
-                    }
-                } footer: {
-                    FooterText("Which app opens directions, and when to leave for events with a place.")
-                }
-
-                Section {
                     NavigationLink {
                         CheckInsSettingsView()
                     } label: {
-                        ValueRow("Check-ins", value: model.checkIns.isEmpty ? "None" : String(model.checkIns.count))
+                        SettingsRow("Check-ins", value: model.checkIns.isEmpty ? "None" : String(model.checkIns.count),
+                                    systemImage: "checkmark.bubble", tint: .teal)
                     }
-                } footer: {
-                    FooterText("Questions Inglenook asks on the days you choose, such as whether the bins are out.")
-                }
-
-                Section {
+                    NavigationLink {
+                        TravelSettingsView()
+                    } label: {
+                        SettingsRow("Travel", value: model.vault.travel.usualMode.label, systemImage: "car", tint: .blue)
+                    }
                     NavigationLink {
                         WeekNamesView()
                     } label: {
-                        ValueRow("Week names", value: model.weekName(on: Date()) ?? "Off")
+                        SettingsRow("Week names", value: model.weekName(on: Date()) ?? "Off", systemImage: "calendar", tint: .red)
                     }
-                } footer: {
-                    FooterText("Names that take turns each week, such as Week A and Week B.")
+                    NavigationLink {
+                        ExtraSupportView()
+                    } label: {
+                        SettingsRow("Extra support", value: model.extraSupport.isOn ? "On" : "Off",
+                                    systemImage: "hand.raised", tint: .indigo)
+                    }
                 }
 
                 Section {
                     NavigationLink {
-                        ExtraSupportView()
+                        PeopleView()
                     } label: {
-                        ValueRow("Extra support", value: model.extraSupport.isOn ? "On" : "Off")
+                        SettingsRow("People", systemImage: "person.2", tint: .gray)
                     }
-                } footer: {
-                    FooterText("Extra help with remembering and starting things. Designed with ADHD in mind.")
-                }
-
-                #if os(iOS)
-                // iPhone and iPad for now: the Mac's sandbox has no entitlement for the open and
-                // save panels, and adding one is a decision of its own.
-                Section {
-                    NavigationLink("Encrypted copy") { BackupView() }
-                } footer: {
-                    FooterText("For moving to a new phone. What Inglenook has stored is in no backup, so a copy sealed with your own passphrase is the only way to take it with you.")
-                }
-                #endif
-
-                Section {
-                    NavigationLink("People") { PeopleView() }
-                    NavigationLink("What Inglenook knows") { KnowsView() }
-                    NavigationLink("Sent log") { LedgerView() }
-                    NavigationLink("Done without asking") { ActionLogView() }
+                    NavigationLink {
+                        KnowsView()
+                    } label: {
+                        SettingsRow("What Inglenook knows", systemImage: "book.closed", tint: .brown)
+                    }
+                    NavigationLink {
+                        LedgerView()
+                    } label: {
+                        SettingsRow("Sent log", systemImage: "paperplane", tint: .cyan)
+                    }
+                    NavigationLink {
+                        ActionLogView()
+                    } label: {
+                        SettingsRow("Done without asking", systemImage: "clock.arrow.circlepath", tint: .mint)
+                    }
+                } header: {
+                    Text("Privacy").foregroundStyle(Color.primary)
                 } footer: {
                     FooterText(hostsText)
                 }
 
                 Section {
+                    #if os(iOS)
+                    // iPhone and iPad for now: the Mac's sandbox has no entitlement for the open and
+                    // save panels, and adding one is a decision of its own.
+                    NavigationLink {
+                        BackupView()
+                    } label: {
+                        SettingsRow("Encrypted copy", systemImage: "lock.doc", tint: .gray)
+                    }
+                    #endif
                     Picker("Lock when you leave", selection: Binding(
                         get: { model.vault.app.lockAfter },
                         set: { delay in model.update { $0.app.lockAfter = delay } })) {
