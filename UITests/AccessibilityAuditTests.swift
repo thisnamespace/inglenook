@@ -1017,6 +1017,73 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Price checks: two shops, name brands from whichever is cheapest, price checks on, then a
+    /// check from the shopping list. UI tests have no network, so the prices are invented (rule 7).
+    @MainActor
+    func testPriceChecksPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Shops'")).firstMatch, in: app)
+        settle(app)
+        for shop in ["Tesco", "Asda"] {
+            let toggle = app.switches[shop].firstMatch
+            tapWhenVisible(toggle, in: app)
+            if toggle.value as? String != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        }
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Everything else'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Tesco"].firstMatch, in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Name brands'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Cheapest of your shops"].firstMatch, in: app)
+        let checks = app.switches["Check prices with Claude"].firstMatch
+        tapWhenVisible(checks, in: app)
+        if checks.value as? String != "1" { checks.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        settle(app)
+        app.swipeUp()
+        try auditAtLargeText(app, "Shops, price checks on", into: &findings)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Shopping list'")).firstMatch, in: app)
+        settle(app)
+        let field = app.textFields["Item to add"].firstMatch
+        tapWhenVisible(field, in: app)
+        field.typeText("Beans\n")
+        tapWhenVisible(app.buttons["Tesco, 1 to buy"].firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons["Beans"].firstMatch, in: app)
+        settle(app)
+        let brand = app.textFields["Brand"].firstMatch
+        tapWhenVisible(brand, in: app)
+        brand.typeText("Heinz\n")
+        settle(app)
+        XCTAssertTrue(app.staticTexts["Prices not checked, so this is the first of your shops"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+
+        tapWhenVisible(app.buttons["Check prices now"].firstMatch, in: app)
+        XCTAssertTrue(app.staticTexts["Found prices for 1 of 1 item."].waitForExistence(timeout: 5))
+        // Asda's invented price is the lower one, so the beans move to its list.
+        let asda = app.buttons["Asda, 1 to buy, about £3.00"].firstMatch
+        XCTAssertTrue(asda.waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "Shopping list, prices checked", into: &findings)
+        tapWhenVisible(asda, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Asda's list, with a rough total", into: &findings)
+        tapWhenVisible(app.buttons["Beans"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Cheapest: Asda £3.00 (Tesco £3.50), seen'")).firstMatch.waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "An item with prices", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Find a time, from Today. It needs Calendars on, so iOS is allowed when it asks.
     @MainActor
     func testFindATimePassesTheAudit() throws {

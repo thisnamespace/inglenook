@@ -54,8 +54,12 @@ struct ShopsSettingsView: View {
                 } header: {
                     Text("Where things come from")
                 } footer: {
-                    FooterText("The most particular rule wins: an item you moved, then name brands, then its aisle, then everything else. Cheapest needs prices, which Inglenook can't check yet, so until then it uses the first of your shops.")
+                    FooterText("The most particular rule wins: an item you moved, then name brands, then its aisle, then everything else. Cheapest needs prices. Until some have been checked it uses the first of your shops.")
                 }
+            }
+
+            if rules.shops.filter({ !$0.isCustom }).count > 1 {
+                PriceCheckSettingsSection()
             }
 
             if !rules.itemRules.isEmpty {
@@ -71,6 +75,26 @@ struct ShopsSettingsView: View {
                     Text("Items you moved")
                 } footer: {
                     FooterText("Made when you choose a shop for one item. Swipe to remove one.")
+                }
+            }
+
+            let prices = model.meals.prices
+            if !prices.isEmpty {
+                Section {
+                    ForEach(prices, id: \.self) { price in
+                        Text("\(model.meals.itemName(for: price)): \(price.shop.name) \(price.text), seen \(PriceCheck.dayText(price.seenAt))")
+                    }
+                    .onDelete { offsets in
+                        let gone = offsets.compactMap { prices.indices.contains($0) ? prices[$0] : nil }
+                        model.setMeals { book in book.prices.removeAll { gone.contains($0) } }
+                    }
+                    Button("Forget every price", role: .destructive) {
+                        model.setMeals { $0.prices = [] }
+                    }
+                } header: {
+                    Text("Prices seen")
+                } footer: {
+                    FooterText("Kept on your devices for a week, then dropped. Swipe to forget one.")
                 }
             }
         }
@@ -111,6 +135,41 @@ struct ShopsSettingsView: View {
     }
 }
 
+/// Settings, Meals, Shops: whether prices are checked, and on which day.
+private struct PriceCheckSettingsSection: View {
+    @Environment(AppModel.self) private var model
+    // Monday first, as `Calendar` numbers the days.
+    private static let days: [(Int, String)] = [(2, "Mondays"), (3, "Tuesdays"), (4, "Wednesdays"), (5, "Thursdays"),
+                                                (6, "Fridays"), (7, "Saturdays"), (1, "Sundays")]
+
+    var body: some View {
+        let settings = model.meals.priceChecks
+        Section {
+            Toggle("Check prices with Claude", isOn: Binding(
+                get: { settings.on },
+                set: { on in model.setMeals { $0.priceChecks.on = on } }))
+            if settings.on {
+                Picker("Check each week", selection: Binding<Int?>(
+                    get: { settings.weekday },
+                    set: { day in model.setMeals { $0.priceChecks.weekday = day } })) {
+                    Text("Only when I tap").tag(Int?.none)
+                    ForEach(Self.days, id: \.0) { day in
+                        Text("On \(day.1)").tag(Int?.some(day.0))
+                    }
+                }
+                Text(PriceCheck.lastCheckedText(settings))
+                if let problem = model.priceCheckProblem {
+                    Text(problem)
+                }
+            }
+        } header: {
+            Text("Prices")
+        } footer: {
+            FooterText("A check sends the names of the items on a Cheapest rule, and the names of your shops, to Claude on your own key, which searches the web for them. Nothing else goes. Anthropic charges your account for each search, and a check asks about 10 items at most. A weekly check runs when you next open Inglenook on or after its day. Every price is about: loyalty prices and multibuys aren't seen.")
+        }
+    }
+}
+
 /// The shopping list's "By shop" section: a row for each shop with something on its list.
 struct ShopListsSection: View {
     @Environment(AppModel.self) private var model
@@ -118,7 +177,7 @@ struct ShopListsSection: View {
     var body: some View {
         let book = model.meals
         if !book.shops.shops.isEmpty, !book.list.items.isEmpty {
-            let lists = book.shops.shopLists(for: book.list)
+            let lists = book.shops.shopLists(for: book.list, prices: book.prices)
             let small = ShopRules.smallBaskets(in: lists)
             Section {
                 ForEach(lists) { list in
@@ -126,8 +185,16 @@ struct ShopListsSection: View {
                         ShopListView(shop: list.shop)
                     } label: {
                         let open = list.items.filter { !$0.ticked }.count
-                        ValueRow(list.shop?.name ?? "No shop yet", value: open == 0 ? "All bought" : "\(open) to buy")
+                        let total = list.roughTotalPence.map { ", about \(PriceSeen.pounds($0))" } ?? ""
+                        ValueRow(list.shop?.name ?? "No shop yet", value: open == 0 ? "All bought" : "\(open) to buy\(total)")
                     }
+                }
+                if book.priceChecks.on {
+                    Button(model.checkingPrices ? "Checking prices" : "Check prices now") {
+                        Task { await model.checkPrices() }
+                    }
+                    .disabled(model.checkingPrices)
+                    Text(model.priceNote ?? PriceCheck.lastCheckedText(book.priceChecks))
                 }
             } header: {
                 Text("By shop")
@@ -136,7 +203,7 @@ struct ShopListsSection: View {
                     let count = first.items.filter { !$0.ticked }.count
                     FooterText("Only \(count == 1 ? "1 item is" : "\(count) items are") at \(shop.name). A separate trip may cost more than it saves: open an item there to move it.")
                 } else {
-                    FooterText("Each item is on one shop's list, by the rules in Settings, Meals, Shops.")
+                    FooterText("Each item is on one shop's list, by the rules in Settings, Meals, Shops.\(lists.contains { $0.roughTotalPence != nil } ? " Totals add up only the items with a price seen, and every price is about." : "")")
                 }
             }
         }
@@ -150,9 +217,17 @@ struct ShopListView: View {
 
     var body: some View {
         let book = model.meals
-        let items = book.shops.shopLists(for: book.list).first { $0.shop == shop }?.items ?? []
+        let list = book.shops.shopLists(for: book.list, prices: book.prices).first { $0.shop == shop }
+        let items = list?.items ?? []
         let open = items.filter { !$0.ticked }
         Form {
+            if let total = list?.roughTotalPence {
+                Section {
+                    ValueRow("Items with a price seen", value: "About \(PriceSeen.pounds(total))")
+                } footer: {
+                    FooterText("A rough total. Loyalty prices and multibuys aren't seen, and items with no price aren't counted.")
+                }
+            }
             if items.isEmpty {
                 Section {
                     Text("Nothing on this list")
@@ -220,7 +295,7 @@ struct GroceryItemView: View {
         let book = model.meals
         Form {
             if let item = book.list.items.first(where: { $0.id == itemID }) {
-                let placement = book.shops.placement(for: item)
+                let placement = book.shops.placement(for: item, prices: book.prices)
                 let why = item.why(calendar: .current)
                 Section {
                     Text(item.line)
@@ -254,6 +329,11 @@ struct GroceryItemView: View {
                             ForEach(book.shops.shops) { shop in
                                 Text(shop.name).tag(ShopID?.some(shop))
                             }
+                        }
+                        if let seen = placement.whySeen() {
+                            Text("Cheapest: \(seen)")
+                        } else if placement.pricesNotChecked {
+                            Text("Prices not checked, so this is the first of your shops")
                         }
                     } footer: {
                         FooterText("Choosing a shop here is remembered for this item from now on.")

@@ -22,14 +22,21 @@ public struct MealBook: Codable, Sendable, Equatable {
     public var outsideLists: [OutsideList]
     /// What each person has chosen to track. Off for everyone until switched on.
     public var tracking: TrackingSettings
+    /// Prices a brain's web search has seen, for "Cheapest of" rules. Each is kept for a week.
+    public var prices: [PriceSeen]
+    /// Whether prices are checked, and on which day.
+    public var priceChecks: PriceCheckSettings
 
     public static let empty = MealBook()
 
     public init(recipes: [Recipe] = [], plan: MealPlan = MealPlan(), list: GroceryList = GroceryList(),
                 cupboard: [String] = [], shops: ShopRules = ShopRules(), portions: PortionSizes = PortionSizes(),
                 thisPerson: UUID? = nil, outsideLists: [OutsideList] = [],
-                tracking: TrackingSettings = TrackingSettings()) {
+                tracking: TrackingSettings = TrackingSettings(), prices: [PriceSeen] = [],
+                priceChecks: PriceCheckSettings = PriceCheckSettings()) {
         self.tracking = tracking
+        self.prices = prices
+        self.priceChecks = priceChecks
         self.outsideLists = outsideLists
         self.recipes = recipes
         self.plan = plan
@@ -40,7 +47,7 @@ public struct MealBook: Codable, Sendable, Equatable {
         self.thisPerson = thisPerson
     }
 
-    enum CodingKeys: String, CodingKey { case recipes, plan, list, cupboard, shops, portions, thisPerson, outsideLists, tracking }
+    enum CodingKeys: String, CodingKey { case recipes, plan, list, cupboard, shops, portions, thisPerson, outsideLists, tracking, prices, priceChecks }
 
     /// Each part is read on its own, and each recipe on its own, so one thing a newer build wrote
     /// that this one can't read doesn't lose the rest of the book.
@@ -55,6 +62,8 @@ public struct MealBook: Codable, Sendable, Equatable {
         thisPerson = try? c.decodeIfPresent(UUID.self, forKey: .thisPerson)
         outsideLists = (try? c.decodeIfPresent([Lenient<OutsideList>].self, forKey: .outsideLists))?.compactMap(\.value) ?? []
         tracking = (try? c.decodeIfPresent(TrackingSettings.self, forKey: .tracking)) ?? TrackingSettings()
+        prices = (try? c.decodeIfPresent([Lenient<PriceSeen>].self, forKey: .prices))?.compactMap(\.value) ?? []
+        priceChecks = (try? c.decodeIfPresent(PriceCheckSettings.self, forKey: .priceChecks)) ?? PriceCheckSettings()
     }
 
     public var isEmpty: Bool { self == .empty }

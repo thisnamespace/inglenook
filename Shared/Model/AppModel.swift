@@ -111,6 +111,9 @@ final class AppModel {
     /// How the last sync with each outside shopping list went, by kind. In memory only.
     var outsideListNotes: [String: String] = [:]
     @ObservationIgnored var syncingOutsideLists = false
+    /// True while a price check is with the brain, and what the last one found or why it failed.
+    var checkingPrices = false
+    var priceNote: String?
     @ObservationIgnored lazy var travelTimes = TravelTimes(isUITest: isUITest)
     @ObservationIgnored lazy var locationFinder = LocationFinder()
 
@@ -750,6 +753,7 @@ final class AppModel {
         await runDueSkills()
         await syncTravelTimes()
         await syncOutsideLists()
+        await checkPricesIfDue()
     }
 
     /// Open reminders for the board, or none if Reminders is off.
@@ -961,7 +965,7 @@ final class AppModel {
 
     /// Waits for the consent sheet when the chosen brain hasn't been agreed to, or would now see
     /// more than was agreed. Throws if you decline, or if nothing can show the sheet.
-    private func requireConsent(from origin: ConsentOrigin?) async throws {
+    func requireConsent(from origin: ConsentOrigin?) async throws {
         guard vault.needsCloudConsent,
               let summary = ConsentBook.summary(policy: vault.policy, settings: vault.brain) else { return }
         guard let origin else { throw ConsentError.needed(summary.brain.name) }
@@ -979,7 +983,7 @@ final class AppModel {
 
     /// Checked again just before anything goes: a setting changed while the context was gathered
     /// mustn't send more than you agreed to.
-    private func checkConsentStillCovers() throws {
+    func checkConsentStillCovers() throws {
         guard vault.needsCloudConsent else { return }
         throw ConsentError.declined(ConsentBook.summary(policy: vault.policy, settings: vault.brain)?.recipient ?? vault.brain.kind.name)
     }

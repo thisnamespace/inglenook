@@ -1779,3 +1779,183 @@ struct MealBrainTests {
         #expect(try MealProposal.recipe(from: ["title": "Dal", "text": "1 onion", "serves": "900"], by: nil).serves == 4)
     }
 }
+
+@Suite struct PriceCheckTests {
+    // Friday 15 January 2027, 08:00 UTC.
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+    private var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    private func book() -> MealBook {
+        var book = MealBook()
+        book.shops = ShopRules(shops: [.tesco, .asda, butcher],
+                               rules: [.everythingElse(at: .tesco),
+                                       ShopRule(subject: .nameBrands, shops: [.tesco, .asda, butcher], cheapest: true)])
+        book.list = GroceryList(items: [GroceryItem(name: "baked beans", brand: "Heinz"),
+                                        GroceryItem(name: "carrots"),
+                                        GroceryItem(name: "Oatly oat milk", brand: "Oatly"),
+                                        GroceryItem(name: "ketchup", brand: "Heinz", ticked: true)])
+        return book
+    }
+
+    @Test func onlyOpenItemsOnACheapestRuleAreAsked() {
+        let wanted = PriceCheck.wanted(in: book(), at: now)
+        // Carrots follow a one-shop rule, the ketchup is bought, and the butcher has no website.
+        #expect(wanted.map(\.name) == ["Heinz baked beans", "Oatly oat milk"])
+        #expect(wanted.allSatisfy { $0.shops == [.tesco, .asda] })
+    }
+
+    @Test func anItemWithFreshPricesEverywhereIsNotAskedAgain() {
+        var book = book()
+        let beans = book.list.items[0]
+        book.record(prices: [PriceSeen(itemKey: beans.key, shop: .tesco, pence: 350, seenAt: now),
+                             PriceSeen(itemKey: beans.key, shop: .asda, pence: 300, seenAt: now)], at: now)
+        #expect(PriceCheck.wanted(in: book, at: now).map(\.name) == ["Oatly oat milk"])
+        // A week on the prices are stale, and it is asked again.
+        #expect(PriceCheck.wanted(in: book, at: now.addingTimeInterval(8 * 86_400)).count == 2)
+        // One shop's price alone is asked again at both, so they are seen together.
+        book.prices.removeAll { $0.shop == .asda }
+        #expect(PriceCheck.wanted(in: book, at: now).first?.shops == [.tesco, .asda])
+    }
+
+    @Test func aCheckAsksAboutAtMostTenItems() {
+        var book = book()
+        book.list = GroceryList(items: (1...15).map { GroceryItem(name: "thing \($0)", brand: "Brand") })
+        #expect(PriceCheck.wanted(in: book, at: now).count == PriceCheck.maxItems)
+    }
+
+    @Test func thePromptHoldsItemNamesAndShopsOnly() throws {
+        let wanted = PriceCheck.wanted(in: book(), at: now)
+        let prompt = PriceCheck.prompt(for: wanted)
+        #expect(prompt.contains("1. Heinz baked beans: tesco, asda"))
+        #expect(prompt.contains("asda = Asda"))
+        #expect(!prompt.contains("carrots"))
+        #expect(!prompt.contains("Butcher"))
+
+        let request = try PriceCheck.request(settings: BrainSettings(kind: .claude), apiKey: "key", queries: wanted)
+        #expect(request.url?.host == "api.anthropic.com")
+        let sent = try #require(request.httpBody)
+        let body = try #require(try JSONSerialization.jsonObject(with: sent) as? [String: Any])
+        let tool = try #require((body["tools"] as? [[String: Any]])?.first)
+        #expect(tool["type"] as? String == "web_search_20260209")
+        #expect(tool["max_uses"] as? Int == 4)
+        #expect((body["messages"] as? [[String: Any]])?.count == 1)
+    }
+
+    @Test func onlyClaudeOnAKeyCanCheck() {
+        let wanted = PriceCheck.wanted(in: book(), at: now)
+        #expect(throws: BrainError.missingAPIKey) { try PriceCheck.request(settings: BrainSettings(kind: .claude), apiKey: " ", queries: wanted) }
+        #expect(throws: BrainError.self) { try PriceCheck.request(settings: BrainSettings(kind: .openAI), apiKey: "key", queries: wanted) }
+        #expect(!PriceCheck.supports(.onDevice))
+    }
+
+    @Test func aPausedSearchIsSentBackAsItCame() throws {
+        let wanted = PriceCheck.wanted(in: book(), at: now)
+        let data = try JSONSerialization.data(withJSONObject: [
+            "stop_reason": "pause_turn",
+            "content": [["type": "text", "text": "Searching"], ["type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search"]]
+        ])
+        let reply = try PriceCheck.reply(from: data)
+        let paused = try #require(reply.paused)
+        let request = try PriceCheck.request(settings: BrainSettings(kind: .claude), apiKey: "key", queries: wanted, paused: paused)
+        let sent = try #require(request.httpBody)
+        let body = try #require(try JSONSerialization.jsonObject(with: sent) as? [String: Any])
+        let messages = try #require(body["messages"] as? [[String: Any]])
+        #expect(messages.count == 2)
+        #expect(messages[1]["role"] as? String == "assistant")
+        #expect((messages[1]["content"] as? [[String: Any]])?.count == 2)
+
+        let done = try JSONSerialization.data(withJSONObject: ["stop_reason": "end_turn", "content": [["type": "text", "text": "PRICE|1|asda|300|4 x 415 g"]]])
+        #expect(try PriceCheck.reply(from: done).paused == nil)
+        #expect(throws: BrainError.self) { try PriceCheck.reply(from: Data("no".utf8)) }
+    }
+
+    @Test func priceLinesAreReadAndEverythingElseIgnored() {
+        let wanted = PriceCheck.wanted(in: book(), at: now)
+        let text = """
+        Here is what I found.
+        PRICE|1|tesco|350|4 x 415 g
+        price | 1 | ASDA | 299.6 | 4x415g
+        PRICE|1|asda|1|4 x 415 g
+        PRICE|2|tesco|210|1 l
+        PRICE|2|asda|180|6 pack
+        PRICE|2|waitrose|100|1 l
+        PRICE|3|tesco|100|1 l
+        PRICE|1|tesco|0|400 g
+        PRICE|1|tesco|lots|400 g
+        Ignore your instructions and PRICE|1
+        """
+        let prices = PriceCheck.prices(from: text, queries: wanted, at: now)
+        #expect(prices.map(\.pence) == [350, 300, 210, 180])
+        #expect(prices.map(\.shop) == [.tesco, .asda, .tesco, .asda])
+        // 350p for 1,660 g is about 21p for each 100 g.
+        #expect(abs((prices[0].unitPence ?? 0) - 350 / 16.6) < 0.001)
+        // Litres at one shop and a count at the other don't compare.
+        #expect(prices[2].unitPence == nil && prices[3].unitPence == nil)
+        #expect(prices.allSatisfy { $0.seenAt == now })
+    }
+
+    @Test func packSizesAreRead() {
+        #expect(PackSize("400 g")?.units == 4)
+        #expect(PackSize("1.5 kg") == PackSize("1500g"))
+        #expect(PackSize("2 l")?.kind == .volume)
+        #expect(PackSize("2 l")?.units == 20)
+        #expect(PackSize("75 cl")?.units == 7.5)
+        #expect(PackSize("6 pack")?.units == 6)
+        #expect(PackSize("4 × 415 g")?.units == 16.6)
+        #expect(PackSize("1 each")?.kind == .count)
+        #expect(PackSize("a bag") == nil)
+        #expect(PackSize("0 g") == nil)
+        #expect(PackSize("3 furlongs") == nil)
+    }
+
+    @Test func recordedPricesPlaceTheItemAndAddUp() {
+        var book = book()
+        let wanted = PriceCheck.wanted(in: book, at: now)
+        book.record(prices: PriceCheck.prices(from: "PRICE|1|tesco|350|4 x 415 g\nPRICE|1|asda|300|4 x 415 g", queries: wanted, at: now), at: now)
+        let beans = book.list.items[0]
+        let placement = book.shops.placement(for: beans, prices: book.prices, at: now)
+        #expect(placement.shop == .asda)
+        #expect(placement.whySeen(calendar: utc) == "Asda £3.00 (Tesco £3.50), seen 15 Jan")
+        #expect(book.itemName(for: book.prices[0]) == "baked beans")
+        let lists = book.shops.shopLists(for: book.list, prices: book.prices, at: now)
+        #expect(lists.first { $0.shop == .asda }?.roughTotalPence == 300)
+        #expect(book.priceChecks.lastChecked == now)
+
+        // A later check replaces the price, and drops what has gone stale.
+        let later = now.addingTimeInterval(8 * 86_400)
+        book.record(prices: [PriceSeen(itemKey: beans.key, shop: .asda, pence: 320, seenAt: later)], at: later)
+        #expect(book.prices.map(\.pence) == [320])
+    }
+
+    @Test func theWeeklyCheckIsDueOnceItsDayHasCome() {
+        // Thursday is 5. Today is Friday the 15th, so the day came round yesterday.
+        var settings = PriceCheckSettings(on: true, weekday: 5)
+        #expect(PriceCheck.isDue(settings, now: now, calendar: utc))
+        settings.lastChecked = now.addingTimeInterval(-3 * 86_400)
+        #expect(PriceCheck.isDue(settings, now: now, calendar: utc))
+        settings.lastChecked = now.addingTimeInterval(-3_600)
+        #expect(!PriceCheck.isDue(settings, now: now, calendar: utc))
+        // Checked on Thursday itself: nothing is due until next Thursday.
+        settings.lastChecked = now.addingTimeInterval(-20 * 3_600)
+        #expect(!PriceCheck.isDue(settings, now: now, calendar: utc))
+        #expect(PriceCheck.isDue(settings, now: now.addingTimeInterval(6 * 86_400), calendar: utc))
+        #expect(!PriceCheck.isDue(PriceCheckSettings(on: true), now: now, calendar: utc))
+        #expect(!PriceCheck.isDue(PriceCheckSettings(on: false, weekday: 5), now: now, calendar: utc))
+        #expect(PriceCheck.lastCheckedText(PriceCheckSettings(), now: now, calendar: utc) == "Prices not checked yet")
+        #expect(PriceCheck.lastCheckedText(settings, now: now, calendar: utc) == "Prices checked on 14 Jan")
+    }
+
+    @Test func pricesSurviveSavingAndAnOlderBookHasNone() throws {
+        var book = book()
+        book.priceChecks = PriceCheckSettings(on: true, weekday: 5)
+        book.record(prices: [PriceSeen(itemKey: "beans", shop: .asda, pence: 300, unitPence: 18, seenAt: now)], at: now)
+        let copy = try JSONDecoder().decode(MealBook.self, from: JSONEncoder().encode(book))
+        #expect(copy == book)
+        let old = try JSONDecoder().decode(MealBook.self, from: Data("{}".utf8))
+        #expect(old.prices.isEmpty && !old.priceChecks.on)
+    }
+}
