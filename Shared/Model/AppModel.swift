@@ -39,6 +39,8 @@ final class AppModel {
         case reopenReminder(id: String)
         case forgetMemory(id: UUID)
         case removeProfileTag(profile: UUID, field: FamilyProfile.Field, tag: UUID)
+        case removeDish(id: UUID)
+        case deleteRecipe(id: UUID)
     }
 
     /// A change made under "Allow and tell me", shown in Ask with an Undo button.
@@ -106,6 +108,14 @@ final class AppModel {
     var lastLocation: GeoPoint?
     /// Why there are no leave-by times, for Settings, Travel.
     var travelProblem: String?
+    /// How the last sync with each outside shopping list went, by kind. In memory only.
+    var outsideListNotes: [String: String] = [:]
+    @ObservationIgnored var syncingOutsideLists = false
+    /// True while a price check is with the brain, and what the last one found or why it failed.
+    var checkingPrices = false
+    /// Why Apple Health couldn't be switched on, or what removing Inglenook's entries did.
+    var healthNote: String?
+    var priceNote: String?
     @ObservationIgnored lazy var travelTimes = TravelTimes(isUITest: isUITest)
     @ObservationIgnored lazy var locationFinder = LocationFinder()
 
@@ -269,7 +279,10 @@ final class AppModel {
     // MARK: Vault
 
     func update(_ change: (inout Vault) -> Void) {
+        let people = Set(vault.profiles.people.map(\.id))
         change(&vault)
+        // Someone whose profile was deleted comes off the meal plan too.
+        for gone in people.subtracting(vault.profiles.people.map(\.id)) { vault.meals.forget(person: gone) }
         persist()
         syncConnector()
     }
@@ -374,6 +387,11 @@ final class AppModel {
             if !allowed { grant = .off }
         }
         if grant.access > .off, id == .photos, !(await photos.requestAccess()) { grant = .off }
+        // Apple Health: iOS shows its own sheet for each kind of figure. With nobody to link, it stays off.
+        if grant.access > .off, id == .health {
+            healthNote = await openHealth(writing: grant.access == .readWrite)
+            if healthNote != nil { grant = .off }
+        }
         update { $0.policy.set(grant, for: id) }
         // Capture on makes the inbox's key; Capture off deletes the key, the inbox and the private key.
         if id == .capture { syncCaptureInbox() }
@@ -629,7 +647,9 @@ final class AppModel {
             reminders = []
             return
         }
-        reminders = await sources.reminders(personTags: vault.personTags)
+        // A Reminders list kept in step with the shopping list is shopping, not chores: it stays off To do.
+        let shopping = vault.meals.outsideList(.reminders).flatMap { $0.access == .off ? nil : $0.listID }
+        reminders = await sources.reminders(personTags: vault.personTags).filter { $0.listID != shopping }
     }
 
     // MARK: Briefing: the morning notification, the widget and Siri
@@ -742,6 +762,8 @@ final class AppModel {
         await syncTaskTimer()
         await runDueSkills()
         await syncTravelTimes()
+        await syncOutsideLists()
+        await checkPricesIfDue()
     }
 
     /// Open reminders for the board, or none if Reminders is off.
@@ -771,6 +793,11 @@ final class AppModel {
         // for each brain: a brain at "Ages and interests" sees labels such as "Child B, 9" (rule 8).
         if vault.policy.grant(for: .profiles).access >= .read {
             items += ProfileBrief.items(vault.profiles, level: .full, now: Date(), calendar: .current)
+        }
+        // The coming meals and the recipe book, with people as labels. Off until Meals is switched
+        // on in Connections; never tracking, the shopping list, shops or prices.
+        if vault.policy.grant(for: .meals).access >= .read {
+            items += MealBrief.items(vault.meals, profiles: vault.profiles, level: .full, now: Date(), calendar: .current)
         }
         return items
     }
@@ -948,7 +975,7 @@ final class AppModel {
 
     /// Waits for the consent sheet when the chosen brain hasn't been agreed to, or would now see
     /// more than was agreed. Throws if you decline, or if nothing can show the sheet.
-    private func requireConsent(from origin: ConsentOrigin?) async throws {
+    func requireConsent(from origin: ConsentOrigin?) async throws {
         guard vault.needsCloudConsent,
               let summary = ConsentBook.summary(policy: vault.policy, settings: vault.brain) else { return }
         guard let origin else { throw ConsentError.needed(summary.brain.name) }
@@ -966,7 +993,7 @@ final class AppModel {
 
     /// Checked again just before anything goes: a setting changed while the context was gathered
     /// mustn't send more than you agreed to.
-    private func checkConsentStillCovers() throws {
+    func checkConsentStillCovers() throws {
         guard vault.needsCloudConsent else { return }
         throw ConsentError.declined(ConsentBook.summary(policy: vault.policy, settings: vault.brain)?.recipient ?? vault.brain.kind.name)
     }
@@ -1070,6 +1097,8 @@ final class AppModel {
                 return .failure(PastedRefusal("\(who) named a part of a profile Inglenook doesn't have"))
             }
             return .success(sentence(for: action))
+        case MealProposal.planTool, MealProposal.recipeTool:
+            return mealProposal(action, askedBy: who)
         default:
             return .success(sentence(for: action))
         }
@@ -1153,6 +1182,8 @@ final class AppModel {
             case .reopenReminder(let id): try sources.setReminder(id: id, done: false)
             case .forgetMemory(let id): update { $0.memory.removeAll { $0.id == id } }
             case .removeProfileTag(let profile, let field, let tag): update { $0.profiles.removeTag(tag, from: field, for: profile) }
+            case .removeDish(let id): setMeals { $0.plan.remove(dish: id) }
+            case .deleteRecipe(let id): deleteRecipe(id)
             }
         } catch {
             return error.localizedDescription
@@ -1208,6 +1239,10 @@ final class AppModel {
             let added = try addToProfile(action, from: proposer, by: by)
             message = added.message
             undo = added.undo
+        case MealProposal.planTool, MealProposal.recipeTool:
+            let made = try performMeal(action, by: by)
+            message = made.message
+            undo = made.undo
         case "photos.find": message = try await photos.find(action.arguments)
         case "photos.delete": message = try await photos.delete(ids: Self.photoIDs(action.arguments))
         case "calendar.deleteMany": message = try await sources.deleteEvents(TidyRules.ids(action.arguments["eventIDs"]))
@@ -1373,6 +1408,9 @@ final class AppModel {
         case ProfileBook.addTool:
             let field = FamilyProfile.Field(rawValue: (a["field"] ?? "").lowercased())?.phrase ?? clean(a["field"])
             return "Add \u{201C}\(clean(a["text"]))\u{201D} to \(clean(a["person"]))'s \(field)"
+        case MealProposal.planTool:
+            return "Plan \(clean(a["slot"])) on \(clean(a["day"])): \(clean(a["title"]))" + (a["person"].map { ", for \(clean($0))" } ?? "")
+        case MealProposal.recipeTool: return "Save recipe: \(clean(a["title"]))"
         case "photos.find": return "Find photos: \(a["query"] ?? "?")"
         case "photos.delete": return PhotoCleanupRules.moveLabel(photoIDs(a).count)
         case "calendar.deleteMany": return "Delete " + TidyRules.count(TidyRules.ids(a["eventIDs"]).count, "event", "events")

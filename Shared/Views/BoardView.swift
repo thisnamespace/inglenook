@@ -79,6 +79,7 @@ struct BoardView: View {
                         }
                     }
 
+                    if !todaysMeals.isEmpty { mealsCard }
                     if !reminders.isEmpty { remindersCard }
                 }
                 .padding(24)
@@ -120,6 +121,38 @@ struct BoardView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .combine)
+    }
+
+    /// Today's meals for the whole family: the Board is everyone's, so each dish says who it is for.
+    private var todaysMeals: [MealLine] {
+        model.meals.lines(on: MealDay.stamp(Date(), calendar: .current), for: nil, people: model.mealPeople)
+    }
+
+    private var mealsCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Meals", systemImage: "fork.knife").font(.title2.bold())
+            ForEach(todaysMeals) { line in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(line.slot.label)
+                        .font(.body)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(line.title).font(.title3)
+                        if line.shared {
+                            Image(systemName: "person.2.fill")
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    if let with = line.with {
+                        Text(with).font(.body)
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(line.spoken)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private var remindersCard: some View {
