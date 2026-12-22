@@ -691,6 +691,12 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Dinner: Takeaway, for everyone"].waitForExistence(timeout: 5)
                       || app.otherElements["Dinner: Takeaway, for everyone"].exists, "Today shows the day's meals")
         try auditAtLargeText(app, "Today, with meals", into: &findings)
+
+        // The Board is the family's, so the dish says who it is for.
+        open("Board", in: app)
+        XCTAssertTrue(app.staticTexts["Dinner: Takeaway, for everyone"].waitForExistence(timeout: 5)
+                      || app.otherElements["Dinner: Takeaway, for everyone"].exists, "The Board shows the day's meals")
+        try auditAtLargeText(app, "Board, with meals", into: &findings)
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 

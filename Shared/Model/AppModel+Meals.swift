@@ -1,5 +1,8 @@
 import Foundation
 import InglenookCore
+#if os(iOS)
+import WidgetKit
+#endif
 
 // Meals and groceries (roadmap 2.14): the recipe book, kept in the vault. Plain code, no brain.
 extension AppModel {
@@ -36,6 +39,19 @@ extension AppModel {
         change(&book)
         guard book != vault.meals else { return }
         update { $0.meals = book }
+        syncMealsOutside()
+    }
+
+    /// Brings the widget's copy of the next few days' meals in line with the plan. The copy holds
+    /// meals only at Titles, times and names, and nothing with the briefing off (rule 10).
+    func syncMealsOutside() {
+        guard state == .unlocked, !isUITest else { return }
+        let outside = lockScreenNow
+        guard outside != LockScreenStore.load() else { return }
+        LockScreenStore.save(outside)
+        #if os(iOS)
+        WidgetCenter.shared.reloadAllTimelines()
+        #endif
     }
 
     /// The day's meals for Today: this device's person's, or everyone's when none is set.

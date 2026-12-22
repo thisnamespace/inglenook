@@ -59,10 +59,14 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// The week names, so the widget can say "Week B". Only at `.details`, since a name such as
     /// "With Dad" is a title. Nil at `.summary` and while week names are off.
     public var weekCycle: WeekCycle?
+    /// The next few days' meals, each person's under their name, so the widget can show them with
+    /// the shared mark. Only at `.details`, since a meal's name is a title. Nil when none are planned.
+    public var meals: LockScreenMeals?
 
     public init(level: BriefingLevel = .off, hour: Int = 7, minute: Int = 0, personTags: [String: String] = [:],
                 remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil, checkIns: [LockScreenCheckIn]? = nil,
-                leaveBy: [String: Date]? = nil, weekCycle: WeekCycle? = nil) {
+                leaveBy: [String: Date]? = nil, weekCycle: WeekCycle? = nil, meals: LockScreenMeals? = nil) {
+        self.meals = meals
         self.leaveBy = leaveBy
         self.weekCycle = weekCycle
         self.level = level
@@ -86,6 +90,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         checkIns = try c.decodeIfPresent([LockScreenCheckIn].self, forKey: .checkIns)
         leaveBy = try? c.decodeIfPresent([String: Date].self, forKey: .leaveBy)
         weekCycle = try? c.decodeIfPresent(WeekCycle.self, forKey: .weekCycle)
+        meals = try? c.decodeIfPresent(LockScreenMeals.self, forKey: .meals)
     }
 
     public static let off = LockScreenSettings()

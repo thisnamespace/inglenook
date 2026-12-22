@@ -1077,3 +1077,100 @@ struct AllergenTests {
         #expect(MealCheck.seriousDishes(on: [monday], in: book, people: [person(alex, "Alex")]).isEmpty)
     }
 }
+
+@Suite("Meals on the widget")
+struct MealWidgetTests {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/London") ?? .gmt
+        return calendar
+    }
+
+    private func at(_ day: Int, _ hour: Int) -> Date {
+        calendar.date(from: DateComponents(year: 2027, month: 1, day: day, hour: hour)) ?? Date(timeIntervalSince1970: 0)
+    }
+
+    private var people: [FamilyProfile] {
+        [FamilyProfile(id: alex, name: "Alex", stage: .adult), FamilyProfile(id: sam, name: "Sam", stage: .child)]
+    }
+
+    private var book: MealBook {
+        var book = MealBook()
+        book.plan.add(Dish(title: "Porridge", eaters: [sam]), on: monday, at: .breakfast)
+        book.plan.add(Dish(title: "Toast", eaters: [alex]), on: monday, at: .breakfast)
+        book.plan.add(Dish(title: "Cottage pie", eaters: [alex, sam]), on: monday, at: .dinner)
+        book.plan.add(Dish(title: "Pancakes", eaters: [alex, sam]), on: tuesday, at: .breakfast)
+        return book
+    }
+
+    @Test func mealsGoOutsideTheVaultOnlyAtDetails() {
+        let now = at(4, 8)
+        #expect(book.lockScreenMeals(people: people, level: .off, now: now, calendar: calendar) == nil)
+        #expect(book.lockScreenMeals(people: people, level: .summary, now: now, calendar: calendar) == nil)
+        #expect(book.lockScreenMeals(people: people, level: .details, now: now, calendar: calendar) != nil)
+        #expect(MealBook().lockScreenMeals(people: people, level: .details, now: now, calendar: calendar) == nil)
+    }
+
+    @Test func eachPersonsMealsAreListedUnderTheirName() throws {
+        var book = book
+        book.thisPerson = sam
+        let meals = try #require(book.lockScreenMeals(people: people, level: .details, now: at(4, 8), calendar: calendar))
+        #expect(meals.person == "Sam")
+        let sams = meals.items.filter { $0.person == "Sam" && $0.day == monday }
+        #expect(sams.map(\.title) == ["Porridge", "Cottage pie"])
+        #expect(sams.map(\.shared) == [false, true])
+        #expect(sams.map(\.with) == [nil, "With Alex"])
+        // Days past the third stay in the vault.
+        #expect(Set(meals.items.map(\.day)) == [monday, tuesday])
+        #expect(!meals.items.contains { $0.day < monday })
+    }
+
+    @Test func theWidgetShowsWhatIsStillToCome() throws {
+        let meals = try #require(book.lockScreenMeals(people: people, level: .details, now: at(4, 8), calendar: calendar))
+        let morning = WidgetMeals.upcoming(meals, person: "Sam", now: at(4, 8), calendar: calendar)
+        #expect(morning.map(\.label) == ["Breakfast", "Dinner"])
+        #expect(morning.map(\.title) == ["Porridge", "Cottage pie"])
+        #expect(morning.map(\.shared) == [false, true])
+        #expect(morning[1].spoken == "Dinner: Cottage pie, shared with Alex")
+        // Breakfast is over at ten.
+        #expect(WidgetMeals.upcoming(meals, person: "Sam", now: at(4, 11), calendar: calendar).map(\.title) == ["Cottage pie"])
+        // After dinner, tomorrow's.
+        let night = WidgetMeals.upcoming(meals, person: "Sam", now: at(4, 22), calendar: calendar)
+        #expect(night.map(\.label) == ["Tomorrow, breakfast"])
+        #expect(night.map(\.title) == ["Pancakes"])
+        #expect(WidgetMeals.upcoming(meals, person: "Sam", now: at(4, 8), calendar: calendar, limit: 1).count == 1)
+    }
+
+    @Test func aWidgetForEveryoneShowsThisDevicesPersonOrTheWholePlan() throws {
+        var book = book
+        let whole = try #require(book.lockScreenMeals(people: people, level: .details, now: at(4, 8), calendar: calendar))
+        let all = WidgetMeals.upcoming(whole, person: nil, now: at(4, 8), calendar: calendar)
+        #expect(all.map(\.title) == ["Porridge", "Toast", "Cottage pie"])
+        #expect(all.map(\.with) == ["For Sam", "For Alex", "For everyone"])
+        book.thisPerson = alex
+        let owned = try #require(book.lockScreenMeals(people: people, level: .details, now: at(4, 8), calendar: calendar))
+        #expect(WidgetMeals.upcoming(owned, person: nil, now: at(4, 8), calendar: calendar).map(\.title) == ["Toast", "Cottage pie"])
+        // The widget's own choice wins, whatever its case.
+        #expect(WidgetMeals.upcoming(owned, person: "sam", now: at(4, 8), calendar: calendar).map(\.title) == ["Porridge", "Cottage pie"])
+    }
+
+    @Test func aPersonWithNoMealsShowsNoneAndNeverSomeoneElses() throws {
+        let meals = try #require(book.lockScreenMeals(people: people, level: .details, now: at(4, 8), calendar: calendar))
+        #expect(WidgetMeals.upcoming(meals, person: "Robin", now: at(4, 8), calendar: calendar).isEmpty)
+        #expect(WidgetMeals.upcoming(nil, person: "Sam", now: at(4, 8), calendar: calendar).isEmpty)
+    }
+
+    @Test func theWidgetMovesOnWhenAMealIsOver() {
+        let dates = WidgetMeals.changeDates(now: at(4, 8), until: at(4, 15), calendar: calendar)
+        #expect(dates == [at(4, 10), at(4, 14)])
+    }
+
+    @Test func anOlderSettingsFileStillLoads() throws {
+        var settings = LockScreenSettings(level: .details)
+        settings.meals = LockScreenMeals(person: "Sam", items: [LockScreenMeal(day: monday, slot: .dinner, person: "Sam", title: "Cottage pie", shared: true)])
+        let data = try JSONEncoder().encode(settings)
+        #expect(try JSONDecoder().decode(LockScreenSettings.self, from: data) == settings)
+        let old = try JSONEncoder().encode(LockScreenSettings(level: .details))
+        #expect(try JSONDecoder().decode(LockScreenSettings.self, from: old).meals == nil)
+    }
+}
