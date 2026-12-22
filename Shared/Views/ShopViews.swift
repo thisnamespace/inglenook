@@ -33,7 +33,8 @@ struct ShopsSettingsView: View {
                         get: { true },
                         set: { on in model.setMeals { $0.shops.setUsed(shop, on) } }))
                 }
-                TextField("Somewhere else, such as Butcher", text: $newShop)
+                // Upright, so the prompt wraps at large text on a narrow iPad instead of being cut off.
+                TextField("Somewhere else, such as Butcher", text: $newShop, axis: .vertical)
                     .accessibilityLabel("Another shop's name")
                     .onSubmit(addShop)
                 Button("Add this shop", action: addShop)

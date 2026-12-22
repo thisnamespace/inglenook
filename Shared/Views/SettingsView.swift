@@ -656,7 +656,9 @@ struct PeopleView: View {
                                 let trimmed = name.trimmingCharacters(in: .whitespaces)
                                 vault.personTags[calendar.id] = trimmed.isEmpty ? nil : trimmed
                             }
-                        }), prompt: Text("Who is \(calendar.title) for?"))
+                        // Upright, so a long calendar name's prompt wraps at large text instead of
+                        // being cut off (the iPad mini audit, 22 Dec 2026).
+                        }), prompt: Text("Who is \(calendar.title) for?"), axis: .vertical)
                 }
             } header: {
                 Text("Calendars and lists")

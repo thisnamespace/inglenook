@@ -27,8 +27,12 @@ extension XCUIApplication {
         for _ in 0..<3 {
             if tab.exists, next.exists, next.isHittable, next.frame.minX < tab.frame.maxX {
                 next.tap()
+                // The bar slides, and on its last page the arrow goes: asking again mid-slide
+                // found the arrow, then failed to tap it.
+                _ = next.waitForNonExistence(timeout: 1)
             } else if previous.exists, previous.isHittable, !tab.exists || tab.frame.minX < previous.frame.maxX {
                 previous.tap()
+                _ = previous.waitForNonExistence(timeout: 1)
             } else {
                 break
             }
