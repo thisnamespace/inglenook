@@ -42,7 +42,7 @@ The roadmap, the hand-off notes, the research plans and the draft public page ar
 ## Before you push
 
 - `swift test` passes.
-- Anything with UI keeps `performAccessibilityAudit()` passing in `UITests`. A pull request's CI runs only the privacy checks, so run `scripts/ui-tests.sh audit` and the flows your change touches on the Mac first. The full set runs on main, and a failure there is fixed forward (Michael's decision, 14 Dec 2026). Text in section headers and footers uses `Color.primary`, not the hierarchical `.primary`, which resolves against the footer grey.
+- Anything with UI keeps `performAccessibilityAudit()` passing in `UITests`. A pull request's CI runs only the privacy checks, so run `scripts/ui-tests.sh audit` and the flows your change touches on the Mac first. The flows run on main, and a failure there is fixed forward (Michael's decision, 14 Dec 2026). The accessibility audit is not run on a merge: CI runs it once a week, on Monday, and when someone asks for it with `gh workflow run ci.yml --ref <branch>` (Michael's decision, 22 Dec 2026). Text in section headers and footers uses `Color.primary`, not the hierarchical `.primary`, which resolves against the footer grey.
 - A view you add or change is checked at the largest accessibility text size, in light and dark, before you push: in an Xcode preview with `.environment(\.dynamicTypeSize, .accessibility5)`, or with `scripts/ui-tests.sh audit`. Labels wrap, nothing is clipped, and controls keep one layout. If you can't run Xcode where you are, say so in the pull request.
 - A new host or source updates the table in README.md.
 - Prose follows the Humanise skill: British English, no em dashes, no filler.
