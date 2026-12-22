@@ -113,6 +113,8 @@ final class AppModel {
     @ObservationIgnored var syncingOutsideLists = false
     /// True while a price check is with the brain, and what the last one found or why it failed.
     var checkingPrices = false
+    /// Why Apple Health couldn't be switched on, or what removing Inglenook's entries did.
+    var healthNote: String?
     var priceNote: String?
     @ObservationIgnored lazy var travelTimes = TravelTimes(isUITest: isUITest)
     @ObservationIgnored lazy var locationFinder = LocationFinder()
@@ -383,6 +385,11 @@ final class AppModel {
             if !allowed { grant = .off }
         }
         if grant.access > .off, id == .photos, !(await photos.requestAccess()) { grant = .off }
+        // Apple Health: iOS shows its own sheet for each kind of figure. With nobody to link, it stays off.
+        if grant.access > .off, id == .health {
+            healthNote = await openHealth(writing: grant.access == .readWrite)
+            if healthNote != nil { grant = .off }
+        }
         update { $0.policy.set(grant, for: id) }
         // Capture on makes the inbox's key; Capture off deletes the key, the inbox and the private key.
         if id == .capture { syncCaptureInbox() }

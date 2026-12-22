@@ -466,6 +466,10 @@ struct ConnectorView: View {
                 }
             }
 
+            if manifest.id == .health {
+                HealthSourceSection()
+            }
+
             if manifest.id == .travel {
                 Section {
                     NavigationLink("Travel settings") { TravelSettingsView() }

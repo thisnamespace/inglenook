@@ -19,6 +19,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case travel
     /// The meal plan and the recipe book, for a brain to suggest meals from (roadmap 2.14).
     case meals
+    /// Apple Health's nutrition figures, on iPhone and iPad: the link with diet apps (roadmap 2.14).
+    case health
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -155,6 +157,13 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             // notes go only to a brain on the user's own key, and only if they choose Everything.
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .summary,
             ownKeyMaxCloudVisibility: .full),
+        ConnectorManifest(
+            id: .health, name: "Apple Health: nutrition",
+            reads: "On iPhone and iPad: the calories, protein, carbohydrate, fat, sugars, fibre and salt logged in Health as eaten, by any app, for the things you track. Read when you look, never kept",
+            writes: "At Read and write, a planned meal's figures when you mark it eaten, marked as Inglenook's in Health. You can remove them all here",
+            // HealthKit is on the device and iOS asks for each kind of data, so no host. No brain
+            // sees Health figures at all, and they never reach the widget or another device.
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none),
         ConnectorManifest(
             id: .meals, name: "Meals",
             reads: "The meals planned for the next two weeks and who each is for, and your recipes. Never what anyone tracks, the shopping list, your shops or prices",

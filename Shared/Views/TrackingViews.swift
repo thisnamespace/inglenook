@@ -218,6 +218,8 @@ struct TrackingWeekView: View {
                 }
             }
 
+            HealthWeekSection(days: days)
+
             Section {
                 FooterText(FoodTables.credit + " A guide, not advice: foods are matched by name, and cooking changes what is in them.")
             }

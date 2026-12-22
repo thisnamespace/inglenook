@@ -1959,3 +1959,95 @@ struct MealBrainTests {
         #expect(old.prices.isEmpty && !old.priceChecks.on)
     }
 }
+
+@Suite struct HealthNutritionTests {
+    private let pie = recipe("Cottage pie", "500 g mince", "1 kg potatoes", "2 onions")
+    private var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+    private let people = [FamilyProfile(id: alex, name: "Alex"), FamilyProfile(id: sam, name: "Sam", stage: .child)]
+
+    private func book(dish: Dish) throws -> MealBook {
+        var book = MealBook()
+        try book.save(pie)
+        book.plan.add(dish, on: monday, at: .dinner)
+        book.thisPerson = alex
+        return book
+    }
+
+    @Test func healthBelongsToThisDevicesAdult() throws {
+        var book = try book(dish: Dish(recipeID: pie.id, title: pie.title, eaters: [alex, sam]))
+        #expect(HealthNutrition.person(in: book, people: people)?.id == alex)
+        #expect(HealthNutrition.problem(in: book, people: people) == nil)
+        book.thisPerson = sam
+        #expect(HealthNutrition.person(in: book, people: people) == nil)
+        #expect(HealthNutrition.problem(in: book, people: people) == "There is no Apple Health link for a child's profile.")
+        book.thisPerson = nil
+        #expect(HealthNutrition.problem(in: book, people: people)?.hasPrefix("Say whose device this is") == true)
+    }
+
+    @Test func anEntryIsThePersonsOwnPortionAtTheMealsTime() throws {
+        let dish = Dish(recipeID: pie.id, title: pie.title, eaters: [alex, sam])
+        var book = try book(dish: dish)
+        let whole = try #require(HealthNutrition.entry(for: dish, on: monday, at: .dinner, person: alex, in: book, calendar: utc))
+        #expect(whole.id == dish.id)
+        #expect(whole.title == "Cottage pie")
+        #expect(utc.component(.hour, from: whole.date) == 18)
+        #expect(MealDay.stamp(whole.date, calendar: utc) == monday)
+        let portion = try #require(MealNutrition.dish(dish, for: alex, in: book)).perPortion
+        #expect(abs((whole.amounts[.energy] ?? 0) - portion.kcal) < 0.001)
+        // Salt goes to Health as sodium, in milligrams.
+        #expect(abs((whole.amounts[.sodium] ?? 0) - portion.salt * 400) < 0.001)
+
+        // Half a portion writes half the figures.
+        book.portions.set(0.5, for: alex)
+        let half = try #require(HealthNutrition.entry(for: dish, on: monday, at: .dinner, person: alex, in: book, calendar: utc))
+        #expect(abs((half.amounts[.energy] ?? 0) - portion.kcal / 2) < 0.001)
+        // Someone not eating it, and a dish with no recipe, write nothing.
+        #expect(HealthNutrition.entry(for: dish, on: monday, at: .dinner, person: jo, in: book, calendar: utc) == nil)
+        let takeaway = Dish(title: "Takeaway", eaters: [alex])
+        #expect(HealthNutrition.entry(for: takeaway, on: monday, at: .dinner, person: alex, in: book, calendar: utc) == nil)
+        #expect(HealthNutrition.entries(on: monday, person: alex, in: book, calendar: utc).map(\.id) == [dish.id])
+        #expect(HealthNutrition.entries(on: tuesday, person: alex, in: book, calendar: utc).isEmpty)
+    }
+
+    @Test func figuresAreWordedForCopyingAndComparing() {
+        let entry = HealthEntry(id: UUID(), title: "Cottage pie", date: Date(timeIntervalSince1970: 0),
+                                amounts: [.energy: 520.4, .protein: 31, .sodium: 480])
+        #expect(HealthNutrition.copyText(entry) == "Cottage pie: 520 kcal, protein 31 g, salt 1.2 g")
+        #expect(HealthNutrition.line(.calories, planned: 1_900, eaten: HealthEaten(amount: 1_750, sources: ["Diet app"]))
+                == "Planned 1,900 kcal, eaten 1,750 kcal (from Diet app)")
+        #expect(HealthNutrition.line(.fibre, planned: 24, eaten: nil) == "Planned 24 g, nothing logged in Health")
+        #expect(HealthNutrition.line(.fibre, planned: nil, eaten: HealthEaten(amount: 12, sources: [])) == "Nothing planned, eaten 12 g")
+        #expect(HealthField(pick: .salt) == .sodium)
+        #expect(HealthField(pick: .variety) == nil)
+        #expect(HealthField.sodium.shownAmount(fromHealth: 2_400) == 6)
+    }
+
+    @Test func eatenMarksFollowThePlan() throws {
+        let dish = Dish(recipeID: pie.id, title: pie.title, eaters: [alex])
+        var book = try book(dish: dish)
+        book.setEaten(dish.id, true)
+        book.setEaten(dish.id, true)
+        #expect(book.eaten == [dish.id])
+        // A dish that isn't on the plan can't be marked, and a mark goes when its dish does.
+        book.setEaten(UUID(), true)
+        #expect(book.eaten == [dish.id])
+        let copy = try JSONDecoder().decode(MealBook.self, from: JSONEncoder().encode(book))
+        #expect(copy.eaten == [dish.id])
+        book.plan.remove(dish: dish.id)
+        book.setEaten(UUID(), false)
+        #expect(book.eaten.isEmpty)
+    }
+
+    @Test func noBrainSeesHealth() throws {
+        let manifest = try #require(ConnectorManifest.all.first { $0.id == .health })
+        #expect(manifest.hosts.isEmpty)
+        #expect(manifest.maxCloudVisibility == .none)
+        #expect(manifest.ownKeyMaxCloudVisibility == .none)
+        #expect(AccessPolicy().grant(for: .health).access == .off)
+        #expect(ToolDescriptor.all.allSatisfy { $0.connector != .health })
+    }
+}

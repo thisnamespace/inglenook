@@ -894,6 +894,109 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Apple Health: an invented adult whose device this is tracks calories, Health is switched on
+    /// to read and write, and tonight's dinner shows planned beside eaten. HealthKit's own sheet
+    /// can't be answered here, so UI tests get invented figures from an invented app (rule 7).
+    @MainActor
+    func testHealthNutritionPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        func backToSettings() {
+            open("Settings", in: app)
+            var steps = 0
+            while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
+                app.navigationBars.buttons.firstMatch.tap()
+                steps += 1
+            }
+        }
+        func openFromSettings(_ start: String) {
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+            var swipes = 0
+            while !(row.waitForExistence(timeout: 1) && row.isHittable) && swipes < 8 {
+                app.swipeDown()
+                swipes += 1
+            }
+            tapWhenVisible(row, in: app)
+            settle(app)
+        }
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons["People"].firstMatch, in: app)
+        settle(app)
+        let person = app.textFields["Name"].firstMatch
+        tapWhenVisible(person, in: app)
+        person.typeText("Robin\n")
+        tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Robin'")).firstMatch.waitForExistence(timeout: 5))
+
+        backToSettings()
+        openFromSettings("Meals")
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'This device is'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Robin's"].firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add a recipe"].firstMatch, in: app)
+        settle(app)
+        let name = app.textFields["Recipe name"].firstMatch
+        tapWhenVisible(name, in: app)
+        name.typeText("Cottage pie")
+        let ingredients = app.textViews["Ingredients, one on each line"].firstMatch
+        tapWhenVisible(ingredients, in: app)
+        ingredients.typeText("500g mince\n2 onions\n1kg potatoes")
+        tapWhenVisible(app.buttons["Save recipe"].firstMatch, in: app)
+        settle(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tracking'")).firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Robin'")).firstMatch, in: app)
+        settle(app)
+        let calories = app.switches["Calories"].firstMatch
+        tapWhenVisible(calories.switches.firstMatch.exists ? calories.switches.firstMatch : calories, in: app)
+        settle(app)
+
+        backToSettings()
+        openFromSettings("Connections")
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple Health'")).firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inglenook may'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Read and write"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.staticTexts["For Robin, on this device"].waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "Apple Health, read and write", into: &findings)
+
+        backToSettings()
+        openFromSettings("Meals")
+        tapWhenVisible(app.buttons["This week's meals"].firstMatch, in: app)
+        settle(app)
+        let stamp = DateFormatter()
+        stamp.dateFormat = "yyyy-MM-dd"
+        tapWhenVisible(app.buttons["meal-\(stamp.string(from: Date()))-dinner"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add a dish"].firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipe'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Cottage pie"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add to the plan"].firstMatch, in: app)
+        settle(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+        tapWhenVisible(app.buttons["Tracking for this week"].firstMatch, in: app)
+        settle(app)
+        let ate = app.switches["I ate Cottage pie"].firstMatch
+        tapWhenVisible(ate.switches.firstMatch.exists ? ate.switches.firstMatch : ate, in: app)
+        tapWhenVisible(app.buttons["Copy Cottage pie for my diet app"].firstMatch, in: app)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Copied: Cottage pie:'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Calories today: Planned' AND label ENDSWITH 'eaten 1,750 kcal (from Diet app)'")).firstMatch.waitForExistence(timeout: 5),
+                      "Planned shows beside what Health says was eaten")
+        try auditAtLargeText(app, "Tracking with Apple Health", into: &findings)
+        app.swipeUp()
+        try auditAtLargeText(app, "Tracking with Apple Health, further down", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// The shopping list: a recipe, tonight's dinner cooked from it, the preview of what that adds,
     /// the list by aisle with something added by hand, an item ticked off, and the cupboard.
     /// Invented food only (rule 7).
