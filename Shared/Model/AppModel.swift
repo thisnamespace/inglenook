@@ -200,6 +200,8 @@ final class AppModel {
     /// The event just deleted from Today, held so the delete can be undone. In memory only, for
     /// `undoWindow`, and dropped on lock (rule 6).
     private(set) var deletedEvent: DeletedEvent?
+    /// The stars the last ticked chore earned, for To do's "+1 ★" with Undo. Cleared after a moment.
+    var lastStar: StarAward?
 
     struct DeletedEvent {
         /// What Today said when it went, so Undo is offered beside that message only.
@@ -606,6 +608,7 @@ final class AppModel {
     func setReminder(_ reminder: FamilyReminder, done: Bool) throws {
         guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
         try sources.setReminder(id: reminder.id, done: done)
+        if done, reminder.isChore { awardStars(for: reminder) }
         Task { await refreshReminders() }
     }
 
