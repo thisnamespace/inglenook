@@ -58,4 +58,12 @@ One piece of work, one branch from main. Finished branches go to main together t
 Shared skills live in `.claude/skills/`, one folder each with a `SKILL.md`. Claude Code loads them in the terminal, in VS Code and in Xcode; GitHub Copilot and other agents that follow the Agent Skills standard can read the same folders. Shared agents go in `.claude/agents/`, one Markdown file each.
 
 - `land`: send finished branches to main through one pull request.
+- `hand-over`: write the note the next session starts from, and pick one up.
 - `retro-ledger`: a retrospective that keeps score, copied from `thisnamespace/retro-ledger` at `c3233d1` (20 Dec 2026). It needs Node 18 or later. Its ledger is `.retro/ledger.json`, which is committed; your own choices about what to share stay on your machine. To update it, copy `skills/retro-ledger` from that repository again and change the commit here.
+
+## Rules for one part of the code
+
+`.claude/rules/` holds short rules that apply to some folders only, each naming its paths at the top. Claude Code loads one when it opens a matching file. Any other agent: read the ones for the folders you are changing. `CLAUDE.md` only imports this file, so that Claude Code loads it whatever sits in the folders above the checkout; put nothing else there.
+
+- `core-on-linux.md`: `Sources/` and `Tests/` also build on Linux.
+- `xcode-project.md`: the Xcode project is made from `project.yml`.
