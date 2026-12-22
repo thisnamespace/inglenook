@@ -1,0 +1,54 @@
+---
+name: land
+description: Land several finished branches through one pull request. Use when more than one branch is ready, when CI checks are queued or cancelled for want of a macOS runner, or when asked to combine pull requests.
+---
+
+# Land branches through one pull request
+
+GitHub gives this repository few macOS runners. Each pull request starts its own CI run, and a job
+that waits about 15 minutes for a runner is cancelled and shown as failed. Three pull requests at
+once is enough to do it. So work on a branch for each piece, test on the Mac, and send the day's
+finished branches to main together.
+
+## Working
+
+1. One piece of work, one branch from `origin/main`: `feat/...`, `fix/...`. Never branch from
+   another feature branch.
+2. Commit there and push the branch. **Don't open a pull request for it.** A pushed branch with no
+   pull request starts no CI run.
+3. Before a branch counts as finished, on the Mac: `swift test`, the iOS and Mac builds, and
+   `scripts/ui-tests.sh audit` plus the flows the change touches (AGENTS.md, Before you push).
+4. If another session is working in this checkout, use a worktree: `git worktree add ../inglenook-<name> -b <branch> origin/main`.
+
+## Landing
+
+1. `git fetch`, then look at what is open: `gh pr list` and `gh run list --limit 15`. If a landing
+   pull request is already open, add to it (step 3) rather than opening a second.
+2. `git checkout -b land/<day>-<month> origin/main`, for example `land/22-dec`.
+3. Merge each finished branch with `git merge --no-ff <branch>`, so its commits stay in the
+   history. Resolve conflicts by keeping both sides' work; README lists and `Vault.swift` fields
+   are the usual places.
+4. Test the combined branch, not only its parts: `swift test`, both builds,
+   `scripts/ui-tests.sh audit`, `scripts/ui-tests.sh privacy`, and the flows touched. Fix on the
+   landing branch.
+5. Push it and open **one** pull request to main. List each branch it carries and what was run.
+   Then `gh pr merge --auto --merge`.
+6. Close any pull request the landing one replaces, with a comment naming it. Closing cancels its
+   queued run and frees the runner. Cancel leftovers with `gh run cancel <id>`.
+7. After it merges, delete the branches it carried, local and remote, and remove their worktrees.
+
+## When a check fails
+
+Look before fixing. `gh api repos/thisnamespace/inglenook/actions/jobs/<id> --jq '.conclusion, .runner_name'`:
+
+- `cancelled` with no runner name: it never ran. `gh run rerun <run> --failed`. Don't change code.
+- A pull request that passed but hasn't merged is usually behind main: merge `origin/main` into
+  the landing branch and push.
+- A real failure has a log. Fix it on the landing branch.
+
+## Don't
+
+- Don't open a pull request per branch while others are in the queue.
+- Don't land a branch another session is still changing. Ask, or leave it for the next landing.
+- Don't squash: Michael wants the commit history kept.
+- Don't push to a landing branch someone else opened without fetching it first.
