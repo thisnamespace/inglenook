@@ -68,6 +68,8 @@ struct MealWeekView: View {
     var body: some View {
         let days = days
         let book = model.meals
+        // Dishes with an allergy warning, or that can't be checked for one (step 7).
+        let marked = MealCheck.seriousDishes(on: days, in: book, people: model.mealPeople)
         Form {
             Section {
                 Button("Previous week") { offset -= 1 }
@@ -85,7 +87,8 @@ struct MealWeekView: View {
                         NavigationLink {
                             MealSlotEditor(day: day, slot: slot)
                         } label: {
-                            MealSlotRow(slot: slot, lines: book.lines(on: day, for: nil, people: model.mealPeople).filter { $0.slot == slot })
+                            let lines = book.lines(on: day, for: nil, people: model.mealPeople).filter { $0.slot == slot }
+                            MealSlotRow(slot: slot, lines: lines, flagged: lines.contains { marked.contains($0.dishID) })
                         }
                         .accessibilityIdentifier("meal-\(day)-\(slot.rawValue)")
                     }
@@ -137,6 +140,8 @@ struct MealWeekView: View {
 private struct MealSlotRow: View {
     let slot: MealSlot
     let lines: [MealLine]
+    /// True when a dish here has an allergy warning, or couldn't be checked for one.
+    var flagged = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -148,9 +153,39 @@ private struct MealSlotRow: View {
             ForEach(lines) { line in
                 MealLineLabel(line: line)
             }
+            if flagged {
+                // Words as well as the mark, so it doesn't rest on a symbol or a colour.
+                Label("Check for allergies", systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+            }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(lines.isEmpty ? "\(slot.label): nothing planned" : lines.map(\.spoken).joined(separator: ". "))
+        .accessibilityLabel((lines.isEmpty ? "\(slot.label): nothing planned" : lines.map(\.spoken).joined(separator: ". "))
+            + (flagged ? ". Check for allergies" : ""))
+    }
+}
+
+/// What the allergy and diet checks found for a dish or a slot, allergies first. Plain code read
+/// the ingredient names against each eater's profile, so it always says to read the label too.
+struct MealWarningsSection: View {
+    let warnings: [MealWarning]
+
+    var body: some View {
+        if !warnings.isEmpty {
+            Section {
+                ForEach(warnings) { warning in
+                    if warning.isSerious {
+                        Label(warning.text, systemImage: "exclamationmark.triangle.fill")
+                    } else {
+                        Text(warning.text)
+                    }
+                }
+            } header: {
+                Text("Worth a look")
+            } footer: {
+                FooterText(MealCheck.caution)
+            }
+        }
     }
 }
 
@@ -195,6 +230,8 @@ struct MealSlotEditor: View {
             } footer: {
                 FooterText("One dish for a meal everyone shares. Add another when someone is having something different.")
             }
+
+            MealWarningsSection(warnings: dishes.flatMap { MealCheck.warnings(for: $0, in: model.meals, people: model.mealPeople) })
 
             if !twice.isEmpty {
                 Section {
@@ -305,6 +342,9 @@ struct DishEditor: View {
                 FooterText("For someone having a different version, such as veggie sausages with the same mash.")
             }
 
+            // Checked as it is edited, so a swap or a change of eaters shows at once.
+            MealWarningsSection(warnings: MealCheck.warnings(for: checked, in: model.meals, people: people))
+
             Section {
                 Button(dishID == nil ? "Add to the plan" : "Save dish") { save() }
                     .disabled(draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -324,6 +364,15 @@ struct DishEditor: View {
         }
         .navigationTitle(dishID == nil ? "New dish" : "Dish")
         .onAppear(perform: load)
+    }
+
+    /// The draft as the checks should read it. An unnamed new dish has nothing to check yet.
+    private var checked: Dish {
+        var dish = draft
+        if dish.recipeID == nil, dish.leftoverOf == nil, dish.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            dish.eaters = []
+        }
+        return dish
     }
 
     /// Dishes cooked from a recipe earlier in the same week, which this one could be the leftovers of.

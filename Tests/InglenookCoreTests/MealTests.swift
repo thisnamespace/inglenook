@@ -932,3 +932,148 @@ struct GroceryLinkTests {
         #expect(list.items[0].brand == nil)
     }
 }
+
+@Suite("Allergy and diet checks")
+struct AllergenTests {
+    private func person(_ id: UUID, _ name: String, allergies: [String] = [], food: [String] = [], dislikes: [String] = []) -> FamilyProfile {
+        FamilyProfile(id: id, name: name, stage: .child, allergies: allergies.map { ProfileTag(text: $0) },
+                      food: food.map { ProfileTag(text: $0) }, dislikes: dislikes.map { ProfileTag(text: $0) })
+    }
+
+    @Test func aNamePointsToItsAllergens() {
+        #expect(Allergen.found(in: "butter") == [.milk: .contains])
+        #expect(Allergen.found(in: "Cheddar cheese") == [.milk: .contains])
+        #expect(Allergen.found(in: "plain flour") == [.cereals: .contains])
+        #expect(Allergen.found(in: "king prawns") == [.crustaceans: .contains])
+        #expect(Allergen.found(in: "eggs") == [.eggs: .contains])
+        #expect(Allergen.found(in: "tahini") == [.sesame: .contains])
+        #expect(Allergen.found(in: "carrots").isEmpty)
+    }
+
+    @Test func phrasesAreReadBeforeTheirWords() {
+        // Peanut butter is peanuts, not milk.
+        #expect(Allergen.found(in: "peanut butter") == [.peanuts: .contains])
+        #expect(Allergen.found(in: "coconut milk").isEmpty)
+        #expect(Allergen.found(in: "almond milk") == [.treeNuts: .contains])
+        #expect(Allergen.found(in: "butter beans").isEmpty)
+        #expect(Allergen.found(in: "butternut squash").isEmpty)
+        #expect(Allergen.found(in: "ground nutmeg").isEmpty)
+        #expect(Allergen.found(in: "soy sauce") == [.soya: .contains, .cereals: .contains])
+        #expect(Allergen.found(in: "Worcestershire sauce") == [.fish: .contains])
+        #expect(Allergen.found(in: "egg noodles") == [.eggs: .contains, .cereals: .contains])
+    }
+
+    @Test func madeFoodsOftenContain() {
+        #expect(Allergen.found(in: "pesto") == [.milk: .often, .treeNuts: .often])
+        #expect(Allergen.found(in: "pork sausages")[.cereals] == .often)
+        // Sure beats likely when both are said of one food.
+        #expect(Allergen.found(in: "mayonnaise")[.eggs] == .contains)
+        #expect(Allergen.found(in: "mayonnaise")[.mustard] == .often)
+    }
+
+    @Test func aProfilesTagNamesItsAllergens() {
+        #expect(Allergen.named(by: "nuts") == [.treeNuts, .peanuts])
+        #expect(Allergen.named(by: "Tree nuts") == [.treeNuts])
+        #expect(Allergen.named(by: "peanut allergy") == [.peanuts])
+        #expect(Allergen.named(by: "Dairy") == [.milk])
+        #expect(Allergen.named(by: "lactose intolerant") == [.milk])
+        #expect(Allergen.named(by: "coeliac") == [.cereals])
+        #expect(Allergen.named(by: "shellfish") == [.crustaceans, .molluscs])
+        #expect(Allergen.named(by: "kiwi").isEmpty)
+    }
+
+    @Test func anAllergyOnAProfileWarnsForThatPersonOnly() throws {
+        var book = MealBook()
+        let satay = recipe("Satay noodles", "200 g egg noodles", "2 tbsp peanut butter", "1 carrot")
+        try book.save(satay)
+        let dish = Dish(recipeID: satay.id, title: "Satay noodles", eaters: [alex, sam])
+        let people = [person(alex, "Alex"), person(sam, "Sam", allergies: ["nuts"])]
+        let warnings = MealCheck.warnings(for: dish, in: book, people: people)
+        #expect(warnings.map(\.text) == ["Sam: peanut butter contains peanuts (nuts)."])
+        #expect(warnings.allSatisfy { $0.person == sam && $0.isSerious })
+    }
+
+    @Test func aSwapThatLeavesTheFoodOutClearsTheWarning() throws {
+        var book = MealBook()
+        let mash = recipe("Sausages and mash", "8 sausages", "1 kg potatoes", "50 g butter")
+        try book.save(mash)
+        let people = [person(alex, "Alex"), person(sam, "Sam", allergies: ["dairy"])]
+        var dish = Dish(recipeID: mash.id, title: "Sausages and mash", eaters: [alex, sam])
+        #expect(MealCheck.warnings(for: dish, in: book, people: people).map(\.text) == ["Sam: butter contains milk (dairy)."])
+        dish.swaps = [DishSwap(eaters: [sam], title: "Mash with oil", without: ["butter"], with: [Ingredient(name: "olive oil")])]
+        #expect(MealCheck.warnings(for: dish, in: book, people: people).isEmpty)
+        // And what the swap adds is checked too.
+        dish.swaps = [DishSwap(eaters: [sam], title: "Cheesy mash", without: ["butter"], with: [Ingredient(name: "cheddar")])]
+        #expect(MealCheck.warnings(for: dish, in: book, people: people).map(\.text) == ["Sam: cheddar contains milk (dairy)."])
+    }
+
+    @Test func aDishWithNoRecipeIsNotChecked() {
+        let book = MealBook()
+        let dish = Dish(title: "Takeaway", eaters: [alex, sam])
+        let people = [person(alex, "Alex"), person(sam, "Sam", allergies: ["nuts", "egg"])]
+        let warnings = MealCheck.warnings(for: dish, in: book, people: people)
+        #expect(warnings.map(\.text) == ["Sam: Takeaway has no recipe, so it isn't checked for nuts or egg."])
+        #expect(warnings[0].kind == .notChecked)
+        #expect(warnings[0].isSerious)
+    }
+
+    @Test func leftoversAreCheckedAsTheDishTheyCameFrom() throws {
+        var book = MealBook()
+        let korma = recipe("Korma", "400 g chicken", "50 g ground almonds")
+        try book.save(korma)
+        let dinner = Dish(recipeID: korma.id, title: "Korma", eaters: [alex])
+        book.plan.add(dinner, on: monday, at: .dinner)
+        let lunch = Dish(title: "Korma", eaters: [sam], leftoverOf: dinner.id)
+        let people = [person(sam, "Sam", allergies: ["tree nuts"])]
+        #expect(MealCheck.warnings(for: lunch, in: book, people: people).map(\.text) == ["Sam: ground almonds contains tree nuts (tree nuts)."])
+    }
+
+    @Test func anAllergyOutsideTheFourteenIsMatchedByItsWord() throws {
+        var book = MealBook()
+        let salad = recipe("Fruit salad", "2 kiwis", "1 apple")
+        try book.save(salad)
+        let dish = Dish(recipeID: salad.id, title: "Fruit salad", eaters: [sam])
+        let warnings = MealCheck.warnings(for: dish, in: book, people: [person(sam, "Sam", allergies: ["Kiwi"])])
+        #expect(warnings.map(\.text) == ["Sam: kiwi (Kiwi)."])
+    }
+
+    @Test func dietsAndDislikesAreSofterNotes() throws {
+        var book = MealBook()
+        let pie = recipe("Cottage pie", "500 g mince", "2 onions", "200 g mushrooms")
+        try book.save(pie)
+        let dish = Dish(recipeID: pie.id, title: "Cottage pie", eaters: [sam, robin])
+        let people = [person(sam, "Sam", food: ["Vegetarian"]), person(robin, "Robin", dislikes: ["mushrooms"])]
+        let warnings = MealCheck.warnings(for: dish, in: book, people: people)
+        #expect(warnings.map(\.text) == ["Sam: mince isn't vegetarian.", "Robin doesn't like mushrooms."])
+        #expect(warnings.map(\.kind) == [.diet, .dislike])
+        #expect(!warnings.contains { $0.isSerious })
+    }
+
+    @Test func dietsReadTheName() {
+        #expect(Diet.named(by: "Vegetarian") == [.vegetarian])
+        #expect(Diet.named(by: "doesn't eat pork") == [.noPork])
+        #expect(Diet.named(by: "likes pork") == [])
+        #expect(Diet.vegetarian.rulesOut("pork sausages"))
+        #expect(!Diet.vegetarian.rulesOut("veggie sausages"))
+        #expect(Diet.vegetarian.rulesOut("salmon fillet"))
+        #expect(!Diet.pescatarian.rulesOut("salmon fillet"))
+        #expect(Diet.vegan.rulesOut("butter"))
+        #expect(Diet.vegan.rulesOut("honey"))
+        #expect(!Diet.vegan.rulesOut("coconut milk"))
+        #expect(Diet.noPork.rulesOut("smoked bacon"))
+        #expect(!Diet.noPork.rulesOut("beef mince"))
+    }
+
+    @Test func thePlanMarksDishesWithAnAllergyWarning() throws {
+        var book = MealBook()
+        let satay = recipe("Satay", "2 tbsp peanut butter")
+        try book.save(satay)
+        let risky = Dish(recipeID: satay.id, title: "Satay", eaters: [sam])
+        let fine = Dish(recipeID: satay.id, title: "Satay", eaters: [alex])
+        book.plan.add(risky, on: monday, at: .dinner)
+        book.plan.add(fine, on: tuesday, at: .dinner)
+        let people = [person(alex, "Alex"), person(sam, "Sam", allergies: ["peanuts"])]
+        #expect(MealCheck.seriousDishes(on: [monday, tuesday], in: book, people: people) == [risky.id])
+        #expect(MealCheck.seriousDishes(on: [monday], in: book, people: [person(alex, "Alex")]).isEmpty)
+    }
+}

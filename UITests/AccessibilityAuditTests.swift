@@ -694,6 +694,89 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// The allergy checks: an invented person with a nut allergy, a recipe with peanut butter in it,
+    /// and that recipe as tonight's dinner. The dish, its slot and the week each say so (rule 7).
+    @MainActor
+    func testMealAllergyChecksPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add a recipe"].firstMatch, in: app)
+        settle(app)
+        let name = app.textFields["Recipe name"].firstMatch
+        tapWhenVisible(name, in: app)
+        name.typeText("Satay noodles")
+        let ingredients = app.textViews["Ingredients, one on each line"].firstMatch
+        tapWhenVisible(ingredients, in: app)
+        ingredients.typeText("200g rice noodles\n2 tbsp peanut butter")
+        tapWhenVisible(app.buttons["Save recipe"].firstMatch, in: app)
+        settle(app)
+
+        open("Settings", in: app)
+        var steps = 0
+        while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
+            app.navigationBars.buttons.firstMatch.tap()
+            steps += 1
+        }
+        tapWhenVisible(app.buttons["People"].firstMatch, in: app)
+        settle(app)
+        let person = app.textFields["Name"].firstMatch
+        tapWhenVisible(person, in: app)
+        person.typeText("Pip\n")
+        tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pip'")).firstMatch, in: app)
+        settle(app)
+        let allergy = app.textFields["Add an allergy"].firstMatch
+        tapWhenVisible(allergy, in: app)
+        allergy.typeText("nuts\n")
+        XCTAssertTrue(app.staticTexts["nuts"].waitForExistence(timeout: 5), "The allergy is on the profile")
+
+        open("Settings", in: app)
+        steps = 0
+        while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
+            app.navigationBars.buttons.firstMatch.tap()
+            steps += 1
+        }
+        let meals = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch
+        var swipes = 0
+        while !(meals.waitForExistence(timeout: 1) && meals.isHittable) && swipes < 8 {
+            app.swipeDown()
+            swipes += 1
+        }
+        tapWhenVisible(meals, in: app)
+        tapWhenVisible(app.buttons["This week's meals"].firstMatch, in: app)
+        settle(app)
+        let stamp = DateFormatter()
+        stamp.dateFormat = "yyyy-MM-dd"
+        let slot = "meal-\(stamp.string(from: Date()))-dinner"
+        tapWhenVisible(app.buttons[slot].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add a dish"].firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipe'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Satay noodles"].firstMatch, in: app)
+        settle(app)
+        let warning = "Pip: peanut butter contains peanuts (nuts)."
+        XCTAssertTrue(app.staticTexts[warning].waitForExistence(timeout: 5), "The dish warns before it is saved")
+        try auditAtLargeText(app, "A dish with an allergy warning", into: &findings)
+        tapWhenVisible(app.buttons["Add to the plan"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.staticTexts[warning].waitForExistence(timeout: 5), "The slot carries the warning")
+        try auditAtLargeText(app, "A slot with an allergy warning", into: &findings)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+        let row = app.buttons[slot].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.hasSuffix("Check for allergies"), "The week marks the slot: \(row.label)")
+        try auditAtLargeText(app, "The week with an allergy mark", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// The shopping list: a recipe, tonight's dinner cooked from it, the preview of what that adds,
     /// the list by aisle with something added by hand, an item ticked off, and the cupboard.
     /// Invented food only (rule 7).
