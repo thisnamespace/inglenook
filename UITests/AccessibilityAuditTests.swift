@@ -598,6 +598,12 @@ final class AccessibilityAuditTests: XCTestCase {
         if allow.waitForExistence(timeout: 15) { allow.tap() }
 
         open("Today", in: app)
+        // Find a time is in Today's More menu.
+        let more = app.buttons["More"].firstMatch
+        guard more.waitForExistence(timeout: 10) else {
+            throw XCTSkip("iOS didn't allow Calendars here, so Today has no More menu.")
+        }
+        more.tap()
         let find = app.buttons["Find a time"].firstMatch
         guard find.waitForExistence(timeout: 10) else {
             throw XCTSkip("iOS didn't allow Calendars here, so Today has no Find a time.")
@@ -626,18 +632,15 @@ final class AccessibilityAuditTests: XCTestCase {
         if allow.waitForExistence(timeout: 15) { allow.tap() }
 
         open("Today", in: app)
-        var share = app.buttons["Share the day"].firstMatch
-        if !share.waitForExistence(timeout: 10) {
-            // At large text sizes the toolbar folds its last buttons into a More menu.
-            let more = app.buttons["More"].firstMatch
-            guard more.waitForExistence(timeout: 5) else {
-                throw XCTSkip("iOS didn't allow Calendars here, so Today has no Share the day.")
-            }
-            more.tap()
-            share = app.buttons["Share the day"].firstMatch
-            guard share.waitForExistence(timeout: 5) else {
-                throw XCTSkip("iOS didn't allow Calendars here, so Today has no Share the day.")
-            }
+        // Share the day is in Today's More menu.
+        let more = app.buttons["More"].firstMatch
+        guard more.waitForExistence(timeout: 10) else {
+            throw XCTSkip("iOS didn't allow Calendars here, so Today has no More menu.")
+        }
+        more.tap()
+        let share = app.buttons["Share the day"].firstMatch
+        guard share.waitForExistence(timeout: 5) else {
+            throw XCTSkip("iOS didn't allow Calendars here, so Today has no Share the day.")
         }
         share.tap()
         XCTAssertTrue(app.navigationBars["Share the day"].waitForExistence(timeout: 5))

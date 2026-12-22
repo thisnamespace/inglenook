@@ -54,8 +54,7 @@ struct TodayView: View {
                                 } icon: {
                                     Image(systemName: "exclamationmark.triangle").foregroundStyle(Brand.ember)
                                 }
-                                Text("\(clash.first.title) overlaps \(clash.second.title)")
-                                Text(clash.second.start, format: .dateTime.weekday(.wide).hour().minute())
+                                Text("\(clash.first.title) overlaps \(clash.second.title), \(clash.second.start, format: .dateTime.weekday(.wide).hour().minute())")
                             }
                             .accessibilityElement(children: .combine)
                         }
@@ -78,30 +77,32 @@ struct TodayView: View {
                     ExtraSupportQuestion()
                 }
 
-                if model.extraSupport.has(.sitWithMe) {
+                if model.extraSupport.has(.sitWithMe)
+                    || (model.extraSupport.has(.roughDay) && !model.roughDayProposal(now: now).isEmpty) {
                     Section {
-                        Button("Sit with me") { sitting = true }
-                    } footer: {
-                        FooterText("A timed session for one task, with Inglenook counting down beside you.")
-                    }
-                }
-
-                if model.extraSupport.has(.roughDay), !model.roughDayProposal(now: now).isEmpty {
-                    Section {
-                        // Plain text: a label with an icon in a list button is reported as clipped by
-                        // the accessibility audit, as Export as CSV was.
-                        Button("Rough day?") { roughDay = model.roughDayProposal() }
-                    } footer: {
-                        FooterText("Move what can wait to tomorrow.")
+                        if model.extraSupport.has(.sitWithMe) {
+                            Button("Sit with me") { sitting = true }
+                                .accessibilityHint("A timed session for one task, with Inglenook counting down beside you")
+                        }
+                        if model.extraSupport.has(.roughDay), !model.roughDayProposal(now: now).isEmpty {
+                            // Plain text: a label with an icon in a list button is reported as clipped by
+                            // the accessibility audit, as Export as CSV was.
+                            Button("Rough day?") { roughDay = model.roughDayProposal() }
+                                .accessibilityHint("Moves what can wait to tomorrow")
+                        }
                     }
                 }
 
                 if calendarOn {
-                    ForEach(days, id: \.self) { day in
+                    // Days with nothing on are left out, apart from today.
+                    ForEach(days.filter { day in
+                        Calendar.current.isDateInToday(day)
+                            || model.events.contains { Calendar.current.isDate($0.start, inSameDayAs: day) }
+                    }, id: \.self) { day in
                         Section(dayHeader(day)) {
                             let list = model.events.filter { Calendar.current.isDate($0.start, inSameDayAs: day) }
                             if list.isEmpty {
-                                Text("Nothing on")
+                                Text("Nothing on today")
                             }
                             let nowAt = DayTimeline.nowIndex(list, day: day, now: now, calendar: .current)
                             ForEach(Array(list.enumerated()), id: \.element.id) { index, event in
@@ -148,25 +149,34 @@ struct TodayView: View {
                     }
                     .accessibilityHint("Shows only what is on, the one thing to do, and what is next")
                 }
-                if model.captureOn {
-                    Button {
-                        capturing = true
+                // The rest in one menu, as in Apple's apps, so the bar keeps to what's used most.
+                if model.captureOn || calendarOn {
+                    Menu {
+                        if calendarOn {
+                            Button {
+                                findingTime = true
+                            } label: {
+                                Label("Find a time", systemImage: "calendar.badge.clock")
+                            }
+                            .accessibilityHint("Finds when everyone is free")
+                            Button {
+                                sharingDay = true
+                            } label: {
+                                Label("Share the day", systemImage: "square.and.arrow.up")
+                            }
+                        }
+                        if model.captureOn {
+                            Button {
+                                capturing = true
+                            } label: {
+                                Label("Capture", systemImage: "text.viewfinder")
+                            }
+                        }
                     } label: {
-                        Label("Capture", systemImage: "text.viewfinder")
+                        Label("More", systemImage: "ellipsis.circle")
                     }
                 }
                 if calendarOn {
-                    Button {
-                        findingTime = true
-                    } label: {
-                        Label("Find a time", systemImage: "calendar.badge.clock")
-                    }
-                    .accessibilityHint("Finds when everyone is free")
-                    Button {
-                        sharingDay = true
-                    } label: {
-                        Label("Share the day", systemImage: "square.and.arrow.up")
-                    }
                     Button {
                         editor = EditorSeed(draft: model.blankDraft())
                     } label: {

@@ -298,6 +298,8 @@ final class FlowTests: FlowTestCase {
 
         let title = unique("School trip")
         UIPasteboard.general.string = "\(title) on \(britishDate(daysFromNow: 2)) at 9am. Bring a packed lunch."
+        // Capture is in Today's More menu.
+        app.buttons["More"].firstMatch.tap()
         app.buttons["Capture"].firstMatch.tap()
         reach(app.buttons["Paste"].firstMatch)
         // Today's own Add event button is still in the tree behind the sheet; the draft's is the last.
