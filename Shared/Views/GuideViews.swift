@@ -84,8 +84,6 @@ struct ToolsSection: View {
                 }
             } header: {
                 Text("Tools")
-            } footer: {
-                FooterText("For the sources you've switched on. Nothing moves or is deleted until you choose it.")
             }
         }
     }
