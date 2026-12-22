@@ -52,3 +52,10 @@ The roadmap, the hand-off notes, the research plans and the draft public page ar
 Conventional Commits with a capital subject, as in the other thisnamespace repositories. Agents work on branches and pull requests. Michael reviews and merges.
 
 One piece of work, one branch from main. Finished branches go to main together through one landing pull request (`land/22-dec`), not one pull request each: GitHub gives this repository few macOS runners, and a job that queues for about 15 minutes is cancelled and shown as failed (Michael's decision, 22 Dec 2026). The steps are in `.claude/skills/land/SKILL.md`. Turn on auto-merge for the landing pull request and carry on with the next piece of work: don't wait for CI to merge it (12 Dec 2026).
+
+## Skills
+
+Shared skills live in `.claude/skills/`, one folder each with a `SKILL.md`. Claude Code loads them in the terminal, in VS Code and in Xcode; GitHub Copilot and other agents that follow the Agent Skills standard can read the same folders. Shared agents go in `.claude/agents/`, one Markdown file each.
+
+- `land`: send finished branches to main through one pull request.
+- `retro-ledger`: a retrospective that keeps score, copied from `thisnamespace/retro-ledger` at `c3233d1` (20 Dec 2026). It needs Node 18 or later. Its ledger is `.retro/ledger.json`, which is committed; your own choices about what to share stay on your machine. To update it, copy `skills/retro-ledger` from that repository again and change the commit here.
