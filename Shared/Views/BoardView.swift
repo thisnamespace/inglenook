@@ -158,7 +158,11 @@ struct PersonCard: View {
                 Button {
                     sharing = true
                 } label: {
+                    // At least 44 points each way, the smallest area the audit accepts for a tap.
                     Image(systemName: "square.and.arrow.up")
+                        .font(.title3)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Share \(name)'s day")
