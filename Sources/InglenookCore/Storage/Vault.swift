@@ -17,6 +17,9 @@ public struct Vault: Codable, Sendable, Equatable {
     public var policy: AccessPolicy
     public var brain: BrainSettings
     public var homeAssistantHost: String
+    /// The long-lived access token for the user's Home Assistant. In the vault, so only readable
+    /// while unlocked, and it belongs to this device: an encrypted copy never carries it.
+    public var homeAssistantToken: String = ""
     /// Calendar or reminder list identifier mapped to a family member's name.
     public var personTags: [String: String]
     public var skills: [Skill]
@@ -86,6 +89,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Settings, People, Chore stars: awards, goals and who collects them. Off by default, and no
     /// brain sees it. Travels to a new phone.
     public var stars: StarBook = .off
+    /// Meals and groceries: recipes, the week's meals, the grocery list, the cupboard and the shop
+    /// rules. Empty by default. Listed in Settings, Meals and What Inglenook knows (rule 6).
+    public var meals: MealBook
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -112,7 +118,8 @@ public struct Vault: Codable, Sendable, Equatable {
         profiles: ProfileBook = .empty,
         travel: TravelSettings = .standard,
         app: AppSettings = .standard,
-        weekCycle: WeekCycle = .off
+        weekCycle: WeekCycle = .off,
+        meals: MealBook = .empty
     ) {
         self.version = Vault.currentVersion
         self.policy = policy
@@ -147,14 +154,15 @@ public struct Vault: Codable, Sendable, Equatable {
         self.travel = travel
         self.app = app
         self.weekCycle = weekCycle
+        self.meals = meals
     }
 
     enum CodingKeys: String, CodingKey {
         case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
-        case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers
+        case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
-        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars
+        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals
         case app
     }
 
@@ -165,6 +173,7 @@ public struct Vault: Codable, Sendable, Equatable {
         policy = try c.decodeIfPresent(AccessPolicy.self, forKey: .policy) ?? AccessPolicy()
         brain = try c.decodeIfPresent(BrainSettings.self, forKey: .brain) ?? .onDevice
         homeAssistantHost = try c.decodeIfPresent(String.self, forKey: .homeAssistantHost) ?? ""
+        homeAssistantToken = (try? c.decodeIfPresent(String.self, forKey: .homeAssistantToken)) ?? ""
         personTags = try c.decodeIfPresent([String: String].self, forKey: .personTags) ?? [:]
         skills = try c.decodeIfPresent([Skill].self, forKey: .skills) ?? []
         memory = try c.decodeIfPresent([MemoryItem].self, forKey: .memory) ?? []
@@ -200,6 +209,7 @@ public struct Vault: Codable, Sendable, Equatable {
         app = (try? c.decodeIfPresent(AppSettings.self, forKey: .app)) ?? .standard
         weekCycle = (try? c.decodeIfPresent(WeekCycle.self, forKey: .weekCycle)) ?? .off
         stars = (try? c.decodeIfPresent(StarBook.self, forKey: .stars)) ?? .off
+        meals = (try? c.decodeIfPresent(MealBook.self, forKey: .meals)) ?? .empty
     }
 
     /// The saved key for a brain on the user's own account, or nil.
@@ -263,6 +273,7 @@ public struct Vault: Codable, Sendable, Equatable {
     public func forAnotherDevice() -> Vault {
         var copy = self
         copy.brainKeys = [:]
+        copy.homeAssistantToken = ""
         copy.ledger = []
         copy.actionLog = []
         copy.cloudConsents = []
@@ -277,6 +288,7 @@ public struct Vault: Codable, Sendable, Equatable {
     public func restoring(_ copy: Vault) -> Vault {
         var next = copy.forAnotherDevice()
         next.brainKeys = brainKeys
+        next.homeAssistantToken = homeAssistantToken
         next.ledger = ledger
         next.actionLog = actionLog
         next.cloudConsents = cloudConsents

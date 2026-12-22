@@ -17,6 +17,12 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case checkIns
     case profiles
     case travel
+    /// The meal plan and the recipe book, for a brain to suggest meals from (roadmap 2.14).
+    case meals
+    /// Apple Health's nutrition figures, on iPhone and iPad: the link with diet apps (roadmap 2.14).
+    case health
+    /// Open Food Facts, for what is on a packet, by its barcode (roadmap 2.14).
+    case foodLabels
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -125,9 +131,10 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             userSuppliedHost: false, status: .planned, maxCloudVisibility: .none),
         ConnectorManifest(
             id: .homeAssistant, name: "Home Assistant",
-            reads: "Entity states you pick",
-            writes: "Runs scripts you pick",
-            hosts: [], userSuppliedHost: true, status: .planned),
+            reads: "The names of your to-do lists, and the open items on the one you pick in Settings, Meals, Add by voice",
+            writes: "Items on that list: adds them and ticks them off. Nothing else in your home is read or changed",
+            // The address is the user's own (rule 1). No brain sees anything from it.
+            hosts: [], userSuppliedHost: true, status: .ready, maxCloudVisibility: .none),
         ConnectorManifest(
             id: .family, name: "Family",
             reads: "What your family shares with you: members, person tags, who does each chore, shared facts and \"please add this\" requests",
@@ -150,6 +157,29 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             writes: "Changes to when a check-in asks, which you confirm. Each runs as a 7 day trial you can keep or undo",
             // Kept in the vault, so no host. A cloud brain sees at most the words, times and counts;
             // notes go only to a brain on the user's own key, and only if they choose Everything.
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .summary,
+            ownKeyMaxCloudVisibility: .full),
+        ConnectorManifest(
+            id: .foodLabels, name: "Food labels",
+            reads: "Nothing of yours. With it on, a barcode you scan or type is looked up at Open Food Facts, which answers with the product's name, brand, figures and allergens. Each answer is kept, so a product is asked for once",
+            writes: "Nothing",
+            // One host, and only the barcode goes. A label is public information about a product,
+            // but which products a family buys is theirs, so no brain is shown them.
+            hosts: [FoodLabels.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+        ConnectorManifest(
+            id: .health, name: "Apple Health: nutrition",
+            reads: "On iPhone and iPad: the calories, protein, carbohydrate, fat, sugars, fibre and salt logged in Health as eaten, by any app, for the things you track. Read when you look, never kept",
+            writes: "At Read and write, a planned meal's figures when you mark it eaten, marked as Inglenook's in Health. You can remove them all here",
+            // HealthKit is on the device and iOS asks for each kind of data, so no host. No brain
+            // sees Health figures at all, and they never reach the widget or another device.
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none),
+        ConnectorManifest(
+            id: .meals, name: "Meals",
+            reads: "The meals planned for the next two weeks and who each is for, and your recipes. Never what anyone tracks, the shopping list, your shops or prices",
+            writes: "Puts a dish on the plan, or saves a recipe, when you say yes. Each recipe a brain suggests is marked as its own in Settings, Meals, Recipes",
+            // Kept in the vault, so no host. A cloud brain gets at most titles, with people as labels
+            // such as "Child B"; ingredients go only to a brain on the user's own key, if they choose
+            // Everything. Off until switched on: meals work with no brain (rule 12).
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .summary,
             ownKeyMaxCloudVisibility: .full),
         ConnectorManifest(
@@ -204,6 +234,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         // A capture has no titles of its own: it's the lines of the text that hold a date.
         if id == .capture && visibility == .summary { return "Only lines with a date" }
         if id == .capture && visibility == .full { return "All of it" }
+        if id == .meals && visibility == .summary { return "Meal and recipe names, no ingredients" }
         if id == .profiles && visibility == .summary { return "Ages and interests, no names" }
         return visibility.label
     }

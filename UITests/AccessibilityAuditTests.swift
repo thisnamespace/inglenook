@@ -583,6 +583,656 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Settings, Meals: the recipe book empty, a recipe being typed with its lines read back, and
+    /// the book with the recipe saved. An invented recipe (rule 7).
+    @MainActor
+    func testRecipesPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Meals", into: &findings)
+        // Add by voice is off until a list is picked, and says what it needs first.
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add by voice'")).firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.navigationBars["Add by voice"].waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "Add by voice", into: &findings)
+        // Home Assistant, for Alexa: an invented address and token. Nothing is sent in UI tests.
+        let address = app.textFields["Home Assistant address"].firstMatch
+        tapWhenVisible(address, in: app)
+        address.typeText("homeassistant.local:8123")
+        let token = app.secureTextFields["Home Assistant long-lived access token"].firstMatch
+        tapWhenVisible(token, in: app)
+        token.typeText("invented-token\n")
+        tapWhenVisible(app.buttons["Connect"].firstMatch, in: app)
+        XCTAssertTrue(app.buttons["Disconnect Home Assistant"].waitForExistence(timeout: 5), "Connecting switches the source on")
+        settle(app)
+        try auditAtLargeText(app, "Add by voice, Home Assistant connected", into: &findings)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.staticTexts["No recipes yet"].waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "Recipes, empty", into: &findings)
+
+        tapWhenVisible(app.buttons["Add a recipe"].firstMatch, in: app)
+        settle(app)
+        // Before typing, so the keyboard doesn't cover the rows being audited. The filled-in editor
+        // is audited below, once the recipe is saved and opened again.
+        try auditAtLargeText(app, "New recipe", into: &findings)
+        let name = app.textFields["Recipe name"].firstMatch
+        tapWhenVisible(name, in: app)
+        name.typeText("Cottage pie")
+        let ingredients = app.textViews["Ingredients, one on each line"].firstMatch
+        tapWhenVisible(ingredients, in: app)
+        ingredients.typeText("500g mince\n2 onions, chopped")
+        // Plain code reads each line back as an amount, a unit and a food.
+        XCTAssertTrue(app.staticTexts["500 g mince"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["2 onions, chopped"].exists)
+
+        tapWhenVisible(app.buttons["Save recipe"].firstMatch, in: app)
+        settle(app)
+        let saved = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cottage pie'")).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 5), "The saved recipe is listed in the book")
+        try auditAtLargeText(app, "Recipes", into: &findings)
+        tapWhenVisible(saved, in: app)
+        settle(app)
+        XCTAssertTrue(app.staticTexts["500 g mince"].waitForExistence(timeout: 5), "The saved recipe opens with its ingredients")
+        try auditAtLargeText(app, "Recipe", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// The week of meals: two invented people, a dinner for both of them today, and that dinner on
+    /// Today with who it is for (rule 7).
+    @MainActor
+    func testMealWeekPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons["People"].firstMatch, in: app)
+        settle(app)
+        for person in ["Pip", "Kit"] {
+            let field = app.textFields["Name"].firstMatch
+            tapWhenVisible(field, in: app)
+            field.typeText("\(person)\n")
+            tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", person)).firstMatch.waitForExistence(timeout: 5))
+        }
+
+        open("Settings", in: app)
+        var steps = 0
+        while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
+            app.navigationBars.buttons.firstMatch.tap()
+            steps += 1
+        }
+        // Settings keeps where it was scrolled to (People, further down), and Meals is above that.
+        let meals = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch
+        var swipes = 0
+        while !(meals.waitForExistence(timeout: 1) && meals.isHittable) && swipes < 8 {
+            app.swipeDown()
+            swipes += 1
+        }
+        tapWhenVisible(meals, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Meals, with people", into: &findings)
+        tapWhenVisible(app.buttons["This week's meals"].firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "The week, empty", into: &findings)
+
+        let stamp = DateFormatter()
+        stamp.dateFormat = "yyyy-MM-dd"
+        let dinner = app.buttons["meal-\(stamp.string(from: Date()))-dinner"].firstMatch
+        tapWhenVisible(dinner, in: app)
+        settle(app)
+        try auditAtLargeText(app, "A slot, empty", into: &findings)
+        tapWhenVisible(app.buttons["Add a dish"].firstMatch, in: app)
+        settle(app)
+        // Before typing, so the keyboard doesn't cover the rows being audited.
+        try auditAtLargeText(app, "New dish", into: &findings)
+        XCTAssertEqual(app.switches["Pip"].firstMatch.value as? String, "1", "A new dish starts with everyone eating it")
+        let name = app.textFields["Dish name"].firstMatch
+        tapWhenVisible(name, in: app)
+        name.typeText("Takeaway\n")
+        tapWhenVisible(app.buttons["Add to the plan"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.buttons["Dinner: Takeaway, for everyone"].waitForExistence(timeout: 5), "The dish is in its slot, for both people")
+        try auditAtLargeText(app, "A slot, with a dish", into: &findings)
+
+        open("Today", in: app)
+        XCTAssertTrue(app.staticTexts["Dinner: Takeaway, for everyone"].waitForExistence(timeout: 5)
+                      || app.otherElements["Dinner: Takeaway, for everyone"].exists, "Today shows the day's meals")
+        try auditAtLargeText(app, "Today, with meals", into: &findings)
+
+        // The Board is the family's, so the dish says who it is for.
+        open("Board", in: app)
+        XCTAssertTrue(app.staticTexts["Dinner: Takeaway, for everyone"].waitForExistence(timeout: 5)
+                      || app.otherElements["Dinner: Takeaway, for everyone"].exists, "The Board shows the day's meals")
+        try auditAtLargeText(app, "Board, with meals", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// The allergy checks: an invented person with a nut allergy, a recipe with peanut butter in it,
+    /// and that recipe as tonight's dinner. The dish, its slot and the week each say so (rule 7).
+    @MainActor
+    func testMealAllergyChecksPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add a recipe"].firstMatch, in: app)
+        settle(app)
+        let name = app.textFields["Recipe name"].firstMatch
+        tapWhenVisible(name, in: app)
+        name.typeText("Satay noodles")
+        let ingredients = app.textViews["Ingredients, one on each line"].firstMatch
+        tapWhenVisible(ingredients, in: app)
+        ingredients.typeText("200g rice noodles\n2 tbsp peanut butter")
+        tapWhenVisible(app.buttons["Save recipe"].firstMatch, in: app)
+        settle(app)
+
+        open("Settings", in: app)
+        var steps = 0
+        while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
+            app.navigationBars.buttons.firstMatch.tap()
+            steps += 1
+        }
+        tapWhenVisible(app.buttons["People"].firstMatch, in: app)
+        settle(app)
+        let person = app.textFields["Name"].firstMatch
+        tapWhenVisible(person, in: app)
+        person.typeText("Pip\n")
+        tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pip'")).firstMatch, in: app)
+        settle(app)
+        let allergy = app.textFields["Add an allergy"].firstMatch
+        tapWhenVisible(allergy, in: app)
+        allergy.typeText("nuts\n")
+        XCTAssertTrue(app.staticTexts["nuts"].waitForExistence(timeout: 5), "The allergy is on the profile")
+
+        open("Settings", in: app)
+        steps = 0
+        while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
+            app.navigationBars.buttons.firstMatch.tap()
+            steps += 1
+        }
+        let meals = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch
+        var swipes = 0
+        while !(meals.waitForExistence(timeout: 1) && meals.isHittable) && swipes < 8 {
+            app.swipeDown()
+            swipes += 1
+        }
+        tapWhenVisible(meals, in: app)
+        tapWhenVisible(app.buttons["This week's meals"].firstMatch, in: app)
+        settle(app)
+        let stamp = DateFormatter()
+        stamp.dateFormat = "yyyy-MM-dd"
+        let slot = "meal-\(stamp.string(from: Date()))-dinner"
+        tapWhenVisible(app.buttons[slot].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add a dish"].firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipe'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Satay noodles"].firstMatch, in: app)
+        settle(app)
+        let warning = "Pip: peanut butter contains peanuts (nuts)."
+        XCTAssertTrue(app.staticTexts[warning].waitForExistence(timeout: 5), "The dish warns before it is saved")
+        try auditAtLargeText(app, "A dish with an allergy warning", into: &findings)
+        tapWhenVisible(app.buttons["Add to the plan"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.staticTexts[warning].waitForExistence(timeout: 5), "The slot carries the warning")
+        try auditAtLargeText(app, "A slot with an allergy warning", into: &findings)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+        let row = app.buttons[slot].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.hasSuffix("Check for allergies"), "The week marks the slot: \(row.label)")
+        try auditAtLargeText(app, "The week with an allergy mark", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Tracking: off until switched on. An invented child can have Variety and Good sources only,
+    /// and the week then counts meals for them, with no figure about the child (rule 7).
+    @MainActor
+    func testMealTrackingPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons["People"].firstMatch, in: app)
+        settle(app)
+        let person = app.textFields["Name"].firstMatch
+        tapWhenVisible(person, in: app)
+        person.typeText("Pip\n")
+        tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+        let profile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pip'")).firstMatch
+        XCTAssertTrue(profile.waitForExistence(timeout: 5))
+        // A new profile is an adult's; a parent says this one is a child's.
+        tapWhenVisible(profile, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Adult or child'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Child"].firstMatch, in: app)
+        settle(app)
+
+        open("Settings", in: app)
+        var steps = 0
+        while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
+            app.navigationBars.buttons.firstMatch.tap()
+            steps += 1
+        }
+        let meals = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch
+        var swipes = 0
+        while !(meals.waitForExistence(timeout: 1) && meals.isHittable) && swipes < 8 {
+            app.swipeDown()
+            swipes += 1
+        }
+        tapWhenVisible(meals, in: app)
+        settle(app)
+
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add a recipe"].firstMatch, in: app)
+        settle(app)
+        let name = app.textFields["Recipe name"].firstMatch
+        tapWhenVisible(name, in: app)
+        name.typeText("Cottage pie")
+        let ingredients = app.textViews["Ingredients, one on each line"].firstMatch
+        tapWhenVisible(ingredients, in: app)
+        ingredients.typeText("500g mince\n2 onions\n1kg potatoes")
+        tapWhenVisible(app.buttons["Save recipe"].firstMatch, in: app)
+        settle(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tracking'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Tracking, off", into: &findings)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pip'")).firstMatch, in: app)
+        settle(app)
+        // A child's profile is offered no figures.
+        XCTAssertFalse(app.switches["Calories"].exists, "A child's profile offers no calories")
+        tapWhenVisible(app.switches["Variety"].firstMatch.switches.firstMatch.exists ? app.switches["Variety"].firstMatch.switches.firstMatch : app.switches["Variety"].firstMatch, in: app)
+        tapWhenVisible(app.switches["Good sources"].firstMatch.switches.firstMatch.exists ? app.switches["Good sources"].firstMatch.switches.firstMatch : app.switches["Good sources"].firstMatch, in: app)
+        XCTAssertTrue(app.switches["Iron"].waitForExistence(timeout: 5), "Good sources offers its nutrients")
+        tapWhenVisible(app.switches["Iron"].firstMatch.switches.firstMatch.exists ? app.switches["Iron"].firstMatch.switches.firstMatch : app.switches["Iron"].firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Tracking for a child", into: &findings)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+
+        tapWhenVisible(app.buttons["This week's meals"].firstMatch, in: app)
+        settle(app)
+        let stamp = DateFormatter()
+        stamp.dateFormat = "yyyy-MM-dd"
+        tapWhenVisible(app.buttons["meal-\(stamp.string(from: Date()))-dinner"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add a dish"].firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipe'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Cottage pie"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add to the plan"].firstMatch, in: app)
+        settle(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+        tapWhenVisible(app.buttons["Tracking for this week"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.staticTexts["Different fruit, veg and pulses"].waitForExistence(timeout: 5), "The week counts variety")
+        XCTAssertFalse(app.staticTexts["Calories"].exists, "No figure is shown for a child")
+        try auditAtLargeText(app, "Tracking for the week", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Apple Health: an invented adult whose device this is tracks calories, Health is switched on
+    /// to read and write, and tonight's dinner shows planned beside eaten. HealthKit's own sheet
+    /// can't be answered here, so UI tests get invented figures from an invented app (rule 7).
+    @MainActor
+    func testHealthNutritionPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        func backToSettings() {
+            open("Settings", in: app)
+            var steps = 0
+            while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
+                app.navigationBars.buttons.firstMatch.tap()
+                steps += 1
+            }
+        }
+        func openFromSettings(_ start: String) {
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+            var swipes = 0
+            while !(row.waitForExistence(timeout: 1) && row.isHittable) && swipes < 8 {
+                app.swipeDown()
+                swipes += 1
+            }
+            tapWhenVisible(row, in: app)
+            settle(app)
+        }
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons["People"].firstMatch, in: app)
+        settle(app)
+        let person = app.textFields["Name"].firstMatch
+        tapWhenVisible(person, in: app)
+        person.typeText("Robin\n")
+        tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Robin'")).firstMatch.waitForExistence(timeout: 5))
+
+        backToSettings()
+        openFromSettings("Meals")
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'This device is'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Robin's"].firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add a recipe"].firstMatch, in: app)
+        settle(app)
+        let name = app.textFields["Recipe name"].firstMatch
+        tapWhenVisible(name, in: app)
+        name.typeText("Cottage pie")
+        let ingredients = app.textViews["Ingredients, one on each line"].firstMatch
+        tapWhenVisible(ingredients, in: app)
+        ingredients.typeText("500g mince\n2 onions\n1kg potatoes")
+        tapWhenVisible(app.buttons["Save recipe"].firstMatch, in: app)
+        settle(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tracking'")).firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Robin'")).firstMatch, in: app)
+        settle(app)
+        let calories = app.switches["Calories"].firstMatch
+        tapWhenVisible(calories.switches.firstMatch.exists ? calories.switches.firstMatch : calories, in: app)
+        settle(app)
+
+        backToSettings()
+        openFromSettings("Connections")
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apple Health'")).firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inglenook may'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Read and write"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.staticTexts["For Robin, on this device"].waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "Apple Health, read and write", into: &findings)
+
+        backToSettings()
+        openFromSettings("Meals")
+        tapWhenVisible(app.buttons["This week's meals"].firstMatch, in: app)
+        settle(app)
+        let stamp = DateFormatter()
+        stamp.dateFormat = "yyyy-MM-dd"
+        tapWhenVisible(app.buttons["meal-\(stamp.string(from: Date()))-dinner"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add a dish"].firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipe'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Cottage pie"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add to the plan"].firstMatch, in: app)
+        settle(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+        tapWhenVisible(app.buttons["Tracking for this week"].firstMatch, in: app)
+        settle(app)
+        let ate = app.switches["I ate Cottage pie"].firstMatch
+        tapWhenVisible(ate.switches.firstMatch.exists ? ate.switches.firstMatch : ate, in: app)
+        tapWhenVisible(app.buttons["Copy Cottage pie for my diet app"].firstMatch, in: app)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Copied: Cottage pie:'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Calories today: Planned' AND label ENDSWITH 'eaten 1,750 kcal (from Diet app)'")).firstMatch.waitForExistence(timeout: 5),
+                      "Planned shows beside what Health says was eaten")
+        try auditAtLargeText(app, "Tracking with Apple Health", into: &findings)
+        app.swipeUp()
+        try auditAtLargeText(app, "Tracking with Apple Health, further down", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Food labels: off until switched on, then a barcode typed in and looked up, the label kept,
+    /// and the label's own screen. UI tests have no network, so the product is invented (rule 7).
+    @MainActor
+    func testFoodLabelsPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Food labels'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Food labels, off", into: &findings)
+
+        let field = app.textFields["Barcode digits"].firstMatch
+        tapWhenVisible(field, in: app)
+        field.typeText("5000157024671")
+        tapWhenVisible(app.buttons["Look up"].firstMatch, in: app)
+        XCTAssertTrue(app.staticTexts["Food labels is off. Switch it on above to look a barcode up."].waitForExistence(timeout: 5),
+                      "Nothing is looked up while the source is off")
+
+        let toggle = app.switches["Look barcodes up at Open Food Facts"].firstMatch
+        tapWhenVisible(toggle, in: app)
+        if toggle.value as? String != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        settle(app)
+        tapWhenVisible(app.buttons["Look up"].firstMatch, in: app)
+        XCTAssertTrue(app.staticTexts["Found Beanco Baked beans in tomato sauce, 415 g."].waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "Food labels, one kept", into: &findings)
+
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Beanco Baked beans'")).firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.staticTexts["Contains soya. May contain milk."].waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "A label", into: &findings)
+        let use = app.textFields["The ingredient or item this product is"].firstMatch
+        tapWhenVisible(use, in: app)
+        use.typeText("baked beans\n")
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+        XCTAssertTrue(app.staticTexts["Used for baked beans"].waitForExistence(timeout: 5) ||
+                      app.buttons.matching(NSPredicate(format: "label CONTAINS 'Used for baked beans'")).firstMatch.exists)
+        try auditAtLargeText(app, "Food labels, one in use", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// The shopping list: a recipe, tonight's dinner cooked from it, the preview of what that adds,
+    /// the list by aisle with something added by hand, an item ticked off, and the cupboard.
+    /// Invented food only (rule 7).
+    @MainActor
+    func testShoppingListPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add a recipe"].firstMatch, in: app)
+        settle(app)
+        let name = app.textFields["Recipe name"].firstMatch
+        tapWhenVisible(name, in: app)
+        name.typeText("Cottage pie")
+        let ingredients = app.textViews["Ingredients, one on each line"].firstMatch
+        tapWhenVisible(ingredients, in: app)
+        ingredients.typeText("500g mince\n2 onions")
+        tapWhenVisible(app.buttons["Save recipe"].firstMatch, in: app)
+        settle(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+
+        tapWhenVisible(app.buttons["This week's meals"].firstMatch, in: app)
+        settle(app)
+        let stamp = DateFormatter()
+        stamp.dateFormat = "yyyy-MM-dd"
+        tapWhenVisible(app.buttons["meal-\(stamp.string(from: Date()))-dinner"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add a dish"].firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipe'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Cottage pie"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add to the plan"].firstMatch, in: app)
+        settle(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+
+        tapWhenVisible(app.buttons["Add what these meals need to the list"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.staticTexts["Mince, 500 g"].waitForExistence(timeout: 5), "With nobody named, the recipe is bought as it stands")
+        try auditAtLargeText(app, "From the meals", into: &findings)
+        tapWhenVisible(app.buttons["Add 2 items"].firstMatch, in: app)
+        settle(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Shopping list'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Shopping list", into: &findings)
+        let item = app.textFields["Item to add"].firstMatch
+        tapWhenVisible(item, in: app)
+        item.typeText("Loo roll\n")
+        let mince = app.buttons["Mince, 500 g. For Cottage pie"].firstMatch
+        tapWhenVisible(mince, in: app)
+        XCTAssertTrue(app.buttons["Clear what's bought"].waitForExistence(timeout: 5), "A ticked item moves to Bought")
+        XCTAssertTrue(app.buttons["Loo roll. Added by hand"].exists, "Something added by hand is on the same list")
+        app.swipeUp()
+        try auditAtLargeText(app, "Shopping list, with one bought", into: &findings)
+
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'In the cupboard'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "In the cupboard", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Shops: two shops and a rule sending fruit and veg to one of them, then the list split by
+    /// shop, one shop's list, and an item with its "Find at" link. Invented shopping (rule 7).
+    @MainActor
+    func testShopListsPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Shops'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Shops, none chosen", into: &findings)
+        for shop in ["Tesco", "Waitrose"] {
+            let toggle = app.switches[shop].firstMatch
+            tapWhenVisible(toggle, in: app)
+            if toggle.value as? String != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        }
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Everything else'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Tesco"].firstMatch, in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Fruit and veg'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Waitrose"].firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Shops, with rules", into: &findings)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Shopping list'")).firstMatch, in: app)
+        settle(app)
+        for item in ["Carrots", "Rice"] {
+            let field = app.textFields["Item to add"].firstMatch
+            tapWhenVisible(field, in: app)
+            field.typeText("\(item)\n")
+        }
+        // The rules put each item on one shop's list.
+        XCTAssertTrue(app.buttons["Waitrose, 1 to buy"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Tesco, 1 to buy"].exists)
+        app.swipeUp()
+        try auditAtLargeText(app, "Shopping list, by shop", into: &findings)
+
+        tapWhenVisible(app.buttons["Waitrose, 1 to buy"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.buttons["Tick off Carrots"].waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "Waitrose's list", into: &findings)
+        tapWhenVisible(app.buttons["Carrots"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.buttons["Find at Waitrose"].waitForExistence(timeout: 5) || app.links["Find at Waitrose"].exists,
+                      "An item at a shop with a search offers it")
+        try auditAtLargeText(app, "An item", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Price checks: two shops, name brands from whichever is cheapest, price checks on, then a
+    /// check from the shopping list. UI tests have no network, so the prices are invented (rule 7).
+    @MainActor
+    func testPriceChecksPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Shops'")).firstMatch, in: app)
+        settle(app)
+        for shop in ["Tesco", "Asda"] {
+            let toggle = app.switches[shop].firstMatch
+            tapWhenVisible(toggle, in: app)
+            if toggle.value as? String != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        }
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Everything else'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Tesco"].firstMatch, in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Name brands'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Cheapest of your shops"].firstMatch, in: app)
+        let checks = app.switches["Check prices with Claude"].firstMatch
+        tapWhenVisible(checks, in: app)
+        if checks.value as? String != "1" { checks.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        settle(app)
+        app.swipeUp()
+        try auditAtLargeText(app, "Shops, price checks on", into: &findings)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Shopping list'")).firstMatch, in: app)
+        settle(app)
+        let field = app.textFields["Item to add"].firstMatch
+        tapWhenVisible(field, in: app)
+        field.typeText("Beans\n")
+        tapWhenVisible(app.buttons["Tesco, 1 to buy"].firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons["Beans"].firstMatch, in: app)
+        settle(app)
+        let brand = app.textFields["Brand"].firstMatch
+        tapWhenVisible(brand, in: app)
+        brand.typeText("Heinz\n")
+        settle(app)
+        XCTAssertTrue(app.staticTexts["Prices not checked, so this is the first of your shops"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+
+        tapWhenVisible(app.buttons["Check prices now"].firstMatch, in: app)
+        XCTAssertTrue(app.staticTexts["Found prices for 1 of 1 item."].waitForExistence(timeout: 5))
+        // Asda's invented price is the lower one, so the beans move to its list.
+        let asda = app.buttons["Asda, 1 to buy, about £3.00"].firstMatch
+        XCTAssertTrue(asda.waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "Shopping list, prices checked", into: &findings)
+        tapWhenVisible(asda, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Asda's list, with a rough total", into: &findings)
+        tapWhenVisible(app.buttons["Beans"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Cheapest: Asda £3.00 (Tesco £3.50), seen'")).firstMatch.waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "An item with prices", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Find a time, from Today. It needs Calendars on, so iOS is allowed when it asks.
     @MainActor
     func testFindATimePassesTheAudit() throws {

@@ -97,6 +97,11 @@ struct SettingsView: View {
                         SettingsRow("Week names", value: model.weekName(on: Date()) ?? "Off", systemImage: "calendar", tint: .red)
                     }
                     NavigationLink {
+                        MealsSettingsView()
+                    } label: {
+                        SettingsRow("Meals", value: RecipesView.count(model.meals.recipes.count), systemImage: "fork.knife", tint: .yellow)
+                    }
+                    NavigationLink {
                         ExtraSupportView()
                     } label: {
                         SettingsRow("Extra support", value: model.extraSupport.isOn ? "On" : "Off",
@@ -440,6 +445,10 @@ struct ConnectorView: View {
                 } footer: {
                     FooterText("At Ages and interests, a cloud brain sees each person as a label such as Child B, 9, with their likes, dislikes, food, access needs and memberships, and every allergy, because a suggestion that ignores one is worse than none. Names and notes go only to Claude, ChatGPT or Gemini on your own key, and only at Everything. Answers still show names on this device. With read and write, the brain can propose adding to a profile, under the learning switches in What Inglenook knows.")
                 }
+            }
+
+            if manifest.id == .health {
+                HealthSourceSection()
             }
 
             if manifest.id == .travel {
@@ -816,6 +825,18 @@ struct KnowsView: View {
 
             CheckInsKnownSection()
             KnowsProfilesSections()
+
+            Section {
+                NavigationLink {
+                    RecipesView()
+                } label: {
+                    ValueRow("Recipes", value: RecipesView.count(model.meals.recipes.count))
+                }
+            } header: {
+                Text("Meals")
+            } footer: {
+                FooterText("Recipes you added. Tap to change or delete them.")
+            }
 
             Section {
                 // Check-ins learn only with Learning what works on in Extra support; otherwise the switch is absent.

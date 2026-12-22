@@ -358,7 +358,7 @@ public enum PromptBuilder {
 
         You may also propose a skill: a routine Inglenook runs on a schedule, such as checking next week for clashes
         every Sunday. A skill is an instruction to you plus the actions it may use. The family approves it first.
-        You may propose short facts to remember, such as who drives on Tuesdays.\(profileLine(policy))
+        You may propose short facts to remember, such as who drives on Tuesdays.\(profileLine(policy))\(mealsLine(policy))
 
         \(guided ? guidedFormat : jsonFormat)
         """
@@ -370,6 +370,15 @@ public enum PromptBuilder {
         guard policy.allows(.read, on: .profiles) else { return "" }
         return "\nFamily profiles in the context name each person by a label such as Child B. Use the label, or the name "
             + "if the profile gives one; never guess a name. Always respect every allergy and access need in a profile."
+    }
+
+    /// Meals in the context are the family's plan and recipe book. The brain is told to prefer the
+    /// family's own recipes, to respect profiles, and never to give a figure about what anyone eats.
+    private static func mealsLine(_ policy: AccessPolicy) -> String {
+        guard policy.allows(.read, on: .meals) else { return "" }
+        return "\nMeals in the context are the family's plan and their recipes. When asked for meal ideas, prefer their own "
+            + "recipes, don't repeat a dish in the same week, and never suggest a food someone eating it is allergic to. "
+            + "Do not give calories, weights or any nutrition figure for anyone, and never for a child."
     }
 
     /// The reply itself, for every brain: words for the family, with the items it is about named by id
