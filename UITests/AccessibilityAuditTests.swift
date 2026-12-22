@@ -1189,7 +1189,8 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["Tesco"].firstMatch, in: app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Name brands'")).firstMatch, in: app)
         tapWhenVisible(app.buttons["Cheapest of your shops"].firstMatch, in: app)
-        let checks = app.switches["Check prices with Claude"].firstMatch
+        // Named after the brain in use, or plain "Check prices" for one that can't search the web.
+        let checks = app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Check prices'")).firstMatch
         tapWhenVisible(checks, in: app)
         if checks.value as? String != "1" { checks.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
         settle(app)

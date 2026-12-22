@@ -1789,6 +1789,18 @@ struct MealBrainTests {
         return calendar
     }
 
+    /// Meals shown to a cloud brain at this level.
+    private func policy(_ visibility: CloudVisibility = .full, access: AccessLevel = .read) -> AccessPolicy {
+        var policy = AccessPolicy()
+        policy.set(Grant(access: access, cloudVisibility: visibility), for: .meals)
+        return policy
+    }
+
+    private func body(_ request: URLRequest) throws -> [String: Any] {
+        let sent = try #require(request.httpBody)
+        return try #require(try JSONSerialization.jsonObject(with: sent) as? [String: Any])
+    }
+
     private func book() -> MealBook {
         var book = MealBook()
         book.shops = ShopRules(shops: [.tesco, .asda, butcher],
@@ -1835,7 +1847,7 @@ struct MealBrainTests {
         #expect(!prompt.contains("carrots"))
         #expect(!prompt.contains("Butcher"))
 
-        let request = try PriceCheck.request(settings: BrainSettings(kind: .claude), apiKey: "key", queries: wanted)
+        let request = try PriceCheck.request(settings: BrainSettings(kind: .claude), apiKey: "key", policy: policy(), queries: wanted)
         #expect(request.url?.host == "api.anthropic.com")
         let sent = try #require(request.httpBody)
         let body = try #require(try JSONSerialization.jsonObject(with: sent) as? [String: Any])
@@ -1845,11 +1857,125 @@ struct MealBrainTests {
         #expect((body["messages"] as? [[String: Any]])?.count == 1)
     }
 
-    @Test func onlyClaudeOnAKeyCanCheck() {
+    @Test func onlyABrainOnYourKeyCanCheck() {
         let wanted = PriceCheck.wanted(in: book(), at: now)
-        #expect(throws: BrainError.missingAPIKey) { try PriceCheck.request(settings: BrainSettings(kind: .claude), apiKey: " ", queries: wanted) }
-        #expect(throws: BrainError.self) { try PriceCheck.request(settings: BrainSettings(kind: .openAI), apiKey: "key", queries: wanted) }
-        #expect(!PriceCheck.supports(.onDevice))
+        for kind in [BrainKind.claude, .openAI, .gemini] {
+            #expect(PriceCheck.supports(kind))
+            #expect(throws: BrainError.missingAPIKey) { try PriceCheck.request(settings: BrainSettings(kind: kind), apiKey: " ", policy: policy(), queries: wanted) }
+        }
+        for kind in [BrainKind.onDevice, .privateCloud, .ollama] {
+            #expect(!PriceCheck.supports(kind))
+            #expect(PriceCheck.searcher(kind) == nil)
+            #expect(throws: PriceCheck.Refusal.noWebSearch) { try PriceCheck.request(settings: BrainSettings(kind: kind), apiKey: "key", policy: policy(), queries: wanted) }
+            #expect(PriceCheck.problem(kind: kind, hasKey: true, policy: policy())?.hasPrefix("Checking prices needs Claude, ChatGPT or Gemini") == true)
+        }
+        #expect(PriceCheck.searcher(.openAI) == "ChatGPT")
+        #expect(PriceCheck.provider(.gemini) == "Google")
+    }
+
+    @Test func noRequestIsBuiltUnlessMealsIsShownAtEverything() {
+        let wanted = PriceCheck.wanted(in: book(), at: now)
+        // Meal names only, Meals off for reading, or nothing chosen: item names are ingredients, so nothing is built.
+        for low in [policy(.summary), policy(.none), policy(.full, access: .off), AccessPolicy()] {
+            for kind in [BrainKind.claude, .openAI, .gemini] {
+                #expect(!PriceCheck.mayShowItems(to: kind, policy: low))
+                #expect(throws: PriceCheck.Refusal.notShown) {
+                    try PriceCheck.request(settings: BrainSettings(kind: kind), apiKey: "key", policy: low, queries: wanted)
+                }
+                #expect(PriceCheck.problem(kind: kind, hasKey: true, policy: low)?.contains("set A cloud brain may see to Everything") == true)
+            }
+        }
+        #expect(PriceCheck.problem(kind: .gemini, hasKey: false, policy: policy()) == "Add your Gemini key in Settings, Brain.")
+        #expect(PriceCheck.problem(kind: .openAI, hasKey: true, policy: policy()) == nil)
+    }
+
+    @Test func chatGPTIsAskedThroughTheResponsesAPIWithWebSearch() throws {
+        let wanted = PriceCheck.wanted(in: book(), at: now)
+        let request = try PriceCheck.request(settings: BrainSettings(kind: .openAI, model: "gpt-test"), apiKey: " sk-invented ",
+                                             policy: policy(), queries: wanted)
+        #expect(request.url?.absoluteString == "https://api.openai.com/v1/responses")
+        #expect(BrainSettings(kind: .openAI).hosts.contains(request.url?.host ?? ""))
+        #expect(request.httpMethod == "POST")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer sk-invented")
+        let body = try body(request)
+        #expect(body["model"] as? String == "gpt-test")
+        #expect(body["store"] as? Bool == false)
+        #expect(body["instructions"] as? String == PriceCheck.system)
+        #expect(body["input"] as? String == PriceCheck.prompt(for: wanted))
+        #expect(body["max_tool_calls"] as? Int == 4)
+        let tool = try #require((body["tools"] as? [[String: Any]])?.first)
+        #expect(tool["type"] as? String == "web_search")
+        #expect(tool["user_location"] as? [String: String] == ["type": "approximate", "country": "GB"])
+        // Nothing from the vault but the prompt: no list, no people.
+        let sent = String(decoding: try #require(request.httpBody), as: UTF8.self)
+        #expect(!sent.contains("carrots") && !sent.contains("ketchup"))
+    }
+
+    @Test func geminiIsAskedWithGoogleSearchGrounding() throws {
+        let wanted = PriceCheck.wanted(in: book(), at: now)
+        let request = try PriceCheck.request(settings: BrainSettings(kind: .gemini, model: "gemini-test"), apiKey: "AIza-invented",
+                                             policy: policy(), queries: wanted)
+        #expect(request.url?.absoluteString == "https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent")
+        #expect(BrainSettings(kind: .gemini).hosts.contains(request.url?.host ?? ""))
+        #expect(request.value(forHTTPHeaderField: "x-goog-api-key") == "AIza-invented")
+        #expect(request.url?.query == nil)
+        let body = try body(request)
+        #expect(body["store"] as? Bool == false)
+        let system = try #require(body["systemInstruction"] as? [String: Any])
+        #expect((system["parts"] as? [[String: String]])?.first?["text"] == PriceCheck.system)
+        let contents = try #require(body["contents"] as? [[String: Any]])
+        #expect(contents.count == 1)
+        #expect(contents[0]["role"] as? String == "user")
+        #expect((contents[0]["parts"] as? [[String: String]])?.first?["text"] == PriceCheck.prompt(for: wanted))
+        let tools = try #require(body["tools"] as? [[String: Any]])
+        #expect(tools.count == 1 && tools[0]["google_search"] is [String: Any])
+    }
+
+    @Test func chatGPTsAnswerIsReadWithoutItsSearchesOrCitations() throws {
+        let wanted = PriceCheck.wanted(in: book(), at: now)
+        let data = try JSONSerialization.data(withJSONObject: [
+            "id": "resp_invented", "status": "completed",
+            "output": [
+                ["type": "web_search_call", "id": "ws_1", "status": "completed",
+                 "action": ["type": "search", "query": "Heinz baked beans Tesco price"]],
+                ["type": "message", "id": "msg_1", "role": "assistant", "status": "completed",
+                 "content": [["type": "output_text", "text": "PRICE|1|tesco|350|4 x 415 g\nPRICE|1|asda|300|4 x 415 g",
+                              "annotations": [["type": "url_citation", "start_index": 0, "end_index": 26,
+                                               "url": "https://shop.example/beans", "title": "Beans"]]]]]
+            ]
+        ])
+        let reply = try PriceCheck.reply(from: data, kind: .openAI)
+        #expect(reply.paused == nil)
+        let prices = PriceCheck.prices(from: reply.text, queries: wanted, at: now)
+        #expect(prices.map(\.pence) == [350, 300])
+        #expect(prices.map(\.shop) == [.tesco, .asda])
+        #expect(throws: BrainError.self) { try PriceCheck.reply(from: Data(#"{"error":{}}"#.utf8), kind: .openAI) }
+    }
+
+    @Test func geminisAnswerIsReadWithoutItsThoughtsOrGrounding() throws {
+        let wanted = PriceCheck.wanted(in: book(), at: now)
+        let data = try JSONSerialization.data(withJSONObject: [
+            "candidates": [[
+                "content": ["role": "model", "parts": [
+                    ["text": "PRICE|2|tesco|999|1 l", "thought": true],
+                    ["text": "PRICE|2|tesco|210|1 l\n"],
+                    ["text": "PRICE|2|asda|195|1 l"]
+                ]],
+                "finishReason": "STOP",
+                "groundingMetadata": [
+                    "webSearchQueries": ["Oatly oat milk Tesco price"],
+                    "groundingChunks": [["web": ["uri": "https://grounding.example/1", "title": "shop.example"]]]
+                ]
+            ]]
+        ])
+        let reply = try PriceCheck.reply(from: data, kind: .gemini)
+        #expect(reply.paused == nil)
+        let prices = PriceCheck.prices(from: reply.text, queries: wanted, at: now)
+        #expect(prices.map(\.pence) == [210, 195])
+        #expect(prices.allSatisfy { $0.itemKey == wanted[1].itemKey })
+        #expect(throws: BrainError.self) { try PriceCheck.reply(from: Data(#"{"promptFeedback":{}}"#.utf8), kind: .gemini) }
+        // A Claude reply read as Gemini's is unreadable, not a reply with no prices.
+        #expect(throws: BrainError.self) { try PriceCheck.reply(from: Data(#"{"content":[]}"#.utf8), kind: .gemini) }
     }
 
     @Test func aPausedSearchIsSentBackAsItCame() throws {
@@ -1858,9 +1984,9 @@ struct MealBrainTests {
             "stop_reason": "pause_turn",
             "content": [["type": "text", "text": "Searching"], ["type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search"]]
         ])
-        let reply = try PriceCheck.reply(from: data)
+        let reply = try PriceCheck.reply(from: data, kind: .claude)
         let paused = try #require(reply.paused)
-        let request = try PriceCheck.request(settings: BrainSettings(kind: .claude), apiKey: "key", queries: wanted, paused: paused)
+        let request = try PriceCheck.request(settings: BrainSettings(kind: .claude), apiKey: "key", policy: policy(), queries: wanted, paused: paused)
         let sent = try #require(request.httpBody)
         let body = try #require(try JSONSerialization.jsonObject(with: sent) as? [String: Any])
         let messages = try #require(body["messages"] as? [[String: Any]])
@@ -1869,8 +1995,8 @@ struct MealBrainTests {
         #expect((messages[1]["content"] as? [[String: Any]])?.count == 2)
 
         let done = try JSONSerialization.data(withJSONObject: ["stop_reason": "end_turn", "content": [["type": "text", "text": "PRICE|1|asda|300|4 x 415 g"]]])
-        #expect(try PriceCheck.reply(from: done).paused == nil)
-        #expect(throws: BrainError.self) { try PriceCheck.reply(from: Data("no".utf8)) }
+        #expect(try PriceCheck.reply(from: done, kind: .claude).paused == nil)
+        #expect(throws: BrainError.self) { try PriceCheck.reply(from: Data("no".utf8), kind: .claude) }
     }
 
     @Test func priceLinesAreReadAndEverythingElseIgnored() {
