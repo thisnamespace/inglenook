@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 // Meals and groceries, step 9 (docs/plans/meals.md, section 6): what is on a packet, by its barcode,
 // from Open Food Facts. A source of its own, off by default, with one host. Only the barcode goes.

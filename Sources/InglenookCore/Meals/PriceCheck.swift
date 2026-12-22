@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 // Meals and groceries, step 11 (docs/plans/meals.md, section 8): prices for "Cheapest of" rules.
 // Inglenook has no price feed and fetches no shop pages. A brain on the user's own key searches the
