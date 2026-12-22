@@ -604,3 +604,78 @@ struct ShopRuleTests {
         #expect(read == rules)
     }
 }
+
+@Suite("Meal book")
+struct MealBookTests {
+    private let pie = recipe("Cottage pie", "500 g mince", "1 kg potatoes")
+
+    @Test func savingARecipeTidiesItAndReplacesByID() throws {
+        var book = MealBook()
+        let saved = try book.save(Recipe(id: pie.id, title: "  Cottage pie ", ingredients: pie.ingredients))
+        #expect(saved.title == "Cottage pie")
+        var renamed = saved
+        renamed.title = "Shepherd's pie"
+        try book.save(renamed)
+        #expect(book.recipes.map(\.title) == ["Shepherd's pie"])
+        #expect(throws: RecipeError.noTitle) { try book.save(Recipe(title: "", ingredients: pie.ingredients)) }
+    }
+
+    @Test func renamingARecipeRenamesItsMeals() throws {
+        var book = MealBook()
+        try book.save(pie)
+        book.plan.add(Dish(recipeID: pie.id, title: "Cottage pie", eaters: family), on: monday, at: .dinner)
+        var renamed = pie
+        renamed.title = "Shepherd's pie"
+        try book.save(renamed)
+        #expect(book.plan.meal(on: monday, at: .dinner)?.dishes[0].title == "Shepherd's pie")
+    }
+
+    @Test func deletingARecipeLeavesItsMealsAsNotes() throws {
+        var book = MealBook()
+        try book.save(pie)
+        book.plan.add(Dish(recipeID: pie.id, title: "Cottage pie", eaters: family), on: monday, at: .dinner)
+        book.deleteRecipe(pie.id)
+        #expect(book.recipes.isEmpty)
+        let dish = book.plan.meal(on: monday, at: .dinner)?.dishes[0]
+        #expect(dish?.title == "Cottage pie")
+        #expect(dish?.recipeID == nil)
+        #expect(GroceryBuilder.needs(for: book.plan, days: [monday], recipes: book.recipes).toBuy.isEmpty)
+    }
+
+    @Test func theBookIsFullAtItsLimit() throws {
+        var book = MealBook(recipes: (0..<MealBook.maxRecipes).map { Recipe(title: "Recipe \($0)", ingredients: [Ingredient(name: "egg")]) })
+        #expect(throws: MealBook.BookError.full) { try book.save(pie) }
+        // One already in the book can still be changed.
+        var first = book.recipes[0]
+        first.serves = 2
+        try book.save(first)
+        #expect(book.recipes[0].serves == 2)
+    }
+
+    @Test func recipesListByTitle() throws {
+        var book = MealBook()
+        for title in ["stew", "Apple crumble", "Bolognese"] { try book.save(Recipe(title: title, ingredients: [Ingredient(name: "egg")])) }
+        #expect(book.recipesByTitle.map(\.title) == ["Apple crumble", "Bolognese", "stew"])
+    }
+
+    @Test func oneUnreadableRecipeDoesNotLoseTheBook() throws {
+        let json = #"{"recipes":[{"title":"Porridge","ingredients":[{"name":"oats"}]},{"nonsense":true}],"cupboard":["salt"]}"#
+        let book = try JSONDecoder().decode(MealBook.self, from: Data(json.utf8))
+        #expect(book.recipes.map(\.title) == ["Porridge"])
+        #expect(book.cupboard == ["salt"])
+    }
+
+    @Test func theVaultKeepsMealsAndOlderVaultsStillOpen() throws {
+        var vault = Vault()
+        #expect(vault.meals.isEmpty)
+        try vault.meals.save(pie)
+        vault.meals.plan.add(Dish(recipeID: pie.id, title: "Cottage pie", eaters: family), on: monday, at: .dinner)
+        let read = try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault))
+        #expect(read.meals == vault.meals)
+        // A vault written before meals existed.
+        let older = try JSONDecoder().decode(Vault.self, from: Data(#"{"version":1}"#.utf8))
+        #expect(older.meals.isEmpty)
+        // A backup carries the recipe book to another device.
+        #expect(vault.forAnotherDevice().meals == vault.meals)
+    }
+}

@@ -83,6 +83,9 @@ public struct Vault: Codable, Sendable, Equatable {
     public var app: AppSettings
     /// Settings, Week names: names that take turns week by week, such as "Week A" and "Week B". Off by default.
     public var weekCycle: WeekCycle
+    /// Meals and groceries: recipes, the week's meals, the grocery list, the cupboard and the shop
+    /// rules. Empty by default. Listed in Settings, Meals and What Inglenook knows (rule 6).
+    public var meals: MealBook
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -109,7 +112,8 @@ public struct Vault: Codable, Sendable, Equatable {
         profiles: ProfileBook = .empty,
         travel: TravelSettings = .standard,
         app: AppSettings = .standard,
-        weekCycle: WeekCycle = .off
+        weekCycle: WeekCycle = .off,
+        meals: MealBook = .empty
     ) {
         self.version = Vault.currentVersion
         self.policy = policy
@@ -144,6 +148,7 @@ public struct Vault: Codable, Sendable, Equatable {
         self.travel = travel
         self.app = app
         self.weekCycle = weekCycle
+        self.meals = meals
     }
 
     enum CodingKeys: String, CodingKey {
@@ -151,7 +156,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers
         case captureInboxKey
-        case taskTimer, checkInTrials, profiles, travel, weekCycle
+        case taskTimer, checkInTrials, profiles, travel, weekCycle, meals
         case app
     }
 
@@ -196,6 +201,7 @@ public struct Vault: Codable, Sendable, Equatable {
         travel = (try? c.decodeIfPresent(TravelSettings.self, forKey: .travel)) ?? .standard
         app = (try? c.decodeIfPresent(AppSettings.self, forKey: .app)) ?? .standard
         weekCycle = (try? c.decodeIfPresent(WeekCycle.self, forKey: .weekCycle)) ?? .off
+        meals = (try? c.decodeIfPresent(MealBook.self, forKey: .meals)) ?? .empty
     }
 
     /// The saved key for a brain on the user's own account, or nil.

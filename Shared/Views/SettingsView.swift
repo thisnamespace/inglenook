@@ -127,6 +127,16 @@ struct SettingsView: View {
 
                 Section {
                     NavigationLink {
+                        MealsSettingsView()
+                    } label: {
+                        ValueRow("Meals", value: RecipesView.count(model.meals.recipes.count))
+                    }
+                } footer: {
+                    FooterText("The family's recipes.")
+                }
+
+                Section {
+                    NavigationLink {
                         ExtraSupportView()
                     } label: {
                         ValueRow("Extra support", value: model.extraSupport.isOn ? "On" : "Off")
@@ -822,6 +832,18 @@ struct KnowsView: View {
 
             CheckInsKnownSection()
             KnowsProfilesSections()
+
+            Section {
+                NavigationLink {
+                    RecipesView()
+                } label: {
+                    ValueRow("Recipes", value: RecipesView.count(model.meals.recipes.count))
+                }
+            } header: {
+                Text("Meals")
+            } footer: {
+                FooterText("Recipes you added. Tap to change or delete them.")
+            }
 
             Section {
                 // Check-ins learn only with Learning what works on in Extra support; otherwise the switch is absent.

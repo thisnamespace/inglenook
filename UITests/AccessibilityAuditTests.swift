@@ -583,6 +583,51 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Settings, Meals: the recipe book empty, a recipe being typed with its lines read back, and
+    /// the book with the recipe saved. An invented recipe (rule 7).
+    @MainActor
+    func testRecipesPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Meals", into: &findings)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.staticTexts["No recipes yet"].waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "Recipes, empty", into: &findings)
+
+        tapWhenVisible(app.buttons["Add a recipe"].firstMatch, in: app)
+        settle(app)
+        // Before typing, so the keyboard doesn't cover the rows being audited. The filled-in editor
+        // is audited below, once the recipe is saved and opened again.
+        try auditAtLargeText(app, "New recipe", into: &findings)
+        let name = app.textFields["Recipe name"].firstMatch
+        tapWhenVisible(name, in: app)
+        name.typeText("Cottage pie")
+        let ingredients = app.textViews["Ingredients, one on each line"].firstMatch
+        tapWhenVisible(ingredients, in: app)
+        ingredients.typeText("500g mince\n2 onions, chopped")
+        // Plain code reads each line back as an amount, a unit and a food.
+        XCTAssertTrue(app.staticTexts["500 g mince"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["2 onions, chopped"].exists)
+
+        tapWhenVisible(app.buttons["Save recipe"].firstMatch, in: app)
+        settle(app)
+        let saved = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cottage pie'")).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 5), "The saved recipe is listed in the book")
+        try auditAtLargeText(app, "Recipes", into: &findings)
+        tapWhenVisible(saved, in: app)
+        settle(app)
+        XCTAssertTrue(app.staticTexts["500 g mince"].waitForExistence(timeout: 5), "The saved recipe opens with its ingredients")
+        try auditAtLargeText(app, "Recipe", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Find a time, from Today. It needs Calendars on, so iOS is allowed when it asks.
     @MainActor
     func testFindATimePassesTheAudit() throws {

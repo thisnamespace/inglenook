@@ -1,0 +1,235 @@
+import InglenookCore
+import SwiftUI
+
+// Meals and groceries (roadmap 2.14, docs/plans/meals.md). Step 2: the recipe book. Recipes are
+// the family's own entries, kept in the vault and listed here and in What Inglenook knows (rule 6).
+// Function first: these screens use the plainest patterns, and the design is reviewed once the
+// rest is built (Michael, 22 Dec 2026).
+
+/// Settings, Meals.
+struct MealsSettingsView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Form {
+            Section {
+                NavigationLink {
+                    RecipesView()
+                } label: {
+                    ValueRow("Recipes", value: RecipesView.count(model.meals.recipes.count))
+                }
+            } footer: {
+                FooterText("What the family cooks. Kept in Inglenook's vault on this device, and in an encrypted copy if you make one.")
+            }
+        }
+        .navigationTitle("Meals")
+    }
+}
+
+/// The recipe book: every recipe by name, with a way to add one.
+struct RecipesView: View {
+    @Environment(AppModel.self) private var model
+
+    static func count(_ recipes: Int) -> String {
+        switch recipes {
+        case 0: "None"
+        case 1: "1 recipe"
+        default: "\(recipes) recipes"
+        }
+    }
+
+    var body: some View {
+        let recipes = model.meals.recipesByTitle
+        Form {
+            Section {
+                NavigationLink("Add a recipe") { RecipeEditor(recipeID: nil) }
+            }
+            Section {
+                if recipes.isEmpty {
+                    Text("No recipes yet")
+                }
+                ForEach(recipes) { recipe in
+                    NavigationLink {
+                        RecipeEditor(recipeID: recipe.id)
+                    } label: {
+                        RecipeRow(recipe: recipe)
+                    }
+                }
+                .onDelete { offsets in
+                    for index in offsets where recipes.indices.contains(index) { model.deleteRecipe(recipes[index].id) }
+                }
+            } header: {
+                Text("Recipes")
+            } footer: {
+                FooterText("Tap a recipe to change or delete it.")
+            }
+        }
+        .navigationTitle("Recipes")
+    }
+}
+
+/// A recipe's name, with how many it serves and how long it takes.
+struct RecipeRow: View {
+    let recipe: Recipe
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(recipe.title)
+            Text(summary)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var summary: String {
+        var parts = ["Serves \(recipe.serves)"]
+        if let minutes = recipe.minutes { parts.append("\(minutes) minutes") }
+        parts.append(recipe.ingredients.count == 1 ? "1 ingredient" : "\(recipe.ingredients.count) ingredients")
+        return parts.joined(separator: ", ")
+    }
+}
+
+/// Adds a recipe, or changes or deletes one. Ingredients and steps are typed or pasted one to a
+/// line, and plain code reads each ingredient's amount, unit and food.
+struct RecipeEditor: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let recipeID: UUID?
+
+    @State private var loaded = false
+    @State private var title = ""
+    @State private var serves = 4
+    @State private var minutes = ""
+    @State private var ingredients = ""
+    @State private var steps = ""
+    @State private var tags = ""
+    @State private var error: String?
+    @State private var confirmingDelete = false
+
+    private var saved: Recipe? { recipeID.flatMap { model.meals.recipe($0) } }
+    private var read: [Ingredient] { IngredientParser.ingredients(from: ingredients) }
+
+    var body: some View {
+        let read = read
+        Form {
+            Section {
+                TextField("Name", text: $title)
+                    .accessibilityLabel("Recipe name")
+                Stepper("Serves \(serves)", value: $serves, in: 1...Recipe.maxServes)
+                TextField("Minutes to make", text: $minutes)
+                    #if os(iOS)
+                    .keyboardType(.numberPad)
+                    #endif
+            } footer: {
+                FooterText("Serves is in adult portions. A child's portion counts as half.")
+            }
+
+            Section {
+                TextEditor(text: $ingredients)
+                    .frame(minHeight: 140)
+                    .accessibilityLabel("Ingredients, one on each line")
+            } header: {
+                Text("Ingredients")
+            } footer: {
+                FooterText("One on each line, such as \"400 g mince\" or \"2 onions, chopped\". You can paste a whole list.")
+            }
+
+            if !read.isEmpty {
+                Section {
+                    ForEach(read) { ingredient in
+                        Text(ingredient.line)
+                    }
+                } header: {
+                    Text(read.count == 1 ? "Read as 1 ingredient" : "Read as \(read.count) ingredients")
+                } footer: {
+                    FooterText("How Inglenook read each line. Change a line above if one is wrong.")
+                }
+            }
+
+            Section {
+                TextEditor(text: $steps)
+                    .frame(minHeight: 140)
+                    .accessibilityLabel("Steps, one on each line")
+            } header: {
+                Text("Steps")
+            } footer: {
+                FooterText("One step on each line. Leave it empty if you know the recipe.")
+            }
+
+            Section {
+                TextField("Tags, such as quick, vegetarian", text: $tags)
+                    .accessibilityLabel("Tags, separated by commas")
+            } footer: {
+                if let saved {
+                    FooterText("\(saved.source.label). \(saved.createdAt.formatted(date: .long, time: .omitted)).")
+                }
+            }
+
+            Section {
+                Button("Save recipe") { save() }
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || read.isEmpty)
+                if let error {
+                    Text(error)
+                }
+            }
+
+            if saved != nil {
+                Section {
+                    Button("Delete recipe", role: .destructive) { confirmingDelete = true }
+                } footer: {
+                    FooterText("Meals planned from it stay on the plan, with nothing to buy.")
+                }
+            }
+        }
+        // The ingredients and steps boxes take Return as a new line, so scrolling puts the keyboard away.
+        .scrollDismissesKeyboard(.immediately)
+        .navigationTitle(recipeID == nil ? "New recipe" : "Recipe")
+        .onAppear(perform: load)
+        .confirmationDialog("Delete this recipe?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete recipe", role: .destructive) {
+                if let recipeID { model.deleteRecipe(recipeID) }
+                dismiss()
+            }
+        }
+    }
+
+    private func load() {
+        guard !loaded else { return }
+        loaded = true
+        guard let saved else { return }
+        title = saved.title
+        serves = saved.serves
+        minutes = saved.minutes.map(String.init) ?? ""
+        ingredients = saved.ingredients.map(\.line).joined(separator: "\n")
+        steps = saved.steps.joined(separator: "\n")
+        tags = saved.tags.joined(separator: ", ")
+    }
+
+    private func save() {
+        // A line that reads as the same food as before keeps its id and brand.
+        var before = Dictionary(grouping: saved?.ingredients ?? [], by: { GroceryBuilder.key(for: $0.name) })
+        let lines = read.map { line in
+            var ingredient = line
+            let key = GroceryBuilder.key(for: line.name)
+            if let old = before[key]?.first {
+                ingredient.id = old.id
+                ingredient.brand = old.brand
+                before[key]?.removeFirst()
+            }
+            return ingredient
+        }
+        var recipe = saved ?? Recipe(title: title)
+        recipe.title = title
+        recipe.serves = serves
+        recipe.minutes = Int(minutes.trimmingCharacters(in: .whitespaces))
+        recipe.ingredients = lines
+        recipe.steps = steps.split(whereSeparator: \.isNewline).map(String.init)
+        recipe.tags = tags.split(separator: ",").map(String.init)
+        if let message = model.saveRecipe(recipe) {
+            error = message
+        } else {
+            dismiss()
+        }
+    }
+}

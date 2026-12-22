@@ -1,0 +1,111 @@
+import Foundation
+
+/// Everything about meals the vault keeps: the recipe book, the plan, the list that holds
+/// everything, the cupboard and the shop rules. The family's own entries, listed in Settings,
+/// Meals and What Inglenook knows, where each can be changed or deleted (rule 6).
+public struct MealBook: Codable, Sendable, Equatable {
+    public static let maxRecipes = 500
+    public static let maxCupboardItems = 200
+
+    public var recipes: [Recipe]
+    public var plan: MealPlan
+    public var list: GroceryList
+    /// Staples the family always keeps, such as salt and oil. They are left off the list.
+    public var cupboard: [String]
+    public var shops: ShopRules
+    public var portions: PortionSizes
+
+    public static let empty = MealBook()
+
+    public init(recipes: [Recipe] = [], plan: MealPlan = MealPlan(), list: GroceryList = GroceryList(),
+                cupboard: [String] = [], shops: ShopRules = ShopRules(), portions: PortionSizes = PortionSizes()) {
+        self.recipes = recipes
+        self.plan = plan
+        self.list = list
+        self.cupboard = cupboard
+        self.shops = shops
+        self.portions = portions
+    }
+
+    enum CodingKeys: String, CodingKey { case recipes, plan, list, cupboard, shops, portions }
+
+    /// Each part is read on its own, and each recipe on its own, so one thing a newer build wrote
+    /// that this one can't read doesn't lose the rest of the book.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        recipes = (try? c.decodeIfPresent([Lenient<Recipe>].self, forKey: .recipes))?.compactMap(\.value) ?? []
+        plan = (try? c.decodeIfPresent(MealPlan.self, forKey: .plan)) ?? MealPlan()
+        list = (try? c.decodeIfPresent(GroceryList.self, forKey: .list)) ?? GroceryList()
+        cupboard = (try? c.decodeIfPresent([String].self, forKey: .cupboard)) ?? []
+        shops = (try? c.decodeIfPresent(ShopRules.self, forKey: .shops)) ?? ShopRules()
+        portions = (try? c.decodeIfPresent(PortionSizes.self, forKey: .portions)) ?? PortionSizes()
+    }
+
+    public var isEmpty: Bool { self == .empty }
+
+    /// The recipes by title, as the book lists them.
+    public var recipesByTitle: [Recipe] {
+        recipes.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    public func recipe(_ id: UUID) -> Recipe? {
+        recipes.first { $0.id == id }
+    }
+
+    public enum BookError: Error, Equatable, Sendable {
+        case full
+
+        public var message: String {
+            "The recipe book holds up to \(MealBook.maxRecipes) recipes. Delete one first."
+        }
+    }
+
+    /// Saves a recipe, tidied by `Recipe.cleaned()`: a new one is added, and one already in the
+    /// book is replaced. Dishes cooked from it take its new title.
+    @discardableResult
+    public mutating func save(_ recipe: Recipe) throws -> Recipe {
+        let clean = try recipe.cleaned()
+        if let index = recipes.firstIndex(where: { $0.id == clean.id }) {
+            recipes[index] = clean
+            plan.retitle(recipe: clean.id, to: clean.title)
+        } else {
+            guard recipes.count < Self.maxRecipes else { throw BookError.full }
+            recipes.append(clean)
+        }
+        return clean
+    }
+
+    /// Deletes a recipe. Meals planned from it stay on the plan as notes, with nothing to buy.
+    public mutating func deleteRecipe(_ id: UUID) {
+        recipes.removeAll { $0.id == id }
+        plan.forget(recipe: id)
+    }
+}
+
+extension MealPlan {
+    /// Unlinks a deleted recipe: its dishes and swaps keep their titles and buy nothing.
+    mutating func forget(recipe id: UUID) {
+        rewriteDishes { dish in
+            if dish.recipeID == id { dish.recipeID = nil }
+            for index in dish.swaps.indices where dish.swaps[index].recipeID == id { dish.swaps[index].recipeID = nil }
+        }
+    }
+
+    /// Gives dishes cooked from a recipe its new title, where they still carried the old one.
+    mutating func retitle(recipe id: UUID, to title: String) {
+        rewriteDishes { dish in
+            if dish.recipeID == id { dish.title = title }
+        }
+    }
+
+    private mutating func rewriteDishes(_ change: (inout Dish) -> Void) {
+        for meal in meals {
+            let dishes = meal.dishes.map { dish in
+                var copy = dish
+                change(&copy)
+                return copy
+            }
+            if dishes != meal.dishes { set(dishes, on: meal.day, at: meal.slot) }
+        }
+    }
+}
