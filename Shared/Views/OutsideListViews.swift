@@ -15,7 +15,9 @@ struct OutsideListsView: View {
                 Text("Keep the shopping list in step with a list you can add to by voice. Nothing is read or written until you pick a list.")
             }
             RemindersListSection()
+            HomeAssistantListSection()
         }
+        .scrollDismissesKeyboard(.immediately)
         .navigationTitle("Add by voice")
     }
 }
@@ -74,5 +76,115 @@ private struct RemindersListSection: View {
                 : "Say \"Siri, add milk to the \(entry?.name ?? "Groceries") list\". It appears here the next time Inglenook is open. Its items stay off To do.")
         }
         .task { lists = model.sources.writableReminderLists() }
+    }
+}
+
+/// A to-do list in Home Assistant, which is how Alexa's shopping list is reached. Inglenook talks
+/// only to the address typed here, with the user's token, and never to Amazon (rule 1).
+private struct HomeAssistantListSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var host = ""
+    @State private var token = ""
+    @State private var lists: [HomeAssistantList] = []
+    @State private var problem: String?
+    @State private var busy = false
+    @State private var confirmingDisconnect = false
+
+    var body: some View {
+        let entry = model.meals.outsideList(.homeAssistant)
+        let ready = model.homeAssistantReady
+        Section {
+            if !ready {
+                // Short, so it isn't cut off at the largest text sizes: the example is in the footer.
+                TextField("Address", text: $host)
+                    .accessibilityLabel("Home Assistant address")
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    .keyboardType(.URL)
+                    #endif
+                SecureField("Token", text: $token)
+                    .accessibilityLabel("Home Assistant long-lived access token")
+                Button(busy ? "Connecting" : "Connect") { connect() }
+                    .disabled(busy || host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                              || token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            } else {
+                ValueRow("Address", value: model.vault.homeAssistantHost)
+                Picker("List", selection: Binding(
+                    get: { entry?.listID ?? "" },
+                    set: { id in
+                        let name = lists.first { $0.entity == id }?.name ?? ""
+                        Task { await model.setOutsideList(.homeAssistant, listID: id, name: name, access: entry?.access ?? .bothWays) }
+                    })) {
+                    Text("None").tag("")
+                    ForEach(lists) { list in
+                        Text(list.name).tag(list.entity)
+                    }
+                    if let entry, !lists.contains(where: { $0.entity == entry.listID }) {
+                        Text(entry.name).tag(entry.listID)
+                    }
+                }
+                if let entry {
+                    Picker("Keep in step", selection: Binding(
+                        get: { entry.access },
+                        set: { choice in
+                            Task { await model.setOutsideList(.homeAssistant, listID: entry.listID, name: entry.name, access: choice) }
+                        })) {
+                        ForEach(OutsideListAccess.allCases, id: \.self) { choice in
+                            Text(choice.label).tag(choice)
+                        }
+                    }
+                    Text(OutsideListKind.homeAssistant.sees(entry.access))
+                    if entry.access != .off {
+                        Button("Check now") { Task { await model.syncOutsideLists() } }
+                    }
+                    if let note = model.outsideListNotes[OutsideListKind.homeAssistant.rawValue] {
+                        Text(note)
+                    }
+                }
+                Button("Find lists again") { Task { await loadLists() } }
+                Button("Disconnect Home Assistant", role: .destructive) { confirmingDisconnect = true }
+            }
+            if let problem {
+                Text(problem)
+            }
+        } header: {
+            Text("Alexa, through Home Assistant")
+        } footer: {
+            FooterText(ready
+                ? "Pick Alexa's shopping list, then say \"Alexa, add milk to my shopping list\". It appears here the next time Inglenook is open and can reach your Home Assistant. To stop Alexa seeing the list, choose Voice adds only or Off."
+                : "For Echo devices. The address is your Home Assistant's, such as homeassistant.local:8123, and the token is a long-lived access token. Home Assistant 2026.7 or later shows Alexa's shopping list as a to-do list through its Alexa Devices integration. Inglenook talks only to your Home Assistant, never to Amazon. Make the token in Home Assistant under your profile, Security. That integration rests on an Amazon interface that isn't published, so it may stop working without notice.")
+        }
+        .task { if ready { await loadLists() } }
+        .confirmationDialog("Disconnect Home Assistant?", isPresented: $confirmingDisconnect, titleVisibility: .visible) {
+            Button("Disconnect", role: .destructive) {
+                Task {
+                    await model.disconnectHomeAssistant()
+                    lists = []
+                    problem = nil
+                }
+            }
+        } message: {
+            Text("Inglenook forgets the token and stops reading the list. Items on both lists stay where they are.")
+        }
+    }
+
+    private func connect() {
+        busy = true
+        Task {
+            problem = await model.connectHomeAssistant(host: host, token: token)
+            token = ""
+            busy = false
+            if problem == nil { await loadLists() }
+        }
+    }
+
+    private func loadLists() async {
+        do {
+            lists = try await model.homeAssistantLists()
+            problem = lists.isEmpty && !model.isUITest ? "Home Assistant has no to-do lists yet." : nil
+        } catch {
+            problem = "The lists couldn't be read. Check the address and that this device can reach your Home Assistant."
+        }
     }
 }

@@ -601,6 +601,17 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         XCTAssertTrue(app.navigationBars["Add by voice"].waitForExistence(timeout: 5))
         try auditAtLargeText(app, "Add by voice", into: &findings)
+        // Home Assistant, for Alexa: an invented address and token. Nothing is sent in UI tests.
+        let address = app.textFields["Home Assistant address"].firstMatch
+        tapWhenVisible(address, in: app)
+        address.typeText("homeassistant.local:8123")
+        let token = app.secureTextFields["Home Assistant long-lived access token"].firstMatch
+        tapWhenVisible(token, in: app)
+        token.typeText("invented-token\n")
+        tapWhenVisible(app.buttons["Connect"].firstMatch, in: app)
+        XCTAssertTrue(app.buttons["Disconnect Home Assistant"].waitForExistence(timeout: 5), "Connecting switches the source on")
+        settle(app)
+        try auditAtLargeText(app, "Add by voice, Home Assistant connected", into: &findings)
         app.navigationBars.buttons.firstMatch.tap()
         settle(app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)

@@ -32,7 +32,7 @@ struct MealsSettingsView: View {
                     ValueRow("Add by voice", value: on.isEmpty ? "Off" : on.map(\.kind.label).joined(separator: ", "))
                 }
             } footer: {
-                FooterText("One list for everything: what the meals need, and anything you add. Add by voice keeps it in step with a Reminders list, for Siri.")
+                FooterText("One list for everything: what the meals need, and anything you add. Add by voice keeps it in step with a Reminders list, for Siri, or with Alexa's list through Home Assistant.")
             }
 
             Section {

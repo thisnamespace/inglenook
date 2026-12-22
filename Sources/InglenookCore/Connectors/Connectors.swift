@@ -125,9 +125,10 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             userSuppliedHost: false, status: .planned, maxCloudVisibility: .none),
         ConnectorManifest(
             id: .homeAssistant, name: "Home Assistant",
-            reads: "Entity states you pick",
-            writes: "Runs scripts you pick",
-            hosts: [], userSuppliedHost: true, status: .planned),
+            reads: "The names of your to-do lists, and the open items on the one you pick in Settings, Meals, Add by voice",
+            writes: "Items on that list: adds them and ticks them off. Nothing else in your home is read or changed",
+            // The address is the user's own (rule 1). No brain sees anything from it.
+            hosts: [], userSuppliedHost: true, status: .ready, maxCloudVisibility: .none),
         ConnectorManifest(
             id: .family, name: "Family",
             reads: "What your family shares with you: members, person tags, who does each chore, shared facts and \"please add this\" requests",

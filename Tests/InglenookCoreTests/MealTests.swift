@@ -1333,3 +1333,91 @@ struct ListBridgeTests {
         #expect(OutsideListKind.reminders.sees(.voiceAddsOnly).contains("only what was said"))
     }
 }
+
+@Suite("Home Assistant to-do lists")
+struct HomeAssistantToDoTests {
+    @Test func addressesAreBuiltFromWhatTheUserTyped() throws {
+        #expect(try HomeAssistantToDo.url(host: "homeassistant.local:8123", path: HomeAssistantToDo.statesPath).absoluteString
+                == "http://homeassistant.local:8123/api/states")
+        #expect(try HomeAssistantToDo.url(host: "https://home.example.org", path: HomeAssistantToDo.getItemsPath).absoluteString
+                == "https://home.example.org/api/services/todo/get_items?return_response")
+        #expect(throws: HomeAssistantError.badAddress) { try HomeAssistantToDo.url(host: "  ", path: "/api/states") }
+    }
+
+    @Test func onlyToDoListsAreKeptFromTheStates() throws {
+        let states = Data("""
+        [{"entity_id":"light.kitchen","state":"on","attributes":{"friendly_name":"Kitchen"}},
+         {"entity_id":"todo.shopping_list","state":"2","attributes":{"friendly_name":"Shopping List"}},
+         {"entity_id":"todo.alexa_shopping","state":"0","attributes":{}},
+         {"entity_id":"todo.Bad Name","state":"0","attributes":{}}]
+        """.utf8)
+        let lists = try HomeAssistantToDo.lists(fromStates: states)
+        #expect(lists.map(\.entity) == ["todo.shopping_list", "todo.alexa_shopping"])
+        #expect(lists.map(\.name) == ["Shopping List", "todo.alexa_shopping"])
+        #expect(throws: HomeAssistantError.unreadable) { try HomeAssistantToDo.lists(fromStates: Data("<html>".utf8)) }
+    }
+
+    @Test func onlyAToDoEntityCanBeNamed() {
+        #expect(HomeAssistantToDo.isList("todo.shopping_list"))
+        #expect(!HomeAssistantToDo.isList("script.open_garage"))
+        #expect(!HomeAssistantToDo.isList("todo."))
+        #expect(!HomeAssistantToDo.isList("todo.a b"))
+    }
+
+    @Test func openItemsAreReadFromTheReply() throws {
+        let reply = Data("""
+        {"changed_states":[],"service_response":{"todo.shopping_list":{"items":[
+          {"summary":"milk","uid":"u1","status":"needs_action"},
+          {"summary":"bread","uid":"u2","status":"completed"},
+          {"summary":" loo  roll ","uid":"u3"}]}}}
+        """.utf8)
+        let items = try HomeAssistantToDo.items(fromReply: reply, entity: "todo.shopping_list")
+        #expect(items == [OutsideItem(id: "u1", text: "milk"), OutsideItem(id: "u3", text: "loo roll")])
+    }
+
+    @Test func aReplyThatCannotBeReadIsNeverAnEmptyList() {
+        #expect(throws: HomeAssistantError.unreadable) {
+            try HomeAssistantToDo.items(fromReply: Data("oops".utf8), entity: "todo.shopping_list")
+        }
+        #expect(throws: HomeAssistantError.noSuchList) {
+            try HomeAssistantToDo.items(fromReply: Data(#"{"service_response":{}}"#.utf8), entity: "todo.shopping_list")
+        }
+    }
+
+    @Test func bodiesNameOnlyTheListAndTheItem() throws {
+        let get = try #require(JSONSerialization.jsonObject(with: HomeAssistantToDo.getItemsBody(entity: "todo.x")) as? [String: Any])
+        #expect(get["entity_id"] as? String == "todo.x")
+        #expect(get["status"] as? [String] == ["needs_action"])
+        #expect(String(decoding: HomeAssistantToDo.addItemBody(entity: "todo.x", text: "Milk, 2 l"), as: UTF8.self)
+                == #"{"entity_id":"todo.x","item":"Milk, 2 l"}"#)
+        #expect(String(decoding: HomeAssistantToDo.completeBody(entity: "todo.x", item: "u1"), as: UTF8.self)
+                == #"{"entity_id":"todo.x","item":"u1","status":"completed"}"#)
+    }
+
+    @Test func addedLinesAreMatchedToTheirNewIDs() {
+        let bread = UUID(), milk = UUID(), jam = UUID()
+        let before = [OutsideItem(id: "u1", text: "milk")]
+        let after = [OutsideItem(id: "u1", text: "milk"), OutsideItem(id: "u2", text: "bread"), OutsideItem(id: "u3", text: "Milk")]
+        let found = HomeAssistantToDo.ids(forAdded: [(bread, "Bread"), (milk, "Milk"), (jam, "Jam")], before: before, after: after)
+        // The milk that was already there isn't taken for the one just added, and what wasn't written has no id.
+        #expect(found == [bread: "u2", milk: "u3"])
+    }
+
+    @Test func theTokenStaysOnThisDevice() {
+        var vault = Vault.fresh
+        vault.homeAssistantToken = "secret-token"
+        #expect(vault.forAnotherDevice().homeAssistantToken.isEmpty)
+        #expect(Vault.fresh.restoring(vault).homeAssistantToken.isEmpty)
+        #expect(vault.restoring(Vault.fresh).homeAssistantToken == "secret-token")
+    }
+
+    @Test func homeAssistantIsOffUntilSwitchedOnAndNoBrainSeesIt() {
+        let manifest = ConnectorManifest.manifest(for: .homeAssistant)
+        #expect(manifest.status == .ready)
+        #expect(manifest.maxCloudVisibility == .none)
+        #expect(Vault.fresh.policy.grant(for: .homeAssistant).access == .off)
+        var vault = Vault.fresh
+        vault.homeAssistantHost = "homeassistant.local:8123"
+        #expect(vault.networkGuard.allowedHosts.isEmpty)
+    }
+}
