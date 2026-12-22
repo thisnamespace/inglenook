@@ -20,4 +20,3 @@ docs/page.md
 .claude/*
 !.claude/skills/
 !.claude/agents/
-.retro/
