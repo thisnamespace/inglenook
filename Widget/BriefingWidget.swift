@@ -21,6 +21,8 @@ struct BriefingEntry: TimelineEntry {
     var checkIns: [LockScreenCheckIn] = []
     /// This person's meals still to come, with the shared mark. Only at Titles, times and names.
     var meals: [WidgetMeal] = []
+    /// At Counts only: "3 meals planned, 2 shared".
+    var mealCount: String?
 }
 
 struct BriefingProvider: AppIntentTimelineProvider {
@@ -70,7 +72,10 @@ struct BriefingProvider: AppIntentTimelineProvider {
                                                 weekCycle: settings.weekCycle, person: person),
                 colours: snapshot.colours,
                 checkIns: CheckInPlanner.waiting(items, ledger: ticked, now: date, started: true, calendar: calendar),
-                meals: settings.level == .details ? WidgetMeals.upcoming(settings.meals, person: person, now: date, calendar: calendar) : [])
+                // Today's and tomorrow's; each size shows as many as it has room for.
+                meals: settings.level == .details
+                    ? WidgetMeals.upcoming(settings.meals, person: person, now: date, calendar: calendar, limit: 6, andTomorrow: true) : [],
+                mealCount: settings.level == .summary ? WidgetMeals.countLine(settings.meals, now: date, calendar: calendar) : nil)
         }
     }
 }
@@ -121,7 +126,8 @@ extension BriefingEntry {
 
     static let sampleCounts = BriefingEntry(
         date: Date(),
-        board: WidgetBoard(level: .summary, weekday: "Tuesday", dayNumber: "8", eventCount: 4, clashCount: 1, nextNote: "Next at 09:05"))
+        board: WidgetBoard(level: .summary, weekday: "Tuesday", dayNumber: "8", eventCount: 4, clashCount: 1, nextNote: "Next at 09:05"),
+        mealCount: "3 meals planned, 2 shared")
 
     static let sampleTomorrow = BriefingEntry(
         date: Date(),
@@ -416,6 +422,20 @@ private struct MealRows: View {
     }
 }
 
+/// At Counts only: how many meals are planned today, and no titles.
+private struct MealCountLine: View {
+    let text: String?
+
+    var body: some View {
+        if let text {
+            Label(text, systemImage: "fork.knife")
+                .font(.caption)
+                .labelStyle(.titleAndIcon)
+                .privacySensitive()
+        }
+    }
+}
+
 private extension Dictionary where Key == String, Value == CGColor {
     func colour(for calendarID: String) -> Color {
         self[calendarID].map { Color(cgColor: $0) } ?? Color.accentColor
@@ -481,6 +501,13 @@ private struct MediumBoard: View {
     let colours: [String: CGColor]
     var checkIns: [LockScreenCheckIn] = []
     var meals: [WidgetMeal] = []
+    var mealCount: String?
+
+    /// Today's, or tomorrow's once today's are over: the medium size leaves the day after to the large.
+    private var today: [WidgetMeal] {
+        let left = meals.filter { !$0.label.hasPrefix("Tomorrow") }
+        return left.isEmpty ? meals : left
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -491,14 +518,17 @@ private struct MediumBoard: View {
                     VStack(alignment: .leading, spacing: 6) {
                         AllDayChips(board: board, colours: colours, count: checkIns.isEmpty && meals.isEmpty ? 2 : 1)
                         CheckInTicks(items: checkIns, count: 1)
-                        MealRows(meals: meals, count: 1)
+                        MealRows(meals: today, count: 3)
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         CheckInTicks(items: checkIns, count: 1)
-                        MealRows(meals: meals, count: 1)
+                        MealRows(meals: today, count: 3)
                     }
-                    MealRows(meals: meals, count: 1)
+                    MealRows(meals: today, count: 3)
+                    MealRows(meals: today, count: 2)
+                    MealRows(meals: today, count: 1)
                 }
+                MealCountLine(text: mealCount)
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -513,14 +543,16 @@ private struct LargeBoard: View {
     let colours: [String: CGColor]
     var checkIns: [LockScreenCheckIn] = []
     var meals: [WidgetMeal] = []
+    var mealCount: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             DateBlock(board: board)
             AllDayChips(board: board, colours: colours, count: 2)
             CheckInTicks(items: checkIns, count: 2)
-            MealRows(meals: meals, count: 2)
-            Upcoming(board: board, colours: colours, maxRows: (checkIns.isEmpty ? 7 : 5) - min(meals.count, 2))
+            MealRows(meals: meals, count: 4)
+            MealCountLine(text: mealCount)
+            Upcoming(board: board, colours: colours, maxRows: (checkIns.isEmpty ? 7 : 5) - min(meals.count, 4))
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -537,9 +569,9 @@ struct BriefingWidgetView: View {
             case .systemSmall:
                 SmallBoard(board: board, colours: entry.colours, meals: entry.meals)
             case .systemLarge:
-                LargeBoard(board: board, colours: entry.colours, checkIns: entry.checkIns, meals: entry.meals)
+                LargeBoard(board: board, colours: entry.colours, checkIns: entry.checkIns, meals: entry.meals, mealCount: entry.mealCount)
             default:
-                MediumBoard(board: board, colours: entry.colours, checkIns: entry.checkIns, meals: entry.meals)
+                MediumBoard(board: board, colours: entry.colours, checkIns: entry.checkIns, meals: entry.meals, mealCount: entry.mealCount)
             }
         } else {
             VStack(alignment: .leading, spacing: 4) {

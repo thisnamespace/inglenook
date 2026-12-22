@@ -1106,9 +1106,35 @@ struct MealWidgetTests {
     @Test func mealsGoOutsideTheVaultOnlyAtDetails() {
         let now = at(4, 8)
         #expect(book.lockScreenMeals(people: people, level: .off, now: now, calendar: calendar) == nil)
-        #expect(book.lockScreenMeals(people: people, level: .summary, now: now, calendar: calendar) == nil)
         #expect(book.lockScreenMeals(people: people, level: .details, now: now, calendar: calendar) != nil)
+        #expect(MealBook().lockScreenMeals(people: people, level: .summary, now: now, calendar: calendar) == nil)
         #expect(MealBook().lockScreenMeals(people: people, level: .details, now: now, calendar: calendar) == nil)
+    }
+
+    @Test func countsOnlyCarriesNumbersAndNoTitlesOrNames() throws {
+        var book = book
+        let whole = try #require(book.lockScreenMeals(people: people, level: .summary, now: at(4, 8), calendar: calendar))
+        #expect(whole.items.isEmpty)
+        #expect(whole.person == nil)
+        #expect(whole.counts?[monday] == .init(planned: 3, shared: 1))
+        #expect(WidgetMeals.countLine(whole, now: at(4, 8), calendar: calendar) == "3 meals planned, 1 shared")
+        // Nothing in the file names a dish or a person.
+        let text = String(decoding: try JSONEncoder().encode(whole), as: UTF8.self)
+        #expect(!text.contains("Cottage") && !text.contains("Sam") && !text.contains("Alex"))
+        #expect(WidgetMeals.upcoming(whole, person: "Sam", now: at(4, 8), calendar: calendar).isEmpty)
+
+        book.thisPerson = alex
+        let own = try #require(book.lockScreenMeals(people: people, level: .summary, now: at(4, 8), calendar: calendar))
+        #expect(own.counts?[monday] == .init(planned: 2, shared: 1))
+        #expect(own.counts?[tuesday] == .init(planned: 1, shared: 1))
+        #expect(WidgetMeals.countLine(own, now: at(5, 8), calendar: calendar) == "1 meal planned, 1 shared")
+        #expect(WidgetMeals.countLine(own, now: at(9, 8), calendar: calendar) == nil)
+    }
+
+    @Test func theLargeWidgetCarriesOnIntoTomorrow() throws {
+        let meals = try #require(book.lockScreenMeals(people: people, level: .details, now: at(4, 8), calendar: calendar))
+        let rows = WidgetMeals.upcoming(meals, person: "Sam", now: at(4, 11), calendar: calendar, limit: 6, andTomorrow: true)
+        #expect(rows.map(\.label) == ["Dinner", "Tomorrow, breakfast"])
     }
 
     @Test func eachPersonsMealsAreListedUnderTheirName() throws {

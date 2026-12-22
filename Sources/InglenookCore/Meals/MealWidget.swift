@@ -36,10 +36,33 @@ public struct LockScreenMeals: Codable, Sendable, Equatable {
     /// The name of the person this device belongs to, from Settings, Meals. Nil when none is set.
     public var person: String?
     public var items: [LockScreenMeal]
+    /// At Counts only: for each day, how many meals are planned and how many of them are shared,
+    /// for this device's person or the whole family. No titles and no names. Nil at `.details`.
+    public var counts: [String: Count]?
 
-    public init(person: String? = nil, items: [LockScreenMeal] = []) {
+    public struct Count: Codable, Sendable, Equatable {
+        public var planned: Int
+        public var shared: Int
+
+        public init(planned: Int, shared: Int) {
+            self.planned = planned
+            self.shared = shared
+        }
+    }
+
+    public init(person: String? = nil, items: [LockScreenMeal] = [], counts: [String: Count]? = nil) {
         self.person = person
         self.items = items
+        self.counts = counts
+    }
+
+    enum CodingKeys: String, CodingKey { case person, items, counts }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        person = try c.decodeIfPresent(String.self, forKey: .person)
+        items = try c.decodeIfPresent([LockScreenMeal].self, forKey: .items) ?? []
+        counts = try? c.decodeIfPresent([String: Count].self, forKey: .counts)
     }
 }
 
@@ -48,14 +71,21 @@ extension MealBook {
     /// has tomorrow's if Inglenook isn't opened for a day.
     public static let lockScreenDays = 3
 
-    /// The meals that may sit outside the vault, or nil when there are none or the level is below
-    /// Titles, times and names.
+    /// The meals that may sit outside the vault, or nil when there are none or the briefing is off.
+    /// At Titles, times and names, each person's meals; at Counts only, numbers and nothing else.
     public func lockScreenMeals(people: [FamilyProfile], level: BriefingLevel, now: Date, calendar: Calendar) -> LockScreenMeals? {
-        guard level == .details else { return nil }
+        guard level != .off else { return nil }
+        let owner = thisPerson.flatMap { id in people.first { $0.id == id } }
         var items: [LockScreenMeal] = []
+        var counts: [String: LockScreenMeals.Count] = [:]
         for offset in 0..<Self.lockScreenDays {
             guard let date = calendar.date(byAdding: .day, value: offset, to: now) else { continue }
             let day = MealDay.stamp(date, calendar: calendar)
+            if level == .summary {
+                let lines = lines(on: day, for: owner?.id, people: people)
+                if !lines.isEmpty { counts[day] = .init(planned: lines.count, shared: lines.filter(\.shared).count) }
+                continue
+            }
             for line in lines(on: day, for: nil, people: people) {
                 items.append(LockScreenMeal(day: day, slot: line.slot, title: line.title, shared: line.shared, with: line.with))
             }
@@ -66,9 +96,9 @@ extension MealBook {
                 }
             }
         }
+        if level == .summary { return counts.isEmpty ? nil : LockScreenMeals(counts: counts) }
         guard !items.isEmpty else { return nil }
-        let owner = thisPerson.flatMap { id in people.first { $0.id == id }?.name }
-        return LockScreenMeals(person: owner, items: items)
+        return LockScreenMeals(person: owner?.name, items: items)
     }
 }
 
@@ -109,7 +139,9 @@ public enum WidgetMeals {
     /// The meals still to come today, or tomorrow's once today's are over. `person` is the widget's
     /// Whose day choice; with none, this device's person, and with neither, the whole family's plan.
     /// A widget set to someone with no meals under that name shows none, never someone else's.
-    public static func upcoming(_ meals: LockScreenMeals?, person: String?, now: Date, calendar: Calendar, limit: Int = 4) -> [WidgetMeal] {
+    /// With `andTomorrow`, tomorrow's follow today's, as the large widget shows them.
+    public static func upcoming(_ meals: LockScreenMeals?, person: String?, now: Date, calendar: Calendar, limit: Int = 4,
+                                andTomorrow: Bool = false) -> [WidgetMeal] {
         guard let meals, limit > 0 else { return [] }
         let who = (person ?? meals.person).map(MealText.folded)
         let mine = meals.items.filter { $0.person.map(MealText.folded) == who }
@@ -128,9 +160,16 @@ public enum WidgetMeals {
         }
 
         let left = rows(today, slots: open, tomorrow: false)
-        if !left.isEmpty { return Array(left.prefix(limit)) }
-        guard let next = calendar.date(byAdding: .day, value: 1, to: now) else { return [] }
-        return Array(rows(MealDay.stamp(next, calendar: calendar), slots: Set(MealSlot.allCases), tomorrow: true).prefix(limit))
+        if !left.isEmpty, !andTomorrow { return Array(left.prefix(limit)) }
+        guard let next = calendar.date(byAdding: .day, value: 1, to: now) else { return Array(left.prefix(limit)) }
+        return Array((left + rows(MealDay.stamp(next, calendar: calendar), slots: Set(MealSlot.allCases), tomorrow: true)).prefix(limit))
+    }
+
+    /// At Counts only: "3 meals planned, 2 shared", for today. Nil when nothing is planned.
+    public static func countLine(_ meals: LockScreenMeals?, now: Date, calendar: Calendar) -> String? {
+        guard let count = meals?.counts?[MealDay.stamp(now, calendar: calendar)], count.planned > 0 else { return nil }
+        let planned = count.planned == 1 ? "1 meal planned" : "\(count.planned) meals planned"
+        return count.shared > 0 ? "\(planned), \(count.shared) shared" : planned
     }
 
     /// The moments between `now` and `until` when a meal drops off, so the widget moves on in time.
