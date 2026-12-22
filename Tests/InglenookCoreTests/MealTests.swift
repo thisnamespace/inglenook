@@ -840,3 +840,95 @@ struct MealShoppingTests {
         #expect(plain.items[0].why(calendar: .current) == "Added by hand")
     }
 }
+
+@Suite("Shop links and settings")
+struct GroceryLinkTests {
+    @Test func eachShopWithASearchGetsItsOwnAddress() {
+        let expected: [(ShopID, String)] = [
+            (.tesco, "https://www.tesco.com/shop/en-GB/search?query=oat%20milk"),
+            (.sainsburys, "https://www.sainsburys.co.uk/groceries/search?searchTerm=oat%20milk"),
+            (.asda, "https://www.asda.com/groceries/search/oat%20milk"),
+            (.morrisons, "https://groceries.morrisons.com/search?q=oat%20milk"),
+            (.waitrose, "https://www.waitrose.com/ecom/shop/search?searchTerm=oat%20milk"),
+            (.ocado, "https://www.ocado.com/search?q=oat%20milk"),
+            (.iceland, "https://www.iceland.co.uk/search?q=oat%20milk"),
+            (.aldi, "https://www.aldi.co.uk/results?q=oat%20milk"),
+            (.lidl, "https://www.lidl.co.uk/q/search?q=oat%20milk"),
+            (.amazonFresh, "https://www.amazon.co.uk/s?k=oat%20milk")
+        ]
+        for (shop, address) in expected {
+            #expect(GroceryLink.url(for: "oat milk", at: shop)?.absoluteString == address, "\(shop.name)")
+        }
+    }
+
+    @Test func aNameCannotBreakOutOfItsPlaceInTheAddress() {
+        let tricky = "salt & vinegar/crisps?x=1#top + more"
+        let tesco = GroceryLink.url(for: tricky, at: .tesco)
+        #expect(tesco?.host == "www.tesco.com")
+        #expect(URLComponents(url: tesco!, resolvingAgainstBaseURL: false)?.queryItems?.count == 1)
+        #expect(URLComponents(url: tesco!, resolvingAgainstBaseURL: false)?.queryItems?.first?.value == tricky)
+        #expect(tesco?.fragment == nil)
+        let asda = GroceryLink.url(for: tricky, at: .asda)
+        #expect(asda?.host == "www.asda.com")
+        #expect(asda?.query == nil)
+        #expect(asda?.fragment == nil)
+        #expect(asda?.pathComponents.count == 4)
+    }
+
+    @Test func shopsWithNoSearchGetNoLink() {
+        #expect(GroceryLink.url(for: "mince", at: .coop) == nil)
+        #expect(GroceryLink.url(for: "mince", at: .custom("Butcher")) == nil)
+        #expect(GroceryLink.url(for: "  ", at: .tesco) == nil)
+        #expect(!GroceryLink.canSearch(.coop))
+        #expect(GroceryLink.canSearch(.waitrose))
+        // M&S food is sold online through Ocado.
+        #expect(GroceryLink.url(for: "mince", at: .marksAndSpencer)?.host == "www.ocado.com")
+        #expect(GroceryLink.searchName(for: .marksAndSpencer) == "Ocado")
+    }
+
+    @Test func settingARuleReplacesTheOneBefore() {
+        var rules = ShopRules(shops: [.tesco, .waitrose, .asda])
+        rules.setRule(.everythingElse, shops: [.tesco])
+        rules.setRule(.aisle, Aisle.fruitAndVeg.rawValue, shops: [.waitrose])
+        rules.setRule(.aisle, Aisle.fruitAndVeg.rawValue, shops: [.asda])
+        #expect(rules.rules.count == 2)
+        #expect(rules.rule(.aisle, Aisle.fruitAndVeg.rawValue)?.shops == [.asda])
+        rules.setRule(.nameBrands, shops: [.tesco, .asda], cheapest: true)
+        #expect(rules.rule(.nameBrands)?.cheapest == true)
+        // One shop can't be the cheapest of anything, and a shop the family doesn't use can't be chosen.
+        rules.setRule(.nameBrands, shops: [.tesco, .ocado], cheapest: true)
+        #expect(rules.rule(.nameBrands)?.shops == [.tesco])
+        #expect(rules.rule(.nameBrands)?.cheapest == false)
+        rules.setRule(.aisle, Aisle.fruitAndVeg.rawValue, shops: [])
+        #expect(rules.rule(.aisle, Aisle.fruitAndVeg.rawValue) == nil)
+    }
+
+    @Test func droppingAShopDropsTheRulesThatNamedOnlyIt() {
+        var rules = ShopRules(shops: [.tesco, .waitrose, .asda])
+        rules.setRule(.everythingElse, shops: [.tesco])
+        rules.setRule(.aisle, Aisle.fruitAndVeg.rawValue, shops: [.waitrose])
+        rules.setRule(.nameBrands, shops: [.tesco, .waitrose], cheapest: true)
+        rules.setUsed(.waitrose, false)
+        #expect(rules.shops == [.tesco, .asda])
+        #expect(rules.rule(.aisle, Aisle.fruitAndVeg.rawValue) == nil)
+        #expect(rules.rule(.nameBrands)?.shops == [.tesco])
+        #expect(rules.rule(.nameBrands)?.cheapest == false)
+        rules.setUsed(.ocado, true)
+        rules.setUsed(.ocado, true)
+        #expect(rules.shops == [.tesco, .asda, .ocado])
+    }
+
+    @Test func aBrandMakesAnItemANameBrand() {
+        var list = GroceryList()
+        let beans = list.add("baked beans", reason: .added(by: nil))!
+        var rules = ShopRules(shops: [.tesco, .asda])
+        rules.setRule(.everythingElse, shops: [.tesco])
+        rules.setRule(.nameBrands, shops: [.asda])
+        #expect(rules.placement(for: list.items[0]).shop == .tesco)
+        list.setBrand(" Heinz ", for: beans.id)
+        #expect(list.items[0].brand == "Heinz")
+        #expect(rules.placement(for: list.items[0]).shop == .asda)
+        list.setBrand("", for: beans.id)
+        #expect(list.items[0].brand == nil)
+    }
+}

@@ -28,6 +28,8 @@ struct GroceryListView: View {
                 }
             }
 
+            ShopListsSection()
+
             ForEach(list.toBuyByAisle, id: \.aisle) { group in
                 Section(group.aisle.label) {
                     ForEach(group.items) { item in

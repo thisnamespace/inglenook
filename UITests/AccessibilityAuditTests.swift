@@ -763,6 +763,60 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Shops: two shops and a rule sending fruit and veg to one of them, then the list split by
+    /// shop, one shop's list, and an item with its "Find at" link. Invented shopping (rule 7).
+    @MainActor
+    func testShopListsPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Shops'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Shops, none chosen", into: &findings)
+        for shop in ["Tesco", "Waitrose"] {
+            let toggle = app.switches[shop].firstMatch
+            tapWhenVisible(toggle, in: app)
+            if toggle.value as? String != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        }
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Everything else'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Tesco"].firstMatch, in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Fruit and veg'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Waitrose"].firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Shops, with rules", into: &findings)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Shopping list'")).firstMatch, in: app)
+        settle(app)
+        for item in ["Carrots", "Rice"] {
+            let field = app.textFields["Item to add"].firstMatch
+            tapWhenVisible(field, in: app)
+            field.typeText("\(item)\n")
+        }
+        // The rules put each item on one shop's list.
+        XCTAssertTrue(app.buttons["Waitrose, 1 to buy"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Tesco, 1 to buy"].exists)
+        app.swipeUp()
+        try auditAtLargeText(app, "Shopping list, by shop", into: &findings)
+
+        tapWhenVisible(app.buttons["Waitrose, 1 to buy"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.buttons["Tick off Carrots"].waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "Waitrose's list", into: &findings)
+        tapWhenVisible(app.buttons["Carrots"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.buttons["Find at Waitrose"].waitForExistence(timeout: 5) || app.links["Find at Waitrose"].exists,
+                      "An item at a shop with a search offers it")
+        try auditAtLargeText(app, "An item", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Find a time, from Today. It needs Calendars on, so iOS is allowed when it asks.
     @MainActor
     func testFindATimePassesTheAudit() throws {

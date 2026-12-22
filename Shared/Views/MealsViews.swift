@@ -39,6 +39,16 @@ struct MealsSettingsView: View {
                 FooterText("What the family cooks. Kept in Inglenook's vault on this device, and in an encrypted copy if you make one.")
             }
 
+            Section {
+                NavigationLink {
+                    ShopsSettingsView()
+                } label: {
+                    ValueRow("Shops", value: model.meals.shops.shops.isEmpty ? "None" : String(model.meals.shops.shops.count))
+                }
+            } footer: {
+                FooterText("Where you shop, and which kinds of item come from where. The list then splits into a list for each shop.")
+            }
+
             PortionsSection()
 
             if !people.isEmpty {
