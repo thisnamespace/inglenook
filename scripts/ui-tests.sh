@@ -31,6 +31,24 @@ ONLY="${1:-}"
 
 [ -d Inglenook.xcodeproj ] || scripts/setup-mac.sh --no-open
 
+# One run at a time on this Mac, across sessions and worktrees. Two runs at once stop each
+# other's app, and a test then fails with "application is not running" (22 Dec 2026). A second
+# run waits here for the first. A lock whose process has gone is taken over.
+LOCK="/tmp/inglenook-ui-tests.lock"
+waited=0
+until mkdir "$LOCK" 2>/dev/null; do
+    holder="$(cat "$LOCK/pid" 2>/dev/null || true)"
+    if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then
+        rm -rf "$LOCK"
+        continue
+    fi
+    [ "$waited" -eq 0 ] && echo "Another UI test run is going (process ${holder:-unknown}). Waiting for it." >&2
+    waited=1
+    sleep 10
+done
+echo $$ > "$LOCK/pid"
+trap 'rm -rf "$LOCK"' EXIT
+
 # The udid of an available simulator: the named one, or for an iPad with no name the first
 # the newest runtime has.
 simulator() {

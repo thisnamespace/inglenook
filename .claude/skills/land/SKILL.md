@@ -18,6 +18,10 @@ finished branches to main together.
    pull request starts no CI run.
 3. Before a branch counts as finished, on the Mac: `swift test`, the iOS and Mac builds, and
    `scripts/ui-tests.sh audit` plus the flows the change touches (AGENTS.md, Before you push).
+   `scripts/ui-tests.sh` waits its turn: only one run goes at a time on this Mac, because two
+   at once stop each other's app. Don't start UI tests with `xcodebuild` directly. A test killed
+   part-way can leave its events in the simulator's calendar; a clash test that then lists extra
+   events is seeing those, and passes again after the hour turns.
 4. If another session is working in this checkout, use a worktree: `git worktree add ../inglenook-<name> -b <branch> origin/main`.
 
 ## Landing
