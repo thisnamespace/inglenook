@@ -136,6 +136,7 @@ struct BoardView: View {
 }
 
 struct PersonCard: View {
+    @Environment(AppModel.self) private var model
     let name: String
     let events: [FamilyEvent]
     /// Nil for the Everyone card.
@@ -161,6 +162,11 @@ struct PersonCard: View {
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Share \(name)'s day")
+            }
+            if let stars = model.starLine(for: person) {
+                Text(stars)
+                    .font(.title3.weight(.semibold))
+                    .accessibilityLabel(stars.replacingOccurrences(of: "★", with: "Stars:"))
             }
             ForEach(events) { event in
                 VStack(alignment: .leading, spacing: 2) {

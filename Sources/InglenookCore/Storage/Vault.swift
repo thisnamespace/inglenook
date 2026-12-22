@@ -83,6 +83,9 @@ public struct Vault: Codable, Sendable, Equatable {
     public var app: AppSettings
     /// Settings, Week names: names that take turns week by week, such as "Week A" and "Week B". Off by default.
     public var weekCycle: WeekCycle
+    /// Settings, People, Chore stars: awards, goals and who collects them. Off by default, and no
+    /// brain sees it. Travels to a new phone.
+    public var stars: StarBook = .off
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -151,7 +154,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers
         case captureInboxKey
-        case taskTimer, checkInTrials, profiles, travel, weekCycle
+        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars
         case app
     }
 
@@ -196,6 +199,7 @@ public struct Vault: Codable, Sendable, Equatable {
         travel = (try? c.decodeIfPresent(TravelSettings.self, forKey: .travel)) ?? .standard
         app = (try? c.decodeIfPresent(AppSettings.self, forKey: .app)) ?? .standard
         weekCycle = (try? c.decodeIfPresent(WeekCycle.self, forKey: .weekCycle)) ?? .off
+        stars = (try? c.decodeIfPresent(StarBook.self, forKey: .stars)) ?? .off
     }
 
     /// The saved key for a brain on the user's own account, or nil.

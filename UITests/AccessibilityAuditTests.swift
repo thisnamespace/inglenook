@@ -686,6 +686,30 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Settings, People, Chore stars, off and on, and Stars earned.
+    @MainActor
+    func testChoreStarsPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'People'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chore stars'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Chore stars", into: &findings)
+        let toggle = app.switches["Chore stars"].firstMatch
+        tapWhenVisible(toggle, in: app)
+        if toggle.value as? String != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        settle(app)
+        try auditAtLargeText(app, "Chore stars, on", into: &findings)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stars earned'")).firstMatch, in: app)
+        XCTAssertTrue(app.navigationBars["Stars earned"].waitForExistence(timeout: 5))
+        settle(app)
+        try auditAtLargeText(app, "Stars earned", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Audits the screen showing, for a launch at an accessibility text size. Dynamic Type is left
     /// out: at that size the clipped-text check is the one that shows a row that doesn't grow.
     ///
