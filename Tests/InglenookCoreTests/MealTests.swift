@@ -1421,3 +1421,211 @@ struct HomeAssistantToDoTests {
         #expect(vault.networkGuard.allowedHosts.isEmpty)
     }
 }
+
+@Suite("Food tables")
+struct FoodTableTests {
+    private let tables = FoodTables.shared
+
+    @Test func theTablesLoad() {
+        #expect(tables.foods.count > 2800)
+        let onion = tables.foods.first { $0.name == "Onions, raw" }
+        #expect(onion?.per100g.kcal == 35)
+        #expect(onion?.group == .fruitAndVeg)
+    }
+
+    @Test(arguments: [
+        ("mince", "Beef, mince, raw"), ("red onion", "Onions, raw"), ("garlic cloves", "Garlic, raw"),
+        ("chopped tomatoes", "Tomatoes, canned, whole contents"), ("olive oil", "Oil, olive"),
+        ("plain flour", "Flour, wheat, white, plain, soft"), ("milk", "Milk, semi-skimmed, pasteurised, average"),
+        ("eggs", "Eggs, chicken, whole, raw"), ("spaghetti", "Pasta, white, dried, raw"),
+        ("chicken breasts", "Chicken, light meat, raw"), ("pork sausages", "Sausages, pork, raw"),
+        ("salmon fillets", "Salmon, farmed, flesh only, raw"), ("frozen peas", "Peas, frozen, raw"),
+        ("ham", "Ham"), ("kiwi", "Kiwi fruit, flesh only, raw"), ("porridge oats", "Porridge oats, unfortified")
+    ])
+    func anIngredientIsMatchedByName(name: String, food: String) {
+        #expect(tables.food(for: name)?.name == food)
+    }
+
+    @Test func aMeatFreeVersionIsNeverCountedAsTheMeat() {
+        #expect(tables.food(for: "veggie sausages") == nil)
+        #expect(tables.food(for: "vegan burgers") == nil)
+        #expect(tables.food(for: "Quorn mince")?.name == "Quorn, pieces, as purchased")
+        #expect(tables.food(for: "") == nil)
+        #expect(tables.food(for: "zzzz") == nil)
+    }
+
+    @Test func amountsBecomeGrams() throws {
+        let onion = try #require(tables.food(for: "onion"))
+        #expect(tables.grams(of: Ingredient(name: "mince", amount: 500, unit: .gram), food: onion) == 500)
+        #expect(tables.grams(of: Ingredient(name: "milk", amount: 1, unit: .litre), food: onion) == 1000)
+        // Two onions, as eaten: 150 g each, less the skin.
+        let two = try #require(tables.grams(of: Ingredient(name: "onion", amount: 2), food: onion))
+        #expect(two > 200 && two <= 300)
+        #expect(tables.grams(of: Ingredient(name: "garlic", amount: 3, unit: .named("clove")), food: onion) == 12)
+        #expect(tables.grams(of: Ingredient(name: "chopped tomatoes", amount: 1, unit: .named("tin")), food: onion) == 400)
+        // No amount, or a jar of unknown size, can't be weighed.
+        #expect(tables.grams(of: Ingredient(name: "salt"), food: onion) == nil)
+        #expect(tables.grams(of: Ingredient(name: "pesto", amount: 1, unit: .named("jar")), food: onion) == nil)
+        #expect(tables.grams(of: Ingredient(name: "dragon fruit", amount: 1), food: onion) == nil)
+    }
+
+    @Test func foodsSitOnTheEatwellGuide() {
+        #expect(tables.food(for: "potatoes")?.group == .starchy)
+        #expect(tables.food(for: "red lentils")?.group == .protein)
+        #expect(tables.food(for: "red lentils")?.isPlant == true)
+        #expect(tables.food(for: "cheddar")?.group == .dairy)
+        #expect(tables.food(for: "olive oil")?.group == .oils)
+        #expect(tables.food(for: "cumin")?.group == nil)
+    }
+}
+
+@Suite("Tracking")
+struct TrackingTests {
+    private let adult = FamilyProfile(id: alex, name: "Alex", stage: .adult)
+    private let child = FamilyProfile(id: sam, name: "Sam", stage: .child)
+
+    private func bookWithAWeek() throws -> (MealBook, [String]) {
+        var book = MealBook()
+        let pie = recipe("Cottage pie", "500 g mince", "2 onions", "2 carrots", "1 kg potatoes", "1 pinch salt")
+        let salmon = recipe("Salmon and rice", "4 salmon fillets", "300 g basmati rice", "200 g broccoli")
+        let dal = recipe("Dal", "250 g red lentils", "1 onion", "1 tin chopped tomatoes", "200 g spinach")
+        for item in [pie, salmon, dal] { try book.save(item) }
+        let days = [monday, tuesday, "2027-01-06", "2027-01-07", "2027-01-08"]
+        let menu = [pie, salmon, dal, pie, dal]
+        for (day, cooked) in zip(days, menu) {
+            book.plan.add(Dish(recipeID: cooked.id, title: cooked.title, eaters: [alex, sam]), on: day, at: .dinner)
+        }
+        return (book, days)
+    }
+
+    @Test func trackingIsOffUntilSwitchedOn() {
+        let settings = TrackingSettings()
+        #expect(settings.isOff)
+        #expect(settings.tracking(for: adult).isOff)
+        #expect(MealBook().tracking.isOff)
+    }
+
+    @Test func aChildCanOnlyHaveVarietyAndGoodSources() {
+        var settings = TrackingSettings()
+        let everything = PersonTracking(picks: Set(TrackPick.allCases), sources: [.iron],
+                                        targets: [TrackPick.calories.rawValue: TrackTarget(kind: .atMost, amount: 1200)])
+        settings.set(everything, for: child)
+        let kept = settings.tracking(for: child)
+        #expect(kept.picks == [.variety, .goodSources])
+        #expect(kept.targets.isEmpty)
+        #expect(kept.figures.isEmpty)
+        #expect(kept.target(for: .calories) == nil)
+        // An adult keeps what they chose.
+        settings.set(everything, for: adult)
+        #expect(settings.tracking(for: adult).figures.contains(.calories))
+        #expect(settings.tracking(for: adult).target(for: .calories)?.amount == 1200)
+    }
+
+    @Test func aChildSavedWithFiguresStillReadsWithNone() throws {
+        // As if written by an older copy, or while the profile was an adult's.
+        let saved = Data(#"{"\#(sam.uuidString)":{"picks":["calories","variety"],"sources":[],"targets":{"calories":{"kind":"atMost","amount":1000}}}}"#.utf8)
+        let settings = try JSONDecoder().decode(TrackingSettings.self, from: saved)
+        #expect(settings.tracking(for: child).picks == [.variety])
+        #expect(settings.tracking(for: child).targets.isEmpty)
+    }
+
+    @Test func aRecipeIsReadFromTheTables() {
+        let pie = recipe("Cottage pie", "500 g mince", "2 onions", "2 carrots", "1 kg potatoes", "1 pinch salt")
+        let found = MealNutrition.recipe(pie)
+        #expect(found.ingredients == 5)
+        #expect(found.counted == 5)
+        #expect(found.coverage == nil)
+        // A quarter of 500 g mince (225 kcal per 100 g) and 1 kg potatoes (82) is about 490, plus the veg.
+        #expect(found.perPortion.kcal > 480 && found.perPortion.kcal < 560)
+        #expect(found.groups == [.protein, .fruitAndVeg, .starchy])
+        #expect(found.plants == ["Onions", "Carrots"])
+        #expect(found.hasMeat && !found.hasFish)
+        #expect(found.goodSources.contains(.vitaminB12))
+        #expect(found.goodSources.contains(.vitaminA))
+    }
+
+    @Test func whatCannotBeCountedIsSaid() {
+        let found = MealNutrition.recipe(recipe("Odd stew", "500 g mince", "1 jar pesto", "some dragon scales"))
+        #expect(found.counted == 1)
+        #expect(found.coverage == "from 1 of 3 ingredients")
+    }
+
+    @Test func aSwapChangesWhatIsInThatPersonsDish() throws {
+        var book = MealBook()
+        let mash = recipe("Sausages and mash", "8 pork sausages", "1 kg potatoes")
+        try book.save(mash)
+        var dish = Dish(recipeID: mash.id, title: "Sausages and mash", eaters: [alex, sam])
+        dish.swaps = [DishSwap(eaters: [sam], title: "Beans and mash", without: ["pork sausages"],
+                               with: [Ingredient(name: "baked beans", amount: 200, unit: .gram)])]
+        let alexs = try #require(MealNutrition.dish(dish, for: alex, in: book))
+        let sams = try #require(MealNutrition.dish(dish, for: sam, in: book))
+        #expect(alexs.hasMeat)
+        #expect(!sams.hasMeat)
+        #expect(sams.perPortion.kcal < alexs.perPortion.kcal)
+        #expect(MealNutrition.dish(Dish(title: "Takeaway", eaters: [alex]), for: alex, in: book) == nil)
+    }
+
+    @Test func theWeekCountsMealsNotNumbers() throws {
+        let (book, days) = try bookWithAWeek()
+        let week = MealTracking.week(days, for: sam, in: book)
+        #expect(week.meals == 5)
+        #expect(week.unread == 0)
+        #expect(week.groupMeals[.fruitAndVeg] == 5)
+        #expect(week.groupMeals[.starchy] == 3)
+        #expect(week.groupMeals[.dairy] == nil)
+        #expect(week.plants == ["Onions", "Carrots", "Broccoli", "Lentils", "Tomatoes", "Spinach"])
+        #expect(week.oilyFishMeals == 1)
+        #expect(week.meatFreeDays == 2)
+        #expect(week.sourceMeals[.omega3] == 1)
+        #expect((week.sourceMeals[.iron] ?? 0) >= 2)
+    }
+
+    @Test func anAdultsDayIsTheirOwnShare() throws {
+        var (book, days) = try bookWithAWeek()
+        book.portions = PortionSizes(profiles: [adult, child])
+        let adults = MealTracking.week(days, for: alex, in: book)
+        let childs = MealTracking.week(days, for: sam, in: book)
+        let mine = try #require(adults.days[monday]?.kcal)
+        let theirs = try #require(childs.days[monday]?.kcal)
+        #expect(abs(theirs - mine / 2) < 0.001)
+        #expect(adults.dailyAverage(.calories) != nil)
+        #expect(adults.dailyAverage(.variety) == nil)
+    }
+
+    @Test func aGentleLineSuggestsOneOfTheFamilysOwnRecipes() throws {
+        var (book, days) = try bookWithAWeek()
+        let tracking = PersonTracking(picks: [.goodSources], sources: [.vitaminC, .iron])
+        let week = MealTracking.week(days, for: sam, in: book)
+        // Vitamin C comes in every meal here, so nothing is said.
+        #expect((week.sourceMeals[.vitaminC] ?? 0) >= MealTracking.fewMeals)
+        #expect(MealTracking.prompt(for: child, week: week, tracking: tracking, in: book) == nil)
+
+        // A week of plain pasta has little of either.
+        let pasta = recipe("Plain pasta", "400 g spaghetti")
+        try book.save(pasta)
+        for day in days { book.plan.set([Dish(recipeID: pasta.id, title: "Plain pasta", eaters: [sam])], on: day, at: .dinner) }
+        let plain = MealTracking.week(days, for: sam, in: book)
+        let line = try #require(MealTracking.prompt(for: child, week: plain, tracking: tracking, in: book))
+        #expect(line.hasPrefix("Sam's week has little iron."))
+        #expect(line.hasSuffix("is a good source."))
+        // Nothing is said without Good sources switched on, or for a week barely planned.
+        #expect(MealTracking.prompt(for: child, week: plain, tracking: PersonTracking(picks: [.variety]), in: book) == nil)
+        #expect(MealTracking.prompt(for: child, week: MealTracking.week([monday], for: sam, in: book), tracking: tracking, in: book) == nil)
+    }
+
+    @Test func figuresAreWrittenPlainly() {
+        #expect(TrackPick.calories.text(1904.4) == "1,904 kcal")
+        #expect(TrackPick.fibre.text(24.6) == "25 g")
+        #expect(TrackPick.salt.text(5.24) == "5.2 g")
+        #expect(TrackPick.protein.text(8) == "8 g")
+        #expect(TrackTarget(kind: .atLeast, amount: 30).isMet(by: 31))
+        #expect(!TrackTarget(kind: .atMost, amount: 6).isMet(by: 6.5))
+    }
+
+    @Test func forgettingSomeoneForgetsTheirTracking() {
+        var book = MealBook()
+        book.tracking.set(PersonTracking(picks: [.variety]), for: child)
+        book.forget(person: sam)
+        #expect(book.tracking.isOff)
+    }
+}

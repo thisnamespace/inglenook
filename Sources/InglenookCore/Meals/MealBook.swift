@@ -20,12 +20,16 @@ public struct MealBook: Codable, Sendable, Equatable {
     /// Lists outside Inglenook the shopping list is kept in step with, so the family can add by
     /// voice: Reminders for Siri, Home Assistant for Alexa. None until one is switched on.
     public var outsideLists: [OutsideList]
+    /// What each person has chosen to track. Off for everyone until switched on.
+    public var tracking: TrackingSettings
 
     public static let empty = MealBook()
 
     public init(recipes: [Recipe] = [], plan: MealPlan = MealPlan(), list: GroceryList = GroceryList(),
                 cupboard: [String] = [], shops: ShopRules = ShopRules(), portions: PortionSizes = PortionSizes(),
-                thisPerson: UUID? = nil, outsideLists: [OutsideList] = []) {
+                thisPerson: UUID? = nil, outsideLists: [OutsideList] = [],
+                tracking: TrackingSettings = TrackingSettings()) {
+        self.tracking = tracking
         self.outsideLists = outsideLists
         self.recipes = recipes
         self.plan = plan
@@ -36,7 +40,7 @@ public struct MealBook: Codable, Sendable, Equatable {
         self.thisPerson = thisPerson
     }
 
-    enum CodingKeys: String, CodingKey { case recipes, plan, list, cupboard, shops, portions, thisPerson, outsideLists }
+    enum CodingKeys: String, CodingKey { case recipes, plan, list, cupboard, shops, portions, thisPerson, outsideLists, tracking }
 
     /// Each part is read on its own, and each recipe on its own, so one thing a newer build wrote
     /// that this one can't read doesn't lose the rest of the book.
@@ -50,6 +54,7 @@ public struct MealBook: Codable, Sendable, Equatable {
         portions = (try? c.decodeIfPresent(PortionSizes.self, forKey: .portions)) ?? PortionSizes()
         thisPerson = try? c.decodeIfPresent(UUID.self, forKey: .thisPerson)
         outsideLists = (try? c.decodeIfPresent([Lenient<OutsideList>].self, forKey: .outsideLists))?.compactMap(\.value) ?? []
+        tracking = (try? c.decodeIfPresent(TrackingSettings.self, forKey: .tracking)) ?? TrackingSettings()
     }
 
     public var isEmpty: Bool { self == .empty }

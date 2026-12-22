@@ -97,6 +97,7 @@ extension MealBook {
     /// Takes someone who no longer has a profile off every dish, and forgets them as this device's person.
     public mutating func forget(person: UUID) {
         if thisPerson == person { thisPerson = nil }
+        tracking.forget(person: person)
         for meal in plan.meals {
             let dishes: [Dish] = meal.dishes.compactMap { dish in
                 guard dish.eaters.contains(person) else { return dish }

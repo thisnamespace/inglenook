@@ -47,6 +47,17 @@ struct MealsSettingsView: View {
 
             Section {
                 NavigationLink {
+                    TrackingSettingsView()
+                } label: {
+                    let on = model.mealPeople.filter { !model.meals.tracking.tracking(for: $0).isOff }.count
+                    ValueRow("Tracking", value: on == 0 ? "Off" : on == 1 ? "1 person" : "\(on) people")
+                }
+            } footer: {
+                FooterText("Off for everyone until switched on. Variety, good sources of vitamins and minerals, or figures such as fibre and calories, for each person who wants them.")
+            }
+
+            Section {
+                NavigationLink {
                     ShopsSettingsView()
                 } label: {
                     ValueRow("Shops", value: model.meals.shops.shops.isEmpty ? "None" : String(model.meals.shops.shops.count))

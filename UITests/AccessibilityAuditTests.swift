@@ -801,6 +801,99 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Tracking: off until switched on. An invented child can have Variety and Good sources only,
+    /// and the week then counts meals for them, with no figure about the child (rule 7).
+    @MainActor
+    func testMealTrackingPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons["People"].firstMatch, in: app)
+        settle(app)
+        let person = app.textFields["Name"].firstMatch
+        tapWhenVisible(person, in: app)
+        person.typeText("Pip\n")
+        tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+        let profile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pip'")).firstMatch
+        XCTAssertTrue(profile.waitForExistence(timeout: 5))
+        // A new profile is an adult's; a parent says this one is a child's.
+        tapWhenVisible(profile, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Adult or child'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Child"].firstMatch, in: app)
+        settle(app)
+
+        open("Settings", in: app)
+        var steps = 0
+        while !app.navigationBars["Settings"].waitForExistence(timeout: 2) && steps < 4 {
+            app.navigationBars.buttons.firstMatch.tap()
+            steps += 1
+        }
+        let meals = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch
+        var swipes = 0
+        while !(meals.waitForExistence(timeout: 1) && meals.isHittable) && swipes < 8 {
+            app.swipeDown()
+            swipes += 1
+        }
+        tapWhenVisible(meals, in: app)
+        settle(app)
+
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add a recipe"].firstMatch, in: app)
+        settle(app)
+        let name = app.textFields["Recipe name"].firstMatch
+        tapWhenVisible(name, in: app)
+        name.typeText("Cottage pie")
+        let ingredients = app.textViews["Ingredients, one on each line"].firstMatch
+        tapWhenVisible(ingredients, in: app)
+        ingredients.typeText("500g mince\n2 onions\n1kg potatoes")
+        tapWhenVisible(app.buttons["Save recipe"].firstMatch, in: app)
+        settle(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tracking'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Tracking, off", into: &findings)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pip'")).firstMatch, in: app)
+        settle(app)
+        // A child's profile is offered no figures.
+        XCTAssertFalse(app.switches["Calories"].exists, "A child's profile offers no calories")
+        tapWhenVisible(app.switches["Variety"].firstMatch.switches.firstMatch.exists ? app.switches["Variety"].firstMatch.switches.firstMatch : app.switches["Variety"].firstMatch, in: app)
+        tapWhenVisible(app.switches["Good sources"].firstMatch.switches.firstMatch.exists ? app.switches["Good sources"].firstMatch.switches.firstMatch : app.switches["Good sources"].firstMatch, in: app)
+        XCTAssertTrue(app.switches["Iron"].waitForExistence(timeout: 5), "Good sources offers its nutrients")
+        tapWhenVisible(app.switches["Iron"].firstMatch.switches.firstMatch.exists ? app.switches["Iron"].firstMatch.switches.firstMatch : app.switches["Iron"].firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Tracking for a child", into: &findings)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+
+        tapWhenVisible(app.buttons["This week's meals"].firstMatch, in: app)
+        settle(app)
+        let stamp = DateFormatter()
+        stamp.dateFormat = "yyyy-MM-dd"
+        tapWhenVisible(app.buttons["meal-\(stamp.string(from: Date()))-dinner"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add a dish"].firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipe'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Cottage pie"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add to the plan"].firstMatch, in: app)
+        settle(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+        tapWhenVisible(app.buttons["Tracking for this week"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.staticTexts["Different fruit, veg and pulses"].waitForExistence(timeout: 5), "The week counts variety")
+        XCTAssertFalse(app.staticTexts["Calories"].exists, "No figure is shown for a child")
+        try auditAtLargeText(app, "Tracking for the week", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// The shopping list: a recipe, tonight's dinner cooked from it, the preview of what that adds,
     /// the list by aisle with something added by hand, an item ticked off, and the cupboard.
     /// Invented food only (rule 7).

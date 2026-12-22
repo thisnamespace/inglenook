@@ -97,6 +97,10 @@ struct MealWeekView: View {
 
             Section {
                 NavigationLink("Add what these meals need to the list") { GroceryBuildView() }
+                // Only once someone has switched tracking on, and only for the people this device shows.
+                if !model.trackedPeople.isEmpty {
+                    NavigationLink("Tracking for this week") { TrackingWeekView(days: days) }
+                }
             }
 
             Section {
