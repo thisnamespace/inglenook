@@ -434,6 +434,8 @@ final class AccessibilityAuditTests: XCTestCase {
         try auditAtLargeText(app, "Sit with me, noticed", into: &findings)
         XCTAssertTrue(bring(use, in: app))
         use.tap()
+        // In a long run on an iPad mini the first tap was lost while the list came to rest.
+        if !use.waitForNonExistence(timeout: 3), use.exists, Self.canTap(use) { use.tap() }
         // The offer is still there the moment after the tap, so wait for it to go: waitForExistence
         // returned at once while it was, and failed on a slow runner (run 49165099698).
         XCTAssertTrue(use.waitForNonExistence(timeout: 5), "Once the length matches, the offer goes")
@@ -965,7 +967,8 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inglenook may'")).firstMatch, in: app)
         tapWhenVisible(app.buttons["Read and write"].firstMatch, in: app)
         settle(app)
-        XCTAssertTrue(app.staticTexts["For Robin, on this device"].waitForExistence(timeout: 5))
+        // On a short screen the line is below the fold, and a list only makes the rows in view.
+        XCTAssertTrue(reveal(app.staticTexts["For Robin, on this device"], in: app))
         try auditAtLargeText(app, "Apple Health, read and write", into: &findings)
 
         backToSettings()
@@ -1133,9 +1136,9 @@ final class AccessibilityAuditTests: XCTestCase {
             if toggle.value as? String != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
         }
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Everything else'")).firstMatch, in: app)
-        tapWhenVisible(app.buttons["Tesco"].firstMatch, in: app)
+        pickFromMenu(app.buttons["Tesco"].firstMatch)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Fruit and veg'")).firstMatch, in: app)
-        tapWhenVisible(app.buttons["Waitrose"].firstMatch, in: app)
+        pickFromMenu(app.buttons["Waitrose"].firstMatch)
         settle(app)
         try auditAtLargeText(app, "Shops, with rules", into: &findings)
         app.navigationBars.buttons.firstMatch.tap()
@@ -1186,9 +1189,9 @@ final class AccessibilityAuditTests: XCTestCase {
             if toggle.value as? String != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
         }
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Everything else'")).firstMatch, in: app)
-        tapWhenVisible(app.buttons["Tesco"].firstMatch, in: app)
+        pickFromMenu(app.buttons["Tesco"].firstMatch)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Name brands'")).firstMatch, in: app)
-        tapWhenVisible(app.buttons["Cheapest of your shops"].firstMatch, in: app)
+        pickFromMenu(app.buttons["Cheapest of your shops"].firstMatch)
         let checks = app.switches["Check prices with Claude"].firstMatch
         tapWhenVisible(checks, in: app)
         if checks.value as? String != "1" { checks.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
@@ -1454,6 +1457,14 @@ final class AccessibilityAuditTests: XCTestCase {
                    app.tabBars.firstMatch.frame.intersects(element.frame) {
                     return true
                 }
+                // Today's count under the check-ins, "0 of 1 done". On an iPad mini the audit fails
+                // its contrast every time, also when asked again after a pause, yet its pixels in a
+                // screenshot are black (0, 0, 0) on (242, 242, 247), about 18 to 1 (22 Dec 2026).
+                // The same line passes on a 13-inch iPad. Only this line, on this screen.
+                if issue.auditType == .contrast, screen == "Today with a check-in", let element = issue.element,
+                   element.label.range(of: #"^\d+ of \d+ done$"#, options: .regularExpression) != nil {
+                    return true
+                }
                 // A row scrolled past the edge of the screen or of a sheet is still in the tree. The
                 // audit samples whatever is behind that edge as its background and reports the cut
                 // as clipped text. That is the scroll position, not the layout: the row shows in full
@@ -1585,14 +1596,25 @@ final class AccessibilityAuditTests: XCTestCase {
         !element.frame.isEmpty && element.isHittable
     }
 
+    /// Scrolls down the screen for a row, then back up it: on a short screen such as an iPad mini's
+    /// the last tap may have left the list at its foot, with the next row above (22 Dec 2026).
     @MainActor
     private func tapWhenVisible(_ element: XCUIElement, in app: XCUIApplication) {
         var swipes = 0
-        while !(element.waitForExistence(timeout: 1) && Self.canTap(element)) && swipes < 8 {
-            app.swipeUp()
+        while !(element.waitForExistence(timeout: 1) && Self.canTap(element)) && swipes < 16 {
+            if swipes < 8 { app.swipeUp() } else { app.swipeDown() }
             swipes += 1
         }
         element.tap()
+    }
+
+    /// Taps an option in a menu that has just opened. A menu closes on a swipe, so unlike
+    /// `tapWhenVisible` this waits for the option instead of scrolling to find it: in a long run on
+    /// an iPad mini the menu was still opening, the swipe closed it, and "Tesco" was gone (22 Dec 2026).
+    @MainActor
+    private func pickFromMenu(_ option: XCUIElement) {
+        XCTAssertTrue(option.waitForExistence(timeout: 5), "\(option) should be in the menu")
+        option.tap()
     }
 
     /// Lets a pushed screen or a sheet finish moving: waits until the top navigation bar has
