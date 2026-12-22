@@ -17,6 +17,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case checkIns
     case profiles
     case travel
+    /// The meal plan and the recipe book, for a brain to suggest meals from (roadmap 2.14).
+    case meals
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -154,6 +156,15 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .summary,
             ownKeyMaxCloudVisibility: .full),
         ConnectorManifest(
+            id: .meals, name: "Meals",
+            reads: "The meals planned for the next two weeks and who each is for, and your recipes. Never what anyone tracks, the shopping list, your shops or prices",
+            writes: "Puts a dish on the plan, or saves a recipe, when you say yes. Each recipe a brain suggests is marked as its own in Settings, Meals, Recipes",
+            // Kept in the vault, so no host. A cloud brain gets at most titles, with people as labels
+            // such as "Child B"; ingredients go only to a brain on the user's own key, if they choose
+            // Everything. Off until switched on: meals work with no brain (rule 12).
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .summary,
+            ownKeyMaxCloudVisibility: .full),
+        ConnectorManifest(
             id: .profiles, name: "Profiles",
             reads: "The family profiles you keep in Settings, People: ages, likes, dislikes, food, allergies, access needs, memberships and notes, and your home area, travel and budget for days out",
             writes: "Adds a like, food, allergy or other tag to a profile when you say yes, or, if you choose, under Learn and show me. Each one is listed in What Inglenook knows",
@@ -205,6 +216,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         // A capture has no titles of its own: it's the lines of the text that hold a date.
         if id == .capture && visibility == .summary { return "Only lines with a date" }
         if id == .capture && visibility == .full { return "All of it" }
+        if id == .meals && visibility == .summary { return "Meal and recipe names, no ingredients" }
         if id == .profiles && visibility == .summary { return "Ages and interests, no names" }
         return visibility.label
     }

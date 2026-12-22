@@ -1629,3 +1629,153 @@ struct TrackingTests {
         #expect(book.tracking.isOff)
     }
 }
+
+@Suite("The brain and meals")
+struct MealBrainTests {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/London") ?? .gmt
+        return calendar
+    }
+
+    private var now: Date { calendar.date(from: DateComponents(year: 2027, month: 1, day: 4, hour: 9)) ?? Date(timeIntervalSince1970: 0) }
+
+    private func family() throws -> (ProfileBook, FamilyProfile, FamilyProfile) {
+        var profiles = ProfileBook()
+        let robin = try profiles.addProfile(named: "Robin", stage: .adult, now: now)
+        let pip = try profiles.addProfile(named: "Pip", stage: .child, now: now)
+        return (profiles, robin, pip)
+    }
+
+    private func policy(_ access: AccessLevel, cloud: CloudVisibility = .full) -> AccessPolicy {
+        var policy = AccessPolicy()
+        var grant = policy.grant(for: .meals)
+        grant.access = access
+        grant.cloudVisibility = cloud
+        policy.set(grant, for: .meals)
+        return policy
+    }
+
+    @Test func mealsAreOffUntilSwitchedOn() {
+        #expect(Vault.fresh.policy.grant(for: .meals).access == .off)
+        let action = ProposedAction(tool: MealProposal.planTool, arguments: ["day": "2027-01-04", "slot": "dinner", "title": "Pie"])
+        guard case .denied = ActionValidator.decide(action, policy: AccessPolicy(), from: .onDeviceBrain) else {
+            Issue.record("A meal proposal must be refused while Meals is off")
+            return
+        }
+        #expect(!PromptBuilder.system(policy: AccessPolicy(), people: [], now: now, timeZone: calendar.timeZone).contains("meals.plan"))
+    }
+
+    @Test func aProposalWaitsForATapUnlessTheFamilyChoseOtherwise() {
+        let action = ProposedAction(tool: MealProposal.planTool, arguments: ["day": "2027-01-04", "slot": "dinner", "title": "Pie"])
+        #expect(ActionValidator.decide(action, policy: policy(.readWrite), from: .onDeviceBrain) == .needsConfirmation)
+        #expect(ActionValidator.decide(action, policy: policy(.readWrite), from: .macApp) == .needsConfirmation)
+        guard case .denied = ActionValidator.decide(action, policy: policy(.read), from: .onDeviceBrain) else {
+            Issue.record("Read only must not let a brain change the plan")
+            return
+        }
+        let prompt = PromptBuilder.system(policy: policy(.readWrite), people: [], now: now, timeZone: calendar.timeZone)
+        #expect(prompt.contains("meals.plan") && prompt.contains("meals.saveRecipe"))
+        #expect(prompt.contains("never for a child"))
+    }
+
+    @Test func theBrainIsShownMealsWithLabelsAndNoNames() throws {
+        let (profiles, robin, pip) = try family()
+        var book = MealBook()
+        let pie = recipe("Cottage pie", "500 g mince", "2 onions")
+        try book.save(pie)
+        var dish = Dish(recipeID: pie.id, title: "Cottage pie", eaters: [robin.id, pip.id])
+        dish.swaps = [DishSwap(eaters: [pip.id], title: "Veggie pie")]
+        book.plan.add(dish, on: monday, at: .dinner)
+        book.plan.add(Dish(title: "Porridge", eaters: [pip.id]), on: tuesday, at: .breakfast)
+        book.tracking.set(PersonTracking(picks: [.calories]), for: robin)
+
+        let full = MealBrief.items(book, profiles: profiles, level: .full, now: now, calendar: calendar)
+        #expect(full.map(\.id) == ["M1", "M2", "R1"])
+        #expect(full[0].title == "Dinner: Cottage pie, for everyone. Child B has Veggie pie instead")
+        #expect(full[0].when == monday)
+        #expect(full[1].title == "Breakfast: Porridge, for Child B")
+        #expect(full[2].title == "Recipe: Cottage pie, serves 4")
+        #expect(full[2].detail == "Ingredients: 500 g mince; 2 onions")
+        // No name, and nothing about tracking, at any level.
+        let everything = full.map { "\($0.title) \($0.detail ?? "")" }.joined(separator: " ")
+        #expect(!everything.contains("Robin") && !everything.contains("Pip"))
+        #expect(!everything.lowercased().contains("calor") && !everything.contains("kcal"))
+
+        #expect(MealBrief.items(book, profiles: profiles, level: .none, now: now, calendar: calendar).isEmpty)
+        let summary = MealBrief.items(book, profiles: profiles, level: .summary, now: now, calendar: calendar)
+        #expect(summary.allSatisfy { $0.detail == nil })
+    }
+
+    @Test func aCloudBrainNotOnYourKeySeesTitlesOnly() throws {
+        let (profiles, robin, _) = try family()
+        var book = MealBook()
+        let pie = recipe("Cottage pie", "500 g mince")
+        try book.save(pie)
+        book.plan.add(Dish(recipeID: pie.id, title: "Cottage pie", eaters: [robin.id]), on: monday, at: .dinner)
+        let items = MealBrief.items(book, profiles: profiles, level: .full, now: now, calendar: calendar)
+        let wide = policy(.read, cloud: .full)
+        // Private Cloud Compute, Ollama and Mac apps are capped at titles, whatever was picked.
+        #expect(ContextGate.filter(items, policy: wide, brain: .ollama).allSatisfy { $0.detail == nil })
+        #expect(ContextGate.filter(items, policy: wide, brain: .claude).contains { $0.detail != nil })
+        #expect(ContextGate.filter(items, policy: wide, brain: .onDevice).contains { $0.detail != nil })
+        #expect(ContextGate.filter(items, policy: policy(.read, cloud: .none), brain: .claude).isEmpty)
+        #expect(ContextGate.filter(items, policy: AccessPolicy(), brain: .onDevice).isEmpty)
+    }
+
+    @Test func aPlannedDishIsReadAndChecked() throws {
+        let (profiles, robin, pip) = try family()
+        var book = MealBook()
+        let pie = recipe("Cottage pie", "500 g mince")
+        try book.save(pie)
+        let plan = try MealProposal.plan(from: ["day": "2027-01-05", "slot": "Dinner", "title": "cottage pie"],
+                                         book: book, profiles: profiles, now: now, calendar: calendar)
+        #expect(plan.day == "2027-01-05")
+        #expect(plan.slot == .dinner)
+        #expect(plan.dish.recipeID == pie.id)
+        #expect(plan.dish.title == "Cottage pie")
+        #expect(plan.dish.eaters == [robin.id, pip.id])
+        #expect(MealProposal.sentence(for: plan, profiles: profiles, calendar: calendar)
+                == "Plan dinner on Tuesday 5 January: Cottage pie, for everyone")
+
+        // A label is turned back into the person, and a dish with no recipe is a note.
+        let note = try MealProposal.plan(from: ["day": "2027-01-06", "slot": "lunch", "title": "Soup", "person": "Child B"],
+                                         book: book, profiles: profiles, now: now, calendar: calendar)
+        #expect(note.dish.eaters == [pip.id])
+        #expect(note.dish.recipeID == nil)
+        #expect(MealProposal.sentence(for: note, profiles: profiles, calendar: calendar)
+                == "Plan lunch on Wednesday 6 January: Soup, for Pip (a note, with no recipe)")
+    }
+
+    @Test func aBadProposalIsRefused() throws {
+        let (profiles, _, _) = try family()
+        let book = MealBook()
+        func plan(_ arguments: [String: String]) throws -> MealProposal.Plan {
+            try MealProposal.plan(from: arguments, book: book, profiles: profiles, now: now, calendar: calendar)
+        }
+        #expect(throws: MealProposal.Problem.badDay) { try plan(["day": "next Tuesday", "slot": "dinner", "title": "Pie"]) }
+        #expect(throws: MealProposal.Problem.badDay) { try plan(["day": "2026-06-01", "slot": "dinner", "title": "Pie"]) }
+        #expect(throws: MealProposal.Problem.badDay) { try plan(["day": "2029-01-01", "slot": "dinner", "title": "Pie"]) }
+        #expect(throws: MealProposal.Problem.badSlot) { try plan(["day": "2027-01-05", "slot": "elevenses", "title": "Pie"]) }
+        #expect(throws: MealProposal.Problem.noTitle) { try plan(["day": "2027-01-05", "slot": "dinner", "title": "  "]) }
+        #expect(throws: MealProposal.Problem.noPerson("Morgan")) {
+            try plan(["day": "2027-01-05", "slot": "dinner", "title": "Pie", "person": "Morgan"])
+        }
+        // Nothing at all is refused too, at the first thing missing.
+        #expect(throws: MealProposal.Problem.badDay) { try plan([:]) }
+    }
+
+    @Test func aProposedRecipeIsMarkedAsTheBrains() throws {
+        let saved = try MealProposal.recipe(from: ["title": "Dal", "text": "250 g red lentils\n1 onion, chopped\n1 tin chopped tomatoes",
+                                                   "body": "Fry the onion.\nAdd the rest and simmer.", "serves": "6"], by: "Claude")
+        #expect(saved.title == "Dal")
+        #expect(saved.serves == 6)
+        #expect(saved.ingredients.map(\.name) == ["red lentils", "onion", "chopped tomatoes"])
+        #expect(saved.steps.count == 2)
+        #expect(saved.source == .brain)
+        #expect(saved.sourceNote == "Suggested by Claude")
+        #expect(throws: MealProposal.Problem.noIngredients) { try MealProposal.recipe(from: ["title": "Air", "text": "\n"], by: nil) }
+        #expect(throws: MealProposal.Problem.noTitle) { try MealProposal.recipe(from: ["text": "1 onion"], by: nil) }
+        #expect(try MealProposal.recipe(from: ["title": "Dal", "text": "1 onion", "serves": "900"], by: nil).serves == 4)
+    }
+}

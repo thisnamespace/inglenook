@@ -81,6 +81,19 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
                        arguments: ["person": "a name or label from the profiles in the context, such as Child B",
                                    "field": "one of likes, dislikes, food, allergies, access, memberships",
                                    "text": "a word or two, such as climbing"]),
+        // Meals (roadmap 2.14). Both add; taking a dish off the plan or deleting a recipe is the family's own tap.
+        ToolDescriptor(id: MealProposal.planTool, connector: .meals, effect: .write,
+                       summary: "Put a dish on the meal plan",
+                       arguments: ["day": "the day as yyyy-MM-dd",
+                                   "slot": "breakfast, lunch, dinner or snack",
+                                   "title": "the dish; use a recipe's exact title from the context when it is one of the family's",
+                                   "person": "optional: who it is for, as names or labels separated by commas; leave out for everyone"]),
+        ToolDescriptor(id: MealProposal.recipeTool, connector: .meals, effect: .write,
+                       summary: "Save a recipe to the family's recipe book",
+                       arguments: ["title": "the recipe's name",
+                                   "text": "the ingredients, one on each line, each with its amount, such as 500 g mince",
+                                   "body": "optional: the method, one step on each line",
+                                   "serves": "optional: how many it serves, as a number"]),
         // Answers with photo ids, dates and labels only: never pixels, places or text found in a photo.
         ToolDescriptor(id: "photos.find", connector: .photos, effect: .read,
                        summary: "Find photos by date, type or label",
@@ -273,7 +286,7 @@ public enum ActionValidator {
 /// Every argument name an action takes. Apple's models propose actions through a guided type with
 /// one field per name (`GuidedAction` in the app), so a test keeps this list in step with the tools.
 public enum GuidedActionFields {
-    public static let names = ["title", "start", "end", "person", "eventID", "eventIDs", "calendarIDs", "due", "list", "reminderID", "reminderIDs", "listIDs", "text", "query", "photoIDs", "to", "subject", "body", "name", "checkInID", "firstAsk", "lastAsk", "gap", "field"]
+    public static let names = ["title", "start", "end", "person", "eventID", "eventIDs", "calendarIDs", "due", "list", "reminderID", "reminderIDs", "listIDs", "text", "query", "photoIDs", "to", "subject", "body", "name", "checkInID", "firstAsk", "lastAsk", "gap", "field", "day", "slot", "serves"]
 }
 
 /// Small models sometimes propose adding what they were just shown. A proposal to add an event or

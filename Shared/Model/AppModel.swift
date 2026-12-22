@@ -39,6 +39,8 @@ final class AppModel {
         case reopenReminder(id: String)
         case forgetMemory(id: UUID)
         case removeProfileTag(profile: UUID, field: FamilyProfile.Field, tag: UUID)
+        case removeDish(id: UUID)
+        case deleteRecipe(id: UUID)
     }
 
     /// A change made under "Allow and tell me", shown in Ask with an Undo button.
@@ -778,6 +780,11 @@ final class AppModel {
         if vault.policy.grant(for: .profiles).access >= .read {
             items += ProfileBrief.items(vault.profiles, level: .full, now: Date(), calendar: .current)
         }
+        // The coming meals and the recipe book, with people as labels. Off until Meals is switched
+        // on in Connections; never tracking, the shopping list, shops or prices.
+        if vault.policy.grant(for: .meals).access >= .read {
+            items += MealBrief.items(vault.meals, profiles: vault.profiles, level: .full, now: Date(), calendar: .current)
+        }
         return items
     }
 
@@ -1076,6 +1083,8 @@ final class AppModel {
                 return .failure(PastedRefusal("\(who) named a part of a profile Inglenook doesn't have"))
             }
             return .success(sentence(for: action))
+        case MealProposal.planTool, MealProposal.recipeTool:
+            return mealProposal(action, askedBy: who)
         default:
             return .success(sentence(for: action))
         }
@@ -1159,6 +1168,8 @@ final class AppModel {
             case .reopenReminder(let id): try sources.setReminder(id: id, done: false)
             case .forgetMemory(let id): update { $0.memory.removeAll { $0.id == id } }
             case .removeProfileTag(let profile, let field, let tag): update { $0.profiles.removeTag(tag, from: field, for: profile) }
+            case .removeDish(let id): setMeals { $0.plan.remove(dish: id) }
+            case .deleteRecipe(let id): deleteRecipe(id)
             }
         } catch {
             return error.localizedDescription
@@ -1214,6 +1225,10 @@ final class AppModel {
             let added = try addToProfile(action, from: proposer, by: by)
             message = added.message
             undo = added.undo
+        case MealProposal.planTool, MealProposal.recipeTool:
+            let made = try performMeal(action, by: by)
+            message = made.message
+            undo = made.undo
         case "photos.find": message = try await photos.find(action.arguments)
         case "photos.delete": message = try await photos.delete(ids: Self.photoIDs(action.arguments))
         case "calendar.deleteMany": message = try await sources.deleteEvents(TidyRules.ids(action.arguments["eventIDs"]))
@@ -1379,6 +1394,9 @@ final class AppModel {
         case ProfileBook.addTool:
             let field = FamilyProfile.Field(rawValue: (a["field"] ?? "").lowercased())?.phrase ?? clean(a["field"])
             return "Add \u{201C}\(clean(a["text"]))\u{201D} to \(clean(a["person"]))'s \(field)"
+        case MealProposal.planTool:
+            return "Plan \(clean(a["slot"])) on \(clean(a["day"])): \(clean(a["title"]))" + (a["person"].map { ", for \(clean($0))" } ?? "")
+        case MealProposal.recipeTool: return "Save recipe: \(clean(a["title"]))"
         case "photos.find": return "Find photos: \(a["query"] ?? "?")"
         case "photos.delete": return PhotoCleanupRules.moveLabel(photoIDs(a).count)
         case "calendar.deleteMany": return "Delete " + TidyRules.count(TidyRules.ids(a["eventIDs"]).count, "event", "events")
