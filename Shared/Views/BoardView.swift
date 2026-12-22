@@ -146,6 +146,7 @@ struct PersonCard: View {
     var clashes: [Clash] = []
     /// Leave-by times by event id, from Travel times.
     var leaveBy: [String: Date] = [:]
+    @State private var sharing = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -153,6 +154,18 @@ struct PersonCard: View {
             HStack(spacing: 12) {
                 PersonAvatar(person: person, slot: slot)
                 Text(name).font(.title2.bold())
+                Spacer()
+                Button {
+                    sharing = true
+                } label: {
+                    // At least 44 points each way, the smallest area the audit accepts for a tap.
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.title3)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Share \(name)'s day")
             }
             if let stars = model.starLine(for: person) {
                 Text(stars)
@@ -195,5 +208,6 @@ struct PersonCard: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
+        .sheet(isPresented: $sharing) { DayShareSheet(person: person) }
     }
 }

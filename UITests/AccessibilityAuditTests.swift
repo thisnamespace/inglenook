@@ -598,6 +598,12 @@ final class AccessibilityAuditTests: XCTestCase {
         if allow.waitForExistence(timeout: 15) { allow.tap() }
 
         open("Today", in: app)
+        // Find a time is in Today's More menu.
+        let more = app.buttons["More"].firstMatch
+        guard more.waitForExistence(timeout: 10) else {
+            throw XCTSkip("iOS didn't allow Calendars here, so Today has no More menu.")
+        }
+        more.tap()
         let find = app.buttons["Find a time"].firstMatch
         guard find.waitForExistence(timeout: 10) else {
             throw XCTSkip("iOS didn't allow Calendars here, so Today has no Find a time.")
@@ -608,6 +614,39 @@ final class AccessibilityAuditTests: XCTestCase {
         var findings: [String] = []
         // The free times come first, so this pass covers them and the audit needn't scroll to them.
         try auditAtLargeText(app, "Find a time", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Share the day, from Today. It needs Calendars on, so iOS is allowed when it asks.
+    @MainActor
+    func testShareTheDayPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        open("Settings", in: app)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Connections'")).firstMatch, in: app)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Calendars'")).firstMatch, in: app)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inglenook may'")).firstMatch, in: app)
+        app.buttons["Read only"].firstMatch.tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"].firstMatch
+        if allow.waitForExistence(timeout: 15) { allow.tap() }
+
+        open("Today", in: app)
+        // Share the day is in Today's More menu.
+        let more = app.buttons["More"].firstMatch
+        guard more.waitForExistence(timeout: 10) else {
+            throw XCTSkip("iOS didn't allow Calendars here, so Today has no More menu.")
+        }
+        more.tap()
+        let share = app.buttons["Share the day"].firstMatch
+        guard share.waitForExistence(timeout: 5) else {
+            throw XCTSkip("iOS didn't allow Calendars here, so Today has no Share the day.")
+        }
+        share.tap()
+        XCTAssertTrue(app.navigationBars["Share the day"].waitForExistence(timeout: 5))
+        settle(app)
+        var findings: [String] = []
+        try auditAtLargeText(app, "Share the day", into: &findings)
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 

@@ -252,7 +252,13 @@ class FlowTestCase: XCTestCase {
         type(name, into: field, file: file, line: line)
         hideKeyboard()
         reach(app.buttons["Add profile"].firstMatch, file: file, line: line)
-        reach(button(startingWith: name), file: file, line: line)
+        // The new row is above the field. Reaching Add profile can scroll it off the top, so look
+        // back up before looking down.
+        let row = button(startingWith: name)
+        if !findAbove(row, swipes: 4) {
+            XCTAssertTrue(find(row), "Could not find \(row)", file: file, line: line)
+        }
+        row.tap()
         XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 5), "The profile didn't open.", file: file, line: line)
     }
 
