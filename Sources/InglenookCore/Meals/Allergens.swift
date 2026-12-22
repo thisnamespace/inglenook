@@ -31,6 +31,8 @@ public enum Allergen: String, Codable, Sendable, CaseIterable, Hashable {
 
     /// How sure a name makes it.
     public enum Certainty: Sendable, Hashable, Comparable {
+        /// A scanned packet says it may contain traces. "May contain".
+        case traces
         /// A made food that usually has it in, such as pesto for milk. "Often contains".
         case often
         /// The food is the allergen, such as butter for milk. "Contains".
@@ -262,7 +264,12 @@ public enum MealCheck {
             }
 
             for ingredient in ingredients {
-                let found = Allergen.found(in: ingredient.name)
+                var found = Allergen.found(in: ingredient.name)
+                // A scanned packet standing for this ingredient says more than its name can.
+                if let label = book.label(for: ingredient.name) {
+                    for allergen in label.traces { found[allergen] = max(found[allergen] ?? .traces, .traces) }
+                    for allergen in label.allergens { found[allergen] = .contains }
+                }
                 let words = Set(GroceryBuilder.key(for: ingredient.name).split(separator: " ").map(String.init))
                 for allergy in allergies {
                     let named = Allergen.named(by: allergy)
@@ -278,7 +285,7 @@ public enum MealCheck {
                     }
                     for allergen in Allergen.allCases where named.contains(allergen) {
                         guard let certainty = found[allergen] else { continue }
-                        let verb = certainty == .contains ? "contains" : "often contains"
+                        let verb = certainty == .contains ? "contains" : certainty == .traces ? "may contain" : "often contains"
                         warnings.append(MealWarning(kind: .allergy, person: person.id,
                                                     text: "\(person.name): \(ingredient.name) \(verb) \(allergen.label) (\(allergy))."))
                     }

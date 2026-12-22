@@ -28,6 +28,8 @@ public struct MealBook: Codable, Sendable, Equatable {
     public var priceChecks: PriceCheckSettings
     /// The dishes this device's person has marked as eaten, for Apple Health.
     public var eaten: [UUID]
+    /// Product labels looked up by barcode, from Open Food Facts. Each is kept so it is asked for once.
+    public var labels: [FoodLabel]
 
     public static let empty = MealBook()
 
@@ -35,8 +37,10 @@ public struct MealBook: Codable, Sendable, Equatable {
                 cupboard: [String] = [], shops: ShopRules = ShopRules(), portions: PortionSizes = PortionSizes(),
                 thisPerson: UUID? = nil, outsideLists: [OutsideList] = [],
                 tracking: TrackingSettings = TrackingSettings(), prices: [PriceSeen] = [],
-                priceChecks: PriceCheckSettings = PriceCheckSettings(), eaten: [UUID] = []) {
+                priceChecks: PriceCheckSettings = PriceCheckSettings(), eaten: [UUID] = [],
+                labels: [FoodLabel] = []) {
         self.eaten = eaten
+        self.labels = labels
         self.tracking = tracking
         self.prices = prices
         self.priceChecks = priceChecks
@@ -50,7 +54,7 @@ public struct MealBook: Codable, Sendable, Equatable {
         self.thisPerson = thisPerson
     }
 
-    enum CodingKeys: String, CodingKey { case recipes, plan, list, cupboard, shops, portions, thisPerson, outsideLists, tracking, prices, priceChecks, eaten }
+    enum CodingKeys: String, CodingKey { case recipes, plan, list, cupboard, shops, portions, thisPerson, outsideLists, tracking, prices, priceChecks, eaten, labels }
 
     /// Each part is read on its own, and each recipe on its own, so one thing a newer build wrote
     /// that this one can't read doesn't lose the rest of the book.
@@ -68,6 +72,7 @@ public struct MealBook: Codable, Sendable, Equatable {
         prices = (try? c.decodeIfPresent([Lenient<PriceSeen>].self, forKey: .prices))?.compactMap(\.value) ?? []
         priceChecks = (try? c.decodeIfPresent(PriceCheckSettings.self, forKey: .priceChecks)) ?? PriceCheckSettings()
         eaten = (try? c.decodeIfPresent([UUID].self, forKey: .eaten)) ?? []
+        labels = (try? c.decodeIfPresent([Lenient<FoodLabel>].self, forKey: .labels))?.compactMap(\.value) ?? []
     }
 
     public var isEmpty: Bool { self == .empty }

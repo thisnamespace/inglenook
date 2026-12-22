@@ -341,6 +341,20 @@ struct GroceryItemView: View {
                 }
 
                 Section {
+                    if let label = book.label(for: item.name) {
+                        NavigationLink {
+                            FoodLabelView(barcode: label.barcode)
+                        } label: {
+                            Text("Label: \(label.title)")
+                        }
+                    } else {
+                        NavigationLink("Look up its barcode") { FoodLabelsView(standsFor: item.name) }
+                    }
+                } footer: {
+                    FooterText("A product's label gives its allergens, figures and brand, from Open Food Facts.")
+                }
+
+                Section {
                     TextField("Brand, if it matters", text: $brand)
                         .accessibilityLabel("Brand")
                         .onSubmit { saveBrand() }
@@ -362,7 +376,7 @@ struct GroceryItemView: View {
         }
         .navigationTitle("Item")
         .onAppear {
-            guard !loaded else { return }
+            // Read again each time: a label looked up from here may have given the item its brand.
             loaded = true
             brand = book.list.items.first { $0.id == itemID }?.brand ?? ""
         }

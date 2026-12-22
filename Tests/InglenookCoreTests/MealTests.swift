@@ -2051,3 +2051,122 @@ struct MealBrainTests {
         #expect(ToolDescriptor.all.allSatisfy { $0.connector != .health })
     }
 }
+
+@Suite struct FoodLabelTests {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func reply(_ product: [String: Any], status: Int = 1) throws -> Data {
+        try JSONSerialization.data(withJSONObject: ["code": "5000157024671", "status": status, "product": product])
+    }
+
+    @Test func barcodesNeedARightCheckDigit() {
+        #expect(Barcode.clean("5000157024671") == "5000157024671")
+        #expect(Barcode.clean(" 3017 6204-22003 ") == "3017620422003")
+        #expect(Barcode.clean("96385074") == "96385074")
+        #expect(Barcode.clean("036000291452") == "036000291452")
+        #expect(Barcode.clean("5000157024672") == nil)
+        #expect(Barcode.clean("12345") == nil)
+        #expect(Barcode.clean("50001570246ab") == nil)
+        #expect(Barcode.clean("") == nil)
+    }
+
+    @Test func onlyTheBarcodeGoes() throws {
+        let request = try #require(FoodLabels.request(for: "5000157024671"))
+        #expect(request.url?.host == "world.openfoodfacts.org")
+        #expect(request.url?.path == "/api/v2/product/5000157024671")
+        #expect(request.httpMethod == "GET")
+        #expect(request.httpBody == nil)
+        #expect(request.value(forHTTPHeaderField: "User-Agent") == FoodLabels.userAgent)
+        #expect(FoodLabels.userAgent.contains(FoodLabels.contact))
+        #expect(FoodLabels.request(for: "../../search?q=beans") == nil)
+        let manifest = try #require(ConnectorManifest.all.first { $0.id == .foodLabels })
+        #expect(manifest.hosts == ["world.openfoodfacts.org"])
+        #expect(manifest.maxCloudVisibility == .none)
+        #expect(AccessPolicy().grant(for: .foodLabels).access == .off)
+    }
+
+    @Test func aReplyIsReadAsALabel() throws {
+        let data = try reply([
+            "product_name": "Baked beans in tomato sauce", "brands": "Beanco, Beanco Foods", "quantity": "415 g",
+            "nutriments": ["energy-kcal_100g": 81, "proteins_100g": 4.7, "fat_100g": 0.2, "carbohydrates_100g": 12.5,
+                           "sugars_100g": "4.3", "fiber_100g": 3.7, "saturated-fat_100g": 5_000, "salt_100g": -1],
+            "allergens_tags": ["en:soybeans", "en:milk", "fr:quelque-chose"], "traces_tags": ["en:nuts"]
+        ])
+        let label = try #require(try FoodLabels.label(from: data, barcode: "5000157024671", at: now))
+        #expect(label.title == "Beanco Baked beans in tomato sauce, 415 g")
+        #expect(label.brand == "Beanco")
+        #expect(label.figures.kcal == 81)
+        #expect(label.figures.sugars == 4.3)
+        // Figures no food could have are left out.
+        #expect(label.figures.saturates == nil && label.figures.salt == nil)
+        #expect(label.allergens == [.soya, .milk])
+        #expect(label.traces == [.treeNuts])
+        #expect(label.allergenLine == "Contains soya, milk. May contain tree nuts.")
+        #expect(label.figures.line.hasPrefix("81 kcal, protein 4.7 g, carbohydrate 13 g"))
+        #expect(label.seenAt == now)
+
+        #expect(try FoodLabels.label(from: try reply([:], status: 0), barcode: "5000157024671") == nil)
+        #expect(throws: FoodLabels.Problem.unreadable) { try FoodLabels.label(from: Data("<html>".utf8), barcode: "5000157024671") }
+        let bare = try #require(try FoodLabels.label(from: try reply([:]), barcode: "5000157024671"))
+        #expect(bare.title == "Product 5000157024671")
+        #expect(bare.allergenLine.hasPrefix("No allergens listed"))
+    }
+
+    @Test func aNameStandsForOneProductAtATime() {
+        var book = MealBook()
+        book.keep(FoodLabel(barcode: "1", name: "Beans", standsFor: "Baked beans", seenAt: now))
+        book.keep(FoodLabel(barcode: "2", name: "Other beans", standsFor: "baked bean", seenAt: now))
+        #expect(book.label(for: "baked beans")?.barcode == "2")
+        #expect(book.label(barcode: "1")?.standsFor == "")
+        // The same barcode again replaces the label.
+        book.keep(FoodLabel(barcode: "2", name: "Other beans, new recipe", standsFor: "", seenAt: now))
+        #expect(book.labels.count == 2)
+        #expect(book.label(for: "baked beans") == nil)
+        book.forgetLabel("1")
+        #expect(book.labels.map(\.barcode) == ["2"])
+        #expect(book.label(for: "") == nil)
+    }
+
+    @Test func aPacketsAllergensAreChecked() throws {
+        let stew = recipe("Bean stew", "400 g baked beans", "2 onions")
+        var book = MealBook()
+        try book.save(stew)
+        let dish = Dish(recipeID: stew.id, title: stew.title, eaters: [sam])
+        book.plan.add(dish, on: monday, at: .dinner)
+        let people = [FamilyProfile(id: sam, name: "Sam", allergies: [ProfileTag(text: "milk")])]
+        #expect(MealCheck.warnings(for: dish, in: book, people: people).isEmpty)
+
+        book.keep(FoodLabel(barcode: "1", name: "Beans", traces: [.milk], standsFor: "baked beans", seenAt: now))
+        #expect(MealCheck.warnings(for: dish, in: book, people: people).map(\.text) == ["Sam: baked beans may contain milk (milk)."])
+        book.keep(FoodLabel(barcode: "1", name: "Beans", allergens: [.milk], traces: [.milk], standsFor: "baked beans", seenAt: now))
+        let warnings = MealCheck.warnings(for: dish, in: book, people: people)
+        #expect(warnings.map(\.text) == ["Sam: baked beans contains milk (milk)."])
+        #expect(warnings.allSatisfy { $0.isSerious })
+    }
+
+    @Test func aPacketsFiguresAreCountedInPlaceOfTheTables() throws {
+        let stew = recipe("Bean stew", "400 g baked beans")
+        var book = MealBook()
+        try book.save(stew)
+        let dish = Dish(recipeID: stew.id, title: stew.title, eaters: [alex])
+        book.plan.add(dish, on: monday, at: .dinner)
+        book.keep(FoodLabel(barcode: "1", name: "Beans", figures: LabelFigures(kcal: 100, protein: 5), standsFor: "baked beans", seenAt: now))
+        let figures = try #require(MealNutrition.dish(dish, for: alex, in: book))
+        // 400 g at 100 kcal for each 100 g, between 4 portions.
+        #expect(abs(figures.perPortion.kcal - 100) < 0.001)
+        #expect(abs(figures.perPortion.protein - 5) < 0.001)
+        #expect(figures.counted == 1)
+        // A label with no energy figure leaves the tables' figures in place.
+        book.keep(FoodLabel(barcode: "1", name: "Beans", figures: LabelFigures(protein: 5), standsFor: "baked beans", seenAt: now))
+        let fromTables = try #require(MealNutrition.dish(dish, for: alex, in: book))
+        #expect(abs(fromTables.perPortion.kcal - 100) > 1)
+    }
+
+    @Test func labelsSurviveSaving() throws {
+        var book = MealBook()
+        book.keep(FoodLabel(barcode: "5000157024671", name: "Beans", brand: "Beanco", figures: LabelFigures(kcal: 81),
+                            allergens: [.soya], standsFor: "baked beans", seenAt: now))
+        let copy = try JSONDecoder().decode(MealBook.self, from: JSONEncoder().encode(book))
+        #expect(copy == book)
+    }
+}

@@ -21,6 +21,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case meals
     /// Apple Health's nutrition figures, on iPhone and iPad: the link with diet apps (roadmap 2.14).
     case health
+    /// Open Food Facts, for what is on a packet, by its barcode (roadmap 2.14).
+    case foodLabels
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -157,6 +159,13 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             // notes go only to a brain on the user's own key, and only if they choose Everything.
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .summary,
             ownKeyMaxCloudVisibility: .full),
+        ConnectorManifest(
+            id: .foodLabels, name: "Food labels",
+            reads: "Nothing of yours. With it on, a barcode you scan or type is looked up at Open Food Facts, which answers with the product's name, brand, figures and allergens. Each answer is kept, so a product is asked for once",
+            writes: "Nothing",
+            // One host, and only the barcode goes. A label is public information about a product,
+            // but which products a family buys is theirs, so no brain is shown them.
+            hosts: [FoodLabels.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .health, name: "Apple Health: nutrition",
             reads: "On iPhone and iPad: the calories, protein, carbohydrate, fat, sugars, fibre and salt logged in Health as eaten, by any app, for the things you track. Read when you look, never kept",

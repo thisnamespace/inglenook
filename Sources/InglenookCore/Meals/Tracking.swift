@@ -230,22 +230,29 @@ public enum MealNutrition {
                                                 "sprat", "anchovy", "whitebait"]
 
     /// What is in a set of ingredients, each share of them being `share` of the whole.
-    static func add(_ ingredients: [Ingredient], share: Double, to result: inout DishNutrition, tables: FoodTables) {
+    static func add(_ ingredients: [Ingredient], share: Double, to result: inout DishNutrition, tables: FoodTables,
+                    labels: MealBook? = nil) {
         for ingredient in ingredients {
             result.ingredients += 1
-            guard let food = tables.food(for: ingredient.name) else { continue }
-            if let group = food.group { result.groups.insert(group) }
-            if food.isPlant { result.plants.insert(String(food.name.split(separator: ",").first ?? Substring(food.name))) }
-            if food.isMeat { result.hasMeat = true }
-            if food.isFish {
-                result.hasFish = true
-                if !Set(FoodTables.tokens(food.name)).isDisjoint(with: oilyFish), !food.name.contains("canned in brine") {
-                    result.hasOilyFish = true
+            let food = tables.food(for: ingredient.name)
+            if let food {
+                if let group = food.group { result.groups.insert(group) }
+                if food.isPlant { result.plants.insert(String(food.name.split(separator: ",").first ?? Substring(food.name))) }
+                if food.isMeat { result.hasMeat = true }
+                if food.isFish {
+                    result.hasFish = true
+                    if !Set(FoodTables.tokens(food.name)).isDisjoint(with: oilyFish), !food.name.contains("canned in brine") {
+                        result.hasOilyFish = true
+                    }
                 }
             }
-            guard let grams = tables.grams(of: ingredient, food: food) else { continue }
+            // A scanned packet's own figures come before the tables' figures for a food of that name.
+            let packet = labels?.label(for: ingredient.name).flatMap { label in
+                label.figures.hasEnergy ? TableFood(code: "", name: label.name, groupCode: "", edible: 1, per100g: label.figures.nutrition) : nil
+            }
+            guard let source = packet ?? food, let grams = tables.grams(of: ingredient, food: food ?? source) else { continue }
             result.counted += 1
-            result.perPortion.add(food.per100g, times: grams / 100 * share)
+            result.perPortion.add(source.per100g, times: grams / 100 * share)
         }
     }
 
@@ -266,9 +273,9 @@ public enum MealNutrition {
         var result = DishNutrition()
         let without = Set((swap?.without ?? []).map(GroceryBuilder.key(for:)))
         let kept = recipe.ingredients.filter { !without.contains(GroceryBuilder.key(for: $0.name)) }
-        add(kept, share: 1 / Double(max(recipe.serves, 1)), to: &result, tables: tables)
+        add(kept, share: 1 / Double(max(recipe.serves, 1)), to: &result, tables: tables, labels: book)
         // What a swap adds is written for one portion.
-        add(swap?.with ?? [], share: 1, to: &result, tables: tables)
+        add(swap?.with ?? [], share: 1, to: &result, tables: tables, labels: book)
         return result
     }
 }

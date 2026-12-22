@@ -58,6 +58,17 @@ struct MealsSettingsView: View {
 
             Section {
                 NavigationLink {
+                    FoodLabelsView()
+                } label: {
+                    let count = model.meals.labels.count
+                    ValueRow("Food labels", value: count > 0 ? String(count) : model.foodLabelsOn ? "On" : "Off")
+                }
+            } footer: {
+                FooterText("What is on a packet, by its barcode, from Open Food Facts: its figures, allergens and brand. Off until switched on.")
+            }
+
+            Section {
+                NavigationLink {
                     ShopsSettingsView()
                 } label: {
                     ValueRow("Shops", value: model.meals.shops.shops.isEmpty ? "None" : String(model.meals.shops.shops.count))

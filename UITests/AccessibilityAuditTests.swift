@@ -997,6 +997,52 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Food labels: off until switched on, then a barcode typed in and looked up, the label kept,
+    /// and the label's own screen. UI tests have no network, so the product is invented (rule 7).
+    @MainActor
+    func testFoodLabelsPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Food labels'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Food labels, off", into: &findings)
+
+        let field = app.textFields["Barcode digits"].firstMatch
+        tapWhenVisible(field, in: app)
+        field.typeText("5000157024671")
+        tapWhenVisible(app.buttons["Look up"].firstMatch, in: app)
+        XCTAssertTrue(app.staticTexts["Food labels is off. Switch it on above to look a barcode up."].waitForExistence(timeout: 5),
+                      "Nothing is looked up while the source is off")
+
+        let toggle = app.switches["Look barcodes up at Open Food Facts"].firstMatch
+        tapWhenVisible(toggle, in: app)
+        if toggle.value as? String != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        settle(app)
+        tapWhenVisible(app.buttons["Look up"].firstMatch, in: app)
+        XCTAssertTrue(app.staticTexts["Found Beanco Baked beans in tomato sauce, 415 g."].waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "Food labels, one kept", into: &findings)
+
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Beanco Baked beans'")).firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.staticTexts["Contains soya. May contain milk."].waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "A label", into: &findings)
+        let use = app.textFields["The ingredient or item this product is"].firstMatch
+        tapWhenVisible(use, in: app)
+        use.typeText("baked beans\n")
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+        XCTAssertTrue(app.staticTexts["Used for baked beans"].waitForExistence(timeout: 5) ||
+                      app.buttons.matching(NSPredicate(format: "label CONTAINS 'Used for baked beans'")).firstMatch.exists)
+        try auditAtLargeText(app, "Food labels, one in use", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// The shopping list: a recipe, tonight's dinner cooked from it, the preview of what that adds,
     /// the list by aisle with something added by hand, an item ticked off, and the cupboard.
     /// Invented food only (rule 7).

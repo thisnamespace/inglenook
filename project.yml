@@ -91,6 +91,7 @@ targets:
         NSSpeechRecognitionUsageDescription: Inglenook turns what you say into text on this device only. It never sends your voice to Apple's servers.
         NSPhotoLibraryUsageDescription: Inglenook looks through your photos on this device to find old screenshots, extra burst shots, near-duplicates and blurry shots, and to look photos up. It deletes, shares or adds to an album only the photos you choose.
         NSLocationWhenInUseUsageDescription: Inglenook uses where you are, only while it's open and only if you turn on leave-by times without saving home, to ask Apple Maps how long the journey to your next event takes. It is never stored.
+        NSCameraUsageDescription: Inglenook uses the camera only when you tap Scan a barcode, to read the barcode on this device. No picture is kept or sent.
         NSHealthShareUsageDescription: Inglenook reads the nutrition figures logged in Health, on this device, to show what you ate beside what you planned. It keeps none of them and sends them nowhere.
         NSHealthUpdateUsageDescription: Inglenook writes a meal's nutrition figures to Health only when you tap I ate this. You can remove everything it wrote.
         NSAppTransportSecurity:
