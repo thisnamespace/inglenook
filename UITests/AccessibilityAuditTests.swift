@@ -611,6 +611,42 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Share the day, from Today. It needs Calendars on, so iOS is allowed when it asks.
+    @MainActor
+    func testShareTheDayPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        open("Settings", in: app)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Connections'")).firstMatch, in: app)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Calendars'")).firstMatch, in: app)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inglenook may'")).firstMatch, in: app)
+        app.buttons["Read only"].firstMatch.tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"].firstMatch
+        if allow.waitForExistence(timeout: 15) { allow.tap() }
+
+        open("Today", in: app)
+        var share = app.buttons["Share the day"].firstMatch
+        if !share.waitForExistence(timeout: 10) {
+            // At large text sizes the toolbar folds its last buttons into a More menu.
+            let more = app.buttons["More"].firstMatch
+            guard more.waitForExistence(timeout: 5) else {
+                throw XCTSkip("iOS didn't allow Calendars here, so Today has no Share the day.")
+            }
+            more.tap()
+            share = app.buttons["Share the day"].firstMatch
+            guard share.waitForExistence(timeout: 5) else {
+                throw XCTSkip("iOS didn't allow Calendars here, so Today has no Share the day.")
+            }
+        }
+        share.tap()
+        XCTAssertTrue(app.navigationBars["Share the day"].waitForExistence(timeout: 5))
+        settle(app)
+        var findings: [String] = []
+        try auditAtLargeText(app, "Share the day", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Settings, Travel, with Travel times on, and the Travel times source.
     @MainActor
     func testTravelPassesTheAudit() throws {

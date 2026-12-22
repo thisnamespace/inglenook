@@ -1,0 +1,91 @@
+import InglenookCore
+import SwiftUI
+
+/// Share the day: one person's day, or everyone's, as text for a carer, a grandparent or a partner.
+/// The sheet shows exactly what will be sent. It leaves only through the share sheet, on the
+/// person's own tap (rule 4), and the text is built here and never saved.
+struct DayShareSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var person: String?
+    @State private var day: Date
+    @State private var includePlaces = false
+    @State private var includeLeaveBy = false
+
+    init(person: String? = nil, day: Date = Date()) {
+        _person = State(initialValue: person)
+        _day = State(initialValue: Calendar.current.startOfDay(for: day))
+    }
+
+    private var text: String {
+        DayShare.text(events: model.events,
+                      options: .init(person: person, day: day, includePlaces: includePlaces, includeLeaveBy: includeLeaveBy),
+                      leaveBy: model.leaveByTimes, calendar: .current)
+    }
+
+    /// Today and the six days after it, the days Inglenook has read.
+    private var days: [Date] {
+        let today = Calendar.current.startOfDay(for: Date())
+        return (0..<7).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: today) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Whose day", selection: $person) {
+                        Text("Everyone").tag(String?.none)
+                        ForEach(model.vault.people, id: \.self) { name in
+                            Text(name).tag(Optional(name))
+                        }
+                    }
+                    Picker("Day", selection: $day) {
+                        ForEach(days, id: \.self) { date in
+                            Text(label(date)).tag(date)
+                        }
+                    }
+                    Toggle("Include places", isOn: $includePlaces)
+                    if !model.leaveByTimes.isEmpty {
+                        Toggle("Include leave-by times", isOn: $includeLeaveBy)
+                    }
+                }
+
+                Section {
+                    Text(text)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } header: {
+                    Text("What they'll get").foregroundStyle(Color.primary)
+                } footer: {
+                    FooterText("Never notes, links, who else is invited or which calendar it's in.")
+                }
+
+                Section {
+                    ShareLink(item: text) {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                    }
+                    BoundaryBadge(leavesTo: "the app you pick")
+                }
+            }
+            .navigationTitle("Share the day")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 420, minHeight: 520)
+        #endif
+    }
+
+    private func label(_ date: Date) -> String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) { return "Today" }
+        if calendar.isDateInTomorrow(date) { return "Tomorrow" }
+        return date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+    }
+}
