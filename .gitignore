@@ -16,7 +16,8 @@ docs/roadmap.md
 docs/plans/
 docs/page.md
 
-# Claude Code's local settings and scratch files. Skills and agents are shared.
+# Claude Code's local settings and scratch files. Skills, agents and rules are shared.
 .claude/*
 !.claude/skills/
 !.claude/agents/
+!.claude/rules/
