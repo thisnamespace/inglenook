@@ -111,6 +111,11 @@ struct ToDoView: View {
                 }
             }
             .navigationTitle("To do")
+            .safeAreaInset(edge: .bottom) {
+                if let award = model.lastStar {
+                    StarBanner(award: award)
+                }
+            }
             .toolbar {
                 if model.canWriteReminders {
                     Button {

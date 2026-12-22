@@ -136,6 +136,7 @@ struct BoardView: View {
 }
 
 struct PersonCard: View {
+    @Environment(AppModel.self) private var model
     let name: String
     let events: [FamilyEvent]
     /// Nil for the Everyone card.
@@ -152,6 +153,11 @@ struct PersonCard: View {
             HStack(spacing: 12) {
                 PersonAvatar(person: person, slot: slot)
                 Text(name).font(.title2.bold())
+            }
+            if let stars = model.starLine(for: person) {
+                Text(stars)
+                    .font(.title3.weight(.semibold))
+                    .accessibilityLabel(stars.replacingOccurrences(of: "★", with: "Stars:"))
             }
             ForEach(events) { event in
                 VStack(alignment: .leading, spacing: 2) {

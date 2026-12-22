@@ -671,6 +671,14 @@ struct PeopleView: View {
 
             ProfilesSection()
             DaysOutSection()
+
+            Section {
+                NavigationLink {
+                    StarsSettingsView()
+                } label: {
+                    LabeledContent("Chore stars", value: model.vault.stars.on ? "On" : "Off")
+                }
+            }
         }
         .navigationTitle("People")
         // Names feed the briefing, so bring the widget and notifications up to date.
