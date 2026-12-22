@@ -47,6 +47,11 @@ struct MealsTodaySection: View {
                     .accessibilityLabel(line.spoken)
                 }
                 NavigationLink(lines.isEmpty ? "Plan this week's meals" : "This week's meals") { MealWeekView() }
+                NavigationLink {
+                    GroceryListView()
+                } label: {
+                    ValueRow("Shopping list", value: book.list.summary)
+                }
             }
         }
     }
@@ -85,6 +90,10 @@ struct MealWeekView: View {
                         .accessibilityIdentifier("meal-\(day)-\(slot.rawValue)")
                     }
                 }
+            }
+
+            Section {
+                NavigationLink("Add what these meals need to the list") { GroceryBuildView() }
             }
 
             Section {

@@ -21,6 +21,16 @@ struct MealsSettingsView: View {
 
             Section {
                 NavigationLink {
+                    GroceryListView()
+                } label: {
+                    ValueRow("Shopping list", value: model.meals.list.summary)
+                }
+            } footer: {
+                FooterText("One list for everything: what the meals need, and anything you add.")
+            }
+
+            Section {
+                NavigationLink {
                     RecipesView()
                 } label: {
                     ValueRow("Recipes", value: RecipesView.count(model.meals.recipes.count))
@@ -28,6 +38,8 @@ struct MealsSettingsView: View {
             } footer: {
                 FooterText("What the family cooks. Kept in Inglenook's vault on this device, and in an encrypted copy if you make one.")
             }
+
+            PortionsSection()
 
             if !people.isEmpty {
                 Section {

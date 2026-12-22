@@ -694,6 +694,75 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// The shopping list: a recipe, tonight's dinner cooked from it, the preview of what that adds,
+    /// the list by aisle with something added by hand, an item ticked off, and the cupboard.
+    /// Invented food only (rule 7).
+    @MainActor
+    func testShoppingListPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals'")).firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add a recipe"].firstMatch, in: app)
+        settle(app)
+        let name = app.textFields["Recipe name"].firstMatch
+        tapWhenVisible(name, in: app)
+        name.typeText("Cottage pie")
+        let ingredients = app.textViews["Ingredients, one on each line"].firstMatch
+        tapWhenVisible(ingredients, in: app)
+        ingredients.typeText("500g mince\n2 onions")
+        tapWhenVisible(app.buttons["Save recipe"].firstMatch, in: app)
+        settle(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+
+        tapWhenVisible(app.buttons["This week's meals"].firstMatch, in: app)
+        settle(app)
+        let stamp = DateFormatter()
+        stamp.dateFormat = "yyyy-MM-dd"
+        tapWhenVisible(app.buttons["meal-\(stamp.string(from: Date()))-dinner"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add a dish"].firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipe'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Cottage pie"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add to the plan"].firstMatch, in: app)
+        settle(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+
+        tapWhenVisible(app.buttons["Add what these meals need to the list"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.staticTexts["Mince, 500 g"].waitForExistence(timeout: 5), "With nobody named, the recipe is bought as it stands")
+        try auditAtLargeText(app, "From the meals", into: &findings)
+        tapWhenVisible(app.buttons["Add 2 items"].firstMatch, in: app)
+        settle(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Shopping list'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Shopping list", into: &findings)
+        let item = app.textFields["Item to add"].firstMatch
+        tapWhenVisible(item, in: app)
+        item.typeText("Loo roll\n")
+        let mince = app.buttons["Mince, 500 g. For Cottage pie"].firstMatch
+        tapWhenVisible(mince, in: app)
+        XCTAssertTrue(app.buttons["Clear what's bought"].waitForExistence(timeout: 5), "A ticked item moves to Bought")
+        XCTAssertTrue(app.buttons["Loo roll. Added by hand"].exists, "Something added by hand is on the same list")
+        app.swipeUp()
+        try auditAtLargeText(app, "Shopping list, with one bought", into: &findings)
+
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'In the cupboard'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "In the cupboard", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Find a time, from Today. It needs Calendars on, so iOS is allowed when it asks.
     @MainActor
     func testFindATimePassesTheAudit() throws {

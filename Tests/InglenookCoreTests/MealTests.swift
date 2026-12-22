@@ -763,3 +763,80 @@ struct MealDayTests {
         #expect(needs.toBuy.first?.amount.text == "500 g")
     }
 }
+
+@Suite("Shopping from the plan")
+struct MealShoppingTests {
+    private let pie = recipe("Cottage pie", "500 g mince", "1 kg potatoes", "2 onions", "salt")
+    private let people = [FamilyProfile(id: alex, name: "Alex"), FamilyProfile(id: jo, name: "Jo"),
+                          FamilyProfile(id: sam, name: "Sam", stage: .child), FamilyProfile(id: robin, name: "Robin", stage: .child)]
+
+    private func book() throws -> MealBook {
+        var book = MealBook()
+        try book.save(pie)
+        book.plan.add(Dish(recipeID: pie.id, title: "Cottage pie", eaters: family), on: monday, at: .dinner)
+        return book
+    }
+
+    @Test func childrenAreHalfUnlessSettingsSaysOtherwise() throws {
+        var book = try book()
+        // Two adults and two children: three portions of a recipe for four.
+        #expect(book.proposal(for: [monday], people: people).needs.toBuy.first { $0.key == "mince" }?.amount.text == "375 g")
+        book.portions.set(PortionChoice.one.rawValue, for: sam)
+        #expect(book.portionSizes(people: people).size(for: sam) == 1)
+        #expect(book.portionSizes(people: people).size(for: robin) == 0.5)
+        #expect(book.proposal(for: [monday], people: people).needs.toBuy.first { $0.key == "mince" }?.amount.text == "440 g")
+        #expect(PortionChoice.nearest(to: 0.6) == .half)
+        #expect(PortionChoice.nearest(to: 1.4) == .oneAndAHalf)
+    }
+
+    @Test func theProposalChangesNothingUntilItIsApplied() throws {
+        var book = try book()
+        let proposal = book.proposal(for: [monday], people: people)
+        #expect(proposal.diff.summary == "Add 4 items")
+        #expect(book.list.items.isEmpty)
+        book.list.apply(proposal.diff)
+        #expect(book.list.summary == "4 to buy")
+        #expect(book.proposal(for: [monday], people: people).diff.isEmpty)
+    }
+
+    @Test func theCupboardHoldsEachStapleOnce() throws {
+        var book = try book()
+        let added = [" Salt ", "salt", "  ", "Onions"].map { book.addToCupboard($0) }
+        #expect(added == [true, false, false, true])
+        #expect(book.cupboard == ["Onions", "Salt"])
+        let proposal = book.proposal(for: [monday], people: people)
+        #expect(Set(proposal.needs.toBuy.map(\.key)) == ["mince", "potato"])
+        #expect(Set(proposal.needs.inCupboard.map(\.key)) == ["salt", "onion"])
+        book.removeFromCupboard("onion")
+        #expect(book.cupboard == ["Salt"])
+    }
+
+    @Test func theListGroupsWhatIsLeftByAisle() throws {
+        var book = try book()
+        book.list.apply(book.proposal(for: [monday], people: people).diff)
+        book.list.add("Loo roll", reason: .added(by: "Alex"))
+        let mince = book.list.items.first { $0.key == "mince" }!
+        book.list.tick(mince.id)
+        #expect(book.list.toBuyByAisle.map(\.aisle) == [.fruitAndVeg, .tinsAndDry, .household])
+        #expect(book.list.toBuyByAisle[0].items.map(\.name) == ["Onion", "Potatoes"])
+        #expect(book.list.bought.map(\.name) == ["Mince"])
+        #expect(book.list.summary == "4 to buy")
+        book.list.remove(mince.id)
+        #expect(book.list.bought.isEmpty)
+        #expect(GroceryList().summary == "Empty")
+    }
+
+    @Test func anItemSaysWhyItIsThere() throws {
+        var book = try book()
+        let soup = recipe("Soup", "1 onion")
+        try book.save(soup)
+        book.plan.add(Dish(recipeID: soup.id, title: "Soup", eaters: family), on: tuesday, at: .lunch)
+        book.list.apply(book.proposal(for: [monday, tuesday], people: people).diff)
+        book.list.add("onions", reason: .added(by: "Jo"))
+        let onion = book.list.items.first { $0.key == "onion" }!
+        #expect(onion.why(calendar: .current) == "For Cottage pie and Soup. Added by Jo")
+        var plain = GroceryList()
+        plain.add("Loo roll", reason: .added(by: nil))
+        #expect(plain.items[0].why(calendar: .current) == "Added by hand")
+    }
+}
