@@ -93,6 +93,143 @@ struct KeptPlaceTests {
         #expect(KeptPlace(savedAt: Self.saved).listing == "Nothing")
     }
 
+    // MARK: Ask, forms and the meal week
+
+    static let start = saved.addingTimeInterval(3 * 24 * 60 * 60)
+    static let event = KeptEvent(existingID: nil, title: "Swimming for Ella", location: "Leisure centre", isAllDay: false,
+                                 start: start, end: start.addingTimeInterval(3600), person: "Ella", calendarID: "cal-1")
+    static let reminder = KeptReminder(existingID: "rem-1", person: nil, title: "Put the bins out", hasDue: true,
+                                       hasTime: false, due: start, repeats: .weekly, listID: "list-1")
+    static let recipe = KeptRecipe(recipeID: nil, title: "Fish pie", serves: 4, minutes: "45",
+                                   ingredients: "400 g white fish\n1 kg potatoes", steps: "", tags: "")
+    static let ella = UUID(uuidString: "00000000-0000-0000-0000-00000000E11A")!
+    static let robin = UUID(uuidString: "00000000-0000-0000-0000-0000000000B1")!
+    static let week = MealWeekPlace(
+        week: "2027-01-04", slot: KeptMealSlot(day: "2027-01-05", slot: .dinner),
+        dish: KeptDish(dishID: nil, draft: Dish(title: "Sausage and mash", eaters: [ella, robin]),
+                       swap: KeptSwap(swapID: nil, title: "Veggie sausages", eaters: [robin], without: "sausages",
+                                      with: "2 veggie sausages")))
+    static let everything = KeptPlace(savedAt: saved, askDraft: "What's on at the weekend for", form: .event(event),
+                                      mealWeek: week)
+
+    @Test func eachPartIsKeptAndReadBack() throws {
+        for form in [KeptForm.event(Self.event), .reminder(Self.reminder), .recipe(Self.recipe)] {
+            var vault = Vault()
+            vault.keptPlace = KeptPlace(savedAt: Self.saved, askDraft: "Is Robin free on", form: form, mealWeek: Self.week)
+            let back = try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault))
+            #expect(back.keptPlace == vault.keptPlace)
+        }
+    }
+
+    @Test func anyPartMakesItNotEmpty() {
+        #expect(KeptPlace(savedAt: Self.saved).isEmpty)
+        #expect(!KeptPlace(savedAt: Self.saved, askDraft: "When is").isEmpty)
+        #expect(!KeptPlace(savedAt: Self.saved, form: .recipe(Self.recipe)).isEmpty)
+        #expect(!KeptPlace(savedAt: Self.saved, mealWeek: MealWeekPlace(week: "2027-01-04")).isEmpty)
+    }
+
+    @Test func aPlaceKeptByTheFirstVersionStillOpens() throws {
+        // As the first version wrote it: Clean up only, with none of the later parts.
+        let data = try JSONEncoder().encode(Self.place)
+        var json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(json["askDraft"] == nil && json["form"] == nil && json["mealWeek"] == nil)
+        json["unknownLaterPart"] = ["x": 1]
+        let back = try JSONDecoder().decode(KeptPlace.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(back == Self.place)
+    }
+
+    @Test func aPartThisBuildCantReadIsDroppedNotTheRest() throws {
+        let data = try JSONEncoder().encode(Self.everything)
+        var json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        // A form a later version added, and a meal week this build can't make sense of.
+        json["form"] = ["shoppingTrip": ["_0": ["shop": "Butcher"]]]
+        json["mealWeek"] = ["week": 7]
+        let back = try JSONDecoder().decode(KeptPlace.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(back.form == nil)
+        #expect(back.mealWeek == nil)
+        #expect(back.askDraft == Self.everything.askDraft)
+        #expect(back.savedAt == Self.saved)
+    }
+
+    @Test func typedWordsStayOnThisDevice() {
+        var vault = Vault()
+        vault.keptPlace = Self.everything
+        #expect(vault.forAnotherDevice().keptPlace == nil)
+    }
+
+    @Test func aChangeToACalendarEventIsKeptOnlyOnceItDiffers() {
+        var opened = Self.event
+        opened.existingID = "event-1"
+        #expect(!opened.isWorthKeeping(started: opened))
+        var changed = opened
+        changed.location = "Swimming baths"
+        #expect(changed.isWorthKeeping(started: opened))
+        // A new event is kept as it is, even untouched.
+        #expect(Self.event.isWorthKeeping(started: Self.event))
+
+        #expect(!Self.reminder.isWorthKeeping(started: Self.reminder))
+        var moved = Self.reminder
+        moved.repeats = .fortnightly
+        #expect(moved.isWorthKeeping(started: Self.reminder))
+    }
+
+    @Test func aWaitingCleanUpIsCarriedOverWithItsOwnDate() {
+        let now = Self.saved.addingTimeInterval(2 * 60 * 60)
+        let ask = KeptPlace(savedAt: now, askDraft: "Who has swimming")
+        let merged = ask.keeping(Self.place, now: now)
+        #expect(merged?.askDraft == "Who has swimming")
+        #expect(merged?.cleanUp == Self.place.cleanUp)
+        // The older date, so the Clean up place still goes a day after it was first kept.
+        #expect(merged?.savedAt == Self.saved)
+
+        // A newer Clean up place replaces the waiting one.
+        var newer = Self.place
+        newer.savedAt = now
+        newer.cleanUp?.chosen = ["a"]
+        #expect(newer.keeping(Self.place, now: now) == newer)
+
+        // Nothing new keeps what was waiting; nothing at all keeps nothing.
+        #expect(KeptPlace(savedAt: now).keeping(Self.place, now: now) == Self.place)
+        #expect(KeptPlace(savedAt: now).keeping(nil, now: now) == nil)
+
+        // One over a day old is not carried over.
+        let later = Self.saved.addingTimeInterval(25 * 60 * 60)
+        let draft = KeptPlace(savedAt: later, askDraft: "When is")
+        #expect(draft.keeping(Self.place, now: later) == draft)
+    }
+
+    @Test func eachPartIsListed() throws {
+        #expect(Self.everything.listings == [
+            "A question for Ask, not sent: \u{201C}What's on at the weekend for\u{201D}",
+            "A new event, \u{201C}Swimming for Ella\u{201D}",
+            "Meals for the week of 4 January, adding a dish \u{201C}Sausage and mash\u{201D} and a swap",
+        ])
+        #expect(KeptForm.reminder(Self.reminder).listing == "Changes to a reminder, \u{201C}Put the bins out\u{201D}")
+        #expect(KeptForm.recipe(KeptRecipe(recipeID: nil, title: " ", serves: 2, minutes: "", ingredients: "", steps: "",
+                                           tags: "")).listing == "A new recipe")
+        #expect(MealWeekPlace(week: "2027-01-04", slot: KeptMealSlot(day: "2027-01-06", slot: .lunch)).listing
+            == "Meals for the week of 4 January, lunch on 6 January")
+        // A long question is cut short, on one line.
+        let long = KeptPlace(savedAt: Self.saved, askDraft: String(repeating: "swimming ", count: 20) + "\nand more")
+        let line = try #require(long.listings.first)
+        #expect(line.hasSuffix("\u{2026}\u{201D}"))
+        #expect(!line.contains("\n"))
+    }
+
+    @Test func theKeptWeekIsFoundAgainFromToday() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/London"))
+        calendar.firstWeekday = 2
+        // Wednesday 6 January 2027.
+        let now = try #require(MealDay.date("2027-01-06", calendar: calendar))
+        #expect(MealWeekPlace(week: "2027-01-04").offset(from: now, calendar: calendar) == 0)
+        #expect(MealWeekPlace(week: "2027-01-14").offset(from: now, calendar: calendar) == 1)
+        #expect(MealWeekPlace(week: "2026-12-30").offset(from: now, calendar: calendar) == -1)
+        // Across the clocks going forward on 28 March.
+        #expect(MealWeekPlace(week: "2027-04-05").offset(from: now, calendar: calendar) == 13)
+        #expect(MealWeekPlace(week: "not a day").offset(from: now, calendar: calendar) == nil)
+    }
+
     @Test func aScanFinishedWhileLockedOpensOnlyWithTheVaultsKey() throws {
         let key = KeptScanSeal.newPrivateKey()
         let sealed = try KeptScanSeal.seal(Self.looks, to: key.publicKey)

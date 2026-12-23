@@ -10,9 +10,14 @@ import Crypto
 // When the phone locks, Inglenook locks with it and everything it decrypted leaves memory, so a
 // screen part-way through some work would start again. Instead, as the app locks, the screen's place
 // is written into the vault, sealed with the vault's key like everything else in it. After Face ID it
-// is put back and deleted from the vault. It holds photo ids and ticks, never a picture, and it is
-// thrown away unread after a day. One that couldn't be put back (Photos switched off meanwhile, say)
-// is listed in Settings, What Inglenook knows, where it can be cleared.
+// is put back and deleted from the vault, and it is thrown away unread after a day. One that couldn't
+// be put back (Photos switched off meanwhile, say) is listed in Settings, What Inglenook knows, where
+// it can be cleared.
+//
+// What is kept, screen by screen: Clean up's photo ids and ticks, never a picture; a question typed
+// in Ask and not yet sent; a form being filled in (an event, a reminder or chore, a recipe); and the
+// meal week being planned, with the dish or swap open. What was typed is the family's own words, so
+// it is only ever in the vault (rule 10). A conversation with a brain is still dropped on lock.
 //
 // A look scan may carry on while the phone is locked. Its working measures are in memory as it runs,
 // as they are today. When it finishes, its result is sealed to `scanKey`'s public half at once and
@@ -27,11 +32,35 @@ public struct KeptPlace: Codable, Sendable, Equatable {
     public var cleanUp: CleanUpPlace?
     /// The private half of the key a scan still running at the lock seals its result to.
     public var scanKey: Data?
+    /// A question typed in Ask and not yet sent.
+    public var askDraft: String?
+    /// A form part-way through being filled in.
+    public var form: KeptForm?
+    /// The meal week being planned, and the slot, dish or swap open in it.
+    public var mealWeek: MealWeekPlace?
 
-    public init(savedAt: Date, cleanUp: CleanUpPlace? = nil, scanKey: Data? = nil) {
+    public init(savedAt: Date, cleanUp: CleanUpPlace? = nil, scanKey: Data? = nil, askDraft: String? = nil,
+                form: KeptForm? = nil, mealWeek: MealWeekPlace? = nil) {
         self.savedAt = savedAt
         self.cleanUp = cleanUp
         self.scanKey = scanKey
+        self.askDraft = askDraft
+        self.form = form
+        self.mealWeek = mealWeek
+    }
+
+    enum CodingKeys: String, CodingKey { case savedAt, cleanUp, scanKey, askDraft, form, mealWeek }
+
+    /// Each part on its own: one this build can't read, such as a form a later version added, is
+    /// dropped and the rest kept. A place kept before a part existed opens without it.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        savedAt = try c.decode(Date.self, forKey: .savedAt)
+        cleanUp = try? c.decodeIfPresent(CleanUpPlace.self, forKey: .cleanUp)
+        scanKey = try? c.decodeIfPresent(Data.self, forKey: .scanKey)
+        askDraft = try? c.decodeIfPresent(String.self, forKey: .askDraft)
+        form = try? c.decodeIfPresent(KeptForm.self, forKey: .form)
+        mealWeek = try? c.decodeIfPresent(MealWeekPlace.self, forKey: .mealWeek)
     }
 
     /// True once a day has passed, or when the date is well in the future, which only a wrong clock gives.
@@ -40,19 +69,48 @@ public struct KeptPlace: Codable, Sendable, Equatable {
         return age >= Self.lifetime || age < -60 * 60
     }
 
-    public var isEmpty: Bool { cleanUp == nil }
+    public var isEmpty: Bool { cleanUp == nil && askDraft == nil && form == nil && mealWeek == nil }
 
-    /// What Settings, What Inglenook knows says about it.
-    public var listing: String {
-        guard let cleanUp else { return "Nothing" }
-        var parts = ["Clean up"]
-        let ticked = cleanUp.chosen.count
-        if ticked > 0 { parts.append("\(ticked) \(ticked == 1 ? "photo" : "photos") ticked") }
-        if let looks = cleanUp.looks {
-            let found = looks.nearDuplicates.reduce(0) { $0 + $1.extras.count } + looks.blurry.count
-            parts.append("\(found) near-\(found == 1 ? "duplicate or blurry shot" : "duplicates and blurry shots") found")
+    /// The place to keep as Inglenook locks again, with `waiting` still in the vault from before.
+    /// Nothing new keeps what was waiting. A Clean up place still waiting for Photos is carried over
+    /// when there is no newer one, and the older date kept, so no part is kept for more than a day.
+    public func keeping(_ waiting: KeptPlace?, now: Date) -> KeptPlace? {
+        guard let waiting, !waiting.isExpired(now: now) else { return isEmpty ? nil : self }
+        guard !isEmpty else { return waiting }
+        var merged = self
+        if merged.cleanUp == nil, let older = waiting.cleanUp {
+            merged.cleanUp = older
+            merged.scanKey = waiting.scanKey
+            merged.savedAt = min(savedAt, waiting.savedAt)
         }
-        return parts.joined(separator: ", ")
+        return merged
+    }
+
+    /// What Settings, What Inglenook knows says about it, a line for each part.
+    public var listings: [String] {
+        var lines: [String] = []
+        if let cleanUp {
+            var parts = ["Clean up"]
+            let ticked = cleanUp.chosen.count
+            if ticked > 0 { parts.append("\(ticked) \(ticked == 1 ? "photo" : "photos") ticked") }
+            if let looks = cleanUp.looks {
+                let found = looks.nearDuplicates.reduce(0) { $0 + $1.extras.count } + looks.blurry.count
+                parts.append("\(found) near-\(found == 1 ? "duplicate or blurry shot" : "duplicates and blurry shots") found")
+            }
+            lines.append(parts.joined(separator: ", "))
+        }
+        if let askDraft {
+            lines.append("A question for Ask, not sent: \(KeptText.quoted(askDraft))")
+        }
+        if let form { lines.append(form.listing) }
+        if let mealWeek { lines.append(mealWeek.listing) }
+        return lines
+    }
+
+    /// The lines as one, or "Nothing".
+    public var listing: String {
+        let lines = listings
+        return lines.isEmpty ? "Nothing" : lines.joined(separator: "\n")
     }
 }
 

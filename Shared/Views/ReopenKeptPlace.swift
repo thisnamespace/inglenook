@@ -1,22 +1,84 @@
+import InglenookCore
 import SwiftUI
 
-/// After a lock, opens Clean up again on the tab it was on, with your place put back.
+// Keeping your place across a lock (Michael's decision, 23 Dec 2026). See `KeptPlace`.
+
+/// After a lock, opens the screen you were on again, on the tab it was on, with your place put back.
 private struct ReopensKeptPlace: ViewModifier {
     @Environment(AppModel.self) private var model
     let tab: AppTab
+    /// The screen last reopened, held so it stays on show as it slides away when you go back.
+    @State private var shown: ReopenedScreen?
 
     func body(content: Content) -> some View {
         content.navigationDestination(isPresented: Binding(
-            get: { model.reopenCleanUp && model.selectedTab == tab },
-            set: { if !$0 { model.reopenCleanUp = false } })) {
-            PhotoCleanupView(resuming: true)
+            get: { model.reopenScreen != nil && model.selectedTab == tab },
+            set: { if !$0 { model.reopenScreen = nil } })) {
+            switch model.reopenScreen ?? shown {
+            case .cleanUp:
+                PhotoCleanupView(resuming: true)
+            case .mealWeek(let place):
+                MealWeekView(resuming: place)
+            case .recipe(let recipe):
+                RecipeEditor(recipeID: recipe.recipeID, resuming: recipe)
+            case nil:
+                EmptyView()
+            }
+        }
+        .onChange(of: model.reopenScreen, initial: true) { _, screen in
+            if let screen { shown = screen }
         }
     }
 }
 
+/// After a lock, opens the form you were filling in again as a sheet, as you left it.
+private struct ReopensKeptForm: ViewModifier {
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content.sheet(item: Bindable(model).reopenSheet) { sheet in
+            switch sheet.form {
+            case .event(let event):
+                EventEditorView(kept: event)
+            case .reminder(let reminder):
+                ReminderEditorView(kept: reminder)
+            case .recipe:
+                // Reopened as a screen on its tab instead.
+                EmptyView()
+            }
+        }
+    }
+}
+
+/// Joins the screen to the ones a lock keeps the place of, while it is on show.
+private struct KeepsPlaceOnLock: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @State private var id = UUID()
+    let write: PlaceKeeper.Write
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { model.placeKeeper.join(id, write) }
+            // Going while locked is the lock itself, which has already read the place.
+            .onDisappear { if model.state == .unlocked { model.placeKeeper.leave(id) } }
+    }
+}
+
 extension View {
-    /// Opens Clean up again after a lock when this tab was in front.
+    /// Opens the screen you were on again after a lock when this tab was in front.
     func reopensKeptPlace(_ tab: AppTab) -> some View {
         modifier(ReopensKeptPlace(tab: tab))
+    }
+
+    /// Opens the form you were filling in again after a lock, over every tab.
+    func reopensKeptForm() -> some View {
+        modifier(ReopensKeptForm())
+    }
+
+    /// As Inglenook locks while this screen is on show, `write` puts its place into the kept place.
+    /// It reads the screen's state as it is at that moment, so it should read `@State` and bindings,
+    /// not values copied when the screen appeared.
+    func keepsPlaceOnLock(_ write: @escaping PlaceKeeper.Write) -> some View {
+        modifier(KeepsPlaceOnLock(write: write))
     }
 }

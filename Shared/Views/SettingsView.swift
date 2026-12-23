@@ -1019,7 +1019,7 @@ struct KnowsView: View {
             if let kept = model.vault.keptPlace {
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(kept.listing)
+                        ForEach(kept.listings, id: \.self) { Text($0) }
                         Text("Kept \(kept.savedAt.formatted(date: .abbreviated, time: .shortened))")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
@@ -1028,7 +1028,7 @@ struct KnowsView: View {
                 } header: {
                     Text("Where you were")
                 } footer: {
-                    FooterText("Kept when Inglenook locked, to put back when Photos is on again. Photo ids and ticks only, never the pictures. Thrown away a day after it was kept.")
+                    FooterText("Kept when Inglenook locked, to put back when you can carry on, such as when Photos is on again. Photo ids and ticks, never the pictures, and anything you had typed. Thrown away a day after it was kept.")
                 }
             }
 

@@ -172,8 +172,15 @@ final class AppModel {
     let photos: PhotoLibrarySource
     /// Clean up's scans and choices, kept here so a lock doesn't lose them.
     let cleanup: CleanupSession
-    /// True after Face ID when Clean up's place was put back: the tab it was on opens it again.
-    var reopenCleanUp = false
+    /// After Face ID, the screen whose place was put back: the tab it was on opens it again.
+    var reopenScreen: ReopenedScreen?
+    /// After Face ID, the form whose place was put back, opened again as a sheet.
+    var reopenSheet: ReopenedSheet?
+    /// A question being typed in Ask, not yet sent. Here rather than in the screen so a lock can
+    /// keep it in the vault; in memory only while unlocked, never anywhere else (rule 10).
+    var askDraft = ""
+    /// The screens on show with a place to keep when Inglenook locks.
+    let placeKeeper = PlaceKeeper()
     let isUITest: Bool
 
     init() {
@@ -270,12 +277,8 @@ final class AppModel {
     /// Called when the app goes to the background: the key and all decrypted data leave memory.
     func lock() {
         guard !isUITest, state == .unlocked else { return }
-        // Clean up's place goes into the vault, sealed with the rest of it, and nothing readable
-        // stays in memory. A place still waiting from before is kept unless there's a newer one.
-        reopenCleanUp = false
-        if let packed = cleanup.packForLock() {
-            vault.keptPlace = KeptPlace(savedAt: Date(), cleanUp: packed.place, scanKey: packed.scanKey)
-        }
+        // Where you were goes into the vault, sealed with the rest of it (see `KeptPlace`).
+        vault.keptPlace = packKeptPlace()
         persist()
         // An answer isn't read out once Inglenook is locked.
         AnswerSpeaker.shared.stop()
@@ -453,6 +456,9 @@ final class AppModel {
         undone = []
         unloggedHandovers = []
         newConversation()
+        askDraft = ""
+        reopenScreen = nil
+        reopenSheet = nil
         forgetTravel()
         persist()
         Task { await syncBriefing() }

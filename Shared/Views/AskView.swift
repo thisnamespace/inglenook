@@ -3,8 +3,15 @@ import SwiftUI
 
 struct AskView: View {
     @Environment(AppModel.self) private var model
-    @State private var question = ""
     @State private var editor: EditorSeed?
+
+    /// The question being typed. Held by the model, so a lock keeps it in the vault and puts it back
+    /// after Face ID (Michael's decision, 23 Dec 2026). The conversation itself is still dropped.
+    private var question: String {
+        get { model.askDraft }
+        nonmutating set { model.askDraft = newValue }
+    }
+    private var questionBinding: Binding<String> { Bindable(model).askDraft }
 
     var body: some View {
         NavigationStack {
@@ -12,7 +19,7 @@ struct AskView: View {
                 // A turn handed over from Break this down or another feature with a brain of its own
                 // shows here even when Ask's brain can't run on this phone.
                 if model.brainAvailable || !model.exchanges.isEmpty {
-                    ConversationThread(question: $question, footer: whereItGoes)
+                    ConversationThread(question: questionBinding, footer: whereItGoes)
                 } else {
                     quickAddForm
                 }
@@ -83,7 +90,7 @@ struct AskView: View {
     private var quickAddForm: some View {
         Form {
             Section {
-                TextField("For example: Swimming Tuesday 5pm for Ella", text: $question, axis: .vertical)
+                TextField("For example: Swimming Tuesday 5pm for Ella", text: questionBinding, axis: .vertical)
                     .lineLimit(2...6)
                 Button("Add to calendar") { quickAdd(question) }
                     .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty)
