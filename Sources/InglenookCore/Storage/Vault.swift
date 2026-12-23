@@ -15,7 +15,14 @@ public struct Vault: Codable, Sendable, Equatable {
 
     public var version: Int
     public var policy: AccessPolicy
+    /// The Standard brain: the one every feature uses unless it has a brain of its own.
     public var brain: BrainSettings
+    /// The brain chosen for a feature in place of Standard, by `BrainFeature` raw value. Empty on
+    /// an older vault, so every feature uses Standard as before. Read it with `brain(for:)`.
+    public private(set) var brainChoices: [String: BrainChoice] = [:]
+    /// The models each provider listed at the last key check, by brain, offered for each feature.
+    /// Model names only, never the key.
+    public private(set) var brainModels: [String: [String]] = [:]
     public var homeAssistantHost: String
     /// The long-lived access token for the user's Home Assistant. In the vault, so only readable
     /// while unlocked, and it belongs to this device: an encrypted copy never carries it.
@@ -158,7 +165,7 @@ public struct Vault: Codable, Sendable, Equatable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
+        case version, policy, brain, brainChoices, brainModels, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
@@ -172,6 +179,13 @@ public struct Vault: Codable, Sendable, Equatable {
         version = try c.decodeIfPresent(Int.self, forKey: .version) ?? Vault.currentVersion
         policy = try c.decodeIfPresent(AccessPolicy.self, forKey: .policy) ?? AccessPolicy()
         brain = try c.decodeIfPresent(BrainSettings.self, forKey: .brain) ?? .onDevice
+        // A choice this build can't read, such as a feature or brain from a newer one, is dropped:
+        // that feature uses Standard, rather than the vault not opening.
+        brainChoices = ((try? c.decodeIfPresent([String: Lenient<BrainChoice>].self, forKey: .brainChoices)) ?? [:])
+            .reduce(into: [:]) { kept, entry in
+                if BrainFeature(rawValue: entry.key) != nil, let choice = entry.value.value { kept[entry.key] = choice }
+            }
+        brainModels = (try? c.decodeIfPresent([String: [String]].self, forKey: .brainModels)) ?? [:]
         homeAssistantHost = try c.decodeIfPresent(String.self, forKey: .homeAssistantHost) ?? ""
         homeAssistantToken = (try? c.decodeIfPresent(String.self, forKey: .homeAssistantToken)) ?? ""
         personTags = try c.decodeIfPresent([String: String].self, forKey: .personTags) ?? [:]
@@ -223,6 +237,45 @@ public struct Vault: Codable, Sendable, Equatable {
         guard kind.needsAPIKey else { return }
         let trimmed = key?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         brainKeys[kind.rawValue] = trimmed.isEmpty ? nil : trimmed
+        if trimmed.isEmpty { brainModels[kind.rawValue] = nil }
+    }
+
+    // MARK: A brain for each feature
+
+    /// The brain a feature uses: its own choice, or else Standard.
+    public func brain(for feature: BrainFeature) -> BrainSettings {
+        brainChoice(for: feature)?.settings(ollamaHost: brain.ollamaHost) ?? brain
+    }
+
+    /// The brain chosen for a feature, or nil when it uses Standard.
+    public func brainChoice(for feature: BrainFeature) -> BrainChoice? {
+        brainChoices[feature.rawValue]
+    }
+
+    /// Gives a feature a brain of its own, or puts it back on Standard with nil.
+    public mutating func setBrain(_ choice: BrainChoice?, for feature: BrainFeature) {
+        brainChoices[feature.rawValue] = choice
+    }
+
+    /// Every brain some feature uses, Standard first, each once.
+    public var brainsInUse: [BrainSettings] {
+        var all = [brain]
+        for feature in BrainFeature.allCases {
+            let settings = brain(for: feature)
+            if !all.contains(settings) { all.append(settings) }
+        }
+        return all
+    }
+
+    /// The models a provider listed at the last key check.
+    public func offeredModels(for kind: BrainKind) -> [String] {
+        brainModels[kind.rawValue] ?? []
+    }
+
+    /// Keeps the models a provider listed, so each feature can offer them. Only names.
+    public mutating func setOfferedModels(_ models: [String], for kind: BrainKind) {
+        guard !kind.runsOnAppleModels else { return }
+        brainModels[kind.rawValue] = models.isEmpty ? nil : Array(models.prefix(50))
     }
 
     /// A new install: every connector off, the on-device brain, nothing stored.
@@ -243,8 +296,15 @@ public struct Vault: Codable, Sendable, Equatable {
             weekCycle: weekCycle)
     }
 
+    /// The hosts of every switched-on source and of every brain a feature uses.
     public var networkGuard: NetworkGuard {
-        NetworkGuard(policy: policy, brain: brain, homeAssistantHost: homeAssistantHost)
+        NetworkGuard(policy: policy, brains: brainsInUse, homeAssistantHost: homeAssistantHost)
+    }
+
+    /// For a send to one brain: the switched-on sources' hosts and that brain's, and no other
+    /// brain's. A feature's send can only reach the brain the feature used.
+    public func networkGuard(sendingTo brain: BrainSettings) -> NetworkGuard {
+        NetworkGuard(policy: policy, brains: [brain], homeAssistantHost: homeAssistantHost)
     }
 
     public mutating func record(_ record: EgressRecord) {
@@ -300,7 +360,13 @@ public struct Vault: Codable, Sendable, Equatable {
 
     /// True when a send to the chosen brain must wait for the consent sheet.
     public var needsCloudConsent: Bool {
-        ConsentBook.needsConsent(policy: policy, settings: brain, consents: cloudConsents)
+        needsCloudConsent(for: brain)
+    }
+
+    /// True when a send to this brain, whichever feature uses it, must wait for the consent sheet.
+    /// Consent is kept per brain, so agreeing once covers every feature that uses it.
+    public func needsCloudConsent(for settings: BrainSettings) -> Bool {
+        ConsentBook.needsConsent(policy: policy, settings: settings, consents: cloudConsents)
     }
 
     /// Keeps the user's Agree on this summary, replacing anything agreed for that brain before.

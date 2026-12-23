@@ -42,7 +42,7 @@ struct SettingsView: View {
                     NavigationLink {
                         BrainSettingsView()
                     } label: {
-                        SettingsRow("Brain", value: model.vault.brain.kind.name, systemImage: "brain", tint: .pink)
+                        SettingsRow("Brain", value: brainSummary, systemImage: "brain", tint: .pink)
                     }
                     NavigationLink {
                         ConnectionsView()
@@ -55,8 +55,8 @@ struct SettingsView: View {
                         SettingsRow("Skills", value: skillsSummary, systemImage: "wand.and.stars", tint: .purple)
                     }
                 } footer: {
-                    FooterText(model.vault.brain.kind.leavesDevice
-                         ? "This brain runs off the device and sees only what you share with it in Connections."
+                    FooterText(model.vault.brainsInUse.contains { $0.kind.leavesDevice }
+                         ? "A brain off the device sees only what you share with it in Connections."
                          : "The brain runs on this device. Nothing is sent anywhere.")
                 }
 
@@ -181,6 +181,13 @@ struct SettingsView: View {
     }
     #endif
 
+    /// The Standard brain, and how many features have a brain of their own.
+    private var brainSummary: String {
+        let own = BrainFeature.allCases.filter { model.vault.brainChoice(for: $0) != nil }.count
+        let standard = model.vault.brain.kind.name
+        return own == 0 ? standard : "\(standard), \(own) other\(own == 1 ? "" : "s")"
+    }
+
     private var skillsSummary: String {
         let skills = model.vault.skills
         let waiting = skills.filter { $0.status == .proposed }.count
@@ -206,8 +213,6 @@ struct SettingsView: View {
 
 struct BrainSettingsView: View {
     @Environment(AppModel.self) private var model
-    @State private var apiKey = ""
-    @State private var saved = false
     @State private var checking = false
     @State private var checkResult: String?
     /// The models the provider listed at the last check. In memory only.
@@ -219,70 +224,70 @@ struct BrainSettingsView: View {
             Section {
                 Picker("Brain", selection: Binding(
                     get: { brain.kind },
-                    set: { kind in model.update { $0.brain = BrainSettings(kind: kind, ollamaHost: $0.brain.ollamaHost) } }
+                    set: { kind in model.setStandardBrain { $0 = BrainSettings(kind: kind, ollamaHost: $0.ollamaHost) } }
                 )) {
                     ForEach(BrainKind.allCases, id: \.self) { Text($0.name).tag($0) }
                 }
+            } header: {
+                SectionHeader("Standard brain")
             } footer: {
-                FooterText(footer(for: brain.kind))
+                FooterText(footer(for: brain.kind) + " Used by every feature that hasn't a brain of its own below.")
             }
 
             if !brain.kind.runsOnAppleModels {
-                Section("Model") {
+                Section {
                     TextField("Model", text: Binding(
                         get: { brain.model },
-                        set: { value in model.update { $0.brain.model = value } }))
+                        set: { value in model.setStandardBrain { $0.model = value } }))
                         .plainInput()
                     // Filled by a check below, so a model's name needn't be typed from memory.
-                    if !offered.isEmpty {
+                    let listed = offered.isEmpty ? model.vault.offeredModels(for: brain.kind) : offered
+                    if !listed.isEmpty {
                         Picker("From \(brain.kind.name)", selection: Binding(
                             get: { brain.model },
-                            set: { value in model.update { $0.brain.model = value } })) {
-                            if !offered.contains(brain.model) { Text(brain.model).tag(brain.model) }
-                            ForEach(offered, id: \.self) { Text($0).tag($0) }
+                            set: { value in model.setStandardBrain { $0.model = value } })) {
+                            if !listed.contains(brain.model) { Text(brain.model).tag(brain.model) }
+                            ForEach(listed, id: \.self) { Text($0).tag($0) }
                         }
                     }
+                } header: {
+                    SectionHeader("Model")
                 }
             }
 
             if brain.kind == .ollama {
-                Section("Ollama address on your network") {
+                Section {
                     TextField("192.168.1.20:11434", text: Binding(
                         get: { brain.ollamaHost },
-                        set: { value in model.update { $0.brain.ollamaHost = value } }))
+                        set: { value in model.setStandardBrain { $0.ollamaHost = value } }))
                         .plainInput()
                         .urlKeyboard()
                     Button(checking ? "Checking" : "Check connection") { check() }
                         .disabled(checking || brain.ollamaHost.trimmingCharacters(in: .whitespaces).isEmpty)
                     if let checkResult { Text(checkResult) }
+                } header: {
+                    SectionHeader("Ollama address on your network")
                 }
             }
 
             if brain.kind.needsAPIKey {
-                Section {
-                    if brain.kind == .gemini {
-                        Label(ConsentBook.geminiFreeTierWarning, systemImage: "exclamationmark.triangle")
+                BrainKeySection(kind: brain.kind) { models in offered = models }
+            }
+
+            FeatureBrainsSection()
+
+            Section {
+                ForEach(BrainKind.allCases.filter { $0.needsAPIKey && $0 != brain.kind }, id: \.self) { kind in
+                    NavigationLink {
+                        BrainKeyView(kind: kind)
+                    } label: {
+                        ValueRow(kind.name, value: model.brainKey(for: kind) == nil ? "Not added" : "Added")
                     }
-                    SecureField("API key", text: $apiKey)
-                        .plainInput()
-                    Button(saved ? "Saved" : "Save key") {
-                        model.setBrainKey(apiKey, for: brain.kind)
-                        apiKey = ""
-                        saved = true
-                    }
-                    .disabled(apiKey.isEmpty)
-                    Button("Remove key", role: .destructive) {
-                        model.setBrainKey(nil, for: brain.kind)
-                        saved = false
-                    }
-                    Button(checking ? "Checking" : "Check key") { check() }
-                        .disabled(checking || (apiKey.isEmpty && !saved))
-                    if let checkResult { Text(checkResult) }
-                } header: {
-                    Text("Your key")
-                } footer: {
-                    FooterText("Kept in Inglenook's encrypted vault on this device only, behind Face ID. It's sent to \(brain.hosts.joined(separator: ", ")) with each question, and nowhere else. Check key asks which models the key can use: it sends the key and nothing else, and is listed in the Sent log.")
                 }
+            } header: {
+                SectionHeader("Other keys")
+            } footer: {
+                FooterText("A brain with a key can be chosen for any feature above. Adding a key sends nothing.")
             }
 
             // Gap 2 in docs/privacy-tiers.md: what this brain gets, from the same rules as the consent sheet.
@@ -326,21 +331,18 @@ struct BrainSettingsView: View {
             VoiceSettingsSection()
         }
         .navigationTitle("Brain")
-        .onAppear { saved = model.brainKey(for: brain.kind) != nil }
-        .onChange(of: brain.kind) { _, kind in
-            saved = model.brainKey(for: kind) != nil
+        .onChange(of: brain.kind) { _, _ in
             checkResult = nil
             offered = []
         }
     }
 
-    /// Checks the key typed, or else the one saved, and fills the model list from the answer.
+    /// Checks the connection to Ollama, and fills the model list from the answer.
     private func check() {
         checking = true
         checkResult = nil
-        let typed = apiKey
         Task {
-            let result = await model.checkBrain(typedKey: typed)
+            let result = await model.checkBrain(typedKey: "")
             checkResult = result.message
             offered = result.models
             checking = false
@@ -358,6 +360,189 @@ struct BrainSettingsView: View {
         case .ollama:
             return "A model you run on a computer at home. Questions go over your home network only."
         }
+    }
+}
+
+/// One row for each feature that asks a brain, like a source's in Connections: Standard, or one
+/// of the brains set up, chosen on the row's own screen. Features that are switched off are left
+/// out until they are on, unless they already have a brain of their own.
+struct FeatureBrainsSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let vault = model.vault
+        let shown = BrainFeature.allCases.filter { vault.brainChoice(for: $0) != nil || isOn($0) }
+        Section {
+            ForEach(shown) { feature in
+                NavigationLink {
+                    FeatureBrainView(feature: feature)
+                } label: {
+                    ValueRow(feature.name, value: vault.brainChoice(for: feature).map { BrainRouting.label($0, in: vault) } ?? "Standard")
+                }
+            }
+        } header: {
+            SectionHeader("For each feature")
+        } footer: {
+            FooterText(footer(for: shown))
+        }
+    }
+
+    private func isOn(_ feature: BrainFeature) -> Bool {
+        let vault = model.vault
+        switch feature {
+        case .ask, .skills: return true
+        case .breakDown: return model.extraSupport.has(.breakDown)
+        case .checkInSuggestions: return model.checkInLearningOn
+        case .mealIdeas: return vault.policy.allows(.read, on: .meals)
+        case .sitWithMe: return model.extraSupport.has(.sitWithMe)
+        case .capture: return model.captureOn
+        case .priceChecks: return vault.meals.priceChecks.on
+        case .mail: return vault.policy.allows(.read, on: .gmail)
+        }
+    }
+
+    /// Says which features send off the device and to whom, and what is left out.
+    private func footer(for shown: [BrainFeature]) -> String {
+        let vault = model.vault
+        var lines: [String] = []
+        let leaving = shown.filter { vault.brain(for: $0).kind.leavesDevice && $0 != .mail }
+        let byRecipient = Dictionary(grouping: leaving) { ConsentBook.summary(policy: vault.policy, settings: vault.brain(for: $0))?.recipient ?? "" }
+        for recipient in byRecipient.keys.sorted() where !recipient.isEmpty {
+            let names = byRecipient[recipient, default: []].map(\.name)
+            // "Your Ollama computer" reads mid-sentence as "your Ollama computer".
+            let to = recipient.hasPrefix("Your ") ? "your " + recipient.dropFirst(5) : recipient
+            lines.append("\(Self.list(names)) \(names.count == 1 ? "sends" : "send") to \(to).")
+        }
+        if leaving.isEmpty { lines.append("Every feature here answers on this device.") }
+        lines.insert("Standard is \(vault.brain.kind.name).", at: 0)
+        lines.append("Other features show here once they are on.")
+        return lines.joined(separator: " ")
+    }
+
+    private static func list(_ names: [String]) -> String {
+        guard names.count > 1, let last = names.last else { return names.first ?? "" }
+        return names.dropLast().joined(separator: ", ") + " and " + last
+    }
+}
+
+/// The brain for one feature: Standard, then each brain set up, one row each, with the model when
+/// a brain offers more than one. A new choice starts a new conversation for that feature.
+struct FeatureBrainView: View {
+    @Environment(AppModel.self) private var model
+    let feature: BrainFeature
+
+    var body: some View {
+        let vault = model.vault
+        let current = vault.brainChoice(for: feature)
+        var choices = BrainRouting.choices(in: vault, available: model.canRun)
+        // A brain chosen before its key was removed stays listed, so the screen says what is chosen.
+        if let current, !choices.contains(current) { choices.append(current) }
+        return Form {
+            Section {
+                row("Standard, \(vault.brain.kind.name)", chosen: current == nil) { model.setBrain(nil, for: feature) }
+                ForEach(choices, id: \.self) { choice in
+                    row(BrainRouting.label(choice, in: vault), chosen: current == choice) { model.setBrain(choice, for: feature) }
+                }
+            } footer: {
+                FooterText(feature.summary + " " + footer)
+            }
+        }
+        .navigationTitle(feature.name)
+    }
+
+    private var footer: String {
+        let others = BrainKind.allCases.filter { $0.needsAPIKey && model.brainKey(for: $0) == nil }
+        let more = others.isEmpty ? "" : " To offer another brain here, add its key in Settings, Brain."
+        return "Choosing another brain starts a new conversation, so nothing said before goes to it. What it sees follows Connections." + more
+    }
+
+    /// A choice that wraps at large text, with a tick on the one chosen.
+    private func row(_ title: String, chosen: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title)
+                    .foregroundStyle(Color.primary)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                if chosen {
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(Color.accentColor)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
+/// A brain's key: saved in the vault on this device only, checked on request.
+struct BrainKeySection: View {
+    @Environment(AppModel.self) private var model
+    let kind: BrainKind
+    /// The models the provider listed at a check.
+    var onModels: ([String]) -> Void = { _ in }
+    @State private var apiKey = ""
+    @State private var checking = false
+    @State private var checkResult: String?
+
+    var body: some View {
+        let saved = model.brainKey(for: kind) != nil
+        Section {
+            if kind == .gemini {
+                Label(ConsentBook.geminiFreeTierWarning, systemImage: "exclamationmark.triangle")
+            }
+            SecureField("API key", text: $apiKey)
+                .plainInput()
+            Button(saved && apiKey.isEmpty ? "Saved" : "Save key") {
+                model.setBrainKey(apiKey, for: kind)
+                apiKey = ""
+            }
+            .disabled(apiKey.isEmpty)
+            Button("Remove key", role: .destructive) {
+                model.setBrainKey(nil, for: kind)
+                checkResult = nil
+            }
+            .disabled(!saved)
+            Button(checking ? "Checking" : "Check key") { check() }
+                .disabled(checking || (apiKey.isEmpty && !saved))
+            if let checkResult { Text(checkResult) }
+        } header: {
+            SectionHeader("Your key")
+        } footer: {
+            FooterText("Kept in Inglenook's encrypted vault on this device only, behind Face ID. It's sent to \(BrainSettings(kind: kind).hosts.joined(separator: ", ")) with each question, and nowhere else. Check key asks which models the key can use: it sends the key and nothing else, and is listed in the Sent log.")
+        }
+        .onChange(of: kind) { _, _ in
+            apiKey = ""
+            checkResult = nil
+        }
+    }
+
+    private func check() {
+        checking = true
+        checkResult = nil
+        let typed = apiKey
+        // The model already chosen for this brain, if it is the Standard one, so the check is of that.
+        let settings = model.vault.brain.kind == kind ? model.vault.brain : BrainSettings(kind: kind)
+        Task {
+            let result = await model.checkBrain(settings, typedKey: typed)
+            checkResult = result.message
+            onModels(result.models)
+            checking = false
+        }
+    }
+}
+
+/// A key for a brain other than Standard, so it can be chosen for a feature.
+struct BrainKeyView: View {
+    let kind: BrainKind
+
+    var body: some View {
+        Form {
+            BrainKeySection(kind: kind)
+        }
+        .navigationTitle(kind.name)
     }
 }
 

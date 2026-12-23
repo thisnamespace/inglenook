@@ -1,0 +1,200 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+// A brain for each feature (docs/plans/brain-per-feature.md, and Michael's decisions of 22 Dec
+// 2026). Every feature that asks a brain may use its own, picked from the brains already set up.
+// The default for each is Standard, the one brain chosen in Settings, Brain, so an older vault
+// behaves as before. What a brain sees and may do still follows the brain the feature actually
+// used: `ContextGate`, `ActionValidator`, the consent sheet and the Sent log are all asked with it.
+
+/// A feature that asks a brain.
+public enum BrainFeature: String, Codable, Sendable, CaseIterable, Identifiable {
+    /// Ask, by typing or speaking, Talk to Inglenook, and Siri's Add a family event.
+    case ask
+    /// Break this down on a to-do, and Sort what's on my mind in Ask.
+    case breakDown
+    /// Ask for a suggestion, on a check-in's History.
+    case checkInSuggestions
+    /// Ask for meal ideas, from the week of meals.
+    case mealIdeas
+    /// Skills that run on their own.
+    case skills
+    /// "I'm stuck" in Sit with me.
+    case sitWithMe
+    /// Ask a brain about a capture.
+    case capture
+    /// Checking prices for Cheapest of rules.
+    case priceChecks
+    /// Finding dates in Gmail. Only Apple's model on this device is shown mail; with any other
+    /// brain the rules read it alone, because Gmail's cloud ceiling is Nothing.
+    case mail
+
+    public var id: String { rawValue }
+
+    public var name: String {
+        switch self {
+        case .ask: "Ask"
+        case .breakDown: "Break this down"
+        case .checkInSuggestions: "Check-in suggestions"
+        case .mealIdeas: "Meal ideas"
+        case .skills: "Skills"
+        case .sitWithMe: "Sit with me"
+        case .capture: "Capture"
+        case .priceChecks: "Price checks"
+        case .mail: "Mail"
+        }
+    }
+
+    /// One line on what the feature covers, under its choice in Settings, Brain.
+    public var summary: String {
+        switch self {
+        case .ask: "Questions you type or say in Ask, Talk to Inglenook, and events Siri hands over."
+        case .breakDown: "Break this down on a to-do, and Sort what's on my mind in Ask."
+        case .checkInSuggestions: "Ask for a suggestion, on a check-in's History."
+        case .mealIdeas: "Ask for meal ideas, on the week of meals."
+        case .skills: "Skills you approved, when they run on their own."
+        case .sitWithMe: "\u{201C}I'm stuck\u{201D}, and what you say, in Sit with me."
+        case .capture: "Asking a brain to find the dates in something you captured."
+        case .priceChecks: "Checking prices for your Cheapest of rules."
+        case .mail: "Finding dates in Gmail. Only Apple's model on this device is ever shown mail: with another brain, the rules read it alone."
+        }
+    }
+
+    /// What the Sent log says a send was for.
+    public var purpose: String {
+        switch self {
+        case .ask: "Question"
+        case .breakDown: "Break this down"
+        case .checkInSuggestions: "Check-in suggestion"
+        case .mealIdeas: "Meal ideas"
+        case .skills: "Skill"
+        case .sitWithMe: "Sit with me"
+        case .capture: "Capture"
+        case .priceChecks: "Price check"
+        case .mail: "Mail"
+        }
+    }
+
+    /// The features whose turns go into Ask's conversation. Changing the brain of any of them
+    /// starts that conversation afresh, so no earlier turn reaches the new brain.
+    public var answersInAsk: Bool {
+        switch self {
+        case .ask, .breakDown, .checkInSuggestions, .mealIdeas: true
+        case .skills, .sitWithMe, .capture, .priceChecks, .mail: false
+        }
+    }
+}
+
+/// The brain chosen for one feature in place of Standard: which brain, and which of its models.
+/// The Ollama address is the one set under Standard, so it is kept in one place.
+public struct BrainChoice: Codable, Sendable, Hashable {
+    public var kind: BrainKind
+    public var model: String
+
+    public init(kind: BrainKind, model: String? = nil) {
+        self.kind = kind
+        let trimmed = model?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.model = trimmed.isEmpty ? kind.defaultModel : trimmed
+    }
+
+    /// Full settings for this choice, with the Ollama address from Standard.
+    public func settings(ollamaHost: String) -> BrainSettings {
+        BrainSettings(kind: kind, model: model, ollamaHost: ollamaHost)
+    }
+}
+
+public enum BrainRouting {
+    /// The brains set up on this vault: Apple's two models, each brain with a saved key, and Ollama
+    /// once it has an address. Whether Apple's models run on this device is for the app to say.
+    public static func configured(in vault: Vault) -> [BrainKind] {
+        BrainKind.allCases.filter { kind in
+            switch kind {
+            case .onDevice, .privateCloud: true
+            case .claude, .openAI, .gemini: vault.brainKey(for: kind) != nil
+            case .ollama: HostName.host(of: vault.brain.ollamaHost) != nil
+            }
+        }
+    }
+
+    /// The models to offer for one brain, first the one in use: the Standard brain's model when it
+    /// is that brain, the brain's starting model, models already chosen for other features, and
+    /// those the provider listed at the last key check. Apple's models have one each.
+    public static func models(for kind: BrainKind, in vault: Vault) -> [String] {
+        guard !kind.runsOnAppleModels else { return [kind.defaultModel] }
+        var models: [String] = []
+        func add(_ model: String) {
+            let trimmed = model.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty, !models.contains(trimmed) { models.append(trimmed) }
+        }
+        if vault.brain.kind == kind { add(vault.brain.model) }
+        add(kind.defaultModel)
+        for feature in BrainFeature.allCases {
+            if let choice = vault.brainChoice(for: feature), choice.kind == kind { add(choice.model) }
+        }
+        vault.offeredModels(for: kind).forEach(add)
+        return models
+    }
+
+    /// What a feature's picker offers, after Standard: one choice for each brain set up, or one for
+    /// each model when a brain has more than one.
+    public static func choices(in vault: Vault, available: (BrainKind) -> Bool = { _ in true }) -> [BrainChoice] {
+        configured(in: vault).filter(available).flatMap { kind in
+            models(for: kind, in: vault).map { BrainChoice(kind: kind, model: $0) }
+        }
+    }
+
+    /// The words for one choice: the brain's name, with the model when the brain offers more than one.
+    public static func label(_ choice: BrainChoice, in vault: Vault) -> String {
+        models(for: choice.kind, in: vault).count > 1 ? "\(choice.kind.name), \(choice.model)" : choice.kind.name
+    }
+
+    /// The other brains set up that could answer instead, after `tried` couldn't, one for each brain.
+    /// Each uses its model under Standard, or else its starting model. Nothing is chosen for the
+    /// user: these are offered, one tap each.
+    public static func alternatives(to tried: BrainSettings, in vault: Vault,
+                                    available: (BrainKind) -> Bool = { _ in true }) -> [BrainSettings] {
+        configured(in: vault).filter { $0 != tried.kind && available($0) }.map { kind in
+            vault.brain.kind == kind ? vault.brain : BrainChoice(kind: kind).settings(ollamaHost: vault.brain.ollamaHost)
+        }
+    }
+}
+
+extension BrainSettings {
+    /// Who proposes what this brain sends back, for `ActionValidator`. It follows the brain a
+    /// feature actually used, never Standard: a cloud brain chosen for one feature keeps that
+    /// feature's proposals waiting where an on-device Standard might have run them.
+    public var proposer: Proposer { kind == .onDevice ? .onDeviceBrain : .cloudBrain }
+}
+
+extension BrainRouting {
+    /// Why a brain couldn't answer, in words, naming the brain. Shown with the other brains that
+    /// could answer instead, so the reason has to make sense on its own.
+    public static func reason(_ error: Error, brain: BrainSettings) -> String {
+        let name = brain.kind.name
+        switch error {
+        case BrainError.missingAPIKey:
+            return "\(name) has no key on this device. Add one in Settings, Brain."
+        case BrainError.badHost:
+            return "Ollama has no address. Add it in Settings, Brain."
+        case BrainError.onDeviceHasNoRequest, BrainError.privateCloudHasNoRequest:
+            return "\(name) couldn't be asked."
+        case BrainError.unreadableResponse(let detail):
+            return "\(name) couldn't answer: \(detail)"
+        case BrainError.provider(let status, _):
+            switch status {
+            case 401, 403: return "\(name) refused the key. Check it in Settings, Brain."
+            case 404: return "\(name) doesn't offer the model \(brain.model)."
+            case 429: return "\(name) is busy or the key has run out of credit. Try again later."
+            default: return "\(name) answered with an error (\(status))."
+            }
+        case NetworkGuardError.hostNotAllowed, NetworkGuardError.noHost:
+            return "\(name) isn't switched on, so nothing was sent."
+        case let error as URLError:
+            return error.code == .timedOut ? "\(name) took too long to answer." : "\(name) can't be reached. Check the connection."
+        default:
+            return error.localizedDescription
+        }
+    }
+}

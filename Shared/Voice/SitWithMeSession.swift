@@ -34,10 +34,16 @@ final class SitWithMeSession {
     struct Exchange: Identifiable {
         let id = UUID()
         let said: String
+        /// What the user typed, or nil for "I'm stuck", so a retry asks the same.
+        var typed: String?
+        /// The brain the turn was sent to, named in the line under the answer.
+        let settings: BrainSettings
         /// The brain's name when the turn was sent, for the line under the answer.
-        let brain: String
+        var brain: String { settings.kind.name }
         var result: AppModel.AskResult?
         var error: String?
+        /// After an error, the other brains set up that could answer, offered one tap each.
+        var alternatives: [BrainSettings] = []
     }
 
     /// The conversation level's turns. In memory only: never kept, and gone when the session ends
@@ -107,9 +113,9 @@ final class SitWithMeSession {
     // MARK: Talking to the brain
 
     /// Adds a turn waiting for its answer. Nil when the session isn't running.
-    func open(_ said: String, brain: String) -> Exchange.ID? {
+    func open(_ shown: String, said typed: String?, brain: BrainSettings) -> Exchange.ID? {
         guard phase == .running else { return nil }
-        let exchange = Exchange(said: said, brain: brain)
+        let exchange = Exchange(said: shown, typed: typed, settings: brain)
         exchanges.append(exchange)
         return exchange.id
     }
@@ -126,9 +132,16 @@ final class SitWithMeSession {
         return true
     }
 
-    func fail(_ id: Exchange.ID, _ message: String) {
+    func fail(_ id: Exchange.ID, _ message: String, alternatives: [BrainSettings] = []) {
         guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
         exchanges[index].error = message
+        exchanges[index].alternatives = alternatives
+    }
+
+    /// Takes the offered brains away once one is tapped, so a turn is retried once.
+    func clearAlternatives(_ id: Exchange.ID) {
+        guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
+        exchanges[index].alternatives = []
     }
 
     /// Clears what was said to the brain, keeping the countdown.

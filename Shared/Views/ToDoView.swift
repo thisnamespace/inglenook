@@ -255,10 +255,10 @@ struct ReminderRow: View {
             }
             // Part of Extra support, and only with an AI model: Ask drafts the steps as reminders,
             // each waiting for a tap.
-            if model.brainAvailable, model.extraSupport.has(.breakDown), !reminder.isDone,
+            if model.brainAvailable(for: .breakDown), model.extraSupport.has(.breakDown), !reminder.isDone,
                let prompt = DayShaping.breakDown(title: reminder.title) {
                 Button("Break this down", systemImage: "list.bullet.indent") {
-                    IntentInbox.shared.pendingAsk = prompt
+                    IntentInbox.shared.pendingAsk = HandedAsk(prompt, for: .breakDown)
                 }
             }
         }

@@ -8,10 +8,10 @@ import InglenookCore
 extension AppModel {
     /// Why prices can't be checked right now, or nil when they can.
     var priceCheckProblem: String? {
-        guard PriceCheck.supports(vault.brain.kind) else {
+        guard PriceCheck.supports(brain(for: .priceChecks).kind) else {
             return "Checking prices needs Claude on your own key, chosen in Settings, Brain. Other brains can't search the web from Inglenook yet."
         }
-        guard vault.brainKey(for: vault.brain.kind) != nil else { return "Add your Claude key in Settings, Brain." }
+        guard vault.brainKey(for: brain(for: .priceChecks).kind) != nil else { return "Add your Claude key in Settings, Brain." }
         return nil
     }
 
@@ -51,14 +51,15 @@ extension AppModel {
         checkingPrices = true
         defer { checkingPrices = false }
         do {
-            try await requireConsent(from: nil)
+            let settings = brain(for: .priceChecks)
+            try await requireConsent(from: nil, settings: settings)
             var text = ""
             var paused: [[String: Any]]?
             for _ in 0...PriceCheck.maxContinuations {
-                let request = try PriceCheck.request(settings: vault.brain, apiKey: vault.brainKey(for: vault.brain.kind),
+                let request = try PriceCheck.request(settings: settings, apiKey: vault.brainKey(for: settings.kind),
                                                      queries: queries, paused: paused)
-                try checkConsentStillCovers()
-                let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
+                try checkConsentStillCovers(settings)
+                let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard(sendingTo: settings))
                 guard state == .unlocked else { return "Locked before the prices came back." }
                 update { $0.record(EgressRecord(host: sent.host, purpose: "Price check", sources: [.meals], bytesSent: sent.bytesSent)) }
                 let reply = try PriceCheck.reply(from: sent.data)

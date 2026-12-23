@@ -122,8 +122,16 @@ final class AppModel {
     struct Exchange: Identifiable {
         let id = UUID()
         let question: String
+        /// Which feature asked, so a retry goes the same way.
+        var feature: BrainFeature = .ask
+        /// Siri, a Shortcut or a screen of Inglenook's wrote the words: what it proposes waits.
+        var handedOver = false
+        /// The brain the turn was sent to.
+        var brain: BrainSettings?
         var result: AskResult?
         var error: String?
+        /// After an error, the other brains set up that could answer, offered one tap each.
+        var alternatives: [BrainSettings] = []
         /// An answer the user pasted back from the Claude app, rather than a question.
         var pasted = false
     }
@@ -150,7 +158,7 @@ final class AppModel {
         var errorDescription: String? {
             switch self {
             case .declined(let recipient): "Not sent. Nothing went to \(recipient)."
-            case .needed(let brain): "Not sent. Ask \(brain) something in Ask first, to see what it gets and agree."
+            case .needed(let brain): "Not sent. Use \(brain) once from Ask, Capture or Sit with me first, to see what it gets and agree."
             }
         }
     }
@@ -438,9 +446,72 @@ final class AppModel {
 
     // MARK: Adding by hand, with no brain
 
-    /// False on a phone that can't run Apple's model while that is still the chosen brain.
-    var brainAvailable: Bool {
-        vault.brain.kind != .onDevice || OnDeviceBrain.isAvailable
+    /// False on a phone that can't run Apple's model while that is still Ask's brain.
+    var brainAvailable: Bool { brainAvailable(for: .ask) }
+
+    /// False on a phone that can't run Apple's model while that is the feature's brain.
+    func brainAvailable(for feature: BrainFeature) -> Bool {
+        vault.brain(for: feature).kind != .onDevice || OnDeviceBrain.isAvailable
+    }
+
+    // MARK: A brain for each feature
+
+    /// The brain a feature uses: its own choice in Settings, Brain, or else Standard.
+    func brain(for feature: BrainFeature) -> BrainSettings { vault.brain(for: feature) }
+
+    /// True when this brain could be asked from this device: Apple's models need the device to
+    /// run them, and the others need to be set up (`BrainRouting.configured`).
+    func canRun(_ kind: BrainKind) -> Bool {
+        switch kind {
+        case .onDevice: OnDeviceBrain.isAvailable
+        case .privateCloud: PrivateCloudBrain.isAvailable
+        default: true
+        }
+    }
+
+    /// Gives a feature its own brain, or puts it back on Standard. A change starts a new session,
+    /// so no earlier turn goes to the new brain: Ask's conversation for the features that answer
+    /// there, and Sit with me's for "I'm stuck".
+    func setBrain(_ choice: BrainChoice?, for feature: BrainFeature) {
+        let before = vault.brain(for: feature)
+        update { $0.setBrain(choice, for: feature) }
+        guard vault.brain(for: feature) != before else { return }
+        startNewSessions(for: [feature])
+    }
+
+    /// Changes the Standard brain. Every feature still on Standard changes with it, so each of
+    /// those starts a new session too.
+    func setStandardBrain(_ change: (inout BrainSettings) -> Void) {
+        let before = Dictionary(uniqueKeysWithValues: BrainFeature.allCases.map { ($0, vault.brain(for: $0)) })
+        update { change(&$0.brain) }
+        startNewSessions(for: BrainFeature.allCases.filter { vault.brain(for: $0) != before[$0] })
+    }
+
+    private func startNewSessions(for features: [BrainFeature]) {
+        if features.contains(where: \.answersInAsk), !exchanges.isEmpty { newConversation() }
+        if features.contains(.sitWithMe) { SitWithMeSession.shared.forgetConversation() }
+    }
+
+    /// Throws why this brain can't be asked from here, before the consent sheet or anything else:
+    /// a missing key, no Ollama address, or Apple's model not ready. Nothing is sent.
+    func checkReady(_ settings: BrainSettings) throws {
+        switch settings.kind {
+        case .onDevice:
+            guard OnDeviceBrain.isAvailable else { throw BrainError.unreadableResponse(OnDeviceBrain.unavailableReason) }
+        case .privateCloud:
+            guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
+        case .claude, .openAI, .gemini:
+            guard vault.brainKey(for: settings.kind) != nil else { throw BrainError.missingAPIKey }
+        case .ollama:
+            guard HostName.host(of: settings.ollamaHost) != nil else { throw BrainError.badHost }
+        }
+    }
+
+    /// The other brains set up that could answer after `tried` couldn't, one tap each. Empty when
+    /// the send was declined or stopped, which no other brain should be offered for.
+    func alternatives(after error: Error, tried: BrainSettings) -> [BrainSettings] {
+        if error is ConsentError || error is CancellationError { return [] }
+        return BrainRouting.alternatives(to: tried, in: vault, available: canRun)
     }
 
     var canWriteCalendar: Bool { vault.policy.allows(.write, on: .calendar) }
@@ -500,17 +571,24 @@ final class AppModel {
     /// Asks the chosen provider which models it offers, with the key typed or else the one saved.
     /// The request carries the key and nothing else, goes through the network guard, and is listed
     /// in the Sent log when it reached the provider.
-    func checkBrain(typedKey: String) async -> (message: String, models: [String]) {
-        let settings = vault.brain
+    /// - Parameter brain: the brain whose key to check, from Settings, Brain's list of keys, or
+    ///   else Standard. The guard lets this one request reach that brain's host, and no other:
+    ///   the tap on Check key is the user switching that channel on for it.
+    func checkBrain(_ brain: BrainSettings? = nil, typedKey: String) async -> (message: String, models: [String]) {
+        let settings = brain ?? vault.brain
         let typed = typedKey.trimmingCharacters(in: .whitespacesAndNewlines)
         let purpose = settings.kind == .ollama ? "Checked the connection" : "Checked the key"
         do {
             let request = try BrainKeyCheck.request(settings: settings, apiKey: typed.isEmpty ? brainKey(for: settings.kind) : typed)
-            let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
+            let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard(sendingTo: settings))
             if state == .unlocked {
                 update { $0.record(EgressRecord(host: sent.host, purpose: purpose, sources: [], bytesSent: sent.bytesSent)) }
             }
             let models = BrainKeyCheck.models(in: sent.data, kind: settings.kind)
+            // Kept for each feature's model choice, only when the key checked is the one saved.
+            if state == .unlocked, typed.isEmpty || typed == brainKey(for: settings.kind) {
+                update { $0.setOfferedModels(models, for: settings.kind) }
+            }
             return (BrainKeyCheck.worked(settings.kind, models: models.count), models)
         } catch {
             // A refusal still means the request reached the provider, so it is logged too.
@@ -547,8 +625,8 @@ final class AppModel {
         do { return (try await perform(action).message, true) } catch { return (error.localizedDescription, false) }
     }
 
-    /// True when Apple's model is the chosen brain and ready, so it reads each capture too.
-    var captureReadsOnDevice: Bool { vault.brain.kind == .onDevice && OnDeviceBrain.isAvailable }
+    /// True when Apple's model is Capture's brain and ready, so it reads each capture too.
+    var captureReadsOnDevice: Bool { brain(for: .capture).kind == .onDevice && OnDeviceBrain.isAvailable }
 
     /// Apple's model reads the capture on this device. Its drafts are checked by plain code and,
     /// like every capture draft, each waits for your Add tap (rule 4). Nothing leaves the device.
@@ -561,10 +639,13 @@ final class AppModel {
                                    readBy: "Apple's model on this device")
     }
 
-    /// Exactly what the chosen cloud brain would get for this capture, or why it gets nothing.
-    func captureShare(for text: String) -> Result<CaptureBrain.Share, CaptureBrain.Refusal> {
+    /// Exactly what a cloud brain would get for this capture, or why it gets nothing.
+    /// - Parameter brain: the brain to ask, if not Capture's own: one the user tapped after
+    ///   Capture's brain couldn't answer. What it may see is worked out for that brain.
+    func captureShare(for text: String, brain: BrainSettings? = nil) -> Result<CaptureBrain.Share, CaptureBrain.Refusal> {
+        let settings = brain ?? self.brain(for: .capture)
         do {
-            return .success(try CaptureBrain.share(text, policy: vault.policy, brain: vault.brain.kind, people: vault.people,
+            return .success(try CaptureBrain.share(text, policy: vault.policy, brain: settings.kind, people: vault.people,
                                                    now: Date(), calendar: .current, detect: CaptureDetector.dates))
         } catch {
             return .failure(error)
@@ -574,28 +655,31 @@ final class AppModel {
     /// Sends what the Ask sheet showed, after your Send tap. It is worked out again first, so a
     /// setting changed while the sheet was open can't send more than you saw. The Sent log gets
     /// the host and the sources, never the text.
-    func askCloud(aboutCapture text: String, shown: CaptureBrain.Share) async throws -> [CaptureDraft] {
-        let share = try captureShare(for: text).get()
+    func askCloud(aboutCapture text: String, shown: CaptureBrain.Share, brain: BrainSettings? = nil) async throws -> [CaptureDraft] {
+        let settings = brain ?? self.brain(for: .capture)
+        let share = try captureShare(for: text, brain: settings).get()
         guard share == shown else { throw CaptureBrain.Refusal.changed }
-        try await requireConsent(from: .capture)
-        let now = Date(), settings = vault.brain
+        try checkReady(settings)
+        try await requireConsent(from: .capture, settings: settings)
+        let now = Date()
         let reply: String
         let record: EgressRecord
         if settings.kind == .privateCloud {
             guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
             let system = CaptureBrain.system(people: share.people, now: now, timeZone: .current)
             let user = CaptureBrain.user(share.text)
-            try checkConsentStillCovers()
+            try checkConsentStillCovers(settings)
             reply = try await PrivateCloudBrain.respond(system: system, user: user)
-            record = EgressRecord(host: BrainKind.privateCloudDestination, purpose: "Capture", sources: share.sources,
-                                  bytesSent: (system + user).utf8.count)
+            record = EgressRecord(host: BrainKind.privateCloudDestination, purpose: BrainFeature.capture.purpose,
+                                  sources: share.sources, bytesSent: (system + user).utf8.count)
         } else {
             let request = try CaptureBrain.request(share, settings: settings, apiKey: vault.brainKey(for: settings.kind),
                                                    now: now, timeZone: .current)
-            try checkConsentStillCovers()
-            let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
+            try checkConsentStillCovers(settings)
+            let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard(sendingTo: settings))
             reply = try BrainRequest.text(from: sent.data, kind: settings.kind)
-            record = EgressRecord(host: sent.host, purpose: "Capture", sources: share.sources, bytesSent: sent.bytesSent)
+            record = EgressRecord(host: sent.host, purpose: BrainFeature.capture.purpose, sources: share.sources,
+                                  bytesSent: sent.bytesSent)
         }
         if state == .unlocked {
             update { $0.record(record) }
@@ -807,37 +891,56 @@ final class AppModel {
     /// One turn of the conversation in Ask: the earlier turns go with the question, if the brain
     /// and access haven't changed since they were said.
     /// - Parameters:
+    ///   - feature: which feature asked, for its brain: Ask, or Break this down, a check-in
+    ///     suggestion or meal ideas handed to Ask.
+    ///   - brain: a brain the user tapped after the feature's own couldn't answer. Used for this
+    ///     turn only; nothing is switched for the feature.
     ///   - spoken: you said it rather than typed it, so the answer is read out whatever the switch says.
     ///   - handedOver: the words came from Siri or a Shortcut, not from typing or speaking in Ask.
     ///     A Shortcut can pass any text, so every change that turn proposes waits for a tap,
     ///     whatever the approval choices say (rules 4 and 10).
-    func say(_ question: String, spoken: Bool = false, handedOver: Bool = false) async {
+    func say(_ question: String, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
+             spoken: Bool = false, handedOver: Bool = false) async {
         let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        let exchange = Exchange(question: text)
+        let settings = brain ?? self.brain(for: feature)
+        let exchange = Exchange(question: text, feature: feature, handedOver: handedOver, brain: settings)
         exchanges.append(exchange)
-        let brain = vault.brain.kind, policy = vault.policy
+        let policy = vault.policy
         // The rest of this conversation waits too: the brain's reply to it goes back as history.
         if handedOver { threadSawOthers = true }
         do {
-            let result = try await ask(text, history: conversation.history(brain: brain, policy: policy),
+            // Earlier turns go only to the brain they were said to: another brain starts afresh.
+            let result = try await ask(text, feature: feature, using: settings,
+                                       history: conversation.history(brain: settings.kind, policy: policy),
                                        consentFrom: .ask, mustConfirm: handedOver)
             // Locked or started afresh while waiting: the thread is gone, so the answer is dropped too.
             guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             exchanges[index].result = result
-            conversation.record(question: text, reply: result.reply, brain: brain, policy: policy)
+            conversation.record(question: text, reply: result.reply, brain: settings.kind, policy: policy)
             // An empty reply is spoken as "No answer.", so a hands-free conversation still hears it end and listens again.
             if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(result.reply.isEmpty ? "No answer." : result.reply, voice: vault.voice.identifier) }
         } catch {
             guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
-            exchanges[index].error = error.localizedDescription
-            if spoken { AnswerSpeaker.shared.speak("That didn't work. \(error.localizedDescription)", voice: vault.voice.identifier) }
+            let reason = error is ConsentError ? error.localizedDescription : BrainRouting.reason(error, brain: settings)
+            exchanges[index].error = reason
+            // Never switched without asking: the other brains set up are offered, one tap each.
+            exchanges[index].alternatives = alternatives(after: error, tried: settings)
+            if spoken { AnswerSpeaker.shared.speak("That didn't work. \(reason)", voice: vault.voice.identifier) }
         }
     }
 
-    /// True when the brain is Claude, ChatGPT or Gemini and its key is saved.
+    /// Asks a turn that failed again, with a brain the user tapped. The failed turn stays in the
+    /// thread with its reason; the new one is asked as a fresh question to that brain.
+    func retry(_ exchange: Exchange, with brain: BrainSettings) async {
+        if let index = exchanges.firstIndex(where: { $0.id == exchange.id }) { exchanges[index].alternatives = [] }
+        await say(exchange.question, feature: exchange.feature, using: brain, handedOver: exchange.handedOver)
+    }
+
+    /// True when Ask's brain is Claude, ChatGPT or Gemini and its key is saved.
     var hasBrainOnYourKey: Bool {
-        vault.brain.kind.usesYourKey && vault.brainKey(for: vault.brain.kind) != nil
+        let ask = brain(for: .ask).kind
+        return ask.usesYourKey && vault.brainKey(for: ask) != nil
     }
 
     func newConversation() {
@@ -851,61 +954,72 @@ final class AppModel {
     /// are treated the same way until the conversation starts afresh.
     @ObservationIgnored private var threadSawOthers = false
 
+    /// - Parameter feature: which feature asked. Its brain answers, unless `brain` names another,
+    ///   and everything after follows that brain: what it sees, the consent sheet, the Sent log
+    ///   and the proposer `ActionValidator` is asked with. A skill always asks as Skills.
+    /// - Parameter brain: a brain the user tapped for this one send, after the feature's own couldn't answer.
     /// - Parameter consentFrom: the screen that may show the consent sheet. Nil for a skill,
     ///   which then fails until you've agreed from Ask.
     /// - Parameter mustConfirm: every action this turn proposes waits for a tap.
     /// - Parameter ownThreadSawOthers: for a conversation held outside Ask, such as Sit with me's:
     ///   whether its earlier turns were answered from another person's words. That caller keeps
     ///   track from `AskResult.sawOthers`, and Ask's own thread is left alone.
-    func ask(_ question: String, fromSkill skill: Skill? = nil, history: [ConversationTurn] = [],
+    func ask(_ question: String, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
+             fromSkill skill: Skill? = nil, history: [ConversationTurn] = [],
              consentFrom origin: ConsentOrigin? = nil, mustConfirm: Bool = false,
              ownThreadSawOthers: Bool? = nil) async throws -> AskResult {
-        try await requireConsent(from: origin)
+        let feature = skill != nil ? .skills : feature
+        let settings = brain ?? self.brain(for: feature)
+        let kind = settings.kind
+        try checkReady(settings)
+        try await requireConsent(from: origin, settings: settings)
         let all = await context()
-        var visible = ContextGate.filter(all, policy: vault.policy, brain: vault.brain.kind)
+        // What this brain may see, asked of `AccessPolicy.cloudVisibility(for:yourKey:)` for the
+        // brain actually used, never Standard (rule 8).
+        var visible = ContextGate.filter(all, policy: vault.policy, brain: kind)
         // An item the question names by id goes first, so a small model's window keeps it: Ask for
         // a suggestion names its check-in that way.
         let named = visible.filter { question.contains($0.id) }
         if !named.isEmpty { visible = named + visible.filter { !question.contains($0.id) } }
         // Apple's on-device model has a small context window, so it gets the nearest items first.
         // How many depends on the phone: see OnDeviceBudget.
-        if vault.brain.kind == .onDevice { visible = Array(visible.prefix(OnDeviceBrain.contextItemLimit)) }
-        if vault.brain.kind == .privateCloud { visible = Array(visible.prefix(await PrivateCloudBrain.contextItemLimit())) }
+        if kind == .onDevice { visible = Array(visible.prefix(OnDeviceBrain.contextItemLimit)) }
+        if kind == .privateCloud { visible = Array(visible.prefix(await PrivateCloudBrain.contextItemLimit())) }
 
-        let guided = vault.brain.kind.runsOnAppleModels
+        let guided = kind.runsOnAppleModels
         let system = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current,
                                           guided: guided)
         // Apple's models take one prompt, so they get the earlier turns written into it.
         let user = PromptBuilder.user(question: question, context: visible,
-                                      history: vault.brain.kind.runsOnAppleModels ? history : [])
+                                      history: kind.runsOnAppleModels ? history : [])
 
         var result = AskResult(reply: "")
         let reply: BrainReply
-        if vault.brain.kind == .onDevice {
+        let purpose = skill.map { "Skill: " + $0.draft.name } ?? feature.purpose
+        if kind == .onDevice {
             guard OnDeviceBrain.isAvailable else { throw BrainError.unreadableResponse(OnDeviceBrain.unavailableReason) }
             reply = try await OnDeviceBrain.reply(system: system, user: user)
-        } else if vault.brain.kind == .privateCloud {
+        } else if kind == .privateCloud {
             guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
-            try checkConsentStillCovers()
+            try checkConsentStillCovers(settings)
             reply = try await PrivateCloudBrain.reply(system: system, user: user)
             // Logged after Apple answers, like an HTTP send that succeeded. No contents, only the sources.
-            let purpose = skill.map { "Skill: " + $0.draft.name } ?? "Question"
             let record = EgressRecord(host: BrainKind.privateCloudDestination, purpose: purpose,
                                       sources: ContextGate.sources(of: visible), bytesSent: (system + user).utf8.count)
             update { $0.record(record) }
             result.sentTo = BrainKind.privateCloudDestination
         } else {
             let request = try BrainRequest.make(
-                settings: vault.brain, apiKey: vault.brainKey(for: vault.brain.kind), system: system, user: user,
+                settings: settings, apiKey: vault.brainKey(for: kind), system: system, user: user,
                 history: history)
-            try checkConsentStillCovers()
-            let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
-            let purpose = skill.map { "Skill: " + $0.draft.name } ?? "Question"
+            try checkConsentStillCovers(settings)
+            // The guard allows this brain's host only, so the send can't reach another feature's brain.
+            let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard(sendingTo: settings))
             let record = EgressRecord(
                 host: sent.host, purpose: purpose, sources: ContextGate.sources(of: visible), bytesSent: sent.bytesSent)
             update { $0.record(record) }
             result.sentTo = sent.host
-            reply = BrainReply.parse(try BrainRequest.text(from: sent.data, kind: vault.brain.kind))
+            reply = BrainReply.parse(try BrainRequest.text(from: sent.data, kind: kind))
         }
 
         // Words only: no ids or JSON copied from the context. The items it names show beneath it.
@@ -935,15 +1049,15 @@ final class AppModel {
             // A skill may only use the actions it was approved with, and its writes always wait for you.
             actions = actions.filter { skill.draft.tools.contains($0.tool) }
         }
-        let proposer: Proposer = skill != nil ? .skill : (vault.brain.kind == .onDevice ? .onDeviceBrain : .cloudBrain)
+        let proposer: Proposer = skill != nil ? .skill : settings.proposer
         for action in actions {
             switch ActionValidator.decide(action, policy: vault.policy, from: proposer) {
             case .run where skill == nil:
-                do { result.done.append(try await perform(action, from: proposer, by: vault.brain.kind.name).message) } catch { result.refused.append(error.localizedDescription) }
+                do { result.done.append(try await perform(action, from: proposer, by: kind.name).message) } catch { result.refused.append(error.localizedDescription) }
             case .runAndTell:
                 do {
-                    let outcome = try await perform(action, from: proposer, by: vault.brain.kind.name)
-                    let record = ActionRecord(tool: action.tool, by: vault.brain.kind.name)
+                    let outcome = try await perform(action, from: proposer, by: kind.name)
+                    let record = ActionRecord(tool: action.tool, by: kind.name)
                     update { $0.record(record) }
                     result.doneForYou.append(DoneForYou(summary: outcome.message, undo: outcome.undo, record: record.id))
                 } catch {
@@ -954,7 +1068,7 @@ final class AppModel {
                 case .success(let summary):
                     let waiting = PendingAction(action: action, summary: summary,
                                                 from: skill.map { "Skill: " + $0.draft.name }, proposer: proposer,
-                                                by: vault.brain.kind.name)
+                                                by: kind.name)
                     pending.append(waiting)
                     result.proposed.append(waiting.id)
                 case .failure(let refusal):
@@ -973,11 +1087,12 @@ final class AppModel {
 
     // MARK: Consent before the first send off the device
 
-    /// Waits for the consent sheet when the chosen brain hasn't been agreed to, or would now see
-    /// more than was agreed. Throws if you decline, or if nothing can show the sheet.
-    func requireConsent(from origin: ConsentOrigin?) async throws {
-        guard vault.needsCloudConsent,
-              let summary = ConsentBook.summary(policy: vault.policy, settings: vault.brain) else { return }
+    /// Waits for the consent sheet when this brain hasn't been agreed to, or would now see more
+    /// than was agreed. Throws if you decline, or if nothing can show the sheet.
+    /// - Parameter settings: the brain the send goes to: the feature's own, or one the user tapped.
+    func requireConsent(from origin: ConsentOrigin?, settings: BrainSettings) async throws {
+        guard vault.needsCloudConsent(for: settings),
+              let summary = ConsentBook.summary(policy: vault.policy, settings: settings) else { return }
         guard let origin else { throw ConsentError.needed(summary.brain.name) }
         answerConsent(false)
         let agreed = await withCheckedContinuation { answer in
@@ -985,7 +1100,7 @@ final class AppModel {
         }
         // Locked, or a setting changed while the sheet was open: what you agreed to isn't what would go.
         guard agreed, state == .unlocked,
-              ConsentBook.summary(policy: vault.policy, settings: vault.brain) == summary else {
+              ConsentBook.summary(policy: vault.policy, settings: settings) == summary else {
             throw ConsentError.declined(summary.recipient)
         }
         update { $0.agree(to: summary) }
@@ -993,9 +1108,9 @@ final class AppModel {
 
     /// Checked again just before anything goes: a setting changed while the context was gathered
     /// mustn't send more than you agreed to.
-    func checkConsentStillCovers() throws {
-        guard vault.needsCloudConsent else { return }
-        throw ConsentError.declined(ConsentBook.summary(policy: vault.policy, settings: vault.brain)?.recipient ?? vault.brain.kind.name)
+    func checkConsentStillCovers(_ settings: BrainSettings) throws {
+        guard vault.needsCloudConsent(for: settings) else { return }
+        throw ConsentError.declined(ConsentBook.summary(policy: vault.policy, settings: settings)?.recipient ?? settings.kind.name)
     }
 
     /// Your answer on the consent sheet. Closing the sheet any other way counts as No.
