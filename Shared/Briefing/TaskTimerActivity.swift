@@ -15,5 +15,8 @@ struct TaskTimerAttributes: ActivityAttributes {
 
     var label: String
     var started: Date
+    /// True for a Sit with me session, which shares this activity: the same label rule and the
+    /// same countdown. Each kind ends only its own. Nil from a build before Sit with me used it.
+    var sitting: Bool?
 }
 #endif

@@ -38,7 +38,32 @@ enum TaskTimerScheduler {
         center.removePendingNotificationRequests(withIdentifiers: [TaskTimer.notificationID])
         center.removeDeliveredNotifications(withIdentifiers: [TaskTimer.notificationID])
         #if os(iOS)
-        for activity in Activity<TaskTimerAttributes>.activities {
+        for activity in Activity<TaskTimerAttributes>.activities where activity.attributes.sitting != true {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+        #endif
+    }
+}
+
+/// Shows a Sit with me session on the Lock Screen and in the Dynamic Island while it counts down,
+/// as the task timer is shown: the task at Titles, times and names, and "Timer" below that
+/// (rule 10). It has no buttons, so a tap opens Inglenook. Nothing is kept: the activity goes
+/// when the session ends or is stopped.
+enum SitWithMeActivity {
+    static func start(task: String, started: Date, ends: Date, level: BriefingLevel) async {
+        await stop()
+        #if os(iOS)
+        guard ends > Date(), ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let attributes = TaskTimerAttributes(label: TaskTimer.label(title: task, level: level),
+                                             started: started, sitting: true)
+        let content = ActivityContent(state: TaskTimerAttributes.ContentState(ends: ends), staleDate: ends)
+        _ = try? Activity.request(attributes: attributes, content: content, pushType: nil)
+        #endif
+    }
+
+    static func stop() async {
+        #if os(iOS)
+        for activity in Activity<TaskTimerAttributes>.activities where activity.attributes.sitting == true {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
         #endif

@@ -70,6 +70,8 @@ struct ValueRow: View {
             if typeSize.isAccessibilitySize {
                 // One text over two lines: two stacked texts in a row are reported as clipped by the audit.
                 Text("\(Text(label))\n\(Text(value).foregroundStyle(Brand.inkMuted))")
+                    // Read as it is at the other sizes: "Name, value".
+                    .accessibilityLabel("\(label), \(value)")
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 HStack(alignment: .firstTextBaseline) {
@@ -187,6 +189,8 @@ struct SettingsRow: View {
                 // One text over two lines: two stacked texts in a row are reported as clipped by the audit.
                 if let value {
                     Text("\(Text(label))\n\(Text(value).foregroundStyle(Brand.inkMuted))")
+                        // Read as it is at the other sizes: "Name, value".
+                        .accessibilityLabel("\(label), \(value)")
                 } else {
                     Text(label)
                 }

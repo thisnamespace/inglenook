@@ -234,7 +234,7 @@ final class AppModel {
     /// The event just deleted from Today, held so the delete can be undone. In memory only, for
     /// `undoWindow`, and dropped on lock (rule 6).
     private(set) var deletedEvent: DeletedEvent?
-    /// The stars the last ticked chore earned, for To do's "+1 ★" with Undo. Cleared after a moment.
+    /// The stars the last ticked chore earned, for To do's "+1 star" with Undo. Cleared after a moment.
     var lastStar: StarAward?
 
     struct DeletedEvent {

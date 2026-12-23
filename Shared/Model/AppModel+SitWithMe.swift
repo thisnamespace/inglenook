@@ -8,6 +8,12 @@ extension AppModel {
     func startSitting(_ plan: SitPlan) async {
         // UI tests don't speak: the simulator's voice would hold the test up.
         await SitWithMeSession.shared.start(plan, voice: vault.voice.identifier, speak: !isUITest)
+        // The countdown on the Lock Screen, worded at the briefing level (rule 10).
+        let session = SitWithMeSession.shared
+        if let started = session.started, let ends = session.ends {
+            await SitWithMeActivity.start(task: plan.task, started: started, ends: ends,
+                                          level: vault.lockScreenSettings.level)
+        }
     }
 
     /// The answer to "Done?": keeps the task, the time planned and taken, and the note if any.

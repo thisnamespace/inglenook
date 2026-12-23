@@ -273,9 +273,10 @@ struct PersonCard: View {
                 .accessibilityLabel("Share \(name)'s day")
             }
             if let stars = model.starLine(for: person) {
-                Text(stars)
+                // The star is the system's symbol, as in Settings, Stars, not a text glyph.
+                Text("\(Image(systemName: "star.fill")) \(stars)")
                     .font(.title3.weight(.semibold))
-                    .accessibilityLabel(stars.replacingOccurrences(of: "★", with: "Stars:"))
+                    .accessibilityLabel("Stars: \(stars)")
             }
             // One column for the times and one for the titles, so every title starts at the same
             // place whether its time reads "22:00", "All day" or "Thu 22:00". At the largest text

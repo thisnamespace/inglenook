@@ -156,6 +156,8 @@ final class SitWithMeSession {
         speaking = nil
         phase = .asking
         letSleep()
+        // The countdown is over, so it leaves the Lock Screen.
+        Task { await SitWithMeActivity.stop() }
     }
 
     /// The answer to "Done?", and the note if one was given. Returns the session to keep.
@@ -178,6 +180,8 @@ final class SitWithMeSession {
         stopped = nil
         forgetConversation()
         letSleep()
+        // Off the Lock Screen too.
+        Task { await SitWithMeActivity.stop() }
     }
 
     private func letSleep() {
