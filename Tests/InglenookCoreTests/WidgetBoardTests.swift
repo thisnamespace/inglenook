@@ -194,4 +194,31 @@ struct WidgetBoardTests {
         #expect(WidgetPeople.person(forKey: key, in: without) == nil)
         #expect(WidgetPeople.person(forKey: nil, in: settings(.details)) == nil)
     }
+
+    @Test func everyoneIsAlwaysTheFirstChoice() {
+        let options = WidgetPeople.options(settings(.details))
+        #expect(options.map(\.key) == [WidgetPeople.everyoneKey, WidgetPeople.key(for: "Ella"), WidgetPeople.key(for: "Sam")])
+        #expect(options.map(\.name) == [nil, "Ella", "Sam"])
+        // With no family added, or below Titles, times and names, the picker still has everyone.
+        let nobody = LockScreenSettings.make(briefing: BriefingSettings(level: .details), calendarReadable: true, personTags: [:])
+        for settings in [nobody, settings(.summary), settings(.off)] {
+            let options = WidgetPeople.options(settings)
+            #expect(options.map(\.key) == [WidgetPeople.everyoneKey])
+            #expect(options.map(\.name) == [nil])
+        }
+    }
+
+    @Test func everyonesKeyAndAGonePersonBothResolveToEveryone() {
+        #expect(WidgetPeople.person(forKey: WidgetPeople.everyoneKey, in: settings(.details)) == nil)
+        #expect(WidgetPeople.everyoneKey != WidgetPeople.key(for: "everyone"))
+        let everyone = WidgetPeople.option(forKey: WidgetPeople.everyoneKey, in: settings(.details))
+        #expect(everyone.key == WidgetPeople.everyoneKey && everyone.name == nil)
+        // A widget set to Ella keeps its key after Ella's calendar goes, and shows everyone.
+        let key = WidgetPeople.key(for: "Ella")
+        #expect(WidgetPeople.option(forKey: key, in: settings(.details)).name == "Ella")
+        let without = LockScreenSettings.make(briefing: BriefingSettings(level: .details), calendarReadable: true,
+                                              personTags: ["sam": "Sam"])
+        let gone = WidgetPeople.option(forKey: key, in: without)
+        #expect(gone.key == key && gone.name == nil)
+    }
 }

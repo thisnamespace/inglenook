@@ -89,15 +89,31 @@ public enum WidgetPeople {
         return Array(Set(settings.personTags.values)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
+    /// The key iOS keeps for a widget set to everyone. Never a hash, so never a person's key.
+    public static let everyoneKey = "everyone"
+
+    /// What Edit Widget offers: everyone first, then each person. Everyone is always there, so the
+    /// list is never empty, even with no family added or below `.details`. A nil name is everyone.
+    public static func options(_ settings: LockScreenSettings) -> [(key: String, name: String?)] {
+        [(everyoneKey, nil)] + choices(settings).map { (key(for: $0), $0) }
+    }
+
+    /// The choice iOS has kept as `key`, for Edit Widget to show: the person, or nil for everyone.
+    /// Everyone's key and a key whose person has gone both read as everyone, so the widget still
+    /// resolves after a person is untagged or the level drops below `.details`.
+    public static func option(forKey key: String, in settings: LockScreenSettings) -> (key: String, name: String?) {
+        (key, person(forKey: key, in: settings))
+    }
+
     /// The key iOS keeps for a widget set to `name`.
     public static func key(for name: String) -> String {
         NudgeBuilder.key("widget-person", name)
     }
 
-    /// The person a widget set to `key` shows, or nil for everyone: when the key is nil, the
-    /// level is below `.details`, or that person no longer has a calendar.
+    /// The person a widget set to `key` shows, or nil for everyone: when the key is nil or
+    /// `everyoneKey`, the level is below `.details`, or that person no longer has a calendar.
     public static func person(forKey key: String?, in settings: LockScreenSettings) -> String? {
-        guard let key else { return nil }
+        guard let key, key != everyoneKey else { return nil }
         return choices(settings).first { self.key(for: $0) == key }
     }
 
