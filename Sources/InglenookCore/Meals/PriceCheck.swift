@@ -4,9 +4,11 @@ import FoundationNetworking
 #endif
 
 // Meals and groceries, step 11 (docs/plans/meals.md, section 8): prices for "Cheapest of" rules.
-// Inglenook has no price feed and fetches no shop pages. A brain on the user's own key searches the
-// web and answers in a fixed line format; plain code reads the lines, works out unit prices and
-// picks the cheapest (`ShopRules.placement`). Only item names and shop names are sent.
+// Inglenook has no price feed and fetches no shop pages. A brain on the user's own key (Claude,
+// ChatGPT or Gemini, Michael's decision of 22 Dec 2026 that every brain has the same functionality)
+// searches the web and answers in a fixed line format; plain code reads the lines, works out unit
+// prices and picks the cheapest (`ShopRules.placement`). Only item names and shop names are sent,
+// and only when Meals is shown to that brain at Everything, since item names are ingredients.
 
 /// Whether prices are checked, and when.
 public struct PriceCheckSettings: Codable, Sendable, Hashable {
@@ -42,8 +44,66 @@ public enum PriceCheck {
     /// How many times a paused search is carried on before giving up.
     public static let maxContinuations = 3
 
-    /// Brains whose web search Inglenook knows how to ask for. Claude on the user's own key, so far.
-    public static func supports(_ kind: BrainKind) -> Bool { kind == .claude }
+    /// Brains whose web search Inglenook knows how to ask for: Claude, ChatGPT and Gemini on the
+    /// user's own key. Apple's models and Ollama have no web search Inglenook can reach.
+    public static func supports(_ kind: BrainKind) -> Bool {
+        switch kind {
+        case .claude, .openAI, .gemini: true
+        case .onDevice, .privateCloud, .ollama: false
+        }
+    }
+
+    /// The name people know the brain by, for "Check prices with ChatGPT". Nil for a brain that
+    /// can't check prices.
+    public static func searcher(_ kind: BrainKind) -> String? {
+        switch kind {
+        case .claude: "Claude"
+        case .openAI: "ChatGPT"
+        case .gemini: "Gemini"
+        case .onDevice, .privateCloud, .ollama: nil
+        }
+    }
+
+    /// The company that charges the user's account for each search.
+    public static func provider(_ kind: BrainKind) -> String? {
+        switch kind {
+        case .claude: "Anthropic"
+        case .openAI: "OpenAI"
+        case .gemini: "Google"
+        case .onDevice, .privateCloud, .ollama: nil
+        }
+    }
+
+    /// How much of Meals the brain must be allowed to see. Item names are ingredients, which only
+    /// Everything shows a cloud brain.
+    public static let visibilityNeeded = CloudVisibility.full
+
+    /// True when the user's grant lets this brain see item names: Meals at Everything, read through
+    /// `AccessPolicy.cloudVisibility(for:yourKey:)` (rule 8), never the grant's raw value.
+    public static func mayShowItems(to kind: BrainKind, policy: AccessPolicy) -> Bool {
+        supports(kind) && policy.cloudVisibility(for: .meals, yourKey: kind.usesYourKey) >= visibilityNeeded
+    }
+
+    /// Why this brain can't check prices, or nil when it can.
+    public static func problem(kind: BrainKind, hasKey: Bool, policy: AccessPolicy) -> String? {
+        guard let name = searcher(kind) else {
+            return "Checking prices needs Claude, ChatGPT or Gemini on your own key, chosen in Settings, Brain. Apple's models and Ollama can't search the web from Inglenook."
+        }
+        guard hasKey else { return "Add your \(name) key in Settings, Brain." }
+        guard mayShowItems(to: kind, policy: policy) else {
+            let everything = ConnectorManifest.manifest(for: .meals).label(for: visibilityNeeded)
+            return "A check sends item names to \(name). To allow it, switch Meals on in Settings, Connections, and set A cloud brain may see to \(everything)."
+        }
+        return nil
+    }
+
+    /// Why a request wasn't built.
+    public enum Refusal: Error, Equatable, Sendable {
+        /// The brain has no web search Inglenook can ask for.
+        case noWebSearch
+        /// Meals isn't shown to this brain at `visibilityNeeded`.
+        case notShown
+    }
 
     /// What to price: items still to buy that a "Cheapest of" rule covers, where a shop in the rule
     /// has no fresh price. Every shop in the rule is asked again, so the prices compared were seen
@@ -121,29 +181,67 @@ public enum PriceCheck {
             + "\n\nShop codes:\n" + codes.joined(separator: "\n")
     }
 
-    /// The request to Claude's Messages API with its web search tool. Pure, so tests can check
-    /// exactly what would be sent.
-    /// - Parameter paused: the content of a reply that stopped with `pause_turn`, sent back as it
-    ///   came so the search carries on where it stopped.
-    public static func request(settings: BrainSettings, apiKey: String?, queries: [PriceQuery],
+    /// The request to the brain's provider with its web search tool. Pure, so tests can check
+    /// exactly what would be sent. Nothing is built unless `policy` shows Meals to this brain at
+    /// `visibilityNeeded`.
+    /// - Parameter paused: Claude only: the content of a reply that stopped with `pause_turn`,
+    ///   sent back as it came so the search carries on where it stopped.
+    public static func request(settings: BrainSettings, apiKey: String?, policy: AccessPolicy, queries: [PriceQuery],
                                paused: [[String: Any]]? = nil) throws -> URLRequest {
-        guard supports(settings.kind) else { throw BrainError.unreadableResponse("This brain has no web search") }
+        guard supports(settings.kind) else { throw Refusal.noWebSearch }
+        guard mayShowItems(to: settings.kind, policy: policy) else { throw Refusal.notShown }
         let key = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !key.isEmpty else { throw BrainError.missingAPIKey }
-        var messages: [[String: Any]] = [["role": "user", "content": prompt(for: queries)]]
-        if let paused { messages.append(["role": "assistant", "content": paused]) }
-        let pairs = queries.reduce(0) { $0 + $1.shops.count }
-        let body: [String: Any] = [
-            "model": settings.model,
-            "max_tokens": 8000,
-            "system": system,
-            "messages": messages,
-            "tools": [["type": "web_search_20260209", "name": "web_search", "max_uses": min(max(pairs, 1), maxSearches)]]
-        ]
-        var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
+        let searches = min(max(queries.reduce(0) { $0 + $1.shops.count }, 1), maxSearches)
+        var request: URLRequest
+        let body: [String: Any]
+        switch settings.kind {
+        case .openAI:
+            // The Responses API with its web search tool:
+            // https://developers.openai.com/api/docs/guides/tools-web-search
+            request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+            request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+            body = [
+                "model": settings.model,
+                "store": false,
+                "instructions": system,
+                "input": prompt(for: queries),
+                // Only the country, so results are UK shops. Without it OpenAI assumes the US.
+                "tools": [["type": "web_search", "user_location": ["type": "approximate", "country": "GB"]]],
+                "max_tool_calls": searches,
+                "max_output_tokens": 16000
+            ]
+
+        case .gemini:
+            // generateContent with Grounding with Google Search:
+            // https://ai.google.dev/gemini-api/docs/generate-content/google-search
+            // Gemini has no limit on searches per request; Google charges for each one it runs.
+            let model = settings.model.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? settings.model
+            request = URLRequest(url: URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(model):generateContent")!)
+            request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
+            body = [
+                "store": false,
+                "systemInstruction": ["parts": [["text": system]]],
+                "contents": [["role": "user", "parts": [["text": prompt(for: queries)]]]],
+                "tools": [["google_search": [String: Any]()]]
+            ]
+
+        default:
+            // Claude's Messages API with its web search tool.
+            var messages: [[String: Any]] = [["role": "user", "content": prompt(for: queries)]]
+            if let paused { messages.append(["role": "assistant", "content": paused]) }
+            request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
+            request.setValue(key, forHTTPHeaderField: "x-api-key")
+            request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+            body = [
+                "model": settings.model,
+                "max_tokens": 8000,
+                "system": system,
+                "messages": messages,
+                "tools": [["type": "web_search_20260209", "name": "web_search", "max_uses": searches]]
+            ]
+        }
         request.httpMethod = "POST"
-        request.setValue(key, forHTTPHeaderField: "x-api-key")
-        request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         // Nothing comes back until every search is done.
@@ -160,13 +258,32 @@ public enum PriceCheck {
         public var paused: [[String: Any]]?
     }
 
-    public static func reply(from data: Data) throws -> Reply {
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let blocks = json["content"] as? [[String: Any]] else {
+    /// The words of the reply from this brain's provider, with searches and citations left out.
+    public static func reply(from data: Data, kind: BrainKind) throws -> Reply {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw BrainError.unreadableResponse("not JSON")
         }
-        let text = blocks.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined(separator: "\n")
-        return Reply(text: text, paused: json["stop_reason"] as? String == "pause_turn" ? blocks : nil)
+        switch kind {
+        case .openAI:
+            // `output` holds web_search_call items and message items; only output_text is read.
+            guard let output = json["output"] as? [[String: Any]] else { throw BrainError.unreadableResponse("no output") }
+            let parts = output.filter { $0["type"] as? String == "message" }.flatMap { $0["content"] as? [[String: Any]] ?? [] }
+            let text = parts.compactMap { $0["type"] as? String == "output_text" ? $0["text"] as? String : nil }
+            return Reply(text: text.joined(separator: "\n"))
+
+        case .gemini:
+            guard let candidates = json["candidates"] as? [[String: Any]] else { throw BrainError.unreadableResponse("no candidates") }
+            let content = candidates.first?["content"] as? [String: Any]
+            let parts = content?["parts"] as? [[String: Any]] ?? []
+            // A thought summary isn't the answer.
+            let text = parts.compactMap { $0["thought"] as? Bool == true ? nil : $0["text"] as? String }
+            return Reply(text: text.joined(separator: "\n"))
+
+        default:
+            guard let blocks = json["content"] as? [[String: Any]] else { throw BrainError.unreadableResponse("no content") }
+            let text = blocks.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined(separator: "\n")
+            return Reply(text: text, paused: json["stop_reason"] as? String == "pause_turn" ? blocks : nil)
+        }
     }
 
     /// Reads the PRICE lines. A line is kept only if it names an item and a shop that were asked

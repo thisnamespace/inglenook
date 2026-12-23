@@ -146,7 +146,7 @@ private struct PriceCheckSettingsSection: View {
     var body: some View {
         let settings = model.meals.priceChecks
         Section {
-            Toggle("Check prices with Claude", isOn: Binding(
+            Toggle(model.priceChecker.map { "Check prices with \($0)" } ?? "Check prices", isOn: Binding(
                 get: { settings.on },
                 set: { on in model.setMeals { $0.priceChecks.on = on } }))
             if settings.on {
@@ -166,7 +166,10 @@ private struct PriceCheckSettingsSection: View {
         } header: {
             Text("Prices")
         } footer: {
-            FooterText("A check sends the names of the items on a Cheapest rule, and the names of your shops, to Claude on your own key, which searches the web for them. Nothing else goes. Anthropic charges your account for each search, and a check asks about 10 items at most. A weekly check runs when you next open Inglenook on or after its day. Every price is about: loyalty prices and multibuys aren't seen.")
+            let brain = model.priceCheckBrain.kind
+            let who = PriceCheck.searcher(brain).map { "\($0) on your own key" } ?? "Claude, ChatGPT or Gemini on your own key"
+            let charges = PriceCheck.provider(brain).map { "\($0) charges" } ?? "The provider charges"
+            FooterText("A check sends the names of the items on a Cheapest rule, and the names of your shops, to \(who), which searches the web for them. Nothing else goes. \(charges) your account for each search, and a check asks about 10 items at most. A weekly check runs when you next open Inglenook on or after its day. Every price is about: loyalty prices and multibuys aren't seen.")
         }
     }
 }

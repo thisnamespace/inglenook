@@ -2,18 +2,23 @@ import Foundation
 import InglenookCore
 
 // Meals and groceries, step 11 (docs/plans/meals.md, section 8): asking the brain's web search for
-// prices, for "Cheapest of" rules. Only item names and shop names go, to the provider the user's
-// own key is with, through the network guard, and each check is listed in the Sent log. What comes
-// back is read as prices by plain code and nothing else in it is acted on.
+// prices, for "Cheapest of" rules, with Claude, ChatGPT or Gemini. Only item names and shop names go,
+// to the provider the user's own key is with, through the network guard, and only when Meals is shown
+// to that brain at Everything. Each send is listed in the Sent log. What comes back is read as prices
+// by plain code and nothing else in it is acted on.
 extension AppModel {
     /// Why prices can't be checked right now, or nil when they can.
     var priceCheckProblem: String? {
-        guard PriceCheck.supports(brain(for: .priceChecks).kind) else {
-            return "Checking prices needs Claude on your own key, chosen in Settings, Brain. Other brains can't search the web from Inglenook yet."
-        }
-        guard vault.brainKey(for: brain(for: .priceChecks).kind) != nil else { return "Add your Claude key in Settings, Brain." }
-        return nil
+        let kind = priceCheckBrain.kind
+        return PriceCheck.problem(kind: kind, hasKey: vault.brainKey(for: kind) != nil, policy: vault.policy)
     }
+
+    /// The brain that checks prices: the one chosen for Price checks in Settings, Brain, or the
+    /// standard brain. Consent and the network guard follow it too.
+    var priceCheckBrain: BrainSettings { brain(for: .priceChecks) }
+
+    /// The brain that would check prices, by the name people know it by, or nil when it can't.
+    var priceChecker: String? { PriceCheck.searcher(priceCheckBrain.kind) }
 
     /// Asks for the prices the list needs and keeps what comes back. Returns what to tell the user.
     @discardableResult
@@ -48,21 +53,30 @@ extension AppModel {
         }
         if let problem = priceCheckProblem { return problem }
 
+        let brain = priceCheckBrain
+        let kind = brain.kind
+        let name = PriceCheck.searcher(kind) ?? kind.name
         checkingPrices = true
         defer { checkingPrices = false }
+        var host = brain.hosts.first ?? kind.name
+        var bytes = 0
         do {
-            let settings = brain(for: .priceChecks)
+            let settings = brain
             try await requireConsent(from: nil, settings: settings)
             var text = ""
             var paused: [[String: Any]]?
             for _ in 0...PriceCheck.maxContinuations {
-                let request = try PriceCheck.request(settings: settings, apiKey: vault.brainKey(for: settings.kind),
-                                                     queries: queries, paused: paused)
+                // Built afresh each time from the grant as it is now, so a lowered Meals setting stops the next send.
+                let request = try PriceCheck.request(settings: settings, apiKey: vault.brainKey(for: kind),
+                                                     policy: vault.policy, queries: queries, paused: paused)
                 try checkConsentStillCovers(settings)
+                host = request.url?.host ?? host
+                bytes = request.httpBody?.count ?? 0
                 let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard(sendingTo: settings))
+                bytes = 0
                 guard state == .unlocked else { return "Locked before the prices came back." }
                 update { $0.record(EgressRecord(host: sent.host, purpose: "Price check", sources: [.meals], bytesSent: sent.bytesSent)) }
-                let reply = try PriceCheck.reply(from: sent.data)
+                let reply = try PriceCheck.reply(from: sent.data, kind: kind)
                 text = reply.text
                 paused = reply.paused
                 if paused == nil { break }
@@ -70,11 +84,17 @@ extension AppModel {
             return keep(PriceCheck.prices(from: text, queries: queries, at: now), asked: queries, at: now)
         } catch let error as ConsentError {
             return error.errorDescription ?? "Not sent."
+        } catch is PriceCheck.Refusal {
+            return priceCheckProblem ?? "Nothing was sent."
         } catch BrainError.provider(let status, _) {
-            return status == 401 || status == 403 ? "Claude refused the key. Check it in Settings, Brain."
-                                                  : "Claude answered with an error (\(status)). No prices were changed."
+            // The request reached the provider, so it is in the Sent log even though it failed.
+            if bytes > 0, state == .unlocked {
+                update { $0.record(EgressRecord(host: host, purpose: "Price check", sources: [.meals], bytesSent: bytes)) }
+            }
+            return status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, Brain."
+                                                  : "\(name) answered with an error (\(status)). No prices were changed."
         } catch is NetworkGuardError {
-            return "Claude is switched off, so nothing was sent."
+            return "\(name) is switched off, so nothing was sent."
         } catch {
             return "The price check didn't finish. No prices were changed."
         }
