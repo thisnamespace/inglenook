@@ -9,7 +9,9 @@ struct AskView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if model.brainAvailable {
+                // A turn handed over from Break this down or another feature with a brain of its own
+                // shows here even when Ask's brain can't run on this phone.
+                if model.brainAvailable || !model.exchanges.isEmpty {
                     ConversationThread(question: $question, footer: whereItGoes)
                 } else {
                     quickAddForm
@@ -18,18 +20,18 @@ struct AskView: View {
             .navigationTitle("Ask")
             .toolbar {
                 // Part of Extra support: type or say everything on your mind, then sort it into tasks.
-                if model.brainAvailable, model.extraSupport.has(.breakDown) {
+                if model.brainAvailable(for: .breakDown), model.extraSupport.has(.breakDown) {
                     Button {
                         guard let prompt = DayShaping.brainDump(question) else { return }
                         question = ""
-                        Task { await model.say(prompt, handedOver: true) }
+                        Task { await model.say(prompt, feature: .breakDown, handedOver: true) }
                     } label: {
                         Label("Sort what's on my mind", systemImage: "list.bullet.indent")
                     }
                     .disabled(DayShaping.brainDump(question) == nil)
                     .accessibilityHint("Turns what you have typed into separate tasks for you to confirm")
                 }
-                if model.brainAvailable && !model.exchanges.isEmpty {
+                if !model.exchanges.isEmpty {
                     Button {
                         model.newConversation()
                     } label: {
@@ -53,12 +55,15 @@ struct AskView: View {
                     quickAdd(phrase)
                 }
             }
-            // "Break this down" on a to-do. The to-do's title may be someone else's words, from a
-            // shared list, so everything the answer drafts waits for your Confirm.
+            // "Break this down" on a to-do, a check-in suggestion or meal ideas, each asked of its
+            // feature's brain. The to-do's title may be someone else's words, from a shared list, so
+            // everything the answer drafts waits for your Confirm.
             .onChange(of: IntentInbox.shared.pendingAsk, initial: true) { _, ask in
                 guard let ask else { return }
                 IntentInbox.shared.pendingAsk = nil
-                if model.brainAvailable { Task { await model.say(ask, handedOver: true) } }
+                if model.brainAvailable(for: ask.feature) {
+                    Task { await model.say(ask.prompt, feature: ask.feature, handedOver: true) }
+                }
             }
             // "Talk to Inglenook" with no AI model, or on a Mac with no mic button: nothing to start.
             .onChange(of: IntentInbox.shared.startTalking, initial: true) { _, talk in
@@ -89,7 +94,7 @@ struct AskView: View {
     }
 
     private var whereItGoes: String {
-        let brain = model.vault.brain
+        let brain = model.brain(for: .ask)
         if brain.kind == .onDevice {
             return "Answered on this device by Apple's model. Nothing is sent anywhere."
         }
@@ -176,6 +181,13 @@ struct ConversationThread: View {
                             .accessibilityAddTraits(.isStaticText)
                             .accessibilityLabel("\(exchange.pasted ? "Claude" : "Inglenook"): \(result.reply.isEmpty ? "No answer." : result.reply)")
                             // By position: the same message can come back twice, such as two unusable facts.
+                            // A turn answered by a brain other than Ask's says which, and where it went.
+                            if let brain = exchange.brain, exchange.feature != .ask || brain != model.brain(for: .ask) {
+                                Text("\(exchange.feature.name), answered by \(brain.kind.name)")
+                                    .font(.footnote)
+                                    .foregroundStyle(Color.primary)
+                                BoundaryBadge(leavesTo: result.sentTo)
+                            }
                             ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
                             // Made without asking, because the user chose "Allow and tell me".
                             ForEach(result.doneForYou) { DoneForYouRow(item: $0) }
@@ -199,7 +211,17 @@ struct ConversationThread: View {
                                 Text("\(result.proposedSkills) new skill\(result.proposedSkills == 1 ? "" : "s") proposed. Review in Settings, Skills.")
                             }
                         } else if let error = exchange.error {
-                            Label(error, systemImage: "exclamationmark.octagon")
+                            // One text with the symbol inline, so a reason of two lines or more wraps as a whole.
+                            Text("\(Image(systemName: "exclamationmark.octagon")) \(error)")
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            // Never switched without asking: each other brain set up, one tap each.
+                            ForEach(exchange.alternatives, id: \.self) { brain in
+                                Button("Ask \(brain.kind.name) instead") {
+                                    Task { await model.retry(exchange, with: brain) }
+                                }
+                                .disabled(thinking)
+                            }
                         } else {
                             ProgressView("Thinking…")
                         }

@@ -1339,6 +1339,44 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Settings, Brain, with a brain for each feature: the Standard brain, a key added under Other
+    /// keys, a feature set to that brain, and the key screen. Invented key only (rule 7).
+    @MainActor
+    func testBrainForEachFeaturePassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Brain'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Brain", into: &findings)
+
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'ChatGPT (OpenAI)'")).firstMatch, in: app)
+        settle(app)
+        let field = app.secureTextFields["API key"].firstMatch
+        tapWhenVisible(field, in: app)
+        field.typeText("not-a-real-key")
+        tapWhenVisible(app.buttons["Save key"].firstMatch, in: app)
+        XCTAssertTrue(app.buttons["Saved"].firstMatch.waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "A key under Other keys", into: &findings)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+
+        // Skills' own screen: Standard, then each brain set up.
+        tapWhenVisible(app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Skills,'")).firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons["ChatGPT (OpenAI)"].firstMatch, in: app)
+        XCTAssertTrue(app.buttons["ChatGPT (OpenAI)"].firstMatch.isSelected, "The brain tapped isn't shown as chosen.")
+        try auditAtLargeText(app, "Skills' brain", into: &findings)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Skills sends to OpenAI.'")).firstMatch.waitForExistence(timeout: 5),
+                      "The footer doesn't say which features leave the device.")
+        try auditAtLargeText(app, "Brain, Skills on ChatGPT", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Settings, People, Chore stars, off and on, and Stars earned.
     @MainActor
     func testChoreStarsPassesTheAudit() throws {

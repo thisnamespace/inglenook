@@ -9,37 +9,65 @@ struct CaptureAskSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let text: String
-    let share: CaptureBrain.Share
+    /// Capture's brain, or another the user tapped after it couldn't answer. Changing it shows
+    /// what that brain would get before anything goes.
+    @State var brain: BrainSettings
     let onFound: ([CaptureDraft]) -> Void
 
     @State private var sending = false
     @State private var error: String?
+    /// After an error, the other brains set up that could answer, offered one tap each.
+    @State private var alternatives: [BrainSettings] = []
+
+    init(text: String, brain: BrainSettings, onFound: @escaping ([CaptureDraft]) -> Void) {
+        self.text = text
+        _brain = State(initialValue: brain)
+        self.onFound = onFound
+    }
+
+    private var share: CaptureBrain.Share? { try? model.captureShare(for: text, brain: brain).get() }
 
     var body: some View {
-        let brain = model.vault.brain
         NavigationStack {
             List {
-                Section {
-                    Text(share.text)
-                        .font(.callout.monospaced())
-                } header: {
-                    Text(share.visibility == .full ? "The text" : "Only the lines with a date")
-                } footer: {
-                    FooterText("Goes to \(brain.hosts.first ?? brain.kind.name) with your key. Never the picture.")
-                }
-                Section {
-                    Text("Today's date and your time zone")
-                    if !share.people.isEmpty {
-                        Text("Family names: \(share.people.joined(separator: ", "))")
+                if let share {
+                    Section {
+                        Text(share.text)
+                            .font(.callout.monospaced())
+                    } header: {
+                        Text(share.visibility == .full ? "The text" : "Only the lines with a date")
+                    } footer: {
+                        FooterText(brain.kind == .privateCloud
+                                   ? "Goes to Apple's Private Cloud Compute. Never the picture."
+                                   : "Goes to \(brain.hosts.first ?? brain.kind.name)\(brain.kind.usesYourKey ? " with your key" : ""). Never the picture.")
                     }
-                    Text("Instructions to treat the text as data and find the dates in it. It is given no actions.")
-                } header: {
-                    Text("Also sent")
-                } footer: {
-                    FooterText("The send is listed in Settings, Sent log, without the text.")
+                    Section {
+                        Text("Today's date and your time zone")
+                        if !share.people.isEmpty {
+                            Text("Family names: \(share.people.joined(separator: ", "))")
+                        }
+                        Text("Instructions to treat the text as data and find the dates in it. It is given no actions.")
+                    } header: {
+                        Text("Also sent")
+                    } footer: {
+                        FooterText("The send is listed in Settings, Sent log, without the text.")
+                    }
+                } else if case .failure(let refusal) = model.captureShare(for: text, brain: brain) {
+                    Section { Text(refusal.message) }
                 }
                 if let error {
-                    Section { Text(error) }
+                    Section {
+                        Text(error)
+                        // Never switched without asking: each other brain set up, one tap each.
+                        // The sheet then shows what that brain would get, and Send sends it.
+                        ForEach(alternatives, id: \.self) { other in
+                            Button("Ask \(other.kind.name) instead") {
+                                brain = other
+                                self.error = nil
+                                alternatives = []
+                            }
+                        }
+                    }
                 }
             }
             .navigationTitle("Ask \(brain.kind.name)")
@@ -55,6 +83,7 @@ struct CaptureAskSheet: View {
                         ProgressView()
                     } else {
                         Button("Send") { Task { await send() } }
+                            .disabled(share == nil)
                     }
                 }
             }
@@ -66,18 +95,28 @@ struct CaptureAskSheet: View {
     }
 
     private func send() async {
+        guard let share else { return }
         sending = true
         defer { sending = false }
         do {
-            let found = try await model.askCloud(aboutCapture: text, shown: share)
+            let found = try await model.askCloud(aboutCapture: text, shown: share, brain: brain)
             onFound(found)
             if found.isEmpty {
-                error = "\(model.vault.brain.kind.name) found no dates in it."
+                error = "\(brain.kind.name) found no dates in it."
             } else {
                 dismiss()
             }
         } catch {
-            self.error = error.localizedDescription
+            if let refusal = error as? CaptureBrain.Refusal {
+                self.error = refusal.message
+            } else if error is AppModel.ConsentError {
+                self.error = error.localizedDescription
+            } else {
+                self.error = BrainRouting.reason(error, brain: brain)
+                // Apple's model on this device reads captures on the Capture sheet itself, so only
+                // brains off the device are offered here.
+                alternatives = model.alternatives(after: error, tried: brain).filter(\.kind.leavesDevice)
+            }
         }
     }
 }

@@ -80,7 +80,7 @@ struct CaptureView: View {
                     }
                 }
 
-                if !captured.isEmpty && model.vault.brain.kind.leavesDevice {
+                if !captured.isEmpty && model.brain(for: .capture).kind.leavesDevice {
                     askSection
                 }
             }
@@ -106,9 +106,7 @@ struct CaptureView: View {
                 Task { await readPhoto(item) }
             }
             .sheet(isPresented: $askingCloud) {
-                if case .success(let share) = model.captureShare(for: captured) {
-                    CaptureAskSheet(text: captured, share: share) { found in merge(found) }
-                }
+                CaptureAskSheet(text: captured, brain: model.brain(for: .capture)) { found in merge(found) }
             }
         }
         #if os(macOS)
@@ -118,7 +116,7 @@ struct CaptureView: View {
 
     /// "Ask Claude": shown when a cloud brain is chosen. It opens a sheet showing exactly what goes.
     @ViewBuilder private var askSection: some View {
-        let brain = model.vault.brain.kind
+        let brain = model.brain(for: .capture).kind
         let share = model.captureShare(for: captured)
         Section {
             Button("Ask \(brain.name)") { askingCloud = true }

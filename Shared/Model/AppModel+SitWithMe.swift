@@ -25,10 +25,11 @@ extension AppModel {
     /// what each source's grant lets this brain see, the Sent log, and every change the brain
     /// proposes through `ActionValidator` (rule 4). The turns stay in memory, apart from Ask's
     /// conversation, and go when the session ends. With no brain nothing is sent (rule 12).
-    func talkWhileSitting(_ said: String? = nil) async {
+    /// - Parameter brain: a brain the user tapped after Sit with me's own couldn't answer, for this turn only.
+    func talkWhileSitting(_ said: String? = nil, using brain: BrainSettings? = nil) async {
         let session = SitWithMeSession.shared
-        guard brainAvailable, session.phase == .running, let plan = session.plan, plan.level.talksToBrain,
-              let started = session.started, !session.waitingForBrain else { return }
+        guard brain != nil || brainAvailable(for: .sitWithMe), session.phase == .running, let plan = session.plan,
+              plan.level.talksToBrain, let started = session.started, !session.waitingForBrain else { return }
         let left = SitWithMe.minutesLeft(started: started, minutes: plan.minutes, at: Date())
         let question: String
         if let said {
@@ -38,19 +39,23 @@ extension AppModel {
             question = SitWithMe.stuckQuestion(task: plan.task, minutesLeft: left)
         }
         let shown = said?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "I'm stuck"
-        let brain = vault.brain.kind, policy = vault.policy
-        guard let id = session.open(shown, brain: brain.name) else { return }
+        let settings = brain ?? self.brain(for: .sitWithMe), policy = vault.policy
+        guard let id = session.open(shown, said: said, brain: settings) else { return }
         do {
-            let result = try await ask(question, history: session.conversation.history(brain: brain, policy: policy),
+            // Earlier turns go only to the brain they were said to.
+            let result = try await ask(question, feature: .sitWithMe, using: settings,
+                                       history: session.conversation.history(brain: settings.kind, policy: policy),
                                        consentFrom: .sitWithMe, ownThreadSawOthers: session.sawOthers)
             // Locked, or the session ended, while waiting: the answer is dropped.
             guard state == .unlocked,
-                  session.answer(id, question: question, with: result, brain: brain, policy: policy) else { return }
+                  session.answer(id, question: question, with: result, brain: settings.kind, policy: policy) else { return }
             if session.phase == .running, plan.level.speaks, !isUITest {
                 AnswerSpeaker.shared.speak(result.reply.isEmpty ? "No answer." : result.reply, voice: vault.voice.identifier)
             }
         } catch {
-            session.fail(id, error.localizedDescription)
+            let reason = error is ConsentError ? error.localizedDescription : BrainRouting.reason(error, brain: settings)
+            // Never switched without asking: the other brains set up are offered, one tap each.
+            session.fail(id, reason, alternatives: alternatives(after: error, tried: settings))
         }
     }
 }

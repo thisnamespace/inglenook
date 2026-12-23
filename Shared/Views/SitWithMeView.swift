@@ -174,14 +174,25 @@ struct SitWithMeView: View {
                 if let result = exchange.result {
                     answer(result, from: exchange.brain)
                 } else if let error = exchange.error {
-                    Label(error, systemImage: "exclamationmark.octagon")
+                    // One text with the symbol inline, so a reason of two lines or more wraps as a whole.
+                    Text("\(Image(systemName: "exclamationmark.octagon")) \(error)")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    // Never switched without asking: each other brain set up, one tap each.
+                    ForEach(exchange.alternatives, id: \.self) { brain in
+                        Button("Ask \(brain.kind.name) instead") {
+                            session.clearAlternatives(exchange.id)
+                            Task { await model.talkWhileSitting(exchange.typed, using: brain) }
+                        }
+                        .disabled(session.waitingForBrain)
+                    }
                 } else {
                     ProgressView("Thinking…")
                 }
             }
             Button("I'm stuck") { Task { await model.talkWhileSitting() } }
-                .disabled(!model.brainAvailable || session.waitingForBrain)
-            if model.brainAvailable {
+                .disabled(!model.brainAvailable(for: .sitWithMe) || session.waitingForBrain)
+            if model.brainAvailable(for: .sitWithMe) {
                 HStack(alignment: .bottom) {
                     TextField("Say something", text: $said, axis: .vertical)
                         .lineLimit(1...4)
@@ -200,7 +211,7 @@ struct SitWithMeView: View {
         } header: {
             SectionHeader("Talk it through")
         } footer: {
-            FooterText(model.brainAvailable
+            FooterText(model.brainAvailable(for: .sitWithMe)
                 ? whereItGoes + " Nothing said here is kept."
                 : "\u{201C}I'm stuck\u{201D} needs an AI model, chosen in Settings. The countdown and the spoken lines carry on without one.")
         }
@@ -226,7 +237,7 @@ struct SitWithMeView: View {
     }
 
     private var whereItGoes: String {
-        let brain = model.vault.brain
+        let brain = model.brain(for: .sitWithMe)
         switch brain.kind {
         case .onDevice:
             return "\u{201C}I'm stuck\u{201D} asks Apple's model on this device for the next small step. Nothing is sent anywhere."
@@ -252,8 +263,8 @@ struct SitWithMeView: View {
         case .prompts:
             return "It says the task and the time at the start, then only at the points you choose, in the voice chosen in Settings."
         case .conversation:
-            return model.brainAvailable
-                ? "As spoken lines, with \u{201C}I'm stuck\u{201D}, which asks \(model.vault.brain.kind.name) for the next small step, and a box to say something. Answers are read aloud. Nothing said is kept."
+            return model.brainAvailable(for: .sitWithMe)
+                ? "As spoken lines, with \u{201C}I'm stuck\u{201D}, which asks \(model.brain(for: .sitWithMe).kind.name) for the next small step, and a box to say something. Answers are read aloud. Nothing said is kept."
                 : "Talking to an AI model needs one, chosen in Settings. Without one the session runs with spoken lines."
         }
     }
@@ -329,7 +340,7 @@ struct SitWithMeCover: View {
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .accessibilityElement(children: .combine)
-                    if plan.level.talksToBrain, model.brainAvailable {
+                    if plan.level.talksToBrain, model.brainAvailable(for: .sitWithMe) {
                         Button("I'm stuck") {
                             ScreenDimmer.shared.wake()
                             ask()
