@@ -126,8 +126,9 @@ public enum FoodLabels {
 
     /// Open Food Facts asks every app to say who it is and how to reach its maker, so they can
     /// write about a fault instead of blocking the app. One address for the app, the same on every
-    /// install, saying nothing about the user. The repository's address until Michael chooses.
-    public static let contact = "https://github.com/thisnamespace/inglenook"
+    /// install, saying nothing about the user. The repository's issues, where a fault can be
+    /// reported in the open (Michael's decision, 22 Dec 2026).
+    public static let contact = "https://github.com/thisnamespace/inglenook/issues"
     public static let userAgent = "Inglenook/0.4 (\(contact))"
 
     public static let credit = "Product details are from Open Food Facts, under the Open Database Licence. Anyone can add to it, so it has gaps and mistakes: the pack is right when the two differ."

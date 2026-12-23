@@ -322,4 +322,62 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertTrue(countdown.exists, "The countdown isn't showing with no brain.")
         snap("I'm stuck with no brain")
     }
+    /// A feature's brain that can't answer says why, sends nothing, and offers the other brains set
+    /// up, one tap each. It never switches by itself (Michael's decision 2, 22 Dec 2026).
+    @MainActor
+    func testAFeaturesBrainThatCantAnswerOffersTheOthers() throws {
+        try launch(brain: .scripted, script: ["week": ["reply": "A quiet week."]])
+        openSettings()
+        reach(button(startingWith: "Brain"))
+        // A key for Claude under Other keys, with Standard left on this device.
+        reach(button(startingWith: "Claude (Anthropic)"))
+        type("not-a-real-key", into: app.secureTextFields["API key"].firstMatch)
+        app.buttons["Save key"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Saved"].firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
+        goBack()
+
+        // Ask's own row, not the Ask tab.
+        let askRow = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ask,'")).firstMatch
+        reach(askRow)
+        reach(app.buttons["Claude (Anthropic)"].firstMatch)
+        goBack()
+        XCTAssertTrue(find(askRow))
+        XCTAssertTrue(askRow.label.contains("Claude"), "Ask's brain was not set to Claude.")
+        snap("Ask set to Claude")
+
+        // Then the key goes, so Claude can't answer.
+        reach(button(startingWith: "Claude (Anthropic)"))
+        app.buttons["Remove key"].firstMatch.tap()
+        goBack()
+
+        open("Ask")
+        type("What's on this week?", into: growingField)
+        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
+        XCTAssertTrue(text(containing: "Claude (Anthropic) has no key on this device").waitForExistence(timeout: 10),
+                      "Ask doesn't say why Claude couldn't answer.")
+        XCTAssertFalse(app.buttons["Don't send"].exists, "A brain with no key asked to send.")
+        let other = app.buttons["Ask On this device (Apple) instead"].firstMatch
+        XCTAssertTrue(other.exists, "The brain on this device isn't offered instead.")
+        // The keyboard and the question box cover the end of the thread.
+        hideKeyboard()
+        XCTAssertTrue(findAbove(other), "The brain offered can't be reached.")
+        snap("Claude can't answer, the others offered")
+        try auditElements(labelled: ["instead"], on: "the brains offered")
+
+        other.tap()
+        XCTAssertTrue(app.staticTexts["Inglenook: A quiet week."].firstMatch.waitForExistence(timeout: 10),
+                      "The brain tapped didn't answer.")
+        XCTAssertTrue(text(containing: "answered by On this device (Apple)").exists, "The answer doesn't say which brain gave it.")
+        XCTAssertFalse(other.exists, "The brains are still offered after one was tapped.")
+
+        // Ask's choice is still Claude: nothing was switched for it.
+        openSettings()
+        reach(button(startingWith: "Brain"))
+        XCTAssertTrue(find(askRow))
+        XCTAssertTrue(askRow.label.contains("Claude"), "Ask's brain was switched without asking.")
+
+        openSettings()
+        reach(app.buttons["Sent log"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Nothing sent"].waitForExistence(timeout: 5), "Something was sent to a brain with no key.")
+    }
 }

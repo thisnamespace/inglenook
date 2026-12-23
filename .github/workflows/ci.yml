@@ -5,12 +5,20 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The accessibility audit and the flows run here, not on merges (Michael's decisions, 22 and
+  # 23 Dec 2026): once a week, on Monday at 04:17 UTC, and when someone asks for them, with Run
+  # workflow on the Actions page or `gh workflow run ci.yml --ref <branch>`. The weekly run is
+  # skipped when main hasn't changed since the last one passed.
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# By event as well as branch, so a push to main and the weekly audit don't cancel each other.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -21,6 +29,10 @@ jobs:
   changes:
     name: What changed
     runs-on: ubuntu-latest
+    # To read when the last weekly run passed.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       mac: ${{ steps.diff.outputs.mac }}
       ios: ${{ steps.diff.outputs.ios }}
@@ -33,9 +45,25 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
         run: |
           mac=false ios=false
-          if [ "$EVENT" != pull_request ]; then
+          if [ "$EVENT" = schedule ]; then
+            # The weekly audit and flows: only the iPhone and iPad jobs, and only when main has
+            # changed since the last weekly run that passed. One that failed runs again.
+            last="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?event=schedule&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // ""' || true)"
+            if [ "$last" = "$SHA" ]; then
+              echo "Main is still at $SHA, which last week's run passed. Nothing to run."
+            else
+              ios=true
+            fi
+          elif [ "$EVENT" = workflow_dispatch ]; then
+            # Asked for by hand: the audit and the flows, whatever has changed.
+            ios=true
+          elif [ "$EVENT" != pull_request ]; then
             mac=true ios=true
           else
             while IFS= read -r file; do
@@ -51,11 +79,13 @@ jobs:
           echo "Mac: $mac. iPhone and iPad: $ios."
           echo "mac=$mac" >> "$GITHUB_OUTPUT"
           echo "ios=$ios" >> "$GITHUB_OUTPUT"
-      # The iPhone and iPad test jobs. Each runs from the one build below. A pull request runs only
-      # the privacy checks, about 5 minutes: the promise is what must never break, even for one
-      # merge. Everything else runs on pushes to main, where a failure is fixed forward, and on the
-      # Mac before a push with scripts/ui-tests.sh. A pull request used to run the lot, five Mac
-      # jobs of up to 32 minutes each on four runners, so it took over an hour (run 49179475338).
+      # The iPhone and iPad test jobs. Each runs from the one build below. A pull request and a push
+      # to main run only the privacy checks, about 5 minutes: the promise is what must never break,
+      # even for one merge. The accessibility audit and the flows run once a week and when asked
+      # for, and on the Mac before a branch lands, with scripts/ui-tests.sh; a failure is fixed
+      # forward. A merge used to run five more Mac jobs of up to 33 minutes each, and on this
+      # repository's few runners a job left queueing for about 15 minutes is cancelled and shows
+      # as a failure (Michael's decision, 23 Dec 2026).
       - id: tests
         env:
           EVENT: ${{ github.event_name }}
@@ -67,32 +97,33 @@ jobs:
           privacy = {"name": "iPhone privacy checks", "device": "iphone", "report": "iphone-privacy", "minutes": 20,
                      "tests": "-only-testing:InglenookUITests/PrivacyFlowTests"
                               " -only-testing:InglenookUITests/AccessibilityAuditTests/testFreshInstallAllowsNoServers"}
+          # The accessibility audit. The only findings allowed are the ones iPadOS draws in its tab
+          # bar (issue #2). The iPad runs every audit, so the sidebar layout and the Board are
+          # audited too, in about 32 minutes (run 49165099698); the iPhone runs each screen's own.
+          audit = [
+              {"name": "iPhone accessibility audit", "device": "iphone", "report": "iphone-audit", "minutes": 60,
+               "tests": "-only-testing:InglenookUITests/AccessibilityAuditTests"
+                        " -skip-testing:InglenookUITests/AccessibilityAuditTests/testEveryTabPassesTheAudit"},
+              {"name": "iPad accessibility audit", "device": "ipad", "report": "ipad", "minutes": 60,
+               "tests": "-only-testing:InglenookUITests/AccessibilityAuditTests"},
+          ]
+          # What a person does by hand, start to finish. The retry runs only the tests that stalled.
+          # 60 minutes: a full run takes about 33 on a runner, so after a stall 45 left about 12
+          # for the retry, too few (run 49364897909).
+          flows = [
+              {"name": "iPhone flows", "device": "iphone", "report": "iphone-flows", "minutes": 60,
+               "tests": "-only-testing:InglenookUITests/FlowTests"},
+              # The same with a scripted brain.
+              {"name": "iPhone brain flows", "device": "iphone", "report": "iphone-brain-flows", "minutes": 45,
+               "tests": "-only-testing:InglenookUITests/BrainFlowTests"},
+              # Tidy, Photos, Shortcuts and voice, with photos added to the simulator.
+              {"name": "iPhone device flows", "device": "iphone", "report": "iphone-device-flows",
+               "minutes": 45, "photos": True, "tests": "-only-testing:InglenookUITests/DeviceFlowTests"},
+          ]
+          event = os.environ["EVENT"]
           jobs = [privacy]
-          if os.environ["EVENT"] == "push":
-              jobs = [
-                  # About 31 minutes on a runner (run 49171109247), so the limit leaves room for the
-                  # one retry.
-                  {"name": "iPhone build and tests", "device": "iphone", "report": "iphone", "minutes": 60,
-                   "tests": "-skip-testing:InglenookUITests/AccessibilityAuditTests/testEveryTabPassesTheAudit"
-                            " -skip-testing:InglenookUITests/FlowTests -skip-testing:InglenookUITests/BrainFlowTests"
-                            " -skip-testing:InglenookUITests/DeviceFlowTests"},
-                  # What a person does by hand, start to finish. The retry runs only the tests that stalled.
-                  # 60 minutes: a full run takes about 33 on a runner, so after a stall 45 left
-                  # about 12 for the retry, too few (run 49364897909).
-                  {"name": "iPhone flows", "device": "iphone", "report": "iphone-flows", "minutes": 60,
-                   "tests": "-only-testing:InglenookUITests/FlowTests"},
-                  # The same with a scripted brain.
-                  {"name": "iPhone brain flows", "device": "iphone", "report": "iphone-brain-flows", "minutes": 45,
-                   "tests": "-only-testing:InglenookUITests/BrainFlowTests"},
-                  # The only findings allowed are the ones iPadOS draws in its tab bar (issue #2). On
-                  # iPad, so the sidebar layout and the Board are audited too. About 32 minutes
-                  # (run 49165099698).
-                  {"name": "iPad accessibility audit", "device": "ipad", "report": "ipad", "minutes": 60,
-                   "tests": "-only-testing:InglenookUITests/AccessibilityAuditTests"},
-                  # Tidy, Photos, Shortcuts and voice, with photos added to the simulator.
-                  {"name": "iPhone device flows", "device": "iphone", "report": "iphone-device-flows",
-                   "minutes": 45, "photos": True, "tests": "-only-testing:InglenookUITests/DeviceFlowTests"},
-              ]
+          if event in ("schedule", "workflow_dispatch"):
+              jobs = audit + flows
           print("ios_tests=" + json.dumps(jobs))
           EOF
 

@@ -434,6 +434,8 @@ final class AccessibilityAuditTests: XCTestCase {
         try auditAtLargeText(app, "Sit with me, noticed", into: &findings)
         XCTAssertTrue(bring(use, in: app))
         use.tap()
+        // In a long run on an iPad mini the first tap was lost while the list came to rest.
+        if !use.waitForNonExistence(timeout: 3), use.exists, Self.canTap(use) { use.tap() }
         // The offer is still there the moment after the tap, so wait for it to go: waitForExistence
         // returned at once while it was, and failed on a slow runner (run 49165099698).
         XCTAssertTrue(use.waitForNonExistence(timeout: 5), "Once the length matches, the offer goes")
@@ -965,7 +967,8 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inglenook may'")).firstMatch, in: app)
         tapWhenVisible(app.buttons["Read and write"].firstMatch, in: app)
         settle(app)
-        XCTAssertTrue(app.staticTexts["For Robin, on this device"].waitForExistence(timeout: 5))
+        // On a short screen the line is below the fold, and a list only makes the rows in view.
+        XCTAssertTrue(reveal(app.staticTexts["For Robin, on this device"], in: app))
         try auditAtLargeText(app, "Apple Health, read and write", into: &findings)
 
         backToSettings()
@@ -1133,9 +1136,9 @@ final class AccessibilityAuditTests: XCTestCase {
             if toggle.value as? String != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
         }
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Everything else'")).firstMatch, in: app)
-        tapWhenVisible(app.buttons["Tesco"].firstMatch, in: app)
+        pickFromMenu(app.buttons["Tesco"].firstMatch)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Fruit and veg'")).firstMatch, in: app)
-        tapWhenVisible(app.buttons["Waitrose"].firstMatch, in: app)
+        pickFromMenu(app.buttons["Waitrose"].firstMatch)
         settle(app)
         try auditAtLargeText(app, "Shops, with rules", into: &findings)
         app.navigationBars.buttons.firstMatch.tap()
@@ -1186,10 +1189,11 @@ final class AccessibilityAuditTests: XCTestCase {
             if toggle.value as? String != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
         }
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Everything else'")).firstMatch, in: app)
-        tapWhenVisible(app.buttons["Tesco"].firstMatch, in: app)
+        pickFromMenu(app.buttons["Tesco"].firstMatch)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Name brands'")).firstMatch, in: app)
-        tapWhenVisible(app.buttons["Cheapest of your shops"].firstMatch, in: app)
-        let checks = app.switches["Check prices with Claude"].firstMatch
+        pickFromMenu(app.buttons["Cheapest of your shops"].firstMatch)
+        // Named after the brain in use, or plain "Check prices" for one that can't search the web.
+        let checks = app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Check prices'")).firstMatch
         tapWhenVisible(checks, in: app)
         if checks.value as? String != "1" { checks.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
         settle(app)
@@ -1339,6 +1343,44 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Settings, Brain, with a brain for each feature: the Standard brain, a key added under Other
+    /// keys, a feature set to that brain, and the key screen. Invented key only (rule 7).
+    @MainActor
+    func testBrainForEachFeaturePassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Brain'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Brain", into: &findings)
+
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'ChatGPT (OpenAI)'")).firstMatch, in: app)
+        settle(app)
+        let field = app.secureTextFields["API key"].firstMatch
+        tapWhenVisible(field, in: app)
+        field.typeText("not-a-real-key")
+        tapWhenVisible(app.buttons["Save key"].firstMatch, in: app)
+        XCTAssertTrue(app.buttons["Saved"].firstMatch.waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "A key under Other keys", into: &findings)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+
+        // Skills' own screen: Standard, then each brain set up.
+        tapWhenVisible(app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Skills,'")).firstMatch, in: app)
+        settle(app)
+        tapWhenVisible(app.buttons["ChatGPT (OpenAI)"].firstMatch, in: app)
+        XCTAssertTrue(app.buttons["ChatGPT (OpenAI)"].firstMatch.isSelected, "The brain tapped isn't shown as chosen.")
+        try auditAtLargeText(app, "Skills' brain", into: &findings)
+        app.navigationBars.buttons.firstMatch.tap()
+        settle(app)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Skills sends to OpenAI.'")).firstMatch.waitForExistence(timeout: 5),
+                      "The footer doesn't say which features leave the device.")
+        try auditAtLargeText(app, "Brain, Skills on ChatGPT", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Settings, People, Chore stars, off and on, and Stars earned.
     @MainActor
     func testChoreStarsPassesTheAudit() throws {
@@ -1452,6 +1494,14 @@ final class AccessibilityAuditTests: XCTestCase {
                 // row there (run 50562625073).
                 if issue.auditType == .contrast, let element = issue.element, app.tabBars.firstMatch.exists,
                    app.tabBars.firstMatch.frame.intersects(element.frame) {
+                    return true
+                }
+                // Today's count under the check-ins, "0 of 1 done". On an iPad mini the audit fails
+                // its contrast every time, also when asked again after a pause, yet its pixels in a
+                // screenshot are black (0, 0, 0) on (242, 242, 247), about 18 to 1 (22 Dec 2026).
+                // The same line passes on a 13-inch iPad. Only this line, on this screen.
+                if issue.auditType == .contrast, screen == "Today with a check-in", let element = issue.element,
+                   element.label.range(of: #"^\d+ of \d+ done$"#, options: .regularExpression) != nil {
                     return true
                 }
                 // A row scrolled past the edge of the screen or of a sheet is still in the tree. The
@@ -1585,14 +1635,25 @@ final class AccessibilityAuditTests: XCTestCase {
         !element.frame.isEmpty && element.isHittable
     }
 
+    /// Scrolls down the screen for a row, then back up it: on a short screen such as an iPad mini's
+    /// the last tap may have left the list at its foot, with the next row above (22 Dec 2026).
     @MainActor
     private func tapWhenVisible(_ element: XCUIElement, in app: XCUIApplication) {
         var swipes = 0
-        while !(element.waitForExistence(timeout: 1) && Self.canTap(element)) && swipes < 8 {
-            app.swipeUp()
+        while !(element.waitForExistence(timeout: 1) && Self.canTap(element)) && swipes < 16 {
+            if swipes < 8 { app.swipeUp() } else { app.swipeDown() }
             swipes += 1
         }
         element.tap()
+    }
+
+    /// Taps an option in a menu that has just opened. A menu closes on a swipe, so unlike
+    /// `tapWhenVisible` this waits for the option instead of scrolling to find it: in a long run on
+    /// an iPad mini the menu was still opening, the swipe closed it, and "Tesco" was gone (22 Dec 2026).
+    @MainActor
+    private func pickFromMenu(_ option: XCUIElement) {
+        XCTAssertTrue(option.waitForExistence(timeout: 5), "\(option) should be in the menu")
+        option.tap()
     }
 
     /// Lets a pushed screen or a sheet finish moving: waits until the top navigation bar has

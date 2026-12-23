@@ -61,8 +61,8 @@ struct CheckInNoticed: View {
             ? " Nothing changes unless you choose it. A trial shows the counts before and after. Not now keeps the offer away for a month."
             : " Nothing changes by itself."
         if canAsk {
-            text += " Ask for a suggestion goes through Ask to your AI model, which sees this check-in as Connections allows. Anything it suggests waits under Waiting for you."
-        } else if model.brainAvailable, !model.vault.policy.allows(.write, on: .checkIns) {
+            text += " Ask for a suggestion goes through Ask to \(model.brain(for: .checkInSuggestions).kind.name), which sees this check-in as Connections allows. Anything it suggests waits under Waiting for you."
+        } else if model.brainAvailable(for: .checkInSuggestions), !model.vault.policy.allows(.write, on: .checkIns) {
             text += " To ask your AI model as well, set Check-ins to Read and write in Connections."
         }
         return text

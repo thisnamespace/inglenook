@@ -1,0 +1,40 @@
+name: Rerun the weekly run's cancelled jobs
+
+# This repository has few macOS runners. The weekly run asks for five at once, and a job left
+# queueing for about 15 minutes is cancelled with no runner and shows as a failure. Once the run
+# ends, this asks for those jobs once more, so a quiet Monday doesn't need someone to press
+# "Re-run failed jobs" (Michael's decision, 23 Dec 2026). A job that ran and failed is left alone:
+# rerunning the failed jobs reruns those too, so nothing happens unless one never got a runner.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  rerun:
+    name: Rerun jobs that never got a runner
+    # The first attempt of a weekly run that didn't pass. A second attempt is never rerun.
+    if: >-
+      github.event.workflow_run.event == 'schedule' &&
+      github.event.workflow_run.run_attempt == 1 &&
+      github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rerun if a job never ran
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          never="$(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.conclusion == "cancelled" and (.runner_name // "") == "")] | length')"
+          if [ "$never" -gt 0 ]; then
+            echo "$never job(s) never got a runner. Asking again."
+            gh run rerun "$RUN" --failed --repo "$REPO"
+          else
+            echo "Every job got a runner, so a failure is a real one. Not rerunning."
+          fi

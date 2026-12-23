@@ -11,6 +11,11 @@ public struct NetworkGuard: Sendable, Equatable {
     public let allowedHosts: Set<String>
 
     public init(policy: AccessPolicy, brain: BrainSettings, homeAssistantHost: String = "") {
+        self.init(policy: policy, brains: [brain], homeAssistantHost: homeAssistantHost)
+    }
+
+    /// With a brain for each feature, each brain in use declares its hosts.
+    public init(policy: AccessPolicy, brains: [BrainSettings], homeAssistantHost: String = "") {
         var hosts = Set<String>()
         for id in policy.enabledConnectors {
             let manifest = ConnectorManifest.manifest(for: id)
@@ -19,7 +24,7 @@ public struct NetworkGuard: Sendable, Equatable {
                 hosts.insert(host)
             }
         }
-        hosts.formUnion(brain.hosts)
+        for brain in brains { hosts.formUnion(brain.hosts) }
         allowedHosts = hosts
     }
 

@@ -11,8 +11,8 @@ final class IntentInbox {
     static let shared = IntentInbox()
     var pendingPhrase: String?
     /// A question for Ask written by Inglenook around someone's words, such as "Break this down" on
-    /// a to-do. Whatever it leads to waits for your Confirm.
-    var pendingAsk: String?
+    /// a to-do, with the feature whose brain answers it. Whatever it leads to waits for your Confirm.
+    var pendingAsk: HandedAsk?
     /// From "Add a chore in Inglenook": a title for the reminder form, which you check and save.
     var pendingChore: String?
     /// From "Talk to Inglenook": Ask starts a hands-free conversation once Inglenook is unlocked.
@@ -20,6 +20,17 @@ final class IntentInbox {
     /// From "Read this in Inglenook": text, a picture or a PDF for the Capture sheet. Read only once
     /// Inglenook is unlocked; dropped unread if Capture is off.
     var pendingCapture: CaptureHandover?
+}
+
+/// A question Inglenook wrote for Ask, and the feature it is for, so that feature's brain answers.
+struct HandedAsk: Equatable {
+    let prompt: String
+    let feature: BrainFeature
+
+    init(_ prompt: String, for feature: BrainFeature) {
+        self.prompt = prompt
+        self.feature = feature
+    }
 }
 
 /// "Add a family event in Inglenook". Siri asks for the event, then opens Inglenook. The app

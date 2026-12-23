@@ -85,7 +85,14 @@ struct CleanupGallery: View {
     @Environment(\.dismiss) private var dismiss
     let request: CleanupGalleryRequest
     @Binding var chosen: Set<String>
+    /// The photo on screen. Set before the first layout, so the pager opens on the photo that was tapped.
     @State private var current: String?
+
+    init(request: CleanupGalleryRequest, chosen: Binding<Set<String>>) {
+        self.request = request
+        _chosen = chosen
+        _current = State(initialValue: request.start)
+    }
 
     var body: some View {
         NavigationStack {
@@ -108,29 +115,38 @@ struct CleanupGallery: View {
                 }
             }
         }
-        .onAppear { current = request.start }
         #if os(macOS)
         .frame(minWidth: 640, minHeight: 560)
         #endif
     }
 
-    @ViewBuilder
+    /// One photo to a page, in a scroll view that pages: it always comes to rest on a whole photo, on
+    /// iPhone, iPad and a Mac's trackpad alike. `current` follows the page on screen, and setting it
+    /// (the filmstrip, the arrow keys) scrolls to that photo.
     private var pager: some View {
-        #if os(iOS)
-        TabView(selection: $current) {
-            ForEach(request.photos) { photo in
-                page(photo).tag(Optional(photo.id))
+        ScrollViewReader { reader in
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 0) {
+                    ForEach(request.photos) { photo in
+                        page(photo)
+                            .containerRelativeFrame([.horizontal, .vertical])
+                            .id(photo.id)
+                    }
+                }
+                .scrollTargetLayout()
             }
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $current)
+            .scrollIndicators(.hidden)
+            // A lazy row may not have reached the tapped photo when the position is first read, so
+            // ask for it once more as the pager appears. No animation: it opens on that photo.
+            .onAppear { reader.scrollTo(request.start, anchor: .center) }
+            #if os(macOS)
+            .focusable()
+            .onKeyPress(.leftArrow) { step(-1); return .handled }
+            .onKeyPress(.rightArrow) { step(1); return .handled }
+            #endif
         }
-        .tabViewStyle(.page(indexDisplayMode: .never))
-        #else
-        if let photo = request.photos.first(where: { $0.id == current }) ?? request.photos.first {
-            page(photo)
-                .focusable()
-                .onKeyPress(.leftArrow) { step(-1); return .handled }
-                .onKeyPress(.rightArrow) { step(1); return .handled }
-        }
-        #endif
     }
 
     private func page(_ photo: PhotoFacts) -> some View {
@@ -154,7 +170,7 @@ struct CleanupGallery: View {
     #if os(macOS)
     private func step(_ by: Int) {
         guard let index = request.photos.firstIndex(where: { $0.id == current }) else { return }
-        current = request.photos[min(max(index + by, 0), request.photos.count - 1)].id
+        withAnimation { current = request.photos[min(max(index + by, 0), request.photos.count - 1)].id }
     }
     #endif
 
@@ -185,8 +201,11 @@ struct CleanupGallery: View {
                         .accessibilityAddTraits(chosen.contains(photo.id) ? .isSelected : [])
                     }
                 }
-                .padding(.horizontal, 12)
+                .scrollTargetLayout()
             }
+            // Comes to rest on a whole thumbnail, never half of one.
+            .scrollTargetBehavior(.viewAligned)
+            .contentMargins(.horizontal, 12, for: .scrollContent)
             .scrollIndicators(.hidden)
             .frame(height: 60)
             .padding(.vertical, 8)

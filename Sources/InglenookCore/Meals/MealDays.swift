@@ -44,7 +44,7 @@ public struct MealLine: Sendable, Hashable, Identifiable {
 
     /// As VoiceOver reads the row: "Dinner: Cottage pie, shared with everyone".
     public var spoken: String {
-        var text = "\(slot.label): \(title)"
+        let text = "\(slot.label): \(title)"
         guard let with else { return text }
         let lower = with.prefix(1).lowercased() + with.dropFirst()
         // "With Sam" is one person's view, where sharing is the point; "For Sam and Robin" already says it.

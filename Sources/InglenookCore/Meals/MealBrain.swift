@@ -152,3 +152,15 @@ public enum MealProposal {
         return "Plan \(plan.slot.label.lowercased()) on \(when): \(ProposalSentence.clean(plan.dish.title))\(whom)\(note)"
     }
 }
+
+/// "Ask for meal ideas" on the week of meals: a question put through Ask in the user's name, to the
+/// brain chosen for Meal ideas. Each dish it proposes is a `meals.plan` action that waits for a tap.
+public enum MealIdeas {
+    /// The question for a week shown as `MealDay` stamps, such as "2027-01-04". Nil for no days.
+    public static func prompt(days: [String]) -> String? {
+        guard let first = days.first, let last = days.last else { return nil }
+        return "Suggest a dinner for each day from \(first) to \(last) that has none planned, "
+            + "using recipes from the book where they fit and varying them through the week. "
+            + "Propose each as a \(MealProposal.planTool) action for me to confirm, and say in one short line why it suits us."
+    }
+}

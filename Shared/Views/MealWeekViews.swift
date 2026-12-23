@@ -95,6 +95,18 @@ struct MealWeekView: View {
                 }
             }
 
+            // Only with Meals shared with brains in Connections, and a brain that runs here.
+            if model.vault.policy.allows(.read, on: .meals), model.brainAvailable(for: .mealIdeas),
+               let prompt = MealIdeas.prompt(days: days) {
+                Section {
+                    Button("Ask for meal ideas") {
+                        IntentInbox.shared.pendingAsk = HandedAsk(prompt, for: .mealIdeas)
+                    }
+                } footer: {
+                    FooterText("Asks \(model.brain(for: .mealIdeas).kind.name) in Ask for dinners on the empty days. Each one waits for your Confirm.")
+                }
+            }
+
             Section {
                 NavigationLink("Add what these meals need to the list") { GroceryBuildView() }
                 // Only once someone has switched tracking on, and only for the people this device shows.
