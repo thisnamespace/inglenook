@@ -6,18 +6,21 @@ struct EmptyState: View {
     let title: String
     let systemImage: String
     let message: String
+    @ScaledMetric(relativeTo: .largeTitle) private var archWidth: CGFloat = 72
 
     var body: some View {
+        // Grows with the text, up to a point, so the words keep the room at the largest sizes.
+        let width = min(archWidth, 120)
         VStack(spacing: 8) {
             // The symbol stands in the arch: one of the few places the brand's shape appears
             // (docs/design/components/EmptyState.md).
             Image(systemName: systemImage)
                 .font(.largeTitle)
                 .foregroundStyle(.secondary)
-                .frame(width: 72, height: 88)
+                .frame(width: width, height: width * 88 / 72)
                 .background(.fill.tertiary,
-                            in: UnevenRoundedRectangle(topLeadingRadius: 36, bottomLeadingRadius: 8,
-                                                       bottomTrailingRadius: 8, topTrailingRadius: 36))
+                            in: UnevenRoundedRectangle(topLeadingRadius: width / 2, bottomLeadingRadius: 8,
+                                                       bottomTrailingRadius: 8, topTrailingRadius: width / 2))
                 .padding(.bottom, 8)
                 .accessibilityHidden(true)
             Text(title)
@@ -25,6 +28,7 @@ struct EmptyState: View {
                 .multilineTextAlignment(.center)
             Text(message)
                 .font(.subheadline)
+                .foregroundStyle(Brand.inkMuted)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -33,17 +37,28 @@ struct EmptyState: View {
     }
 }
 
-/// Section footer text at full contrast. iOS's default footer grey falls just under the
-/// contrast threshold on grouped backgrounds, and Apple's audit flags it.
+/// Section footer text in `Brand.inkMuted`. iOS's default footer grey falls just under the
+/// contrast threshold on grouped backgrounds, and Apple's audit flags it; this grey passes, and
+/// keeps an explanation quieter than the controls it explains.
 struct FooterText: View {
     let text: String
     init(_ text: String) { self.text = text }
-    // Color.primary, not the hierarchical .primary: in a footer that resolves against the footer grey.
-    var body: some View { Text(text).foregroundStyle(Color.primary) }
+    var body: some View { Text(text).foregroundStyle(Brand.inkMuted) }
 }
 
-/// A label and value at full contrast, used instead of LabeledContent, whose value is grey.
+/// A section header drawn by Inglenook, in the same grey as a footer, so every header in the app
+/// reads alike whether the list or Inglenook wrote it.
+struct SectionHeader: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).foregroundStyle(Brand.inkMuted) }
+}
+
+/// A label and its value, used instead of LabeledContent, whose grey value fails the audit. The
+/// value is in `Brand.inkMuted`, and goes under the label at the largest text sizes, where the
+/// two side by side break words letter by letter.
 struct ValueRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let label: String
     let value: String
     init(_ label: String, value: String) {
@@ -51,10 +66,70 @@ struct ValueRow: View {
         self.value = value
     }
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label)
-            Spacer(minLength: 16)
-            Text(value).multilineTextAlignment(.trailing)
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(label)
+                    Text(value).foregroundStyle(Brand.inkMuted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(label)
+                    Spacer(minLength: 16)
+                    Text(value).foregroundStyle(Brand.inkMuted).multilineTextAlignment(.trailing)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// What happened, said in a row where it happened: a result, a refusal or a failure, in place of
+/// an alert that has to be dismissed. The symbol and the colour support the words (brand.md).
+struct NoticeRow: View {
+    enum Kind {
+        /// It worked.
+        case done
+        /// Something is waiting, or didn't go as asked.
+        case warning
+        /// Refused or failed.
+        case problem
+        /// Neither: a plain fact.
+        case note
+
+        var systemImage: String {
+            switch self {
+            case .done: "checkmark.circle"
+            case .warning: "exclamationmark.triangle"
+            case .problem: "exclamationmark.octagon"
+            case .note: "info.circle"
+            }
+        }
+
+        var ink: Color {
+            switch self {
+            case .done: Brand.tileInk
+            case .warning: Brand.emberInk
+            case .problem: Brand.danger
+            case .note: Brand.inkMuted
+            }
+        }
+    }
+
+    let text: String
+    let kind: Kind
+
+    init(_ text: String, kind: Kind = .note) {
+        self.text = text
+        self.kind = kind
+    }
+
+    var body: some View {
+        Label {
+            Text(text)
+        } icon: {
+            Image(systemName: kind.systemImage).foregroundStyle(kind.ink)
         }
         .accessibilityElement(children: .combine)
     }
@@ -95,22 +170,34 @@ struct SettingsRow: View {
     }
 
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 29
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // The square stops growing at 44 points, so the words keep the room at the largest sizes.
+        let side = min(side, 44)
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: systemImage)
                 .font(.system(size: side * 0.55, weight: .medium))
                 .foregroundStyle(.white)
                 .frame(width: side, height: side)
-                .background(tint.gradient, in: RoundedRectangle(cornerRadius: side * 0.24))
+                // A flat fill: the brand uses no gradients (docs/design/brand.md).
+                .background(tint, in: RoundedRectangle(cornerRadius: side * 0.24))
                 .accessibilityHidden(true)
-            Text(label)
-            if let value {
-                Spacer(minLength: 16)
-                // Full strength: the system's grey misses the audit's contrast on a grouped row.
-                Text(value)
-                    .foregroundStyle(Color.primary)
-                    .multilineTextAlignment(.trailing)
+            if typeSize.isAccessibilitySize {
+                // No room for the value beside the name: it goes underneath, and neither breaks mid-word.
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(label)
+                    if let value { Text(value).foregroundStyle(Brand.inkMuted) }
+                }
+            } else {
+                Text(label)
+                if let value {
+                    Spacer(minLength: 16)
+                    // `Brand.inkMuted`: the system's grey misses the audit's contrast on a grouped row.
+                    Text(value)
+                        .foregroundStyle(Brand.inkMuted)
+                        .multilineTextAlignment(.trailing)
+                }
             }
         }
         .accessibilityElement(children: .combine)

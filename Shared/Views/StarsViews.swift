@@ -58,7 +58,7 @@ struct StarsSettingsView: View {
                             }))
                     }
                 } header: {
-                    Text("Who collects stars").foregroundStyle(Color.primary)
+                    SectionHeader("Who collects stars")
                 }
 
                 ForEach(book.people.sorted(), id: \.self) { person in
@@ -80,7 +80,7 @@ struct StarsSettingsView: View {
                             }
                         }
                     } header: {
-                        Text("Stars for each chore").foregroundStyle(Color.primary)
+                        SectionHeader("Stars for each chore")
                     }
                 }
 
@@ -116,7 +116,7 @@ private struct GoalSection: View {
                 .disabled(book.total(for: person) < goal.target)
             }
         } header: {
-            Text(person).foregroundStyle(Color.primary)
+            SectionHeader(person)
         } footer: {
             FooterText("Claiming spends \(target) stars and keeps the rest.")
         }
@@ -165,7 +165,7 @@ struct StarsHistoryView: View {
                         model.setStars { book in ids.forEach { book.delete($0) } }
                     }
                 } header: {
-                    Text(dayLabel(group.day)).foregroundStyle(Color.primary)
+                    SectionHeader(dayLabel(group.day))
                 }
             }
             if !days.isEmpty {

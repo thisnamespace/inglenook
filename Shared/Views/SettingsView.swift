@@ -131,7 +131,7 @@ struct SettingsView: View {
                         SettingsRow("Done without asking", systemImage: "clock.arrow.circlepath", tint: .mint)
                     }
                 } header: {
-                    Text("Privacy").foregroundStyle(Color.primary)
+                    SectionHeader("Privacy")
                 } footer: {
                     FooterText(hostsText)
                 }

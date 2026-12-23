@@ -61,7 +61,7 @@ struct TidyView: View {
             counts(findings.counts)
             if let result { Text(result) }
         } header: {
-            Text(before == nil ? "On this device" : "Now").foregroundStyle(Color.primary)
+            SectionHeader(before == nil ? "On this device" : "Now")
         } footer: {
             if let before { FooterText("Before: " + summary(before)) }
         }
@@ -84,7 +84,7 @@ struct TidyView: View {
                 }
                 deleteButton(.events, ids: findings.duplicateExtras.map(\.id), allowed: canWrite(.calendar))
             } header: {
-                Text("Duplicate events: \(findings.duplicateExtras.count)").foregroundStyle(Color.primary)
+                SectionHeader("Duplicate events: \(findings.duplicateExtras.count)")
             } footer: {
                 FooterText("The same title at the same times. Repeating events, and events in read-only, subscribed or birthday calendars, are left alone.")
             }
@@ -102,7 +102,7 @@ struct TidyView: View {
                 }
                 deleteButton(.calendars, ids: findings.staleCalendars.map(\.id), allowed: canWrite(.calendar))
             } header: {
-                Text("Unused calendars: \(findings.staleCalendars.count)").foregroundStyle(Color.primary)
+                SectionHeader("Unused calendars: \(findings.staleCalendars.count)")
             } footer: {
                 FooterText("Nothing in them from a year ago to a year ahead. Your default calendar and each account's last calendar stay. If iOS won't remove a subscribed calendar, Inglenook shows you where to do it.")
             }
@@ -121,7 +121,7 @@ struct TidyView: View {
                 }
                 deleteButton(.reminders, ids: findings.oldReminders.map(\.id), allowed: canWrite(.reminders))
             } header: {
-                Text("Ticked off over a year ago: \(findings.oldReminders.count)").foregroundStyle(Color.primary)
+                SectionHeader("Ticked off over a year ago: \(findings.oldReminders.count)")
             } footer: {
                 FooterText("Repeating reminders and read-only lists are left alone. A shared list changes for everyone in it.")
             }
@@ -139,7 +139,7 @@ struct TidyView: View {
                 }
                 deleteButton(.lists, ids: findings.emptyLists.map(\.id), allowed: canWrite(.reminders))
             } header: {
-                Text("Empty lists: \(findings.emptyLists.count)").foregroundStyle(Color.primary)
+                SectionHeader("Empty lists: \(findings.emptyLists.count)")
             } footer: {
                 FooterText("No reminders in them, open or ticked off. Your default list and each account's last list stay. A shared list goes for everyone in it.")
             }

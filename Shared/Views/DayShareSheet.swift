@@ -55,7 +55,7 @@ struct DayShareSheet: View {
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } header: {
-                    Text("What they'll get").foregroundStyle(Color.primary)
+                    SectionHeader("What they'll get")
                 } footer: {
                     FooterText("Never notes, links, who else is invited or which calendar it's in.")
                 }

@@ -224,7 +224,7 @@ struct SitWithMeView: View {
         Text(reply)
             .textSelection(.enabled)
             .accessibilityLabel("Inglenook: \(reply)")
-        Text("Answered by: \(brain)").font(.footnote).foregroundStyle(Color.primary)
+        Text("Answered by: \(brain)").font(.footnote).foregroundStyle(Brand.inkMuted)
         BoundaryBadge(leavesTo: result.sentTo)
         ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
         ForEach(result.doneForYou) { DoneForYouRow(item: $0) }
@@ -292,9 +292,9 @@ struct SitWithMeView: View {
             ForEach(model.vault.sitSessions.prefix(20)) { session in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(session.task)
-                    Text(session.summary).font(.footnote).foregroundStyle(Color.primary)
+                    Text(session.summary).font(.footnote).foregroundStyle(Brand.inkMuted)
                     if let note = session.note {
-                        Text(note).font(.footnote).foregroundStyle(Color.primary)
+                        Text(note).font(.footnote).foregroundStyle(Brand.inkMuted)
                     }
                 }
                 .accessibilityElement(children: .combine)

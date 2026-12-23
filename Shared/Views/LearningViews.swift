@@ -264,14 +264,14 @@ struct CheckInKnownView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(CheckInText.day(entry.day)).foregroundStyle(Color.primary)
-                                Text(CheckInText.entry(entry)).font(.footnote).foregroundStyle(Color.primary)
+                                Text(CheckInText.entry(entry)).font(.footnote).foregroundStyle(Brand.inkMuted)
                                 if let planned = entry.planned {
-                                    Text("Planned \(planned) minutes").font(.footnote).foregroundStyle(Color.primary)
+                                    Text("Planned \(planned) minutes").font(.footnote).foregroundStyle(Brand.inkMuted)
                                 }
                                 if let note = entry.note {
-                                    Text("Note: \(note)").font(.footnote).foregroundStyle(Color.primary)
+                                    Text("Note: \(note)").font(.footnote).foregroundStyle(Brand.inkMuted)
                                 }
-                                Text(CheckInText.provenance(entry)).font(.footnote).foregroundStyle(Color.primary)
+                                Text(CheckInText.provenance(entry)).font(.footnote).foregroundStyle(Brand.inkMuted)
                             }
                         }
                         .accessibilityHint("Change or delete this day")

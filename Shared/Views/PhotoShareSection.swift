@@ -30,7 +30,7 @@ struct PhotoShareSection: View {
             .disabled(ids.isEmpty || !canWrite)
             if let result { Text(result) }
         } header: {
-            Text("Share or put in an album").foregroundStyle(Color.primary)
+            SectionHeader("Share or put in an album")
         } footer: {
             FooterText(footer)
         }
@@ -135,7 +135,7 @@ private struct AlbumPicker: View {
                     Button("Make album and add") { Task { await add(to: nil) } }
                         .disabled(newTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || adding)
                 } header: {
-                    Text("New album").foregroundStyle(Color.primary)
+                    SectionHeader("New album")
                 }
                 if !albums.isEmpty {
                     Section {
@@ -144,7 +144,7 @@ private struct AlbumPicker: View {
                                 .disabled(adding)
                         }
                     } header: {
-                        Text("Your albums").foregroundStyle(Color.primary)
+                        SectionHeader("Your albums")
                     }
                 }
                 if let failure { Section { Text(failure) } }

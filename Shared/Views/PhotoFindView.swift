@@ -140,7 +140,7 @@ struct PhotoFindView: View {
                 }
             }
         } header: {
-            Text(header(photos)).foregroundStyle(Color.primary)
+            SectionHeader(header(photos))
         } footer: {
             if let note { FooterText(note) }
         }

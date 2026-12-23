@@ -1541,7 +1541,7 @@ final class AppModel {
         let a = action.arguments
         switch action.tool {
         case "calendar.create":
-            return "Add event: \(clean(a["title"])) at \(clean(a["start"]))" + (a["person"].map { " for \(clean($0))" } ?? "")
+            return "Add event: \(clean(a["title"])), \(when(a["start"]))" + (a["person"].map { " for \(clean($0))" } ?? "")
         case "calendar.delete": return "Delete an event"
         case "reminders.create": return "Add reminder: \(clean(a["title"]))"
         case "reminders.complete": return "Tick off a reminder"
@@ -1561,6 +1561,15 @@ final class AppModel {
         case CheckInChange.tool: return CheckInChange.parse(a).map { "Try for 7 days: \($0.label)" } ?? "Change a check-in"
         default: return action.tool
         }
+    }
+
+    /// A proposal's start as people read it, "Thu 24 Dec, 22:00", in place of the form a brain
+    /// writes it in. A date with no time shows the day only, and one that can't be read is shown as written.
+    static func when(_ start: String?) -> String {
+        guard let start, let date = DeviceSources.date(start) else { return clean(start) }
+        let day = date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        let hasTime = start.contains("T") || start.contains(":")
+        return hasTime ? "\(day), \(date.formatted(.dateTime.hour().minute()))" : day
     }
 
     /// A value a brain or an AI app wrote, on one line and cut short, so it can't pass itself

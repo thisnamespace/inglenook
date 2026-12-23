@@ -45,7 +45,7 @@ struct CheckInRow: View {
                         if let step = model.checkInStepLine(checkIn) {
                             Text("Now: \(step)").font(.footnote.weight(.semibold)).foregroundStyle(Color.primary)
                         }
-                        Text(CheckInText.status(state, checkIn: checkIn)).font(.footnote).foregroundStyle(Color.primary)
+                        Text(CheckInText.status(state, checkIn: checkIn)).font(.footnote).foregroundStyle(Brand.inkMuted)
                     }
                     Spacer(minLength: 0)
                 }
@@ -189,7 +189,7 @@ struct CheckInsSettingsView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(model.checkInTitle(checkIn)).foregroundStyle(Color.primary)
-                            Text(CheckInText.schedule(model.extraSupport.applied(to: checkIn))).font(.footnote).foregroundStyle(Color.primary)
+                            Text(CheckInText.schedule(model.extraSupport.applied(to: checkIn))).font(.footnote).foregroundStyle(Brand.inkMuted)
                         }
                     }
                 }
@@ -466,9 +466,9 @@ struct CheckInHistoryView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(CheckInText.day(entry.day)).foregroundStyle(Color.primary)
-                            Text(CheckInText.entry(entry)).font(.footnote).foregroundStyle(Color.primary)
+                            Text(CheckInText.entry(entry)).font(.footnote).foregroundStyle(Brand.inkMuted)
                             if let note = entry.note, model.extraSupport.has(.learning) {
-                                Text("Note: \(note)").font(.footnote).foregroundStyle(Color.primary)
+                                Text("Note: \(note)").font(.footnote).foregroundStyle(Brand.inkMuted)
                             }
                         }
                     }
@@ -630,11 +630,4 @@ enum CheckInText {
     static func day(_ stamp: String) -> String {
         date(stamp)?.formatted(.dateTime.weekday(.wide).day().month(.wide)) ?? stamp
     }
-}
-
-/// A section header at full contrast: iOS's own header grey only nearly passes the audit.
-struct SectionHeader: View {
-    let text: String
-    init(_ text: String) { self.text = text }
-    var body: some View { Text(text).foregroundStyle(Color.primary) }
 }

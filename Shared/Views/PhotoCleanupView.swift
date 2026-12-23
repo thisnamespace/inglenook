@@ -95,7 +95,7 @@ struct PhotoCleanupView: View {
 
         Section {
             if !canMove { Text("Set Photos to Read and write to move photos.") }
-            Text(notes(findings)).font(.footnote).foregroundStyle(Color.primary)
+            Text(notes(findings)).font(.footnote).foregroundStyle(Brand.inkMuted)
         }
 
         if !findings.isEmpty || looks?.findings.isEmpty == false {
