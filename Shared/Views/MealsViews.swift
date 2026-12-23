@@ -81,7 +81,7 @@ struct MealsSettingsView: View {
 
             if !people.isEmpty {
                 Section {
-                    Picker("This device is", selection: Binding(
+                    Picker("Today shows", selection: Binding(
                         get: { model.meals.thisPerson.flatMap { id in people.contains { $0.id == id } ? id : nil } },
                         set: { person in model.setMeals { $0.thisPerson = person } })) {
                         Text("Everyone's").tag(UUID?.none)

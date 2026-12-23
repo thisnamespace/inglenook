@@ -19,7 +19,7 @@ struct ProfilesSection: View {
                 NavigationLink {
                     ProfileEditor(profileID: profile.id)
                 } label: {
-                    ProfileRow(profile: profile)
+                    ProfileRow(profile: profile, isOwner: profile.id == book.owner)
                 }
             }
             .onDelete { offsets in
@@ -55,9 +55,10 @@ struct ProfilesSection: View {
     }
 }
 
-/// A profile's name, with whether it's a child and their age.
+/// A profile's name, with whether it's you, whether it's a child and their age.
 struct ProfileRow: View {
     let profile: FamilyProfile
+    var isOwner = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -70,11 +71,38 @@ struct ProfileRow: View {
     }
 
     private var summary: String {
-        var parts = [profile.stage.label]
+        var parts = isOwner ? ["You", profile.stage.label] : [profile.stage.label]
         if let age = profile.age(on: Date(), calendar: .current) { parts.append("\(age)") }
         let learned = profile.learnedTags.count
         if learned > 0 { parts.append(learned == 1 ? "1 thing learned" : "\(learned) things learned") }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// Which profile is you on this device. Your own likes, food and Apple Health link are kept in it.
+struct OwnerSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let book = model.vault.profiles
+        if !book.people.isEmpty {
+            Section {
+                Picker("You are", selection: Binding(
+                    get: { book.ownerProfile?.id },
+                    set: { id in if let id { model.update { $0.chooseOwner(id) } } })) {
+                    if book.ownerProfile == nil {
+                        Text("Not chosen").tag(UUID?.none)
+                    }
+                    ForEach(book.people) { person in
+                        Text(person.name).tag(UUID?.some(person.id))
+                    }
+                }
+            } header: {
+                Text("You")
+            } footer: {
+                FooterText("Your own likes, food and Apple Health link are kept in this profile. Inglenook started it as Me: rename it, or pick your own profile. It stays on this device, so a copy opened on someone else's phone doesn't make them you.")
+            }
+        }
     }
 }
 
@@ -198,7 +226,9 @@ struct ProfileEditor: View {
                 dismiss()
             }
         } message: {
-            Text("Everything in it goes, including what Inglenook learned. Calendars and person tags are not touched.")
+            Text(profileID == model.vault.profiles.owner
+                ? "This is you on this device. Everything in it goes, including what Inglenook learned, and Inglenook starts a new, empty Me next time it opens. Calendars and person tags are not touched."
+                : "Everything in it goes, including what Inglenook learned. Calendars and person tags are not touched.")
         }
     }
 
@@ -326,7 +356,7 @@ struct KnowsProfilesSections: View {
                 NavigationLink {
                     ProfileEditor(profileID: profile.id)
                 } label: {
-                    ProfileRow(profile: profile)
+                    ProfileRow(profile: profile, isOwner: profile.id == book.owner)
                 }
             }
             .onDelete { offsets in

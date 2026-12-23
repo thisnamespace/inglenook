@@ -40,6 +40,9 @@ extension AppModel {
         if !vault.personTags.isEmpty {
             message += " Check who each calendar and list belongs to in Settings, People: iOS names them differently on each device."
         }
+        if let mine = vault.profiles.ownerProfile, ProfileBook.isUntouchedPlaceholder(mine), vault.profiles.people.count > 1 {
+            message += " Which profile is you doesn't travel in a copy, so pick yours in Settings, People."
+        }
         return (message, true)
     }
 }
