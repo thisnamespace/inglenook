@@ -333,7 +333,7 @@ final class BrainFlowTests: FlowTestCase {
         reach(button(startingWith: "Claude (Anthropic)"))
         type("not-a-real-key", into: app.secureTextFields["API key"].firstMatch)
         app.buttons["Save key"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Saved"].firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Saved")).firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
         goBack()
 
         // Ask's own row, not the Ask tab.

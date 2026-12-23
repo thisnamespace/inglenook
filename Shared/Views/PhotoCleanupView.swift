@@ -94,7 +94,7 @@ struct PhotoCleanupView: View {
         lookSections()
 
         Section {
-            if !canMove { Text("Set Photos to Read and write to move photos.") }
+            if !canMove { NoticeRow("Set Photos to Read and write to move photos.", kind: .warning) }
             Text(notes(findings)).font(.footnote).foregroundStyle(Brand.inkMuted)
         }
 
@@ -129,7 +129,7 @@ struct PhotoCleanupView: View {
             }
         } else if let looksFailure {
             Section {
-                Text("Couldn't look for near-duplicates and blurry shots. \(looksFailure)")
+                NoticeRow("Couldn't look for near-duplicates and blurry shots. \(looksFailure)", kind: .problem)
             }
         } else {
             Section {
@@ -153,21 +153,11 @@ struct PhotoCleanupView: View {
 
     /// The section's title with Select all or Deselect all beside it, as in Photos.
     private func header(_ title: String, ids: [String]) -> some View {
-        HStack {
-            Text(title).foregroundStyle(Color.primary)
-            Spacer()
-            selectAll(ids)
-                .font(.subheadline)
-                .textCase(nil)
-        }
+        SelectionHeader(title: title, ids: ids, chosen: Bindable(session).chosen)
     }
 
     private func selectAll(_ ids: [String]) -> some View {
-        let all = !ids.isEmpty && Set(ids).isSubset(of: chosen)
-        return Button(all ? "Deselect all" : "Select all") {
-            if all { chosen.subtract(ids) } else { chosen.formUnion(ids) }
-        }
-        .buttonStyle(.borderless)
+        SelectAllButton(ids: ids, chosen: Bindable(session).chosen)
     }
 
     /// Photos in a grid, each with a badge that selects it. Tapping a photo opens the group larger.
@@ -205,7 +195,7 @@ struct PhotoCleanupView: View {
             Spacer()
             Text(PhotoSetChoice.selectedLabel(chosen, of: all))
                 .font(.subheadline)
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(Brand.inkMuted)
             selectAll(extras.filter(PhotoSetChoice.canGo).map(\.id))
                 .font(.subheadline)
         }
@@ -214,23 +204,15 @@ struct PhotoCleanupView: View {
 
     /// The Move button, always in reach at the bottom, as in Photos.
     private var moveBar: some View {
-        VStack(spacing: 6) {
-            if let result {
-                Text(result).font(.footnote).multilineTextAlignment(.center)
-            }
+        SelectionActionBar(result: result) {
             Button(role: .destructive) {
                 Task { await session.move(with: model) }
             } label: {
                 Text(PhotoCleanupRules.moveLabel(chosen.count))
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
             .disabled(chosen.isEmpty || moving || !canMove)
         }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .background(.bar)
     }
 
     private func similarTitle(_ group: SimilarShots) -> String {

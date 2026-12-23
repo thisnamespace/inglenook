@@ -13,7 +13,7 @@ final class PrivacyFlowTests: FlowTestCase {
         choose("Claude (Anthropic)", for: "Brain")
         type("not-a-real-key", into: app.secureTextFields["API key"].firstMatch)
         app.buttons["Save key"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Saved"].firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Saved")).firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
         snap("Claude chosen with a key")
         goBack()
         XCTAssertTrue(find(app.staticTexts["Inglenook may contact only: api.anthropic.com."].firstMatch),

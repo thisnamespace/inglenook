@@ -277,7 +277,7 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), "Rough day doesn't offer to move the to-do.")
         snap("Rough day sheet")
         app.buttons["Move"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Moved 1 to-do to tomorrow."].waitForExistence(timeout: 5))
+        XCTAssertTrue(text(containing: "Moved 1 to-do to tomorrow.").waitForExistence(timeout: 5))
         snap("Rough day moved it")
         app.buttons["Done"].firstMatch.tap()
 
@@ -311,7 +311,7 @@ final class FlowTests: FlowTestCase {
         add.tap()
         XCTAssertTrue(text(containing: "Added").waitForExistence(timeout: 5), "Capture didn't say the event was added.")
         snap("Capture added it")
-        app.buttons["Done"].firstMatch.tap()
+        app.buttons["Close"].firstMatch.tap()
 
         XCTAssertTrue(find(eventRow(title)), "The captured event is not on Today.")
         snap("Captured event on Today")

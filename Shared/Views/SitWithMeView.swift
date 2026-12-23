@@ -6,7 +6,6 @@ import SwiftUI
 /// or scold, and a session always ends.
 struct SitWithMeView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @State private var task = ""
     @State private var minutes = 20
@@ -17,6 +16,7 @@ struct SitWithMeView: View {
     @State private var stillOn = false
     @State private var note = ""
     @State private var now = Date()
+    @FocusState private var taskFocused: Bool
 
     private var session: SitWithMeSession { .shared }
 
@@ -34,10 +34,10 @@ struct SitWithMeView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
-                }
+            .toolbar { CloseToolbarItem() }
+            // Start is the one prominent button, and stays in reach under the form.
+            .safeAreaInset(edge: .bottom) {
+                if session.phase == .idle { startButton }
             }
             // Moves the countdown along, and notices the end if Inglenook was away when it came.
             .task {
@@ -86,11 +86,18 @@ struct SitWithMeView: View {
             // A short placeholder: a long one is cut off at large text sizes, since it can't wrap.
             TextField("Task", text: $task)
                 .accessibilityLabel("What are you doing?")
+                .focused($taskFocused)
+                .onAppear { if task.isEmpty { taskFocused = true } }
             Stepper("For \(SitWithMe.minutes(minutes))", value: $minutes, in: SitWithMe.shortest...SitWithMe.longest, step: 5)
+            HowThisWorksLink(paragraphs: [
+                "Inglenook counts down while you do one task, and asks whether it is done at the end.",
+                "The screen stays on until then. After a short time without a touch it dims, and shows only the task and the time left.",
+                "When you answer, Inglenook keeps the task, the time it took and your note, in the vault on this device. Nothing else from the session is kept."
+            ])
         } header: {
             SectionHeader("What are you doing?")
         } footer: {
-            FooterText("Inglenook counts down while you do one task, and asks whether it is done at the end. The screen stays on until then.")
+            FooterText("Inglenook counts down beside you, and asks whether it is done at the end.")
         }
 
         // Learning what works: what this task has taken before, from five sessions up.
@@ -124,17 +131,25 @@ struct SitWithMeView: View {
         } footer: {
             FooterText(levelFooter)
         }
+    }
 
-        Section {
-            Button("Start") {
-                let plan = SitPlan(task: task, minutes: minutes, level: level,
-                                   halfway: halfway, fiveLeft: fiveLeft, stillOn: stillOn)
-                note = ""
-                said = ""
-                Task { await model.startSitting(plan) }
-            }
-            .disabled(task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    /// Pinned under the set-up form: the system's glass, since it floats over the list.
+    private var startButton: some View {
+        Button {
+            let plan = SitPlan(task: task, minutes: minutes, level: level,
+                               halfway: halfway, fiveLeft: fiveLeft, stillOn: stillOn)
+            note = ""
+            said = ""
+            taskFocused = false
+            Task { await model.startSitting(plan) }
+        } label: {
+            Text("Start").frame(maxWidth: .infinity)
         }
+        .buttonStyle(.glassProminent)
+        .controlSize(.large)
+        .disabled(task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
     }
 
     // MARK: During
@@ -142,24 +157,50 @@ struct SitWithMeView: View {
     @ViewBuilder private var running: some View {
         if let plan = session.plan, let started = session.started, let ends = session.ends {
             Section {
-                // The screen's clock ticks every 15 seconds, so it can be a little behind a session
-                // just started: never show more time than was asked for.
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(plan.task).font(.headline)
-                    Text(SitWithMe.leftLabel(started: started, minutes: plan.minutes, at: max(now, started)))
-                        .font(.title2.weight(.semibold))
-                        .contentTransition(.numericText())
-                    ProgressView(value: min(max(now.timeIntervalSince(started), 0), ends.timeIntervalSince(started)),
-                                 total: max(ends.timeIntervalSince(started), 1))
-                        .accessibilityHidden(true)
+                // One centred column: the task, the time left, how far through, and the two ways out.
+                VStack(spacing: 20) {
+                    // The screen's clock ticks every 15 seconds, so it can be a little behind a session
+                    // just started: never show more time than was asked for.
+                    VStack(spacing: 8) {
+                        Text(plan.task).font(.headline)
+                        Text(SitWithMe.leftLabel(started: started, minutes: plan.minutes, at: max(now, started)))
+                            .font(.system(.largeTitle, design: .serif, weight: .semibold))
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                    }
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .combine)
+
+                    SitProgress(started: started, ends: ends, now: now)
+
+                    VStack(spacing: 12) {
+                        Button {
+                            session.finishEarly()
+                        } label: {
+                            Text("I've finished").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .foregroundStyle(Brand.onTile)
+                        Button(role: .destructive) {
+                            session.cancel()
+                        } label: {
+                            Text("Stop").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    .controlSize(.large)
+
+                    Text("Stop ends the session and keeps nothing.")
+                        .font(.footnote)
+                        .foregroundStyle(Brand.inkMuted)
+                        .multilineTextAlignment(.center)
                 }
-                .accessibilityElement(children: .combine)
+                .padding(.vertical, 12)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
             if plan.level.talksToBrain { talk }
-            Section {
-                Button("I've finished") { session.finishEarly() }
-                Button("Stop without keeping this", role: .destructive) { session.cancel() }
-            }
         }
     }
 
@@ -174,10 +215,7 @@ struct SitWithMeView: View {
                 if let result = exchange.result {
                     answer(result, from: exchange.brain)
                 } else if let error = exchange.error {
-                    // One text with the symbol inline, so a reason of two lines or more wraps as a whole.
-                    Text("\(Image(systemName: "exclamationmark.octagon")) \(error)")
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    NoticeRow(error, kind: .problem)
                     // Never switched without asking: each other brain set up, one tap each.
                     ForEach(exchange.alternatives, id: \.self) { brain in
                         Button("Ask \(brain.kind.name) instead") {
@@ -226,9 +264,9 @@ struct SitWithMeView: View {
             .accessibilityLabel("Inglenook: \(reply)")
         Text("Answered by: \(brain)").font(.footnote).foregroundStyle(Brand.inkMuted)
         BoundaryBadge(leavesTo: result.sentTo)
-        ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
+        ForEach(Array(result.done.enumerated()), id: \.offset) { NoticeRow($0.element, kind: .done) }
         ForEach(result.doneForYou) { DoneForYouRow(item: $0) }
-        ForEach(Array(result.refused.enumerated()), id: \.offset) { Label("Not allowed: \($0.element)", systemImage: "nosign") }
+        ForEach(Array(result.refused.enumerated()), id: \.offset) { NoticeRow("Not allowed: \($0.element)", kind: .problem) }
         ForEach(result.proposed, id: \.self) { id in
             if let item = model.pending.first(where: { $0.id == id }) {
                 PendingRow(item: item) { _, _ in }
@@ -311,6 +349,34 @@ struct SitWithMeView: View {
     }
 }
 
+/// How far through the session is, as the system's circular gauge, drawn larger. It empties as
+/// the time goes. Decoration beside the words, which say the same thing, so VoiceOver skips it.
+private struct SitProgress: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let started: Date
+    let ends: Date
+    let now: Date
+    /// On the dimmed cover: smaller and grey, so it costs little light.
+    var subdued = false
+
+    private var left: Double {
+        let whole = max(ends.timeIntervalSince(started), 1)
+        return min(max(ends.timeIntervalSince(now) / whole, 0), 1)
+    }
+
+    var body: some View {
+        let scale: CGFloat = subdued ? 1.2 : 1.8
+        Gauge(value: left) { EmptyView() }
+            .gaugeStyle(.accessoryCircularCapacity)
+            .tint(subdued ? Color.white.opacity(0.45) : Color.accentColor)
+            .scaleEffect(scale)
+            // The gauge's own size is fixed, so the frame makes room for it drawn larger.
+            .frame(width: 60 * scale, height: 60 * scale)
+            .animation(reduceMotion ? nil : .default, value: left)
+            .accessibilityHidden(true)
+    }
+}
+
 #if os(iOS)
 /// Covers Sit with me while the screen is dimmed: mostly black, which costs almost nothing on an
 /// OLED screen. Shows only the task, the time left, "I'm stuck" at the third level with a brain,
@@ -334,12 +400,16 @@ struct SitWithMeCover: View {
                         Text(plan.task)
                             .font(.title3)
                         Text(SitWithMe.leftLabel(started: started, minutes: plan.minutes, at: max(now, started)))
-                            .font(.largeTitle.weight(.semibold))
+                            .font(.system(.largeTitle, design: .serif, weight: .semibold))
+                            .monospacedDigit()
                             .contentTransition(.numericText())
                     }
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .accessibilityElement(children: .combine)
+                    if let ends = session.ends {
+                        SitProgress(started: started, ends: ends, now: now, subdued: true)
+                    }
                     if plan.level.talksToBrain, model.brainAvailable(for: .sitWithMe) {
                         Button("I'm stuck") {
                             ScreenDimmer.shared.wake()

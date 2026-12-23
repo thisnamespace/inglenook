@@ -28,7 +28,7 @@ struct PhotoShareSection: View {
                 choosingAlbum = true
             }
             .disabled(ids.isEmpty || !canWrite)
-            if let result { Text(result) }
+            if let result { NoticeRow(result) }
         } header: {
             SectionHeader("Share or put in an album")
         } footer: {
@@ -147,7 +147,7 @@ private struct AlbumPicker: View {
                         SectionHeader("Your albums")
                     }
                 }
-                if let failure { Section { Text(failure) } }
+                if let failure { Section { NoticeRow(failure, kind: .problem) } }
             }
             .navigationTitle(ids.count == 1 ? "Put 1 photo in an album" : "Put \(ids.count) photos in an album")
             #if os(iOS)
