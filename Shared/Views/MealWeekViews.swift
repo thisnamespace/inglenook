@@ -71,12 +71,14 @@ private struct NewDishPlace: Identifiable {
 /// arrows at the largest text sizes, where the three side by side would break it mid-word.
 private struct WeekStepper: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var widthClass
     let title: String
     @Binding var offset: Int
 
     var body: some View {
         Group {
-            if typeSize.isAccessibilitySize {
+            // Stacked only where the row is narrow, an iPhone, as `ValueRow` is.
+            if typeSize.isAccessibilitySize, widthClass == .compact {
                 VStack(spacing: 4) {
                     titleText
                     HStack {
@@ -438,7 +440,8 @@ struct DishEditor: View {
                         Text(recipe.title).tag(UUID?.some(recipe.id))
                     }
                 }
-                TextField("Name, such as Takeaway", text: $draft.title)
+                // Grows downwards, so the hint wraps at the largest text sizes and isn't cut.
+                TextField("Name, such as Takeaway", text: $draft.title, axis: .vertical)
                     .accessibilityLabel("Dish name")
             } footer: {
                 FooterText(recipes.isEmpty
