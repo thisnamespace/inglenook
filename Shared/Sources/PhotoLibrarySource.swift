@@ -129,6 +129,16 @@ final class PhotoLibrarySource {
         Set(Self.assets(ids).map(\.localIdentifier))
     }
 
+    /// The facts of these photos as the library has them now, for putting Clean up's place back after
+    /// a lock. A photo no longer in the library is left out.
+    func facts(ids: [String]) async -> [String: PhotoFacts] {
+        guard allowed, !ids.isEmpty else { return [:] }
+        return await Task.detached(priority: .userInitiated) {
+            Dictionary(Self.assets(ids).map { ($0.localIdentifier, Self.facts(for: $0, onDevice: Self.isOnDevice($0))) },
+                       uniquingKeysWith: { first, _ in first })
+        }.value
+    }
+
     // MARK: Look up
 
     /// What a search found, and how much it looked inside.

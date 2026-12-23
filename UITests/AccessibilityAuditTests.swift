@@ -933,10 +933,14 @@ final class AccessibilityAuditTests: XCTestCase {
         person.typeText("Robin\n")
         tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Robin'")).firstMatch.waitForExistence(timeout: 5))
+        // Apple Health follows whoever is you on this device.
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'You are'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Robin"].firstMatch, in: app)
+        settle(app)
 
         backToSettings()
         openFromSettings("Meals")
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'This device is'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today shows'")).firstMatch, in: app)
         tapWhenVisible(app.buttons["Robin's"].firstMatch, in: app)
         settle(app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)

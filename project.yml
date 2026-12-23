@@ -100,7 +100,8 @@ targets:
         UIBackgroundModes: [fetch]
         # The timer on a task shows on the Lock Screen as a Live Activity, started in the app.
         NSSupportsLiveActivities: true
-        BGTaskSchedulerPermittedIdentifiers: [com.thisnamespace.inglenook.nudges]
+        # Clean up's look scan carries on while the phone is locked, as a continued processing task.
+        BGTaskSchedulerPermittedIdentifiers: [com.thisnamespace.inglenook.nudges, "com.thisnamespace.inglenook.cleanup.*"]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.inglenook

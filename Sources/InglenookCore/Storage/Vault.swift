@@ -99,6 +99,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Meals and groceries: recipes, the week's meals, the grocery list, the cupboard and the shop
     /// rules. Empty by default. Listed in Settings, Meals and What Inglenook knows (rule 6).
     public var meals: MealBook
+    /// Where you were when Inglenook locked, put back and deleted after Face ID, or thrown away after a
+    /// day. Photo ids and ticks only. Listed in What Inglenook knows while it waits (rule 6).
+    public var keptPlace: KeptPlace?
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -169,7 +172,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
-        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals
+        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace
         case app
     }
 
@@ -224,6 +227,11 @@ public struct Vault: Codable, Sendable, Equatable {
         weekCycle = (try? c.decodeIfPresent(WeekCycle.self, forKey: .weekCycle)) ?? .off
         stars = (try? c.decodeIfPresent(StarBook.self, forKey: .stars)) ?? .off
         meals = (try? c.decodeIfPresent(MealBook.self, forKey: .meals)) ?? .empty
+        keptPlace = try? c.decodeIfPresent(KeptPlace.self, forKey: .keptPlace)
+        // A vault saved before there was an owner: whoever Settings, Meals said this device was
+        // becomes the owner, so Apple Health stays with the same person.
+        let ownerSaved = (try? c.nestedContainer(keyedBy: ProfileBook.CodingKeys.self, forKey: .profiles))?.contains(.owner) ?? false
+        if !ownerSaved, let mine = meals.thisPerson, profiles.profile(mine) != nil { profiles.owner = mine }
     }
 
     /// The saved key for a brain on the user's own account, or nil.
@@ -329,9 +337,13 @@ public struct Vault: Codable, Sendable, Equatable {
     /// What an encrypted copy carries to another device: everything except what belongs to this
     /// one. Brain keys stay behind, so a copy that is opened never gives up a key. So do the Sent
     /// log and the list of changes made without asking, which record what this device did, the
-    /// consents given here, Capture's inbox key, the Mac connector switch and a running timer.
+    /// consents given here, Capture's inbox key, the Mac connector switch, a running timer and
+    /// where you were when this device locked. Which profile is you stays behind too: a copy opened
+    /// on another family member's phone must not make them you, or Apple Health there would take
+    /// your figures.
     public func forAnotherDevice() -> Vault {
         var copy = self
+        copy.profiles.owner = nil
         copy.brainKeys = [:]
         copy.homeAssistantToken = ""
         copy.ledger = []
@@ -340,6 +352,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.captureInboxKey = nil
         copy.localConnectorEnabled = false
         copy.taskTimer = nil
+        copy.keptPlace = nil
         return copy
     }
 
@@ -355,7 +368,26 @@ public struct Vault: Codable, Sendable, Equatable {
         next.captureInboxKey = captureInboxKey
         next.localConnectorEnabled = localConnectorEnabled
         next.taskTimer = taskTimer
+        // You stay you if your profile came in with the copy. If not, a new "Me" is marked, for the
+        // person to pick themselves in Settings, People.
+        if let owner = profiles.owner, next.profiles.profile(owner) != nil { next.profiles.owner = owner }
+        next.profiles.ensureOwner()
         return next
+    }
+
+    /// Marks a profile as you on this device. If the profile marked before was the untouched "Me"
+    /// that Inglenook made, and no meal names it, it goes, so picking yourself doesn't leave an
+    /// empty profile behind. Anything entered in it, or for anyone else, is kept. Today's meals
+    /// follow you if they were showing the old owner's.
+    public mutating func chooseOwner(_ id: FamilyProfile.ID) {
+        guard profiles.profile(id) != nil, profiles.owner != id else { return }
+        let old = profiles.ownerProfile
+        profiles.owner = id
+        guard let old else { return }
+        if meals.thisPerson == old.id { meals.thisPerson = id }
+        if ProfileBook.isUntouchedPlaceholder(old), !meals.mentions(person: old.id) {
+            profiles.people.removeAll { $0.id == old.id }
+        }
     }
 
     /// True when a send to the chosen brain must wait for the consent sheet.

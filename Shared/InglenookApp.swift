@@ -216,6 +216,8 @@ struct MainTabs: View {
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
         }
         .tabViewStyle(.sidebarAdaptable)
+        // After a lock, the event or reminder form you were filling in opens again (Michael's decision, 23 Dec 2026).
+        .reopensKeptForm()
         .focusedSceneValue(\.selectedTab, selection)
         .focusedSceneValue(\.findRequest, $findRequest)
         // The speaking mark floats above every tab while an answer is read aloud.

@@ -300,8 +300,11 @@ struct ReminderEditorView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
-    let existing: FamilyReminder?
+    /// The reminder being changed. Nil for a new one.
+    let existingID: String?
     let person: String?
+    /// True when this reminder already has a rule Inglenook doesn't offer.
+    let offersOtherRepeat: Bool
     @State private var title: String
     @State private var hasDue: Bool
     @State private var hasTime: Bool
@@ -309,25 +312,50 @@ struct ReminderEditorView: View {
     @State private var repeats: ReminderRepeat
     @State private var listID: String
     @State private var error: String?
+    /// The form as it opened, so a lock keeps a change to a reminder only once there is one. Nil for
+    /// a form put back after a lock, which was worth keeping then and still is.
+    private let started: KeptReminder?
 
     init(seed: ReminderSeed) {
-        existing = seed.existing
-        person = seed.person
-        _title = State(initialValue: seed.existing?.title ?? seed.title ?? "")
-        _hasDue = State(initialValue: seed.existing?.due != nil)
-        _hasTime = State(initialValue: seed.existing?.dueHasTime ?? false)
-        _due = State(initialValue: seed.existing?.due ?? QuickEntry.nextHour(after: Date(), calendar: .current))
-        _repeats = State(initialValue: seed.existing?.repeats ?? seed.repeats ?? .never)
-        _listID = State(initialValue: seed.existing?.listID ?? "")
+        let opened = KeptReminder(
+            existingID: seed.existing?.id, person: seed.person, title: seed.existing?.title ?? seed.title ?? "",
+            hasDue: seed.existing?.due != nil, hasTime: seed.existing?.dueHasTime ?? false,
+            due: seed.existing?.due ?? QuickEntry.nextHour(after: Date(), calendar: .current),
+            repeats: seed.existing?.repeats ?? seed.repeats ?? .never, listID: seed.existing?.listID ?? "")
+        self.init(kept: opened, started: opened)
+    }
+
+    /// The form as it was left when Inglenook locked.
+    init(kept: KeptReminder) {
+        self.init(kept: kept, started: nil)
+    }
+
+    private init(kept: KeptReminder, started: KeptReminder?) {
+        existingID = kept.existingID
+        person = kept.person
+        offersOtherRepeat = (started ?? kept).repeats == .other
+        self.started = started
+        _title = State(initialValue: kept.title)
+        _hasDue = State(initialValue: kept.hasDue)
+        _hasTime = State(initialValue: kept.hasTime)
+        _due = State(initialValue: kept.due)
+        _repeats = State(initialValue: kept.repeats)
+        _listID = State(initialValue: kept.listID)
     }
 
     private var draft: ReminderDraft {
         ReminderDraft(title: title, due: hasDue ? due : nil, dueHasTime: hasDue && hasTime, repeats: repeats)
     }
 
+    /// The form as it stands, for keeping across a lock.
+    private var kept: KeptReminder {
+        KeptReminder(existingID: existingID, person: person, title: title, hasDue: hasDue, hasTime: hasTime, due: due,
+                     repeats: repeats, listID: listID)
+    }
+
     /// The usual choices, plus "Repeats" when this reminder already has a rule Inglenook doesn't offer.
     private var repeatChoices: [ReminderRepeat] {
-        ReminderRepeat.choices + (existing?.repeats == .other ? [.other] : [])
+        ReminderRepeat.choices + (offersOtherRepeat ? [.other] : [])
     }
 
     var body: some View {
@@ -379,13 +407,13 @@ struct ReminderEditorView: View {
                     Section { Label(error, systemImage: "exclamationmark.octagon") }
                 }
             }
-            .navigationTitle(existing == nil ? "New reminder" : "Reminder")
+            .navigationTitle(existingID == nil ? "New reminder" : "Reminder")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(existing == nil ? "Add" : "Save") { save() }
+                    Button(existingID == nil ? "Add" : "Save") { save() }
                         .disabled(!model.canWriteReminders || !draft.problems.isEmpty)
                 }
             }
@@ -397,6 +425,11 @@ struct ReminderEditorView: View {
             // Picking a repeat turns the date on, since a repeat needs one.
             .onChange(of: repeats) { _, new in
                 if new != .never { hasDue = true }
+            }
+            // A lock keeps the form as it is, to open again after Face ID (Michael's decision, 23 Dec 2026).
+            .keepsPlaceOnLock { place in
+                let now = kept
+                if started.map({ now.isWorthKeeping(started: $0) }) ?? true { place.form = .reminder(now) }
             }
         }
         #if os(macOS)
@@ -411,7 +444,7 @@ struct ReminderEditorView: View {
 
     private func save() {
         do {
-            _ = try model.saveReminder(draft, listID: listID.isEmpty ? nil : listID, id: existing?.id)
+            _ = try model.saveReminder(draft, listID: listID.isEmpty ? nil : listID, id: existingID)
             dismiss()
         } catch {
             self.error = error.localizedDescription

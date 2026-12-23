@@ -94,6 +94,11 @@ extension MealBook {
         for meal in copies { plan.set(meal.dishes, on: meal.day, at: meal.slot) }
     }
 
+    /// True when a dish on the plan, or the tracking settings, name this person.
+    public func mentions(person: UUID) -> Bool {
+        tracking.has(person: person) || plan.meals.contains { meal in meal.dishes.contains { $0.eaters.contains(person) } }
+    }
+
     /// Takes someone who no longer has a profile off every dish, and forgets them as this device's person.
     public mutating func forget(person: UUID) {
         if thisPerson == person { thisPerson = nil }

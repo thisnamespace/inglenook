@@ -21,29 +21,43 @@ struct WhoseDayIntent: WidgetConfigurationIntent {
     }
 }
 
-/// One person a widget can be set to.
+/// Everyone, or one person, a widget can be set to.
 struct WidgetPersonEntity: AppEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Person"
     static let defaultQuery = WidgetPersonQuery()
 
-    /// `WidgetPeople.key(for:)`, not the name.
+    /// `WidgetPeople.everyoneKey` or `WidgetPeople.key(for:)`, never the name.
     let id: String
-    let name: String
+    /// Nil for everyone.
+    let name: String?
+
+    init(_ option: (key: String, name: String?)) {
+        id = option.key
+        name = option.name
+    }
 
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(name)")
+        if let name {
+            DisplayRepresentation(title: "\(name)")
+        } else {
+            DisplayRepresentation(title: "Everyone")
+        }
     }
 }
 
+/// Everyone always comes first, so the picker has something to offer before any family is added
+/// or below Titles, times and names. A person who has since gone resolves as everyone.
 struct WidgetPersonQuery: EntityQuery {
     func entities(for identifiers: [WidgetPersonEntity.ID]) async throws -> [WidgetPersonEntity] {
         let settings = LockScreenStore.load()
-        return identifiers.compactMap { key in
-            WidgetPeople.person(forKey: key, in: settings).map { WidgetPersonEntity(id: key, name: $0) }
-        }
+        return identifiers.map { WidgetPersonEntity(WidgetPeople.option(forKey: $0, in: settings)) }
     }
 
     func suggestedEntities() async throws -> [WidgetPersonEntity] {
-        WidgetPeople.choices(LockScreenStore.load()).map { WidgetPersonEntity(id: WidgetPeople.key(for: $0), name: $0) }
+        WidgetPeople.options(LockScreenStore.load()).map(WidgetPersonEntity.init)
+    }
+
+    func defaultResult() async -> WidgetPersonEntity? {
+        WidgetPersonEntity((WidgetPeople.everyoneKey, nil))
     }
 }

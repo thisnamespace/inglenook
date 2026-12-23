@@ -2107,14 +2107,14 @@ struct MealBrainTests {
     }
 
     @Test func healthBelongsToThisDevicesAdult() throws {
-        var book = try book(dish: Dish(recipeID: pie.id, title: pie.title, eaters: [alex, sam]))
-        #expect(HealthNutrition.person(in: book, people: people)?.id == alex)
-        #expect(HealthNutrition.problem(in: book, people: people) == nil)
-        book.thisPerson = sam
-        #expect(HealthNutrition.person(in: book, people: people) == nil)
-        #expect(HealthNutrition.problem(in: book, people: people) == "There is no Apple Health link for a child's profile.")
-        book.thisPerson = nil
-        #expect(HealthNutrition.problem(in: book, people: people)?.hasPrefix("Say whose device this is") == true)
+        var profiles = ProfileBook(people: people, owner: alex)
+        #expect(HealthNutrition.person(in: profiles)?.id == alex)
+        #expect(HealthNutrition.problem(in: profiles) == nil)
+        profiles.owner = sam
+        #expect(HealthNutrition.person(in: profiles) == nil)
+        #expect(HealthNutrition.problem(in: profiles) == "There is no Apple Health link for a child's profile.")
+        profiles.owner = nil
+        #expect(HealthNutrition.problem(in: profiles)?.hasPrefix("Say which profile is you") == true)
     }
 
     @Test func anEntryIsThePersonsOwnPortionAtTheMealsTime() throws {
