@@ -169,10 +169,24 @@ final class AppModel {
     /// Where keys were kept before they moved into the vault. Read once on unlock, then emptied.
     private let oldKeychainKeys = APIKeyStore()
     let sources = DeviceSources()
-    let photos = PhotoLibrarySource()
+    let photos: PhotoLibrarySource
+    /// Clean up's scans and choices, kept here so a lock doesn't lose them.
+    let cleanup: CleanupSession
+    /// After Face ID, the screen whose place was put back: the tab it was on opens it again.
+    var reopenScreen: ReopenedScreen?
+    /// After Face ID, the form whose place was put back, opened again as a sheet.
+    var reopenSheet: ReopenedSheet?
+    /// A question being typed in Ask, not yet sent. Here rather than in the screen so a lock can
+    /// keep it in the vault; in memory only while unlocked, never anywhere else (rule 10).
+    var askDraft = ""
+    /// The screens on show with a place to keep when Inglenook locks.
+    let placeKeeper = PlaceKeeper()
     let isUITest: Bool
 
     init() {
+        let photos = PhotoLibrarySource()
+        self.photos = photos
+        cleanup = CleanupSession(photos: photos)
         #if DEBUG
         isUITest = ProcessInfo.processInfo.arguments.contains("-InglenookUITestMode")
         if isUITest {
@@ -250,6 +264,8 @@ final class AppModel {
             moveKeysIntoVault()
             // Opens what the share extension sealed, deletes it, and hands it to Capture.
             syncCaptureInbox()
+            // Where you were when it locked: put back, then deleted from the vault.
+            await restoreKeptPlace()
             logUnloggedHandovers()
             syncConnector()
             await refresh()
@@ -261,6 +277,8 @@ final class AppModel {
     /// Called when the app goes to the background: the key and all decrypted data leave memory.
     func lock() {
         guard !isUITest, state == .unlocked else { return }
+        // Where you were goes into the vault, sealed with the rest of it (see `KeptPlace`).
+        vault.keptPlace = packKeptPlace()
         persist()
         // An answer isn't read out once Inglenook is locked.
         AnswerSpeaker.shared.stop()
@@ -438,6 +456,9 @@ final class AppModel {
         undone = []
         unloggedHandovers = []
         newConversation()
+        askDraft = ""
+        reopenScreen = nil
+        reopenSheet = nil
         forgetTravel()
         persist()
         Task { await syncBriefing() }

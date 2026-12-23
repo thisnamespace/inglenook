@@ -168,6 +168,8 @@ struct RecipeEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let recipeID: UUID?
+    /// The form as it was left when Inglenook locked, to carry on from.
+    var resuming: KeptRecipe?
 
     @State private var loaded = false
     @State private var title = ""
@@ -258,6 +260,11 @@ struct RecipeEditor: View {
         .scrollDismissesKeyboard(.immediately)
         .navigationTitle(recipeID == nil ? "New recipe" : "Recipe")
         .onAppear(perform: load)
+        // A lock keeps the form as typed, to open again after Face ID (Michael's decision, 23 Dec 2026).
+        .keepsPlaceOnLock { place in
+            place.form = .recipe(KeptRecipe(recipeID: recipeID, title: title, serves: serves, minutes: minutes,
+                                            ingredients: ingredients, steps: steps, tags: tags))
+        }
         .confirmationDialog("Delete this recipe?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete recipe", role: .destructive) {
                 if let recipeID { model.deleteRecipe(recipeID) }
@@ -269,6 +276,15 @@ struct RecipeEditor: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
+        if let resuming {
+            title = resuming.title
+            serves = resuming.serves
+            minutes = resuming.minutes
+            ingredients = resuming.ingredients
+            steps = resuming.steps
+            tags = resuming.tags
+            return
+        }
         guard let saved else { return }
         title = saved.title
         serves = saved.serves

@@ -85,14 +85,9 @@ struct CleanupGallery: View {
     @Environment(\.dismiss) private var dismiss
     let request: CleanupGalleryRequest
     @Binding var chosen: Set<String>
-    /// The photo on screen. Set before the first layout, so the pager opens on the photo that was tapped.
-    @State private var current: String?
-
-    init(request: CleanupGalleryRequest, chosen: Binding<Set<String>>) {
-        self.request = request
-        _chosen = chosen
-        _current = State(initialValue: request.start)
-    }
+    /// The photo on screen, kept by Clean up's session so a lock doesn't lose it. Set to the photo
+    /// that was tapped before the gallery opens, so the pager opens on it.
+    @Binding var current: String?
 
     var body: some View {
         NavigationStack {

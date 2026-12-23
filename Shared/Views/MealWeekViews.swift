@@ -60,8 +60,18 @@ struct MealsTodaySection: View {
 /// A week of meals, a day to a section and a row for each slot.
 struct MealWeekView: View {
     @Environment(AppModel.self) private var model
-    @State private var offset = 0
+    @State private var offset: Int
     @State private var confirmingRepeat = false
+    /// After a lock: the slot that was open, opened again with the dish and swap in it.
+    @State private var reopening: KeptMealSlot?
+    private let reopenDish: KeptDish?
+
+    /// `resuming` is the place kept when Inglenook locked: the week, and the slot and dish open in it.
+    init(resuming: MealWeekPlace? = nil) {
+        _offset = State(initialValue: resuming?.offset(from: Date(), calendar: .current) ?? 0)
+        _reopening = State(initialValue: resuming?.slot)
+        reopenDish = resuming?.dish
+    }
 
     private var days: [String] { MealDay.week(of: Date(), offset: offset, calendar: .current) }
 
@@ -131,6 +141,13 @@ struct MealWeekView: View {
         .navigationTitle("Meals")
         .confirmationDialog("Replace this week's meals with the week before?", isPresented: $confirmingRepeat, titleVisibility: .visible) {
             Button("Replace this week", role: .destructive) { repeatWeek() }
+        }
+        .navigationDestination(item: $reopening) { open in
+            MealSlotEditor(day: open.day, slot: open.slot, resuming: reopenDish)
+        }
+        // A lock keeps the week on screen, to open again after Face ID (Michael's decision, 23 Dec 2026).
+        .keepsPlaceOnLock { place in
+            if let first = self.days.first { place.mealWeek = MealWeekPlace(week: first) }
         }
     }
 
@@ -210,6 +227,14 @@ struct MealSlotEditor: View {
     @Environment(AppModel.self) private var model
     let day: String
     let slot: MealSlot
+    /// After a lock: the dish form that was open, opened again as it was left.
+    @State private var reopening: KeptDish?
+
+    init(day: String, slot: MealSlot, resuming: KeptDish? = nil) {
+        self.day = day
+        self.slot = slot
+        _reopening = State(initialValue: resuming)
+    }
 
     var body: some View {
         let meal = model.meals.plan.meal(on: day, at: slot)
@@ -256,6 +281,12 @@ struct MealSlotEditor: View {
             }
         }
         .navigationTitle("\(slot.label), \(MealWeekView.dayTitle(day))")
+        .navigationDestination(item: $reopening) { dish in
+            DishEditor(day: day, slot: slot, dishID: dish.dishID, resuming: dish)
+        }
+        .keepsPlaceOnLock { place in
+            place.mealWeek = MealWeekPlace(week: day, slot: KeptMealSlot(day: day, slot: slot))
+        }
     }
 }
 
@@ -267,10 +298,14 @@ struct DishEditor: View {
     let day: String
     let slot: MealSlot
     let dishID: UUID?
+    /// The form as it was left when Inglenook locked, to carry on from.
+    var resuming: KeptDish?
 
     @State private var loaded = false
     @State private var draft = Dish(title: "", eaters: [])
     @State private var error: String?
+    /// After a lock: the swap form that was open, opened again as it was left.
+    @State private var reopeningSwap: KeptSwap?
 
     private var saved: Dish? { dishID.flatMap { model.meals.plan.dish($0) } }
 
@@ -338,7 +373,7 @@ struct DishEditor: View {
             Section {
                 ForEach(draft.swaps) { swap in
                     NavigationLink {
-                        SwapEditor(dish: $draft, swapID: swap.id)
+                        SwapEditor(dish: $draft, swapID: swap.id, keep: { kept(swap: $0) })
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(swap.title)
@@ -350,7 +385,7 @@ struct DishEditor: View {
                 }
                 .onDelete { draft.swaps.remove(atOffsets: $0) }
                 if !draft.eaters.isEmpty {
-                    NavigationLink("Add a swap") { SwapEditor(dish: $draft, swapID: nil) }
+                    NavigationLink("Add a swap") { SwapEditor(dish: $draft, swapID: nil, keep: { kept(swap: $0) }) }
                 }
             } header: {
                 Text("Swaps")
@@ -380,6 +415,19 @@ struct DishEditor: View {
         }
         .navigationTitle(dishID == nil ? "New dish" : "Dish")
         .onAppear(perform: load)
+        .navigationDestination(item: $reopeningSwap) { swap in
+            SwapEditor(dish: $draft, swapID: swap.swapID, keep: { kept(swap: $0) }, resuming: swap)
+        }
+        .keepsPlaceOnLock { place in
+            place.mealWeek = kept(swap: nil)
+        }
+    }
+
+    /// Where you were, for keeping across a lock: this form as it stands, with the swap form on top
+    /// of it, if any.
+    private func kept(swap: KeptSwap?) -> MealWeekPlace {
+        MealWeekPlace(week: day, slot: KeptMealSlot(day: day, slot: slot),
+                      dish: KeptDish(dishID: dishID, draft: draft, swap: swap))
     }
 
     /// The draft as the checks should read it. An unnamed new dish has nothing to check yet.
@@ -413,7 +461,10 @@ struct DishEditor: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
-        if let saved {
+        if let resuming {
+            draft = resuming.draft
+            reopeningSwap = resuming.swap
+        } else if let saved {
             draft = saved
         } else {
             // A new dish starts with everyone who isn't already eating something else here.
@@ -452,6 +503,10 @@ struct SwapEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var dish: Dish
     let swapID: UUID?
+    /// The dish form's place with this swap form on top, for keeping across a lock.
+    let keep: (KeptSwap) -> MealWeekPlace
+    /// The form as it was left when Inglenook locked, to carry on from.
+    var resuming: KeptSwap?
 
     @State private var loaded = false
     @State private var title = ""
@@ -505,11 +560,22 @@ struct SwapEditor: View {
         .navigationTitle(swapID == nil ? "New swap" : "Swap")
         .scrollDismissesKeyboard(.immediately)
         .onAppear(perform: load)
+        // A lock keeps the swap form as typed, with the dish form under it (Michael's decision, 23 Dec 2026).
+        .keepsPlaceOnLock { place in
+            place.mealWeek = keep(KeptSwap(swapID: swapID, title: title, eaters: eaters, without: without, with: with))
+        }
     }
 
     private func load() {
         guard !loaded else { return }
         loaded = true
+        if let resuming {
+            title = resuming.title
+            eaters = resuming.eaters
+            without = resuming.without
+            with = resuming.with
+            return
+        }
         guard let swap = dish.swaps.first(where: { $0.id == swapID }) else { return }
         title = swap.title
         eaters = swap.eaters

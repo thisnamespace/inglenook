@@ -42,7 +42,8 @@ struct EventEditorView: View {
     @Environment(\.dismiss) private var dismiss
 
     let person: String?
-    let existing: FamilyEvent?
+    /// The calendar event being changed. Nil for a new one.
+    let existingID: String?
     @State private var title: String
     @State private var isAllDay: Bool
     @State private var start: Date
@@ -50,20 +51,43 @@ struct EventEditorView: View {
     @State private var location: String
     @State private var calendarID = ""
     @State private var error: String?
+    /// The form as it opened, so a lock keeps a change to an event only once there is one. Nil for
+    /// a form put back after a lock, which was worth keeping then and still is.
+    private let started: KeptEvent?
 
     init(seed: EditorSeed) {
-        person = seed.draft.person
-        existing = seed.existing
-        _calendarID = State(initialValue: seed.existing?.calendarID ?? "")
-        _title = State(initialValue: seed.draft.title)
-        _isAllDay = State(initialValue: seed.draft.isAllDay)
-        _start = State(initialValue: seed.draft.start)
-        _end = State(initialValue: seed.draft.end)
-        _location = State(initialValue: seed.draft.location ?? "")
+        let opened = KeptEvent(
+            existingID: seed.existing?.id, title: seed.draft.title, location: seed.draft.location ?? "",
+            isAllDay: seed.draft.isAllDay, start: seed.draft.start, end: seed.draft.end, person: seed.draft.person,
+            calendarID: seed.existing?.calendarID ?? "")
+        self.init(kept: opened, started: opened)
+    }
+
+    /// The form as it was left when Inglenook locked.
+    init(kept: KeptEvent) {
+        self.init(kept: kept, started: nil)
+    }
+
+    private init(kept: KeptEvent, started: KeptEvent?) {
+        person = kept.person
+        existingID = kept.existingID
+        self.started = started
+        _calendarID = State(initialValue: kept.calendarID)
+        _title = State(initialValue: kept.title)
+        _isAllDay = State(initialValue: kept.isAllDay)
+        _start = State(initialValue: kept.start)
+        _end = State(initialValue: kept.end)
+        _location = State(initialValue: kept.location)
     }
 
     private var draft: EventDraft {
         EventDraft(title: title, start: start, end: end, isAllDay: isAllDay, person: person, location: location)
+    }
+
+    /// The form as it stands, for keeping across a lock.
+    private var kept: KeptEvent {
+        KeptEvent(existingID: existingID, title: title, location: location, isAllDay: isAllDay, start: start, end: end,
+                  person: person, calendarID: calendarID)
     }
 
     var body: some View {
@@ -95,7 +119,7 @@ struct EventEditorView: View {
                     }
                 }
 
-                if existing != nil {
+                if existingID != nil {
                     Section {
                         EmptyView()
                     } footer: {
@@ -107,13 +131,13 @@ struct EventEditorView: View {
                     Section { Label(error, systemImage: "exclamationmark.octagon") }
                 }
             }
-            .navigationTitle(existing == nil ? "New event" : "Event")
+            .navigationTitle(existingID == nil ? "New event" : "Event")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(existing == nil ? "Add" : "Save") { save() }
+                    Button(existingID == nil ? "Add" : "Save") { save() }
                         .disabled(!model.canWriteCalendar || !draft.problems.isEmpty)
                 }
             }
@@ -125,6 +149,11 @@ struct EventEditorView: View {
             // Moving the start keeps the event's length.
             .onChange(of: start) { old, new in
                 end = new.addingTimeInterval(max(end.timeIntervalSince(old), 0))
+            }
+            // A lock keeps the form as it is, to open again after Face ID (Michael's decision, 23 Dec 2026).
+            .keepsPlaceOnLock { place in
+                let now = kept
+                if started.map({ now.isWorthKeeping(started: $0) }) ?? true { place.form = .event(now) }
             }
         }
         #if os(macOS)
@@ -139,7 +168,7 @@ struct EventEditorView: View {
 
     private func save() {
         do {
-            _ = try model.addEvent(draft, calendarID: calendarID.isEmpty ? nil : calendarID, id: existing?.id)
+            _ = try model.addEvent(draft, calendarID: calendarID.isEmpty ? nil : calendarID, id: existingID)
             dismiss()
         } catch {
             self.error = error.localizedDescription
