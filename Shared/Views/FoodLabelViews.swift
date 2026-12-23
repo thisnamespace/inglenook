@@ -15,6 +15,8 @@ struct FoodLabelsView: View {
     var standsFor = ""
     @State private var barcode = ""
     @State private var note: String?
+    /// True when the last lookup found a product, so its note reads as done and not as a warning.
+    @State private var found = false
     @State private var looking = false
     @State private var scanning = false
 
@@ -31,7 +33,7 @@ struct FoodLabelsView: View {
 
             Section {
                 if !standsFor.isEmpty {
-                    Text("Looking up a product for \(standsFor)")
+                    NoticeRow("Looking up a product for \(standsFor)")
                 }
                 TextField("Barcode digits", text: $barcode)
                     .accessibilityLabel("Barcode digits")
@@ -48,10 +50,10 @@ struct FoodLabelsView: View {
                 }
                 #endif
                 if let note {
-                    Text(note)
+                    NoticeRow(note, kind: found ? .done : .warning)
                 }
             } header: {
-                Text("A product")
+                SectionHeader("A product")
             } footer: {
                 FooterText("The camera reads the barcode on this device. No picture is kept or sent.")
             }
@@ -62,10 +64,12 @@ struct FoodLabelsView: View {
                         NavigationLink {
                             FoodLabelView(barcode: label.barcode)
                         } label: {
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: 2) {
                                 Text(label.title)
                                 if !label.standsFor.isEmpty {
                                     Text("Used for \(label.standsFor)")
+                                        .font(.footnote)
+                                        .foregroundStyle(Brand.inkMuted)
                                 }
                             }
                         }
@@ -75,7 +79,7 @@ struct FoodLabelsView: View {
                         model.setMeals { book in gone.forEach { book.forgetLabel($0) } }
                     }
                 } header: {
-                    Text("Labels kept")
+                    SectionHeader("Labels kept")
                 } footer: {
                     FooterText("A label used for an ingredient has its allergens checked and its figures counted, in place of a guess from the name. Swipe to delete one.")
                 }
@@ -88,12 +92,30 @@ struct FoodLabelsView: View {
         .navigationTitle("Food labels")
         #if os(iOS)
         .sheet(isPresented: $scanning) {
-            BarcodeScanner { digits in
-                scanning = false
-                barcode = digits
-                lookUp(digits)
+            NavigationStack {
+                BarcodeScanner { digits in
+                    scanning = false
+                    barcode = digits
+                    lookUp(digits)
+                }
+                .ignoresSafeArea(edges: .bottom)
+                .safeAreaInset(edge: .bottom) {
+                    // Read on this device: no picture is kept or sent.
+                    Text("Hold the barcode in view. It is read on this device.")
+                        .font(.subheadline)
+                        .multilineTextAlignment(.center)
+                        .padding()
+                        .frame(maxWidth: .infinity)
+                        .background(.regularMaterial)
+                }
+                .navigationTitle("Scan a barcode")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { scanning = false }
+                    }
+                }
             }
-            .ignoresSafeArea()
         }
         #endif
     }
@@ -104,7 +126,8 @@ struct FoodLabelsView: View {
         Task {
             let result = await model.lookUpLabel(digits, standsFor: standsFor)
             note = result.note
-            if result.label != nil { barcode = "" }
+            found = result.label != nil
+            if found { barcode = "" }
             looking = false
         }
     }
@@ -127,14 +150,22 @@ struct FoodLabelView: View {
                     ValueRow("Looked up", value: PriceCheck.dayText(label.seenAt))
                 }
                 Section {
-                    Text(label.figures.line.isEmpty ? "No figures given" : label.figures.line)
+                    let figures = Self.figures(label.figures)
+                    if figures.isEmpty {
+                        Text("No figures given")
+                            .foregroundStyle(Brand.inkMuted)
+                    }
+                    ForEach(figures, id: \.name) { figure in
+                        ValueRow(figure.name, value: figure.amount)
+                    }
                 } header: {
-                    Text("In 100 g or 100 ml")
+                    SectionHeader("In 100 g or 100 ml")
                 }
                 Section {
-                    Text(label.allergenLine)
+                    // The warning mark when the packet names any, and always the words.
+                    NoticeRow(label.allergenLine, kind: label.allergens.isEmpty && label.traces.isEmpty ? .note : .warning)
                 } header: {
-                    Text("Allergens")
+                    SectionHeader("Allergens")
                 } footer: {
                     FooterText(MealCheck.caution)
                 }
@@ -143,7 +174,7 @@ struct FoodLabelView: View {
                         .accessibilityLabel("The ingredient or item this product is")
                         .onSubmit { save(label) }
                 } header: {
-                    Text("Used for")
+                    SectionHeader("Used for")
                 } footer: {
                     FooterText("Recipes and the shopping list that name this ingredient then use this label.")
                 }
@@ -156,7 +187,7 @@ struct FoodLabelView: View {
                 }
             } else {
                 Section {
-                    Text("This label has been deleted")
+                    NoticeRow("This label has been deleted")
                 }
             }
         }
@@ -169,6 +200,15 @@ struct FoodLabelView: View {
         .onDisappear {
             if loaded, let label = model.meals.label(barcode: barcode) { save(label) }
         }
+    }
+
+    /// Each figure the packet gave, in the order a label prints them.
+    private static func figures(_ figures: LabelFigures) -> [(name: String, amount: String)] {
+        let parts: [(TrackPick, Double?)] = [(.calories, figures.kcal), (.protein, figures.protein),
+                                             (.carbohydrate, figures.carbohydrate), (.sugars, figures.sugars),
+                                             (.fat, figures.fat), (.saturates, figures.saturates),
+                                             (.fibre, figures.fibre), (.salt, figures.salt)]
+        return parts.compactMap { pick, amount in amount.map { (pick.label, pick.text($0)) } }
     }
 
     private func save(_ label: FoodLabel) {

@@ -22,48 +22,116 @@ struct MealLineLabel: View {
             if let with = line.with {
                 Text(with)
                     .font(.footnote)
+                    .foregroundStyle(Brand.inkMuted)
             }
         }
     }
 }
 
-/// Today's Meals section: this person's meals, or everyone's when the device has no person set.
-/// Absent until the family has a recipe or a planned meal, so it adds nothing for anyone not using it.
+/// Today's Meals section: this person's meals, or everyone's when the device has no person set,
+/// then the way to the week and to the shopping list. Always there, since meals are the family's
+/// own entries and no source has to be on for them: with nothing planned it is two rows.
 struct MealsTodaySection: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let book = model.meals
-        if !book.recipes.isEmpty || !book.plan.meals.isEmpty {
-            let lines = model.mealLines(on: Date())
-            Section("Meals") {
-                ForEach(lines) { line in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(line.slot.label)
-                            .font(.footnote)
-                        MealLineLabel(line: line)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(line.spoken)
+        let lines = model.mealLines(on: Date())
+        Section {
+            ForEach(lines) { line in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(line.slot.label)
+                        .font(.footnote)
+                        .foregroundStyle(Brand.inkMuted)
+                    MealLineLabel(line: line)
                 }
-                NavigationLink(lines.isEmpty ? "Plan this week's meals" : "This week's meals") { MealWeekView() }
-                NavigationLink {
-                    GroceryListView()
-                } label: {
-                    ValueRow("Shopping list", value: book.list.summary)
-                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(line.spoken)
             }
+            NavigationLink(lines.isEmpty ? "Plan this week's meals" : "This week's meals") { MealWeekView() }
+            NavigationLink {
+                GroceryListView()
+            } label: {
+                ValueRow("Shopping list", value: book.list.summary)
+            }
+        } header: {
+            SectionHeader("Meals")
         }
     }
 }
 
-/// A week of meals, a day to a section and a row for each slot.
+/// A slot being given a new dish, for the sheet that adds it.
+private struct NewDishPlace: Identifiable {
+    let day: String
+    let slot: MealSlot
+    var id: String { "\(day)-\(slot.rawValue)" }
+}
+
+/// The week on show, with a step to the week before and the week after. The title goes above the
+/// arrows at the largest text sizes, where the three side by side would break it mid-word.
+private struct WeekStepper: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let title: String
+    @Binding var offset: Int
+
+    var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: 4) {
+                    titleText
+                    HStack {
+                        previous
+                        Spacer(minLength: 16)
+                        next
+                    }
+                }
+            } else {
+                HStack(spacing: 8) {
+                    previous
+                    titleText
+                    next
+                }
+            }
+        }
+        // Borderless, so each arrow takes its own tap in the row.
+        .buttonStyle(.borderless)
+    }
+
+    private var titleText: some View {
+        Text(title)
+            .font(.headline)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var previous: some View {
+        Button { offset -= 1 } label: { arrow("chevron.backward") }
+            .accessibilityLabel("Previous week")
+    }
+
+    private var next: some View {
+        Button { offset += 1 } label: { arrow("chevron.forward") }
+            .accessibilityLabel("Next week")
+    }
+
+    private func arrow(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.body.weight(.semibold))
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+    }
+}
+
+/// A week of meals, a day to a section: a row for each meal planned, and one to add a meal.
 struct MealWeekView: View {
     @Environment(AppModel.self) private var model
     @State private var offset: Int
     @State private var confirmingRepeat = false
     /// After a lock: the slot that was open, opened again with the dish and swap in it.
     @State private var reopening: KeptMealSlot?
+    /// The slot a new dish is being added to, in a sheet.
+    @State private var adding: NewDishPlace?
     private let reopenDish: KeptDish?
 
     /// `resuming` is the place kept when Inglenook locked: the week, and the slot and dish open in it.
@@ -80,27 +148,39 @@ struct MealWeekView: View {
         let book = model.meals
         // Dishes with an allergy warning, or that can't be checked for one (step 7).
         let marked = MealCheck.seriousDishes(on: days, in: book, people: model.mealPeople)
+        let today = MealDay.stamp(Date(), calendar: .current)
         Form {
             Section {
-                Button("Previous week") { offset -= 1 }
-                if offset != 0 {
-                    Button("This week") { offset = 0 }
-                }
-                Button("Next week") { offset += 1 }
-            } header: {
-                Text(weekTitle(days))
+                WeekStepper(title: weekTitle(days), offset: $offset)
             }
 
             ForEach(days, id: \.self) { day in
-                Section(Self.dayTitle(day)) {
-                    ForEach(MealSlot.allCases, id: \.self) { slot in
+                let lines = book.lines(on: day, for: nil, people: model.mealPeople)
+                Section {
+                    // Only the meals that are planned: an empty day is one row, not one for each slot.
+                    ForEach(MealSlot.allCases.filter { book.plan.meal(on: day, at: $0)?.dishes.isEmpty == false }, id: \.self) { slot in
                         NavigationLink {
                             MealSlotEditor(day: day, slot: slot)
                         } label: {
-                            let lines = book.lines(on: day, for: nil, people: model.mealPeople).filter { $0.slot == slot }
+                            let lines = lines.filter { $0.slot == slot }
                             MealSlotRow(slot: slot, lines: lines, flagged: lines.contains { marked.contains($0.dishID) })
                         }
                         .accessibilityIdentifier("meal-\(day)-\(slot.rawValue)")
+                    }
+                    Menu("Add a meal") {
+                        ForEach(MealSlot.allCases, id: \.self) { slot in
+                            Button(slot.label) { adding = NewDishPlace(day: day, slot: slot) }
+                        }
+                    }
+                    .accessibilityIdentifier("meal-add-\(day)")
+                } header: {
+                    if day == today {
+                        // `Color.primary`, so today stands out from the other days' grey.
+                        Text("Today, \(Self.dayTitle(day))")
+                            .fontWeight(.semibold)
+                            .foregroundStyle(Color.primary)
+                    } else {
+                        SectionHeader(Self.dayTitle(day))
                     }
                 }
             }
@@ -139,6 +219,18 @@ struct MealWeekView: View {
             }
         }
         .navigationTitle("Meals")
+        .toolbar {
+            if offset != 0 {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("This week") { offset = 0 }
+                }
+            }
+        }
+        .sheet(item: $adding) { new in
+            NavigationStack {
+                DishEditor(day: new.day, slot: new.slot, dishID: nil, inSheet: true)
+            }
+        }
         .confirmationDialog("Replace this week's meals with the week before?", isPresented: $confirmingRepeat, titleVisibility: .visible) {
             Button("Replace this week", role: .destructive) { repeatWeek() }
         }
@@ -157,9 +249,15 @@ struct MealWeekView: View {
         model.setMeals { $0.repeatWeek(from: from, onto: onto) }
     }
 
+    /// "This week", or the days it runs between: "21 to 27 December", "28 December to 3 January".
     private func weekTitle(_ days: [String]) -> String {
-        guard let first = days.first, let date = MealDay.date(first, calendar: .current) else { return "Week" }
-        return "Week of \(date.formatted(.dateTime.day().month(.wide)))"
+        if offset == 0 { return "This week" }
+        let calendar = Calendar.current
+        guard let first = days.first.flatMap({ MealDay.date($0, calendar: calendar) }),
+              let last = days.last.flatMap({ MealDay.date($0, calendar: calendar) }) else { return "Week" }
+        let sameMonth = calendar.component(.month, from: first) == calendar.component(.month, from: last)
+        let from = sameMonth ? first.formatted(.dateTime.day()) : first.formatted(.dateTime.day().month(.wide))
+        return "\(from) to \(last.formatted(.dateTime.day().month(.wide)))"
     }
 
     /// "Monday 4 January".
@@ -180,20 +278,22 @@ private struct MealSlotRow: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(slot.label)
                 .font(.footnote)
-            if lines.isEmpty {
-                Text("Nothing planned")
-            }
+                .foregroundStyle(Brand.inkMuted)
             ForEach(lines) { line in
                 MealLineLabel(line: line)
             }
             if flagged {
                 // Words as well as the mark, so it doesn't rest on a symbol or a colour.
-                Label("Check for allergies", systemImage: "exclamationmark.triangle.fill")
-                    .font(.footnote)
+                Label {
+                    Text("Check for allergies")
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle").foregroundStyle(Brand.emberInk)
+                }
+                .font(.footnote)
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel((lines.isEmpty ? "\(slot.label): nothing planned" : lines.map(\.spoken).joined(separator: ". "))
+        .accessibilityLabel((lines.isEmpty ? slot.label : lines.map(\.spoken).joined(separator: ". "))
             + (flagged ? ". Check for allergies" : ""))
     }
 }
@@ -207,14 +307,10 @@ struct MealWarningsSection: View {
         if !warnings.isEmpty {
             Section {
                 ForEach(warnings) { warning in
-                    if warning.isSerious {
-                        Label(warning.text, systemImage: "exclamationmark.triangle.fill")
-                    } else {
-                        Text(warning.text)
-                    }
+                    NoticeRow(warning.text, kind: warning.isSerious ? .warning : .note)
                 }
             } header: {
-                Text("Worth a look")
+                SectionHeader("Worth a look")
             } footer: {
                 FooterText(MealCheck.caution)
             }
@@ -229,6 +325,7 @@ struct MealSlotEditor: View {
     let slot: MealSlot
     /// After a lock: the dish form that was open, opened again as it was left.
     @State private var reopening: KeptDish?
+    @State private var adding = false
 
     init(day: String, slot: MealSlot, resuming: KeptDish? = nil) {
         self.day = day
@@ -245,6 +342,7 @@ struct MealSlotEditor: View {
             Section {
                 if dishes.isEmpty {
                     Text("Nothing planned")
+                        .foregroundStyle(Brand.inkMuted)
                 }
                 ForEach(dishes) { dish in
                     NavigationLink {
@@ -265,9 +363,7 @@ struct MealSlotEditor: View {
                         model.setMeals { $0.plan.remove(dish: id) }
                     }
                 }
-                NavigationLink(dishes.isEmpty ? "Add a dish" : "Add another dish") {
-                    DishEditor(day: day, slot: slot, dishID: nil)
-                }
+                Button(dishes.isEmpty ? "Add a dish" : "Add another dish") { adding = true }
             } footer: {
                 FooterText("One dish for a meal everyone shares. Add another when someone is having something different.")
             }
@@ -276,11 +372,16 @@ struct MealSlotEditor: View {
 
             if !twice.isEmpty {
                 Section {
-                    Text("\(twice.formatted(.list(type: .and))) \(twice.count == 1 ? "is" : "are") down for more than one dish here.")
+                    NoticeRow("\(twice.formatted(.list(type: .and))) \(twice.count == 1 ? "is" : "are") down for more than one dish here.", kind: .warning)
                 }
             }
         }
         .navigationTitle("\(slot.label), \(MealWeekView.dayTitle(day))")
+        .sheet(isPresented: $adding) {
+            NavigationStack {
+                DishEditor(day: day, slot: slot, dishID: nil, inSheet: true)
+            }
+        }
         .navigationDestination(item: $reopening) { dish in
             DishEditor(day: day, slot: slot, dishID: dish.dishID, resuming: dish)
         }
@@ -291,7 +392,8 @@ struct MealSlotEditor: View {
 }
 
 /// Adds a dish to a slot, or changes or removes one: what it is, who is eating it, whether it is
-/// leftovers, and any swaps.
+/// leftovers, and any swaps. A new dish is a sheet; one being changed is a pushed screen, which
+/// swaps its back button for Cancel once something differs, so a change is never dropped unseen.
 struct DishEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -300,14 +402,19 @@ struct DishEditor: View {
     let dishID: UUID?
     /// The form as it was left when Inglenook locked, to carry on from.
     var resuming: KeptDish?
+    /// True when it is the root of a sheet, which always offers Cancel.
+    var inSheet = false
 
     @State private var loaded = false
     @State private var draft = Dish(title: "", eaters: [])
-    @State private var error: String?
+    /// The dish as it was when the form opened, to tell whether anything has changed.
+    @State private var original: Dish?
+    @State private var confirmingDiscard = false
     /// After a lock: the swap form that was open, opened again as it was left.
     @State private var reopeningSwap: KeptSwap?
 
     private var saved: Dish? { dishID.flatMap { model.meals.plan.dish($0) } }
+    private var changed: Bool { original.map { $0 != draft } ?? false }
 
     var body: some View {
         let people = model.mealPeople
@@ -337,6 +444,7 @@ struct DishEditor: View {
             Section {
                 if people.isEmpty {
                     Text("Nobody to choose yet")
+                        .foregroundStyle(Brand.inkMuted)
                 }
                 ForEach(people) { person in
                     Toggle(person.name, isOn: Binding(
@@ -350,7 +458,7 @@ struct DishEditor: View {
                     Button("Everyone") { draft.eaters = people.map(\.id) }
                 }
             } header: {
-                Text("Who's eating")
+                SectionHeader("Who's eating")
             } footer: {
                 FooterText(people.isEmpty
                     ? "Add the family in Settings, People to say who is eating. Until then a recipe is bought as it stands."
@@ -379,6 +487,7 @@ struct DishEditor: View {
                             Text(swap.title)
                             Text("For \(names(swap.eaters))")
                                 .font(.footnote)
+                                .foregroundStyle(Brand.inkMuted)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -388,21 +497,13 @@ struct DishEditor: View {
                     NavigationLink("Add a swap") { SwapEditor(dish: $draft, swapID: nil, keep: { kept(swap: $0) }) }
                 }
             } header: {
-                Text("Swaps")
+                SectionHeader("Swaps")
             } footer: {
                 FooterText("For someone having a different version, such as veggie sausages with the same mash.")
             }
 
             // Checked as it is edited, so a swap or a change of eaters shows at once.
             MealWarningsSection(warnings: MealCheck.warnings(for: checked, in: model.meals, people: people))
-
-            Section {
-                Button(dishID == nil ? "Add to the plan" : "Save dish") { save() }
-                    .disabled(draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                if let error {
-                    Text(error)
-                }
-            }
 
             if saved != nil {
                 Section {
@@ -414,6 +515,28 @@ struct DishEditor: View {
             }
         }
         .navigationTitle(dishID == nil ? "New dish" : "Dish")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .navigationBarBackButtonHidden(changed)
+        .interactiveDismissDisabled(changed)
+        .toolbar {
+            if inSheet || changed {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        if changed { confirmingDiscard = true } else { dismiss() }
+                    }
+                }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button(dishID == nil ? "Add" : "Save") { save() }
+                    .disabled(draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .confirmationDialog("Discard what you changed?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
+            Button("Discard changes", role: .destructive) { dismiss() }
+            Button("Keep editing", role: .cancel) {}
+        }
         .onAppear(perform: load)
         .navigationDestination(item: $reopeningSwap) { swap in
             SwapEditor(dish: $draft, swapID: swap.swapID, keep: { kept(swap: $0) }, resuming: swap)
@@ -461,15 +584,18 @@ struct DishEditor: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
-        if let resuming {
-            draft = resuming.draft
-            reopeningSwap = resuming.swap
-        } else if let saved {
+        if let saved {
             draft = saved
         } else {
             // A new dish starts with everyone who isn't already eating something else here.
             let taken = model.meals.plan.meal(on: day, at: slot)?.eaters ?? []
             draft.eaters = model.mealPeople.map(\.id).filter { !taken.contains($0) }
+        }
+        original = draft
+        // A form kept across a lock carries on as it was left, and counts as changed.
+        if let resuming {
+            draft = resuming.draft
+            reopeningSwap = resuming.swap
         }
     }
 
@@ -513,6 +639,13 @@ struct SwapEditor: View {
     @State private var eaters: [UUID] = []
     @State private var without = ""
     @State private var with = ""
+    /// The form as it was when it opened, to tell whether anything has changed.
+    @State private var original: KeptSwap?
+    @State private var confirmingDiscard = false
+    @ScaledMetric(relativeTo: .body) private var boxHeight: CGFloat = 100
+
+    private var current: KeptSwap { KeptSwap(swapID: swapID, title: title, eaters: eaters, without: without, with: with) }
+    private var changed: Bool { original.map { $0 != current } ?? false }
 
     var body: some View {
         let people = model.mealPeople.filter { dish.eaters.contains($0.id) }
@@ -532,7 +665,7 @@ struct SwapEditor: View {
                         }))
                 }
             } header: {
-                Text("Who has the swap")
+                SectionHeader("Who has the swap")
             }
 
             Section {
@@ -544,43 +677,61 @@ struct SwapEditor: View {
 
             Section {
                 TextEditor(text: $with)
-                    .frame(minHeight: 100)
+                    .frame(minHeight: boxHeight)
                     .accessibilityLabel("What they have in its place, one on each line")
             } header: {
-                Text("Has instead")
+                SectionHeader("Has instead")
             } footer: {
                 FooterText("One on each line, for one portion, such as \"2 veggie sausages\".")
             }
-
-            Section {
-                Button("Save swap") { save() }
+        }
+        .navigationTitle(swapID == nil ? "New swap" : "Swap")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        // Back would drop what was typed without a word, so once something differs it is Cancel.
+        .navigationBarBackButtonHidden(changed)
+        .interactiveDismissDisabled(changed)
+        .toolbar {
+            if changed {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { confirmingDiscard = true }
+                }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button(swapID == nil ? "Add" : "Save") { save() }
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || eaters.isEmpty)
             }
         }
-        .navigationTitle(swapID == nil ? "New swap" : "Swap")
+        .confirmationDialog("Discard what you changed?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
+            Button("Discard changes", role: .destructive) { dismiss() }
+            Button("Keep editing", role: .cancel) {}
+        }
         .scrollDismissesKeyboard(.immediately)
         .onAppear(perform: load)
         // A lock keeps the swap form as typed, with the dish form under it (Michael's decision, 23 Dec 2026).
         .keepsPlaceOnLock { place in
-            place.mealWeek = keep(KeptSwap(swapID: swapID, title: title, eaters: eaters, without: without, with: with))
+            place.mealWeek = keep(current)
         }
     }
 
     private func load() {
         guard !loaded else { return }
         loaded = true
+        if let swap = dish.swaps.first(where: { $0.id == swapID }) {
+            title = swap.title
+            eaters = swap.eaters
+            without = swap.without.joined(separator: ", ")
+            with = swap.with.map(\.line).joined(separator: "\n")
+        }
+        original = current
+        // A form kept across a lock carries on as it was left, and counts as changed.
         if let resuming {
             title = resuming.title
             eaters = resuming.eaters
             without = resuming.without
             with = resuming.with
-            return
         }
-        guard let swap = dish.swaps.first(where: { $0.id == swapID }) else { return }
-        title = swap.title
-        eaters = swap.eaters
-        without = swap.without.joined(separator: ", ")
-        with = swap.with.map(\.line).joined(separator: "\n")
     }
 
     private func save() {
