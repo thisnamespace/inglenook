@@ -28,15 +28,12 @@ struct ProfilesSection: View {
             ForEach(untagged, id: \.self) { name in
                 Button("Add a profile for \(name)") { add(name) }
             }
-            TextField("Name", text: $newName)
-                .onSubmit { add(newName) }
-            Button("Add profile") { add(newName) }
-                .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            AddRow("Name", text: $newName, addLabel: "Add profile") { add(newName) }
             if let error {
-                Text(error)
+                NoticeRow(error, kind: .problem)
             }
         } header: {
-            Text("Profiles")
+            SectionHeader("Profiles")
         } footer: {
             FooterText("Ages, likes, food, allergies and more, so suggestions suit everyone. Kept in Inglenook's vault on this device. What a brain may see of them is set in Settings, Connections, Profiles.")
         }
@@ -55,6 +52,65 @@ struct ProfilesSection: View {
     }
 }
 
+/// One row that adds to the list above it: type, then Return, or the plus button that shows once
+/// there is something to add, for when the keyboard covers the list. The button's name is what
+/// VoiceOver says, so it reads as the action: "Add profile".
+struct AddRow: View {
+    let prompt: String
+    @Binding var text: String
+    let addLabel: String
+    /// Upright, so a long prompt wraps at large text instead of being cut off.
+    var wraps = false
+    /// What VoiceOver calls the field, when the prompt is an example and not a name.
+    var fieldLabel: String?
+    let add: () -> Void
+
+    init(_ prompt: String, text: Binding<String>, addLabel: String, wraps: Bool = false, fieldLabel: String? = nil,
+         add: @escaping () -> Void) {
+        self.prompt = prompt
+        _text = text
+        self.addLabel = addLabel
+        self.wraps = wraps
+        self.fieldLabel = fieldLabel
+        self.add = add
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Group {
+                if let fieldLabel {
+                    field.accessibilityLabel(fieldLabel)
+                } else {
+                    field
+                }
+            }
+            .onSubmit(add)
+            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Button(action: add) {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.title2)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                // 44 points to tap, without making the row taller than the ones beside it.
+                .padding(.vertical, -10)
+                .accessibilityLabel(addLabel)
+            }
+        }
+    }
+}
+
+private extension AddRow {
+    @ViewBuilder var field: some View {
+        if wraps {
+            TextField(prompt, text: $text, axis: .vertical)
+        } else {
+            TextField(prompt, text: $text)
+        }
+    }
+}
+
 /// A profile's name, with whether it's you, whether it's a child and their age.
 struct ProfileRow: View {
     let profile: FamilyProfile
@@ -65,7 +121,7 @@ struct ProfileRow: View {
             Text(profile.name)
             Text(summary)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Brand.inkMuted)
         }
         .accessibilityElement(children: .combine)
     }
@@ -98,7 +154,7 @@ struct OwnerSection: View {
                     }
                 }
             } header: {
-                Text("You")
+                SectionHeader("You")
             } footer: {
                 FooterText("Your own likes, food and Apple Health link are kept in this profile. Inglenook started it as Me: rename it, or pick your own profile. It stays on this device, so a copy opened on someone else's phone doesn't make them you.")
             }
@@ -127,7 +183,7 @@ struct DaysOutSection: View {
                 ForEach(Budget.allCases, id: \.self) { Text($0.label).tag($0) }
             }
         } header: {
-            Text("Days out")
+            SectionHeader("Days out")
         } footer: {
             FooterText("A town, or the first half of your postcode. Never your address: a full postcode is cut to its first half.")
         }
@@ -186,7 +242,7 @@ struct ProfileEditor: View {
             }
 
             if let error {
-                Section { Text(error) }
+                Section { NoticeRow(error, kind: .problem) }
             }
 
             ForEach(FamilyProfile.Field.allCases, id: \.self) { field in
@@ -200,15 +256,13 @@ struct ProfileEditor: View {
                     }
                     .onSubmit(saveNotes)
             } header: {
-                Text("Notes")
+                SectionHeader("Notes")
             } footer: {
                 FooterText("Up to \(FamilyProfile.maxNotesLength) characters. Only Claude, ChatGPT or Gemini on your own key sees notes, and only with Profiles set to Everything.")
             }
 
             Section {
-                Button(role: .destructive) { confirmDelete = true } label: {
-                    Text("Delete profile").foregroundStyle(Brand.danger)
-                }
+                Button("Delete profile", role: .destructive) { confirmDelete = true }
             }
         }
         .navigationTitle(profile.name)
@@ -242,7 +296,7 @@ struct ProfileEditor: View {
                         if tag.learned {
                             Text(tag.provenance)
                                 .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Brand.inkMuted)
                         }
                     }
                     #if os(macOS)
@@ -262,12 +316,10 @@ struct ProfileEditor: View {
                 let gone = offsets.map { tags[$0].id }
                 model.update { vault in gone.forEach { vault.profiles.removeTag($0, from: field, for: profileID) } }
             }
-            TextField(field.newPrompt, text: Binding(get: { newTags[field] ?? "" }, set: { newTags[field] = $0 }))
-                .onSubmit { addTag(field) }
-            Button("Add to \(field.phrase)") { addTag(field) }
-                .disabled((newTags[field] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            AddRow(field.newPrompt, text: Binding(get: { newTags[field] ?? "" }, set: { newTags[field] = $0 }),
+                   addLabel: "Add to \(field.phrase)") { addTag(field) }
         } header: {
-            Text(field.name)
+            SectionHeader(field.name)
         } footer: {
             FooterText(field == .allergies
                 ? "\(field.example). Allergies go to a brain whenever it may see ages and interests, so no suggestion ignores one."
@@ -350,7 +402,7 @@ struct KnowsProfilesSections: View {
         Section {
             if book.people.isEmpty {
                 Text("No profiles yet")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Brand.inkMuted)
             }
             ForEach(book.people) { profile in
                 NavigationLink {
@@ -364,7 +416,7 @@ struct KnowsProfilesSections: View {
             }
             NavigationLink("People and profiles") { PeopleView() }
         } header: {
-            Text("Profiles")
+            SectionHeader("Profiles")
         } footer: {
             FooterText(model.vault.policy.grant(for: .profiles).access >= .read
                 ? "Tap a profile to change or delete anything in it. Brains see profiles as Profiles in Connections allows."
@@ -381,7 +433,7 @@ struct KnowsProfilesSections: View {
                             Text("\(person.name), \(field.phrase): \(tag.text)")
                             Text("\(tag.provenance). \(tag.addedAt.formatted(date: .abbreviated, time: .omitted))")
                                 .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Brand.inkMuted)
                         }
                     }
                 }
@@ -392,7 +444,7 @@ struct KnowsProfilesSections: View {
                     }
                 }
             } header: {
-                Text("Learned for profiles")
+                SectionHeader("Learned for profiles")
             }
         }
     }

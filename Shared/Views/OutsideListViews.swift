@@ -32,7 +32,7 @@ private struct RemindersListSection: View {
         let access = entry?.access ?? .bothWays
         Section {
             if let problem = model.remindersListProblem {
-                Text(problem)
+                NoticeRow(problem, kind: .warning)
             } else {
                 Picker("List", selection: Binding(
                     get: { entry?.listID ?? "" },
@@ -59,17 +59,18 @@ private struct RemindersListSection: View {
                             Text(choice.label).tag(choice)
                         }
                     }
-                    Text(OutsideListKind.reminders.sees(entry.access))
+                    // Who sees what, said before anything is written.
+                    NoticeRow(OutsideListKind.reminders.sees(entry.access))
                     if entry.access != .off {
                         Button("Check now") { Task { await model.syncOutsideLists() } }
                     }
                     if let note = model.outsideListNotes[OutsideListKind.reminders.rawValue] {
-                        Text(note)
+                        NoticeRow(note)
                     }
                 }
             }
         } header: {
-            Text("Reminders")
+            SectionHeader("Reminders")
         } footer: {
             FooterText(entry == nil
                 ? "Pick a list of its own for shopping, such as Groceries. Then say \"Siri, add milk to the Groceries list\" on an iPhone, a Watch or a HomePod."
@@ -134,26 +135,36 @@ private struct HomeAssistantListSection: View {
                             Text(choice.label).tag(choice)
                         }
                     }
-                    Text(OutsideListKind.homeAssistant.sees(entry.access))
+                    NoticeRow(OutsideListKind.homeAssistant.sees(entry.access))
                     if entry.access != .off {
                         Button("Check now") { Task { await model.syncOutsideLists() } }
                     }
                     if let note = model.outsideListNotes[OutsideListKind.homeAssistant.rawValue] {
-                        Text(note)
+                        NoticeRow(note)
                     }
                 }
                 Button("Find lists again") { Task { await loadLists() } }
                 Button("Disconnect Home Assistant", role: .destructive) { confirmingDisconnect = true }
             }
             if let problem {
-                Text(problem)
+                NoticeRow(problem, kind: .problem)
             }
+            HowThisWorksLink(ready ? "How Alexa adds to the list" : "Setting up Home Assistant", paragraphs: ready
+                ? ["Pick Alexa's shopping list, then say \"Alexa, add milk to my shopping list\".",
+                   "It appears here the next time Inglenook is open and can reach your Home Assistant.",
+                   "To stop Alexa seeing the list, choose Voice adds only or Off.",
+                   "Inglenook talks only to your Home Assistant, never to Amazon."]
+                : ["For Echo devices. The address is your Home Assistant's, such as homeassistant.local:8123, and the token is a long-lived access token.",
+                   "Make the token in Home Assistant under your profile, Security.",
+                   "Home Assistant 2026.7 or later shows Alexa's shopping list as a to-do list through its Alexa Devices integration.",
+                   "Inglenook talks only to your Home Assistant, never to Amazon.",
+                   "That integration rests on an Amazon interface that isn't published, so it may stop working without notice."])
         } header: {
-            Text("Alexa, through Home Assistant")
+            SectionHeader("Alexa, through Home Assistant")
         } footer: {
             FooterText(ready
-                ? "Pick Alexa's shopping list, then say \"Alexa, add milk to my shopping list\". It appears here the next time Inglenook is open and can reach your Home Assistant. To stop Alexa seeing the list, choose Voice adds only or Off."
-                : "For Echo devices. The address is your Home Assistant's, such as homeassistant.local:8123, and the token is a long-lived access token. Home Assistant 2026.7 or later shows Alexa's shopping list as a to-do list through its Alexa Devices integration. Inglenook talks only to your Home Assistant, never to Amazon. Make the token in Home Assistant under your profile, Security. That integration rests on an Amazon interface that isn't published, so it may stop working without notice.")
+                ? "Say \"Alexa, add milk to my shopping list\", and it appears here the next time Inglenook can reach your Home Assistant."
+                : "For Echo devices, with an address such as homeassistant.local:8123. Inglenook talks only to your Home Assistant, never to Amazon.")
         }
         .task { if ready { await loadLists() } }
         .confirmationDialog("Disconnect Home Assistant?", isPresented: $confirmingDisconnect, titleVisibility: .visible) {

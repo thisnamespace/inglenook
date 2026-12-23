@@ -38,10 +38,10 @@ struct HealthWeekSection: View {
                         }
                     }
                     if let note {
-                        Text(note)
+                        NoticeRow(note)
                     }
                 } header: {
-                    Text("\(person.name)'s meals today")
+                    SectionHeader("\(person.name)'s meals today")
                 } footer: {
                     FooterText(access == .readWrite
                                ? "I ate this writes the meal's figures to Apple Health, marked as Inglenook's. If your diet app logs the same meal, Health will hold it twice."
@@ -54,7 +54,7 @@ struct HealthWeekSection: View {
                 let week = MealTracking.week(past, for: person.id, in: book)
                 Section {
                     if past.isEmpty {
-                        Text("Nothing to compare until the week starts")
+                        Text("Nothing to compare until the week starts").foregroundStyle(Brand.inkMuted)
                     }
                     ForEach(figures, id: \.self) { pick in
                         if days.contains(today) {
@@ -65,7 +65,7 @@ struct HealthWeekSection: View {
                         }
                     }
                 } header: {
-                    Text("Planned and eaten")
+                    SectionHeader("Planned and eaten")
                 } footer: {
                     FooterText("Eaten comes from Apple Health, from any app that logs food there. It is read when you look and never kept. If you didn't let Inglenook read a figure, it shows as nothing logged.")
                 }
@@ -110,11 +110,19 @@ struct HealthSourceSection: View {
             if let person = HealthNutrition.person(in: model.vault.profiles) {
                 Text("For \(person.name), on this device")
             } else if let problem = HealthNutrition.problem(in: model.vault.profiles) {
-                Text(problem)
+                NoticeRow(problem, kind: .warning)
             }
             if let note = model.healthNote {
-                Text(note)
+                NoticeRow(note)
             }
+            HowThisWorksLink(paragraphs: [
+                "Apple Health is on iPhone and iPad.",
+                "Read only shows what you ate, from any app that logs food to Health, beside what you planned, on the week's Tracking screen.",
+                "Read and write also lets you mark a planned meal as eaten, which writes its figures to Health.",
+                "If you log meals in another app that writes to Health, choose Read only, or Health will hold those meals twice.",
+                "Turning this off leaves what Inglenook wrote in Health until you remove it here or in the Health app.",
+                "No brain sees any of it."
+            ])
             Button("Remove what Inglenook wrote", role: .destructive) { confirming = true }
                 .confirmationDialog("Remove every meal Inglenook wrote to Apple Health?", isPresented: $confirming, titleVisibility: .visible) {
                     Button("Remove them", role: .destructive) {
@@ -122,7 +130,7 @@ struct HealthSourceSection: View {
                     }
                 }
         } footer: {
-            FooterText("Apple Health is on iPhone and iPad. Read only shows what you ate, from any app that logs food to Health, beside what you planned, on the week's Tracking screen. Read and write also lets you mark a planned meal as eaten, which writes its figures to Health. If you log meals in another app that writes to Health, choose Read only, or Health will hold those meals twice. Turning this off leaves what Inglenook wrote in Health until you remove it here or in the Health app. No brain sees any of it.")
+            FooterText("Read only shows what you ate beside what you planned. No brain sees any of it.")
         }
     }
 }

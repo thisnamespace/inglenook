@@ -136,11 +136,6 @@ struct CheckInDayEditor: View {
                         TextField("Note, such as what got in the way", text: $note, axis: .vertical)
                         Stepper(planned == 0 ? "No planned length" : "Planned: \(planned) minutes", value: $planned,
                                 in: 0...CheckInEntry.longestPlanned, step: 5)
-                        Button("Save note") {
-                            model.annotate(checkIn, day: entry.day, note: note, planned: planned)
-                            dismiss()
-                        }
-                        .disabled(CheckInEntry.cleanNote(note) == entry.note && CheckInEntry.cleanPlanned(planned) == entry.planned)
                     } header: {
                         SectionHeader("Note")
                     } footer: {
@@ -173,8 +168,19 @@ struct CheckInDayEditor: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                // Saves the note and the planned length. A correction below is its own button.
+                if model.extraSupport.has(.learning) {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") {
+                            model.annotate(checkIn, day: entry.day, note: note, planned: planned)
+                            dismiss()
+                        }
+                        .disabled(CheckInEntry.cleanNote(note) == entry.note && CheckInEntry.cleanPlanned(planned) == entry.planned)
+                    }
+                }
             }
         }
+        .presentationDetents([.medium, .large])
     }
 
     /// The picked time on the entry's own day.
@@ -206,12 +212,12 @@ struct CheckInsKnownSection: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(model.checkInTitle(checkIn))
-                            Text(summary(checkIn)).font(.footnote).foregroundStyle(.secondary)
+                            Text(summary(checkIn)).font(.footnote).foregroundStyle(Brand.inkMuted)
                         }
                     }
                 }
             } header: {
-                Text("Check-ins")
+                SectionHeader("Check-ins")
             } footer: {
                 FooterText("Each day a check-in was due: what was answered and when, and any note or planned length. Tap one to see, change or delete them.")
             }
@@ -257,7 +263,7 @@ struct CheckInKnownView: View {
                 CheckInTrialSection(checkInID: checkInID)
 
                 Section {
-                    if days.isEmpty { Text("Nothing recorded yet") }
+                    if days.isEmpty { Text("Nothing recorded yet").foregroundStyle(Brand.inkMuted) }
                     ForEach(days, id: \.day) { entry in
                         Button {
                             editing = entry

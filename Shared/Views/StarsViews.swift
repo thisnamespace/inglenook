@@ -1,15 +1,17 @@
 import InglenookCore
 import SwiftUI
 
-/// "+1 ★" after a ticked chore, with Undo, as in Mail's undo bar. It goes after a few seconds.
+/// "+1" and a star after a ticked chore, with Undo, as in Mail's undo bar. It goes after a few seconds.
 struct StarBanner: View {
     @Environment(AppModel.self) private var model
     let award: StarAward
 
     var body: some View {
         HStack {
-            Text("+\(award.stars) ★ for \(award.person)")
+            // The star is a symbol, and VoiceOver hears the words.
+            Text("+\(award.stars) \(Image(systemName: "star.fill")) for \(award.person)")
                 .font(.headline)
+                .accessibilityLabel(StarWords.earned(award.stars, by: award.person))
             Spacer()
             Button("Undo") { model.undoStar(award) }
                 .buttonStyle(.bordered)
@@ -23,6 +25,12 @@ struct StarBanner: View {
             if model.lastStar?.id == award.id { model.lastStar = nil }
         }
     }
+}
+
+/// A count of stars in words, for VoiceOver, where the screen shows the star symbol.
+enum StarWords {
+    static func count(_ stars: Int) -> String { stars == 1 ? "1 star" : "\(stars) stars" }
+    static func earned(_ stars: Int, by person: String) -> String { "Plus \(count(stars)) for \(person)" }
 }
 
 /// Settings, People, Chore stars: the switch, who collects stars, each child's goal and what each
@@ -45,7 +53,7 @@ struct StarsSettingsView: View {
             if book.on {
                 Section {
                     if model.vault.people.isEmpty {
-                        Text("Add names in People first.")
+                        NoticeRow("Add names in People first.")
                     }
                     ForEach(model.vault.people, id: \.self) { person in
                         Toggle(person, isOn: Binding(
@@ -74,8 +82,10 @@ struct StarsSettingsView: View {
                                     in: 1...StarBook.maxStarsPerChore) {
                                 VStack(alignment: .leading) {
                                     Text(chore.title)
-                                    Text("\(chore.person ?? ""), \(book.value(of: chore.id)) ★")
+                                    Text("\(chore.person ?? ""), \(book.value(of: chore.id)) \(Image(systemName: "star.fill"))")
                                         .font(.footnote)
+                                        .foregroundStyle(Brand.inkMuted)
+                                        .accessibilityLabel("\(chore.person ?? ""), \(StarWords.count(book.value(of: chore.id)))")
                                 }
                             }
                         }
@@ -107,8 +117,11 @@ private struct GoalSection: View {
             ValueRow("Stars", value: "\(book.total(for: person))")
             TextField("What they're saving for", text: $name)
                 .onSubmit(save)
-            Stepper("Goal: \(target) ★", value: $target, in: 1...StarGoal.maxTarget)
-                .onChange(of: target) { _, _ in save() }
+            Stepper(value: $target, in: 1...StarGoal.maxTarget) {
+                Text("Goal: \(target) \(Image(systemName: "star.fill"))")
+                    .accessibilityLabel("Goal: \(StarWords.count(target))")
+            }
+            .onChange(of: target) { _, _ in save() }
             if let goal = book.goal(for: person) {
                 Button("Claim \(goal.name)") {
                     model.setStars { $0.claim(goalFor: person) }
@@ -156,7 +169,9 @@ struct StarsHistoryView: View {
                         HStack {
                             Text(choreTitle(award.choreID))
                             Spacer()
-                            Text("\(award.person), \(award.stars) ★")
+                            Text("\(award.person), \(award.stars) \(Image(systemName: "star.fill"))")
+                                .foregroundStyle(Brand.inkMuted)
+                                .accessibilityLabel("\(award.person), \(StarWords.count(award.stars))")
                         }
                         .accessibilityElement(children: .combine)
                     }

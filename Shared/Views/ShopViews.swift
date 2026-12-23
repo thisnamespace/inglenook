@@ -34,13 +34,10 @@ struct ShopsSettingsView: View {
                         set: { on in model.setMeals { $0.shops.setUsed(shop, on) } }))
                 }
                 // Upright, so the prompt wraps at large text on a narrow iPad instead of being cut off.
-                TextField("Somewhere else, such as Butcher", text: $newShop, axis: .vertical)
-                    .accessibilityLabel("Another shop's name")
-                    .onSubmit(addShop)
-                Button("Add this shop", action: addShop)
-                    .disabled(newShop.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                AddRow("Somewhere else, such as Butcher", text: $newShop, addLabel: "Add this shop", wraps: true,
+                       fieldLabel: "Another shop's name", add: addShop)
             } header: {
-                Text("Your shops")
+                SectionHeader("Your shops")
             } footer: {
                 FooterText("Inglenook can open a search for an item at most of these. The Co-op and shops you add yourself have none, and M&S opens Ocado, which sells its food.")
             }
@@ -53,7 +50,7 @@ struct ShopsSettingsView: View {
                     }
                     rulePicker("Name brands", subject: .nameBrands, none: "As their aisle", rules: rules, cheapest: true)
                 } header: {
-                    Text("Where things come from")
+                    SectionHeader("Where things come from")
                 } footer: {
                     FooterText("The most particular rule wins: an item you moved, then name brands, then its aisle, then everything else. Cheapest needs prices. Until some have been checked it uses the first of your shops.")
                 }
@@ -73,7 +70,7 @@ struct ShopsSettingsView: View {
                         model.setMeals { book in book.shops.rules.removeAll { gone.contains($0.id) } }
                     }
                 } header: {
-                    Text("Items you moved")
+                    SectionHeader("Items you moved")
                 } footer: {
                     FooterText("Made when you choose a shop for one item. Swipe to remove one.")
                 }
@@ -93,7 +90,7 @@ struct ShopsSettingsView: View {
                         model.setMeals { $0.prices = [] }
                     }
                 } header: {
-                    Text("Prices seen")
+                    SectionHeader("Prices seen")
                 } footer: {
                     FooterText("Kept on your devices for a week, then dropped. Swipe to forget one.")
                 }
@@ -145,6 +142,9 @@ private struct PriceCheckSettingsSection: View {
 
     var body: some View {
         let settings = model.meals.priceChecks
+        let brain = model.priceCheckBrain.kind
+        let who = PriceCheck.searcher(brain).map { "\($0) on your own key" } ?? "Claude, ChatGPT or Gemini on your own key"
+        let charges = PriceCheck.provider(brain).map { "\($0) charges" } ?? "The provider charges"
         Section {
             Toggle(model.priceChecker.map { "Check prices with \($0)" } ?? "Check prices", isOn: Binding(
                 get: { settings.on },
@@ -158,18 +158,21 @@ private struct PriceCheckSettingsSection: View {
                         Text("On \(day.1)").tag(Int?.some(day.0))
                     }
                 }
-                Text(PriceCheck.lastCheckedText(settings))
+                NoticeRow(PriceCheck.lastCheckedText(settings))
                 if let problem = model.priceCheckProblem {
-                    Text(problem)
+                    NoticeRow(problem, kind: .warning)
                 }
             }
+            HowThisWorksLink("What a price check sends", paragraphs: [
+                "A check sends the names of the items on a Cheapest rule, and the names of your shops, to \(who), which searches the web for them. Nothing else goes.",
+                "\(charges) your account for each search, and a check asks about 10 items at most.",
+                "A weekly check runs when you next open Inglenook on or after its day.",
+                "Every price is about: loyalty prices and multibuys aren't seen."
+            ])
         } header: {
-            Text("Prices")
+            SectionHeader("Prices")
         } footer: {
-            let brain = model.priceCheckBrain.kind
-            let who = PriceCheck.searcher(brain).map { "\($0) on your own key" } ?? "Claude, ChatGPT or Gemini on your own key"
-            let charges = PriceCheck.provider(brain).map { "\($0) charges" } ?? "The provider charges"
-            FooterText("A check sends the names of the items on a Cheapest rule, and the names of your shops, to \(who), which searches the web for them. Nothing else goes. \(charges) your account for each search, and a check asks about 10 items at most. A weekly check runs when you next open Inglenook on or after its day. Every price is about: loyalty prices and multibuys aren't seen.")
+            FooterText("A check sends the names of the items on a Cheapest rule, and of your shops, to \(who). Nothing else goes.")
         }
     }
 }
@@ -198,10 +201,10 @@ struct ShopListsSection: View {
                         Task { await model.checkPrices() }
                     }
                     .disabled(model.checkingPrices)
-                    Text(model.priceNote ?? PriceCheck.lastCheckedText(book.priceChecks))
+                    NoticeRow(model.priceNote ?? PriceCheck.lastCheckedText(book.priceChecks))
                 }
             } header: {
-                Text("By shop")
+                SectionHeader("By shop")
             } footer: {
                 if let first = small.first, let shop = first.shop {
                     let count = first.items.filter { !$0.ticked }.count
@@ -234,7 +237,7 @@ struct ShopListView: View {
             }
             if items.isEmpty {
                 Section {
-                    Text("Nothing on this list")
+                    Text("Nothing on this list").foregroundStyle(Brand.inkMuted)
                 }
             }
             ForEach(Aisle.allCases, id: \.self) { aisle in
@@ -304,7 +307,7 @@ struct GroceryItemView: View {
                 Section {
                     Text(item.line)
                     if !why.isEmpty {
-                        Text(why)
+                        Text(why).font(.footnote).foregroundStyle(Brand.inkMuted)
                     }
                     Button(item.ticked ? "Put back on the list" : "Tick off") {
                         model.setMeals { $0.list.tick(item.id, !item.ticked) }
@@ -334,10 +337,11 @@ struct GroceryItemView: View {
                                 Text(shop.name).tag(ShopID?.some(shop))
                             }
                         }
+                        // Plain text: the audit's flow reads these two rows as they stand.
                         if let seen = placement.whySeen() {
-                            Text("Cheapest: \(seen)")
+                            Text("Cheapest: \(seen)").foregroundStyle(Brand.inkMuted)
                         } else if placement.pricesNotChecked {
-                            Text("Prices not checked, so this is the first of your shops")
+                            Text("Prices not checked, so this is the first of your shops").foregroundStyle(Brand.inkMuted)
                         }
                     } footer: {
                         FooterText("Choosing a shop here is remembered for this item from now on.")
@@ -374,7 +378,7 @@ struct GroceryItemView: View {
                 }
             } else {
                 Section {
-                    Text("This item is no longer on the list")
+                    NoticeRow("This item is no longer on the list")
                 }
             }
         }
