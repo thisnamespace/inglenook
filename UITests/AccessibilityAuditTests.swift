@@ -1041,7 +1041,10 @@ final class AccessibilityAuditTests: XCTestCase {
 
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Beanco Baked beans'")).firstMatch, in: app)
         settle(app)
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Contains soya. May contain milk.")).firstMatch.waitForExistence(timeout: 5))
+        // The allergens sit below the figures, so they may need a scroll before they exist.
+        let allergens = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Contains soya. May contain milk.")).firstMatch
+        for _ in 0..<4 where !allergens.waitForExistence(timeout: 2) { app.swipeUp() }
+        XCTAssertTrue(allergens.waitForExistence(timeout: 5))
         try auditAtLargeText(app, "A label", into: &findings)
         let use = app.textFields["The ingredient or item this product is"].firstMatch
         tapWhenVisible(use, in: app)

@@ -167,10 +167,15 @@ struct MealWeekView: View {
                         }
                         .accessibilityIdentifier("meal-\(day)-\(slot.rawValue)")
                     }
-                    Menu("Add a meal") {
+                    Menu {
                         ForEach(MealSlot.allCases, id: \.self) { slot in
                             Button(slot.label) { adding = NewDishPlace(day: day, slot: slot) }
                         }
+                    } label: {
+                        // The whole row opens the menu, not only the words.
+                        Text("Add a meal")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("meal-add-\(day)")
                 } header: {

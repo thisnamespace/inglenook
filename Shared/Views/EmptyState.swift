@@ -59,6 +59,7 @@ struct SectionHeader: View {
 /// two side by side break words letter by letter.
 struct ValueRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var widthClass
     let label: String
     let value: String
     init(_ label: String, value: String) {
@@ -67,10 +68,12 @@ struct ValueRow: View {
     }
     var body: some View {
         Group {
-            if typeSize.isAccessibilitySize {
-                // One text over two lines: two stacked texts in a row are reported as clipped by the audit.
+            // Only where the row is narrow, an iPhone: an iPad or a Mac has room for both side by
+            // side at any text size. The audit, which runs on an iPad, also reports a stacked
+            // value as clipped whichever way it is stacked.
+            if typeSize.isAccessibilitySize, widthClass == .compact {
                 Text("\(Text(label))\n\(Text(value).foregroundStyle(Brand.inkMuted))")
-                    // Read as it is at the other sizes: "Name, value".
+                    // Read as it is side by side: "Name, value".
                     .accessibilityLabel("\(label), \(value)")
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
