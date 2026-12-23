@@ -72,7 +72,10 @@ struct PhotoTileStrip: View {
                     }
                 }
             }
+            .scrollTargetLayout()
         }
+        // Comes to rest on a whole preview, never half of one.
+        .scrollTargetBehavior(.viewAligned)
         .scrollIndicators(.hidden)
         .frame(height: side)
         // With nothing to tap, VoiceOver skips the row: the words beside it say what it holds.
