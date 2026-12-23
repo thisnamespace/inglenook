@@ -851,6 +851,7 @@ struct PeopleView: View {
                 FooterText("Type a family member's name next to each calendar or list. Clashes and briefings use these names.")
             }
 
+            OwnerSection()
             ProfilesSection()
             DaysOutSection()
 

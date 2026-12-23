@@ -248,6 +248,9 @@ final class AppModel {
             self.key = key
             state = .unlocked
             moveKeysIntoVault()
+            // One profile is always you on this device: "Me" until the person renames it or picks
+            // themselves in Settings, People.
+            if vault.profiles.ensureOwner() { persist() }
             // Opens what the share extension sealed, deletes it, and hands it to Capture.
             syncCaptureInbox()
             logUnloggedHandovers()
@@ -291,6 +294,8 @@ final class AppModel {
         change(&vault)
         // Someone whose profile was deleted comes off the meal plan too.
         for gone in people.subtracting(vault.profiles.people.map(\.id)) { vault.meals.forget(person: gone) }
+        // Your own profile deleted: no one is you until the next unlock marks a new "Me".
+        if let owner = vault.profiles.owner, vault.profiles.profile(owner) == nil { vault.profiles.owner = nil }
         persist()
         syncConnector()
     }

@@ -201,6 +201,9 @@ public struct TrackingSettings: Codable, Sendable, Hashable {
     public mutating func forget(person: UUID) {
         people[person.uuidString] = nil
     }
+
+    /// True when anything is kept for this person.
+    func has(person: UUID) -> Bool { people[person.uuidString] != nil }
 }
 
 /// What is in one person's version of a dish.

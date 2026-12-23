@@ -20,7 +20,7 @@ struct HealthWeekSection: View {
     var body: some View {
         let book = model.meals
         let today = MealDay.stamp(Date(), calendar: .current)
-        if let person = HealthNutrition.person(in: book, people: model.mealPeople) {
+        if let person = HealthNutrition.person(in: model.vault.profiles) {
             let figures = book.tracking.tracking(for: person).figures
             let entries = days.contains(today) ? HealthNutrition.entries(on: today, person: person.id, in: book) : []
             let access = model.healthAccess
@@ -107,9 +107,9 @@ struct HealthSourceSection: View {
 
     var body: some View {
         Section {
-            if let person = HealthNutrition.person(in: model.meals, people: model.mealPeople) {
+            if let person = HealthNutrition.person(in: model.vault.profiles) {
                 Text("For \(person.name), on this device")
-            } else if let problem = HealthNutrition.problem(in: model.meals, people: model.mealPeople) {
+            } else if let problem = HealthNutrition.problem(in: model.vault.profiles) {
                 Text(problem)
             }
             if let note = model.healthNote {

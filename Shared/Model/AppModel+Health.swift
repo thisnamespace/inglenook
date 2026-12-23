@@ -10,13 +10,13 @@ extension AppModel {
 
     /// The adult this device belongs to, when Health is on for them.
     var healthPerson: FamilyProfile? {
-        healthAccess > .off ? HealthNutrition.person(in: vault.meals, people: mealPeople) : nil
+        healthAccess > .off ? HealthNutrition.person(in: vault.profiles) : nil
     }
 
     /// Asked when the source is switched on: is there someone to link, and does iOS show its sheet?
     /// Returns why not, or nil.
     func openHealth(writing: Bool) async -> String? {
-        if let problem = HealthNutrition.problem(in: vault.meals, people: mealPeople) { return problem }
+        if let problem = HealthNutrition.problem(in: vault.profiles) { return problem }
         if isUITest { return nil }
         do {
             try await HealthNutritionStore.requestAccess(writing: writing)

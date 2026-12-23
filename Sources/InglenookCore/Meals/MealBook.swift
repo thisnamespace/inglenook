@@ -14,8 +14,8 @@ public struct MealBook: Codable, Sendable, Equatable {
     public var cupboard: [String]
     public var shops: ShopRules
     public var portions: PortionSizes
-    /// Whose device this is, as a profile id, so Today and the widget show that person's meals.
-    /// Set in Settings, Meals until family connecting can say. Nil shows everyone's.
+    /// Whose meals Today and the widget show, as a profile id, set in Settings, Meals. Nil shows
+    /// everyone's. Apple Health follows the owner (`ProfileBook.owner`), not this.
     public var thisPerson: UUID?
     /// Lists outside Inglenook the shopping list is kept in step with, so the family can add by
     /// voice: Reminders for Siri, Home Assistant for Alexa. None until one is switched on.

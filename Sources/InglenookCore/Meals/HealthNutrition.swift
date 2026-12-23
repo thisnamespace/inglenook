@@ -70,17 +70,17 @@ public struct HealthEaten: Sendable, Hashable {
 }
 
 public enum HealthNutrition {
-    /// The person Health belongs to: whoever this device is set to in Settings, Meals, and only an
-    /// adult. There is no Health link for a child's profile.
-    public static func person(in book: MealBook, people: [FamilyProfile]) -> FamilyProfile? {
-        guard let id = book.thisPerson, let person = people.first(where: { $0.id == id }), person.stage != .child else { return nil }
+    /// The person Health belongs to: whoever is you on this device (`ProfileBook.owner`), and only
+    /// an adult. There is no Health link for a child's profile.
+    public static func person(in book: ProfileBook) -> FamilyProfile? {
+        guard let person = book.ownerProfile, person.stage != .child else { return nil }
         return person
     }
 
     /// Why Health can't be linked yet, or nil when it can.
-    public static func problem(in book: MealBook, people: [FamilyProfile]) -> String? {
-        guard let id = book.thisPerson, let person = people.first(where: { $0.id == id }) else {
-            return "Say whose device this is in Settings, Meals first: Apple Health holds one person's figures."
+    public static func problem(in book: ProfileBook) -> String? {
+        guard let person = book.ownerProfile else {
+            return "Say which profile is you in Settings, People first: Apple Health holds one person's figures."
         }
         return person.stage == .child ? "There is no Apple Health link for a child's profile." : nil
     }

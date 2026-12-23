@@ -276,17 +276,27 @@ public struct ProfileBook: Codable, Sendable, Hashable {
     public var homeArea: String
     public var travel: TravelLimit
     public var budget: Budget
+    /// The profile that is you on this device: whoever owns the iPhone, iPad or Mac. Inglenook marks
+    /// one on the first unlock (`ensureOwner`), and Settings, People changes it. The mark belongs to
+    /// this device, so an encrypted copy never carries it (`Vault.forAnotherDevice`): a copy opened
+    /// on someone else's phone must not make them you. Nil until then, or once that profile is deleted.
+    public var owner: FamilyProfile.ID?
 
-    public init(people: [FamilyProfile] = [], homeArea: String = "", travel: TravelLimit = .hour, budget: Budget = .any) {
+    /// The name the owner's profile has until the person renames it.
+    public static let ownerPlaceholderName = "Me"
+
+    public init(people: [FamilyProfile] = [], homeArea: String = "", travel: TravelLimit = .hour, budget: Budget = .any,
+                owner: FamilyProfile.ID? = nil) {
         self.people = people
         self.homeArea = homeArea
         self.travel = travel
         self.budget = budget
+        self.owner = owner
     }
 
     public static let empty = ProfileBook()
 
-    enum CodingKeys: String, CodingKey { case people, homeArea, travel, budget }
+    enum CodingKeys: String, CodingKey { case people, homeArea, travel, budget, owner }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -294,10 +304,66 @@ public struct ProfileBook: Codable, Sendable, Hashable {
         homeArea = try c.decodeIfPresent(String.self, forKey: .homeArea) ?? ""
         travel = (try? c.decodeIfPresent(TravelLimit.self, forKey: .travel)) ?? .hour
         budget = (try? c.decodeIfPresent(Budget.self, forKey: .budget)) ?? .any
+        owner = try? c.decodeIfPresent(UUID.self, forKey: .owner)
+    }
+
+    /// The owner is always written, as null when there is none, so a vault saved by this build can
+    /// be told from one saved before there was an owner (see `Vault.init(from:)`).
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(people, forKey: .people)
+        try c.encode(homeArea, forKey: .homeArea)
+        try c.encode(travel, forKey: .travel)
+        try c.encode(budget, forKey: .budget)
+        try c.encode(owner, forKey: .owner)
     }
 
     public func profile(_ id: FamilyProfile.ID) -> FamilyProfile? {
         people.first { $0.id == id }
+    }
+
+    /// The profile that is you on this device, or nil when none is marked.
+    public var ownerProfile: FamilyProfile? { owner.flatMap(profile) }
+
+    /// Makes sure one profile is marked as you on this device. With none marked, or the marked one
+    /// deleted, it adds an empty adult profile called "Me" for the person to fill in or rename, and
+    /// marks that. A profile already called "Me" is never taken over, since it may be someone else's
+    /// from a restored copy: the new one is "Me 2". Nothing is added when the book is full. Returns
+    /// true when the book changed.
+    @discardableResult
+    public mutating func ensureOwner(now: Date = Date()) -> Bool {
+        if ownerProfile != nil { return false }
+        let hadMark = owner != nil
+        owner = nil
+        guard people.count < Self.maxProfiles else { return hadMark }
+        let profile = FamilyProfile(name: placeholderName(), stage: .adult, createdAt: now)
+        people.append(profile)
+        owner = profile.id
+        return true
+    }
+
+    /// "Me", or "Me 2", "Me 3" when that is taken.
+    private func placeholderName() -> String {
+        let taken = Set(people.map { ProfileText.folded($0.name) })
+        var name = Self.ownerPlaceholderName
+        var number = 2
+        while taken.contains(ProfileText.folded(name)) {
+            name = "\(Self.ownerPlaceholderName) \(number)"
+            number += 1
+        }
+        return name
+    }
+
+    /// True for a profile `ensureOwner` made that nobody has touched: still called "Me" (or "Me 2"),
+    /// an adult, with no birth date, tags or notes, and not linked to a family member.
+    public static func isUntouchedPlaceholder(_ profile: FamilyProfile) -> Bool {
+        let name = ProfileText.folded(profile.name)
+        let base = ProfileText.folded(ownerPlaceholderName)
+        let isPlaceholderName = name == base
+            || (name.hasPrefix(base + " ") && Int(name.dropFirst(base.count + 1)) != nil)
+        return isPlaceholderName && profile.stage == .adult && profile.birthMonth == nil && profile.birthYear == nil
+            && FamilyProfile.Field.allCases.allSatisfy { profile.tags($0).isEmpty }
+            && profile.notes.isEmpty && profile.memberID == nil
     }
 
     /// The labels a cloud brain sees in place of names at "Ages and interests".
@@ -418,6 +484,8 @@ public struct ProfileLabels: Sendable, Hashable {
 /// What a brain is shown of the profiles, at the level it may see (docs/plans/things-to-do.md, section 2).
 public enum ProfileBrief {
     public static let familyItemID = "family"
+    /// Beside the owner's label, at "Ages and interests" and above.
+    public static let ownerNote = "Owns this device, so usually the one asking"
 
     /// How much of the profiles this brain may see. Apple's on-device brain sees everything Inglenook
     /// can read; a brain off the device gets `AccessPolicy.cloudVisibility(for:yourKey:)` (rule 8).
@@ -435,7 +503,7 @@ public enum ProfileBrief {
     /// - Nothing: no items at all.
     /// - Ages and interests (`.summary`): a label in place of the name, the age, and every tag.
     ///   Allergies come first and always go: a suggestion that ignores one is worse than none.
-    ///   No names, no notes.
+    ///   The owner's item says it is theirs (`ownerNote`). No names, no notes.
     /// - Everything (`.full`): the name and the notes too, in the item's detail, which
     ///   `ContextGate` drops at "Ages and interests".
     public static func items(_ book: ProfileBook, level: CloudVisibility, now: Date, calendar: Calendar) -> [ContextItem] {
@@ -447,6 +515,8 @@ public enum ProfileBrief {
             let who = [labels.label(for: person.id) ?? person.stage.label, person.age(on: now, calendar: calendar).map(String.init)]
                 .compactMap { $0 }.joined(separator: ", ")
             var parts = [who]
+            // Whose device this is, so "my" and "me" in a question have someone to mean. A label, never a name.
+            if person.id == book.owner { parts.append(ownerNote) }
             for field in FamilyProfile.Field.allCases {
                 let tags = person.tags(field).map { ProfileText.oneLine($0.text) }.filter { !$0.isEmpty }
                 guard !tags.isEmpty else { continue }
