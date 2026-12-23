@@ -51,20 +51,24 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var lockAfter: LockDelay
     /// True once the person has put the first-run list on Today away.
     public var setupHidden: Bool
+    /// True once the person has seen the welcome that opens over Today on the first run.
+    public var welcomeSeen: Bool
 
-    public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false) {
+    public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false, welcomeSeen: Bool = false) {
         self.lockAfter = lockAfter
         self.setupHidden = setupHidden
+        self.welcomeSeen = welcomeSeen
     }
 
     public static let standard = AppSettings()
 
-    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden }
+    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, welcomeSeen }
 
     /// A choice this build can't read, from a newer one, falls back to locking at once.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         lockAfter = (try? c.decodeIfPresent(LockDelay.self, forKey: .lockAfter)) ?? .atOnce
         setupHidden = (try? c.decodeIfPresent(Bool.self, forKey: .setupHidden)) ?? false
+        welcomeSeen = (try? c.decodeIfPresent(Bool.self, forKey: .welcomeSeen)) ?? false
     }
 }

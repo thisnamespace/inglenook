@@ -47,7 +47,7 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(moved.exists, "The event went before the delete was confirmed.")
         snap("Delete asks first")
         confirm.tap()
-        dismissAlert("Done")
+        dismissResult()
         XCTAssertTrue(moved.waitForNonExistence(timeout: 5), "The event is still on Today after Delete.")
         snap("Event deleted")
     }

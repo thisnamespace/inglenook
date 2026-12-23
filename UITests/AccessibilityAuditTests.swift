@@ -243,19 +243,24 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// The first-run list on Today: the promise, the four steps and Put this list away, at an
-    /// accessibility text size. Every other test starts with the list put away.
+    /// The first run: the welcome over Today with the promise, then the list of four steps and Put
+    /// this list away, at an accessibility text size. Every other test starts with both put away.
     @MainActor
     func testFirstRunListPassesTheAudit() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-InglenookUITestMode", "-InglenookShowSetup",
+        app.launchArguments = ["-InglenookUITestMode", "-InglenookShowSetup", "-InglenookShowWelcome",
                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         app.launch()
         var findings: [String] = []
 
-        open("Today", in: app)
-        XCTAssertTrue(app.staticTexts["Nothing goes to us. There is no Inglenook server."].firstMatch.waitForExistence(timeout: 5),
-                      "Today doesn't open with the promise")
+        let promise = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@", "Nothing goes to us. There is no Inglenook server.")).firstMatch
+        XCTAssertTrue(promise.waitForExistence(timeout: 5), "The first run doesn't open with the promise")
+        try auditAtLargeText(app, "The welcome", into: &findings)
+        let start = app.buttons["Get started"].firstMatch
+        tapWhenVisible(start, in: app)
+        XCTAssertTrue(start.waitForNonExistence(timeout: 3), "The welcome stays after Get started")
+
         try auditAtLargeText(app, "Today with the first-run list", into: &findings)
         let away = app.buttons["Put this list away"].firstMatch
         tapWhenVisible(away, in: app)

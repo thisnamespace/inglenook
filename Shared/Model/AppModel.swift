@@ -201,6 +201,8 @@ final class AppModel {
             // The first-run list is put away, so the flows start on the Today they were written for,
             // unless a test asks to see it.
             vault.app.setupHidden = !ProcessInfo.processInfo.arguments.contains("-InglenookShowSetup")
+            // The welcome that opens over Today is taken as seen, unless a test asks for it.
+            vault.app.welcomeSeen = !ProcessInfo.processInfo.arguments.contains("-InglenookShowWelcome")
         }
         #else
         isUITest = false

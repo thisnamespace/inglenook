@@ -247,3 +247,107 @@ struct HowThisWorksLink: View {
         }
     }
 }
+
+/// The page and card colours of a grouped list, for a screen Inglenook lays out itself (the Board,
+/// Now), so it sits on the same ground as the lists beside it.
+enum Surface {
+    static var page: Color {
+        #if os(iOS)
+        Color(uiColor: .systemGroupedBackground)
+        #else
+        Color(nsColor: .windowBackgroundColor)
+        #endif
+    }
+
+    static var card: Color {
+        #if os(iOS)
+        Color(uiColor: .secondarySystemGroupedBackground)
+        #else
+        Color(nsColor: .controlBackgroundColor)
+        #endif
+    }
+}
+
+/// What just happened, floating above the foot of the screen on the system's glass, with Undo
+/// where there is one. It takes the place of an alert that had to be dismissed before anything
+/// else could be done. One with no Undo goes by itself after a few seconds, unless VoiceOver is on.
+private struct ResultBanner: ViewModifier {
+    @Binding var message: String?
+    /// Whether the message is a refusal or a failure.
+    let problem: Bool
+    /// Nil when there is nothing to undo.
+    let undo: (() -> Void)?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .bottom) {
+                if let message {
+                    banner(message)
+                        .padding(.horizontal)
+                        .padding(.bottom, 8)
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.default, value: message)
+            .task(id: message) {
+                guard let shown = message else { return }
+                AccessibilityNotification.Announcement(shown).post()
+                guard undo == nil, !voiceOver else { return }
+                try? await Task.sleep(for: .seconds(6))
+                if !Task.isCancelled, message == shown { message = nil }
+            }
+    }
+
+    private func banner(_ text: String) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        return layout {
+            Label {
+                Text(text)
+            } icon: {
+                Image(systemName: problem ? "exclamationmark.octagon" : "checkmark.circle")
+                    .foregroundStyle(problem ? Brand.danger : Brand.tileInk)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("result.text")
+            HStack(spacing: 4) {
+                if let undo {
+                    Button("Undo") {
+                        message = nil
+                        undo()
+                    }
+                    .buttonStyle(.borderless)
+                    .frame(minWidth: 44, minHeight: 44)
+                }
+                Button {
+                    message = nil
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.footnote.weight(.semibold))
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .tint(.primary)
+                .accessibilityLabel("Dismiss")
+                .accessibilityIdentifier("result.dismiss")
+            }
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 6)
+        .padding(.vertical, 4)
+        .glassEffect(.regular, in: .rect(cornerRadius: 22))
+    }
+}
+
+extension View {
+    /// Shows `message` at the foot of the screen until it is dismissed or replaced.
+    func resultBanner(_ message: Binding<String?>, problem: Bool = false, undo: (() -> Void)? = nil) -> some View {
+        modifier(ResultBanner(message: message, problem: problem, undo: undo))
+    }
+}

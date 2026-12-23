@@ -20,26 +20,31 @@ struct SaveProblemSection: View {
     }
 }
 
-/// The first-run list on Today: the promise in three lines, then what to switch on first. Each
-/// step opens that source's own screen, which says what it reads, writes and sends before anything
-/// is switched on. It stays until the person puts it away.
+/// The first-run list on Today: what to switch on first, each with a tick once it is. Each step
+/// opens that source's own screen, which says what it reads, writes and sends before anything is
+/// switched on. It stays until the person puts it away. The promise itself is in `WelcomeSheet`.
 struct SetupSection: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         if !model.vault.app.setupHidden {
-            Section("Welcome to Inglenook") {
-                ForEach(SetupStep.promise, id: \.self) { Text($0) }
-            }
             Section {
                 ForEach(SetupStep.allCases) { step in
+                    let done = step.isDone(in: model.vault)
                     NavigationLink {
                         destination(step)
                     } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("\(step.title): \(step.status(in: model.vault))")
-                            Text(step.line).font(.footnote)
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(done ? AnyShapeStyle(.tint) : AnyShapeStyle(Brand.inkMuted))
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(step.title): \(step.status(in: model.vault))")
+                                Text(step.line).font(.footnote).foregroundStyle(Brand.inkMuted)
+                            }
                         }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityValue(done ? "Done" : "To do")
                     }
                 }
                 Button("Put this list away") {
@@ -48,7 +53,7 @@ struct SetupSection: View {
             } header: {
                 Text("Start here")
             } footer: {
-                FooterText("Everything is off until you switch it on, and you can change each of these later in Settings.")
+                FooterText("Everything is off until you switch it on. You can change each of these later in Settings.")
             }
         }
     }
@@ -64,28 +69,59 @@ struct SetupSection: View {
     }
 }
 
-/// Clean up, Find and Tidy at the top of Settings, for the sources that are switched on. They are
-/// things to do, and used to sit three levels down, inside each source's switches.
-struct ToolsSection: View {
-    @Environment(AppModel.self) private var model
+/// The welcome that opens over Today once, on the first run: the mark, the name and the promise
+/// in three lines, then one button. Onboarding is one of the places the arch appears
+/// (docs/design/brand.md). What to switch on first is the list on Today behind it.
+struct WelcomeSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    private static let symbols = ["lock.shield", "switch.2", "hand.tap"]
 
     var body: some View {
-        let policy = model.vault.policy
-        let photos = policy.allows(.read, on: .photos)
-        let diary = policy.allows(.read, on: .calendar) || policy.allows(.read, on: .reminders)
-        if photos || diary {
-            Section {
-                if photos {
-                    NavigationLink("Clean up photos") { PhotoCleanupView() }
-                    NavigationLink("Find photos") { PhotoFindView() }
+        ScrollView {
+            VStack(spacing: 24) {
+                StillMark()
+                    .padding(.top, 32)
+                VStack(spacing: 8) {
+                    Text("Welcome to Inglenook")
+                        .font(.system(.largeTitle, design: .serif, weight: .semibold))
+                        .multilineTextAlignment(.center)
+                    Text("Your family's week, kept on your own devices.")
+                        .foregroundStyle(Brand.inkMuted)
+                        .multilineTextAlignment(.center)
                 }
-                if diary {
-                    NavigationLink("Tidy calendars and reminders") { TidyView() }
+                VStack(alignment: .leading, spacing: 20) {
+                    ForEach(Array(SetupStep.promise.enumerated()), id: \.offset) { index, line in
+                        Label {
+                            Text(line)
+                        } icon: {
+                            Image(systemName: Self.symbols[index % Self.symbols.count])
+                                .font(.title2)
+                                .foregroundStyle(.tint)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
                 }
-            } header: {
-                Text("Tools")
+                .frame(maxWidth: 480, alignment: .leading)
             }
+            .padding(.horizontal, 32)
+            .frame(maxWidth: .infinity)
         }
+        .safeAreaInset(edge: .bottom) {
+            Button {
+                dismiss()
+            } label: {
+                Text("Get started").frame(maxWidth: 440)
+            }
+            .buttonStyle(.glassProminent)
+            .foregroundStyle(Brand.onTile)
+            .controlSize(.large)
+            .padding(.horizontal, 32)
+            .padding(.vertical, 12)
+        }
+        #if os(macOS)
+        .frame(minWidth: 480, minHeight: 560)
+        #endif
     }
 }
 

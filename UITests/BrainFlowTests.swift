@@ -34,7 +34,7 @@ final class BrainFlowTests: FlowTestCase {
         try auditElements(labelled: [title, "Confirm", "Skip"], on: "Today's Waiting for you")
 
         app.buttons["Confirm"].firstMatch.tap()
-        XCTAssertTrue(dismissAlert("Done").contains(title), "Confirm didn't say what it added.")
+        XCTAssertTrue(dismissResult().contains(title), "Confirm didn't say what it added.")
         XCTAssertTrue(find(eventRow(title)), "The confirmed event is not on Today.")
         XCTAssertFalse(app.staticTexts["Waiting for you"].exists, "The proposal is still waiting after Confirm.")
         snap("Confirmed event on Today")

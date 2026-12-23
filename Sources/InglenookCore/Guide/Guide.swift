@@ -99,7 +99,18 @@ public enum SetupStep: String, Sendable, CaseIterable, Identifiable {
         }
     }
 
-    /// The promise, as the list's opening lines.
+    /// Whether the step has been taken, for the tick beside it. A brain is optional and Inglenook
+    /// starts with Apple's own on this device, so that step is never left to do.
+    public func isDone(in vault: Vault) -> Bool {
+        switch self {
+        case .calendars: vault.policy.grant(for: .calendar).access >= .read
+        case .reminders: vault.policy.grant(for: .reminders).access >= .read
+        case .briefing: vault.briefing.level != .off
+        case .brain: true
+        }
+    }
+
+    /// The promise, as the welcome's opening lines.
     public static let promise = [
         "Nothing goes to us. There is no Inglenook server.",
         "Everything starts switched off. You choose what Inglenook may read and change.",

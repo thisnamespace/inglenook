@@ -116,8 +116,6 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                ToolsSection()
-
                 Section {
                     NavigationLink {
                         BrainSettingsView()

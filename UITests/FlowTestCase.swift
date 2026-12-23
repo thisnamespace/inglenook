@@ -299,7 +299,7 @@ class FlowTestCase: XCTestCase {
         let confirm = app.buttons["Delete event"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Delete did not ask first.", file: file, line: line)
         confirm.tap()
-        dismissAlert("Done")
+        dismissResult()
         XCTAssertTrue(row.waitForNonExistence(timeout: 5), "\(title) is still on Today after Delete.", file: file, line: line)
     }
 
@@ -350,6 +350,18 @@ class FlowTestCase: XCTestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: 5), "No \(title) alert came up.", file: file, line: line)
         let message = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
         alert.buttons["OK"].tap()
+        return message
+    }
+
+    /// Puts away the banner that says what just happened on Today, and returns what it said.
+    @MainActor
+    @discardableResult
+    func dismissResult(file: StaticString = #filePath, line: UInt = #line) -> String {
+        let result = app.descendants(matching: .any)["result.text"].firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 5), "Nothing said what happened.", file: file, line: line)
+        let message = result.label
+        let dismiss = app.buttons["result.dismiss"].firstMatch
+        if dismiss.exists { dismiss.tap() }
         return message
     }
 

@@ -44,11 +44,13 @@ struct BoardView: View {
                                 .font(.system(.largeTitle, design: .serif, weight: .semibold))
                                 .accessibilityIdentifier("board.date")
                             Text(context.date, format: .dateTime.hour().minute())
-                                .font(.title)
+                                .font(.title2.monospacedDigit())
+                                .foregroundStyle(Brand.inkMuted)
                                 .accessibilityIdentifier("board.time")
                             if let weekName = model.weekName(on: context.date) {
                                 Text(weekName)
-                                    .font(.title2)
+                                    .font(.title3)
+                                    .foregroundStyle(Brand.inkMuted)
                                     .accessibilityIdentifier("board.weekName")
                             }
                         }
@@ -85,7 +87,13 @@ struct BoardView: View {
                 .padding(24)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            // The same ground as the lists on the other tabs, with the cards raised on it.
+            .background(Surface.page)
             .navigationTitle("Board")
+            #if os(iOS)
+            // The date below is the Board's headline, so the bar's own title stays small.
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             #if os(iOS)
             .toolbar {
                 Toggle(isOn: $keepAwake) {
@@ -119,7 +127,7 @@ struct BoardView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
+        .background(Surface.card, in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .combine)
     }
 
@@ -135,6 +143,7 @@ struct BoardView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(line.slot.label)
                         .font(.body)
+                        .foregroundStyle(Brand.inkMuted)
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(line.title).font(.title3)
                         if line.shared {
@@ -143,7 +152,7 @@ struct BoardView: View {
                         }
                     }
                     if let with = line.with {
-                        Text(with).font(.body)
+                        Text(with).font(.body).foregroundStyle(Brand.inkMuted)
                     }
                 }
                 .accessibilityElement(children: .ignore)
@@ -152,19 +161,25 @@ struct BoardView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
+        .background(Surface.card, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private var remindersCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Reminders", systemImage: "checklist").font(.title2.bold())
             ForEach(reminders.prefix(12)) { item in
-                Text("• \(item.title)").font(.title3)
+                // The To do circle, as on To do. The Board only shows: ticking is on To do.
+                Label {
+                    Text(item.title)
+                } icon: {
+                    Image(systemName: "circle").foregroundStyle(Brand.inkMuted)
+                }
+                .font(.title3)
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
+        .background(Surface.card, in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
@@ -180,6 +195,63 @@ struct PersonCard: View {
     /// Leave-by times by event id, from Travel times.
     var leaveBy: [String: Date] = [:]
     @State private var sharing = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private func time(_ event: FamilyEvent) -> some View {
+        Group {
+            if event.isAllDay {
+                // An all-day event on another day says which, as a timed one does.
+                if Calendar.current.isDateInToday(event.start) {
+                    Text("All day")
+                } else {
+                    Text("\(event.start.formatted(.dateTime.weekday(.abbreviated))) all day")
+                }
+            } else if Calendar.current.isDateInToday(event.start) {
+                Text(event.start, format: .dateTime.hour().minute())
+            } else {
+                Text(event.start, format: .dateTime.weekday(.abbreviated).hour().minute())
+            }
+        }
+        .font(.title3.monospacedDigit())
+        .foregroundStyle(Brand.inkMuted)
+    }
+
+    /// What VoiceOver reads for one line: "22:00, Piano, Clashes with Swimming".
+    private func spoken(_ event: FamilyEvent) -> String {
+        var parts: [String] = []
+        if event.isAllDay {
+            parts.append(Calendar.current.isDateInToday(event.start)
+                ? "All day" : "\(event.start.formatted(.dateTime.weekday(.wide))), all day")
+        } else if Calendar.current.isDateInToday(event.start) {
+            parts.append(event.start.formatted(.dateTime.hour().minute()))
+        } else {
+            parts.append(event.start.formatted(.dateTime.weekday(.wide).hour().minute()))
+        }
+        parts.append(event.title)
+        if let clash = EventRowStyle.clashLine(for: event, in: clashes) { parts.append(clash) }
+        if let leave = leaveBy[event.id] { parts.append(LeaveByPlanner.label(leave, calendar: .current)) }
+        return parts.joined(separator: ", ")
+    }
+
+    private func details(_ event: FamilyEvent) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(event.title).font(.title3)
+            if let clash = EventRowStyle.clashLine(for: event, in: clashes) {
+                // Said in words; the colour and the symbol only support it.
+                Label {
+                    Text(clash)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                }
+                .font(.body)
+                .foregroundStyle(Brand.emberInk)
+            }
+            if let leave = leaveBy[event.id] {
+                Label(LeaveByPlanner.label(leave, calendar: .current), systemImage: "figure.walk.departure")
+                    .font(.body.weight(.semibold))
+            }
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -205,42 +277,37 @@ struct PersonCard: View {
                     .font(.title3.weight(.semibold))
                     .accessibilityLabel(stars.replacingOccurrences(of: "★", with: "Stars:"))
             }
-            ForEach(events) { event in
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Group {
-                            if event.isAllDay {
-                                Text("All day")
-                            } else if Calendar.current.isDateInToday(event.start) {
-                                Text(event.start, format: .dateTime.hour().minute())
-                            } else {
-                                Text(event.start, format: .dateTime.weekday(.abbreviated).hour().minute())
-                            }
-                        }
-                        .font(.title3.monospacedDigit())
-                        Text(event.title).font(.title3)
+            // One column for the times and one for the titles, so every title starts at the same
+            // place whether its time reads "22:00", "All day" or "Thu 22:00". At the largest text
+            // sizes the time goes above its title instead.
+            if typeSize.isAccessibilitySize {
+                ForEach(events) { event in
+                    VStack(alignment: .leading, spacing: 2) {
+                        time(event)
+                        details(event)
                     }
-                    if let clash = EventRowStyle.clashLine(for: event, in: clashes) {
-                        // Said in words; the colour and the symbol only support it.
-                        Label {
-                            Text(clash)
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill")
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isStaticText)
+                    .accessibilityLabel(spoken(event))
+                }
+            } else {
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 12) {
+                    ForEach(events) { event in
+                        GridRow {
+                            // Read as one line with the title beside it.
+                            time(event).accessibilityHidden(true)
+                            details(event)
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityAddTraits(.isStaticText)
+                                .accessibilityLabel(spoken(event))
                         }
-                        .font(.body)
-                        .foregroundStyle(Brand.emberInk)
-                    }
-                    if let leave = leaveBy[event.id] {
-                        Label(LeaveByPlanner.label(leave, calendar: .current), systemImage: "figure.walk.departure")
-                            .font(.body.weight(.semibold))
                     }
                 }
-                .accessibilityElement(children: .combine)
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
+        .background(Surface.card, in: RoundedRectangle(cornerRadius: 16))
         .sheet(isPresented: $sharing) { DayShareSheet(person: person) }
     }
 }
