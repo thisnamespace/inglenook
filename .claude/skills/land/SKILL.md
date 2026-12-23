@@ -16,8 +16,9 @@ finished branches to main together.
    another feature branch.
 2. Commit there and push the branch. **Don't open a pull request for it.** A pushed branch with no
    pull request starts no CI run.
-3. Before a branch counts as finished, on the Mac: `swift test`, the iOS and Mac builds, and
-   `scripts/ui-tests.sh audit` plus the flows the change touches (AGENTS.md, Before you push).
+3. Before a branch counts as finished, on the Mac: `scripts/local-checks.sh` with the UI test sets
+   the change touches, for example `scripts/local-checks.sh audit flows` (AGENTS.md, Before you
+   push). It runs `swift test`, both builds and the privacy checks, then those sets.
    `scripts/ui-tests.sh` waits its turn: only one run goes at a time on this Mac, because two
    at once stop each other's app. Don't start UI tests with `xcodebuild` directly. A test killed
    part-way can leave its events in the simulator's calendar; a clash test that then lists extra
@@ -35,12 +36,13 @@ finished branches to main together.
    place. `README.md` merges by union (`.gitattributes`): both sides' lines are kept and no
    conflict is raised, so read the README's diff after each merge for a row or bullet that is
    now there twice.
-4. Test the combined branch, not only its parts: `swift test`, both builds,
-   `scripts/ui-tests.sh audit`, `scripts/ui-tests.sh privacy`, and the flows touched. Fix on the
-   landing branch.
-5. Push it and open **one** pull request to main. List each branch it carries, what was run and
-   what wasn't. Tell Michael, and wait for his yes: he reviews before anything merges. Then
-   `gh pr merge --auto --merge`, and carry on with the next piece of work.
+4. Push it and open **one** pull request to main. List each branch it carries and what wasn't
+   run. GitHub CI runs the core tests on Linux; Xcode Cloud builds the iPhone app and runs the
+   Privacy test plan, and reports as a check of its own.
+5. Test the combined branch, not only its parts, and record it: `scripts/local-checks.sh --pr
+   <number> audit` plus the flow sets the branches touch, which writes what ran into the
+   description. Fix on the landing branch, and run it again after a push that changes code.
+   Tell Michael, and wait for his yes: he reviews before anything merges. Then `gh pr merge --auto --merge`, and carry on with the next piece of work.
 6. Close any pull request the landing one replaces, with a comment naming it. Closing cancels its
    queued run and frees the runner. Cancel leftovers with `gh run cancel <id>`.
 7. After it merges, list the branches it carried and their worktrees, and ask Michael before

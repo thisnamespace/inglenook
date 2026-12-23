@@ -277,6 +277,12 @@ schemes:
     test:
       targets:
         - InglenookUITests
+      # Every UI test by default, as scripts/ui-tests.sh picks its set from them. Privacy is what
+      # Xcode Cloud's pull request workflow runs: the promise must hold for every merge.
+      testPlans:
+        - path: UITests/AllUITests.xctestplan
+          defaultPlan: true
+        - path: UITests/Privacy.xctestplan
   InglenookMac:
     build:
       targets:

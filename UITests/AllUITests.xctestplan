@@ -1,0 +1,26 @@
+{
+  "configurations": [
+    {
+      "id": "B4874DFF-FDAA-5269-B8EB-398AE154E6FA",
+      "name": "Default",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "targetForVariableExpansion": {
+      "containerPath": "container:Inglenook.xcodeproj",
+      "identifier": "A90962F6ACF3A1D1900B2F27",
+      "name": "InglenookUITests"
+    }
+  },
+  "testTargets": [
+    {
+      "target": {
+        "containerPath": "container:Inglenook.xcodeproj",
+        "identifier": "A90962F6ACF3A1D1900B2F27",
+        "name": "InglenookUITests"
+      }
+    }
+  ],
+  "version": 1
+}

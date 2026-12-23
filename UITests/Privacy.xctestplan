@@ -1,0 +1,30 @@
+{
+  "configurations": [
+    {
+      "id": "11294DE6-F9C4-544E-94DC-80B939DED921",
+      "name": "Default",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "targetForVariableExpansion": {
+      "containerPath": "container:Inglenook.xcodeproj",
+      "identifier": "A90962F6ACF3A1D1900B2F27",
+      "name": "InglenookUITests"
+    }
+  },
+  "testTargets": [
+    {
+      "target": {
+        "containerPath": "container:Inglenook.xcodeproj",
+        "identifier": "A90962F6ACF3A1D1900B2F27",
+        "name": "InglenookUITests"
+      },
+      "selectedTests": [
+        "PrivacyFlowTests",
+        "AccessibilityAuditTests/testFreshInstallAllowsNoServers()"
+      ]
+    }
+  ],
+  "version": 1
+}

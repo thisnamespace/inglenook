@@ -114,7 +114,8 @@ case "$MODE" in
     brain) run iPhone "$IPHONE" "-only-testing:InglenookUITests/BrainFlowTests" ;;
     privacy)
         [ -z "$ONLY" ] || { echo "privacy is two classes, so it takes no test name." >&2; exit 2; }
-        run iPhone "$IPHONE" "-only-testing:InglenookUITests/PrivacyFlowTests -only-testing:InglenookUITests/AccessibilityAuditTests/testFreshInstallAllowsNoServers" ;;
+        # The Privacy test plan, which Xcode Cloud runs on each pull request, so both run the same.
+        run iPhone "$IPHONE" "-testPlan Privacy" ;;
     device) run iPhone "$IPHONE" "-only-testing:InglenookUITests/DeviceFlowTests" 1 ;;
     all)
         [ -z "$ONLY" ] || usage
