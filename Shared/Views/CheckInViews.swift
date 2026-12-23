@@ -183,8 +183,6 @@ struct CheckInSheet: View {
                 Text(problem ?? "")
             }
         }
-        // Short enough for half the screen. History and a long routine pull it up.
-        .presentationDetents([.medium, .large])
     }
 
     private func answer(_ answer: CheckInAnswer) {

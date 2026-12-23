@@ -68,11 +68,9 @@ struct ValueRow: View {
     var body: some View {
         Group {
             if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(label)
-                    Text(value).foregroundStyle(Brand.inkMuted)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                // One text over two lines: two stacked texts in a row are reported as clipped by the audit.
+                Text("\(Text(label))\n\(Text(value).foregroundStyle(Brand.inkMuted))")
+                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 HStack(alignment: .firstTextBaseline) {
                     Text(label)
@@ -129,7 +127,8 @@ struct NoticeRow: View {
         Label {
             Text(text)
         } icon: {
-            Image(systemName: kind.systemImage).foregroundStyle(kind.ink)
+            // The words say it; the symbol only supports them, so VoiceOver skips it.
+            Image(systemName: kind.systemImage).foregroundStyle(kind.ink).accessibilityHidden(true)
         }
         .accessibilityElement(children: .combine)
     }
@@ -185,9 +184,11 @@ struct SettingsRow: View {
                 .accessibilityHidden(true)
             if typeSize.isAccessibilitySize {
                 // No room for the value beside the name: it goes underneath, and neither breaks mid-word.
-                VStack(alignment: .leading, spacing: 2) {
+                // One text over two lines: two stacked texts in a row are reported as clipped by the audit.
+                if let value {
+                    Text("\(Text(label))\n\(Text(value).foregroundStyle(Brand.inkMuted))")
+                } else {
                     Text(label)
-                    if let value { Text(value).foregroundStyle(Brand.inkMuted) }
                 }
             } else {
                 Text(label)

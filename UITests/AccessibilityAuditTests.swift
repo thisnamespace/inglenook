@@ -562,8 +562,7 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         let field = app.textFields["Name"].firstMatch
         tapWhenVisible(field, in: app)
-        field.typeText("Pip\n")
-        tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+        field.typeText("Pip\n")  // Return adds the profile.
         settle(app)
         try auditAtLargeText(app, "People", into: &findings)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pip'")).firstMatch, in: app)
@@ -639,8 +638,9 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(ingredients, in: app)
         ingredients.typeText("500g mince\n2 onions, chopped")
         // Plain code reads each line back as an amount, a unit and a food.
-        XCTAssertTrue(app.staticTexts["500 g mince"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["2 onions, chopped"].exists)
+        // The new recipe is a sheet, so what was read back can be below its foot.
+        XCTAssertTrue(bring(app.staticTexts["500 g mince"].firstMatch, in: app))
+        XCTAssertTrue(bring(app.staticTexts["2 onions, chopped"].firstMatch, in: app))
 
         tapWhenVisible(app.buttons["Save"].firstMatch, in: app)
         settle(app)
@@ -669,8 +669,7 @@ final class AccessibilityAuditTests: XCTestCase {
         for person in ["Pip", "Kit"] {
             let field = app.textFields["Name"].firstMatch
             tapWhenVisible(field, in: app)
-            field.typeText("\(person)\n")
-            tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+            field.typeText("\(person)\n")  // Return adds the profile.
             XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", person)).firstMatch.waitForExistence(timeout: 5))
         }
 
@@ -763,8 +762,7 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         let person = app.textFields["Name"].firstMatch
         tapWhenVisible(person, in: app)
-        person.typeText("Pip\n")
-        tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+        person.typeText("Pip\n")  // Return adds the profile.
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pip'")).firstMatch, in: app)
         settle(app)
         let allergy = app.textFields["Add an allergy"].firstMatch
@@ -827,8 +825,7 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         let person = app.textFields["Name"].firstMatch
         tapWhenVisible(person, in: app)
-        person.typeText("Pip\n")
-        tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+        person.typeText("Pip\n")  // Return adds the profile.
         let profile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pip'")).firstMatch
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
         // A new profile is an adult's; a parent says this one is a child's.
@@ -939,8 +936,7 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         let person = app.textFields["Name"].firstMatch
         tapWhenVisible(person, in: app)
-        person.typeText("Robin\n")
-        tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+        person.typeText("Robin\n")  // Return adds the profile.
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Robin'")).firstMatch.waitForExistence(timeout: 5))
         // Apple Health follows whoever is you on this device.
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'You are'")).firstMatch, in: app)

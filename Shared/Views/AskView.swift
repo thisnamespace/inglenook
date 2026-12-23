@@ -323,7 +323,8 @@ struct ConversationThread: View {
                             // With the button's own padding this comes to 44 points each way.
                             .frame(width: 30, height: 30)
                         }
-                        .buttonStyle(.glassProminent)
+                        // Solid, not glass: a symbol on glass fails the contrast audit.
+                        .buttonStyle(.borderedProminent)
                         .buttonBorderShape(.circle)
                         .foregroundStyle(Brand.onTile)
                         .accessibilityLabel("Send")

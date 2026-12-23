@@ -145,7 +145,8 @@ struct SitWithMeView: View {
         } label: {
             Text("Start").frame(maxWidth: .infinity)
         }
-        .buttonStyle(.glassProminent)
+        // Solid, not glass: a label on glass fails the contrast audit.
+        .buttonStyle(.borderedProminent)
         .controlSize(.large)
         .disabled(task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         .padding(.horizontal, 20)
@@ -182,12 +183,15 @@ struct SitWithMeView: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .foregroundStyle(Brand.onTile)
-                        Button(role: .destructive) {
+                        Button {
                             session.cancel()
                         } label: {
                             Text("Stop").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)
+                        // Not the destructive red: red on the bordered fill fails the contrast audit,
+                        // and stopping deletes nothing that was kept.
+                        .foregroundStyle(Color.primary)
                     }
                     .controlSize(.large)
 

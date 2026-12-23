@@ -12,7 +12,7 @@ Surfaces, text and separators (`plaster`, `plaster-raised`, `plaster-sunk`, `ink
 | `plaster-raised` | `#FFFFFF` | `#1C1C1E` | List rows, cards, sheets and the widget, on plaster. The system's secondary grouped background: `.background.secondary` in SwiftUI. |
 | `plaster-sunk` | `#E9E9EE` | `#2C2C2E` | The system's fill: behind a bordered button, a segmented control, a search field, the arch in an empty state. `.fill.tertiary` in SwiftUI. |
 | `ink` | `#000000` | `#FFFFFF` | The system's label colour (`Color.primary`). Primary text and icons on plaster, plaster-raised, plaster-sunk, every wash and every person colour. |
-| `ink-muted` | `#636366` | `#AEAEB2` | Secondary text on plaster, plaster-raised and plaster-sunk: times, labels, footers. Never on a wash. A little stronger than the system's secondary label, which misses 4.5:1 on grouped backgrounds and fails the accessibility audit in footers. |
+| `ink-muted` | `#55555A` | `#BABABF` | Secondary text on plaster, plaster-raised and plaster-sunk: times, labels, footers. Never on a wash. A little stronger than the system's secondary label, which misses 4.5:1 on grouped backgrounds and fails the accessibility audit in footers. |
 | `hairline` | `#C6C6C8` | `#38383A` | The system's separator between rows. Lists draw it themselves. Decoration only: it never carries meaning. |
 | `border-control` | `#77777C` | `#8E8E93` | Outlines Inglenook draws itself: the To do circle and the Ask field. 3:1 on plaster, plaster-raised and plaster-sunk. |
 | `tile` | `#0E5A61` | `#62C4C4` | The brand colour and the app's tint (the AccentColor asset). The colour of your decision: Confirm, a switch that is on, a ticked chore, the selected tab. Fill or icon on plaster, plaster-raised and plaster-sunk. |

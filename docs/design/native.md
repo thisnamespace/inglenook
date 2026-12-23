@@ -14,7 +14,7 @@ Do not make colour sets for the surfaces or the text. Use the system's:
 | `plaster-raised` | `.background.secondary`, as the Board does today |
 | `plaster-sunk` | `.fill.tertiary` |
 | `ink` | `Color.primary` |
-| `ink-muted` | `Color.primary` in footers, through `FooterText`. `.secondary` elsewhere, where the audit passes |
+| `ink-muted` | `Brand.inkMuted`, the `InkMuted` colour set. `FooterText`, `SectionHeader` and `ValueRow` use it |
 | `hairline` | `.separator`. Lists draw their own |
 | `tile` | `Color.accentColor`, or nothing at all on a system control |
 | destructive actions | `role: .destructive`, which brings the system's red |
@@ -62,7 +62,10 @@ House rules that still apply:
 
 - `Shared/` builds for iOS and macOS. Prefer the SwiftUI styles above to `UIColor` and `NSColor`, and wrap anything platform-only in `#if os`.
 - `Shared/Briefing/` is compiled into the widget. Colours used there must come from the widget's own asset catalogue.
-- Keep `EmptyState`, `FooterText` and `ValueRow` in place of the system views that fail the accessibility audit.
+- Keep `EmptyState`, `FooterText`, `SectionHeader` and `ValueRow` in place of the system views that fail the accessibility audit.
+- A result or an error is a `NoticeRow` in the list or the `resultBanner` at the foot of the screen, not an alert. A sheet that only shows something uses `CloseToolbarItem`. A long explanation goes behind `HowThisWorksLink`, and the footer keeps to a sentence.
+- A row with a label and a value side by side stacks them at the accessibility text sizes (`dynamicTypeSize.isAccessibilitySize`), or the words break letter by letter on an iPhone.
+- Glass comes from the system: `.glassEffect` for a floating control Inglenook draws (the Ask field, the result banner). Nothing else. The one primary button on a full-screen moment is `.borderedProminent`, not `.glassProminent`: a label on glass fails the contrast audit.
 
 ## Compose (Android, Material 3)
 

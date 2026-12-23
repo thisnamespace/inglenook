@@ -113,11 +113,16 @@ struct WelcomeSheet: View {
             } label: {
                 Text("Get started").frame(maxWidth: 440)
             }
-            .buttonStyle(.glassProminent)
+            // Solid, not glass: the promise scrolls behind this bar at the largest text sizes, and
+            // a label on glass over text fails the contrast audit.
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
             .foregroundStyle(Brand.onTile)
             .controlSize(.large)
             .padding(.horizontal, 32)
             .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .background(.bar)
         }
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 560)

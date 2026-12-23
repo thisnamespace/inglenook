@@ -299,7 +299,7 @@ struct LockView: View {
                     Text("Start again")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glass)
+                .buttonStyle(.bordered)
                 .controlSize(.large)
             }
             Button {
@@ -308,7 +308,9 @@ struct LockView: View {
                 Text(model.state == .unlocking ? "Unlocking…" : "Unlock")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.glassProminent)
+            // Solid, not glass: a label on glass fails the contrast audit.
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
             .foregroundStyle(Brand.onTile)
             .controlSize(.large)
             .disabled(model.state == .unlocking)
