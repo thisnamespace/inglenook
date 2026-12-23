@@ -5,19 +5,28 @@ import SwiftUI
 /// what goes; nothing is chosen for them. Laid out as in Photos: screenshots and blurry shots in a grid
 /// with a tick on each, and each burst or set of near-duplicates as a row that opens a gallery to swipe
 /// through and tick the photos to keep. Previews are read from this device as they come on screen.
-/// What the scans found, and what was chosen, is held here only while the screen is open.
+/// What the scans found, and what was chosen, is held in `CleanupSession` while the screen is open,
+/// and in the vault while Inglenook is locked, so a lock doesn't lose your place.
 struct PhotoCleanupView: View {
     @Environment(AppModel.self) private var model
-    @State private var findings: PhotoCleanupFindings?
-    @State private var failure: String?
-    /// The photos that go when the person taps Move. Never stored (rule 6).
-    @State private var chosen: Set<String> = []
-    @State private var moving = false
-    @State private var result: String?
-    @State private var looks: PhotoLibrarySource.LookScan?
-    @State private var looksFailure: String?
-    @State private var looked = (done: 0, total: 0)
-    @State private var gallery: CleanupGalleryRequest?
+    /// True for the screen Inglenook reopens after a lock, which carries on where you were.
+    var resuming = false
+    /// This visit to the screen. Coming back to it from another tab carries on; a new visit starts afresh.
+    @State private var visit = UUID()
+
+    private var session: CleanupSession { model.cleanup }
+    private var findings: PhotoCleanupFindings? { session.findings }
+    private var failure: String? { session.failure }
+    /// The photos that go when the person taps Move.
+    private var chosen: Set<String> {
+        get { session.chosen }
+        nonmutating set { session.chosen = newValue }
+    }
+    private var moving: Bool { session.moving }
+    private var result: String? { session.result }
+    private var looks: PhotoLibrarySource.LookScan? { session.looks }
+    private var looksFailure: String? { session.looksFailure }
+    private var looked: (done: Int, total: Int) { session.looked }
 
     var body: some View {
         Form {
@@ -39,17 +48,19 @@ struct PhotoCleanupView: View {
             }
         }
         #if os(iOS)
-        .fullScreenCover(item: $gallery) { request in
-            CleanupGallery(request: request, chosen: $chosen)
+        .fullScreenCover(item: Bindable(session).gallery) { request in
+            CleanupGallery(request: request, chosen: Bindable(session).chosen, current: Bindable(session).galleryCurrent)
         }
         #else
-        .sheet(item: $gallery) { request in
-            CleanupGallery(request: request, chosen: $chosen)
+        .sheet(item: Bindable(session).gallery) { request in
+            CleanupGallery(request: request, chosen: Bindable(session).chosen, current: Bindable(session).galleryCurrent)
         }
         #endif
         .task {
-            await scan()
-            await scanLooks()
+            await session.appeared(visit: visit, resuming: resuming)
+        }
+        .onDisappear {
+            session.disappeared(unlocked: model.state == .unlocked)
         }
     }
 
@@ -177,7 +188,7 @@ struct PhotoCleanupView: View {
                         }
                     },
                     open: {
-                        gallery = CleanupGalleryRequest(title: title, photos: photos, isSet: isSet, start: photo.id)
+                        session.open(CleanupGalleryRequest(title: title, photos: photos, isSet: isSet, start: photo.id))
                     })
             }
         }
@@ -208,7 +219,7 @@ struct PhotoCleanupView: View {
                 Text(result).font(.footnote).multilineTextAlignment(.center)
             }
             Button(role: .destructive) {
-                Task { await move() }
+                Task { await session.move(with: model) }
             } label: {
                 Text(PhotoCleanupRules.moveLabel(chosen.count))
                     .frame(maxWidth: .infinity)
@@ -249,50 +260,5 @@ struct PhotoCleanupView: View {
         }
         return lines.joined(separator: " ")
     }
-
-    private func scan() async {
-        do {
-            findings = try await model.photos.scan()
-            failure = nil
-        } catch {
-            failure = error.localizedDescription
-        }
-        dropChoicesForGonePhotos()
-    }
-
-    /// Near-duplicates and blur. Run once per visit: after a move, photos that are gone are dropped
-    /// rather than scanning again.
-    private func scanLooks() async {
-        do {
-            looks = try await model.photos.scanLooks { done, total in
-                Task { @MainActor in looked = (done, total) }
-            }
-            looksFailure = nil
-        } catch is CancellationError {
-            return
-        } catch {
-            looksFailure = error.localizedDescription
-        }
-    }
-
-    /// Keeps only choices of photos still on the list, and never a favourite or hidden one.
-    private func dropChoicesForGonePhotos() {
-        let sets = (findings?.bursts ?? []).flatMap { $0.kept + $0.extras }
-            + (looks?.findings.nearDuplicates ?? []).flatMap { $0.kept + $0.extras }
-        var offered = Set((findings?.oldScreenshots ?? []).map(\.id) + sets.filter(PhotoSetChoice.canGo).map(\.id))
-        offered.formUnion(looks?.findings.offeredIDs ?? [])
-        chosen.formIntersection(offered)
-    }
-
-    private func move() async {
-        moving = true
-        let asked = Array(chosen)
-        result = await model.movePhotosToRecentlyDeleted(asked)
-        moving = false
-        if let current = looks {
-            let gone = Set(asked).subtracting(model.photos.existing(asked))
-            looks?.findings = current.findings.removing(gone)
-        }
-        await scan()
-    }
 }
+

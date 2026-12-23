@@ -17,6 +17,8 @@ struct AskView: View {
                     quickAddForm
                 }
             }
+            // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
+            .reopensKeptPlace(.ask)
             .navigationTitle("Ask")
             .toolbar {
                 // Part of Extra support: type or say everything on your mind, then sort it into tasks.

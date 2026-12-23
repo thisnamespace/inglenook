@@ -133,6 +133,8 @@ struct TodayView: View {
                     }
                 }
             }
+            // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
+            .reopensKeptPlace(.today)
             .navigationTitle("Today")
             // Moves the now line and the countdowns along while Today is on screen.
             .task {

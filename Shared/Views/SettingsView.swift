@@ -164,6 +164,8 @@ struct SettingsView: View {
                     }
                 }
             }
+            // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
+            .reopensKeptPlace(.settings)
             .navigationTitle("Settings")
             .confirmationDialog("Erase everything Inglenook has stored on this device?", isPresented: $confirmErase, titleVisibility: .visible) {
                 Button("Erase", role: .destructive) { model.eraseEverything() }
@@ -1012,6 +1014,23 @@ struct KnowsView: View {
 
             CheckInsKnownSection()
             KnowsProfilesSections()
+
+            // Where you were when Inglenook locked, waiting to be put back (Michael's decision, 23 Dec 2026).
+            if let kept = model.vault.keptPlace {
+                Section {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(kept.listing)
+                        Text("Kept \(kept.savedAt.formatted(date: .abbreviated, time: .shortened))")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    Button("Clear", role: .destructive) { model.forgetKeptPlace() }
+                } header: {
+                    Text("Where you were")
+                } footer: {
+                    FooterText("Kept when Inglenook locked, to put back when Photos is on again. Photo ids and ticks only, never the pictures. Thrown away a day after it was kept.")
+                }
+            }
 
             Section {
                 NavigationLink {

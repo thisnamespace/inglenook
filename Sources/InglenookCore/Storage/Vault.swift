@@ -99,6 +99,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Meals and groceries: recipes, the week's meals, the grocery list, the cupboard and the shop
     /// rules. Empty by default. Listed in Settings, Meals and What Inglenook knows (rule 6).
     public var meals: MealBook
+    /// Where you were when Inglenook locked, put back and deleted after Face ID, or thrown away after a
+    /// day. Photo ids and ticks only. Listed in What Inglenook knows while it waits (rule 6).
+    public var keptPlace: KeptPlace?
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -169,7 +172,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
-        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals
+        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace
         case app
     }
 
@@ -224,6 +227,7 @@ public struct Vault: Codable, Sendable, Equatable {
         weekCycle = (try? c.decodeIfPresent(WeekCycle.self, forKey: .weekCycle)) ?? .off
         stars = (try? c.decodeIfPresent(StarBook.self, forKey: .stars)) ?? .off
         meals = (try? c.decodeIfPresent(MealBook.self, forKey: .meals)) ?? .empty
+        keptPlace = try? c.decodeIfPresent(KeptPlace.self, forKey: .keptPlace)
     }
 
     /// The saved key for a brain on the user's own account, or nil.
@@ -329,7 +333,8 @@ public struct Vault: Codable, Sendable, Equatable {
     /// What an encrypted copy carries to another device: everything except what belongs to this
     /// one. Brain keys stay behind, so a copy that is opened never gives up a key. So do the Sent
     /// log and the list of changes made without asking, which record what this device did, the
-    /// consents given here, Capture's inbox key, the Mac connector switch and a running timer.
+    /// consents given here, Capture's inbox key, the Mac connector switch, a running timer and
+    /// where you were when this device locked.
     public func forAnotherDevice() -> Vault {
         var copy = self
         copy.brainKeys = [:]
@@ -340,6 +345,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.captureInboxKey = nil
         copy.localConnectorEnabled = false
         copy.taskTimer = nil
+        copy.keptPlace = nil
         return copy
     }
 
