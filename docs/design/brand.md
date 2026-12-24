@@ -10,7 +10,7 @@ Inglenook should feel as though the maker of the phone could have shipped it. Th
 
 1. **The tint.** `tile` is the app's accent colour, so every system control picks it up.
 2. **Four meanings in colour.** Your decision, waiting for you, leaves this device, delete or denied.
-3. **The serif, in a few places.** The date on the Board, the briefing headline and the day number in the widget, the name itself on the lock screen and the welcome, and the time on the two focus screens, Now and Sit with me.
+3. **The serif, in a few places.** The date on the Board, the briefing headline and the day number in the widget, the name itself on the lock screen and the welcome, each question in the walk-through, and the time on the two focus screens, Now and Sit with me.
 4. **The arch.** The app icon, the lock screen, empty states and onboarding, and the speaking mark: the assistant's only face.
 5. **The voice.**
 
