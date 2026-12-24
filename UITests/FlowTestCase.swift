@@ -223,6 +223,9 @@ class FlowTestCase: XCTestCase {
             goBack()
             steps += 1
         }
+        // Settings keeps its scroll place, and `find` only looks further down. Privacy is near the
+        // top now, so a flow that went to a lower row first starts again from the top.
+        _ = findAbove(button(startingWith: "Brain"), swipes: 4)
     }
 
     /// Opens a source's screen in Settings, Connections.

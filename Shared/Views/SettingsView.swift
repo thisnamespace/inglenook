@@ -136,9 +136,43 @@ struct SettingsView: View {
                 } header: {
                     SectionHeader("Brain and sources")
                 } footer: {
-                    FooterText(model.vault.brainsInUse.contains { $0.kind.leavesDevice }
-                         ? "A brain off the device sees only what you share with it in Connections."
-                         : "The brain runs on this device. Nothing is sent anywhere.")
+                    // About the brain only, and true whichever brain is chosen. The Sent log is the row below.
+                    FooterText(BrainSends.line(for: model.vault.brainsInUse) { model.vault.brainKey(for: $0) != nil })
+                }
+
+                // Second, so the screens that let you see, correct and delete are in reach without a
+                // scroll. The Sent log is first: the line above this section points to it.
+                Section {
+                    // Brass: the record of what left this device (brand.md).
+                    NavigationLink {
+                        LedgerView()
+                    } label: {
+                        SettingsRow("Sent log", systemImage: "arrow.up.right", tint: Brand.brass)
+                    }
+                    NavigationLink {
+                        KnowsView()
+                    } label: {
+                        SettingsRow("What Inglenook knows", systemImage: "book.closed", tint: .accentColor)
+                    }
+                    NavigationLink {
+                        ActionLogView()
+                    } label: {
+                        SettingsRow("Done without asking", systemImage: "clock.arrow.circlepath", tint: .accentColor)
+                    }
+                    // How long Ask's conversation lasts across a lock (Michael's decision, 24 Dec 2026).
+                    Picker("Keep conversations for", selection: Binding(
+                        get: { model.vault.app.keepConversations },
+                        set: { keep in model.setKeepConversations(keep) })) {
+                        ForEach(ConversationKeep.allCases) { Text($0.label).tag($0) }
+                    }
+                    .id(SettingsScreen.keep.row)
+                } header: {
+                    SectionHeader("Privacy")
+                } footer: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        FooterText(model.vault.app.keepConversations.footer)
+                        FooterText(hostsText)
+                    }
                 }
 
                 #if os(macOS)
@@ -156,6 +190,7 @@ struct SettingsView: View {
                 }
                 #endif
 
+                // The people, apart from the features below.
                 Section {
                     // No value, so the row reads as People alone.
                     NavigationLink {
@@ -163,6 +198,11 @@ struct SettingsView: View {
                     } label: {
                         SettingsRow("People", systemImage: "person.2", tint: .accentColor)
                     }
+                } header: {
+                    SectionHeader("Family")
+                }
+
+                Section {
                     NavigationLink {
                         BriefingSettingsView()
                     } label: {
@@ -196,30 +236,20 @@ struct SettingsView: View {
                                     systemImage: "hand.raised", tint: .accentColor)
                     }
                 } header: {
-                    SectionHeader("Family")
+                    SectionHeader("Features")
                 }
 
+                // In a section of their own, so they are not looked for under This device.
                 Section {
-                    NavigationLink {
-                        KnowsView()
-                    } label: {
-                        SettingsRow("What Inglenook knows", systemImage: "book.closed", tint: .accentColor)
-                    }
-                    // Brass: the record of what left this device (brand.md).
-                    NavigationLink {
-                        LedgerView()
-                    } label: {
-                        SettingsRow("Sent log", systemImage: "arrow.up.right", tint: Brand.brass)
-                    }
-                    NavigationLink {
-                        ActionLogView()
-                    } label: {
-                        SettingsRow("Done without asking", systemImage: "clock.arrow.circlepath", tint: .accentColor)
-                    }
+                    // The short how-to lines under lists. What says where something goes stays.
+                    Toggle("Show tips", isOn: Binding(
+                        get: { model.vault.app.showTips },
+                        set: { on in model.update { $0.app.showTips = on } }))
+                    .id(SettingsScreen.help.row)
+                    // The first-run walk-through again: every choice in it shows what is set now.
+                    Button("Set-up guide") { showGuide = true }
                 } header: {
-                    SectionHeader("Privacy")
-                } footer: {
-                    FooterText(hostsText)
+                    SectionHeader("Help")
                 }
 
                 Section {
@@ -244,28 +274,12 @@ struct SettingsView: View {
                         set: { delay in model.update { $0.app.lockAfter = delay } })) {
                         ForEach(LockDelay.allCases) { Text($0.label).tag($0) }
                     }
-                    // The short how-to lines under lists. What says where something goes stays.
-                    Toggle("Show tips", isOn: Binding(
-                        get: { model.vault.app.showTips },
-                        set: { on in model.update { $0.app.showTips = on } }))
-                    // The first-run walk-through again: every choice in it shows what is set now.
-                    Button("Set-up guide") { showGuide = true }
+                    .id(SettingsScreen.device.row)
                     Button("Lock now") { model.lock() }
                 } header: {
                     SectionHeader("This device")
                 } footer: {
                     FooterText(model.vault.app.lockAfter.footer)
-                }
-
-                // How long Ask's conversation lasts across a lock (Michael's decision, 24 Dec 2026).
-                Section {
-                    Picker("Keep conversations for", selection: Binding(
-                        get: { model.vault.app.keepConversations },
-                        set: { keep in model.setKeepConversations(keep) })) {
-                        ForEach(ConversationKeep.allCases) { Text($0.label).tag($0) }
-                    }
-                } footer: {
-                    FooterText(model.vault.app.keepConversations.footer)
                 }
 
                 // Alone, and last, so it is never beside Lock now. Text only: a list button with a
@@ -278,6 +292,8 @@ struct SettingsView: View {
             }
             // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
             .reopensKeptPlace(.settings)
+            // Test mode only: "-InglenookOpenSettings sent" opens that screen for a screenshot.
+            .opensAskedSettingsScreen()
             .navigationTitle("Settings")
             .sheet(isPresented: $showGuide) { OnboardingView() }
             .confirmationDialog("Erase everything Inglenook has stored on this device?", isPresented: $confirmErase, titleVisibility: .visible) {
