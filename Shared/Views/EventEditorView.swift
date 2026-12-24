@@ -51,6 +51,8 @@ struct EventEditorView: View {
     @State private var location: String
     @State private var calendarID = ""
     @State private var error: String?
+    /// Whether the event being changed is one of a series, asked of the calendar as the form opens.
+    @State private var repeats = false
     @FocusState private var titleFocused: Bool
     /// Asks to delete the event being changed, once the form has closed. Nil where the screen
     /// behind has no delete to offer.
@@ -105,7 +107,7 @@ struct EventEditorView: View {
     }
 
     var body: some View {
-        let calendars = model.sources.writableEventCalendars()
+        let calendars = model.eventFormCalendars
         NavigationStack {
             Form {
                 if !model.canWriteCalendar {
@@ -128,13 +130,14 @@ struct EventEditorView: View {
                     Section {
                         Picker("Calendar", selection: $calendarID) {
                             ForEach(calendars) { calendar in
-                                Text(label(for: calendar)).tag(calendar.id)
+                                Text(label(for: calendar, among: calendars)).tag(calendar.id)
                             }
                         }
                     }
                 }
 
-                if existingID != nil {
+                // What a change does to a series is said only on an event that is one of a series.
+                if existingID != nil, onDelete != nil || repeats {
                     Section {
                         if let onDelete {
                             // The second tap a delete always takes is asked by the screen behind,
@@ -145,7 +148,9 @@ struct EventEditorView: View {
                             }
                         }
                     } footer: {
-                        FooterText("If it repeats, only this one is changed.")
+                        if repeats {
+                            FooterText("This event repeats. Only this one is changed or deleted.")
+                        }
                     }
                 }
 
@@ -169,6 +174,11 @@ struct EventEditorView: View {
                 if calendarID.isEmpty {
                     calendarID = model.sources.eventCalendarID(forPerson: person, personTags: model.vault.personTags) ?? ""
                 }
+                // The row shows a calendar the form can save to, never an empty value.
+                if !calendars.isEmpty, !calendars.contains(where: { $0.id == calendarID }) {
+                    calendarID = calendars[0].id
+                }
+                if let existingID { repeats = model.eventRepeats(id: existingID) }
             }
             // Moving the start keeps the event's length.
             .onChange(of: start) { old, new in
@@ -185,9 +195,16 @@ struct EventEditorView: View {
         #endif
     }
 
-    private func label(for calendar: DeviceSources.CalendarInfo) -> String {
-        if let name = model.vault.personTags[calendar.id] { return "\(calendar.title) (\(name))" }
-        return calendar.title
+    /// The calendar's own name, with whose it is. One simply called "Calendar", as a new
+    /// iPhone's is, or sharing its name with another, also says which account it is in, so the
+    /// row never reads "Calendar: Calendar".
+    private func label(for calendar: DeviceSources.CalendarInfo, among calendars: [DeviceSources.CalendarInfo]) -> String {
+        var label = calendar.title
+        let plain = calendar.title.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare("Calendar") == .orderedSame
+        let shared = calendars.contains { $0.id != calendar.id && $0.title == calendar.title }
+        if plain || shared, !calendar.account.isEmpty { label += ", \(calendar.account)" }
+        if let name = model.vault.personTags[calendar.id] { label += " (\(name))" }
+        return label
     }
 
     private func save() {

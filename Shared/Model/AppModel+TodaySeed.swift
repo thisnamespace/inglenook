@@ -6,20 +6,43 @@ import InglenookCore
 /// "-InglenookUITestMode -InglenookSeedToday", in the throwaway vault a UI test runs with
 /// (rule 7). They are held in memory as read events are, and never written anywhere.
 ///
-/// "-InglenookTodayDay 2" opens Today on the day two after today, and "-InglenookOpenEvent"
-/// opens the first event with notes on the day on show, since a screenshot can't tap.
+/// "-InglenookTodayDay 2" opens Today on the day two after today (any whole number: 9 is in the
+/// week after next, -3 three days ago), and "-InglenookOpenEvent" opens the first event with
+/// notes on the day on show, since a screenshot can't tap. "-InglenookOpenEventForm new" opens
+/// the form for a new event on the day on show, and "-InglenookOpenEventForm edit" opens it on
+/// the event "-InglenookOpenEvent" would open.
 enum TodaySeed {
     private static var arguments: [String] { ProcessInfo.processInfo.arguments }
 
     static var isOn: Bool { arguments.contains("-InglenookSeedToday") }
     static var opensEvent: Bool { arguments.contains("-InglenookOpenEvent") }
+    /// "-InglenookOpenGoToDate" opens Today's Go to date calendar.
+    static var opensGoToDate: Bool { arguments.contains("-InglenookOpenGoToDate") }
 
     /// How many days after today to show, from "-InglenookTodayDay".
     static var dayOffset: Int? {
         guard let flag = arguments.firstIndex(of: "-InglenookTodayDay"), flag + 1 < arguments.count,
-              let offset = Int(arguments[flag + 1]), (0..<WeekStrip.length).contains(offset) else { return nil }
+              let offset = Int(arguments[flag + 1]), (-3660...3660).contains(offset) else { return nil }
         return offset
     }
+
+    /// "new" or "edit", from "-InglenookOpenEventForm".
+    static var opensForm: String? {
+        guard let flag = arguments.firstIndex(of: "-InglenookOpenEventForm"), flag + 1 < arguments.count,
+              ["new", "edit"].contains(arguments[flag + 1]) else { return nil }
+        return arguments[flag + 1]
+    }
+
+    /// The calendars the form offers, in place of the device's: the ones the seeded events are in.
+    static var calendars: [DeviceSources.CalendarInfo] {
+        [.init(id: "seed-family", title: "Family", account: "Seed"),
+         .init(id: "seed-ella", title: "Ella's calendar", account: "Seed"),
+         .init(id: "seed-pip", title: "Pip's calendar", account: "Seed"),
+         .init(id: "seed-sam", title: "Sam's calendar", account: "Seed")]
+    }
+
+    /// The piano lesson is weekly, so the form on it says what a change does to the others.
+    static func repeats(_ id: String) -> Bool { id == "seed-piano" }
 
     /// Calendars set to Read, and three invented people, so the rows show whose each event is.
     static func vault(_ fresh: Vault) -> Vault {

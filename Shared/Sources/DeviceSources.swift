@@ -336,6 +336,12 @@ final class DeviceSources {
             .sorted { ($0.account, $0.title) < ($1.account, $1.title) }
     }
 
+    /// Whether an event is one of a series. Read as it is asked; nothing is kept.
+    func eventRepeats(id: String) -> Bool {
+        guard calendarAllowed, let event = store.event(withIdentifier: id) else { return false }
+        return event.hasRecurrenceRules
+    }
+
     /// The calendar tagged for this person, or the device's default.
     func eventCalendarID(forPerson person: String?, personTags: [String: String]) -> String? {
         calendar(forPerson: person, personTags: personTags, type: .event)?.calendarIdentifier
