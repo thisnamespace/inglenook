@@ -452,12 +452,14 @@ private struct CheckInTicks: View {
                         Text(item.title ?? "Check-in")
                             .font(.footnote.weight(.semibold))
                             .lineLimit(1)
+                            // What VoiceOver reads is on the text, inside what is hidden on a
+                            // locked device, so the title isn't read out where it isn't shown.
+                            .accessibilityLabel("Mark done: \(item.title ?? "Check-in")")
                             // Hidden when the widget is shown on a locked device.
                             .privacySensitive()
                     }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Mark done: \(item.title ?? "Check-in")")
             }
         }
     }
