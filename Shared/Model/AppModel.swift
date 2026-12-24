@@ -891,17 +891,6 @@ final class AppModel {
         await checkPricesIfDue()
     }
 
-    /// Open reminders for the board, or none if Reminders is off.
-    func openReminderItems() async -> [ContextItem] {
-        guard state == .unlocked, vault.policy.grant(for: .reminders).access >= .read else { return [] }
-        #if DEBUG
-        if BoardSeed.isOn {
-            return BoardSeed.reminders().map { ContextItem(id: $0.id, source: .reminders, title: $0.title) }
-        }
-        #endif
-        return await sources.openReminders(personTags: vault.personTags)
-    }
-
     private func context() async -> [ContextItem] {
         var items: [ContextItem] = []
         if vault.policy.grant(for: .calendar).access >= .read {

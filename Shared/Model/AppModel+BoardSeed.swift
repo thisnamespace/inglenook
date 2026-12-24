@@ -10,6 +10,13 @@ enum BoardSeed {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-InglenookUITestMode")
         && ProcessInfo.processInfo.arguments.contains("-InglenookSeedBoard")
 
+    /// "-InglenookBoardShow tomorrow" opens the Board scrolled to that part: today, tomorrow, meals or people.
+    static var partToShow: String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard isOn, let flag = arguments.firstIndex(of: "-InglenookBoardShow"), flag + 1 < arguments.count else { return nil }
+        return arguments[flag + 1]
+    }
+
     private static let sam = FamilyProfile(name: "Sam")
     private static let ella = FamilyProfile(name: "Ella")
     private static let pip = FamilyProfile(name: "Pip", stage: .child)
