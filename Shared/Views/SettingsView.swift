@@ -278,6 +278,10 @@ struct SettingsView: View {
             }
             // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
             .reopensKeptPlace(.settings)
+            #if DEBUG
+            // "-InglenookOpenSetting calendar", for a screenshot of that screen. Test mode only.
+            .opensSettingForTest()
+            #endif
             .navigationTitle("Settings")
             .sheet(isPresented: $showGuide) { OnboardingView() }
             .confirmationDialog("Erase everything Inglenook has stored on this device?", isPresented: $confirmErase, titleVisibility: .visible) {

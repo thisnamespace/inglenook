@@ -224,6 +224,9 @@ final class AppModel {
             // "-InglenookSeedSetUp" is a walk-through gone through: three invented people, calendars
             // and reminders at Read only, the briefing at Counts only.
             if arguments.contains("-InglenookSeedSetUp") { vault = Self.seededAfterSetUp(vault) }
+            // "-InglenookSeedCloudBrain" is Claude as the brain with calendars and Memory shown to
+            // it, to see the lines that say what a cloud brain is sent.
+            if arguments.contains("-InglenookSeedCloudBrain") { vault = Self.seededWithCloudBrain(vault) }
             // "-InglenookAnswered calendars,reminders" takes those walk-through questions as
             // answered with what is set, to see a tab as it is after the walk-through.
             if let flag = arguments.firstIndex(of: "-InglenookAnswered"), flag + 1 < arguments.count {
