@@ -1,9 +1,12 @@
 import InglenookCore
 import SwiftUI
 
-/// The week at the top of Today: today and the six days after it, as in Calendar. A tap shows
-/// that day. Today has a ring, the day on show is filled, and a dot says a day has something on.
-/// The shape says which is which, and VoiceOver hears it in words.
+/// The week at the top of Today: seven days, starting with today and the six after it, as in
+/// Calendar. A tap shows that day. The row above goes a week back or on, keeping the weekday, and
+/// opens Go to date; they are buttons with words VoiceOver reads, and work at any text size, where
+/// a swipe would fight the strip's own sideways scroll. Today has a ring, the day on show is
+/// filled, and a dot says a day has something on. The shape says which is which, and VoiceOver
+/// hears it in words.
 struct WeekStripView: View {
     let days: [Date]
     let selected: Date
@@ -11,6 +14,9 @@ struct WeekStripView: View {
     /// How many events each day has.
     let count: (Date) -> Int
     let onSelect: (Date) -> Void
+    /// Moves a number of weeks: -1 for the week before, 1 for the week after.
+    let onMove: (Int) -> Void
+    let onGoToDate: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var widthClass
@@ -24,6 +30,53 @@ struct WeekStripView: View {
     }
 
     var body: some View {
+        VStack(spacing: 2) {
+            paging
+            strip
+        }
+    }
+
+    /// Previous week, Go to date, Next week.
+    private var paging: some View {
+        HStack(spacing: 8) {
+            arrow("chevron.backward", "Previous week", weeks: -1)
+            Button(action: onGoToDate) {
+                // Full-contrast words: the accent colour alone falls under the audit's threshold.
+                Label("Go to date", systemImage: "calendar")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.primary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            // Grows with the text up to a point, like the arrows beside it: at the very largest
+            // sizes the words were cut ("Go t…") or took two lines above a strip that has three.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            .accessibilityHint("Opens a calendar to pick any day")
+            arrow("chevron.forward", "Next week", weeks: 1)
+        }
+    }
+
+    private func arrow(_ symbol: String, _ label: String, weeks: Int) -> some View {
+        Button {
+            onMove(weeks)
+        } label: {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.primary)
+                // At least 44 points each way, the smallest area the audit accepts for a tap.
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // The arrow stops growing, so Go to date keeps the room at the largest text sizes.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .accessibilityLabel(label)
+        .accessibilityHint("Shows the same day of that week")
+    }
+
+    private var strip: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 HStack(spacing: 0) {
@@ -92,7 +145,8 @@ struct WeekStripView: View {
         switch WeekStrip.relative(day, now: now, calendar: .current) {
         case .today: return "Today, \(date), \(count)"
         case .tomorrow: return "Tomorrow, \(date), \(count)"
-        case .later: return "\(date), \(count)"
+        case .yesterday: return "Yesterday, \(date), \(count)"
+        case .earlier, .later: return "\(date), \(count)"
         }
     }
 }
