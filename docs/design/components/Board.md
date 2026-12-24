@@ -1,13 +1,19 @@
-# PersonCard
+# Board
 
-One family member's today and tomorrow on the Board, sized to be read from across a kitchen.
+The family's day at a glance, sized to be read from across a kitchen. It is laid out in the order a family asks.
 
-The name is `title-2`, each row is `title-3` with the time in tabular figures. The card is `plaster-raised` with `radius-md` and `space-4` padding, at least 280px wide, laid out in an adaptive grid with `space-4` gaps.
+1. **The date**, in `display`, with the time and the week's name under it.
+2. **On now and Next.** Two panels: what has started and not ended, and what starts next today with how long until it does ("Next, in 25 minutes"). Titles are `title-2`. They sit side by side where each fits on one line, and one above the other where not.
+3. **Clashes**, in words, when there are any.
+4. **Today**, then **Tomorrow**: one list each for the whole family in time order, all-day events first. A row is the time in tabular figures, the person's disc, then the title in `title-3` with the person's name, "On now", a clash and a leave-by time under it. Untagged calendars are "Everyone".
+5. **Meals**: today's dishes and who each is for.
+6. **People**: one panel each, in the family's order, then Everyone. The name in `title-2`, their stars, what they do next, up to four open reminders, and the button that shares their day.
 
-You provide a name and that person's events for the next two days. Untagged calendars go on one card called "Everyone", placed last.
+On an iPad or a Mac with room (760px or more), the day is the wide column on the left, with Meals and People in a narrower column beside it. On an iPhone, and at the accessibility text sizes, everything is one column in the order above. At those sizes the time goes above its title and the discs are left out, so no word is split.
 
-- Tomorrow's rows carry the short weekday ("Wed 08:30"). Today's carry the time alone.
-- No buttons on the card. The Board is for reading; changes happen on Today and To do.
-- On iPad the Board can keep the screen on. Then burn-in matters: keep the cards on `plaster`, never on a tile fill.
+Each panel is `plaster-raised` with `radius-md` and `space-4` padding. Section headings (`title-2`) sit on the page above their panel, as a grouped list's do. Rows in a list are separated by a hairline.
 
-SwiftUI: `LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 16)])`, each card a `VStack(alignment: .leading, spacing: 12)`.
+- The only button is the one that shares a person's day. The Board is for reading; changes and ticking happen on Today and To do.
+- On iPad the Board can keep the screen on. Then burn-in matters: keep the panels on `plaster`, never on a tile fill.
+
+What goes where is worked out by `BoardDay` in `InglenookCore`: plain code, no brain.
