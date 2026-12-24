@@ -48,15 +48,30 @@ struct EventDetailView: View {
                 }
 
                 if let place {
-                    Section("Place") {
+                    Section {
                         Text(place).textSelection(.enabled)
                         DirectionsMenu(event: event)
+                    } header: {
+                        SectionHeader("Place")
                     }
                 }
 
                 if let notes {
-                    Section("Notes") {
+                    Section {
                         Text(notes).textSelection(.enabled)
+                    } header: {
+                        SectionHeader("Notes")
+                    }
+                }
+
+                // A row, not a button in the bar: the bar's glass fails the audit's contrast check.
+                if let onEdit {
+                    Section {
+                        Button("Edit") {
+                            onEdit()
+                            dismiss()
+                        }
+                        .accessibilityHint("Opens it to change")
                     }
                 }
             }
@@ -66,20 +81,11 @@ struct EventDetailView: View {
             #endif
             .toolbar {
                 CloseToolbarItem()
-                if let onEdit {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Edit") {
-                            onEdit()
-                            dismiss()
-                        }
-                        .accessibilityHint("Opens it to change")
-                    }
-                }
             }
         }
-        // Half height, as a short sheet opens, except at the largest text sizes, where half a
-        // screen holds little more than the title.
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        // Full height: at half height the day behind shows cut off above the sheet, and the
+        // audit reports those rows as clipped.
+        .presentationDetents([.large])
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 380)
         #endif
