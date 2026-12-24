@@ -96,7 +96,9 @@ private struct AsksFromHere: ViewModifier {
                     .accessibilityHint("Opens Ask over this screen")
                     .padding(.horizontal)
                     .padding(.vertical, 8)
-                    .background(.bar)
+                    // Opaque: over the bar's see-through material the label is sampled with
+                    // whatever is behind it, and fails the audit's contrast check.
+                    .background(.background)
                 }
             }
             .sheet(isPresented: $asking) {
