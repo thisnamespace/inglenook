@@ -21,7 +21,8 @@ final class AppModel {
     }
 
     struct PendingAction: Identifiable {
-        let id = UUID()
+        /// Settable so that one kept across a lock comes back as the same change (`KeptPending`).
+        var id = UUID()
         let action: ProposedAction
         let summary: String
         /// Where it came from when not your own question: a skill's name, or an AI app on the Mac.
@@ -97,10 +98,15 @@ final class AppModel {
     @ObservationIgnored private var outboundFolder: URL?
     /// Ids of changes made without asking that were undone in this session.
     private(set) var undone: Set<DoneForYou.ID> = []
-    /// The conversation in Ask. In memory only, cleared on lock: never written to the vault (rule 6).
+    /// The conversation in Ask. In memory while unlocked. As Inglenook locks it goes into the vault
+    /// for as long as Settings says, and is put back after Face ID (rule 6; see `KeptThread`).
     private(set) var conversation = Conversation()
     /// What happened on each of your turns, for the thread in Ask. Cleared with the conversation.
     private(set) var exchanges: [Exchange] = []
+    /// When the last turn of the thread was answered, which is what its time in the vault runs from.
+    @ObservationIgnored private var threadTouchedAt: Date?
+    /// True while Ask is open in a sheet over another screen (`AskSheet`).
+    var askingOverAnotherScreen = false
     /// How long each journey takes, from Apple Maps, by event id. In memory only, cleared on lock:
     /// never written to the vault (rule 6).
     var travelEstimates: [String: TravelEstimate] = [:]
@@ -271,6 +277,8 @@ final class AppModel {
             syncCaptureInbox()
             // Where you were when it locked: put back, then deleted from the vault.
             await restoreKeptPlace()
+            // The conversation in Ask and the changes waiting for a tap, if their time isn't up.
+            restoreKeptThread()
             logUnloggedHandovers()
             syncConnector()
             await refresh()
@@ -284,6 +292,8 @@ final class AppModel {
         guard !isUITest, state == .unlocked else { return }
         // Where you were goes into the vault, sealed with the rest of it (see `KeptPlace`).
         vault.keptPlace = packKeptPlace()
+        // The conversation in Ask and the changes waiting for a tap, for as long as Settings says.
+        vault.keptThread = packKeptThread()
         persist()
         // An answer isn't read out once Inglenook is locked.
         AnswerSpeaker.shared.stop()
@@ -299,7 +309,7 @@ final class AppModel {
         outbound = nil
         finishOutbound()
         undone = []
-        newConversation()
+        clearThread()
         // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
         SitWithMeSession.shared.forgetConversation()
         forgetTravel()
@@ -375,6 +385,9 @@ final class AppModel {
             lock()
             return
         }
+        // Still unlocked for the grace, but iOS may end the app before it comes back: the thread
+        // goes into the vault now, so it is there at the next unlock either way.
+        vault.keptThread = packKeptThread()
         persist()
         AnswerSpeaker.shared.stop()
         if leftForegroundAt == nil { leftForegroundAt = ContinuousClock.now }
@@ -386,7 +399,11 @@ final class AppModel {
         leftForegroundAt = nil
         guard state == .unlocked else { return }
         let away = (ContinuousClock.now - left) / .seconds(1)
-        if vault.app.lockAfter.mustLock(awayFor: away) { lock() }
+        if vault.app.lockAfter.mustLock(awayFor: away) {
+            lock()
+        } else {
+            dropThreadIfExpired()
+        }
     }
 
     /// The phone is locking while Inglenook is still running: Inglenook locks with it, whatever
@@ -462,7 +479,7 @@ final class AppModel {
         finishOutbound()
         undone = []
         unloggedHandovers = []
-        newConversation()
+        clearThread()
         askDraft = ""
         reopenScreen = nil
         reopenSheet = nil
@@ -946,6 +963,7 @@ final class AppModel {
             guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             exchanges[index].result = result
             conversation.record(question: text, reply: result.reply, brain: settings.kind, policy: policy)
+            threadTouchedAt = Date()
             // An empty reply is spoken as "No answer.", so a hands-free conversation still hears it end and listens again.
             if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(result.reply.isEmpty ? "No answer." : result.reply, voice: vault.voice.identifier) }
         } catch {
@@ -971,10 +989,99 @@ final class AppModel {
         return ask.usesYourKey && vault.brainKey(for: ask) != nil
     }
 
+    /// Starts Ask afresh: the thread goes from memory and from the vault. Changes still waiting for
+    /// a tap stay, and stay kept.
     func newConversation() {
+        clearThread()
+        guard state == .unlocked, vault.keptThread != nil else { return }
+        let left = packKeptThread()
+        update { $0.keptThread = left }
+    }
+
+    /// Takes the thread out of memory and leaves the vault alone. A lock uses this: what it kept is
+    /// for the next unlock.
+    private func clearThread() {
         conversation.clear()
         exchanges = []
         threadSawOthers = false
+        threadTouchedAt = nil
+    }
+
+    // MARK: Keeping the thread across a lock (Michael's decision, 24 Dec 2026). See `KeptThread`.
+
+    /// The thread in Ask and the changes waiting for a tap, to go into the vault. Nil with "Until
+    /// Inglenook locks", or when there is nothing to keep. Only answered turns are kept: one still
+    /// waiting for its answer, or that failed, is not.
+    func packKeptThread(now: Date = Date()) -> KeptThread? {
+        guard vault.app.keepConversations != .untilLock else { return nil }
+        let answered = exchanges.compactMap { exchange -> KeptExchange? in
+            guard let result = exchange.result else { return nil }
+            return KeptExchange(question: exchange.question, feature: exchange.feature, handedOver: exchange.handedOver,
+                                brain: exchange.brain, pasted: exchange.pasted, reply: result.reply,
+                                done: result.done + result.doneForYou.map(\.summary), refused: result.refused,
+                                sentTo: result.sentTo, proposed: result.proposed, sawOthers: result.sawOthers)
+        }
+        let waiting = pending.map {
+            KeptPending(id: $0.id, action: $0.action, summary: $0.summary, from: $0.from, proposer: $0.proposer, by: $0.by)
+        }
+        let thread = KeptThread(touchedAt: threadTouchedAt ?? now, conversation: conversation, exchanges: answered,
+                                sawOthers: threadSawOthers, pending: waiting)
+        guard !thread.isEmpty else { return nil }
+        // Changes waiting with no conversation are timed from when they were first kept.
+        if threadTouchedAt == nil { threadTouchedAt = thread.touchedAt }
+        return thread
+    }
+
+    /// After Face ID: puts the kept thread back, if its time isn't up. It stays in the vault until
+    /// it is, so the next lock finds it there. A change whose source has been switched off since is
+    /// dropped; the rest are checked again on Confirm, as always (rule 4).
+    func restoreKeptThread(now: Date = Date()) {
+        guard let kept = vault.keptThread else { return }
+        guard !kept.isExpired(keep: vault.app.keepConversations, now: now) else {
+            update { $0.keptThread = nil }
+            return
+        }
+        // Only into an Ask that is empty: a thread started since is never mixed with an older one.
+        guard exchanges.isEmpty, conversation.isEmpty else { return }
+        conversation = kept.conversation
+        exchanges = kept.exchanges.map { turn in
+            Exchange(question: turn.question, feature: turn.feature, handedOver: turn.handedOver, brain: turn.brain,
+                     result: AskResult(reply: turn.reply, done: turn.done, refused: turn.refused, sentTo: turn.sentTo,
+                                       proposed: turn.proposed, sawOthers: turn.sawOthers),
+                     pasted: turn.pasted)
+        }
+        threadSawOthers = kept.sawOthers
+        threadTouchedAt = kept.touchedAt
+        let already = Set(pending.map(\.id))
+        let waiting = kept.pendingStillAllowed(by: vault.policy).filter { !already.contains($0.id) }.map {
+            PendingAction(id: $0.id, action: $0.restoredAction, summary: $0.summary, from: $0.from, proposer: $0.proposer, by: $0.by)
+        }
+        pending = waiting + pending
+    }
+
+    /// Back in front without a lock, on the Mac or within the grace: a conversation whose time ran
+    /// out meanwhile goes. Changes waiting for a tap stay: only a lock longer than the time drops them.
+    private func dropThreadIfExpired(now: Date = Date()) {
+        guard !exchanges.isEmpty, let touched = threadTouchedAt,
+              vault.app.keepConversations.expired(touchedAt: touched, now: now) else { return }
+        newConversation()
+    }
+
+    /// Settings, What Inglenook knows: Clear. The conversation and the changes waiting for a tap go
+    /// from memory and from the vault.
+    func forgetKeptThread() {
+        clearThread()
+        pending = []
+        if vault.keptThread != nil { update { $0.keptThread = nil } }
+    }
+
+    /// Settings: how long a conversation is kept. Choosing "Until Inglenook locks" deletes what the
+    /// vault holds at once; the conversation on screen stays until the lock, as it always did.
+    func setKeepConversations(_ keep: ConversationKeep) {
+        update {
+            $0.app.keepConversations = keep
+            if keep == .untilLock { $0.keptThread = nil }
+        }
     }
 
     /// True once a turn of this conversation was answered from something another person wrote,
@@ -1278,6 +1385,7 @@ final class AppModel {
             }
         }
         exchanges.append(Exchange(question: "Pasted from the Claude app", result: result, pasted: true))
+        threadTouchedAt = Date()
     }
 
     /// Runs a confirmed action. Says what happened, and whether it was refused or failed, so Today
@@ -1355,6 +1463,9 @@ final class AppModel {
             let made = try sources.createEvent(action.arguments, personTags: vault.personTags)
             message = made.message
             undo = made.id.map { .removeEvent(id: $0) }
+        // Both always wait for a tap, so there is no Undo to offer: the tap was the check.
+        case "calendar.update": message = try sources.updateEvent(action.arguments)
+        case "reminders.update": message = try sources.updateReminder(action.arguments)
         case "calendar.delete": message = try sources.deleteEvent(action.arguments)
         case "reminders.create":
             let made = try sources.createReminder(action.arguments)
@@ -1531,6 +1642,7 @@ final class AppModel {
 
     /// The sentence on a proposal. An invite names its event, read live from Calendars (rule 6).
     func sentence(for action: ProposedAction) -> String {
+        if let change = changeSentence(action) { return change }
         var event: FamilyEvent?
         if action.tool == InviteFile.tool, vault.policy.allows(.read, on: .calendar), let id = action.arguments["eventID"] {
             event = events.first { $0.id == id } ?? sources.event(id: id, personTags: vault.personTags)
@@ -1538,10 +1650,42 @@ final class AppModel {
         return OutboundSentence.describe(action, event: event) ?? Self.describe(action)
     }
 
+    /// "Change Swimming: start to 2027-01-09T10:00". The event or reminder is named from what is
+    /// already on screen, read live (rule 6), and only when its source may be read.
+    private func changeSentence(_ action: ProposedAction) -> String? {
+        let a = action.arguments
+        let name: String
+        switch action.tool {
+        case "calendar.update":
+            guard vault.policy.allows(.read, on: .calendar),
+                  let title = events.first(where: { $0.id == a["eventID"] })?.title else { return nil }
+            name = title
+        case "reminders.update":
+            guard vault.policy.allows(.read, on: .reminders),
+                  let title = reminders.first(where: { $0.id == a["reminderID"] })?.title else { return nil }
+            name = title
+        default:
+            return nil
+        }
+        return "Change \(Self.clean(name)): \(Self.changes(a))"
+    }
+
+    /// What a change tool would change, in words.
+    private static func changes(_ a: [String: String]) -> String {
+        var parts: [String] = []
+        if let title = a["title"], !title.isEmpty { parts.append("title to \u{201C}\(clean(title))\u{201D}") }
+        if let start = a["start"], !start.isEmpty { parts.append("start to \(clean(start))") }
+        if let end = a["end"], !end.isEmpty { parts.append("end to \(clean(end))") }
+        if let due = a["due"], !due.isEmpty { parts.append("due to \(clean(due))") }
+        return parts.isEmpty ? "nothing" : parts.joined(separator: ", ")
+    }
+
     static func describe(_ action: ProposedAction) -> String {
         if let sentence = OutboundSentence.describe(action) { return sentence }
         let a = action.arguments
         switch action.tool {
+        case "calendar.update": return "Change an event: \(changes(a))"
+        case "reminders.update": return "Change a reminder: \(changes(a))"
         case "calendar.create":
             return "Add event: \(clean(a["title"])), \(when(a["start"]))" + (a["person"].map { " for \(clean($0))" } ?? "")
         case "calendar.delete": return "Delete an event"

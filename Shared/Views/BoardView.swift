@@ -92,6 +92,7 @@ struct BoardView: View {
             // The same ground as the lists on the other tabs, with the cards raised on it.
             .background(Surface.page)
             .navigationTitle("Board")
+            .asksFromHere()
             #if os(iOS)
             // The date below is the Board's headline, so the bar's own title stays small.
             .navigationBarTitleDisplayMode(.inline)

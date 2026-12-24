@@ -142,7 +142,9 @@ class FlowTestCase: XCTestCase {
         func inReach() -> Bool {
             guard element.exists, element.isHittable else { return false }
             let bar = app.tabBars.firstMatch
-            guard !bar.exists || element.frame.midY < bar.frame.minY else { return false }
+            // A tab bar behind a sheet covers nothing in the sheet: Sit with me's Start is in a
+            // bar at the sheet's foot, lower than the tab bar it hides.
+            guard !bar.exists || !bar.isHittable || element.frame.midY < bar.frame.minY else { return false }
             // Ask's field floats over the thread: a row under it would take the field's tap.
             // The field's own Send, not the keyboard's key, and not the field's own mic beside it.
             let send = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier == %@", "Send", "arrow.up")).firstMatch

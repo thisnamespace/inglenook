@@ -1,0 +1,228 @@
+import Foundation
+
+// Keeping the conversation in Ask across a lock (Michael's decision, 24 Dec 2026).
+//
+// Until then a lock dropped the conversation and every change waiting for a tap, so asking for
+// something and glancing away lost it. Now the person chooses in Settings how long they last. As
+// Inglenook locks, the thread is written into the vault, sealed with the vault's key like everything
+// else in it. After Face ID it is put back, and it stays in the vault until its time is up, a new
+// conversation is started, or it is cleared in Settings, What Inglenook knows.
+//
+// A reply can quote a calendar or a reminder, so for that long the vault holds words that came from a
+// source. That is the one thing rule 6 now allows here, and only for the time chosen. The fuller
+// facts shown under an answer (notes, places, attendees) are not kept: they are read again, or left
+// out. Nothing here is ever outside the vault (rule 10).
+
+/// How long a conversation in Ask, and the changes waiting for a tap, are kept across a lock.
+public enum ConversationKeep: String, Codable, Sendable, CaseIterable, Identifiable {
+    /// How it worked before: nothing is written, and a lock clears it.
+    case untilLock
+    case oneHour
+    case oneDay
+    case oneWeek
+    case thirtyDays
+
+    /// Where a new install, and a vault saved before there was a choice, starts.
+    public static let standard: ConversationKeep = .oneDay
+
+    public var id: String { rawValue }
+
+    /// Nil for "Until Inglenook locks", which keeps nothing.
+    public var seconds: TimeInterval? {
+        switch self {
+        case .untilLock: nil
+        case .oneHour: 60 * 60
+        case .oneDay: 24 * 60 * 60
+        case .oneWeek: 7 * 24 * 60 * 60
+        case .thirtyDays: 30 * 24 * 60 * 60
+        }
+    }
+
+    public var label: String {
+        switch self {
+        case .untilLock: "Until Inglenook locks"
+        case .oneHour: "1 hour"
+        case .oneDay: "1 day"
+        case .oneWeek: "1 week"
+        case .thirtyDays: "30 days"
+        }
+    }
+
+    /// What Settings says under the choice.
+    public var footer: String {
+        switch self {
+        case .untilLock:
+            "A conversation in Ask, and any change waiting for your tap, is cleared every time Inglenook locks. Nothing of it is saved."
+        case .oneHour, .oneDay, .oneWeek, .thirtyDays:
+            "A conversation in Ask, and any change waiting for your tap, is still there after a lock, for \(label) after its last message. It is kept in the vault on this device, where replies can quote your calendar and reminders, and is deleted when the time is up or you start a new conversation. See or clear it in What Inglenook knows."
+        }
+    }
+
+    /// True once a thread last touched at `touchedAt` has had its time. A date well in the future,
+    /// which only a wrong clock gives, counts as expired. "Until Inglenook locks" has no time to run
+    /// out: what is in memory stays until the lock.
+    public func expired(touchedAt: Date, now: Date) -> Bool {
+        guard let seconds else { return false }
+        let age = now.timeIntervalSince(touchedAt)
+        return age >= seconds || age < -60 * 60
+    }
+}
+
+/// One answered turn of the thread in Ask, as it is kept. The question, the reply and what the
+/// reply did. The events and reminders listed under an answer are not kept.
+public struct KeptExchange: Codable, Sendable, Equatable {
+    public var question: String
+    public var feature: BrainFeature
+    /// Siri, a Shortcut or a screen of Inglenook's wrote the words.
+    public var handedOver: Bool
+    /// The brain the turn was sent to.
+    public var brain: BrainSettings?
+    /// An answer pasted back from the Claude app, rather than a question.
+    public var pasted: Bool
+    public var reply: String
+    /// What the reply did, as it was said then. A change made without asking is listed here too:
+    /// its Undo lasted five minutes and is not kept.
+    public var done: [String]
+    public var refused: [String]
+    public var sentTo: String?
+    /// The changes this answer proposed, by `KeptPending.id`, so they show under it again.
+    public var proposed: [UUID]
+    /// The brain was shown something another person wrote, such as an invitation.
+    public var sawOthers: Bool
+
+    public init(question: String, feature: BrainFeature = .ask, handedOver: Bool = false, brain: BrainSettings? = nil,
+                pasted: Bool = false, reply: String, done: [String] = [], refused: [String] = [], sentTo: String? = nil,
+                proposed: [UUID] = [], sawOthers: Bool = false) {
+        self.question = question
+        self.feature = feature
+        self.handedOver = handedOver
+        self.brain = brain
+        self.pasted = pasted
+        self.reply = reply
+        self.done = done
+        self.refused = refused
+        self.sentTo = sentTo
+        self.proposed = proposed
+        self.sawOthers = sawOthers
+    }
+}
+
+/// A change waiting for the person's tap, as it is kept. It is checked against the grant again when
+/// it is put back, and again on Confirm, for the same proposer (rule 4).
+public struct KeptPending: Codable, Sendable, Equatable, Identifiable {
+    public var id: UUID
+    public var action: ProposedAction
+    public var summary: String
+    /// Where it came from when not the person's own question: a skill's name, or an AI app on the Mac.
+    public var from: String?
+    public var proposer: Proposer
+    /// The brain or app behind it.
+    public var by: String?
+    /// `ProposedAction.fromOthers`, which the action doesn't encode itself so that no brain's reply
+    /// can set or clear it. Kept here, by Inglenook, so the mark survives the lock.
+    public var fromOthers: Bool
+
+    public init(id: UUID, action: ProposedAction, summary: String, from: String? = nil,
+                proposer: Proposer, by: String? = nil) {
+        self.id = id
+        self.action = action
+        self.summary = summary
+        self.from = from
+        self.proposer = proposer
+        self.by = by
+        self.fromOthers = action.fromOthers
+    }
+
+    enum CodingKeys: String, CodingKey { case id, action, summary, from, proposer, by, fromOthers }
+
+    /// A mark that can't be read is taken as set: the stricter reading.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        action = try c.decode(ProposedAction.self, forKey: .action)
+        summary = try c.decode(String.self, forKey: .summary)
+        from = try c.decodeIfPresent(String.self, forKey: .from)
+        proposer = try c.decode(Proposer.self, forKey: .proposer)
+        by = try c.decodeIfPresent(String.self, forKey: .by)
+        fromOthers = (try? c.decodeIfPresent(Bool.self, forKey: .fromOthers)) ?? true
+    }
+
+    /// The action as it was proposed, with its mark put back. Decoding gives an action a new id of
+    /// its own, which nothing refers to: the change is known by `id` above.
+    public var restoredAction: ProposedAction {
+        var copy = action
+        copy.fromOthers = fromOthers
+        return copy
+    }
+
+    /// False once the grant no longer allows it, such as when its source has been switched off.
+    public func stillAllowed(by policy: AccessPolicy) -> Bool {
+        if case .denied = ActionValidator.decide(restoredAction, policy: policy, from: proposer) { return false }
+        return true
+    }
+}
+
+/// The thread in Ask and the changes waiting for a tap, kept in the vault while Inglenook is locked
+/// and until their time is up.
+public struct KeptThread: Codable, Sendable, Equatable {
+    /// When the last turn was answered. With no turns, when the waiting changes were first kept.
+    public var touchedAt: Date
+    /// The turns as the brain is sent them, with the brain and the access they belong to. Put back
+    /// as it was, so `Conversation.history` still gives nothing to another brain or after a change
+    /// of access.
+    public var conversation: Conversation
+    public var exchanges: [KeptExchange]
+    /// True once a turn was answered from something another person wrote. Kept with the thread, so
+    /// what it proposes after a lock still waits for a tap (rule 4).
+    public var sawOthers: Bool
+    public var pending: [KeptPending]
+
+    public init(touchedAt: Date, conversation: Conversation = Conversation(), exchanges: [KeptExchange] = [],
+                sawOthers: Bool = false, pending: [KeptPending] = []) {
+        self.touchedAt = touchedAt
+        self.conversation = conversation
+        self.exchanges = exchanges
+        self.sawOthers = sawOthers
+        self.pending = pending
+    }
+
+    enum CodingKeys: String, CodingKey { case touchedAt, conversation, exchanges, sawOthers, pending }
+
+    /// Each part on its own, and each turn and change on its own: one this build can't read, such as
+    /// a change from a proposer a later version added, is dropped and the rest kept. A thread whose
+    /// turns can't be read comes back without them, never with turns marked as the person's own that
+    /// were not: `sawOthers` that can't be read is taken as true.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        touchedAt = try c.decode(Date.self, forKey: .touchedAt)
+        conversation = (try? c.decodeIfPresent(Conversation.self, forKey: .conversation)) ?? Conversation()
+        exchanges = ((try? c.decodeIfPresent([Lenient<KeptExchange>].self, forKey: .exchanges)) ?? []).compactMap(\.value)
+        sawOthers = (try? c.decodeIfPresent(Bool.self, forKey: .sawOthers)) ?? true
+        pending = ((try? c.decodeIfPresent([Lenient<KeptPending>].self, forKey: .pending)) ?? []).compactMap(\.value)
+    }
+
+    public var isEmpty: Bool { conversation.isEmpty && exchanges.isEmpty && pending.isEmpty }
+
+    /// True when this should no longer be in the vault: its time is up, or nothing is to be kept.
+    public func isExpired(keep: ConversationKeep, now: Date) -> Bool {
+        keep == .untilLock || keep.expired(touchedAt: touchedAt, now: now)
+    }
+
+    /// The changes to put back: those the grant still allows.
+    public func pendingStillAllowed(by policy: AccessPolicy) -> [KeptPending] {
+        pending.filter { $0.stillAllowed(by: policy) }
+    }
+
+    /// What Settings, What Inglenook knows says about it, a line for each part.
+    public var listings: [String] {
+        var lines: [String] = []
+        if let first = exchanges.first {
+            let count = exchanges.count
+            lines.append("A conversation in Ask, \(count) \(count == 1 ? "question" : "questions"), starting \(KeptText.quoted(first.question))")
+        }
+        if !pending.isEmpty {
+            lines.append("\(pending.count) \(pending.count == 1 ? "change" : "changes") waiting for your tap")
+        }
+        return lines
+    }
+}

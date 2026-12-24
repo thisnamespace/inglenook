@@ -17,7 +17,8 @@ import Crypto
 // What is kept, screen by screen: Clean up's photo ids and ticks, never a picture; a question typed
 // in Ask and not yet sent; a form being filled in (an event, a reminder or chore, a recipe); and the
 // meal week being planned, with the dish or swap open. What was typed is the family's own words, so
-// it is only ever in the vault (rule 10). A conversation with a brain is still dropped on lock.
+// it is only ever in the vault (rule 10). The conversation in Ask is kept apart from this, for as
+// long as Settings says: see `KeptThread`.
 //
 // A look scan may carry on while the phone is locked. Its working measures are in memory as it runs,
 // as they are today. When it finishes, its result is sealed to `scanKey`'s public half at once and

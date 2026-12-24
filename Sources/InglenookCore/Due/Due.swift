@@ -163,7 +163,8 @@ public struct Price: Codable, Sendable, Hashable {
 }
 
 /// Inglenook's own note on one reminder. Never the reminder's title or the name of a person: those
-/// stay in Reminders and are read live.
+/// stay in Reminders and are read live. Who a subscription is for is kept as profile ids, which say
+/// nothing by themselves and are never put to a brain.
 public struct DueExtras: Codable, Sendable, Hashable {
     public var kind: DueKind
     /// The person's own lead time, in place of the kind's.
@@ -177,18 +178,22 @@ public struct DueExtras: Codable, Sendable, Hashable {
     public var group: SubscriptionGroup?
     /// For a library loan or a loan to someone: how many things.
     public var count: Int?
+    /// For a subscription: who it is for, as `FamilyProfile` ids (Michael, 24 Dec 2026). Empty means
+    /// the whole household.
+    public var people: [UUID]
 
     public init(kind: DueKind, leadDays: Int? = nil, price: Price? = nil, service: String? = nil,
-                group: SubscriptionGroup? = nil, count: Int? = nil) {
+                group: SubscriptionGroup? = nil, count: Int? = nil, people: [UUID] = []) {
         self.kind = kind
         self.leadDays = leadDays
         self.price = price
         self.service = service
         self.group = group
         self.count = count
+        self.people = people
     }
 
-    enum CodingKeys: String, CodingKey { case kind, leadDays, price, service, group, count }
+    enum CodingKeys: String, CodingKey { case kind, leadDays, price, service, group, count, people }
 
     /// A kind from a newer build falls back to a plain renewal, so the item still shows.
     public init(from decoder: Decoder) throws {
@@ -199,6 +204,7 @@ public struct DueExtras: Codable, Sendable, Hashable {
         service = try? c.decodeIfPresent(String.self, forKey: .service)
         group = try? c.decodeIfPresent(SubscriptionGroup.self, forKey: .group)
         count = try? c.decodeIfPresent(Int.self, forKey: .count)
+        people = (try? c.decodeIfPresent([UUID].self, forKey: .people)) ?? []
     }
 }
 

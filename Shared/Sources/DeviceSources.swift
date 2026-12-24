@@ -159,6 +159,41 @@ final class DeviceSources {
         try store.remove(event, span: .thisEvent, commit: true)
     }
 
+    /// A change to an event that a brain proposed and the person confirmed: a new title, a new time,
+    /// or both. Only this occurrence of a repeating event, and only in a calendar that can be
+    /// changed. A new start with no new end keeps the event as long as it was.
+    func updateEvent(_ arguments: [String: String]) throws -> String {
+        guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
+        guard let id = arguments["eventID"], let event = store.event(withIdentifier: id) else { throw DeviceSourceError.notFound }
+        guard event.calendar.allowsContentModifications else {
+            throw DeviceSourceError.invalid("That event is in a calendar that can't be changed.")
+        }
+        let title = arguments["title"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let start = Self.date(arguments["start"])
+        let end = Self.date(arguments["end"])
+        // A time that was given and can't be read is refused, not skipped.
+        if start == nil, !(arguments["start"] ?? "").trimmingCharacters(in: .whitespaces).isEmpty {
+            throw DeviceSourceError.badArgument("start time")
+        }
+        if end == nil, !(arguments["end"] ?? "").trimmingCharacters(in: .whitespaces).isEmpty {
+            throw DeviceSourceError.badArgument("end time")
+        }
+        guard !title.isEmpty || start != nil || end != nil else { throw DeviceSourceError.badArgument("change") }
+        let was = event.title ?? "the event"
+        if !title.isEmpty { event.title = title }
+        if let start {
+            let length: TimeInterval = event.endDate.timeIntervalSince(event.startDate)
+            event.startDate = start
+            event.endDate = start.addingTimeInterval(event.isAllDay ? max(length, 0) : max(length, 60))
+        }
+        if let end {
+            let first: Date = event.startDate
+            event.endDate = event.isAllDay ? max(end, first) : max(end, first.addingTimeInterval(60))
+        }
+        try store.save(event, span: .thisEvent, commit: true)
+        return "Changed \(was)"
+    }
+
     func deleteEvent(_ arguments: [String: String]) throws -> String {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
         guard let id = arguments["eventID"], let event = store.event(withIdentifier: id) else { throw DeviceSourceError.notFound }
@@ -239,6 +274,33 @@ final class DeviceSources {
         }
         try store.save(reminder, commit: true)
         return ("Added reminder: \(title)", reminder.calendarItemIdentifier)
+    }
+
+    /// A change to a reminder that a brain proposed and the person confirmed: a new title, a new due
+    /// date, or both. A reminder due on a day with no time stays that way.
+    func updateReminder(_ arguments: [String: String]) throws -> String {
+        guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }
+        guard let id = arguments["reminderID"], let reminder = store.calendarItem(withIdentifier: id) as? EKReminder else {
+            throw DeviceSourceError.notFound
+        }
+        guard reminder.calendar.allowsContentModifications else {
+            throw DeviceSourceError.invalid("That reminder is in a list that can't be changed.")
+        }
+        let title = arguments["title"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let due = Self.date(arguments["due"])
+        if due == nil, !(arguments["due"] ?? "").trimmingCharacters(in: .whitespaces).isEmpty {
+            throw DeviceSourceError.badArgument("due date")
+        }
+        guard !title.isEmpty || due != nil else { throw DeviceSourceError.badArgument("change") }
+        let was = reminder.title ?? "the reminder"
+        if !title.isEmpty { reminder.title = title }
+        if let due {
+            let dayOnly = reminder.dueDateComponents.map { $0.hour == nil } ?? false
+            let fields: Set<Calendar.Component> = dayOnly ? [.year, .month, .day] : [.year, .month, .day, .hour, .minute]
+            reminder.dueDateComponents = Calendar.current.dateComponents(fields, from: due)
+        }
+        try store.save(reminder, commit: true)
+        return "Changed \(was)"
     }
 
     func completeReminder(_ arguments: [String: String]) throws -> String {

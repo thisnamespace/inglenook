@@ -46,6 +46,14 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
                        summary: "Add an event",
                        arguments: ["title": "text", "start": "ISO 8601 date and time", "end": "ISO 8601 date and time",
                                    "person": "optional family member's name"]),
+        // Changing what is already there (Michael, 24 Dec 2026): a new title, a new time, or both. It
+        // writes over what was there and an event's guests may be told, so it always waits for a tap.
+        ToolDescriptor(id: "calendar.update", connector: .calendar, effect: .write,
+                       summary: "Change an event's title or time",
+                       arguments: ["eventID": "id from the context", "title": "optional new title",
+                                   "start": "optional new ISO 8601 date and time",
+                                   "end": "optional new ISO 8601 date and time"],
+                       alwaysConfirm: true),
         ToolDescriptor(id: "calendar.delete", connector: .calendar, effect: .write,
                        summary: "Delete an event", arguments: ["eventID": "id from the context"],
                        alwaysConfirm: true),
@@ -64,6 +72,11 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
                        arguments: ["title": "text", "due": "optional ISO 8601 date and time", "list": "optional list name"]),
         ToolDescriptor(id: "reminders.complete", connector: .reminders, effect: .write,
                        summary: "Tick off a reminder", arguments: ["reminderID": "id from the context"]),
+        ToolDescriptor(id: "reminders.update", connector: .reminders, effect: .write,
+                       summary: "Change a reminder's title or due date",
+                       arguments: ["reminderID": "id from the context", "title": "optional new title",
+                                   "due": "optional new ISO 8601 date and time"],
+                       alwaysConfirm: true),
         ToolDescriptor(id: "reminders.deleteMany", connector: .reminders, effect: .write,
                        summary: "Delete several reminders",
                        arguments: ["reminderIDs": "comma-separated ids from the context"],
@@ -189,8 +202,9 @@ public struct ProposedAction: Codable, Sendable, Hashable, Identifiable {
     }
 }
 
-/// Who proposed an action. "Allow and tell me" depends on it.
-public enum Proposer: Sendable, Equatable {
+/// Who proposed an action. "Allow and tell me" depends on it. It has a raw value so that a change
+/// waiting for a tap can be kept across a lock with its proposer (`KeptPending`).
+public enum Proposer: String, Codable, Sendable, Equatable {
     /// Apple's model on this device.
     case onDeviceBrain
     /// Claude, ChatGPT, Gemini or Ollama, through the user's key or host.
