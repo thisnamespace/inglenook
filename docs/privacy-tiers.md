@@ -15,7 +15,7 @@ The promise is the same at every level: **Inglenook has no server and never sees
 
 Alongside the tiers:
 - **Ollama on your network.** Runs on a computer you own. Gets the standard limits.
-- **Continue in Claude.** You share the conversation into the Claude app yourself. It gets the standard limits, and you see all of it before it goes. It is hidden once a brain on your own key is set up.
+- **Continue in Claude.** You share the conversation into the Claude app yourself. It gets the standard limits, and you see all of it before it goes. Ask offers it when its brain is one that leaves the device, and not while a change waits for your tap. It is hidden when Apple's on-device brain answers, and once a brain on your own key is set up.
 - **Claude Desktop on your Mac.** Gets the standard limits, and anything it proposes waits for you.
 
 ### Your own key

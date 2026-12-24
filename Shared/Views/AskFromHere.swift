@@ -9,20 +9,35 @@ import InglenookCore
 // main way in, and where Siri, the menus and a question handed over from another screen go; this is
 // that screen brought to where you are.
 
-/// The sentence under the thread that says where an answer comes from and what is sent.
+/// The sentence under the thread. It says what happened on the last turn: who answered, whether a
+/// request was made and where it went. It never describes the brain that is only chosen: with
+/// Claude chosen and no key, nothing was sent, and it says so. The words are `AskFooterWords`.
 @MainActor
 enum AskFooter {
-    static func text(_ model: AppModel) -> String {
-        let brain = model.brain(for: .ask)
-        if brain.kind == .onDevice {
-            return "Answered on this device by Apple's model. Nothing is sent anywhere."
+    static func words(_ model: AppModel) -> AskFooterWords.Words {
+        guard let last = model.exchanges.last else {
+            // Nothing asked yet: what a first question would do, as things stand.
+            let brain = model.brain(for: .ask)
+            let ready = (try? model.checkReady(brain)) != nil
+            return AskFooterWords.words(.init(brain: brain.kind, outcome: .notAsked, hosts: brain.hosts, ready: ready))
         }
-        if brain.kind == .privateCloud {
-            return "Answered by Apple's larger model on Private Cloud Compute. Your question and only the sources you've shared with cloud brains go to Apple's servers, which Apple says keep nothing. Every send is listed in Settings, Sent log."
+        guard let brain = last.brain else {
+            // Read by plain code on this device: a pasted answer, or a turn no brain was asked.
+            return AskFooterWords.Words(
+                text: last.pasted
+                    ? "Claude's answer was pasted by you and read on this device. Nothing was sent."
+                    : "Answered on this device by Inglenook. Nothing left this device.",
+                listedInSentLog: false)
         }
-        let hosts = brain.hosts.joined(separator: ", ")
-        let keeps = ConsentBook.keepsInBrief(brain.kind).map { " " + $0 } ?? ""
-        return "Answered by \(brain.kind.name). Your question and only the sources you've shared with it are sent to \(hosts).\(keeps) Every send is listed in Settings, Sent log."
+        if let result = last.result {
+            let sources = result.sentSources?.map { ConnectorManifest.manifest(for: $0).name }
+            return AskFooterWords.words(.init(brain: brain.kind, outcome: .answered, sentTo: result.sentTo,
+                                              hosts: brain.hosts, sources: sources))
+        }
+        if last.error != nil {
+            return AskFooterWords.words(.init(brain: brain.kind, outcome: .failed, sentTo: last.triedHost, hosts: brain.hosts))
+        }
+        return AskFooterWords.words(.init(brain: brain.kind, outcome: .asking, hosts: brain.hosts))
     }
 }
 
@@ -30,6 +45,9 @@ enum AskFooter {
 struct AskSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    #if os(iOS)
+    @State private var detent: PresentationDetent = .medium
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -46,7 +64,9 @@ struct AskSheet: View {
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 520)
         #else
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $detent)
+        // A change waiting for a tap opens at full height, so its Confirm and Skip are in view.
+        .onAppear { if !model.pending.isEmpty { detent = .large } }
         #endif
         // While this is up, the Ask tab leaves the consent sheet to it: one request, one sheet.
         .onAppear { model.askingOverAnotherScreen = true }
@@ -59,6 +79,7 @@ struct AskSheet: View {
 /// on each screen (rule 12).
 private struct AsksFromHere: ViewModifier {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var asking = false
 
     private var label: String {
@@ -73,7 +94,32 @@ private struct AsksFromHere: ViewModifier {
         content
             // A bar, not an inset: the list fades out as it reaches it (docs/design/native.md).
             .safeAreaBar(edge: .bottom) {
-                if model.brainAvailable || !model.exchanges.isEmpty {
+                if !(model.brainAvailable || !model.exchanges.isEmpty) {
+                    EmptyView()
+                } else if typeSize.isAccessibilitySize {
+                    // At the accessibility sizes the full-width bar wrapped to four lines and, with
+                    // the tab bar, took two fifths of the screen (Michael's decision, 24 Dec 2026).
+                    // A round button instead, a fixed size, with the same words for VoiceOver. The
+                    // Ask tab's badge says how many changes wait.
+                    HStack {
+                        Spacer()
+                        Button {
+                            asking = true
+                        } label: {
+                            Image(systemName: "bubble.left.fill")
+                                .font(.system(size: 22, weight: .semibold))
+                                .frame(width: 36, height: 36)
+                        }
+                        // Solid, not glass or a tint: a symbol on either fails the contrast audit.
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.circle)
+                        .foregroundStyle(Brand.onTile)
+                        .accessibilityLabel(label)
+                        .accessibilityHint("Opens Ask over this screen")
+                    }
+                    .padding(.horizontal)
+                    .padding(.vertical, 6)
+                } else {
                     Button {
                         asking = true
                     } label: {
@@ -102,6 +148,13 @@ private struct AsksFromHere: ViewModifier {
                 AskSheet()
                     .environment(model)
             }
+            #if DEBUG
+            // For a screenshot of the sheet, which no launch argument could reach: in UI test
+            // mode `-InglenookOpenAskSheet` opens it as a tap on the bar does.
+            .onAppear {
+                if model.isUITest, ProcessInfo.processInfo.arguments.contains("-InglenookOpenAskSheet") { asking = true }
+            }
+            #endif
     }
 }
 

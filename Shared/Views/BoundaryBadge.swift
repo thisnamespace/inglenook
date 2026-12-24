@@ -6,15 +6,19 @@ import SwiftUI
 struct BoundaryBadge: View {
     /// Where it goes, such as "Messages". Nil for the "On this device" form.
     let destination: String?
+    /// Who it came from, such as the brain that answered, said first. Under an answer in Ask the
+    /// badge is the one place the brain is named (AGENTS.md, The name).
+    let by: String?
 
-    init(leavesTo destination: String?) {
+    init(leavesTo destination: String?, by: String? = nil) {
         self.destination = destination
+        self.by = by
     }
 
     var body: some View {
         let leaves = destination != nil
         Label {
-            Text(destination.map { "Leaves this device: \($0)" } ?? "On this device")
+            Text((by.map { $0 + " \u{00B7} " } ?? "") + (destination.map { "Leaves this device: \($0)" } ?? "On this device"))
                 .foregroundStyle(.primary)
         } icon: {
             Image(systemName: leaves ? "arrow.up.right" : "lock")

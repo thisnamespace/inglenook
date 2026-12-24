@@ -75,8 +75,13 @@ final class AppModel {
         /// Changes made without asking, each with its Undo.
         var doneForYou: [DoneForYou] = []
         var refused: [String] = []
+        /// For a refusal a grant made, by its place in `refused`: the source whose screen in
+        /// Settings changes it, so Ask can link there.
+        var refusedSources: [Int: ConnectorID] = [:]
         var proposedSkills = 0
         var sentTo: String?
+        /// The sources whose items went with the question. Nil for a turn put back after a lock.
+        var sentSources: [ConnectorID]?
         /// The events, reminders and facts the answer talks about, from what the brain was shown.
         /// Shown beneath it from Inglenook's own data, never from the brain's words.
         var mentions: [ContextItem] = []
@@ -84,6 +89,18 @@ final class AppModel {
         var proposed: [PendingAction.ID] = []
         /// The brain was shown something another person wrote, such as an invitation.
         var sawOthers = false
+
+        /// Notes a change `ActionValidator` refused, with the source to change if a grant is why.
+        mutating func refuse(_ reason: String, changeIn source: ConnectorID?) {
+            if let source { refusedSources[refused.count] = source }
+            refused.append(reason)
+        }
+    }
+
+    /// Where a request to a brain was started, so a turn that fails can say whether anything left
+    /// the device. `ask` sets it just before the send; nothing is sent before that.
+    final class SendMark {
+        var host: String?
     }
 
     private(set) var state: LockState = .locked
@@ -136,6 +153,8 @@ final class AppModel {
         var brain: BrainSettings?
         var result: AskResult?
         var error: String?
+        /// For a turn that failed: the host a request was started to. Nil when none was made.
+        var triedHost: String?
         /// After an error, the other brains set up that could answer, offered one tap each.
         var alternatives: [BrainSettings] = []
         /// An answer the user pasted back from the Claude app, rather than a question.
@@ -991,11 +1010,16 @@ final class AppModel {
         let policy = vault.policy
         // The rest of this conversation waits too: the brain's reply to it goes back as history.
         if handedOver { threadSawOthers = true }
+        let mark = SendMark()
         do {
             // Earlier turns go only to the brain they were said to: another brain starts afresh.
-            let result = try await ask(text, feature: feature, using: settings,
+            var result = try await ask(text, feature: feature, using: settings,
                                        history: conversation.history(brain: settings.kind, policy: policy),
-                                       consentFrom: .ask, mustConfirm: handedOver)
+                                       consentFrom: .ask, mustConfirm: handedOver, sendMark: mark)
+            // A refused change never sits under the brain saying it was made ("Adding it now.").
+            result.reply = RefusedChangeWords.reply(
+                result.reply, refused: result.refused.count,
+                madeOrWaiting: result.done.count + result.doneForYou.count + result.proposed.count + result.proposedSkills)
             // Locked or started afresh while waiting: the thread is gone, so the answer is dropped too.
             guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             exchanges[index].result = result
@@ -1007,6 +1031,7 @@ final class AppModel {
             guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             let reason = error is ConsentError ? error.localizedDescription : BrainRouting.reason(error, brain: settings)
             exchanges[index].error = reason
+            exchanges[index].triedHost = mark.host
             // Never switched without asking: the other brains set up are offered, one tap each.
             exchanges[index].alternatives = alternatives(after: error, tried: settings)
             if spoken { AnswerSpeaker.shared.speak("That didn't work. \(reason)", voice: vault.voice.identifier) }
@@ -1056,7 +1081,8 @@ final class AppModel {
             return KeptExchange(question: exchange.question, feature: exchange.feature, handedOver: exchange.handedOver,
                                 brain: exchange.brain, pasted: exchange.pasted, reply: result.reply,
                                 done: result.done + result.doneForYou.map(\.summary), refused: result.refused,
-                                sentTo: result.sentTo, proposed: result.proposed, sawOthers: result.sawOthers)
+                                sentTo: result.sentTo, proposed: result.proposed, sawOthers: result.sawOthers,
+                                refusedSources: result.refusedSources.isEmpty ? nil : result.refusedSources)
         }
         let waiting = pending.map {
             KeptPending(id: $0.id, action: $0.action, summary: $0.summary, from: $0.from, proposer: $0.proposer, by: $0.by)
@@ -1083,7 +1109,8 @@ final class AppModel {
         conversation = kept.conversation
         exchanges = kept.exchanges.map { turn in
             Exchange(question: turn.question, feature: turn.feature, handedOver: turn.handedOver, brain: turn.brain,
-                     result: AskResult(reply: turn.reply, done: turn.done, refused: turn.refused, sentTo: turn.sentTo,
+                     result: AskResult(reply: turn.reply, done: turn.done, refused: turn.refused,
+                                       refusedSources: turn.refusedSources ?? [:], sentTo: turn.sentTo,
                                        proposed: turn.proposed, sawOthers: turn.sawOthers),
                      pasted: turn.pasted)
         }
@@ -1133,13 +1160,15 @@ final class AppModel {
     /// - Parameter consentFrom: the screen that may show the consent sheet. Nil for a skill,
     ///   which then fails until you've agreed from Ask.
     /// - Parameter mustConfirm: every action this turn proposes waits for a tap.
+    /// - Parameter sendMark: told where a request is going just before it is started, so the caller
+    ///   can say whether anything left the device when the turn fails.
     /// - Parameter ownThreadSawOthers: for a conversation held outside Ask, such as Sit with me's:
     ///   whether its earlier turns were answered from another person's words. That caller keeps
     ///   track from `AskResult.sawOthers`, and Ask's own thread is left alone.
     func ask(_ question: String, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
              fromSkill skill: Skill? = nil, history: [ConversationTurn] = [],
              consentFrom origin: ConsentOrigin? = nil, mustConfirm: Bool = false,
-             ownThreadSawOthers: Bool? = nil) async throws -> AskResult {
+             ownThreadSawOthers: Bool? = nil, sendMark: SendMark? = nil) async throws -> AskResult {
         let feature = skill != nil ? .skills : feature
         let settings = brain ?? self.brain(for: feature)
         let kind = settings.kind
@@ -1174,24 +1203,36 @@ final class AppModel {
         } else if kind == .privateCloud {
             guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
             try checkConsentStillCovers(settings)
+            sendMark?.host = BrainKind.privateCloudDestination
             reply = try await PrivateCloudBrain.reply(system: system, user: user)
             // Logged after Apple answers, like an HTTP send that succeeded. No contents, only the sources.
             let record = EgressRecord(host: BrainKind.privateCloudDestination, purpose: purpose,
                                       sources: ContextGate.sources(of: visible), bytesSent: (system + user).utf8.count)
             update { $0.record(record) }
             result.sentTo = BrainKind.privateCloudDestination
+            result.sentSources = ContextGate.sources(of: visible)
         } else {
             let request = try BrainRequest.make(
                 settings: settings, apiKey: vault.brainKey(for: kind), system: system, user: user,
                 history: history)
             try checkConsentStillCovers(settings)
-            // The guard allows this brain's host only, so the send can't reach another feature's brain.
-            let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard(sendingTo: settings))
-            let record = EgressRecord(
-                host: sent.host, purpose: purpose, sources: ContextGate.sources(of: visible), bytesSent: sent.bytesSent)
-            update { $0.record(record) }
-            result.sentTo = sent.host
-            reply = BrainReply.parse(try BrainRequest.text(from: sent.data, kind: kind))
+            let networkGuard = vault.networkGuard(sendingTo: settings)
+            let sources = ContextGate.sources(of: visible)
+            if let scripted = try scriptedCloudReply(to: request, prompt: user, networkGuard: networkGuard) {
+                update { $0.record(EgressRecord(host: scripted.host, purpose: purpose, sources: sources, bytesSent: scripted.bytesSent)) }
+                result.sentTo = scripted.host
+                reply = scripted.reply
+            } else {
+                // The guard refuses before anything goes, so the mark is set only once it has passed.
+                if let url = request.url, (try? networkGuard.check(url)) != nil { sendMark?.host = url.host }
+                // The guard allows this brain's host only, so the send can't reach another feature's brain.
+                let sent = try await GuardedHTTP.send(request, networkGuard: networkGuard)
+                let record = EgressRecord(host: sent.host, purpose: purpose, sources: sources, bytesSent: sent.bytesSent)
+                update { $0.record(record) }
+                result.sentTo = sent.host
+                reply = BrainReply.parse(try BrainRequest.text(from: sent.data, kind: kind))
+            }
+            result.sentSources = sources
         }
 
         // Words only: no ids or JSON copied from the context. The items it names show beneath it.
@@ -1247,7 +1288,7 @@ final class AppModel {
                     result.refused.append(refusal.reason)
                 }
             case .denied(let reason):
-                result.refused.append(reason)
+                result.refuse(reason, changeIn: RefusedChangeWords.source(refusing: action, policy: vault.policy))
             }
         }
 
@@ -1255,6 +1296,22 @@ final class AppModel {
         update { SkillBook.propose(reply.skills, into: &$0.skills) }
         result.proposedSkills = vault.skills.count - before
         return result
+    }
+
+    /// In a UI test with a scripted brain, a cloud brain's answer comes from the script, so a flow
+    /// can check what a cloud brain's proposals may do. No request is made. Everything around it is
+    /// the real path: the key, the consent sheet and the host's check by `NetworkGuard` come first,
+    /// and the reply goes on to `ActionValidator` as a cloud brain's (rules 2 and 4). The Sent log
+    /// gets the line a real send would, in the throwaway vault a UI test runs with. Debug builds only.
+    private func scriptedCloudReply(to request: URLRequest, prompt: String,
+                                    networkGuard: NetworkGuard) throws -> (host: String, bytesSent: Int, reply: BrainReply)? {
+        #if DEBUG
+        guard isUITest, UITestBrain.mode == .scripted, let url = request.url, let host = url.host else { return nil }
+        try networkGuard.check(url)
+        return (host, request.httpBody?.count ?? 0, UITestBrain.reply(to: prompt))
+        #else
+        return nil
+        #endif
     }
 
     // MARK: Consent before the first send off the device
@@ -1410,7 +1467,7 @@ final class AppModel {
             : answer.reply)
         for action in answer.actions.map(\.keepingDeclaredArguments).map(vault.profiles.resolvingLabels(in:)) {
             if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .pastedAnswer) {
-                result.refused.append(reason)
+                result.refuse(reason, changeIn: RefusedChangeWords.source(refusing: action, policy: vault.policy))
                 continue
             }
             switch pastedSummary(action) {

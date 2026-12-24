@@ -8,12 +8,18 @@ extension AppModel {
     /// brain, with a change waiting for Confirm under the last. Only in the throwaway vault a UI
     /// test runs with, and every name is invented (rule 7).
     ///
+    /// `-InglenookAskThreadEnds refused` ends it with a change refused at Read only, and
+    /// `-InglenookAskThreadEnds cloud` ends it on the cloud brain's answer with nothing waiting, so
+    /// the footer names the host and links the Sent log.
+    ///
     /// It goes in the way a thread kept across a lock does (`restoreKeptThread`), so nothing here
     /// reaches a brain and the change still waits for the tap (rule 4).
     func seedAskThread(now: Date = Date()) {
         let waiting = UUID()
         let claude = BrainSettings(kind: .claude)
-        let turns = [
+        let arguments = ProcessInfo.processInfo.arguments
+        let ending = arguments.firstIndex(of: "-InglenookAskThreadEnds").flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
+        var turns = [
             KeptExchange(question: "What's on this week?", brain: .onDevice,
                          reply: "A quiet week. Sam swims on Tuesday at half past five, and Ella has choir on Thursday evening."),
             KeptExchange(question: "Is there anything to buy before Saturday?", brain: claude,
@@ -22,8 +28,15 @@ extension AppModel {
             KeptExchange(question: "Add the vet for Pip on Saturday at 10", brain: .onDevice,
                          reply: "I can add that for you.", proposed: [waiting])
         ]
+        if ending == "refused" {
+            turns.append(KeptExchange(question: "Add the cinema tomorrow at 7", brain: .onDevice,
+                                      reply: RefusedChangeWords.reply("Adding it now.", refused: 1, madeOrWaiting: 0),
+                                      refused: ["Calendars is not set to allow this"], refusedSources: [0: .calendar]))
+        }
+        if ending == "cloud" { turns = [turns[0], turns[1]] }
         update { $0.keptThread = KeptThread(touchedAt: now, exchanges: turns) }
         restoreKeptThread(now: now)
+        guard ending != "cloud" else { return }
         pending.append(PendingAction(id: waiting,
                                      action: ProposedAction(tool: "calendar.create",
                                                             arguments: ["title": "Vet for Pip"]),

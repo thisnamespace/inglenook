@@ -81,10 +81,22 @@ final class BrainFlowTests: FlowTestCase {
         ])
         turnOn("Calendars", to: "Read only")
 
-        ask("Add cinema tomorrow at 7", expecting: "Adding it now.")
-        XCTAssertTrue(text(containing: "Not allowed:").waitForExistence(timeout: 5), "The refused change isn't shown as not allowed.")
+        // The brain's own words are not shown: nothing was added, so nothing may say it was.
+        ask("Add cinema tomorrow at 7", expecting: "That change wasn't made. The reason is below.")
+        XCTAssertFalse(text(containing: "Adding it now").exists, "The brain's claim is shown above a refusal.")
+        XCTAssertTrue(text(containing: "Not done. Calendars is set to Read only.").waitForExistence(timeout: 5),
+                      "The refused change doesn't say why it wasn't made.")
         XCTAssertFalse(app.buttons["Confirm"].exists, "A change was offered while Calendars are read only.")
         snap("Change refused at Read only")
+        // The refusal leads to the screen that changes the grant. Opening it changes nothing.
+        reach(app.buttons["Change Calendars in Settings"].firstMatch)
+        XCTAssertTrue(button(startingWith: "Inglenook may").waitForExistence(timeout: 5),
+                      "The refusal doesn't lead to Calendars' settings.")
+        XCTAssertTrue(button(startingWith: "Inglenook may").label.contains("Read only")
+                      || (button(startingWith: "Inglenook may").value as? String ?? "").contains("Read only"),
+                      "Opening Calendars' settings from a refusal changed the grant.")
+        snap("Calendars' settings from the refusal")
+        goBack()
 
         open("Today")
         showDay(1)
@@ -161,6 +173,82 @@ final class BrainFlowTests: FlowTestCase {
         snap("Undone")
         open("To do")
         XCTAssertTrue(app.buttons["Mark \(title) as done"].firstMatch.waitForNonExistence(timeout: 5),
+                      "The reminder is still on To do after Undo.")
+    }
+
+    /// A change a cloud brain proposes waits for the person's tap, even where Allow and tell me is
+    /// chosen: that choice is for Apple's on-device brain until the person says cloud brains may
+    /// too. Once they have, it is made, shown with Undo and its send linked (rule 4).
+    /// The script stands in for Claude's answer, so nothing is sent: see `scriptedCloudReply`.
+    @MainActor
+    func testACloudBrainsChangeWaitsUnlessCloudBrainsMayAct() throws {
+        let waits = unique("Buy stamps"), runs = unique("Post parcel")
+        try launch(brain: .scripted, script: [
+            "stamps": ["reply": "I can add that.", "actions": [["tool": "reminders.create", "arguments": ["title": waits]]]],
+            "parcel": ["reply": "Done.", "actions": [["tool": "reminders.create", "arguments": ["title": runs]]]]
+        ])
+        turnOn("Reminders")
+        choose("Allow and tell me", for: "Add a reminder")
+        let cloudMayToo = app.switches["Cloud brains may too"].firstMatch
+        XCTAssertTrue(find(cloudMayToo), "Reminders has no switch for cloud brains.")
+        XCTAssertEqual(cloudMayToo.value as? String, "0", "Cloud brains may act without asking before anyone chose it.")
+
+        // Claude on an invented key, as Ask's brain.
+        openSettings()
+        reach(button(startingWith: "Brain"))
+        choose("Claude (Anthropic)", for: "Brain")
+        type("not-a-real-key", into: app.secureTextFields["API key"].firstMatch)
+        app.buttons["Save key"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Saved")).firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
+
+        // By default the change waits, although Add a reminder is set to Allow and tell me.
+        open("Ask")
+        type("Remind me to buy stamps", into: growingField)
+        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
+        let agree = app.buttons["Agree and send"].firstMatch
+        XCTAssertTrue(agree.waitForExistence(timeout: 5), "The first send to a cloud brain didn't ask first.")
+        agree.tap()
+        XCTAssertTrue(answer("I can add that.").waitForExistence(timeout: 10), "Ask did not answer.")
+        hideKeyboard()
+        XCTAssertTrue(find(text(containing: "Add reminder: \(waits)")), "The cloud brain's change is not waiting under the answer.")
+        XCTAssertTrue(app.buttons["Confirm"].firstMatch.exists, "A cloud brain's change has no Confirm.")
+        XCTAssertFalse(text(containing: "Done without asking").exists, "A cloud brain's change ran without being allowed to.")
+        XCTAssertTrue(text(containing: "Leaves this device: api.anthropic.com").exists, "The answer doesn't say where the question went.")
+        snap("A cloud brain's change waits")
+        open("To do")
+        XCTAssertFalse(app.buttons["Mark \(waits) as done"].exists, "The reminder was added before Confirm.")
+        open("Ask")
+        reach(app.buttons["Skip"].firstMatch)
+
+        // The person lets cloud brains act too, for Reminders.
+        openConnection("Reminders")
+        XCTAssertTrue(find(cloudMayToo), "Reminders has no switch for cloud brains.")
+        cloudMayToo.tap()
+        if cloudMayToo.value as? String != "1" { cloudMayToo.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        XCTAssertEqual(cloudMayToo.value as? String, "1", "Cloud brains may too could not be switched on.")
+        snap("Cloud brains may too")
+
+        open("Ask")
+        type("Remind me to post the parcel", into: growingField)
+        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
+        // Claude was agreed to on the first send. If the sheet asks again, it is agreed to again.
+        if agree.waitForExistence(timeout: 3) { agree.tap() }
+        XCTAssertTrue(answer("Done.").waitForExistence(timeout: 10), "Ask did not answer.")
+        hideKeyboard()
+        XCTAssertTrue(find(text(containing: "Done without asking: Added reminder: \(runs)")),
+                      "Ask doesn't say what the cloud brain did without asking.")
+        XCTAssertFalse(app.buttons["Confirm"].exists, "The change waited although cloud brains were allowed.")
+        XCTAssertTrue(find(app.buttons["Undo"].firstMatch), "A change made without asking has no Undo.")
+        snap("A cloud brain's change, done with Undo")
+        // The footer says what went and where, and leads to the Sent log.
+        XCTAssertTrue(find(text(containing: "went to api.anthropic.com")), "The footer doesn't name the host.")
+        XCTAssertTrue(find(app.buttons["Sent log"].firstMatch), "The footer doesn't lead to the Sent log.")
+
+        XCTAssertTrue(findAbove(app.buttons["Undo"].firstMatch), "Undo can't be reached.")
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Undone."].waitForExistence(timeout: 5))
+        open("To do")
+        XCTAssertTrue(app.buttons["Mark \(runs) as done"].firstMatch.waitForNonExistence(timeout: 5),
                       "The reminder is still on To do after Undo.")
     }
 
@@ -369,6 +457,14 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertTrue(findAbove(other), "The brain offered can't be reached.")
         snap("Claude can't answer, the others offered")
         try auditElements(labelled: ["instead"], on: "the brains offered")
+        // The footer says what happened, not which brain is chosen: with no key, nothing went.
+        XCTAssertTrue(find(text(containing: "Nothing was sent. Claude (Anthropic) didn't answer")),
+                      "The footer doesn't say nothing was sent.")
+        XCTAssertFalse(text(containing: "api.anthropic.com").exists, "The footer names a host nothing was sent to.")
+        XCTAssertFalse(text(containing: "Answered by Claude").exists, "The footer says Claude answered.")
+        XCTAssertFalse(app.buttons["Sent log"].exists, "The footer links a send that didn't happen.")
+        snap("No key, nothing sent")
+        XCTAssertTrue(findAbove(other), "The brain offered can't be reached.")
 
         other.tap()
         XCTAssertTrue(answer("A quiet week.").waitForExistence(timeout: 10),
