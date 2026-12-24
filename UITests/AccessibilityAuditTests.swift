@@ -244,8 +244,9 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     /// The first run: the walk-through over Today, from the promise through its six questions to
-    /// what was chosen, then the list of steps and Put this list away, at an accessibility text
-    /// size. No choice is tapped, so iOS asks for nothing. Every other test starts with both put away.
+    /// what was chosen, with no list left on Today after it. Then a first run closed at the
+    /// welcome, with the list of steps and Put this list away. At an accessibility text size. No
+    /// choice is tapped, so iOS asks for nothing. Every other test starts with both put away.
     @MainActor
     func testFirstRunListPassesTheAudit() throws {
         let app = XCUIApplication()
@@ -274,15 +275,26 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(finish.waitForExistence(timeout: 3), "The walk-through doesn't end with what was chosen")
         try auditAtLargeText(app, "What was chosen", into: &findings)
 
-        // Back one, and out without finishing: the list on Today is still there to carry on from.
+        // Back one, and out without finishing. Every question was answered by Continue, so Today
+        // has no list of them to go through again.
         app.buttons["Back"].firstMatch.tap()
         let later = app.buttons["Finish later"].firstMatch
         XCTAssertTrue(later.waitForExistence(timeout: 3))
         later.tap()
         XCTAssertTrue(later.waitForNonExistence(timeout: 3), "The walk-through stays after Finish later")
+        let away = app.buttons["Put this list away"].firstMatch
+        XCTAssertFalse(away.waitForExistence(timeout: 2), "Today lists questions the walk-through already asked")
+
+        // A new first run, closed at the welcome: nothing was answered, so the list is on Today
+        // to carry on from. UI test mode keeps nothing between launches.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(promise.waitForExistence(timeout: 5), "The second first run doesn't open with the promise")
+        XCTAssertTrue(later.waitForExistence(timeout: 3))
+        later.tap()
+        XCTAssertTrue(later.waitForNonExistence(timeout: 3), "The walk-through stays after Finish later")
 
         try auditAtLargeText(app, "Today with the first-run list", into: &findings)
-        let away = app.buttons["Put this list away"].firstMatch
         tapWhenVisible(away, in: app)
         XCTAssertTrue(away.waitForNonExistence(timeout: 3), "The list stays after Put this list away")
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
