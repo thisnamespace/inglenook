@@ -20,7 +20,7 @@ struct MealsSettingsView: View {
                     SettingsRow("This week's meals", systemImage: "calendar", tint: .red)
                 }
             } footer: {
-                FooterText("Who is eating what, for every meal of the week.")
+                TipText("Who is eating what, for every meal of the week.")
             }
 
             Section {
@@ -37,7 +37,7 @@ struct MealsSettingsView: View {
                                 systemImage: "mic", tint: .blue)
                 }
             } footer: {
-                FooterText("One list for what the meals need and anything you add.")
+                TipText("One list for what the meals need and anything you add.")
             }
 
             Section {
@@ -82,7 +82,7 @@ struct MealsSettingsView: View {
                                 systemImage: "storefront", tint: .teal)
                 }
             } footer: {
-                FooterText("Where you shop, so the list splits into one for each shop.")
+                TipText("Where you shop, so the list splits into one for each shop.")
             }
 
             PortionsSection()
@@ -98,7 +98,7 @@ struct MealsSettingsView: View {
                         }
                     }
                 } footer: {
-                    FooterText("Whose meals Today shows.")
+                    TipText("Whose meals Today shows.")
                 }
             }
 
@@ -158,7 +158,7 @@ struct RecipesView: View {
                 } header: {
                     SectionHeader("Recipes")
                 } footer: {
-                    FooterText("Tap a recipe to change or delete it.")
+                    TipText("Tap a recipe to change or delete it.")
                 }
             }
         }
@@ -246,7 +246,7 @@ struct RecipeEditor: View {
                     .keyboardType(.numberPad)
                     #endif
             } footer: {
-                FooterText("Serves is in adult portions. A child's portion counts as half.")
+                TipText("Serves is in adult portions. A child's portion counts as half.")
             }
 
             Section {
@@ -256,7 +256,7 @@ struct RecipeEditor: View {
             } header: {
                 SectionHeader("Ingredients")
             } footer: {
-                FooterText("One on each line, such as \"400 g mince\" or \"2 onions, chopped\". You can paste a whole list.")
+                TipText("One on each line, such as \"400 g mince\" or \"2 onions, chopped\". You can paste a whole list.")
             }
 
             if !read.isEmpty {
@@ -267,7 +267,7 @@ struct RecipeEditor: View {
                 } header: {
                     SectionHeader(read.count == 1 ? "Read as 1 ingredient" : "Read as \(read.count) ingredients")
                 } footer: {
-                    FooterText("How Inglenook read each line. Change a line above if one is wrong.")
+                    TipText("How Inglenook read each line. Change a line above if one is wrong.")
                 }
             }
 
@@ -278,7 +278,7 @@ struct RecipeEditor: View {
             } header: {
                 SectionHeader("Steps")
             } footer: {
-                FooterText("One step on each line. Leave it empty if you know the recipe.")
+                TipText("One step on each line. Leave it empty if you know the recipe.")
             }
 
             Section {
