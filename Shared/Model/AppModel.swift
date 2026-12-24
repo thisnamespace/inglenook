@@ -1461,6 +1461,9 @@ final class AppModel {
             let made = try sources.createEvent(action.arguments, personTags: vault.personTags)
             message = made.message
             undo = made.id.map { .removeEvent(id: $0) }
+        // Both always wait for a tap, so there is no Undo to offer: the tap was the check.
+        case "calendar.update": message = try sources.updateEvent(action.arguments)
+        case "reminders.update": message = try sources.updateReminder(action.arguments)
         case "calendar.delete": message = try sources.deleteEvent(action.arguments)
         case "reminders.create":
             let made = try sources.createReminder(action.arguments)
@@ -1637,6 +1640,7 @@ final class AppModel {
 
     /// The sentence on a proposal. An invite names its event, read live from Calendars (rule 6).
     func sentence(for action: ProposedAction) -> String {
+        if let change = changeSentence(action) { return change }
         var event: FamilyEvent?
         if action.tool == InviteFile.tool, vault.policy.allows(.read, on: .calendar), let id = action.arguments["eventID"] {
             event = events.first { $0.id == id } ?? sources.event(id: id, personTags: vault.personTags)
@@ -1644,10 +1648,42 @@ final class AppModel {
         return OutboundSentence.describe(action, event: event) ?? Self.describe(action)
     }
 
+    /// "Change Swimming: start to 2027-01-09T10:00". The event or reminder is named from what is
+    /// already on screen, read live (rule 6), and only when its source may be read.
+    private func changeSentence(_ action: ProposedAction) -> String? {
+        let a = action.arguments
+        let name: String
+        switch action.tool {
+        case "calendar.update":
+            guard vault.policy.allows(.read, on: .calendar),
+                  let title = events.first(where: { $0.id == a["eventID"] })?.title else { return nil }
+            name = title
+        case "reminders.update":
+            guard vault.policy.allows(.read, on: .reminders),
+                  let title = reminders.first(where: { $0.id == a["reminderID"] })?.title else { return nil }
+            name = title
+        default:
+            return nil
+        }
+        return "Change \(Self.clean(name)): \(Self.changes(a))"
+    }
+
+    /// What a change tool would change, in words.
+    private static func changes(_ a: [String: String]) -> String {
+        var parts: [String] = []
+        if let title = a["title"], !title.isEmpty { parts.append("title to \u{201C}\(clean(title))\u{201D}") }
+        if let start = a["start"], !start.isEmpty { parts.append("start to \(clean(start))") }
+        if let end = a["end"], !end.isEmpty { parts.append("end to \(clean(end))") }
+        if let due = a["due"], !due.isEmpty { parts.append("due to \(clean(due))") }
+        return parts.isEmpty ? "nothing" : parts.joined(separator: ", ")
+    }
+
     static func describe(_ action: ProposedAction) -> String {
         if let sentence = OutboundSentence.describe(action) { return sentence }
         let a = action.arguments
         switch action.tool {
+        case "calendar.update": return "Change an event: \(changes(a))"
+        case "reminders.update": return "Change a reminder: \(changes(a))"
         case "calendar.create":
             return "Add event: \(clean(a["title"])) at \(clean(a["start"]))" + (a["person"].map { " for \(clean($0))" } ?? "")
         case "calendar.delete": return "Delete an event"
