@@ -204,6 +204,7 @@ final class AppModel {
             let unasked = ProcessInfo.processInfo.arguments.contains("-InglenookExtraSupportUnasked")
             vault.extraSupport = unasked ? .off : ExtraSupport(asked: true, features: ExtraSupport.recommended)
             if ProcessInfo.processInfo.arguments.contains("-InglenookSeedLearning") { vault = Self.seededForLearning(vault) }
+            if ProcessInfo.processInfo.arguments.contains("-InglenookSeedAskThread") { seedAskThread() }
             // The first-run list is put away, so the flows start on the Today they were written for,
             // unless a test asks to see it.
             vault.app.setupHidden = !ProcessInfo.processInfo.arguments.contains("-InglenookShowSetup")
