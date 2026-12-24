@@ -20,9 +20,10 @@ struct SaveProblemSection: View {
     }
 }
 
-/// The first-run list on Today: what the walk-through didn't get to. Each step
-/// opens that source's own screen, which says what it reads, writes and sends before anything is
-/// switched on. It stays until the person puts it away. The promise itself is in `OnboardingView`.
+/// The first-run list on Today: what the walk-through didn't get to, calendars first. Each row
+/// says what tapping it does, "Switch on", and opens that source's own screen, which says what it
+/// reads, writes and sends before anything is switched on. It stays until the person puts it away.
+/// The promise itself is in `OnboardingView`.
 struct SetupSection: View {
     @Environment(AppModel.self) private var model
 
@@ -37,17 +38,17 @@ struct SetupSection: View {
                     NavigationLink {
                         destination(step)
                     } label: {
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(done ? AnyShapeStyle(.tint) : AnyShapeStyle(Brand.inkMuted))
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\(step.title): \(step.status(in: model.vault))")
-                                Text(step.line).font(.footnote).foregroundStyle(Brand.inkMuted)
-                            }
+                        // No circle to tick: it read as a to-do list. The last line is the action,
+                        // under the words at every text size, so the row keeps one layout.
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(done ? "\(step.title): \(step.status(in: model.vault))" : step.title)
+                            Text(step.line).font(.footnote).foregroundStyle(Brand.inkMuted)
+                            Text(step.actionLabel(in: model.vault))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.tint)
+                                .padding(.top, 2)
                         }
                         .accessibilityElement(children: .combine)
-                        .accessibilityValue(done ? "Done" : "To do")
                     }
                 }
                 Button("Put this list away") {
@@ -56,7 +57,7 @@ struct SetupSection: View {
             } header: {
                 Text("Start here")
             } footer: {
-                FooterText("Everything is off until you switch it on. You can change each of these later in Settings.")
+                FooterText("Tap a row to switch it on. Calendars, reminders and the briefing are off until you do. You can change each of these later in Settings.")
             }
         }
     }
