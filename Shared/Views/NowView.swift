@@ -10,75 +10,100 @@ extension AppModel {
 }
 
 /// Now: what is on, the one thing to do, and what comes next. The rest of the day stays on Today.
-/// Plain code, no brain (rule 12).
+/// Plain code, no brain (rule 12). A focus screen, not a list: the time, then three blocks in
+/// order of what matters, in one centred column.
 struct NowView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @State private var now = Date()
     @State private var checkIn: CheckIn?
     @State private var message: String?
 
+    /// Every timed event on now, the one that ends first at the top. `NowFocus` picks only that
+    /// first one; these are the same events Today already holds.
+    private var onNow: [FamilyEvent] {
+        model.events
+            .filter { !$0.isAllDay && $0.start <= now && $0.end > now }
+            .sorted { ($0.end, $0.id) < ($1.end, $1.id) }
+    }
+
     var body: some View {
         let focus = model.nowFocus(now: now)
+        let current = onNow
         NavigationStack {
-            List {
-                if focus.isEmpty {
-                    Section {
+            ScrollView {
+                VStack(spacing: 36) {
+                    // The serif, as on the Board's date (docs/design/brand.md).
+                    Text(now.formatted(date: .omitted, time: .shortened))
+                        .font(.system(.largeTitle, design: .serif, weight: .semibold))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .accessibilityLabel("Now, \(now.formatted(date: .omitted, time: .shortened))")
+                        .accessibilityAddTraits(.isHeader)
+
+                    if focus.isEmpty && current.isEmpty {
                         EmptyState(title: "Nothing right now", systemImage: "leaf",
                                    message: "Nothing is on, and nothing is waiting to be done.")
                     }
-                }
 
-                if let event = focus.current {
-                    Section {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(event.title).font(.title3.weight(.semibold))
-                            if let person = event.person { Text(person).font(.footnote) }
-                            Text("Until \(event.end.formatted(date: .omitted, time: .shortened))")
-                            if let left = DayTimeline.remaining(event, now: now) {
-                                Text(left).font(.footnote.weight(.semibold))
+                    if !current.isEmpty {
+                        block("On now") {
+                            VStack(spacing: 20) {
+                                ForEach(current) { event in
+                                    VStack(spacing: 4) {
+                                        Text(event.title).font(.title2.bold())
+                                        if let person = event.person {
+                                            Text(person).font(.subheadline).foregroundStyle(Brand.inkMuted)
+                                        }
+                                        Text("Until \(event.end.formatted(date: .omitted, time: .shortened))")
+                                            .foregroundStyle(Brand.inkMuted)
+                                        if let left = DayTimeline.remaining(event, now: now) {
+                                            Text(left).font(.subheadline.weight(.semibold)).monospacedDigit()
+                                        }
+                                    }
+                                    .multilineTextAlignment(.center)
+                                    .frame(maxWidth: .infinity)
+                                    .accessibilityElement(children: .combine)
+                                }
                             }
                         }
-                        .accessibilityElement(children: .combine)
-                    } header: {
-                        SectionHeader("On now")
                     }
-                }
 
-                if let task = focus.task {
-                    Section {
-                        switch task {
-                        case .checkIn(let item):
-                            CheckInRow(checkIn: item) { checkIn = item }
-                        case .reminder(let reminder):
-                            ReminderRow(reminder: reminder, onError: { message = $0 })
+                    if let task = focus.task {
+                        block("The one thing") {
+                            Group {
+                                switch task {
+                                case .checkIn(let item):
+                                    CheckInRow(checkIn: item) { checkIn = item }
+                                case .reminder(let reminder):
+                                    ReminderRow(reminder: reminder, onError: { message = $0 })
+                                }
+                            }
+                            .card()
                         }
-                    } header: {
-                        SectionHeader("One thing to do")
                     }
-                }
 
-                if let event = focus.next {
-                    Section {
-                        EventRow(event: event, countdown: DayTimeline.countdown(event, now: now, calendar: .current))
-                    } header: {
-                        SectionHeader("Next")
+                    if let event = focus.next {
+                        block("Next") {
+                            EventRow(event: event, countdown: DayTimeline.countdown(event, now: now, calendar: .current))
+                                .card()
+                        }
                     }
-                }
 
-                Section {
-                    EmptyView()
-                } footer: {
-                    FooterText("Everything else is on Today.")
+                    Text("Everything else is on Today.")
+                        .font(.footnote)
+                        .foregroundStyle(Brand.inkMuted)
+                        .multilineTextAlignment(.center)
                 }
+                .frame(maxWidth: 520)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 24)
             }
-            .navigationTitle("Now, \(now.formatted(date: .omitted, time: .shortened))")
+            .navigationTitle("Now")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
-            }
+            .toolbar { CloseToolbarItem() }
             // Moves the time, the countdown and the one thing along while Now is on screen.
             .task {
                 now = Date()
@@ -94,5 +119,29 @@ struct NowView: View {
                 Text(message ?? "")
             }
         }
+        #if os(macOS)
+        .frame(minWidth: 420, minHeight: 480)
+        #endif
+    }
+
+    /// One of the three blocks: what it is, in the muted ink, then the thing itself.
+    private func block(_ name: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(spacing: 10) {
+            Text(name)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Brand.inkMuted)
+                .accessibilityAddTraits(.isHeader)
+            content()
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private extension View {
+    /// The raised surface the Board's cards use, for a row that keeps its own leading layout.
+    func card() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
     }
 }

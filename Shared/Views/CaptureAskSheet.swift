@@ -18,6 +18,8 @@ struct CaptureAskSheet: View {
     @State private var error: String?
     /// After an error, the other brains set up that could answer, offered one tap each.
     @State private var alternatives: [BrainSettings] = []
+    /// True when the note says the brain found nothing, which is not a failure.
+    @State private var nothingFound = false
 
     init(text: String, brain: BrainSettings, onFound: @escaping ([CaptureDraft]) -> Void) {
         self.text = text
@@ -35,7 +37,7 @@ struct CaptureAskSheet: View {
                         Text(share.text)
                             .font(.callout.monospaced())
                     } header: {
-                        Text(share.visibility == .full ? "The text" : "Only the lines with a date")
+                        SectionHeader(share.visibility == .full ? "The text" : "Only the lines with a date")
                     } footer: {
                         FooterText(brain.kind == .privateCloud
                                    ? "Goes to Apple's Private Cloud Compute. Never the picture."
@@ -48,22 +50,23 @@ struct CaptureAskSheet: View {
                         }
                         Text("Instructions to treat the text as data and find the dates in it. It is given no actions.")
                     } header: {
-                        Text("Also sent")
+                        SectionHeader("Also sent")
                     } footer: {
                         FooterText("The send is listed in Settings, Sent log, without the text.")
                     }
                 } else if case .failure(let refusal) = model.captureShare(for: text, brain: brain) {
-                    Section { Text(refusal.message) }
+                    Section { NoticeRow(refusal.message, kind: .problem) }
                 }
                 if let error {
                     Section {
-                        Text(error)
+                        NoticeRow(error, kind: nothingFound ? .warning : .problem)
                         // Never switched without asking: each other brain set up, one tap each.
                         // The sheet then shows what that brain would get, and Send sends it.
                         ForEach(alternatives, id: \.self) { other in
                             Button("Ask \(other.kind.name) instead") {
                                 brain = other
                                 self.error = nil
+                                nothingFound = false
                                 alternatives = []
                             }
                         }
@@ -101,12 +104,14 @@ struct CaptureAskSheet: View {
         do {
             let found = try await model.askCloud(aboutCapture: text, shown: share, brain: brain)
             onFound(found)
+            nothingFound = found.isEmpty
             if found.isEmpty {
                 error = "\(brain.kind.name) found no dates in it."
             } else {
                 dismiss()
             }
         } catch {
+            nothingFound = false
             if let refusal = error as? CaptureBrain.Refusal {
                 self.error = refusal.message
             } else if error is AppModel.ConsentError {

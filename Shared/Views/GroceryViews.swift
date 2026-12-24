@@ -5,6 +5,42 @@ import SwiftUI
 // holds everything. It is built from the meal plan on a tap, anyone can add to it by hand, and the
 // plan never changes or removes what a person added. Plain code, no brain (rule 12).
 
+/// A field that adds what is typed on Return, with a plus button beside it once there is something
+/// to add. The field keeps the keyboard afterwards, so several things can be typed one after another.
+private struct InlineAddRow: View {
+    let prompt: String
+    let fieldLabel: String
+    let buttonLabel: String
+    @Binding var text: String
+    let add: () -> Void
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            TextField(prompt, text: $text)
+                .accessibilityLabel(fieldLabel)
+                .focused($focused)
+                .onSubmit(submit)
+            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Button(action: submit) {
+                    Image(systemName: "plus.circle.fill")
+                        .imageScale(.large)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(buttonLabel)
+            }
+        }
+    }
+
+    private func submit() {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        add()
+        focused = true
+    }
+}
+
 /// The shopping list: what is left to buy by aisle, then what has been bought.
 struct GroceryListView: View {
     @Environment(AppModel.self) private var model
@@ -14,17 +50,15 @@ struct GroceryListView: View {
         let list = model.meals.list
         Form {
             Section {
+                InlineAddRow(prompt: "Add an item, such as loo roll", fieldLabel: "Item to add",
+                       buttonLabel: "Add to the list", text: $newItem, add: add)
                 NavigationLink("Add what the meals need") { GroceryBuildView() }
-                TextField("Add an item, such as loo roll", text: $newItem)
-                    .accessibilityLabel("Item to add")
-                    .onSubmit(add)
-                Button("Add to the list", action: add)
-                    .disabled(newItem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
 
             if list.items.isEmpty {
                 Section {
-                    Text("Nothing on the list")
+                    EmptyState(title: "Nothing on the list", systemImage: "cart",
+                               message: "Type an item above, or add what this week's meals need.")
                 }
             }
 
@@ -33,23 +67,19 @@ struct GroceryListView: View {
                 .compactMap { model.outsideListNotes[$0.kind.rawValue] }.filter { !$0.hasPrefix("In step") }
             if !problems.isEmpty {
                 Section {
-                    ForEach(problems, id: \.self) { Text($0) }
+                    ForEach(problems, id: \.self) { NoticeRow($0, kind: .warning) }
                 }
             }
 
             ShopListsSection()
 
             ForEach(list.toBuyByAisle, id: \.aisle) { group in
-                Section(group.aisle.label) {
+                Section {
                     ForEach(group.items) { item in
                         GroceryRow(item: item)
                     }
-                    .onDelete { offsets in
-                        for index in offsets where group.items.indices.contains(index) {
-                            let id = group.items[index].id
-                            model.setMeals { $0.list.remove(id) }
-                        }
-                    }
+                } header: {
+                    SectionHeader(group.aisle.label)
                 }
             }
 
@@ -63,7 +93,7 @@ struct GroceryListView: View {
                         model.setMeals { $0.list.removeTicked() }
                     }
                 } header: {
-                    Text("Bought")
+                    SectionHeader("Bought")
                 }
             }
 
@@ -79,6 +109,8 @@ struct GroceryListView: View {
         }
         .navigationTitle("Shopping list")
         .scrollDismissesKeyboard(.immediately)
+        // A tap for an item ticked off, not for one put back or cleared.
+        .sensoryFeedback(trigger: list.bought.count) { before, after in after > before ? .success : nil }
         // Kept in step with the outside lists that are on: when the list opens, on a pull, and
         // after each change here.
         .task { await model.syncOutsideLists() }
@@ -94,38 +126,61 @@ struct GroceryListView: View {
     }
 }
 
-/// One item: tap to tick it off, or to put it back.
+/// One item: tap to tick it off, or to put it back. Swipe it, or press and hold, to delete it.
 private struct GroceryRow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let item: GroceryItem
 
     var body: some View {
         let why = item.why(calendar: .current)
-        Button {
-            model.setMeals { $0.list.tick(item.id, !item.ticked) }
-        } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
+        Button(action: tick) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                // The accent, as the circle in To do.
                 Image(systemName: item.ticked ? "checkmark.circle.fill" : "circle")
+                    .imageScale(.large)
+                    .foregroundStyle(Color.accentColor)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.line)
                         .strikethrough(item.ticked)
+                        .foregroundStyle(item.ticked ? Brand.inkMuted : Color.primary)
                     if !why.isEmpty {
                         Text(why)
                             .font(.footnote)
+                            .foregroundStyle(Brand.inkMuted)
                     }
                 }
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(Color.primary)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .swipeActions(edge: .trailing) {
+            Button("Delete", role: .destructive, action: remove)
+        }
+        .contextMenu {
+            Button(item.ticked ? "Put back on the list" : "Tick off", action: tick)
+            Button("Delete", role: .destructive, action: remove)
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(why.isEmpty ? item.line : "\(item.line). \(why)")
         .accessibilityValue(item.ticked ? "Bought" : "To buy")
         .accessibilityHint(item.ticked ? "Puts it back on the list" : "Ticks it off")
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// The move to Bought, or back, is animated unless Reduce Motion is on.
+    private func tick() {
+        withAnimation(reduceMotion ? nil : .default) {
+            model.setMeals { $0.list.tick(item.id, !item.ticked) }
+        }
+    }
+
+    private func remove() {
+        withAnimation(reduceMotion ? nil : .default) {
+            model.setMeals { $0.list.remove(item.id) }
+        }
     }
 }
 
@@ -172,22 +227,26 @@ struct GroceryBuildView: View {
 
             if diff.isEmpty {
                 Section {
-                    Text(proposal.needs.toBuy.isEmpty ? "No meals from recipes on those days" : "The list already has everything those meals need")
+                    NoticeRow(proposal.needs.toBuy.isEmpty ? "No meals from recipes on those days" : "The list already has everything those meals need")
                 }
             }
 
             if !diff.add.isEmpty {
-                Section("To add") {
+                Section {
                     ForEach(diff.add) { need in
                         Text(need.amount.text.isEmpty ? need.name : "\(need.name), \(need.amount.text)")
                     }
+                } header: {
+                    SectionHeader("To add")
                 }
             }
             if !diff.change.isEmpty {
-                Section("To change") {
+                Section {
                     ForEach(diff.change) { item in
                         Text(item.line)
                     }
+                } header: {
+                    SectionHeader("To change")
                 }
             }
             if !diff.remove.isEmpty {
@@ -196,24 +255,26 @@ struct GroceryBuildView: View {
                         Text(item.line)
                     }
                 } header: {
-                    Text("To remove")
+                    SectionHeader("To remove")
                 } footer: {
                     FooterText("No longer needed by the meals on those days. Anything you added yourself stays.")
                 }
             }
 
             if !proposal.needs.inCupboard.isEmpty {
-                Section("Already in the cupboard") {
+                Section {
                     ForEach(proposal.needs.inCupboard) { need in
                         Text(need.name)
                     }
+                } header: {
+                    SectionHeader("Already in the cupboard")
                 }
             }
             if !proposal.needs.notCounted.isEmpty {
                 Section {
                     ForEach(proposal.needs.notCounted, id: \.self) { Text($0) }
                 } header: {
-                    Text("Not counted")
+                    SectionHeader("Not counted")
                 } footer: {
                     FooterText("These meals' recipes have been deleted, so there is nothing to buy for them.")
                 }
@@ -243,15 +304,13 @@ struct CupboardView: View {
         let cupboard = model.meals.cupboard
         Form {
             Section {
-                TextField("Add a staple, such as olive oil", text: $newItem)
-                    .accessibilityLabel("Staple to add")
-                    .onSubmit(add)
-                Button("Add to the cupboard", action: add)
-                    .disabled(newItem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                InlineAddRow(prompt: "Add a staple, such as olive oil", fieldLabel: "Staple to add",
+                       buttonLabel: "Add to the cupboard", text: $newItem, add: add)
             }
             Section {
                 if cupboard.isEmpty {
                     Text("Nothing yet")
+                        .foregroundStyle(Brand.inkMuted)
                 }
                 ForEach(cupboard, id: \.self) { Text($0) }
                     .onDelete { offsets in
@@ -291,7 +350,7 @@ struct PortionsSection: View {
                     }
                 }
             } header: {
-                Text("Portions")
+                SectionHeader("Portions")
             } footer: {
                 FooterText("How much of a recipe's adult portion each person eats. It sets how much the meals put on the list.")
             }

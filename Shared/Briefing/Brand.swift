@@ -25,6 +25,10 @@ enum Brand {
     /// Destructive buttons still take `role: .destructive`.
     static let danger = Color("Danger")
     static let dangerWash = Color("DangerWash")
+    /// Secondary text on the system's surfaces: footers, a row's second line, a value beside its
+    /// label. A little stronger than the system's secondary label, which misses 4.5:1 on a grouped
+    /// background and fails the accessibility audit. With Increase Contrast on it is the label colour.
+    static let inkMuted = Color("InkMuted")
     /// A family member's colour, `person-1` to `person-6`, for an avatar disc. Text on it is the
     /// system's label colour. Slot 6 is also Everyone's.
     static func person(_ slot: Int) -> Color {

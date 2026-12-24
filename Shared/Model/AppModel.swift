@@ -201,6 +201,8 @@ final class AppModel {
             // The first-run list is put away, so the flows start on the Today they were written for,
             // unless a test asks to see it.
             vault.app.setupHidden = !ProcessInfo.processInfo.arguments.contains("-InglenookShowSetup")
+            // The welcome that opens over Today is taken as seen, unless a test asks for it.
+            vault.app.welcomeSeen = !ProcessInfo.processInfo.arguments.contains("-InglenookShowWelcome")
         }
         #else
         isUITest = false
@@ -232,7 +234,7 @@ final class AppModel {
     /// The event just deleted from Today, held so the delete can be undone. In memory only, for
     /// `undoWindow`, and dropped on lock (rule 6).
     private(set) var deletedEvent: DeletedEvent?
-    /// The stars the last ticked chore earned, for To do's "+1 ★" with Undo. Cleared after a moment.
+    /// The stars the last ticked chore earned, for To do's "+1 star" with Undo. Cleared after a moment.
     var lastStar: StarAward?
 
     struct DeletedEvent {
@@ -1541,7 +1543,7 @@ final class AppModel {
         let a = action.arguments
         switch action.tool {
         case "calendar.create":
-            return "Add event: \(clean(a["title"])) at \(clean(a["start"]))" + (a["person"].map { " for \(clean($0))" } ?? "")
+            return "Add event: \(clean(a["title"])), \(when(a["start"]))" + (a["person"].map { " for \(clean($0))" } ?? "")
         case "calendar.delete": return "Delete an event"
         case "reminders.create": return "Add reminder: \(clean(a["title"]))"
         case "reminders.complete": return "Tick off a reminder"
@@ -1561,6 +1563,15 @@ final class AppModel {
         case CheckInChange.tool: return CheckInChange.parse(a).map { "Try for 7 days: \($0.label)" } ?? "Change a check-in"
         default: return action.tool
         }
+    }
+
+    /// A proposal's start as people read it, "Thu 24 Dec, 22:00", in place of the form a brain
+    /// writes it in. A date with no time shows the day only, and one that can't be read is shown as written.
+    static func when(_ start: String?) -> String {
+        guard let start, let date = DeviceSources.date(start) else { return clean(start) }
+        let day = date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        let hasTime = start.contains("T") || start.contains(":")
+        return hasTime ? "\(day), \(date.formatted(.dateTime.hour().minute()))" : day
     }
 
     /// A value a brain or an AI app wrote, on one line and cut short, so it can't pass itself

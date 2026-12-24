@@ -35,7 +35,7 @@ final class DeviceFlowTests: FlowTestCase {
         openConnection("Calendars")
         choose("Read only", for: "Inglenook may")
         reach(app.buttons["Tidy"].firstMatch)
-        let duplicate = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        let duplicate = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
         XCTAssertTrue(find(duplicate, swipes: 8), "Tidy doesn't list the duplicate.")
         tick(duplicate)
         let delete = app.buttons["Delete 1 event"].firstMatch
@@ -192,12 +192,13 @@ final class DeviceFlowTests: FlowTestCase {
 
     // MARK: Voice
 
-    /// Settings, Brain, Voice: answers can be read aloud, in the voice chosen, and a sample plays.
+    /// Settings, Voice: answers can be read aloud, in the voice chosen, and a sample plays.
     @MainActor
     func testVoiceSettingsReadAnswersAloud() throws {
         try launch(brain: .scripted, script: ["swimming": ["reply": "Swimming is at half past five."]])
         openSettings()
-        reach(button(startingWith: "Brain"))
+        // Voice has its own screen, under This device.
+        reach(button(startingWith: "Voice"))
         switchOn("Read answers aloud")
         reach(button(startingWith: "Voice"))
         let best = button(startingWith: "Best on this device")
@@ -233,12 +234,11 @@ final class DeviceFlowTests: FlowTestCase {
 
     // MARK: Helpers
 
-    /// Turns on a toggle whose label is a whole row. A tap in the middle of the row can miss, so
-    /// the tap goes on the switch at its end.
+    /// Selects a row that is selected by a tap, as Tidy's are.
     @MainActor
     private func tick(_ row: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        row.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        XCTAssertEqual(row.value as? String, "1", "\(row) didn't turn on.", file: file, line: line)
+        row.tap()
+        XCTAssertTrue(row.isSelected, "\(row) wasn't selected.", file: file, line: line)
     }
 
     /// Taps a button on an alert iOS shows for the app, such as a permission or Photos' own

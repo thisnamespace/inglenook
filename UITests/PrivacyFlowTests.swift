@@ -13,7 +13,7 @@ final class PrivacyFlowTests: FlowTestCase {
         choose("Claude (Anthropic)", for: "Brain")
         type("not-a-real-key", into: app.secureTextFields["API key"].firstMatch)
         app.buttons["Save key"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Saved"].firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Saved")).firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
         snap("Claude chosen with a key")
         goBack()
         XCTAssertTrue(find(app.staticTexts["Inglenook may contact only: api.anthropic.com."].firstMatch),
@@ -22,7 +22,8 @@ final class PrivacyFlowTests: FlowTestCase {
 
         open("Ask")
         type("What's on this week?", into: growingField)
-        app.buttons["Send"].firstMatch.tap()
+        // Not the keyboard's send key, whose identifier is also Send.
+        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
         let decline = app.buttons["Don't send"].firstMatch
         XCTAssertTrue(decline.waitForExistence(timeout: 5), "The first send to a cloud brain didn't ask first.")
         XCTAssertTrue(app.staticTexts["Inglenook has no server and sees none of it."].exists)

@@ -28,12 +28,19 @@ struct CheckInSection: View {
 
 struct CheckInRow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     let checkIn: CheckIn
     let onOpen: () -> Void
+    /// Goes up each time Done here was recorded, for the haptic.
+    @State private var marked = 0
 
     var body: some View {
         let state = model.checkInState(checkIn)
-        HStack(spacing: 12) {
+        // At the largest text sizes Done goes under the words, the full width, so neither is
+        // squeezed into breaking letter by letter.
+        let large = typeSize.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
             Button(action: onOpen) {
                 HStack(spacing: 12) {
                     Image(systemName: CheckInText.symbol(state))
@@ -45,7 +52,7 @@ struct CheckInRow: View {
                         if let step = model.checkInStepLine(checkIn) {
                             Text("Now: \(step)").font(.footnote.weight(.semibold)).foregroundStyle(Color.primary)
                         }
-                        Text(CheckInText.status(state, checkIn: checkIn)).font(.footnote).foregroundStyle(Color.primary)
+                        Text(CheckInText.status(state, checkIn: checkIn)).font(.footnote).foregroundStyle(Brand.inkMuted)
                     }
                     Spacer(minLength: 0)
                 }
@@ -56,11 +63,18 @@ struct CheckInRow: View {
             .accessibilityHint("Shows the answers and history")
 
             if case .waiting = state {
-                Button("Done") { Task { await model.completeStep(checkIn) } }
-                    .buttonStyle(.bordered)
-                    .accessibilityLabel("Done: \(model.checkInStepLine(checkIn) ?? model.checkInTitle(checkIn))")
+                Button {
+                    Task {
+                        if await model.completeStep(checkIn) == nil { marked += 1 }
+                    }
+                } label: {
+                    Text("Done").frame(maxWidth: large ? .infinity : nil)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityLabel("Done: \(model.checkInStepLine(checkIn) ?? model.checkInTitle(checkIn))")
             }
         }
+        .sensoryFeedback(.success, trigger: marked)
     }
 }
 
@@ -70,14 +84,19 @@ struct CheckInSheet: View {
     @Environment(\.dismiss) private var dismiss
     let checkIn: CheckIn
     @State private var problem: String?
+    /// Goes up each time Done here was recorded, for the haptic.
+    @State private var marked = 0
 
     var body: some View {
         NavigationStack {
             Form {
                 let state = model.checkInState(checkIn)
                 Section {
-                    Text(model.checkInTitle(checkIn)).font(.headline)
-                    Text(CheckInText.status(state, checkIn: checkIn))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(model.checkInTitle(checkIn)).font(.headline)
+                        Text(CheckInText.status(state, checkIn: checkIn)).foregroundStyle(Brand.inkMuted)
+                    }
+                    .accessibilityElement(children: .combine)
                 }
                 switch state {
                 case .waiting:
@@ -92,30 +111,38 @@ struct CheckInSheet: View {
                             SectionHeader("Steps")
                         }
                     }
+                    // Done is the one prominent button. The ways to put it off sit quietly under it.
                     Section {
-                        Button(model.checkInStepLine(checkIn).map { "Done: \($0)" } ?? "Done") {
+                        Button {
                             Task {
                                 if let problem = await model.completeStep(checkIn) {
                                     self.problem = problem
-                                } else if case .done = model.checkInState(checkIn) {
-                                    dismiss()
+                                } else {
+                                    marked += 1
+                                    if case .done = model.checkInState(checkIn) { dismiss() }
+                                }
+                            }
+                        } label: {
+                            Text(model.checkInStepLine(checkIn).map { "Done: \($0)" } ?? "Done")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .foregroundStyle(Brand.onTile)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                    }
+                    Section {
+                        Menu("Ask me later") {
+                            Button("In 10 minutes") { answer(.later(until: Date().addingTimeInterval(10 * 60))) }
+                            Button("In 30 minutes") { answer(.later(until: Date().addingTimeInterval(30 * 60))) }
+                            Button("In 1 hour") { answer(.later(until: Date().addingTimeInterval(60 * 60))) }
+                            if let after = model.afterNextEvent() {
+                                Button("After my next event, at \(after.formatted(date: .omitted, time: .shortened))") {
+                                    answer(.later(until: after))
                                 }
                             }
                         }
-                    }
-                    Section {
-                        Button("In 10 minutes") { answer(.later(until: Date().addingTimeInterval(10 * 60))) }
-                        Button("In 30 minutes") { answer(.later(until: Date().addingTimeInterval(30 * 60))) }
-                        Button("In 1 hour") { answer(.later(until: Date().addingTimeInterval(60 * 60))) }
-                        if let after = model.afterNextEvent() {
-                            Button("After my next event, at \(after.formatted(date: .omitted, time: .shortened))") {
-                                answer(.later(until: after))
-                            }
-                        }
-                    } header: {
-                        SectionHeader("Ask me later")
-                    }
-                    Section {
                         Button("Skip today") { answer(.skip(at: Date())) }
                     }
                 case .done, .skipped:
@@ -148,9 +175,8 @@ struct CheckInSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
-            }
+            .toolbar { CloseToolbarItem() }
+            .sensoryFeedback(.success, trigger: marked)
             .alert("Not recorded", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
                 Button("OK") { problem = nil }
             } message: {
@@ -189,7 +215,7 @@ struct CheckInsSettingsView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(model.checkInTitle(checkIn)).foregroundStyle(Color.primary)
-                            Text(CheckInText.schedule(model.extraSupport.applied(to: checkIn))).font(.footnote).foregroundStyle(Color.primary)
+                            Text(CheckInText.schedule(model.extraSupport.applied(to: checkIn))).font(.footnote).foregroundStyle(Brand.inkMuted)
                         }
                     }
                 }
@@ -225,6 +251,7 @@ struct CheckInsSettingsView: View {
 struct CheckInEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var question: String
     @State private var person: String
     @State private var weekdays: Set<Int>
@@ -287,10 +314,24 @@ struct CheckInEditor: View {
                 }
 
                 Section {
-                    ForEach(Self.weekdayOrder, id: \.self) { weekday in
-                        Toggle(Calendar.current.weekdaySymbols[weekday - 1], isOn: Binding(
-                            get: { weekdays.contains(weekday) },
-                            set: { on in if on { weekdays.insert(weekday) } else { weekdays.remove(weekday) } }))
+                    if typeSize.isAccessibilitySize {
+                        // No room for seven side by side: one switch a row, with the day in full.
+                        ForEach(Self.weekdayOrder, id: \.self) { weekday in
+                            Toggle(Calendar.current.weekdaySymbols[weekday - 1], isOn: dayBinding(weekday))
+                        }
+                    } else {
+                        // One row of seven, as Clock's alarm repeats are chosen. VoiceOver hears the day in full.
+                        HStack(spacing: 4) {
+                            ForEach(Self.weekdayOrder, id: \.self) { weekday in
+                                Toggle(isOn: dayBinding(weekday)) {
+                                    Text(Calendar.current.veryShortWeekdaySymbols[weekday - 1])
+                                        .frame(maxWidth: .infinity, minHeight: 30)
+                                }
+                                .toggleStyle(.button)
+                                .buttonStyle(.bordered)
+                                .accessibilityLabel(Calendar.current.weekdaySymbols[weekday - 1])
+                            }
+                        }
                     }
                 } header: {
                     SectionHeader("Days")
@@ -327,11 +368,14 @@ struct CheckInEditor: View {
                                 set: { voiceSteps = $0 ? 2 : 1 }))
                         }
                         Toggle("Ask more often from the third ask", isOn: $shrinkingGap)
+                        HowThisWorksLink("How saying it aloud works", paragraphs: [
+                            "Said aloud, the ask is a short clip in the voice chosen in Settings, made on this device.",
+                            "The clip sits outside the vault so iOS can play it while Inglenook is locked.",
+                            "At Counts only it says a first name and \"check-in\". At Titles, times and names it says the question.",
+                            "With the briefing off there is no clip, only the sound. It is deleted with the check-in."
+                        ])
                     } footer: {
-                        FooterText("Said aloud, the ask is a short clip in the voice chosen in Settings, made on this device. "
-                            + "The clip sits outside the vault so iOS can play it while Inglenook is locked. "
-                            + "At Counts only it says a first name and \"check-in\". At Titles, times and names it says the question. "
-                            + "With the briefing off there is no clip, only the sound. It is deleted with the check-in.")
+                        FooterText("Said aloud, the ask is a short clip made on this device, and says no more than your briefing level allows.")
                     }
                 }
 
@@ -382,6 +426,11 @@ struct CheckInEditor: View {
                 }
             }
         }
+    }
+
+    private func dayBinding(_ weekday: Int) -> Binding<Bool> {
+        Binding(get: { weekdays.contains(weekday) },
+                set: { on in if on { weekdays.insert(weekday) } else { weekdays.remove(weekday) } })
     }
 
     private var canSave: Bool {
@@ -466,9 +515,9 @@ struct CheckInHistoryView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(CheckInText.day(entry.day)).foregroundStyle(Color.primary)
-                            Text(CheckInText.entry(entry)).font(.footnote).foregroundStyle(Color.primary)
+                            Text(CheckInText.entry(entry)).font(.footnote).foregroundStyle(Brand.inkMuted)
                             if let note = entry.note, model.extraSupport.has(.learning) {
-                                Text("Note: \(note)").font(.footnote).foregroundStyle(Color.primary)
+                                Text("Note: \(note)").font(.footnote).foregroundStyle(Brand.inkMuted)
                             }
                         }
                     }
@@ -630,11 +679,4 @@ enum CheckInText {
     static func day(_ stamp: String) -> String {
         date(stamp)?.formatted(.dateTime.weekday(.wide).day().month(.wide)) ?? stamp
     }
-}
-
-/// A section header at full contrast: iOS's own header grey only nearly passes the audit.
-struct SectionHeader: View {
-    let text: String
-    init(_ text: String) { self.text = text }
-    var body: some View { Text(text).foregroundStyle(Color.primary) }
 }

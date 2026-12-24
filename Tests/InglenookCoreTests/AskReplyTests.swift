@@ -157,4 +157,29 @@ struct AskReplyTests {
         #expect(prompt.contains("Inglenook: Swimming at nine.\n"))
         #expect(!prompt.contains(#"{"reply""#))
     }
+
+    // MARK: Format a model leaves behind
+
+    @Test func dropsAnObjectCutOffPartWay() {
+        let cut = #"I'll add that. {"tool": "calendar.create", "arguments": {"title": "Swim", "start": "2026-12-24T10:00""#
+        #expect(readable(cut) == "I'll add that.")
+        #expect(BrainReply.parse(cut).readable(shown: shown) == "I'll add that.")
+    }
+
+    @Test func dropsCodeFencesAndEmptyBrackets() {
+        let fenced = "Here you go:\n```json\n[{\"tool\": \"calendar.create\", \"arguments\": {\"title\": \"Swim\"}}]\n```"
+        #expect(readable(fenced) == "Here you go:")
+        #expect(BrainReply.parse(fenced).readable(shown: shown) == "Here you go:")
+        #expect(readable("Swimming at 5.\n\nactions: [{tool: calendar.create}]") == "Swimming at 5.")
+    }
+
+    @Test func readsAnAnswerUnderAnotherName() {
+        #expect(BrainReply.parse(#"{"answer": "Swimming at 5", "actions": []}"#).reply == "Swimming at 5")
+        #expect(BrainReply.parse(#"{"response": "Swimming at 5"}"#).reply == "Swimming at 5")
+    }
+
+    @Test func aLoneActionIsNeverShownAsWords() {
+        let lone = #"{"tool": "calendar.create", "arguments": {"title": "Swim"}}"#
+        #expect(BrainReply.parse(lone).readable(shown: shown) == BrainReply.unreadable)
+    }
 }

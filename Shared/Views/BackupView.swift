@@ -29,12 +29,14 @@ struct BackupView: View {
     @State private var document: EncryptedCopyDocument?
     @State private var saving = false
     @State private var madeResult: String?
+    @State private var madeWorked = false
 
     @State private var choosing = false
     @State private var chosen: Data?
     @State private var restorePassphrase = ""
     @State private var confirmRestore = false
     @State private var restoreResult: String?
+    @State private var restoreWorked = false
 
     var body: some View {
         Form {
@@ -50,15 +52,25 @@ struct BackupView: View {
                                   defaultFilename: "Inglenook copy") { result in
                         document = nil
                         switch result {
-                        case .success: madeResult = "Saved. Keep the passphrase somewhere safe: without it the copy can't be opened by anyone, you included."
-                        case .failure(let error): madeResult = "The copy wasn't saved. \(error.localizedDescription)"
+                        case .success:
+                            madeResult = "Saved. Keep the passphrase somewhere safe: without it the copy can't be opened by anyone, you included."
+                            madeWorked = true
+                        case .failure(let error):
+                            madeResult = "The copy wasn't saved. \(error.localizedDescription)"
+                            madeWorked = false
                         }
                     }
-                if let madeResult { Text(madeResult) }
+                if let madeResult { NoticeRow(madeResult, kind: madeWorked ? .done : .problem) }
+                HowThisWorksLink("What the copy holds", paragraphs: [
+                    "The copy holds what Inglenook has stored: your settings, people and profiles, skills, check-ins and their history, and what Inglenook knows.",
+                    "It leaves out your brain keys, the Sent log and the list of changes made without asking.",
+                    "It is sealed with your passphrase and saved where you choose.",
+                    "Inglenook keeps no copy of the file or the passphrase, and sends it nowhere."
+                ])
             } header: {
-                Text("Make a copy")
+                SectionHeader("Make a copy")
             } footer: {
-                FooterText("The copy holds what Inglenook has stored: your settings, people and profiles, skills, check-ins and their history, and what Inglenook knows. It leaves out your brain keys, the Sent log and the list of changes made without asking. It is sealed with your passphrase and saved where you choose. Inglenook keeps no copy of the file or the passphrase, and sends it nowhere.")
+                FooterText("Sealed with your passphrase and saved where you choose. Inglenook keeps no copy of the file or the passphrase, and sends it nowhere.")
             }
 
             Section {
@@ -72,9 +84,9 @@ struct BackupView: View {
                     Button(working ? "Opening the copy" : "Restore from this copy") { confirmRestore = true }
                         .disabled(working || restorePassphrase.isEmpty)
                 }
-                if let restoreResult { Text(restoreResult) }
+                if let restoreResult { NoticeRow(restoreResult, kind: restoreWorked ? .done : .problem) }
             } header: {
-                Text("Restore from a copy")
+                SectionHeader("Restore from a copy")
             } footer: {
                 FooterText("Restoring replaces what Inglenook has stored on this device with what the copy holds. This device's brain keys and logs stay as they are. iOS asks again for calendars, reminders and photos, because its permissions don't travel.")
             }
@@ -90,6 +102,7 @@ struct BackupView: View {
     private func make() {
         if let problem = VaultBackup.passphraseProblem(passphrase, again: again) {
             madeResult = problem
+            madeWorked = false
             return
         }
         working = true
@@ -103,6 +116,7 @@ struct BackupView: View {
                 saving = true
             } catch {
                 madeResult = "The copy couldn't be made. \(error.localizedDescription)"
+                madeWorked = false
             }
             working = false
         }
@@ -111,6 +125,7 @@ struct BackupView: View {
     /// Reads the chosen file into memory. It is still sealed; nothing is opened until Restore.
     private func read(_ result: Result<URL, Error>) {
         restoreResult = nil
+        restoreWorked = false
         switch result {
         case .success(let url):
             let scoped = url.startAccessingSecurityScopedResource()
@@ -134,6 +149,7 @@ struct BackupView: View {
         Task {
             let result = await model.restoreEncryptedCopy(file, passphrase: phrase)
             restoreResult = result.message
+            restoreWorked = result.restored
             if result.restored {
                 chosen = nil
                 restorePassphrase = ""

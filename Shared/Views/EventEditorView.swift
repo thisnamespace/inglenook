@@ -51,16 +51,20 @@ struct EventEditorView: View {
     @State private var location: String
     @State private var calendarID = ""
     @State private var error: String?
+    @FocusState private var titleFocused: Bool
+    /// Asks to delete the event being changed, once the form has closed. Nil where the screen
+    /// behind has no delete to offer.
+    private var onDelete: (() -> Void)?
     /// The form as it opened, so a lock keeps a change to an event only once there is one. Nil for
     /// a form put back after a lock, which was worth keeping then and still is.
     private let started: KeptEvent?
 
-    init(seed: EditorSeed) {
+    init(seed: EditorSeed, onDelete: (() -> Void)? = nil) {
         let opened = KeptEvent(
             existingID: seed.existing?.id, title: seed.draft.title, location: seed.draft.location ?? "",
             isAllDay: seed.draft.isAllDay, start: seed.draft.start, end: seed.draft.end, person: seed.draft.person,
             calendarID: seed.existing?.calendarID ?? "")
-        self.init(kept: opened, started: opened)
+        self.init(kept: opened, started: opened, onDelete: onDelete)
     }
 
     /// The form as it was left when Inglenook locked.
@@ -68,7 +72,8 @@ struct EventEditorView: View {
         self.init(kept: kept, started: nil)
     }
 
-    private init(kept: KeptEvent, started: KeptEvent?) {
+    private init(kept: KeptEvent, started: KeptEvent?, onDelete: (() -> Void)? = nil) {
+        self.onDelete = onDelete
         person = kept.person
         existingID = kept.existingID
         self.started = started
@@ -78,6 +83,12 @@ struct EventEditorView: View {
         _start = State(initialValue: kept.start)
         _end = State(initialValue: kept.end)
         _location = State(initialValue: kept.location)
+    }
+
+    /// An event opened to change, with nothing changed yet: there is nothing for Save to do.
+    private var unchanged: Bool {
+        guard existingID != nil, let started else { return false }
+        return kept == started
     }
 
     private var draft: EventDraft {
@@ -103,6 +114,7 @@ struct EventEditorView: View {
 
                 Section {
                     TextField("Title", text: $title)
+                        .focused($titleFocused)
                     TextField("Location", text: $location)
                     Toggle("All day", isOn: $isAllDay)
                     DatePicker("Starts", selection: $start, displayedComponents: isAllDay ? [.date] : [.date, .hourAndMinute])
@@ -121,7 +133,14 @@ struct EventEditorView: View {
 
                 if existingID != nil {
                     Section {
-                        EmptyView()
+                        if let onDelete {
+                            // The second tap a delete always takes is asked by the screen behind,
+                            // once this form has closed (rule 4).
+                            Button("Delete event", role: .destructive) {
+                                dismiss()
+                                onDelete()
+                            }
+                        }
                     } footer: {
                         FooterText("If it repeats, only this one is changed.")
                     }
@@ -138,10 +157,12 @@ struct EventEditorView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(existingID == nil ? "Add" : "Save") { save() }
-                        .disabled(!model.canWriteCalendar || !draft.problems.isEmpty)
+                        .disabled(!model.canWriteCalendar || !draft.problems.isEmpty || unchanged)
                 }
             }
             .onAppear {
+                // A new event starts in its title, as in Calendar. One being changed doesn't raise the keyboard.
+                if existingID == nil && title.isEmpty { titleFocused = true }
                 if calendarID.isEmpty {
                     calendarID = model.sources.eventCalendarID(forPerson: person, personTags: model.vault.personTags) ?? ""
                 }

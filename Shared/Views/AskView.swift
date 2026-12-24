@@ -124,6 +124,7 @@ struct AskView: View {
 /// The conversation: each of your questions with Inglenook's reply beneath it, newest at the bottom.
 /// Held in memory only and cleared when Inglenook locks.
 struct ConversationThread: View {
+    @ScaledMetric(relativeTo: .body) private var sendSide: CGFloat = 30
     @Environment(AppModel.self) private var model
     @Binding var question: String
     let footer: String
@@ -153,7 +154,9 @@ struct ConversationThread: View {
             List {
                 if model.exchanges.isEmpty {
                     Section {
-                        Text("Ask about the week, then follow up: \u{201C}And Saturday?\u{201D} Inglenook remembers the conversation until it locks.")
+                        // The arch, as on every empty screen, then somewhere to start.
+                        EmptyState(title: "Ask about the week", systemImage: "bubble.left",
+                                   message: "Then follow up: \u{201C}And Saturday?\u{201D} Inglenook remembers the conversation until it locks.")
                         // Somewhere to start, from what is switched on. Fixed text, sent like a typed question.
                         ForEach(AskStarters.questions(policy: model.vault.policy), id: \.self) { starter in
                             Button(starter) {
@@ -171,10 +174,14 @@ struct ConversationThread: View {
                         if exchange.pasted {
                             Label(exchange.question, systemImage: "doc.on.clipboard")
                                 .font(.body.weight(.semibold))
+                                .listRowBackground(Brand.tileWash)
                         } else {
+                            // Your own words sit on the tile wash, so a long thread reads as question
+                            // and answer at a glance (docs/design/components/AskThread.md).
                             Text(exchange.question)
                                 .font(.body.weight(.semibold))
                                 .accessibilityLabel("You: \(exchange.question)")
+                                .listRowBackground(Brand.tileWash)
                             // A screen of Inglenook's own that does this, if the question asks for one.
                             AskShortcutRow(question: exchange.question)
                         }
@@ -194,7 +201,7 @@ struct ConversationThread: View {
                             if let brain = exchange.brain, exchange.feature != .ask || brain != model.brain(for: .ask) {
                                 Text("\(exchange.feature.name), answered by \(brain.kind.name)")
                                     .font(.footnote)
-                                    .foregroundStyle(Color.primary)
+                                    .foregroundStyle(Brand.inkMuted)
                                 BoundaryBadge(leavesTo: result.sentTo)
                             }
                             ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
@@ -232,7 +239,7 @@ struct ConversationThread: View {
                                 .disabled(thinking)
                             }
                         } else {
-                            ProgressView("Thinking…")
+                            ThinkingRow()
                         }
                     }
                     .id(exchange.id)
@@ -274,40 +281,62 @@ struct ConversationThread: View {
             // The keyboard stays up after Send and covers the tab bar. Dragging the thread down
             // puts it away, as in Messages.
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom) {
-                HStack(alignment: .bottom) {
-                    TextField(model.exchanges.isEmpty ? "What's on this week?" : "Reply", text: $question, axis: .vertical)
-                        .lineLimit(1...5)
-                        .focused($typing)
-                        .submitLabel(.send)
-                        // A box that grows to several lines turns Return into a new line instead of
-                        // submitting, so a new line at the end is taken as Send.
-                        .onChange(of: question) { _, text in
-                            guard text.hasSuffix("\n") else { return }
-                            question = String(text.dropLast())
-                            send()
+            // A bar, not a plain inset: the thread fades out under it as it does under the tab bar,
+            // so words scrolling past don't read through the glass and into the field.
+            .safeAreaBar(edge: .bottom) {
+                // The field and Send float over the thread on the system's glass, as the tab bar
+                // below them does. The glass is the system's own: nothing here imitates it.
+                GlassEffectContainer(spacing: 8) {
+                    HStack(alignment: .bottom, spacing: 8) {
+                        HStack(alignment: .bottom, spacing: 4) {
+                            TextField(model.exchanges.isEmpty ? "What's on this week?" : "Reply", text: $question, axis: .vertical)
+                                .lineLimit(1...5)
+                                .focused($typing)
+                                .submitLabel(.send)
+                                // A box that grows to several lines turns Return into a new line instead of
+                                // submitting, so a new line at the end is taken as Send.
+                                .onChange(of: question) { _, text in
+                                    guard text.hasSuffix("\n") else { return }
+                                    question = String(text.dropLast())
+                                    send()
+                                }
+                                .textFieldStyle(.plain)
+                                .padding(.vertical, 11)
+                            StopReadingButton()
+                            #if os(iOS)
+                            MicButton(text: $question) { words in
+                                Task { await model.say(words, spoken: true) }
+                            }
+                            #endif
                         }
-                        .textFieldStyle(.roundedBorder)
-                    StopReadingButton()
-                    #if os(iOS)
-                    MicButton(text: $question) { words in
-                        Task { await model.say(words, spoken: true) }
-                    }
-                    #endif
-                    Button(action: send) {
-                        if thinking {
-                            ProgressView()
-                        } else {
-                            Image(systemName: "arrow.up.circle.fill")
-                                .imageScale(.large)
+                        .padding(.leading, 16)
+                        .padding(.trailing, 6)
+                        .frame(minHeight: 44)
+                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
+
+                        Button(action: send) {
+                            Group {
+                                if thinking {
+                                    ProgressView()
+                                } else {
+                                    Image(systemName: "arrow.up")
+                                        .font(.body.weight(.semibold))
+                                }
+                            }
+                            // With the button's own padding this comes to 44 points each way, and
+                            // it grows with the text beside it, up to a point.
+                            .frame(width: min(sendSide, 44), height: min(sendSide, 44))
                         }
+                        // Solid, not glass: a symbol on glass fails the contrast audit.
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.circle)
+                        .foregroundStyle(Brand.onTile)
+                        .accessibilityLabel("Send")
+                        .disabled(thinking || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
-                    .accessibilityLabel("Send")
-                    .disabled(thinking || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 .padding(.horizontal)
                 .padding(.vertical, 8)
-                .background(.bar)
             }
             .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
                 Button("OK") { problem = nil }
@@ -321,6 +350,18 @@ struct ConversationThread: View {
             .onChange(of: thinking) { _, _ in
                 withAnimation { proxy.scrollTo("end", anchor: .bottom) }
             }
+            // An answer's Confirm and Skip arrive a moment after the answer, and a question handed
+            // over from another screen is answered before Ask is in front. Either way the end of
+            // the thread comes up above the field, so nothing to tap is left underneath it.
+            .onChange(of: model.pending.count) { _, _ in
+                withAnimation { proxy.scrollTo("end", anchor: .bottom) }
+            }
+            .task {
+                guard !model.exchanges.isEmpty else { return }
+                // Once the rows are laid out: a scroll asked for before that goes nowhere.
+                try? await Task.sleep(for: .milliseconds(300))
+                proxy.scrollTo("end", anchor: .bottom)
+            }
         }
     }
 
@@ -328,7 +369,20 @@ struct ConversationThread: View {
         let text = question
         guard !thinking, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         question = ""
+        // The keyboard goes, so the answer and its Confirm and Skip are not behind it.
+        typing = false
         Task { await model.say(text) }
+    }
+}
+
+/// "Thinking…" with its spinner beside the word, as a row reads, not stacked over it.
+struct ThinkingRow: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView()
+            Text("Thinking…")
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -376,6 +430,8 @@ struct MicButton: View {
             // Full-contrast text, wrapping at large sizes: the accent colour on its own falls just under the threshold.
             Image(systemName: icon)
                 .imageScale(.large)
+                .frame(minWidth: 36, minHeight: 44)
+                .contentShape(Rectangle())
                 .accessibilityLabel(title)
         }
         .buttonStyle(.borderless)

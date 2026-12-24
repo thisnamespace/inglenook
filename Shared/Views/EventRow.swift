@@ -20,14 +20,23 @@ struct EventRow: View {
     /// "Leave by 16:35", when Travel times has worked one out.
     private var leaveBy: String? { model.leaveBy(for: event).map { LeaveByPlanner.label($0, calendar: .current) } }
     @ScaledMetric(relativeTo: .headline) private var avatarSize: CGFloat = 44
+    /// Whose it is only says something once the family has people: before that every row would
+    /// carry the same grey disc and the word Everyone.
+    private var showsPerson: Bool { !model.vault.people.isEmpty }
+    private var place: String? {
+        let text = event.location?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return text.isEmpty ? nil : text
+    }
+    /// Where the lines under the title start: clear of the avatar when there is one.
+    private var textInset: CGFloat { showsPerson ? min(avatarSize, 64) + 12 : 0 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             main
-            if event.location?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false {
+            if place != nil {
                 // Beside the row's own button, not inside it, so each has its own tap.
                 DirectionsMenu(event: event)
-                    .padding(.leading, min(avatarSize, 64) + 12)
+                    .padding(.leading, textInset)
             }
         }
     }
@@ -51,8 +60,10 @@ struct EventRow: View {
 
     private func row(chevron: Bool) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            PersonAvatar(person: event.person,
-                         slot: EventRowStyle.colourSlot(for: event.person, among: model.vault.people))
+            if showsPerson {
+                PersonAvatar(person: event.person,
+                             slot: EventRowStyle.colourSlot(for: event.person, among: model.vault.people))
+            }
             VStack(alignment: .leading, spacing: 2) {
                 if typeSize.isAccessibilitySize {
                     // No room for the time beside the title: it goes underneath.
@@ -71,7 +82,12 @@ struct EventRow: View {
                         }
                     }
                 }
-                Text(name).font(.subheadline)
+                if showsPerson {
+                    Text(name).font(.subheadline).foregroundStyle(Brand.inkMuted)
+                }
+                if let place {
+                    Text(place).font(.subheadline).foregroundStyle(Brand.inkMuted)
+                }
                 if let clash {
                     // Said in words; the colour and the symbol only support it.
                     Label {
@@ -104,6 +120,11 @@ struct EventRow: View {
             } else {
                 // The device's 12 or 24 hour setting decides the form.
                 Text(event.start, format: .dateTime.hour().minute())
+                // When it ends, quieter, for anything that ends the same day.
+                if event.end > event.start, Calendar.current.isDate(event.end, inSameDayAs: event.start) {
+                    Text(event.end, format: .dateTime.hour().minute())
+                        .foregroundStyle(Brand.inkMuted)
+                }
             }
         }
         .font(.subheadline.monospacedDigit())
@@ -113,9 +134,16 @@ struct EventRow: View {
     private var spoken: String {
         var parts: [String] = []
         if showsDay { parts.append(event.start.formatted(.dateTime.weekday(.wide).day().month(.wide))) }
-        parts.append(event.isAllDay ? "All day" : event.start.formatted(.dateTime.hour().minute()))
+        if event.isAllDay {
+            parts.append("All day")
+        } else if event.end > event.start, Calendar.current.isDate(event.end, inSameDayAs: event.start) {
+            parts.append("\(event.start.formatted(.dateTime.hour().minute())) to \(event.end.formatted(.dateTime.hour().minute()))")
+        } else {
+            parts.append(event.start.formatted(.dateTime.hour().minute()))
+        }
         parts.append(event.title)
-        parts.append(name)
+        if showsPerson { parts.append(name) }
+        if let place { parts.append(place) }
         if let clash { parts.append(clash) }
         if let countdown { parts.append(countdown) }
         if let leaveBy { parts.append(leaveBy) }

@@ -6,18 +6,21 @@ struct EmptyState: View {
     let title: String
     let systemImage: String
     let message: String
+    @ScaledMetric(relativeTo: .largeTitle) private var archWidth: CGFloat = 72
 
     var body: some View {
+        // Grows with the text, up to a point, so the words keep the room at the largest sizes.
+        let width = min(archWidth, 120)
         VStack(spacing: 8) {
             // The symbol stands in the arch: one of the few places the brand's shape appears
             // (docs/design/components/EmptyState.md).
             Image(systemName: systemImage)
                 .font(.largeTitle)
                 .foregroundStyle(.secondary)
-                .frame(width: 72, height: 88)
+                .frame(width: width, height: width * 88 / 72)
                 .background(.fill.tertiary,
-                            in: UnevenRoundedRectangle(topLeadingRadius: 36, bottomLeadingRadius: 8,
-                                                       bottomTrailingRadius: 8, topTrailingRadius: 36))
+                            in: UnevenRoundedRectangle(topLeadingRadius: width / 2, bottomLeadingRadius: 8,
+                                                       bottomTrailingRadius: 8, topTrailingRadius: width / 2))
                 .padding(.bottom, 8)
                 .accessibilityHidden(true)
             Text(title)
@@ -25,6 +28,7 @@ struct EmptyState: View {
                 .multilineTextAlignment(.center)
             Text(message)
                 .font(.subheadline)
+                .foregroundStyle(Brand.inkMuted)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -33,17 +37,29 @@ struct EmptyState: View {
     }
 }
 
-/// Section footer text at full contrast. iOS's default footer grey falls just under the
-/// contrast threshold on grouped backgrounds, and Apple's audit flags it.
+/// Section footer text in `Brand.inkMuted`. iOS's default footer grey falls just under the
+/// contrast threshold on grouped backgrounds, and Apple's audit flags it; this grey passes, and
+/// keeps an explanation quieter than the controls it explains.
 struct FooterText: View {
     let text: String
     init(_ text: String) { self.text = text }
-    // Color.primary, not the hierarchical .primary: in a footer that resolves against the footer grey.
-    var body: some View { Text(text).foregroundStyle(Color.primary) }
+    var body: some View { Text(text).foregroundStyle(Brand.inkMuted) }
 }
 
-/// A label and value at full contrast, used instead of LabeledContent, whose value is grey.
+/// A section header drawn by Inglenook, in the same grey as a footer, so every header in the app
+/// reads alike whether the list or Inglenook wrote it.
+struct SectionHeader: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).foregroundStyle(Brand.inkMuted) }
+}
+
+/// A label and its value, used instead of LabeledContent, whose grey value fails the audit. The
+/// value is in `Brand.inkMuted`, and goes under the label at the largest text sizes, where the
+/// two side by side break words letter by letter.
 struct ValueRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var widthClass
     let label: String
     let value: String
     init(_ label: String, value: String) {
@@ -51,10 +67,73 @@ struct ValueRow: View {
         self.value = value
     }
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label)
-            Spacer(minLength: 16)
-            Text(value).multilineTextAlignment(.trailing)
+        Group {
+            // Only where the row is narrow, an iPhone: an iPad or a Mac has room for both side by
+            // side at any text size. The audit, which runs on an iPad, also reports a stacked
+            // value as clipped whichever way it is stacked.
+            if typeSize.isAccessibilitySize, widthClass == .compact {
+                Text("\(Text(label))\n\(Text(value).foregroundStyle(Brand.inkMuted))")
+                    // Read as it is side by side: "Name, value".
+                    .accessibilityLabel("\(label), \(value)")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(label)
+                    Spacer(minLength: 16)
+                    Text(value).foregroundStyle(Brand.inkMuted).multilineTextAlignment(.trailing)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// What happened, said in a row where it happened: a result, a refusal or a failure, in place of
+/// an alert that has to be dismissed. The symbol and the colour support the words (brand.md).
+struct NoticeRow: View {
+    enum Kind {
+        /// It worked.
+        case done
+        /// Something is waiting, or didn't go as asked.
+        case warning
+        /// Refused or failed.
+        case problem
+        /// Neither: a plain fact.
+        case note
+
+        var systemImage: String {
+            switch self {
+            case .done: "checkmark.circle"
+            case .warning: "exclamationmark.triangle"
+            case .problem: "exclamationmark.octagon"
+            case .note: "info.circle"
+            }
+        }
+
+        var ink: Color {
+            switch self {
+            case .done: Brand.tileInk
+            case .warning: Brand.emberInk
+            case .problem: Brand.danger
+            case .note: Brand.inkMuted
+            }
+        }
+    }
+
+    let text: String
+    let kind: Kind
+
+    init(_ text: String, kind: Kind = .note) {
+        self.text = text
+        self.kind = kind
+    }
+
+    var body: some View {
+        Label {
+            Text(text)
+        } icon: {
+            // The words say it; the symbol only supports them, so VoiceOver skips it.
+            Image(systemName: kind.systemImage).foregroundStyle(kind.ink).accessibilityHidden(true)
         }
         .accessibilityElement(children: .combine)
     }
@@ -95,24 +174,190 @@ struct SettingsRow: View {
     }
 
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 29
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // The square stops growing at 44 points, so the words keep the room at the largest sizes.
+        let side = min(side, 44)
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: systemImage)
                 .font(.system(size: side * 0.55, weight: .medium))
-                .foregroundStyle(.white)
+                // White on the tile in light, dark on it in dark, where the tile's colour is the
+                // lighter one: white there is hard to see.
+                .foregroundStyle(Surface.card)
                 .frame(width: side, height: side)
-                .background(tint.gradient, in: RoundedRectangle(cornerRadius: side * 0.24))
+                // A flat fill: the brand uses no gradients (docs/design/brand.md).
+                .background(tint, in: RoundedRectangle(cornerRadius: side * 0.24))
                 .accessibilityHidden(true)
-            Text(label)
-            if let value {
-                Spacer(minLength: 16)
-                // Full strength: the system's grey misses the audit's contrast on a grouped row.
-                Text(value)
-                    .foregroundStyle(Color.primary)
-                    .multilineTextAlignment(.trailing)
+            if typeSize.isAccessibilitySize {
+                // No room for the value beside the name: it goes underneath, and neither breaks mid-word.
+                // One text over two lines: two stacked texts in a row are reported as clipped by the audit.
+                if let value {
+                    Text("\(Text(label))\n\(Text(value).foregroundStyle(Brand.inkMuted))")
+                        // Read as it is at the other sizes: "Name, value".
+                        .accessibilityLabel("\(label), \(value)")
+                } else {
+                    Text(label)
+                }
+            } else {
+                Text(label)
+                if let value {
+                    Spacer(minLength: 16)
+                    // `Brand.inkMuted`: the system's grey misses the audit's contrast on a grouped row.
+                    Text(value)
+                        .foregroundStyle(Brand.inkMuted)
+                        .multilineTextAlignment(.trailing)
+                }
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The one way a sheet that only shows something is put away: the system's close button, top
+/// leading, as in Apple's own sheets. A form uses Cancel and a named action instead.
+struct CloseToolbarItem: ToolbarContent {
+    @Environment(\.dismiss) private var dismiss
+    /// Runs before the sheet closes, for a sheet that has something to put away.
+    var onClose: (() -> Void)?
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button(role: .close) {
+                onClose?()
+                dismiss()
+            }
+            .accessibilityLabel("Close")
+        }
+    }
+}
+
+/// The longer explanation behind a setting, one tap away, so the screen itself keeps to a
+/// sentence. Privacy facts stay in full here: what is read, what is kept and what is sent.
+struct HowThisWorksLink: View {
+    let title: String
+    let paragraphs: [String]
+
+    init(_ title: String = "How this works", paragraphs: [String]) {
+        self.title = title
+        self.paragraphs = paragraphs
+    }
+
+    var body: some View {
+        NavigationLink(title) {
+            List {
+                ForEach(paragraphs, id: \.self) { paragraph in
+                    Text(paragraph)
+                }
+            }
+            .navigationTitle(title)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+        }
+    }
+}
+
+/// The page and card colours of a grouped list, for a screen Inglenook lays out itself (the Board,
+/// Now), so it sits on the same ground as the lists beside it.
+enum Surface {
+    static var page: Color {
+        #if os(iOS)
+        Color(uiColor: .systemGroupedBackground)
+        #else
+        Color(nsColor: .windowBackgroundColor)
+        #endif
+    }
+
+    static var card: Color {
+        #if os(iOS)
+        Color(uiColor: .secondarySystemGroupedBackground)
+        #else
+        Color(nsColor: .controlBackgroundColor)
+        #endif
+    }
+}
+
+/// What just happened, floating above the foot of the screen on the system's glass, with Undo
+/// where there is one. It takes the place of an alert that had to be dismissed before anything
+/// else could be done. One with no Undo goes by itself after a few seconds, unless VoiceOver is on.
+private struct ResultBanner: ViewModifier {
+    @Binding var message: String?
+    /// Whether the message is a refusal or a failure.
+    let problem: Bool
+    /// Nil when there is nothing to undo.
+    let undo: (() -> Void)?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .bottom) {
+                if let message {
+                    banner(message)
+                        .padding(.horizontal)
+                        .padding(.bottom, 8)
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.default, value: message)
+            .task(id: message) {
+                guard let shown = message else { return }
+                AccessibilityNotification.Announcement(shown).post()
+                guard undo == nil, !voiceOver else { return }
+                try? await Task.sleep(for: .seconds(6))
+                if !Task.isCancelled, message == shown { message = nil }
+            }
+    }
+
+    private func banner(_ text: String) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        return layout {
+            Label {
+                Text(text)
+            } icon: {
+                Image(systemName: problem ? "exclamationmark.octagon" : "checkmark.circle")
+                    .foregroundStyle(problem ? Brand.danger : Brand.tileInk)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("result.text")
+            HStack(spacing: 4) {
+                if let undo {
+                    Button("Undo") {
+                        message = nil
+                        undo()
+                    }
+                    .buttonStyle(.borderless)
+                    .frame(minWidth: 44, minHeight: 44)
+                }
+                Button {
+                    message = nil
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.footnote.weight(.semibold))
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .tint(.primary)
+                .accessibilityLabel("Dismiss")
+                .accessibilityIdentifier("result.dismiss")
+            }
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 6)
+        .padding(.vertical, 4)
+        .glassEffect(.regular, in: .rect(cornerRadius: 22))
+    }
+}
+
+extension View {
+    /// Shows `message` at the foot of the screen until it is dismissed or replaced.
+    func resultBanner(_ message: Binding<String?>, problem: Bool = false, undo: (() -> Void)? = nil) -> some View {
+        modifier(ResultBanner(message: message, problem: problem, undo: undo))
     }
 }

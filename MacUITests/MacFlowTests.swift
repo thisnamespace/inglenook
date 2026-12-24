@@ -171,7 +171,9 @@ final class MacFlowTests: XCTestCase {
 
     @MainActor
     private func window(titled title: String) -> XCUIElement {
-        app.windows.matching(NSPredicate(format: "title == %@", title)).firstMatch
+        // Today's window carries the day as a subtitle, which macOS may read out as part of the
+        // title, so a title that starts with the place's name counts too.
+        app.windows.matching(NSPredicate(format: "title == %@ OR title BEGINSWITH %@", title, title + " ")).firstMatch
     }
 
     @MainActor

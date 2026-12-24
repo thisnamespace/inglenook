@@ -16,7 +16,7 @@ struct RoughDaySheet: View {
             Form {
                 if let done {
                     Section {
-                        Text(done.summary)
+                        NoticeRow(done.summary, kind: .done)
                         Button("Undo") {
                             Task {
                                 await model.undoRoughDay(done)
@@ -43,6 +43,7 @@ struct RoughDaySheet: View {
                 }
             }
         }
+        .presentationDetents([.medium, .large])
     }
 
     @ViewBuilder private var content: some View {
@@ -57,6 +58,7 @@ struct RoughDaySheet: View {
                             Text(move.reminder.title)
                             Text("To tomorrow" + (move.reminder.dueHasTime ? ", \(move.to.formatted(date: .omitted, time: .shortened))" : ""))
                                 .font(.footnote)
+                                .foregroundStyle(Brand.inkMuted)
                         }
                     }
                 }

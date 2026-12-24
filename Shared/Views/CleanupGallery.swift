@@ -37,6 +37,83 @@ struct PhotoBadge: View {
     }
 }
 
+// One way to select, on Clean up, Find and Tidy: a header with Select all, a tick on each thing,
+// and the action that removes them in a bar at the bottom.
+
+/// "Select all", or "Deselect all" once everything offered is selected.
+struct SelectAllButton: View {
+    let ids: [String]
+    @Binding var chosen: Set<String>
+
+    var body: some View {
+        let all = !ids.isEmpty && Set(ids).isSubset(of: chosen)
+        Button(all ? "Deselect all" : "Select all") {
+            if all { chosen.subtract(ids) } else { chosen.formUnion(ids) }
+        }
+        .buttonStyle(.borderless)
+    }
+}
+
+/// A section's title with Select all beside it, as in Photos. At the largest text sizes the
+/// button goes under the title, so neither breaks mid-word.
+struct SelectionHeader: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let title: String
+    let ids: [String]
+    @Binding var chosen: Set<String>
+
+    var body: some View {
+        let large = typeSize.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                           : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        layout {
+            Text(title).foregroundStyle(Brand.inkMuted)
+            if !large { Spacer(minLength: 8) }
+            if !ids.isEmpty {
+                SelectAllButton(ids: ids, chosen: $chosen)
+                    .font(.subheadline)
+                    .textCase(nil)
+            }
+        }
+    }
+}
+
+/// The tick in a photo's corner where every photo may be selected.
+struct SelectionBadge: View {
+    let selected: Bool
+    var font: Font = .title3
+
+    var body: some View {
+        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(.white, selected ? Color.accentColor : .white)
+            .font(font)
+            .shadow(color: .black.opacity(0.35), radius: 1.5)
+    }
+}
+
+/// The bar at the bottom of a screen where things are selected: what the last action did, then
+/// the action itself, always in reach, as in Photos. Each button still asks before it acts.
+struct SelectionActionBar<Actions: View>: View {
+    var result: String?
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        VStack(spacing: 6) {
+            if let result {
+                Text(result).font(.footnote).multilineTextAlignment(.center)
+            }
+            actions
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+    }
+}
+
 /// One square in a Clean up grid: the photo, with its badge. Tapping the badge selects it; tapping
 /// the photo opens it larger. Selected photos are dimmed a little, as in Photos.
 struct PhotoGridCell: View {

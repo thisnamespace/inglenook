@@ -2,7 +2,7 @@ import Foundation
 
 /// How answers are read aloud. Kept in the vault with the app's other settings.
 public struct VoiceSettings: Codable, Sendable, Equatable {
-    /// The voice the user chose in Settings, Brain. Nil means the best voice installed for their language.
+    /// The voice the user chose in Settings, Voice. Nil means the best voice installed for their language.
     public var identifier: String?
     /// Where the speaking mark rests. Top trailing until the user drags it.
     public var markCorner: MarkCorner

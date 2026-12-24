@@ -25,14 +25,14 @@ extension AppModel {
         update { $0.stars = book }
     }
 
-    /// "★ 12 of 20: Cinema trip", "★ 12", or nil when this person doesn't collect stars.
+    /// "12 of 20: Cinema trip", "12", or nil when this person doesn't collect stars.
     func starLine(for person: String?) -> String? {
         guard let person, vault.stars.collects(person) else { return nil }
         let book = vault.stars
         if let goal = book.goal(for: person), let progress = book.progress(for: person) {
-            return "★ \(progress): \(goal.name)"
+            return "\(progress): \(goal.name)"
         }
-        return "★ \(book.total(for: person))"
+        return "\(book.total(for: person))"
     }
 
     /// The chores of people who collect stars, for setting what each is worth.

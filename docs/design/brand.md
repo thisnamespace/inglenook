@@ -10,7 +10,7 @@ Inglenook should feel as though the maker of the phone could have shipped it. Th
 
 1. **The tint.** `tile` is the app's accent colour, so every system control picks it up.
 2. **Four meanings in colour.** Your decision, waiting for you, leaves this device, delete or denied.
-3. **The serif, in three places.** The date on the Board, the briefing headline and the day number in the widget, plus the name itself.
+3. **The serif, in a few places.** The date on the Board, the briefing headline and the day number in the widget, the name itself on the lock screen and the welcome, and the time on the two focus screens, Now and Sit with me.
 4. **The arch.** The app icon, the lock screen, empty states and onboarding, and the speaking mark: the assistant's only face.
 5. **The voice.**
 
@@ -18,6 +18,7 @@ Everything else is the platform's: backgrounds, navigation bars and their titles
 
 - If the system has a control for the job, use it. Draw your own only for what it lacks: the person cards on the Board, a notice, the boundary badge, the To do circle, the speaking mark.
 - Never imitate a system material, blur, shadow or corner shape. Ask the system for it.
+- Liquid Glass is the system's, and belongs to the layer of controls that floats over content. Bars, tab bars, sheets and menus take it by themselves. The few floating controls Inglenook draws take it from the system too, through `glassEffect`: the Ask field and the banner that says what just happened. A primary button is solid (`.borderedProminent`), not glass: a label on glass fails the contrast audit. Never put glass behind content, such as a card or a list row.
 - The test: put a screen beside Apple's Reminders or Settings, or beside Google Calendar on Android. Structure, spacing and controls should match. Only the tint, the four meanings and the words should differ.
 - The previews in this system are web imitations of native controls, for mockups. Where a preview and the platform disagree, the platform is right.
 
@@ -62,7 +63,7 @@ Four colours carry meaning. Everything else is plaster and ink.
 | Delete or denied | `danger`, `on-danger`, `danger-wash` | Delete, and anything the validator refused |
 
 - `plaster`, `plaster-raised`, `plaster-sunk`, `ink` and `hairline` are the system's own grouped background, row background, fill, label and separator colours. In the apps, use the system's colours themselves, so Increase Contrast, materials and later versions of the system keep working. The hex values here are for mockups.
-- Set text in `ink`. Use `ink-muted` only on the three plaster surfaces, never on a wash or a person colour.
+- Set text in `ink`. Use `ink-muted` for what supports it: a footer, a row's second line, a value beside its label, a section header Inglenook draws. Only on the three plaster surfaces, never on a wash or a person colour. It is the one text colour with a colour set (`InkMuted`), because the system's secondary label misses 4.5:1 on a grouped background; with Increase Contrast on it becomes `ink`.
 - Destructive buttons, swipe actions and alerts take the system's red through the destructive role. `danger` is for the words and notices Inglenook draws itself.
 - Use the `-ink` token of a colour for text, the plain token for fills and symbols, and the `on-` token for text on a fill.
 - Never let colour carry meaning alone. `ember` and `brass` are close in lightness in the light theme, and `ember` and `danger` in the dark theme, so each always sits beside its word or symbol.
@@ -73,7 +74,7 @@ Four colours carry meaning. Everything else is plaster and ink.
 ## Type
 
 - Use the **sans** family, the platform's own, for nearly everything: SF Pro on Apple platforms, Roboto on Android. Screen titles (`large-title`) are drawn by the navigation bar in this face. Leave them alone.
-- Use the **serif** family for `display`, `numeral` and `title-1` only: the date on the Board, the day number in the widget, the briefing headline, and the name. On Apple platforms this is New York, the system's own serif, so it still reads as native. Source Serif 4 stands in on the web and on Android.
+- Use the **serif** family for `display`, `numeral` and `title-1` only: the date on the Board, the day number in the widget, the briefing headline, the name, and the time on Now and Sit with me. On Apple platforms this is New York, the system's own serif, so it still reads as native. Source Serif 4 stands in on the web and on Android.
 - Use `code` for keys, model names and hosts.
 - The sizes are the iOS text styles at the default Dynamic Type size, and every one of them scales. Never fix a size, and let titles wrap rather than truncate.
 - Set times and counts in tabular figures.
@@ -102,13 +103,14 @@ Four colours carry meaning. Everything else is plaster and ink.
 
 - Use the platform's own transitions, pressed states and disabled states. Honour Reduce Motion.
 - Use the platform's haptics, sparingly: success when you confirm a proposal or tick a chore, a warning when something is refused.
+- Say what happened where it happened: a notice in the row, or the banner at the foot of the screen with Undo where there is one. Keep alerts for a question that must be answered and for a failure.
 - Nothing moves, pulses or slides in to ask for attention. The ember dot on a proposal is still.
 - The one thing that moves by itself is the ember in the `SpeakingMark`, and only while Inglenook is listening or speaking. It stops with the voice.
 - Keyboard focus on Mac and iPad is `focus-ring`: solid, 3px, 2px clear of the control.
 
 ## On each platform
 
-- **iPhone.** A tab bar, large titles, inset grouped lists, swipe actions on rows, context menus on a long press, pull to refresh, and sheets for adding and editing.
+- **iPhone.** A tab bar, large titles, inset grouped lists, swipe actions on rows, context menus on a long press, pull to refresh, and sheets for adding and editing. A form has Cancel and a named action in its bar; a sheet that only shows something has the system's close button; a short sheet opens at half height.
 - **iPad.** The same app with a sidebar. Support keyboard shortcuts, the pointer, and any window size. The Board is the screen made for a wall.
 - **Mac.** A Mac app, not a stretched iPad app: a sidebar and toolbar, every action in the menu bar with a shortcut, right-click menus, a Settings window, and windows that remember their size.
 - **Android.** Material 3 components throughout: its navigation bar or rail, its sheets and pickers, the predictive back gesture, and content drawn edge to edge. The four meanings map to Material's colour roles.
