@@ -75,7 +75,8 @@ private struct AsksFromHere: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .safeAreaInset(edge: .bottom) {
+            // A bar, not an inset: the list fades out as it reaches it (docs/design/native.md).
+            .safeAreaBar(edge: .bottom) {
                 if model.brainAvailable || !model.exchanges.isEmpty {
                     Button {
                         asking = true
