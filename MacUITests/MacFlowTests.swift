@@ -92,10 +92,10 @@ final class MacFlowTests: XCTestCase {
         app.typeKey("4", modifierFlags: .command)
         ask("When is swimming?", expecting: "Swimming is at half past five on Tuesday.")
         // On the Mac the answer's words can come back as its value rather than its label, as in ask().
-        let answer = "Inglenook: Swimming is at half past five on Tuesday."
+        let answer = ": Swimming is at half past five on Tuesday."
         for _ in 0..<5 {
             let read = app.staticTexts.allElementsBoundByIndex.contains { element in
-                element.label == answer || (element.value as? String) == answer
+                [element.label, element.value as? String ?? ""].contains { $0.hasPrefix("Inglenook answered") && $0.hasSuffix(answer) }
             }
             XCTAssertTrue(read, "VoiceOver can't read the answer.")
         }
@@ -195,7 +195,9 @@ final class MacFlowTests: XCTestCase {
         field.click()
         field.typeText(question)
         app.buttons["Send"].firstMatch.click()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", "Inglenook: \(reply)", "Inglenook: \(reply)"))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(
+            format: "(label BEGINSWITH %@ AND label ENDSWITH %@) OR (value BEGINSWITH %@ AND value ENDSWITH %@)",
+            "Inglenook answered", ": \(reply)", "Inglenook answered", ": \(reply)"))
             .firstMatch.waitForExistence(timeout: 15), "Ask did not answer \u{201C}\(reply)\u{201D}.", file: file, line: line)
     }
 }

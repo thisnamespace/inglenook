@@ -399,8 +399,15 @@ class FlowTestCase: XCTestCase {
         type(question, into: growingField, file: file, line: line)
         // Not the keyboard's send key, whose identifier is also Send.
         app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Inglenook: \(reply)"].firstMatch.waitForExistence(timeout: 10),
+        XCTAssertTrue(answer(reply).waitForExistence(timeout: 10),
                       "Ask did not answer \u{201C}\(reply)\u{201D}.", file: file, line: line)
+    }
+
+    /// An answer's bubble in Ask, as VoiceOver reads it: "Inglenook answered, by" the brain, then the reply.
+    @MainActor
+    func answer(_ reply: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@",
+                                             "Inglenook answered", ": \(reply)")).firstMatch
     }
 
     /// A date and time tomorrow, in the form a brain writes it.
