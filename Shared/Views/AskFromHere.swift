@@ -80,8 +80,14 @@ private struct AsksFromHere: ViewModifier {
                     Button {
                         asking = true
                     } label: {
-                        Label(label, systemImage: "bubble.left")
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Label {
+                            // `Color.primary`: the tint on a bordered button's fill fails the
+                            // accessibility audit's contrast check.
+                            Text(label).foregroundStyle(Color.primary)
+                        } icon: {
+                            Image(systemName: "bubble.left")
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .buttonStyle(.bordered)
                     // On the button itself, before the bar's background: after it, the button's
