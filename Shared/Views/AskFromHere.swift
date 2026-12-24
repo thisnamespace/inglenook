@@ -84,10 +84,13 @@ private struct AsksFromHere: ViewModifier {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .buttonStyle(.bordered)
+                    // On the button itself, before the bar's background: after it, the button's
+                    // frame for VoiceOver took in the background, which runs under the tab bar,
+                    // and its centre landed on a tab.
+                    .accessibilityHint("Opens Ask over this screen")
                     .padding(.horizontal)
                     .padding(.vertical, 8)
                     .background(.bar)
-                    .accessibilityHint("Opens Ask over this screen")
                 }
             }
             .sheet(isPresented: $asking) {
