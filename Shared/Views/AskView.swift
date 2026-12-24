@@ -167,7 +167,7 @@ struct ConversationThread: View {
                     Section {
                         // The arch, as on every empty screen, then somewhere to start.
                         EmptyState(title: "Ask about the week", systemImage: "bubble.left",
-                                   message: "Then follow up: \u{201C}And Saturday?\u{201D} Inglenook remembers the conversation until it locks.")
+                                   message: "Then follow up: \u{201C}And Saturday?\u{201D}", tip: true)
                         // Somewhere to start, from what is switched on. Fixed text, sent like a typed question.
                         ForEach(AskStarters.questions(policy: model.vault.policy), id: \.self) { starter in
                             Button(starter) {

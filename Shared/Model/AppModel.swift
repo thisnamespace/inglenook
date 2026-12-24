@@ -213,6 +213,8 @@ final class AppModel {
             vault.app.setupHidden = !ProcessInfo.processInfo.arguments.contains("-InglenookShowSetup")
             // The welcome that opens over Today is taken as seen, unless a test asks for it.
             vault.app.welcomeSeen = !ProcessInfo.processInfo.arguments.contains("-InglenookShowWelcome")
+            // Show tips switched off, to look at the quieter screens.
+            if ProcessInfo.processInfo.arguments.contains("-InglenookHideTips") { vault.app.showTips = false }
             // "-InglenookOpenTab Board" opens on that tab, so a screenshot of it needs no taps.
             let arguments = ProcessInfo.processInfo.arguments
             if let flag = arguments.firstIndex(of: "-InglenookOpenTab"), flag + 1 < arguments.count,

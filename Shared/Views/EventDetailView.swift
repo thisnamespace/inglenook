@@ -43,7 +43,7 @@ struct EventDetailView: View {
                     }
                 } footer: {
                     if onEdit == nil {
-                        FooterText("This event can't be changed here. Its calendar is read only, or Calendars is set to Read in Settings, Connections.")
+                        TipText("This event can't be changed here. Its calendar is read only, or Calendars is set to Read in Settings, Connections.")
                     }
                 }
 

@@ -88,7 +88,8 @@ struct ToDoView: View {
                                 systemImage: "checkmark.circle",
                                 message: model.canWriteReminders
                                     ? "Add a reminder or a chore, here or with the plus button."
-                                    : "Reminders you add in Apple's Reminders app show here.")
+                                    : "Reminders you add in Apple's Reminders app show here.",
+                                tip: model.canWriteReminders)
                             if model.canWriteReminders {
                                 Button("Add a reminder") { seed = ReminderSeed(person: newPerson(shown)) }
                             }

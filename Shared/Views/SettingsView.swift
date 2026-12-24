@@ -1014,7 +1014,7 @@ struct PeopleView: View {
             } header: {
                 SectionHeader("Calendars and lists")
             } footer: {
-                FooterText("Type a family member's name next to each calendar or list. Clashes and briefings use these names.")
+                TipText("Type a family member's name next to each calendar or list. Clashes and briefings use these names.")
             }
 
             OwnerSection()

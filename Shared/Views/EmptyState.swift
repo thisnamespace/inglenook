@@ -6,7 +6,13 @@ struct EmptyState: View {
     let title: String
     let systemImage: String
     let message: String
+    /// True when the message only says how the screen works. It then shows while Show tips is on
+    /// in Settings, like a `TipText`.
+    var tip = false
+    @Environment(AppModel.self) private var model: AppModel?
     @ScaledMetric(relativeTo: .largeTitle) private var archWidth: CGFloat = 72
+
+    private var showsMessage: Bool { !tip || (model?.vault.app.showTips ?? true) }
 
     var body: some View {
         // Grows with the text, up to a point, so the words keep the room at the largest sizes.
@@ -26,10 +32,12 @@ struct EmptyState: View {
             Text(title)
                 .font(.headline)
                 .multilineTextAlignment(.center)
-            Text(message)
-                .font(.subheadline)
-                .foregroundStyle(Brand.inkMuted)
-                .multilineTextAlignment(.center)
+            if showsMessage {
+                Text(message)
+                    .font(.subheadline)
+                    .foregroundStyle(Brand.inkMuted)
+                    .multilineTextAlignment(.center)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 24)
