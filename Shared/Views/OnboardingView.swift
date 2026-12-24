@@ -286,41 +286,47 @@ private struct WelcomeIntro<Start: View>: View {
     @ScaledMetric(relativeTo: .title2) private var iconWidth: CGFloat = 32
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 24) {
-                StillMark()
-                    .padding(.top, 32)
-                VStack(spacing: 8) {
-                    Text(OnboardingStep.welcome.question)
-                        .font(.system(.largeTitle, design: .serif, weight: .semibold))
-                        .multilineTextAlignment(.center)
-                    Text(OnboardingStep.welcome.detail)
-                        .foregroundStyle(Brand.inkMuted)
-                        .multilineTextAlignment(.center)
-                }
-                VStack(alignment: .leading, spacing: 20) {
-                    ForEach(Array(SetupStep.promise.enumerated()), id: \.offset) { index, line in
-                        Label {
-                            Text(line)
-                        } icon: {
-                            Image(systemName: symbols[index % symbols.count])
-                                .font(.title2)
-                                .foregroundStyle(.tint)
-                                // One width for all three, so the lines start at the same place.
-                                .frame(width: iconWidth)
-                        }
-                        .accessibilityElement(children: .combine)
+        // A list, not a scroll view: each line is a row, so one cut off by the sheet's edge on
+        // iPad is a row scrolled past the edge, and VoiceOver reads the lines one at a time.
+        List {
+            Group {
+                VStack(spacing: 24) {
+                    StillMark()
+                        .padding(.top, 24)
+                    VStack(spacing: 8) {
+                        Text(OnboardingStep.welcome.question)
+                            .font(.system(.largeTitle, design: .serif, weight: .semibold))
+                            .multilineTextAlignment(.center)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(OnboardingStep.welcome.detail)
+                            .foregroundStyle(Brand.inkMuted)
+                            .multilineTextAlignment(.center)
                     }
-                    Text("A few questions next, one to a screen. Each can be changed later.")
-                        .foregroundStyle(Brand.inkMuted)
                 }
-                .frame(maxWidth: 480, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                ForEach(Array(SetupStep.promise.enumerated()), id: \.offset) { index, line in
+                    Label {
+                        Text(line)
+                    } icon: {
+                        Image(systemName: symbols[index % symbols.count])
+                            .font(.title2)
+                            .foregroundStyle(.tint)
+                            // One width for all three, so the lines start at the same place.
+                            .frame(width: iconWidth)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                Text("A few questions next, one to a screen. Each can be changed later.")
+                    .foregroundStyle(Brand.inkMuted)
                 start
-                    .padding(.top, 8)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
             }
-            .padding(.horizontal, 32)
-            .padding(.bottom, 24)
-            .frame(maxWidth: .infinity)
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 10, leading: 32, bottom: 10, trailing: 32))
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
     }
 }
