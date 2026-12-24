@@ -34,7 +34,7 @@ Surfaces, text and separators (`plaster`, `plaster-raised`, `plaster-sunk`, `ink
 | `mark-arch` | `#F4F2ED` | `#F4F2ED` | The arch on mark-ground. The same in both themes. |
 | `mark-ember` | `#FF8656` | `#FF8656` | The ember on mark-ground: the part of the speaking mark that moves with the voice. The same in both themes. 3:1 on mark-ground. |
 | `mark-ring` | `#0E5A61` | `#8E8E93` | A 1px ring round the speaking mark. It matches the ground in the light theme and shows in the dark theme, where mark-ground alone is under 3:1 against the page. |
-| `person-1` | `#CFE6E4` | `#1D4A4C` | Family member colour 1 (peacock): avatar disc and Board card tint. Text on it is ink. A colour read from the person's calendar wins where iOS gives one. |
+| `person-1` | `#CFE6E4` | `#1D4A4C` | Family member colour 1 (peacock): avatar disc, on Today and on the Board. Text on it is ink. A colour read from the person's calendar wins where iOS gives one. |
 | `person-2` | `#F6D9CB` | `#5A2F1D` | Family member colour 2 (clay). Text on it is ink. |
 | `person-3` | `#EFE0B0` | `#4D3F10` | Family member colour 3 (straw). Text on it is ink. |
 | `person-4` | `#E3D6EC` | `#44325A` | Family member colour 4 (plum). Text on it is ink. |
@@ -51,7 +51,7 @@ Families: `serif` is "Source Serif 4", "New York", ui-serif, Georgia, serif; `sa
 | `numeral` | serif | 34px / 41px | 700 | The day number in the widget. |
 | `title-1` | serif | 28px / 34px | 600 | The briefing headline and sheet titles. |
 | `large-title` | sans | 34px / 41px | 700 | Screen titles: Today, To do, Board, Ask, Settings. The navigation bar draws them in the system face; never restyle them. |
-| `title-2` | sans | 22px / 28px | 700 | Card headings: a person's name on the Board, Clashes, Reminders. |
+| `title-2` | sans | 22px / 28px | 700 | Headings on the Board: Today, Meals, a person's name, Clashes, and the titles in On now and Next. |
 | `title-3` | sans | 20px / 25px | 400 | Rows on the Board, read from across a kitchen. |
 | `headline` | sans | 17px / 22px | 600 | Row titles and button labels. |
 | `body` | sans | 17px / 22px | 400 | Answers in Ask, form fields, settings rows. |
@@ -68,7 +68,7 @@ Families: `serif` is "Source Serif 4", "New York", ui-serif, Georgia, serif; `sa
 | --- | --- | --- |
 | `space-1` | 4px | Between a title and its date; the inset of the Confirm and Skip track. |
 | `space-2` | 8px | Between lines inside a card; between an icon and its label. |
-| `space-3` | 12px | Between rows in a person card; between a time and a title. |
+| `space-3` | 12px | Between rows on the Board; between a time and a title. |
 | `space-4` | 16px | Padding inside the cards Inglenook draws, and the gap between them. Lists and forms take their margins from the system. |
 | `space-6` | 24px | Between sections; the Board's margin on iPad and Mac. |
 | `space-8` | 32px | Above a screen's first section; around an empty state. |
@@ -79,7 +79,7 @@ Families: `serif` is "Source Serif 4", "New York", ui-serif, Georgia, serif; `sa
 | Token | Value | Use |
 | --- | --- | --- |
 | `radius-sm` | 8px | Badges and the widget's colour bars. |
-| `radius-md` | 16px | Cards Inglenook draws itself: person cards on the Board, notices. List rows take their shape from the system. |
+| `radius-md` | 16px | Cards Inglenook draws itself: the Board's panels, notices. List rows take their shape from the system. |
 | `radius-lg` | 26px | The proposal card where it stands alone in Ask. Sheets and the widget take their corners from the system. |
 | `radius-pill` | 999px | Avatars, the ember dot and the Ask field. Buttons and segmented controls are the system's: do not set their shape in the apps. |
 

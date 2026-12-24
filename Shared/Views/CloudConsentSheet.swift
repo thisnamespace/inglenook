@@ -71,10 +71,11 @@ struct CloudConsentSheet: View {
 }
 
 extension View {
-    /// Shows the consent sheet when a send from this screen is waiting for it.
-    func cloudConsentSheet(for origin: AppModel.ConsentOrigin, model: AppModel) -> some View {
+    /// Shows the consent sheet when a send from this screen is waiting for it. `active` is false
+    /// while another screen is showing the same origin's sheet, so one request never opens two.
+    func cloudConsentSheet(for origin: AppModel.ConsentOrigin, model: AppModel, when active: Bool = true) -> some View {
         sheet(item: Binding(
-            get: { model.consentRequest?.origin == origin ? model.consentRequest : nil },
+            get: { active && model.consentRequest?.origin == origin ? model.consentRequest : nil },
             // Swiping the sheet away counts as Don't send.
             set: { if $0 == nil { model.answerConsent(false) } }
         )) { request in

@@ -72,7 +72,7 @@ struct ShopsSettingsView: View {
                 } header: {
                     SectionHeader("Items you moved")
                 } footer: {
-                    FooterText("Made when you choose a shop for one item. Swipe to remove one.")
+                    TipText("Made when you choose a shop for one item. Swipe to remove one.")
                 }
             }
 
@@ -344,7 +344,7 @@ struct GroceryItemView: View {
                             Text("Prices not checked, so this is the first of your shops").foregroundStyle(Brand.inkMuted)
                         }
                     } footer: {
-                        FooterText("Choosing a shop here is remembered for this item from now on.")
+                        TipText("Choosing a shop here is remembered for this item from now on.")
                     }
                 }
 
@@ -367,7 +367,7 @@ struct GroceryItemView: View {
                         .accessibilityLabel("Brand")
                         .onSubmit { saveBrand() }
                 } footer: {
-                    FooterText("An item with a brand follows your rule for name brands.")
+                    TipText("An item with a brand follows your rule for name brands.")
                 }
 
                 Section {

@@ -1,12 +1,29 @@
 import InglenookCore
 import SwiftUI
 
+/// The Ask tab: the conversation at full size. It is the main way in: Siri, a Shortcut, "Break this
+/// down", the Go menu and the speaking mark all open it, and with no brain it is Quick add (rule 12).
+/// The bar at the foot of Today, To do and the Board opens the same `AskPage` in a sheet (`AskSheet`).
 struct AskView: View {
+    var body: some View {
+        NavigationStack {
+            AskPage(overAnotherScreen: false)
+                // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
+                .reopensKeptPlace(.ask)
+        }
+    }
+}
+
+/// Ask, whole: the thread or Quick add, its toolbar and its consent sheet. The Ask tab and the
+/// sheet over another screen both show this and nothing else, so the two can't drift apart.
+struct AskPage: View {
+    /// True in the sheet the Ask bar opens over Today, To do or the Board.
+    let overAnotherScreen: Bool
     @Environment(AppModel.self) private var model
     @State private var editor: EditorSeed?
 
     /// The question being typed. Held by the model, so a lock keeps it in the vault and puts it back
-    /// after Face ID (Michael's decision, 23 Dec 2026). The conversation itself is still dropped.
+    /// after Face ID (Michael's decision, 23 Dec 2026). The conversation is kept apart from it: see `KeptThread`.
     private var question: String {
         get { model.askDraft }
         nonmutating set { model.askDraft = newValue }
@@ -14,20 +31,19 @@ struct AskView: View {
     private var questionBinding: Binding<String> { Bindable(model).askDraft }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                // A turn handed over from Break this down or another feature with a brain of its own
-                // shows here even when Ask's brain can't run on this phone.
-                if model.brainAvailable || !model.exchanges.isEmpty {
-                    ConversationThread(question: questionBinding, footer: whereItGoes)
-                } else {
-                    quickAddForm
-                }
+        Group {
+            // A turn handed over from Break this down or another feature with a brain of its own
+            // shows here even when Ask's brain can't run on this phone.
+            if model.brainAvailable || !model.exchanges.isEmpty {
+                ConversationThread(question: questionBinding, footer: AskFooter.text(model))
+            } else {
+                quickAddForm
             }
-            // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
-            .reopensKeptPlace(.ask)
-            .navigationTitle("Ask")
-            .toolbar {
+        }
+        .navigationTitle("Ask")
+        .toolbar {
+            // In the sheet the trailing place is Done's, so these sit on the leading side.
+            ToolbarItemGroup(placement: overAnotherScreen ? .cancellationAction : .primaryAction) {
                 // Part of Extra support: type or say everything on your mind, then sort it into tasks.
                 if model.brainAvailable(for: .breakDown), model.extraSupport.has(.breakDown) {
                     Button {
@@ -48,41 +64,44 @@ struct AskView: View {
                     }
                 }
             }
-            .sheet(item: $editor) { seed in
-                EventEditorView(seed: seed)
+        }
+        .sheet(item: $editor) { seed in
+            EventEditorView(seed: seed)
+        }
+        // One request, one sheet: while Ask is open over another screen, the tab leaves it to that one.
+        .cloudConsentSheet(for: .ask, model: model, when: overAnotherScreen || !model.askingOverAnotherScreen)
+        // From Siri's "Add a family event". With a brain, it becomes a turn in the conversation and
+        // the event waits for you to confirm. Without one, the form opens filled in by plain code.
+        // Siri and the screens that hand a question over open the Ask tab, so the tab picks them up.
+        .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in
+            guard !overAnotherScreen, let phrase else { return }
+            IntentInbox.shared.pendingPhrase = nil
+            if model.brainAvailable {
+                // Siri or a Shortcut wrote the phrase, so whatever it leads to waits for your Confirm.
+                Task { await model.say("Add this to the calendar: \(phrase)", handedOver: true) }
+            } else {
+                quickAdd(phrase)
             }
-            .cloudConsentSheet(for: .ask, model: model)
-            // From Siri's "Add a family event". With a brain, it becomes a turn in the conversation and
-            // the event waits for you to confirm. Without one, the form opens filled in by plain code.
-            .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in
-                guard let phrase else { return }
-                IntentInbox.shared.pendingPhrase = nil
-                if model.brainAvailable {
-                    // Siri or a Shortcut wrote the phrase, so whatever it leads to waits for your Confirm.
-                    Task { await model.say("Add this to the calendar: \(phrase)", handedOver: true) }
-                } else {
-                    quickAdd(phrase)
-                }
+        }
+        // "Break this down" on a to-do, a check-in suggestion or meal ideas, each asked of its
+        // feature's brain. The to-do's title may be someone else's words, from a shared list, so
+        // everything the answer drafts waits for your Confirm.
+        .onChange(of: IntentInbox.shared.pendingAsk, initial: true) { _, ask in
+            guard !overAnotherScreen, let ask else { return }
+            IntentInbox.shared.pendingAsk = nil
+            if model.brainAvailable(for: ask.feature) {
+                Task { await model.say(ask.prompt, feature: ask.feature, handedOver: true) }
             }
-            // "Break this down" on a to-do, a check-in suggestion or meal ideas, each asked of its
-            // feature's brain. The to-do's title may be someone else's words, from a shared list, so
-            // everything the answer drafts waits for your Confirm.
-            .onChange(of: IntentInbox.shared.pendingAsk, initial: true) { _, ask in
-                guard let ask else { return }
-                IntentInbox.shared.pendingAsk = nil
-                if model.brainAvailable(for: ask.feature) {
-                    Task { await model.say(ask.prompt, feature: ask.feature, handedOver: true) }
-                }
-            }
-            // "Talk to Inglenook" with no AI model, or on a Mac with no mic button: nothing to start.
-            .onChange(of: IntentInbox.shared.startTalking, initial: true) { _, talk in
-                #if os(iOS)
-                let canTalk = model.brainAvailable
-                #else
-                let canTalk = false
-                #endif
-                if talk && !canTalk { IntentInbox.shared.startTalking = false }
-            }
+        }
+        // "Talk to Inglenook" with no AI model, or on a Mac with no mic button: nothing to start.
+        .onChange(of: IntentInbox.shared.startTalking, initial: true) { _, talk in
+            guard !overAnotherScreen else { return }
+            #if os(iOS)
+            let canTalk = model.brainAvailable
+            #else
+            let canTalk = false
+            #endif
+            if talk && !canTalk { IntentInbox.shared.startTalking = false }
         }
     }
 
@@ -94,25 +113,14 @@ struct AskView: View {
                     .lineLimit(2...6)
                 Button("Add to calendar") { quickAdd(question) }
                     .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty)
+                // The brain's own screen, from here, in place of a trip through Settings.
+                NavigationLink("Choose another brain") { BrainSettingsView() }
             } header: {
                 Text("Quick add")
             } footer: {
-                FooterText("This phone can't run Apple's on-device AI, so Inglenook reads the date and time itself and shows you the event to check before it's added. For questions, choose another brain in Settings.")
+                FooterText("This phone can't run Apple's on-device AI, so Inglenook reads the date and time itself and shows you the event to check before it's added. Another brain can answer questions.")
             }
         }
-    }
-
-    private var whereItGoes: String {
-        let brain = model.brain(for: .ask)
-        if brain.kind == .onDevice {
-            return "Answered on this device by Apple's model. Nothing is sent anywhere."
-        }
-        if brain.kind == .privateCloud {
-            return "Answered by Apple's larger model on Private Cloud Compute. Your question and only the sources you've shared with cloud brains go to Apple's servers, which Apple says keep nothing. Every send is listed in Settings, Sent log."
-        }
-        let hosts = brain.hosts.joined(separator: ", ")
-        let keeps = ConsentBook.keepsInBrief(brain.kind).map { " " + $0 } ?? ""
-        return "Answered by \(brain.kind.name). Your question and only the sources you've shared with it are sent to \(hosts).\(keeps) Every send is listed in Settings, Sent log."
     }
 
     private func quickAdd(_ phrase: String) {
@@ -121,8 +129,11 @@ struct AskView: View {
     }
 }
 
-/// The conversation: each of your questions with Inglenook's reply beneath it, newest at the bottom.
-/// Held in memory only and cleared when Inglenook locks.
+/// The conversation, as bubbles: each of your questions on the trailing side with Inglenook's reply
+/// on the leading side beneath it, newest at the bottom (docs/design/components/AskThread.md). It is
+/// still a list, so the events, reminders and changes under an answer are the same rows as on Today
+/// and To do, with their swipes and menus.
+/// Held in memory while unlocked. A lock keeps it in the vault for as long as Settings says (`KeptThread`).
 struct ConversationThread: View {
     @ScaledMetric(relativeTo: .body) private var sendSide: CGFloat = 30
     @Environment(AppModel.self) private var model
@@ -156,7 +167,7 @@ struct ConversationThread: View {
                     Section {
                         // The arch, as on every empty screen, then somewhere to start.
                         EmptyState(title: "Ask about the week", systemImage: "bubble.left",
-                                   message: "Then follow up: \u{201C}And Saturday?\u{201D} Inglenook remembers the conversation until it locks.")
+                                   message: "Then follow up: \u{201C}And Saturday?\u{201D}", tip: true)
                         // Somewhere to start, from what is switched on. Fixed text, sent like a typed question.
                         ForEach(AskStarters.questions(policy: model.vault.policy), id: \.self) { starter in
                             Button(starter) {
@@ -170,79 +181,18 @@ struct ConversationThread: View {
                 }
 
                 ForEach(model.exchanges) { exchange in
+                    // The turn itself: your words on one side, the answer on the other.
                     Section {
-                        if exchange.pasted {
-                            Label(exchange.question, systemImage: "doc.on.clipboard")
-                                .font(.body.weight(.semibold))
-                                .listRowBackground(Brand.tileWash)
-                        } else {
-                            // Your own words sit on the tile wash, so a long thread reads as question
-                            // and answer at a glance (docs/design/components/AskThread.md).
-                            Text(exchange.question)
-                                .font(.body.weight(.semibold))
-                                .accessibilityLabel("You: \(exchange.question)")
-                                .listRowBackground(Brand.tileWash)
-                            // A screen of Inglenook's own that does this, if the question asks for one.
-                            AskShortcutRow(question: exchange.question)
-                        }
-                        if let result = exchange.result {
-                            // The label goes on a wrapper, not on the text. On the Mac, selectable text
-                            // is an AppKit text view, and a label set on it sent SwiftUI and AppKit asking
-                            // each other for it until the app ran out of stack (found by the Mac flows, 13 Dec 2026).
-                            VStack(alignment: .leading) {
-                                Text(result.reply.isEmpty ? "No answer." : result.reply)
-                                    .textSelection(.enabled)
-                            }
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityAddTraits(.isStaticText)
-                            .accessibilityLabel("\(exchange.pasted ? "Claude" : "Inglenook"): \(result.reply.isEmpty ? "No answer." : result.reply)")
-                            // By position: the same message can come back twice, such as two unusable facts.
-                            // A turn answered by a brain other than Ask's says which, and where it went.
-                            if let brain = exchange.brain, exchange.feature != .ask || brain != model.brain(for: .ask) {
-                                Text("\(exchange.feature.name), answered by \(brain.kind.name)")
-                                    .font(.footnote)
-                                    .foregroundStyle(Brand.inkMuted)
-                                BoundaryBadge(leavesTo: result.sentTo)
-                            }
-                            ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
-                            // Made without asking, because the user chose "Allow and tell me".
-                            ForEach(result.doneForYou) { DoneForYouRow(item: $0) }
-                            ForEach(Array(result.refused.enumerated()), id: \.offset) { Label("Not allowed: \($0.element)", systemImage: "nosign") }
-                            // The events, reminders and facts the answer is about, drawn from Inglenook's own data.
-                            ForEach(result.mentions) { item in
-                                MentionedItemRow(item: item) { problem = $0 }
-                            }
-                            // The changes this answer proposed, waiting here for Confirm or Skip.
-                            ForEach(result.proposed, id: \.self) { id in
-                                if let item = model.pending.first(where: { $0.id == id }) {
-                                    PendingRow(item: item, onResult: { message, refused in
-                                        confirmFeedback = ConfirmFeedback(refused: refused)
-                                        outcomes[id] = message
-                                    }, showsWaitingLabel: true)
-                                } else if let outcome = outcomes[id] {
-                                    Label(outcome, systemImage: "checkmark.circle")
-                                }
-                            }
-                            if result.proposedSkills > 0 {
-                                Text("\(result.proposedSkills) new skill\(result.proposedSkills == 1 ? "" : "s") proposed. Review in Settings, Skills.")
-                            }
-                        } else if let error = exchange.error {
-                            // One text with the symbol inline, so a reason of two lines or more wraps as a whole.
-                            Text("\(Image(systemName: "exclamationmark.octagon")) \(error)")
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            // Never switched without asking: each other brain set up, one tap each.
-                            ForEach(exchange.alternatives, id: \.self) { brain in
-                                Button("Ask \(brain.kind.name) instead") {
-                                    Task { await model.retry(exchange, with: brain) }
-                                }
-                                .disabled(thinking)
-                            }
-                        } else {
-                            ThinkingRow()
-                        }
+                        turn(exchange)
                     }
                     .id(exchange.id)
+                    // What goes with the answer, as rows of their own under it: what it did, the
+                    // facts it is about, and each change it proposed, waiting for Confirm or Skip.
+                    if hasRows(under: exchange) {
+                        Section {
+                            rows(under: exchange)
+                        }
+                    }
                 }
 
                 #if os(iOS)
@@ -271,9 +221,22 @@ struct ConversationThread: View {
                     } footer: {
                         FooterText(footer)
                     }
-                    .id("end")
+                    // The end of the thread, to scroll to. A row of its own, under the footer: a
+                    // section with no rows gave the list nothing to find, so a thread put back
+                    // after a lock opened at its first turn with Confirm out of sight.
+                    Section {
+                        Color.clear
+                            .frame(height: 1)
+                            .bubbleRow()
+                            .accessibilityHidden(true)
+                            .id("end")
+                    }
                 }
             }
+            #if os(iOS)
+            // A turn's bubbles and the rows under them sit close, as one exchange.
+            .listSectionSpacing(12)
+            #endif
             // Here, not on the row: the row leaves the list as soon as Confirm is tapped.
             .sensoryFeedback(trigger: confirmFeedback) { _, feedback in
                 feedback.map { $0.refused ? .warning : .success }
@@ -295,8 +258,10 @@ struct ConversationThread: View {
                                 .submitLabel(.send)
                                 // A box that grows to several lines turns Return into a new line instead of
                                 // submitting, so a new line at the end is taken as Send.
+                                // Only in the field being typed in: the Ask tab and the sheet over
+                                // another screen share the draft, and one Return must send once.
                                 .onChange(of: question) { _, text in
-                                    guard text.hasSuffix("\n") else { return }
+                                    guard typing, text.hasSuffix("\n") else { return }
                                     question = String(text.dropLast())
                                     send()
                                 }
@@ -345,23 +310,137 @@ struct ConversationThread: View {
             }
             .onChange(of: model.exchanges.count) { _, _ in
                 confirmed = []
-                withAnimation { proxy.scrollTo("end", anchor: .bottom) }
+                withAnimation { scrollToNewest(proxy) }
             }
             .onChange(of: thinking) { _, _ in
-                withAnimation { proxy.scrollTo("end", anchor: .bottom) }
+                withAnimation { scrollToNewest(proxy) }
             }
             // An answer's Confirm and Skip arrive a moment after the answer, and a question handed
             // over from another screen is answered before Ask is in front. Either way the end of
             // the thread comes up above the field, so nothing to tap is left underneath it.
             .onChange(of: model.pending.count) { _, _ in
-                withAnimation { proxy.scrollTo("end", anchor: .bottom) }
+                withAnimation { scrollToNewest(proxy) }
             }
             .task {
                 guard !model.exchanges.isEmpty else { return }
                 // Once the rows are laid out: a scroll asked for before that goes nowhere.
                 try? await Task.sleep(for: .milliseconds(300))
-                proxy.scrollTo("end", anchor: .bottom)
+                scrollToNewest(proxy)
             }
+        }
+    }
+
+    /// One turn as bubbles: the question on the trailing side, then the answer, the reason it
+    /// failed, or Thinking on the leading side, and under an answer the brain that gave it.
+    @ViewBuilder private func turn(_ exchange: AppModel.Exchange) -> some View {
+        Bubble(side: .you) {
+            if exchange.pasted {
+                Label(exchange.question, systemImage: "doc.on.clipboard")
+            } else {
+                Text(exchange.question)
+                    .accessibilityLabel("You asked: \(exchange.question)")
+            }
+        }
+        if let result = exchange.result {
+            let reply = result.reply.isEmpty ? "No answer." : result.reply
+            Bubble(side: .inglenook) {
+                // The label goes on a wrapper, not on the text. On the Mac, selectable text
+                // is an AppKit text view, and a label set on it sent SwiftUI and AppKit asking
+                // each other for it until the app ran out of stack (found by the Mac flows, 13 Dec 2026).
+                VStack(alignment: .leading) {
+                    Text(reply)
+                        .textSelection(.enabled)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isStaticText)
+                .accessibilityLabel("\(AskAttribution.spoken(exchange)): \(reply)")
+            }
+            // Under every answer: which brain gave it, and whether the question left this device.
+            // An answer pasted back from the Claude app was read here by plain code, so it has no badge.
+            VStack(alignment: .leading, spacing: 4) {
+                Text(AskAttribution.written(exchange))
+                    .font(.footnote)
+                    .foregroundStyle(Brand.inkMuted)
+                    // The answer's own label already says it.
+                    .accessibilityHidden(true)
+                if exchange.brain != nil {
+                    BoundaryBadge(leavesTo: result.sentTo)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .bubbleRow()
+        } else if let error = exchange.error {
+            Bubble(side: .inglenook) {
+                // One text with the symbol inline, so a reason of two lines or more wraps as a whole.
+                Text("\(Image(systemName: "exclamationmark.octagon")) \(error)")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            Bubble(side: .inglenook) { ThinkingRow() }
+        }
+    }
+
+    /// True when a turn has rows to show under its bubbles.
+    private func hasRows(under exchange: AppModel.Exchange) -> Bool {
+        if !exchange.pasted, let shortcut = AskShortcut.match(exchange.question),
+           shortcut.isAvailable(policy: model.vault.policy) { return true }
+        guard let result = exchange.result else { return exchange.error != nil && !exchange.alternatives.isEmpty }
+        return !result.done.isEmpty || !result.doneForYou.isEmpty || !result.refused.isEmpty || !result.mentions.isEmpty
+            || result.proposedSkills > 0
+            || result.proposed.contains { id in model.pending.contains { $0.id == id } || outcomes[id] != nil }
+    }
+
+    @ViewBuilder private func rows(under exchange: AppModel.Exchange) -> some View {
+        if !exchange.pasted {
+            // A screen of Inglenook's own that does this, if the question asks for one.
+            AskShortcutRow(question: exchange.question)
+        }
+        if let result = exchange.result {
+            // By position: the same message can come back twice, such as two unusable facts.
+            ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
+            // Made without asking, because the user chose "Allow and tell me".
+            ForEach(result.doneForYou) { DoneForYouRow(item: $0) }
+            ForEach(Array(result.refused.enumerated()), id: \.offset) { Label("Not allowed: \($0.element)", systemImage: "nosign") }
+            // The events, reminders and facts the answer is about, drawn from Inglenook's own data.
+            ForEach(result.mentions) { item in
+                MentionedItemRow(item: item) { problem = $0 }
+            }
+            // The changes this answer proposed, waiting here for Confirm or Skip.
+            ForEach(result.proposed, id: \.self) { id in
+                if let item = model.pending.first(where: { $0.id == id }) {
+                    PendingRow(item: item, onResult: { message, refused in
+                        confirmFeedback = ConfirmFeedback(refused: refused)
+                        outcomes[id] = message
+                    }, showsWaitingLabel: true)
+                    .id(item.id)
+                } else if let outcome = outcomes[id] {
+                    Label(outcome, systemImage: "checkmark.circle")
+                }
+            }
+            if result.proposedSkills > 0 {
+                Text("\(result.proposedSkills) new skill\(result.proposedSkills == 1 ? "" : "s") proposed. Review in Settings, Skills.")
+            }
+        } else if exchange.error != nil {
+            // Never switched without asking: each other brain set up, one tap each.
+            ForEach(exchange.alternatives, id: \.self) { brain in
+                Button("Ask \(brain.kind.name) instead") {
+                    Task { await model.retry(exchange, with: brain) }
+                }
+                .disabled(thinking)
+            }
+        }
+    }
+
+    /// Brings up the newest thing to read or tap. A change waiting under the last answer comes to
+    /// the foot of the screen with its Confirm and Skip, just above the field: at the largest text
+    /// sizes the true end of the thread is a screen of footer, with Confirm out of sight above it.
+    /// With nothing waiting there, it is the end of the thread.
+    private func scrollToNewest(_ proxy: ScrollViewProxy) {
+        let waiting = model.exchanges.last?.result?.proposed.last { id in model.pending.contains { $0.id == id } }
+        if let waiting {
+            proxy.scrollTo(waiting, anchor: .bottom)
+        } else {
+            proxy.scrollTo("end", anchor: .bottom)
         }
     }
 
@@ -372,6 +451,72 @@ struct ConversationThread: View {
         // The keyboard goes, so the answer and its Confirm and Skip are not behind it.
         typing = false
         Task { await model.say(text) }
+    }
+}
+
+/// A turn's words in a bubble: yours on the trailing side on the tile wash, Inglenook's on the
+/// leading side on the card colour. Both fills are opaque and the words are the label colour, so
+/// they pass the contrast audit in light and dark. Accessibility modifiers go on the content, inside
+/// the fill, so an element's frame is the words and not the row.
+struct Bubble<Content: View>: View {
+    enum Side { case you, inglenook }
+    let side: Side
+    @ViewBuilder let content: Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        content
+            .foregroundStyle(Color.primary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(side == .you ? Brand.tileWash : Surface.bubble, in: .rect(cornerRadius: 18))
+            // The far side stays clear, which is what says whose words they are. At the
+            // accessibility sizes the gap narrows, so a long word still fits on a line.
+            .padding(side == .you ? .leading : .trailing, typeSize.isAccessibilitySize ? 20 : 48)
+            .frame(maxWidth: .infinity, alignment: side == .you ? .trailing : .leading)
+            .bubbleRow()
+    }
+}
+
+extension View {
+    /// A row of the thread with no card behind it and no line under it, so a bubble sits on the page.
+    func bubbleRow() -> some View {
+        listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 3, leading: 0, bottom: 3, trailing: 0))
+    }
+}
+
+extension Surface {
+    /// The fill of an answer's bubble. On iPhone and iPad the thread is a grouped list, so it is
+    /// the card colour on the page colour. A Mac's list sits on the card colour itself, so there
+    /// it is the system's opaque grey for an unemphasised selection.
+    static var bubble: Color {
+        #if os(iOS)
+        card
+        #else
+        Color(nsColor: .unemphasizedSelectedContentBackgroundColor)
+        #endif
+    }
+}
+
+/// Who answered a turn, in words: under the bubble, and in what VoiceOver says for it. The name is
+/// always Inglenook's or Claude's own, never the brain's in place of Inglenook's (AGENTS.md, The name).
+@MainActor
+enum AskAttribution {
+    /// Under the bubble: "Answered by Claude (Anthropic)", with the feature first when it wasn't Ask.
+    static func written(_ exchange: AppModel.Exchange) -> String {
+        guard let brain = exchange.brain else {
+            return exchange.pasted ? "Claude's answer, pasted by you. Read on this device." : "Answered by Inglenook"
+        }
+        return exchange.feature == .ask ? "Answered by \(brain.kind.name)" : "\(exchange.feature.name), answered by \(brain.kind.name)"
+    }
+
+    /// For VoiceOver, before the reply: "Inglenook answered, by Claude (Anthropic)".
+    static func spoken(_ exchange: AppModel.Exchange) -> String {
+        if exchange.pasted { return "Claude answered, pasted by you" }
+        guard let brain = exchange.brain else { return "Inglenook answered" }
+        return "Inglenook answered, by \(brain.kind.name)"
     }
 }
 

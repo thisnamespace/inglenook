@@ -98,7 +98,7 @@ struct SitWithMeView: View {
         } header: {
             SectionHeader("What are you doing?")
         } footer: {
-            FooterText("Inglenook counts down beside you, and asks whether it is done at the end.")
+            TipText("Inglenook counts down beside you, and asks whether it is done at the end.")
         }
 
         // Learning what works: what this task has taken before, from five sessions up.

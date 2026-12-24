@@ -51,24 +51,48 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var lockAfter: LockDelay
     /// True once the person has put the first-run list on Today away.
     public var setupHidden: Bool
+    /// How long a conversation in Ask, and the changes waiting for a tap, are kept across a lock.
+    public var keepConversations: ConversationKeep
     /// True once the person has seen the welcome that opens over Today on the first run.
     public var welcomeSeen: Bool
+    /// False once the person has put the short how-to lines away. What a screen says about where
+    /// data goes is not a tip, and always shows.
+    public var showTips: Bool
+    /// How To do sorts its reminders into sections: by due date until the person picks another.
+    public var toDoGrouping: ToDoGrouping = .dueDate
+    /// The walk-through's questions the person has answered, by `OnboardingStep` name, so a tab can
+    /// tell "chose Off" from "never asked". Only which questions, never what was chosen.
+    public var answered: Set<String> = []
 
-    public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false, welcomeSeen: Bool = false) {
+    public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false,
+                keepConversations: ConversationKeep = .standard, welcomeSeen: Bool = false,
+                showTips: Bool = true) {
         self.lockAfter = lockAfter
         self.setupHidden = setupHidden
+        self.keepConversations = keepConversations
         self.welcomeSeen = welcomeSeen
+        self.showTips = showTips
     }
 
     public static let standard = AppSettings()
 
-    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, welcomeSeen }
+    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered }
 
-    /// A choice this build can't read, from a newer one, falls back to locking at once.
+    /// A choice this build can't read, from a newer one, falls back to the stricter one: locking at
+    /// once, and keeping no conversation. A vault saved before conversations could be kept has no
+    /// choice at all, and gets the standard one.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         lockAfter = (try? c.decodeIfPresent(LockDelay.self, forKey: .lockAfter)) ?? .atOnce
         setupHidden = (try? c.decodeIfPresent(Bool.self, forKey: .setupHidden)) ?? false
+        if c.contains(.keepConversations) {
+            keepConversations = (try? c.decode(ConversationKeep.self, forKey: .keepConversations)) ?? .untilLock
+        } else {
+            keepConversations = .standard
+        }
         welcomeSeen = (try? c.decodeIfPresent(Bool.self, forKey: .welcomeSeen)) ?? false
+        showTips = (try? c.decodeIfPresent(Bool.self, forKey: .showTips)) ?? true
+        toDoGrouping = (try? c.decodeIfPresent(ToDoGrouping.self, forKey: .toDoGrouping)) ?? .dueDate
+        answered = (try? c.decodeIfPresent(Set<String>.self, forKey: .answered)) ?? []
     }
 }

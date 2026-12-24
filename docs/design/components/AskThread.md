@@ -2,15 +2,17 @@
 
 The conversation in Ask: your questions, the brain's answers, and a field to type or speak into.
 
-Your question sits right-aligned on `tile-wash` with `radius-lg`. An answer is plain `body` text on `plaster` with no bubble: the answer is the page. Under the first answer from a brain, one line names it with a boundary badge ("On this device, Apple's on-device model"). The field is a `plaster-raised` pill with a `border-control` outline and `shadow-float`, holding the mic and the send button.
+The thread is bubbles, as in Messages. Your question sits on the trailing side on `tile-wash` with `radius-lg`. The answer sits on the leading side on `plaster-raised`, the card colour, with the same radius. Both fills are opaque and the words are `ink`. Under every answer one `footnote` line names the brain that gave it ("Answered by Claude (Anthropic)"), with a boundary badge saying whether the question left the device. VoiceOver reads a turn as "You asked: …" and "Inglenook answered, by Claude (Anthropic): …". The field is the system's glass, pinned over the thread, holding the mic and the send button.
 
-You provide the turns and the name of the brain. The thread lives in memory and is cleared when the app locks, so there is no history list. "New conversation" in the toolbar clears it sooner.
+There are two ways in and one thread. The Ask tab is the main one: it holds the thread at full size, it is where Siri, a Shortcut, the Go menu and a question handed over from another screen go, and with no brain it is Quick add. The bar at the foot of Today, To do and the Board opens the same screen in a sheet, with the same toolbar and Done.
+
+You provide the turns and the name of the brain. The thread lives in memory while unlocked, and a lock keeps it in the vault for as long as Settings, Keep conversations for says. There is no history list. "New conversation" in the toolbar clears it sooner.
 
 - When the brain or what it may read changes, the next question starts a new conversation. Mark the break with a `hairline` and say why in `footnote`. Nothing one brain saw reaches another.
-- A proposal inside an answer is a ProposalCard in the thread, not a sentence with a link. It sits under the answer that proposed it.
+- A proposal inside an answer is a ProposalCard in the thread, not a sentence with a link. It sits under the answer that proposed it, as a row of its own and never inside the bubble: nothing the brain wrote is styled like something to tap.
 - The events, reminders and facts an answer is about sit under it as EventRow (with the day, since an answer can span the week) and ToDoRow, with a clash said in words. The brain names them by id only: the rows come from what Inglenook read, so the brain can't make one up or change how it reads.
 - The answer is a few plain sentences that read well aloud. Raw JSON never shows: an answer that can't be read says so.
 - While listening, the mic button fills with `tile` and the field shows the words as they are heard. It never listens while locked.
 - No typing dots that pretend to be a person, and no human avatar or human name for the assistant. It answers to "Inglenook" and to "Ingle", so "Ingle, what's left today?" is a question like any other. It is a tool the family uses, not a member of it. While an answer is read aloud, the `SpeakingMark` shows over the screen.
 
-SwiftUI: `ScrollView` with a `LazyVStack`, the field in `.safeAreaInset(edge: .bottom)`.
+SwiftUI: a `List`, so the rows under an answer keep their swipes and menus; a bubble is a row with no background and no separator. The field is in `.safeAreaBar(edge: .bottom)`. A thread that is put back opens at its end.

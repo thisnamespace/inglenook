@@ -66,7 +66,7 @@ struct WeekNamesView: View {
                         }
                     }
                 } footer: {
-                    FooterText("After a holiday, set this week again if the school starts the cycle afresh.")
+                    TipText("After a holiday, set this week again if the school starts the cycle afresh.")
                 }
 
                 Section {
