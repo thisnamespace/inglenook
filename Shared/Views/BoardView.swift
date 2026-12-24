@@ -59,10 +59,8 @@ struct BoardView: View {
                     }
 
                     if !calendarOn {
-                        EmptyState(
-                            title: "Calendars are off",
-                            systemImage: "calendar.badge.exclamationmark",
-                            message: "Turn them on in Settings, Connections, and the board fills in.")
+                        // Never asked: the choice, here. Off by choice: it says so (`SwitchOnInPlace.swift`).
+                        SourceOffCard(id: .calendar)
                     } else {
                         if !model.clashes.isEmpty { clashCard }
                         if personColumns.isEmpty {

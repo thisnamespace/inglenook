@@ -106,9 +106,9 @@ struct EventEditorView: View {
         NavigationStack {
             Form {
                 if !model.canWriteCalendar {
+                    // The change, here: a tap is the person's own switch, and iOS asks if it hasn't.
                     Section {
-                        Label("Calendars aren't set to read and write in Inglenook. Change it in Settings, Connections, to add events.",
-                              systemImage: "lock")
+                        AllowWritingRows(id: .calendar, always: true)
                     }
                 }
 

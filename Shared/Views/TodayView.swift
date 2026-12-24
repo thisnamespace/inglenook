@@ -129,14 +129,9 @@ struct TodayView: View {
                         daySection(day, header: dayHeader(day))
                     }
                 } else {
+                    // Never asked: the choice, here. Off by choice: one line (`SwitchOnInPlace.swift`).
                     Section {
-                        EmptyState(
-                            title: "Calendars are off",
-                            systemImage: "calendar.badge.exclamationmark",
-                            message: "Turn them on in Settings, Connections. Inglenook reads them on this device only.")
-                        NavigationLink("Open Calendars in Connections") {
-                            ConnectorView(manifest: ConnectorManifest.manifest(for: .calendar))
-                        }
+                        SourceOffRows(id: .calendar, brief: true)
                     }
                 }
             }
