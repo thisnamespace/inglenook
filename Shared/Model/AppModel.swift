@@ -198,6 +198,7 @@ final class AppModel {
             let unasked = ProcessInfo.processInfo.arguments.contains("-InglenookExtraSupportUnasked")
             vault.extraSupport = unasked ? .off : ExtraSupport(asked: true, features: ExtraSupport.recommended)
             if ProcessInfo.processInfo.arguments.contains("-InglenookSeedLearning") { vault = Self.seededForLearning(vault) }
+            if BoardSeed.isOn { vault = BoardSeed.vault(vault) }
             // The first-run list is put away, so the flows start on the Today they were written for,
             // unless a test asks to see it.
             vault.app.setupHidden = !ProcessInfo.processInfo.arguments.contains("-InglenookShowSetup")
@@ -768,6 +769,9 @@ final class AppModel {
         // A Reminders list kept in step with the shopping list is shopping, not chores: it stays off To do.
         let shopping = vault.meals.outsideList(.reminders).flatMap { $0.access == .off ? nil : $0.listID }
         reminders = await sources.reminders(personTags: vault.personTags).filter { $0.listID != shopping }
+        #if DEBUG
+        if BoardSeed.isOn { reminders = BoardSeed.reminders() }
+        #endif
     }
 
     // MARK: Briefing: the morning notification, the widget and Siri
@@ -874,6 +878,9 @@ final class AppModel {
         } else {
             events = []
         }
+        #if DEBUG
+        if BoardSeed.isOn { events = BoardSeed.events() }
+        #endif
         await loadReminders()
         await syncBriefing()
         await syncCheckIns()
@@ -887,6 +894,11 @@ final class AppModel {
     /// Open reminders for the board, or none if Reminders is off.
     func openReminderItems() async -> [ContextItem] {
         guard state == .unlocked, vault.policy.grant(for: .reminders).access >= .read else { return [] }
+        #if DEBUG
+        if BoardSeed.isOn {
+            return BoardSeed.reminders().map { ContextItem(id: $0.id, source: .reminders, title: $0.title) }
+        }
+        #endif
         return await sources.openReminders(personTags: vault.personTags)
     }
 
