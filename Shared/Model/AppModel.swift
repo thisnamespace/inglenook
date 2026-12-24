@@ -207,6 +207,7 @@ final class AppModel {
             if TodaySeed.isOn { vault = TodaySeed.vault(vault) }
             if Self.seedsToDo { vault = Self.seededForToDo(vault) }
             if BoardSeed.isOn { vault = BoardSeed.vault(vault) }
+            if ProcessInfo.processInfo.arguments.contains("-InglenookSeedAskThread") { seedAskThread() }
             // The first-run list is put away, so the flows start on the Today they were written for,
             // unless a test asks to see it.
             vault.app.setupHidden = !ProcessInfo.processInfo.arguments.contains("-InglenookShowSetup")

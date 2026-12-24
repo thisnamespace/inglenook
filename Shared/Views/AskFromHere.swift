@@ -4,8 +4,10 @@ import InglenookCore
 // Asking from where you are (Michael, 24 Dec 2026: asking for something should not mean going to
 // the Ask screen). Today, To do and the Board carry a bar at the foot. It opens the same
 // conversation as the Ask tab in a sheet over the screen you are on, so the answer, and any change
-// to confirm, appears there. Nothing new reaches a brain: it is `ConversationThread`, with the same
-// consent sheet and the same rules.
+// to confirm, appears there. Nothing new reaches a brain: it is `AskPage`, the Ask tab's own screen,
+// with the same thread, the same toolbar, the same consent sheet and the same rules. The tab is the
+// main way in, and where Siri, the menus and a question handed over from another screen go; this is
+// that screen brought to where you are.
 
 /// The sentence under the thread that says where an answer comes from and what is sent.
 @MainActor
@@ -24,28 +26,22 @@ enum AskFooter {
     }
 }
 
-/// Ask, over the screen you were on. The same thread as the Ask tab.
+/// Ask, over the screen you were on. The same screen as the Ask tab, with Done.
 struct AskSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            ConversationThread(question: Bindable(model).askDraft, footer: AskFooter.text(model))
-                .navigationTitle("Ask")
+            AskPage(overAnotherScreen: true)
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("New conversation") { model.newConversation() }
-                            .disabled(model.exchanges.isEmpty)
-                    }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }
                     }
                 }
-                .cloudConsentSheet(for: .ask, model: model)
         }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 520)
