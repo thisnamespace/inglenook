@@ -56,6 +56,9 @@ public struct AppSettings: Codable, Sendable, Equatable {
     /// False once the person has put the short how-to lines away. What a screen says about where
     /// data goes is not a tip, and always shows.
     public var showTips: Bool
+    /// The walk-through's questions the person has answered, by `OnboardingStep` name, so a tab can
+    /// tell "chose Off" from "never asked". Only which questions, never what was chosen.
+    public var answered: Set<String> = []
 
     public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false, welcomeSeen: Bool = false,
                 showTips: Bool = true) {
@@ -67,7 +70,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     public static let standard = AppSettings()
 
-    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, welcomeSeen, showTips }
+    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, welcomeSeen, showTips, answered }
 
     /// A choice this build can't read, from a newer one, falls back to locking at once.
     public init(from decoder: Decoder) throws {
@@ -76,5 +79,6 @@ public struct AppSettings: Codable, Sendable, Equatable {
         setupHidden = (try? c.decodeIfPresent(Bool.self, forKey: .setupHidden)) ?? false
         welcomeSeen = (try? c.decodeIfPresent(Bool.self, forKey: .welcomeSeen)) ?? false
         showTips = (try? c.decodeIfPresent(Bool.self, forKey: .showTips)) ?? true
+        answered = (try? c.decodeIfPresent(Set<String>.self, forKey: .answered)) ?? []
     }
 }
