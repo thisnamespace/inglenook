@@ -327,7 +327,8 @@ class FlowTestCase: XCTestCase {
     func deleteEvent(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         open("Today")
         let row = eventRow(title)
-        XCTAssertTrue(find(row), "\(title) is not on Today to delete.", file: file, line: line)
+        // Today may still be scrolled to where the last step left it, with the row above.
+        XCTAssertTrue(find(row) || findAbove(row), "\(title) is not on Today to delete.", file: file, line: line)
         row.swipeLeft()
         app.buttons["Delete"].firstMatch.tap()
         let confirm = app.buttons["Delete event"].firstMatch

@@ -195,7 +195,8 @@ final class FlowTests: FlowTestCase {
 
         // Each event's own row says whose it is and what it clashes with, in words.
         let row = eventRow(first)
-        XCTAssertTrue(find(row), "\(first) is not on Today.")
+        // The day's events are above the clashes now, so the row is back up the list.
+        XCTAssertTrue(findAbove(row), "\(first) is not on Today.")
         XCTAssertTrue(row.label.contains(", Robin, Clashes with \(second)"),
                       "The row doesn't name Robin and the clash: \(row.label)")
         snap("Clash on the event's row")
