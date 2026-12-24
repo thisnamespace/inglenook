@@ -1,0 +1,98 @@
+#if DEBUG
+import Foundation
+import InglenookCore
+
+/// An invented family's day for looking at the Board: "-InglenookSeedBoard" beside
+/// "-InglenookUITestMode". Only in the throwaway vault a UI test runs with, which is never written
+/// to disk, and only in a debug build (rule 7). The events and reminders stand in for the
+/// calendar and Reminders, which are not read while it is on.
+enum BoardSeed {
+    static let isOn = ProcessInfo.processInfo.arguments.contains("-InglenookUITestMode")
+        && ProcessInfo.processInfo.arguments.contains("-InglenookSeedBoard")
+
+    /// "-InglenookBoardShow tomorrow" opens the Board scrolled to that part: today, tomorrow, meals or people.
+    static var partToShow: String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard isOn, let flag = arguments.firstIndex(of: "-InglenookBoardShow"), flag + 1 < arguments.count else { return nil }
+        return arguments[flag + 1]
+    }
+
+    private static let sam = FamilyProfile(name: "Sam")
+    private static let ella = FamilyProfile(name: "Ella")
+    private static let pip = FamilyProfile(name: "Pip", stage: .child)
+
+    /// Calendars and Reminders on, three people, today's meals, Pip's stars and the week's name.
+    static func vault(_ fresh: Vault, now: Date = Date()) -> Vault {
+        var vault = fresh
+        vault.personTags = ["seed-sam": "Sam", "seed-ella": "Ella", "seed-pip": "Pip"]
+        vault.policy.set(Grant(access: .read), for: .calendar)
+        vault.policy.set(Grant(access: .read), for: .reminders)
+        vault.profiles.people = [sam, ella, pip]
+        let everyone = [sam.id, ella.id, pip.id]
+        let day = MealDay.stamp(now, calendar: .current)
+        vault.meals.plan.set([Dish(title: "Porridge", eaters: [ella.id, pip.id])], on: day, at: .breakfast)
+        vault.meals.plan.set([Dish(title: "Packed lunch", eaters: [pip.id])], on: day, at: .lunch)
+        vault.meals.plan.set([Dish(title: "Cottage pie", eaters: everyone)], on: day, at: .dinner)
+        vault.stars = StarBook(on: true, people: ["Pip"])
+        vault.stars.setValue(3, for: "seed-fish")
+        vault.stars.setValue(4, for: "seed-room")
+        for (back, chore) in [(1, "seed-fish"), (1, "seed-room"), (2, "seed-fish"), (2, "seed-room"), (3, "seed-fish")] {
+            if let then = Calendar.current.date(byAdding: .day, value: -back, to: now) {
+                vault.stars.award(for: chore, person: "Pip", on: then, calendar: .current)
+            }
+        }
+        vault.stars.setGoal(StarGoal(person: "Pip", name: "Cinema trip", target: 20), for: "Pip")
+        vault.weekCycle.on = true
+        return vault
+    }
+
+    /// One thing on now, a clash for Sam within the hour, more this evening and tomorrow.
+    static func events(now: Date = Date()) -> [FamilyEvent] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today
+        // On the quarter hour, so the times read as a calendar's do.
+        let quarter = now.addingTimeInterval(-now.timeIntervalSince(today).truncatingRemainder(dividingBy: 900))
+        func soon(_ minutes: Int) -> Date { quarter.addingTimeInterval(TimeInterval(minutes * 60)) }
+        func next(_ hour: Int, _ minute: Int = 0) -> Date {
+            calendar.date(bySettingHour: hour, minute: minute, second: 0, of: tomorrow) ?? tomorrow
+        }
+        func event(_ id: String, _ title: String, _ start: Date, minutes: Int, who: String?, allDay: Bool = false,
+                   place: String? = nil) -> FamilyEvent {
+            FamilyEvent(id: "seed-\(id)", title: title, start: start, end: start.addingTimeInterval(TimeInterval(minutes * 60)),
+                        isAllDay: allDay, calendarID: who.map { "seed-\($0.lowercased())" } ?? "seed-family",
+                        calendarTitle: who ?? "Family", location: place, person: who)
+        }
+        return [
+            event("bins", "Recycling goes out", today, minutes: 24 * 60, who: nil, allDay: true),
+            event("swim", "Swimming lesson", soon(-15), minutes: 60, who: "Pip", place: "Leisure centre"),
+            event("dentist", "Dentist", soon(45), minutes: 30, who: "Sam", place: "High Street"),
+            event("call", "Call the plumber", soon(60), minutes: 30, who: "Sam"),
+            event("choir", "Choir practice", soon(90), minutes: 90, who: "Ella", place: "Village hall"),
+            event("film", "Film night", soon(180), minutes: 120, who: nil),
+            event("run", "Park run", next(9), minutes: 60, who: "Ella"),
+            event("party", "Robin's party", next(14), minutes: 120, who: "Pip", place: "Soft play"),
+            event("market", "Farmers' market", tomorrow, minutes: 24 * 60, who: nil, allDay: true),
+        ].sorted { $0.start < $1.start }
+    }
+
+    /// Chores and one-off reminders, some with a person.
+    static func reminders(now: Date = Date()) -> [FamilyReminder] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        func item(_ id: String, _ title: String, who: String?, days: Int? = 0, repeats: ReminderRepeat = .never) -> FamilyReminder {
+            FamilyReminder(id: "seed-\(id)", title: title, due: days.flatMap { calendar.date(byAdding: .day, value: $0, to: today) },
+                           listID: who.map { "seed-\($0.lowercased())" } ?? "seed-family", listTitle: who ?? "Family",
+                           person: who, repeats: repeats)
+        }
+        return [
+            item("fish", "Feed the fish", who: "Pip", repeats: .daily),
+            item("room", "Tidy your room", who: "Pip", repeats: .weekly),
+            item("bins", "Put the bins out", who: "Sam", repeats: .weekly),
+            item("form", "Sign the school trip form", who: "Ella", days: -1),
+            item("milk", "Order the milk", who: nil),
+            item("boiler", "Book the boiler service", who: nil, days: nil),
+        ]
+    }
+}
+#endif
