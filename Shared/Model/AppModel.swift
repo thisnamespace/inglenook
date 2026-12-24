@@ -198,6 +198,7 @@ final class AppModel {
             let unasked = ProcessInfo.processInfo.arguments.contains("-InglenookExtraSupportUnasked")
             vault.extraSupport = unasked ? .off : ExtraSupport(asked: true, features: ExtraSupport.recommended)
             if ProcessInfo.processInfo.arguments.contains("-InglenookSeedLearning") { vault = Self.seededForLearning(vault) }
+            if Self.seedsToDo { vault = Self.seededForToDo(vault) }
             // The first-run list is put away, so the flows start on the Today they were written for,
             // unless a test asks to see it.
             vault.app.setupHidden = !ProcessInfo.processInfo.arguments.contains("-InglenookShowSetup")
@@ -761,6 +762,9 @@ final class AppModel {
     }
 
     private func loadReminders() async {
+        #if DEBUG
+        if isUITest, Self.seedsToDo, state == .unlocked { return reminders = Self.seededReminders() }
+        #endif
         guard state == .unlocked, remindersOn else {
             reminders = []
             return
