@@ -116,6 +116,7 @@ struct ToDoView: View {
                     StarBanner(award: award)
                 }
             }
+            .asksFromHere()
             .toolbar {
                 if model.canWriteReminders {
                     Button {

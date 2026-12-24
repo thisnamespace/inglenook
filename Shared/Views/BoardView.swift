@@ -86,6 +86,7 @@ struct BoardView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .navigationTitle("Board")
+            .asksFromHere()
             #if os(iOS)
             .toolbar {
                 Toggle(isOn: $keepAwake) {

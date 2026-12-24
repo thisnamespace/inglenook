@@ -105,6 +105,8 @@ final class AppModel {
     private(set) var exchanges: [Exchange] = []
     /// When the last turn of the thread was answered, which is what its time in the vault runs from.
     @ObservationIgnored private var threadTouchedAt: Date?
+    /// True while Ask is open in a sheet over another screen (`AskSheet`).
+    var askingOverAnotherScreen = false
     /// How long each journey takes, from Apple Maps, by event id. In memory only, cleared on lock:
     /// never written to the vault (rule 6).
     var travelEstimates: [String: TravelEstimate] = [:]
