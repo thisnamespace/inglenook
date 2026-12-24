@@ -346,6 +346,18 @@ struct ConversationThread: View {
             .onChange(of: thinking) { _, _ in
                 withAnimation { proxy.scrollTo("end", anchor: .bottom) }
             }
+            // An answer's Confirm and Skip arrive a moment after the answer, and a question handed
+            // over from another screen is answered before Ask is in front. Either way the end of
+            // the thread comes up above the field, so nothing to tap is left underneath it.
+            .onChange(of: model.pending.count) { _, _ in
+                withAnimation { proxy.scrollTo("end", anchor: .bottom) }
+            }
+            .task {
+                guard !model.exchanges.isEmpty else { return }
+                // Once the rows are laid out: a scroll asked for before that goes nowhere.
+                try? await Task.sleep(for: .milliseconds(300))
+                proxy.scrollTo("end", anchor: .bottom)
+            }
         }
     }
 

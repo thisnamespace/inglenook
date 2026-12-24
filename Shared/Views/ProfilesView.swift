@@ -75,6 +75,8 @@ struct AddRow: View {
         self.add = add
     }
 
+    @FocusState private var focused: Bool
+
     var body: some View {
         HStack(spacing: 8) {
             Group {
@@ -84,9 +86,15 @@ struct AddRow: View {
                     field
                 }
             }
+            .focused($focused)
             .onSubmit(add)
             if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Button(action: add) {
+                // The button is for when the keyboard covers the list, so it puts the keyboard
+                // away and what was added shows. Return keeps it, for adding several.
+                Button {
+                    add()
+                    focused = false
+                } label: {
                     Image(systemName: "plus.circle.fill")
                         .font(.title2)
                         .frame(minWidth: 44, minHeight: 44)

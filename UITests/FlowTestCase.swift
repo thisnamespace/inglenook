@@ -102,8 +102,9 @@ class FlowTestCase: XCTestCase {
     @MainActor
     func hideKeyboard() {
         guard app.keyboards.firstMatch.exists else { return }
-        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
-        let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))
+        // Down the list's left margin: a drag that starts on a text field in a row moves nothing.
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.25))
+        let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.98))
         top.press(forDuration: 0.1, thenDragTo: bottom)
     }
 
@@ -114,7 +115,14 @@ class FlowTestCase: XCTestCase {
 
     @MainActor
     func text(containing words: String) -> XCUIElement {
-        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        // Words on screen aren't always a static text: a row whose title is the whole of a button
+        // is only a button, and a notice with its symbol is one element of another kind. The
+        // button must start with the words, so "Mark ... as done" beside a title is never taken.
+        let wordsOnScreen = NSPredicate(
+            format: "(elementType != %d AND label CONTAINS %@) OR (elementType == %d AND label BEGINSWITH %@)",
+            XCUIElement.ElementType.button.rawValue, words, XCUIElement.ElementType.button.rawValue, words)
+        let plain = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        return plain.exists ? plain : app.descendants(matching: .any).matching(wordsOnScreen).firstMatch
     }
 
     /// An event's row on Today, the Board or under an answer: its time, then its title. A row
@@ -134,7 +142,15 @@ class FlowTestCase: XCTestCase {
         func inReach() -> Bool {
             guard element.exists, element.isHittable else { return false }
             let bar = app.tabBars.firstMatch
-            return !bar.exists || element.frame.midY < bar.frame.minY
+            guard !bar.exists || element.frame.midY < bar.frame.minY else { return false }
+            // Ask's field floats over the thread: a row under it would take the field's tap.
+            // The field's own Send, not the keyboard's key, and not the field's own mic beside it.
+            let send = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier == %@", "Send", "arrow.up")).firstMatch
+            if send.exists, element.elementType == .button, element.label != "Send", element.identifier != "mic",
+               element.frame.minX < send.frame.minX {
+                return element.frame.maxY <= send.frame.minY || element.frame.minY >= send.frame.maxY
+            }
+            return true
         }
         var done = 0
         while !(element.waitForExistence(timeout: 3) && inReach()) && done < swipes {
@@ -252,6 +268,8 @@ class FlowTestCase: XCTestCase {
         type(name, into: field, file: file, line: line)
         hideKeyboard()
         reach(app.buttons["Add profile"].firstMatch, file: file, line: line)
+        // The field keeps the keyboard for the next name, and the keyboard can cover the new row.
+        hideKeyboard()
         // The new row is above the field. Reaching Add profile can scroll it off the top, so look
         // back up before looking down.
         let row = button(startingWith: name)
@@ -259,6 +277,11 @@ class FlowTestCase: XCTestCase {
             XCTAssertTrue(find(row), "Could not find \(row)", file: file, line: line)
         }
         row.tap()
+        // A row left just under the navigation bar by the scroll takes no tap: bring it down and try once more.
+        if !app.navigationBars[name].waitForExistence(timeout: 3) {
+            app.swipeDown()
+            if row.waitForExistence(timeout: 3), row.isHittable { row.tap() }
+        }
         XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 5), "The profile didn't open.", file: file, line: line)
     }
 
