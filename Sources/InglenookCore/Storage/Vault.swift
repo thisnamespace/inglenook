@@ -102,6 +102,10 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Where you were when Inglenook locked, put back and deleted after Face ID, or thrown away after a
     /// day. Photo ids and ticks only. Listed in What Inglenook knows while it waits (rule 6).
     public var keptPlace: KeptPlace?
+    /// The conversation in Ask and the changes waiting for a tap, kept as Inglenook locks for as long
+    /// as Settings says (`AppSettings.keepConversations`), then deleted. Never set with "Until
+    /// Inglenook locks". Listed in What Inglenook knows, with Clear (rule 6).
+    public var keptThread: KeptThread?
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -172,7 +176,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
-        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace
+        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread
         case app
     }
 
@@ -228,6 +232,7 @@ public struct Vault: Codable, Sendable, Equatable {
         stars = (try? c.decodeIfPresent(StarBook.self, forKey: .stars)) ?? .off
         meals = (try? c.decodeIfPresent(MealBook.self, forKey: .meals)) ?? .empty
         keptPlace = try? c.decodeIfPresent(KeptPlace.self, forKey: .keptPlace)
+        keptThread = try? c.decodeIfPresent(KeptThread.self, forKey: .keptThread)
         // A vault saved before there was an owner: whoever Settings, Meals said this device was
         // becomes the owner, so Apple Health stays with the same person.
         let ownerSaved = (try? c.nestedContainer(keyedBy: ProfileBook.CodingKeys.self, forKey: .profiles))?.contains(.owner) ?? false
@@ -338,7 +343,7 @@ public struct Vault: Codable, Sendable, Equatable {
     /// one. Brain keys stay behind, so a copy that is opened never gives up a key. So do the Sent
     /// log and the list of changes made without asking, which record what this device did, the
     /// consents given here, Capture's inbox key, the Mac connector switch, a running timer and
-    /// where you were when this device locked. Which profile is you stays behind too: a copy opened
+    /// where you were when this device locked, with the conversation kept from Ask. Which profile is you stays behind too: a copy opened
     /// on another family member's phone must not make them you, or Apple Health there would take
     /// your figures.
     public func forAnotherDevice() -> Vault {
@@ -353,6 +358,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.localConnectorEnabled = false
         copy.taskTimer = nil
         copy.keptPlace = nil
+        copy.keptThread = nil
         return copy
     }
 

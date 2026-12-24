@@ -6,7 +6,7 @@ struct AskView: View {
     @State private var editor: EditorSeed?
 
     /// The question being typed. Held by the model, so a lock keeps it in the vault and puts it back
-    /// after Face ID (Michael's decision, 23 Dec 2026). The conversation itself is still dropped.
+    /// after Face ID (Michael's decision, 23 Dec 2026). The conversation is kept apart from it: see `KeptThread`.
     private var question: String {
         get { model.askDraft }
         nonmutating set { model.askDraft = newValue }
@@ -122,7 +122,7 @@ struct AskView: View {
 }
 
 /// The conversation: each of your questions with Inglenook's reply beneath it, newest at the bottom.
-/// Held in memory only and cleared when Inglenook locks.
+/// Held in memory while unlocked. A lock keeps it in the vault for as long as Settings says (`KeptThread`).
 struct ConversationThread: View {
     @Environment(AppModel.self) private var model
     @Binding var question: String

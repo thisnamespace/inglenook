@@ -189,8 +189,9 @@ public struct ProposedAction: Codable, Sendable, Hashable, Identifiable {
     }
 }
 
-/// Who proposed an action. "Allow and tell me" depends on it.
-public enum Proposer: Sendable, Equatable {
+/// Who proposed an action. "Allow and tell me" depends on it. It has a raw value so that a change
+/// waiting for a tap can be kept across a lock with its proposer (`KeptPending`).
+public enum Proposer: String, Codable, Sendable, Equatable {
     /// Apple's model on this device.
     case onDeviceBrain
     /// Claude, ChatGPT, Gemini or Ollama, through the user's key or host.

@@ -51,20 +51,31 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var lockAfter: LockDelay
     /// True once the person has put the first-run list on Today away.
     public var setupHidden: Bool
+    /// How long a conversation in Ask, and the changes waiting for a tap, are kept across a lock.
+    public var keepConversations: ConversationKeep
 
-    public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false) {
+    public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false,
+                keepConversations: ConversationKeep = .standard) {
         self.lockAfter = lockAfter
         self.setupHidden = setupHidden
+        self.keepConversations = keepConversations
     }
 
     public static let standard = AppSettings()
 
-    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden }
+    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, keepConversations }
 
-    /// A choice this build can't read, from a newer one, falls back to locking at once.
+    /// A choice this build can't read, from a newer one, falls back to the stricter one: locking at
+    /// once, and keeping no conversation. A vault saved before conversations could be kept has no
+    /// choice at all, and gets the standard one.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         lockAfter = (try? c.decodeIfPresent(LockDelay.self, forKey: .lockAfter)) ?? .atOnce
         setupHidden = (try? c.decodeIfPresent(Bool.self, forKey: .setupHidden)) ?? false
+        if c.contains(.keepConversations) {
+            keepConversations = (try? c.decode(ConversationKeep.self, forKey: .keepConversations)) ?? .untilLock
+        } else {
+            keepConversations = .standard
+        }
     }
 }
