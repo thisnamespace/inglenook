@@ -58,6 +58,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     /// False once the person has put the short how-to lines away. What a screen says about where
     /// data goes is not a tip, and always shows.
     public var showTips: Bool
+    /// How To do sorts its reminders into sections: by due date until the person picks another.
+    public var toDoGrouping: ToDoGrouping = .dueDate
 
     public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false,
                 keepConversations: ConversationKeep = .standard, welcomeSeen: Bool = false,
@@ -71,7 +73,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     public static let standard = AppSettings()
 
-    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips }
+    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping }
 
     /// A choice this build can't read, from a newer one, falls back to the stricter one: locking at
     /// once, and keeping no conversation. A vault saved before conversations could be kept has no
@@ -87,5 +89,6 @@ public struct AppSettings: Codable, Sendable, Equatable {
         }
         welcomeSeen = (try? c.decodeIfPresent(Bool.self, forKey: .welcomeSeen)) ?? false
         showTips = (try? c.decodeIfPresent(Bool.self, forKey: .showTips)) ?? true
+        toDoGrouping = (try? c.decodeIfPresent(ToDoGrouping.self, forKey: .toDoGrouping)) ?? .dueDate
     }
 }
