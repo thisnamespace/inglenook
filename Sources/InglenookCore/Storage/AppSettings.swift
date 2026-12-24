@@ -53,6 +53,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var setupHidden: Bool
     /// True once the person has seen the welcome that opens over Today on the first run.
     public var welcomeSeen: Bool
+    /// How To do sorts its reminders into sections: by due date until the person picks another.
+    public var toDoGrouping: ToDoGrouping = .dueDate
 
     public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false, welcomeSeen: Bool = false) {
         self.lockAfter = lockAfter
@@ -62,7 +64,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     public static let standard = AppSettings()
 
-    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, welcomeSeen }
+    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, welcomeSeen, toDoGrouping }
 
     /// A choice this build can't read, from a newer one, falls back to locking at once.
     public init(from decoder: Decoder) throws {
@@ -70,5 +72,6 @@ public struct AppSettings: Codable, Sendable, Equatable {
         lockAfter = (try? c.decodeIfPresent(LockDelay.self, forKey: .lockAfter)) ?? .atOnce
         setupHidden = (try? c.decodeIfPresent(Bool.self, forKey: .setupHidden)) ?? false
         welcomeSeen = (try? c.decodeIfPresent(Bool.self, forKey: .welcomeSeen)) ?? false
+        toDoGrouping = (try? c.decodeIfPresent(ToDoGrouping.self, forKey: .toDoGrouping)) ?? .dueDate
     }
 }
