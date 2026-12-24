@@ -2,7 +2,17 @@ import AVFoundation
 import InglenookCore
 import SwiftUI
 
-/// Settings, Brain, Voice: reading answers aloud, and which of the voices on this device reads them.
+/// Settings, Voice: its own screen, under This device, since the voices are the device's own.
+struct VoiceSettingsView: View {
+    var body: some View {
+        Form {
+            VoiceSettingsSection()
+        }
+        .navigationTitle("Voice")
+    }
+}
+
+/// Settings, Voice: reading answers aloud, and which of the voices on this device reads them.
 struct VoiceSettingsSection: View {
     @Environment(AppModel.self) private var model
     @State private var voices: [VoiceOption] = []
@@ -42,8 +52,6 @@ struct VoiceSettingsSection: View {
                     }
                 }
             }
-        } header: {
-            Text("Voice")
         } footer: {
             FooterText(footer)
         }

@@ -30,39 +30,58 @@ private struct TaskTimerRow: View {
     let title: String?
     let now: Date
     let onError: (String) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isOver: Bool { !timer.isRunning(at: now) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title ?? "A to-do").font(.headline)
-                Text(timer.leftLabel(at: now)).font(.title2.weight(.semibold))
-                if !isOver {
-                    ProgressView(timerInterval: timer.started...timer.ends, countsDown: true) {
-                        EmptyView()
-                    } currentValueLabel: {
-                        EmptyView()
-                    }
-                    .accessibilityHidden(true)
-                }
+                Text(timer.leftLabel(at: now))
+                    .font(.title2.weight(.semibold))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .animation(reduceMotion ? nil : .default, value: timer.minutesLeft(at: now))
             }
             .accessibilityElement(children: .combine)
 
-            HStack {
+            if !isOver {
+                // Slim, and moved by the system's own clock. The words above say the same thing.
+                ProgressView(timerInterval: timer.started...timer.ends, countsDown: true) {
+                    EmptyView()
+                } currentValueLabel: {
+                    EmptyView()
+                }
+                .progressViewStyle(.linear)
+                .accessibilityHidden(true)
+            }
+
+            // Side by side, or one under the other at the largest text sizes, each the full width.
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+            layout {
                 if model.canWriteReminders, title != nil {
-                    Button("Done") {
+                    Button {
                         Task {
                             do { try await model.finishTimedTask() } catch { onError(error.localizedDescription) }
                         }
+                    } label: {
+                        Text("Done").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                     .foregroundStyle(Brand.onTile)
                     .accessibilityLabel("Done: \(title ?? "the to-do")")
                 }
-                Button(isOver ? "Clear" : "Stop") { Task { await model.stopTimer() } }
-                    .buttonStyle(.bordered)
-                    .accessibilityLabel(isOver ? "Clear the timer" : "Stop the timer")
+                Button {
+                    Task { await model.stopTimer() }
+                } label: {
+                    // Words only: a list button with a symbol fails the audit at large sizes.
+                    Text(isOver ? "Clear" : "Stop").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityLabel(isOver ? "Clear the timer" : "Stop the timer")
             }
         }
         .padding(.vertical, 4)

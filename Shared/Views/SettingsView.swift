@@ -2,20 +2,65 @@ import InglenookCore
 import SwiftUI
 #if os(macOS)
 import AppKit
+#else
+import UIKit
 #endif
 
 /// Every source, each with its own switch. Off until the user turns it on (AGENTS.md rule 3).
+/// Grouped by where a source lives, with the ones not built yet last.
 struct ConnectionsView: View {
     @Environment(AppModel.self) private var model
 
+    private enum Kind: CaseIterable {
+        case apple, own, beyond, later
+
+        var title: String {
+            switch self {
+            case .apple: "Apple apps on this device"
+            case .own: "Inglenook's own"
+            case .beyond: "Beyond this device"
+            case .later: "Coming later"
+            }
+        }
+
+        var footer: String {
+            switch self {
+            case .apple: "Read on this device, through iOS. Messages, Mail, Event invites and Shortcuts only hand over something for you to send."
+            case .own: "Kept in Inglenook's vault on this device."
+            case .beyond: "Each reaches one place and sends only what its screen says: your own Home Assistant, Open Food Facts or Apple Maps."
+            case .later: "Planned for a later version. Nothing is read or sent."
+            }
+        }
+
+        /// The square behind a row's symbol: grey for the device's own apps, the tint for
+        /// Inglenook's, brass for anything that reaches off the device (brand.md).
+        var tint: Color {
+            switch self {
+            case .apple, .later: .gray
+            case .own: .accentColor
+            case .beyond: Brand.brass
+            }
+        }
+    }
+
     var body: some View {
         Form {
-            Section {
-                ForEach(ConnectorManifest.all) { manifest in
-                    NavigationLink {
-                        ConnectorView(manifest: manifest)
-                    } label: {
-                        ValueRow(manifest.name, value: status(for: manifest))
+            ForEach(Kind.allCases, id: \.self) { group in
+                let sources = ConnectorManifest.all.filter { Self.group(of: $0) == group }
+                if !sources.isEmpty {
+                    Section {
+                        ForEach(sources) { manifest in
+                            NavigationLink {
+                                ConnectorView(manifest: manifest)
+                            } label: {
+                                SettingsRow(manifest.name, value: status(for: manifest),
+                                            systemImage: Self.symbol(for: manifest.id), tint: group.tint)
+                            }
+                        }
+                    } header: {
+                        SectionHeader(group.title)
+                    } footer: {
+                        FooterText(group.footer)
                     }
                 }
             }
@@ -23,9 +68,44 @@ struct ConnectionsView: View {
         .navigationTitle("Connections")
     }
 
-    private func status(for manifest: ConnectorManifest) -> String {
-        if manifest.status == .planned { return "Coming later" }
+    /// Off, Read, or Read and write. A planned source says nothing: its section does.
+    private func status(for manifest: ConnectorManifest) -> String? {
+        if manifest.status == .planned { return nil }
         return manifest.label(for: model.vault.policy.grant(for: manifest.id).access)
+    }
+
+    private static func group(of manifest: ConnectorManifest) -> Kind {
+        if manifest.status == .planned { return .later }
+        // A source with a host, or that reaches the user's own network, goes off the device.
+        if !manifest.hosts.isEmpty || manifest.userSuppliedHost { return .beyond }
+        switch manifest.id {
+        case .calendar, .reminders, .photos, .health, .messages, .mail, .invites, .shortcuts: return .apple
+        // Apple Maps gets the start and end of each journey.
+        case .travel: return .beyond
+        default: return .own
+        }
+    }
+
+    private static func symbol(for id: ConnectorID) -> String {
+        switch id {
+        case .calendar: "calendar"
+        case .reminders: "checklist"
+        case .memory: "book.closed"
+        case .photos: "photo.on.rectangle"
+        case .messages: "message"
+        case .mail, .gmail: "envelope"
+        case .invites: "calendar.badge.plus"
+        case .shortcuts: "square.on.square"
+        case .homeAssistant: "house"
+        case .family: "person.3"
+        case .capture: "square.and.arrow.down"
+        case .checkIns: "checkmark.bubble"
+        case .profiles: "person.crop.circle"
+        case .travel: "car"
+        case .meals: "fork.knife"
+        case .health: "heart"
+        case .foodLabels: "barcode"
+        }
     }
 }
 
@@ -36,24 +116,24 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                ToolsSection()
-
                 Section {
                     NavigationLink {
                         BrainSettingsView()
                     } label: {
-                        SettingsRow("Brain", value: brainSummary, systemImage: "brain", tint: .pink)
+                        SettingsRow("Brain", value: brainSummary, systemImage: "brain", tint: .accentColor)
                     }
                     NavigationLink {
                         ConnectionsView()
                     } label: {
-                        SettingsRow("Connections", value: connectionsSummary, systemImage: "switch.2", tint: .green)
+                        SettingsRow("Connections", value: connectionsSummary, systemImage: "switch.2", tint: .accentColor)
                     }
                     NavigationLink {
                         SkillsView()
                     } label: {
-                        SettingsRow("Skills", value: skillsSummary, systemImage: "wand.and.stars", tint: .purple)
+                        SettingsRow("Skills", value: skillsSummary, systemImage: "list.bullet.rectangle", tint: .accentColor)
                     }
+                } header: {
+                    SectionHeader("Brain and sources")
                 } footer: {
                     FooterText(model.vault.brainsInUse.contains { $0.kind.leavesDevice }
                          ? "A brain off the device sees only what you share with it in Connections."
@@ -65,85 +145,97 @@ struct SettingsView: View {
                     Toggle("Let AI apps on this Mac use Inglenook", isOn: Binding(
                         get: { model.vault.localConnectorEnabled },
                         set: { on in model.update { $0.localConnectorEnabled = on } }))
-                    Text(connectorStatus)
+                    // Plain text: the Mac flow test reads this row as it stands.
+                    Text(connectorStatus).foregroundStyle(Brand.inkMuted)
                     NavigationLink("Connect Claude Desktop") { ConnectorHelpView() }
                 } header: {
-                    Text("AI apps on this Mac")
+                    SectionHeader("AI apps on this Mac")
                 } footer: {
                     FooterText("Claude Desktop, or any app that supports MCP connectors, can then read the sources in Connections at their cloud brain setting, using your normal plan. Anything it proposes waits for you under Today. It only works while Inglenook is open and unlocked.")
                 }
                 #endif
 
                 Section {
+                    // No value, so the row reads as People alone.
+                    NavigationLink {
+                        PeopleView()
+                    } label: {
+                        SettingsRow("People", systemImage: "person.2", tint: .accentColor)
+                    }
                     NavigationLink {
                         BriefingSettingsView()
                     } label: {
-                        SettingsRow("Briefing", value: model.vault.briefing.level.label, systemImage: "sun.horizon", tint: .orange)
+                        SettingsRow("Briefing", value: model.vault.briefing.level.label, systemImage: "sun.horizon", tint: .accentColor)
                     }
                     NavigationLink {
                         CheckInsSettingsView()
                     } label: {
                         SettingsRow("Check-ins", value: model.checkIns.isEmpty ? "None" : String(model.checkIns.count),
-                                    systemImage: "checkmark.bubble", tint: .teal)
-                    }
-                    NavigationLink {
-                        TravelSettingsView()
-                    } label: {
-                        SettingsRow("Travel", value: model.vault.travel.usualMode.label, systemImage: "car", tint: .blue)
-                    }
-                    NavigationLink {
-                        WeekNamesView()
-                    } label: {
-                        SettingsRow("Week names", value: model.weekName(on: Date()) ?? "Off", systemImage: "calendar", tint: .red)
+                                    systemImage: "checkmark.bubble", tint: .accentColor)
                     }
                     NavigationLink {
                         MealsSettingsView()
                     } label: {
-                        SettingsRow("Meals", value: RecipesView.count(model.meals.recipes.count), systemImage: "fork.knife", tint: .yellow)
+                        SettingsRow("Meals", value: RecipesView.count(model.meals.recipes.count), systemImage: "fork.knife", tint: .accentColor)
+                    }
+                    NavigationLink {
+                        WeekNamesView()
+                    } label: {
+                        SettingsRow("Week names", value: model.weekName(on: Date()) ?? "Off", systemImage: "calendar", tint: .accentColor)
+                    }
+                    NavigationLink {
+                        TravelSettingsView()
+                    } label: {
+                        SettingsRow("Travel", value: model.vault.travel.usualMode.label, systemImage: "car", tint: .accentColor)
                     }
                     NavigationLink {
                         ExtraSupportView()
                     } label: {
                         SettingsRow("Extra support", value: model.extraSupport.isOn ? "On" : "Off",
-                                    systemImage: "hand.raised", tint: .indigo)
+                                    systemImage: "hand.raised", tint: .accentColor)
                     }
+                } header: {
+                    SectionHeader("Family")
                 }
 
                 Section {
                     NavigationLink {
-                        PeopleView()
-                    } label: {
-                        SettingsRow("People", systemImage: "person.2", tint: .gray)
-                    }
-                    NavigationLink {
                         KnowsView()
                     } label: {
-                        SettingsRow("What Inglenook knows", systemImage: "book.closed", tint: .brown)
+                        SettingsRow("What Inglenook knows", systemImage: "book.closed", tint: .accentColor)
                     }
+                    // Brass: the record of what left this device (brand.md).
                     NavigationLink {
                         LedgerView()
                     } label: {
-                        SettingsRow("Sent log", systemImage: "paperplane", tint: .cyan)
+                        SettingsRow("Sent log", systemImage: "arrow.up.right", tint: Brand.brass)
                     }
                     NavigationLink {
                         ActionLogView()
                     } label: {
-                        SettingsRow("Done without asking", systemImage: "clock.arrow.circlepath", tint: .mint)
+                        SettingsRow("Done without asking", systemImage: "clock.arrow.circlepath", tint: .accentColor)
                     }
                 } header: {
-                    Text("Privacy").foregroundStyle(Color.primary)
+                    SectionHeader("Privacy")
                 } footer: {
                     FooterText(hostsText)
                 }
 
                 Section {
+                    NavigationLink {
+                        VoiceSettingsView()
+                    } label: {
+                        SettingsRow("Voice", value: model.vault.readAnswersAloud ? "Reads answers aloud" : "Off",
+                                    systemImage: "speaker.wave.2", tint: .gray)
+                    }
                     #if os(iOS)
                     // iPhone and iPad for now: the Mac's sandbox has no entitlement for the open and
                     // save panels, and adding one is a decision of its own.
+                    // Brass: the copy is a file that goes where the person saves it.
                     NavigationLink {
                         BackupView()
                     } label: {
-                        SettingsRow("Encrypted copy", systemImage: "lock.doc", tint: .gray)
+                        SettingsRow("Encrypted copy", systemImage: "lock.doc", tint: Brand.brass)
                     }
                     #endif
                     Picker("Lock when you leave", selection: Binding(
@@ -151,6 +243,9 @@ struct SettingsView: View {
                         set: { delay in model.update { $0.app.lockAfter = delay } })) {
                         ForEach(LockDelay.allCases) { Text($0.label).tag($0) }
                     }
+                    Button("Lock now") { model.lock() }
+                } header: {
+                    SectionHeader("This device")
                 } footer: {
                     FooterText(model.vault.app.lockAfter.footer)
                 }
@@ -166,13 +261,12 @@ struct SettingsView: View {
                     FooterText(model.vault.app.keepConversations.footer)
                 }
 
+                // Alone, and last, so it is never beside Lock now. Text only: a list button with a
+                // symbol is reported as clipped by the audit.
                 Section {
-                    Button("Lock now") { model.lock() }
-                    // The system's red misses 4.5:1 on a grouped row, so the label takes the brand's danger.
-                    Button(role: .destructive) { confirmErase = true } label: {
-                        Label("Erase all Inglenook data", systemImage: "trash")
-                            .foregroundStyle(Brand.danger)
-                    }
+                    Button("Erase all Inglenook data", role: .destructive) { confirmErase = true }
+                } footer: {
+                    FooterText("Asks first. Your calendars and reminders are not touched.")
                 }
             }
             // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
@@ -228,6 +322,7 @@ struct BrainSettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var checking = false
     @State private var checkResult: String?
+    @State private var checkWorked = false
     /// The models the provider listed at the last check. In memory only.
     @State private var offered: [String] = []
 
@@ -277,7 +372,7 @@ struct BrainSettingsView: View {
                         .urlKeyboard()
                     Button(checking ? "Checking" : "Check connection") { check() }
                         .disabled(checking || brain.ollamaHost.trimmingCharacters(in: .whitespaces).isEmpty)
-                    if let checkResult { Text(checkResult) }
+                    if let checkResult { NoticeRow(checkResult, kind: checkWorked ? .done : .problem) }
                 } header: {
                     SectionHeader("Ollama address on your network")
                 }
@@ -313,7 +408,7 @@ struct BrainSettingsView: View {
                         ValueRow(share.name, value: ConnectorManifest.manifest(for: share.source).label(for: share.visibility))
                     }
                 } header: {
-                    Text("What \(summary.recipient) gets")
+                    SectionHeader("What \(summary.recipient) gets")
                 } footer: {
                     FooterText("Your question, family names and today's date go too. Change what it sees in Settings, Connections.")
                 }
@@ -327,7 +422,7 @@ struct BrainSettingsView: View {
                                 Text(consent.brain.name)
                                 Text("Agreed \(consent.agreedAt.formatted(date: .abbreviated, time: .omitted))")
                                     .font(.footnote)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Brand.inkMuted)
                             }
                             Spacer()
                             Button("Take back") { model.withdrawConsent(for: consent.brain) }
@@ -335,13 +430,11 @@ struct BrainSettingsView: View {
                         }
                     }
                 } header: {
-                    Text("Agreed to send to")
+                    SectionHeader("Agreed to send to")
                 } footer: {
                     FooterText("Taking it back means the next question asks you again before anything goes.")
                 }
             }
-
-            VoiceSettingsSection()
         }
         .navigationTitle("Brain")
         .onChange(of: brain.kind) { _, _ in
@@ -357,6 +450,7 @@ struct BrainSettingsView: View {
         Task {
             let result = await model.checkBrain(typedKey: "")
             checkResult = result.message
+            checkWorked = result.message == BrainKeyCheck.worked(model.vault.brain.kind, models: result.models.count)
             offered = result.models
             checking = false
         }
@@ -427,7 +521,7 @@ struct FeatureBrainsSection: View {
             lines.append("\(Self.list(names)) \(names.count == 1 ? "sends" : "send") to \(to).")
         }
         if leaving.isEmpty { lines.append("Every feature here answers on this device.") }
-        lines.insert("Standard is \(vault.brain.kind.name).", at: 0)
+        lines.insert("Each feature uses the standard brain, \(vault.brain.kind.name), unless you choose another for it.", at: 0)
         lines.append("Other features show here once they are on.")
         return lines.joined(separator: " ")
     }
@@ -499,37 +593,51 @@ struct BrainKeySection: View {
     @State private var apiKey = ""
     @State private var checking = false
     @State private var checkResult: String?
+    @State private var checkWorked = false
 
     var body: some View {
         let saved = model.brainKey(for: kind) != nil
+        let hosts = BrainSettings(kind: kind).hosts.joined(separator: ", ")
         Section {
             if kind == .gemini {
-                Label(ConsentBook.geminiFreeTierWarning, systemImage: "exclamationmark.triangle")
+                NoticeRow(ConsentBook.geminiFreeTierWarning, kind: .warning)
             }
+            // A state, not a button: the key is here, and is never shown again.
+            if saved { NoticeRow("Saved", kind: .done) }
             SecureField("API key", text: $apiKey)
                 .plainInput()
-            Button(saved && apiKey.isEmpty ? "Saved" : "Save key") {
-                model.setBrainKey(apiKey, for: kind)
-                apiKey = ""
+            if !apiKey.isEmpty {
+                Button("Save key", action: save)
             }
-            .disabled(apiKey.isEmpty)
-            Button("Remove key", role: .destructive) {
-                model.setBrainKey(nil, for: kind)
-                checkResult = nil
-            }
-            .disabled(!saved)
             Button(checking ? "Checking" : "Check key") { check() }
                 .disabled(checking || (apiKey.isEmpty && !saved))
-            if let checkResult { Text(checkResult) }
+            if let checkResult { NoticeRow(checkResult, kind: checkWorked ? .done : .problem) }
+            HowThisWorksLink("How your key is used", paragraphs: [
+                "Kept in Inglenook's encrypted vault on this device only, behind Face ID.",
+                "It's sent to \(hosts) with each question, and nowhere else.",
+                "Check key asks which models the key can use: it sends the key and nothing else, and is listed in the Sent log."
+            ])
+            if saved {
+                Button("Remove key", role: .destructive) {
+                    model.setBrainKey(nil, for: kind)
+                    checkResult = nil
+                }
+            }
         } header: {
             SectionHeader("Your key")
         } footer: {
-            FooterText("Kept in Inglenook's encrypted vault on this device only, behind Face ID. It's sent to \(BrainSettings(kind: kind).hosts.joined(separator: ", ")) with each question, and nowhere else. Check key asks which models the key can use: it sends the key and nothing else, and is listed in the Sent log.")
+            FooterText("Kept in Inglenook's encrypted vault on this device only, and sent only to \(hosts).")
         }
         .onChange(of: kind) { _, _ in
             apiKey = ""
             checkResult = nil
         }
+    }
+
+    private func save() {
+        guard !apiKey.isEmpty else { return }
+        model.setBrainKey(apiKey, for: kind)
+        apiKey = ""
     }
 
     private func check() {
@@ -541,6 +649,7 @@ struct BrainKeySection: View {
         Task {
             let result = await model.checkBrain(settings, typedKey: typed)
             checkResult = result.message
+            checkWorked = result.message == BrainKeyCheck.worked(kind, models: result.models.count)
             onModels(result.models)
             checking = false
         }
@@ -574,12 +683,6 @@ struct ConnectorView: View {
         let grant = model.vault.policy.grant(for: manifest.id)
         let ready = manifest.status == .ready
         Form {
-            Section("What it does") {
-                ValueRow("Reads", value: manifest.reads)
-                ValueRow("Writes", value: manifest.writes)
-                ValueRow("Sends to", value: sendsTo)
-            }
-
             Section {
                 Picker("Inglenook may", selection: Binding(
                     get: { grant.access },
@@ -590,11 +693,42 @@ struct ConnectorView: View {
                     })) {
                     ForEach(manifest.accessChoices, id: \.self) { Text(manifest.label(for: $0)).tag($0) }
                 }
+                // The value in the muted ink, so Off reads as a choice and not as switched off.
+                .tint(Brand.inkMuted)
                 .disabled(!ready)
             } footer: {
                 FooterText(!ready ? "This connection is planned for a later version."
                            : manifest.actsOnly ? "On lets the brain propose this. Each one waits for your Confirm, and nothing goes until you tap Send."
                            : "Off means Inglenook doesn't read it at all.")
+            }
+
+            // A source that only acts reads nothing, so there's nothing for a cloud brain to see, and
+            // Travel times shows a brain nothing at all.
+            if !manifest.actsOnly && manifest.ownKeyMaxCloudVisibility > .none {
+                let ownKeyOnly = manifest.onlyForYourKey(grant.cloudVisibility)
+                Section {
+                    Picker("A cloud brain may see", selection: Binding(
+                        get: { grant.cloudVisibility },
+                        set: { visibility in
+                            var next = grant
+                            next.cloudVisibility = visibility
+                            Task { await model.setGrant(next, for: manifest.id) }
+                        })) {
+                        ForEach(manifest.cloudVisibilityChoices, id: \.self) { Text(manifest.label(for: $0)).tag($0) }
+                    }
+                    .tint(Brand.inkMuted)
+                    .disabled(!ready || grant.access == .off)
+                    HowThisWorksLink("Which brains this covers", paragraphs: ownKeyOnly
+                        ? ["\(manifest.label(for: grant.cloudVisibility)) goes only to Claude, ChatGPT or Gemini on your own key, because you chose that account.",
+                           "Private Cloud Compute, Ollama, the Claude app and AI apps on the Mac still get \(manifest.label(for: manifest.maxCloudVisibility).lowercased()).",
+                           "Apple's on-device brain sees what Inglenook can read."]
+                        : ["Applies to every brain that leaves the device: Claude, ChatGPT, Gemini, Private Cloud Compute and Ollama.",
+                           "Apple's on-device brain sees what Inglenook can read, because it never leaves the device."])
+                } footer: {
+                    FooterText(ownKeyOnly
+                               ? "\(manifest.label(for: grant.cloudVisibility)) goes only to Claude, ChatGPT or Gemini on your own key."
+                               : "Applies to every brain that leaves the device.")
+                }
             }
 
             if grant.access == .readWrite && !writeTools.isEmpty {
@@ -612,6 +746,7 @@ struct ConnectorView: View {
                                 Text($0.label).tag($0)
                             }
                         }
+                        .tint(Brand.inkMuted)
                     }
                     if writeTools.contains(where: { grant.approval(for: $0.id) == .allowAndTell }) {
                         Toggle("Cloud brains may too", isOn: Binding(
@@ -623,12 +758,20 @@ struct ConnectorView: View {
                             }))
                     }
                 } header: {
-                    Text("When the brain proposes a change")
+                    SectionHeader("When the brain proposes a change")
                 } footer: {
                     FooterText(manifest.actsOnly
                                ? "Anything that leaves the house always waits for you. After Confirm, it goes only when you tap Send."
                                : "Allow and tell me makes the change, then shows it in Ask with Undo for 5 minutes. It applies to Apple's on-device model unless you let cloud brains too. Deletes, anything from an email, skills and AI apps on a Mac always wait for you.")
                 }
+            }
+
+            Section {
+                fact("Reads", manifest.reads)
+                fact("Writes", manifest.writes)
+                fact("Sends to", sendsTo)
+            } header: {
+                SectionHeader("What it does")
             }
 
             if manifest.id == .memory {
@@ -640,8 +783,14 @@ struct ConnectorView: View {
             if manifest.id == .profiles {
                 Section {
                     NavigationLink("People and profiles") { PeopleView() }
+                    HowThisWorksLink(paragraphs: [
+                        "At Ages and interests, a cloud brain sees each person as a label such as Child B, 9, with their likes, dislikes, food, access needs and memberships, and every allergy, because a suggestion that ignores one is worse than none.",
+                        "Names and notes go only to Claude, ChatGPT or Gemini on your own key, and only at Everything.",
+                        "Answers still show names on this device.",
+                        "With read and write, the brain can propose adding to a profile, under the learning switches in What Inglenook knows."
+                    ])
                 } footer: {
-                    FooterText("At Ages and interests, a cloud brain sees each person as a label such as Child B, 9, with their likes, dislikes, food, access needs and memberships, and every allergy, because a suggestion that ignores one is worse than none. Names and notes go only to Claude, ChatGPT or Gemini on your own key, and only at Everything. Answers still show names on this device. With read and write, the brain can propose adding to a profile, under the learning switches in What Inglenook knows.")
+                    FooterText("A cloud brain sees each person as a label such as Child B, 9, and every allergy. Names and notes go only at Everything, on your own key.")
                 }
             }
 
@@ -659,35 +808,10 @@ struct ConnectorView: View {
 
             if manifest.id == .capture {
                 Section {
-                    FooterText("When it's on, Capture is a button at the top of Today. Paste text, choose a photo or drop something on it, and Inglenook proposes the events and reminders it finds. Each waits for your tap, and adding them needs Calendars or Reminders set to read and write. With Apple's model as your brain, it reads each capture too, on this device. A cloud brain sees a capture only if you allow it below, and only after you tap Ask on the Capture sheet and see what goes.")
-                }
-            }
-
-            #if os(iOS)
-            if manifest.id == .capture {
-                Section {
-                    FooterText(grant.access > .off
-                               ? "In Photos, Safari, Messages or any app, share and choose Inglenook. It reads the text on this device, drops any picture and seals the text so only Inglenook can open it. Once you unlock Inglenook, Capture shows what it found, and the sealed copy is deleted. Anything not read within 24 hours is deleted unread, and at most 10 can wait. Links are never opened."
-                               : "With Capture on, Inglenook appears in the share sheet. Turning Capture off deletes anything waiting there, and its key.")
-                } header: {
-                    Text("Inglenook in the share sheet")
-                }
-            }
-            #endif
-
-            if manifest.id == .capture {
-                Section {
-                    Text("1. In Shortcuts, make a new shortcut and add the action Read this in Inglenook.")
-                    #if os(macOS)
-                    Text("2. Open the shortcut's details, turn on Use as Quick Action, then Share Menu. Let it receive images, PDFs and text.")
-                    #else
-                    Text("2. Open the shortcut's details and turn on Show in Share Sheet. Let it receive images, PDFs and text.")
-                    #endif
-                    Text("3. Check that the action's File is set to Shortcut Input.")
-                } header: {
-                    Text("Share to Inglenook")
+                    HowThisWorksLink(paragraphs: captureFacts)
+                    HowThisWorksLink("Share with a shortcut", paragraphs: Self.captureShortcutSteps)
                 } footer: {
-                    FooterText("Then, in Photos, Safari or Files, share and choose your shortcut. Inglenook opens, and once you unlock it, Capture shows what it found. Nothing is read before you unlock, and nothing is kept.")
+                    FooterText("With Capture on, a button at the top of Today reads what you paste, pick or share. Each thing it finds waits for your tap.")
                 }
             }
 
@@ -719,30 +843,54 @@ struct ConnectorView: View {
                 }
             }
 
-            // A source that only acts reads nothing, so there's nothing for a cloud brain to see, and
-            // Travel times shows a brain nothing at all.
-            if !manifest.actsOnly && manifest.ownKeyMaxCloudVisibility > .none {
-                Section {
-                    Picker("A cloud brain may see", selection: Binding(
-                        get: { grant.cloudVisibility },
-                        set: { visibility in
-                            var next = grant
-                            next.cloudVisibility = visibility
-                            Task { await model.setGrant(next, for: manifest.id) }
-                        })) {
-                        ForEach(manifest.cloudVisibilityChoices, id: \.self) { Text(manifest.label(for: $0)).tag($0) }
-                    }
-                    .disabled(!ready || grant.access == .off)
-                } footer: {
-                    if manifest.onlyForYourKey(grant.cloudVisibility) {
-                        FooterText("\(manifest.label(for: grant.cloudVisibility)) goes only to Claude, ChatGPT or Gemini on your own key, because you chose that account. Private Cloud Compute, Ollama, the Claude app and AI apps on the Mac still get \(manifest.label(for: manifest.maxCloudVisibility).lowercased()). Apple's on-device brain sees what Inglenook can read.")
-                    } else {
-                        FooterText("Applies to every brain that leaves the device: Claude, ChatGPT, Gemini, Private Cloud Compute and Ollama. Apple's on-device brain sees what Inglenook can read, because it never leaves the device.")
-                    }
-                }
-            }
         }
         .navigationTitle(manifest.name)
+    }
+
+    /// One line of What it does: a small muted label over its sentence, both from the leading edge.
+    private func fact(_ label: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.footnote)
+                .foregroundStyle(Brand.inkMuted)
+            Text(text)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Capture's privacy facts in full, behind How this works: what is read, kept and sent.
+    private var captureFacts: [String] {
+        var facts = [
+            "When it's on, Capture is a button at the top of Today. Paste text, choose a photo or drop something on it, and Inglenook proposes the events and reminders it finds.",
+            "Each waits for your tap, and adding them needs Calendars or Reminders set to read and write.",
+            "With Apple's model as your brain, it reads each capture too, on this device.",
+            "A cloud brain sees a capture only if you allow it under A cloud brain may see, and only after you tap Ask on the Capture sheet and see what goes."
+        ]
+        #if os(iOS)
+        facts += [
+            "With Capture on, Inglenook appears in the share sheet. In Photos, Safari, Messages or any app, share and choose Inglenook.",
+            "It reads the text on this device, drops any picture and seals the text so only Inglenook can open it.",
+            "Once you unlock Inglenook, Capture shows what it found, and the sealed copy is deleted. Anything not read within 24 hours is deleted unread, and at most 10 can wait. Links are never opened.",
+            "Turning Capture off deletes anything waiting there, and its key."
+        ]
+        #endif
+        return facts
+    }
+
+    /// Sharing through a shortcut of the user's own, step by step.
+    private static var captureShortcutSteps: [String] {
+        #if os(macOS)
+        let second = "2. Open the shortcut's details, turn on Use as Quick Action, then Share Menu. Let it receive images, PDFs and text."
+        #else
+        let second = "2. Open the shortcut's details and turn on Show in Share Sheet. Let it receive images, PDFs and text."
+        #endif
+        return [
+            "1. In Shortcuts, make a new shortcut and add the action Read this in Inglenook.",
+            second,
+            "3. Check that the action's File is set to Shortcut Input.",
+            "Then, in Photos, Safari or Files, share and choose your shortcut. Inglenook opens, and once you unlock it, Capture shows what it found. Nothing is read before you unlock, and nothing is kept."
+        ]
     }
 
     private var sendsTo: String {
@@ -775,13 +923,10 @@ struct ConnectorView: View {
                 next.remove(atOffsets: offsets)
                 setShortcuts(next)
             }
-            TextField("Name, as in the Shortcuts app", text: $newShortcut)
+            AddRow("Name, as in the Shortcuts app", text: $newShortcut, addLabel: "Add Shortcut", add: addShortcut)
                 .plainInput()
-                .onSubmit(addShortcut)
-            Button("Add Shortcut", action: addShortcut)
-                .disabled(newShortcut.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         } header: {
-            Text("Shortcuts it may open")
+            SectionHeader("Shortcuts it may open")
         } footer: {
             FooterText("Inglenook opens only these, by name, and tells the brain only these names. Spell each one as it is in the Shortcuts app.")
         }
@@ -824,7 +969,7 @@ struct SharedWithOthersView: View {
                         })) {
                         VStack(alignment: .leading) {
                             Text(item.title)
-                            Text(item.account).font(.footnote)
+                            Text(item.account).font(.footnote).foregroundStyle(Brand.inkMuted)
                         }
                     }
                 }
@@ -844,7 +989,7 @@ struct PeopleView: View {
         Form {
             Section {
                 if calendars.isEmpty {
-                    Text("Turn on Calendars or Reminders in Connections first.")
+                    NoticeRow("Turn on Calendars or Reminders in Connections first.")
                 }
                 ForEach(calendars) { calendar in
                     TextField(calendar.title, text: Binding(
@@ -859,7 +1004,7 @@ struct PeopleView: View {
                         }), prompt: Text("Who is \(calendar.title) for?"), axis: .vertical)
                 }
             } header: {
-                Text("Calendars and lists")
+                SectionHeader("Calendars and lists")
             } footer: {
                 FooterText("Type a family member's name next to each calendar or list. Clashes and briefings use these names.")
             }
@@ -872,7 +1017,7 @@ struct PeopleView: View {
                 NavigationLink {
                     StarsSettingsView()
                 } label: {
-                    LabeledContent("Chore stars", value: model.vault.stars.on ? "On" : "Off")
+                    ValueRow("Chore stars", value: model.vault.stars.on ? "On" : "Off")
                 }
             }
         }
@@ -885,6 +1030,15 @@ struct PeopleView: View {
 /// What may show outside Inglenook's lock, and when the morning notification arrives.
 struct BriefingSettingsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+
+    /// What to say to Siri, and what each phrase does.
+    private static let siriPhrases: [(phrase: String, does: String)] = [
+        ("What's on today in Inglenook", "Reads the briefing at the level above."),
+        ("Add a family event in Inglenook", "Opens Inglenook, which works the event out and asks you to confirm it."),
+        ("What's left to do in Inglenook", "Reads what's due today and overdue, at the level above, when Reminders are on."),
+        ("Add a chore in Inglenook", "Opens To do with the chore filled in, for you to check and add.")
+    ]
 
     var body: some View {
         let briefing = model.vault.briefing
@@ -908,6 +1062,12 @@ struct BriefingSettingsView: View {
                 if model.notificationsDenied {
                     Label("Notifications are off for Inglenook in the Settings app, so there's no morning notification. The widget and Siri still work.",
                           systemImage: "bell.slash")
+                    #if os(iOS)
+                    // A link the user taps: it opens Inglenook's page in the Settings app and sends nothing (rule 1).
+                    Button("Open Settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }
+                    #endif
                 }
             } footer: {
                 FooterText(explanation(for: briefing.level))
@@ -920,10 +1080,11 @@ struct BriefingSettingsView: View {
                         set: { on in Task { await model.setNudge(kind, on: on) } }
                     ))
                 }
+                HowThisWorksLink("How nudges work", paragraphs: Self.nudgeFacts + [nudgeLevel(briefing.level)])
             } header: {
-                Text("Nudges")
+                SectionHeader("Nudges")
             } footer: {
-                FooterText(nudgeExplanation(for: briefing.level))
+                FooterText("Each nudge comes once, at the morning notification time. " + nudgeLevel(briefing.level))
             }
 
             if model.vault.policy.grant(for: .calendar).access < .read {
@@ -931,35 +1092,46 @@ struct BriefingSettingsView: View {
                     Text("Calendars are off in Connections, so there's nothing to brief on yet.")
                 }
             } else if let preview = model.briefingPreview {
-                Section("Today's briefing") {
+                Section {
                     Text(preview.title).font(.headline)
                     ForEach(Array(preview.lines.enumerated()), id: \.offset) { _, line in
                         Text(line)
                     }
+                } header: {
+                    SectionHeader("Today's briefing")
                 }
             }
 
-            Section("Siri") {
-                Text("\u{201C}What's on today in Inglenook\u{201D} reads the briefing at the level above.")
-                Text("\u{201C}Add a family event in Inglenook\u{201D} opens Inglenook, which works the event out and asks you to confirm it.")
-                Text("\u{201C}What's left to do in Inglenook\u{201D} reads what's due today and overdue, at the level above, when Reminders are on.")
-                Text("\u{201C}Add a chore in Inglenook\u{201D} opens To do with the chore filled in, for you to check and add.")
+            Section {
+                ForEach(Self.siriPhrases, id: \.phrase) { item in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\u{201C}\(item.phrase)\u{201D}")
+                        Text(item.does)
+                            .font(.footnote)
+                            .foregroundStyle(Brand.inkMuted)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            } header: {
+                SectionHeader("Siri")
             }
         }
         .navigationTitle("Briefing")
     }
 
-    private func nudgeExplanation(for level: BriefingLevel) -> String {
-        let what = "A clash that wasn't there before, chores past their date, or a birthday in the next 3 days with nothing else planned. "
-            + "Each comes once, at the morning notification time, and is worked out when you open Inglenook. "
-            + "Time to leave comes 10 minutes before the leave-by time for an event with a place, and needs leave-by times on in Settings, Travel."
+    /// What sets a nudge off and when it comes, in full, behind How nudges work.
+    private static let nudgeFacts = [
+        "A clash that wasn't there before, chores past their date, or a birthday in the next 3 days with nothing else planned.",
+        "Each comes once, at the morning notification time, and is worked out when you open Inglenook.",
+        "Time to leave comes 10 minutes before the leave-by time for an event with a place, and needs leave-by times on in Settings, Travel."
+    ]
+
+    /// How much a nudge says, which follows the briefing level.
+    private func nudgeLevel(_ level: BriefingLevel) -> String {
         switch level {
-        case .off:
-            return what + " With Show set to Off, no nudge is sent."
-        case .summary:
-            return what + " At counts only, no titles or names."
-        case .details:
-            return what + " With titles and names, as in the briefing."
+        case .off: "With Show set to Off, no nudge is sent."
+        case .summary: "At counts only, no titles or names."
+        case .details: "With titles and names, as in the briefing."
         }
     }
 
@@ -986,20 +1158,18 @@ struct KnowsView: View {
         let memory = model.vault.policy.grant(for: .memory)
         Form {
             Section {
-                TextField("Add a fact, such as who drives on Tuesdays", text: $newFact)
-                Button("Remember") {
+                AddRow("Add a fact, such as who drives on Tuesdays", text: $newFact, addLabel: "Remember") {
                     let text = newFact.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !text.isEmpty else { return }
                     model.update { $0.memory.append(MemoryItem(text: text, origin: .user)) }
                     newFact = ""
                 }
-                .disabled(newFact.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
 
             Section {
                 if model.vault.memory.isEmpty {
                     Text("Nothing yet")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Brand.inkMuted)
                 }
                 ForEach(model.vault.memory) { item in
                     NavigationLink {
@@ -1009,7 +1179,7 @@ struct KnowsView: View {
                             Text(item.text)
                             Text("\(item.provenance). \(item.createdAt.formatted(date: .abbreviated, time: .omitted))")
                                 .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Brand.inkMuted)
                         }
                     }
                 }
@@ -1017,7 +1187,7 @@ struct KnowsView: View {
                     model.update { $0.memory.remove(atOffsets: offsets) }
                 }
             } header: {
-                Text("Facts")
+                SectionHeader("Facts")
             } footer: {
                 FooterText(memory.access >= .read
                     ? "Tap a fact to change or delete it. Brains see these as Memory in Connections allows."
@@ -1034,11 +1204,11 @@ struct KnowsView: View {
                         ForEach(kept.listings, id: \.self) { Text($0) }
                         Text("Kept \(kept.savedAt.formatted(date: .abbreviated, time: .shortened))")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Brand.inkMuted)
                     }
                     Button("Clear", role: .destructive) { model.forgetKeptPlace() }
                 } header: {
-                    Text("Where you were")
+                    SectionHeader("Where you were")
                 } footer: {
                     FooterText("Kept when Inglenook locked, to put back when you can carry on, such as when Photos is on again. Photo ids and ticks, never the pictures, and anything you had typed. Thrown away a day after it was kept.")
                 }
@@ -1052,7 +1222,7 @@ struct KnowsView: View {
                         ForEach(thread.listings, id: \.self) { Text($0) }
                         Text("Last used \(thread.touchedAt.formatted(date: .abbreviated, time: .shortened))")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Brand.inkMuted)
                     }
                     Button("Clear", role: .destructive) { model.forgetKeptThread() }
                 } header: {
@@ -1069,7 +1239,7 @@ struct KnowsView: View {
                     ValueRow("Recipes", value: RecipesView.count(model.meals.recipes.count))
                 }
             } header: {
-                Text("Meals")
+                SectionHeader("Meals")
             } footer: {
                 FooterText("Recipes you added. Tap to change or delete them.")
             }
@@ -1089,13 +1259,18 @@ struct KnowsView: View {
                         get: { memory.cloudMayAct },
                         set: { value in model.setCloudMayLearn(value) }))
                 }
+                HowThisWorksLink("How learning works", paragraphs: [
+                    "Ask me puts each new fact under Waiting for you. Learn and show me saves it, then shows it in Ask with Undo.",
+                    "Only your own questions can learn without asking, and only with Apple's on-device brain unless you let cloud brains too.",
+                    "Learning keeps the fact, never the event, email or photo it came from.",
+                    "Facts need Memory, and profiles need Profiles, set to read and write in Connections."
+                ] + (model.extraSupport.has(.learning)
+                    ? ["Check-ins at Ask me counts patterns in their history and offers changes for you to choose. Off stops the counting and the offers; the history itself is kept."]
+                    : []))
             } header: {
-                Text("Learning from")
+                SectionHeader("Learning from")
             } footer: {
-                FooterText("Ask me puts each new fact under Waiting for you. Learn and show me saves it, then shows it in Ask with Undo. Only your own questions can learn without asking, and only with Apple's on-device brain unless you let cloud brains too. Learning keeps the fact, never the event, email or photo it came from. Facts need Memory, and profiles need Profiles, set to read and write in Connections."
-                    + (model.extraSupport.has(.learning)
-                        ? " Check-ins at Ask me counts patterns in their history and offers changes for you to choose. Off stops the counting and the offers; the history itself is kept."
-                        : ""))
+                FooterText("Ask me puts each new fact under Waiting for you. Learning keeps the fact, never the event, email or photo it came from.")
             }
         }
         .navigationTitle("What Inglenook knows")
@@ -1117,17 +1292,6 @@ struct FactEditor: View {
                 FooterText("\(item.provenance). \(item.createdAt.formatted(date: .long, time: .omitted)).")
             }
             Section {
-                Button("Save") {
-                    let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !words.isEmpty else { return }
-                    model.update { vault in
-                        guard let index = vault.memory.firstIndex(where: { $0.id == item.id }) else { return }
-                        vault.memory[index].text = words
-                        if vault.memory[index].origin == .brain { vault.memory[index].edited = true }
-                    }
-                    dismiss()
-                }
-                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || text == item.text)
                 Button("Delete", role: .destructive) {
                     model.update { $0.memory.removeAll { $0.id == item.id } }
                     dismiss()
@@ -1135,7 +1299,27 @@ struct FactEditor: View {
             }
         }
         .navigationTitle("Fact")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save", action: save)
+                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || text == item.text)
+            }
+        }
         .onAppear { text = item.text }
+    }
+
+    private func save() {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty else { return }
+        model.update { vault in
+            guard let index = vault.memory.firstIndex(where: { $0.id == item.id }) else { return }
+            vault.memory[index].text = words
+            if vault.memory[index].origin == .brain { vault.memory[index].edited = true }
+        }
+        dismiss()
     }
 }
 
@@ -1164,7 +1348,8 @@ struct LedgerView: View {
                             Text(record.bytesSent > 0 ? "\(record.purpose), \(record.bytesSent) bytes" : record.purpose)
                             Text(record.sources.isEmpty ? "No sources shared" : "Shared: " + record.sources.map { ConnectorManifest.manifest(for: $0).name }.joined(separator: ", "))
                                 .font(.footnote)
-                            Text(record.date, format: .dateTime).font(.footnote)
+                                .foregroundStyle(Brand.inkMuted)
+                            Text(record.date, format: .dateTime).font(.footnote).foregroundStyle(Brand.inkMuted)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -1242,7 +1427,8 @@ struct ActionLogView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(record.summary).font(.headline)
                     Text(record.undone ? "\(record.by). Undone" : record.by)
-                    Text(record.date, format: .dateTime).font(.footnote)
+                        .foregroundStyle(Brand.inkMuted)
+                    Text(record.date, format: .dateTime).font(.footnote).foregroundStyle(Brand.inkMuted)
                 }
                 .accessibilityElement(children: .combine)
             }

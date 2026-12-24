@@ -169,6 +169,12 @@ struct ReviewFixesTests {
         #expect(SetupStep.reminders.status(in: vault) == "Off")
         #expect(SetupStep.briefing.status(in: vault) == BriefingSettings.off.level.label)
         #expect(SetupStep.brain.status(in: vault) == BrainKind.onDevice.name)
+        // Nothing is ticked on a new vault but the brain, which is optional.
+        #expect(!SetupStep.calendars.isDone(in: vault))
+        #expect(!SetupStep.reminders.isDone(in: vault))
+        #expect(!SetupStep.briefing.isDone(in: vault))
+        #expect(SetupStep.brain.isDone(in: vault))
+        #expect(!vault.app.welcomeSeen)
         #expect(!vault.app.setupHidden)
     }
 

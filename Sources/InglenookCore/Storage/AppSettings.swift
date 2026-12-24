@@ -53,17 +53,20 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var setupHidden: Bool
     /// How long a conversation in Ask, and the changes waiting for a tap, are kept across a lock.
     public var keepConversations: ConversationKeep
+    /// True once the person has seen the welcome that opens over Today on the first run.
+    public var welcomeSeen: Bool
 
     public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false,
-                keepConversations: ConversationKeep = .standard) {
+                keepConversations: ConversationKeep = .standard, welcomeSeen: Bool = false) {
         self.lockAfter = lockAfter
         self.setupHidden = setupHidden
         self.keepConversations = keepConversations
+        self.welcomeSeen = welcomeSeen
     }
 
     public static let standard = AppSettings()
 
-    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, keepConversations }
+    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, keepConversations, welcomeSeen }
 
     /// A choice this build can't read, from a newer one, falls back to the stricter one: locking at
     /// once, and keeping no conversation. A vault saved before conversations could be kept has no
@@ -77,5 +80,6 @@ public struct AppSettings: Codable, Sendable, Equatable {
         } else {
             keepConversations = .standard
         }
+        welcomeSeen = (try? c.decodeIfPresent(Bool.self, forKey: .welcomeSeen)) ?? false
     }
 }

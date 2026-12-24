@@ -15,7 +15,7 @@ struct TidyView: View {
     @State private var result: String?
 
     /// One kind of delete, saved with one commit.
-    enum Batch: String, Identifiable {
+    enum Batch: String, Identifiable, CaseIterable {
         case events = "calendar.deleteMany"
         case calendars = "calendar.deleteCalendars"
         case reminders = "reminders.deleteMany"
@@ -46,6 +46,10 @@ struct TidyView: View {
             }
         }
         .navigationTitle("Tidy")
+        // Delete, always in reach at the bottom, as Move is on Clean up. It still asks first.
+        .safeAreaInset(edge: .bottom) {
+            if let findings, !findings.isEmpty || result != nil { deleteBar }
+        }
         .task { await scan() }
         .confirmationDialog(asking.map(question) ?? "", isPresented: Binding(
             get: { asking != nil }, set: { if !$0 { asking = nil } }), titleVisibility: .visible, presenting: asking) { batch in
@@ -59,9 +63,8 @@ struct TidyView: View {
     private func found(_ findings: TidyFindings, library: TidyLibrary) -> some View {
         Section {
             counts(findings.counts)
-            if let result { Text(result) }
         } header: {
-            Text(before == nil ? "On this device" : "Now").foregroundStyle(Color.primary)
+            SectionHeader(before == nil ? "On this device" : "Now")
         } footer: {
             if let before { FooterText("Before: " + summary(before)) }
         }
@@ -73,18 +76,14 @@ struct TidyView: View {
 
         if !findings.duplicates.isEmpty {
             Section {
-                selectAll(findings.duplicateExtras.map(\.id))
                 ForEach(findings.duplicates) { set in
-                    Toggle(isOn: binding(for: set.extras.map(\.id))) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(set.kept.title.isEmpty ? "Untitled" : set.kept.title)
-                            Text(when(set.kept) + ". Keeps the one in " + calendarTitle(set.kept.calendarID, library)).font(.footnote)
-                        }
-                    }
+                    pick(set.kept.title.isEmpty ? "Untitled" : set.kept.title,
+                         when(set.kept) + ". Keeps the one in " + calendarTitle(set.kept.calendarID, library),
+                         ids: set.extras.map(\.id))
                 }
-                deleteButton(.events, ids: findings.duplicateExtras.map(\.id), allowed: canWrite(.calendar))
             } header: {
-                Text("Duplicate events: \(findings.duplicateExtras.count)").foregroundStyle(Color.primary)
+                SelectionHeader(title: "Duplicate events: \(findings.duplicateExtras.count)",
+                                ids: findings.duplicateExtras.map(\.id), chosen: $chosen)
             } footer: {
                 FooterText("The same title at the same times. Repeating events, and events in read-only, subscribed or birthday calendars, are left alone.")
             }
@@ -93,16 +92,13 @@ struct TidyView: View {
         if !findings.staleCalendars.isEmpty {
             Section {
                 ForEach(findings.staleCalendars) { calendar in
-                    Toggle(isOn: binding(for: [calendar.id])) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(calendar.title)
-                            Text(calendar.isSubscribed ? "Subscribed, \(calendar.accountTitle)" : calendar.accountTitle).font(.footnote)
-                        }
-                    }
+                    pick(calendar.title,
+                         calendar.isSubscribed ? "Subscribed, \(calendar.accountTitle)" : calendar.accountTitle,
+                         ids: [calendar.id])
                 }
-                deleteButton(.calendars, ids: findings.staleCalendars.map(\.id), allowed: canWrite(.calendar))
             } header: {
-                Text("Unused calendars: \(findings.staleCalendars.count)").foregroundStyle(Color.primary)
+                SelectionHeader(title: "Unused calendars: \(findings.staleCalendars.count)",
+                                ids: findings.staleCalendars.map(\.id), chosen: $chosen)
             } footer: {
                 FooterText("Nothing in them from a year ago to a year ahead. Your default calendar and each account's last calendar stay. If iOS won't remove a subscribed calendar, Inglenook shows you where to do it.")
             }
@@ -110,18 +106,13 @@ struct TidyView: View {
 
         if !findings.oldReminders.isEmpty {
             Section {
-                selectAll(findings.oldReminders.map(\.id))
                 ForEach(findings.oldReminders) { reminder in
-                    Toggle(isOn: binding(for: [reminder.id])) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(reminder.title.isEmpty ? "Untitled" : reminder.title)
-                            Text(completedText(reminder, library)).font(.footnote)
-                        }
-                    }
+                    pick(reminder.title.isEmpty ? "Untitled" : reminder.title, completedText(reminder, library),
+                         ids: [reminder.id])
                 }
-                deleteButton(.reminders, ids: findings.oldReminders.map(\.id), allowed: canWrite(.reminders))
             } header: {
-                Text("Ticked off over a year ago: \(findings.oldReminders.count)").foregroundStyle(Color.primary)
+                SelectionHeader(title: "Ticked off over a year ago: \(findings.oldReminders.count)",
+                                ids: findings.oldReminders.map(\.id), chosen: $chosen)
             } footer: {
                 FooterText("Repeating reminders and read-only lists are left alone. A shared list changes for everyone in it.")
             }
@@ -130,16 +121,11 @@ struct TidyView: View {
         if !findings.emptyLists.isEmpty {
             Section {
                 ForEach(findings.emptyLists) { list in
-                    Toggle(isOn: binding(for: [list.id])) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(list.title)
-                            Text(list.accountTitle).font(.footnote)
-                        }
-                    }
+                    pick(list.title, list.accountTitle, ids: [list.id])
                 }
-                deleteButton(.lists, ids: findings.emptyLists.map(\.id), allowed: canWrite(.reminders))
             } header: {
-                Text("Empty lists: \(findings.emptyLists.count)").foregroundStyle(Color.primary)
+                SelectionHeader(title: "Empty lists: \(findings.emptyLists.count)",
+                                ids: findings.emptyLists.map(\.id), chosen: $chosen)
             } footer: {
                 FooterText("No reminders in them, open or ticked off. Your default list and each account's last list stay. A shared list goes for everyone in it.")
             }
@@ -147,21 +133,74 @@ struct TidyView: View {
 
         if !canWrite(.calendar) || !canWrite(.reminders) {
             Section {
-                FooterText("To delete, set Calendars or Reminders to Read and write in Connections.")
+                NoticeRow("To delete, set Calendars or Reminders to Read and write in Connections.", kind: .warning)
             }
         }
     }
 
+    /// One thing that could go: a row that selects on a tap, with a circle that fills, as rows
+    /// are selected in Reminders and Mail.
+    private func pick(_ title: String, _ detail: String, ids: [String]) -> some View {
+        let on = !ids.isEmpty && Set(ids).isSubset(of: chosen)
+        return Button {
+            if on { chosen.subtract(ids) } else { chosen.formUnion(ids) }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(on ? Color.accentColor : Brand.inkMuted)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(Color.primary)
+                    Text(detail).font(.footnote).foregroundStyle(Brand.inkMuted)
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    @ViewBuilder
     private func counts(_ counts: TidyCounts) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if model.sources.calendarAllowed {
-                Text(TidyRules.count(counts.events, "event", "events") + " from a year ago to a year ahead")
-                Text(TidyRules.count(counts.calendars, "calendar", "calendars"))
+        if model.sources.calendarAllowed {
+            ValueRow("Events, from a year ago to a year ahead", value: "\(counts.events)")
+            ValueRow("Calendars", value: "\(counts.calendars)")
+        }
+        if model.sources.remindersAllowed {
+            ValueRow("Reminders ticked off", value: "\(counts.completedReminders)")
+            ValueRow("Lists", value: "\(counts.lists)")
+        }
+    }
+
+    /// One Delete for each kind with something selected, since each kind is its own change and
+    /// asks its own question. With nothing selected, one that can't be tapped.
+    private var deleteBar: some View {
+        let batches = Batch.allCases.filter { !picked($0).isEmpty }
+        return SelectionActionBar(result: result) {
+            if batches.isEmpty {
+                Button(role: .destructive) {} label: {
+                    Text("Delete").frame(maxWidth: .infinity)
+                }
+                .disabled(true)
             }
-            if model.sources.remindersAllowed {
-                Text(TidyRules.count(counts.completedReminders, "reminder", "reminders") + " ticked off")
-                Text(TidyRules.count(counts.lists, "list", "lists"))
+            ForEach(batches) { batch in
+                Button(role: .destructive) {
+                    asking = batch
+                } label: {
+                    Text(label(batch)).frame(maxWidth: .infinity)
+                }
+                .disabled(working || !allowed(batch))
             }
+        }
+    }
+
+    private func allowed(_ batch: Batch) -> Bool {
+        switch batch {
+        case .events, .calendars: canWrite(.calendar)
+        case .reminders, .lists: canWrite(.reminders)
         }
     }
 
@@ -175,12 +214,6 @@ struct TidyView: View {
                       TidyRules.count(counts.lists, "list", "lists")]
         }
         return parts.joined(separator: ", ") + "."
-    }
-
-    private func deleteButton(_ batch: Batch, ids: [String], allowed: Bool) -> some View {
-        let count = chosen.intersection(ids).count
-        return Button(label(batch, count: count), role: .destructive) { asking = batch }
-            .disabled(count == 0 || working || !allowed)
     }
 
     private func label(_ batch: Batch) -> String { label(batch, count: picked(batch).count) }
@@ -231,19 +264,6 @@ struct TidyView: View {
     }
 
     private func canWrite(_ id: ConnectorID) -> Bool { model.vault.policy.allows(.write, on: id) }
-
-    private func selectAll(_ ids: [String]) -> some View {
-        let all = Set(ids).isSubset(of: chosen)
-        return Button(all ? "Choose none" : "Choose all") {
-            if all { chosen.subtract(ids) } else { chosen.formUnion(ids) }
-        }
-    }
-
-    private func binding(for ids: [String]) -> Binding<Bool> {
-        Binding(
-            get: { !ids.isEmpty && Set(ids).isSubset(of: chosen) },
-            set: { on in if on { chosen.formUnion(ids) } else { chosen.subtract(ids) } })
-    }
 
     private func calendarTitle(_ id: String, _ library: TidyLibrary) -> String {
         library.calendars.first { $0.id == id }?.title ?? "a calendar"

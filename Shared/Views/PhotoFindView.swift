@@ -48,6 +48,10 @@ struct PhotoFindView: View {
             }
         }
         .navigationTitle("Find")
+        // The Move button, always in reach at the bottom, as on Clean up.
+        .safeAreaInset(edge: .bottom) {
+            if failure == nil, searching == nil, found?.isEmpty == false { moveBar }
+        }
         .onDisappear { searching?.cancel() }
     }
 
@@ -129,33 +133,44 @@ struct PhotoFindView: View {
 
     @ViewBuilder
     private func results(_ photos: [FoundPhoto]) -> some View {
+        let showing = Array(photos.prefix(shown))
         Section {
             if photos.isEmpty {
                 Text("No photos found.")
             } else {
-                selectAll(photos.prefix(shown).map(\.id))
-                ForEach(photos.prefix(shown)) { photo in row(photo) }
+                // A grid with a tick on each, as on Clean up. Tapping a photo opens it larger.
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 3)], spacing: 3) {
+                    ForEach(showing) { photo in cell(photo) }
+                }
+                .listRowInsets(EdgeInsets(top: 3, leading: 3, bottom: 3, trailing: 3))
                 if photos.count > shown {
-                    Text("Showing the newest \(shown). Add a date or a word to narrow the search.")
+                    NoticeRow("Showing the newest \(shown). Add a date or a word to narrow the search.")
+                }
+                if !canMove {
+                    NoticeRow("Set Photos to Read and write to move photos.", kind: .warning)
                 }
             }
         } header: {
-            Text(header(photos)).foregroundStyle(Color.primary)
+            SelectionHeader(title: header(photos), ids: showing.map(\.id), chosen: $chosen)
         } footer: {
-            if let note { FooterText(note) }
-        }
-
-        if !photos.isEmpty {
-            Section {
-                Button(PhotoCleanupRules.moveLabel(chosen.count), role: .destructive) {
-                    Task { await move() }
+            VStack(alignment: .leading, spacing: 6) {
+                if let note { FooterText(note) }
+                if !photos.isEmpty {
+                    FooterText("Photos asks before anything moves. Favourites, hidden photos and the last photo of a burst always stay.")
                 }
-                .disabled(chosen.isEmpty || moving || !canMove)
-                if let result { Text(result) }
-            } footer: {
-                FooterText((canMove ? "" : "Set Photos to Read and write to move photos. ")
-                           + "Photos asks before anything moves. Favourites, hidden photos and the last photo of a burst always stay.")
             }
+        }
+    }
+
+    private var moveBar: some View {
+        SelectionActionBar(result: result) {
+            Button(role: .destructive) {
+                Task { await move() }
+            } label: {
+                Text(PhotoCleanupRules.moveLabel(chosen.count))
+                    .frame(maxWidth: .infinity)
+            }
+            .disabled(chosen.isEmpty || moving || !canMove)
         }
     }
 
@@ -166,42 +181,39 @@ struct PhotoFindView: View {
         return count
     }
 
-    private func row(_ photo: FoundPhoto) -> some View {
+    /// One square: the photo, which opens it larger, and the tick in its corner, which selects it.
+    private func cell(_ photo: FoundPhoto) -> some View {
         let isChosen = chosen.contains(photo.id)
-        return HStack(spacing: 12) {
+        let spoken = Self.dateText(photo) + (photo.labelText.isEmpty ? "" : ", " + photo.labelText)
+        return NavigationLink {
+            FoundPhotoView(photo: photo, chosen: $chosen) { findNear(photo) }
+        } label: {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay { PhotoThumbnail(id: photo.id, side: 120) }
+                .overlay { if isChosen { Color.white.opacity(0.3) } }
+                .clipped()
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Photo from \(spoken)")
+        .overlay(alignment: .bottomTrailing) {
             Button {
                 if isChosen { chosen.remove(photo.id) } else { chosen.insert(photo.id) }
             } label: {
-                Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
+                SelectionBadge(selected: isChosen)
+                    .padding(4)
+                    .frame(minWidth: 44, minHeight: 44, alignment: .bottomTrailing)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel("Choose")
-            .accessibilityValue(isChosen ? "Chosen" : "Not chosen")
-
-            NavigationLink {
-                FoundPhotoView(photo: photo, chosen: $chosen) { findNear(photo) }
-            } label: {
-                HStack(spacing: 12) {
-                    PhotoThumbnail(id: photo.id, side: 56)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(Self.dateText(photo))
-                        if !photo.labelText.isEmpty { Text(photo.labelText).font(.footnote) }
-                    }
-                }
-            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Select photo from \(spoken)")
+            .accessibilityAddTraits(isChosen ? .isSelected : [])
         }
     }
 
     static func dateText(_ photo: FoundPhoto) -> String {
         photo.created.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "No date"
-    }
-
-    private func selectAll(_ ids: [String]) -> some View {
-        let all = Set(ids).isSubset(of: chosen)
-        return Button(all ? "Choose none" : "Choose all") {
-            if all { chosen.subtract(ids) } else { chosen.formUnion(ids) }
-        }
     }
 
     private var canMove: Bool { model.vault.policy.allows(.write, on: .photos) }
@@ -233,7 +245,7 @@ private struct FoundPhotoView: View {
                 if !photo.labelText.isEmpty { ValueRow("Found as", value: photo.labelText) }
             }
             Section {
-                Toggle("Chosen", isOn: Binding(
+                Toggle("Selected", isOn: Binding(
                     get: { chosen.contains(photo.id) },
                     set: { on in if on { chosen.insert(photo.id) } else { chosen.remove(photo.id) } }))
                 Button("Photos taken near this") {

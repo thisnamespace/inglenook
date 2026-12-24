@@ -4,7 +4,8 @@ Run from the repository root: python3 scripts/make-colours.py
 
 Only the brand's own colours become assets (docs/design/native.md): `AccentColor` holds `tile`,
 and the four meanings and the person colours get a set each. Surfaces and text come from the
-system, so they get none.
+system, so they get none, apart from `InkMuted`: the system's secondary label misses 4.5:1 on a
+grouped background. With Increase Contrast on, `InkMuted` is the label colour itself.
 """
 import json
 import pathlib
@@ -14,7 +15,7 @@ CATALOGUES = ["Assets/iOS/Assets.xcassets", "Assets/macOS/Assets.xcassets", "Ass
 # Colour set name to token name.
 SETS = {"AccentColor": "tile"}
 for token in ["tile-ink", "tile-wash", "on-tile", "ember", "ember-ink", "ember-wash", "brass", "brass-ink",
-              "brass-wash", "danger", "danger-wash"] + [f"person-{n}" for n in range(1, 7)]:
+              "brass-wash", "danger", "danger-wash", "ink-muted"] + [f"person-{n}" for n in range(1, 7)]:
     SETS["".join(part.capitalize() for part in token.split("-"))] = token
 
 INFO = {"author": "xcode", "version": 1}
@@ -32,7 +33,15 @@ def colour_set(value):
         "color": {"color-space": "srgb", "components": components(value["dark"])},
         "idiom": "universal",
     }
-    return {"colors": [light, dark], "info": INFO}
+    colours = [light, dark]
+    if "light-high" in value:
+        for key, appearances in [("light-high", []), ("dark-high", [{"appearance": "luminosity", "value": "dark"}])]:
+            colours.append({
+                "appearances": appearances + [{"appearance": "contrast", "value": "high"}],
+                "color": {"color-space": "srgb", "components": components(value[key])},
+                "idiom": "universal",
+            })
+    return {"colors": colours, "info": INFO}
 
 
 def main():

@@ -4,6 +4,7 @@ import SwiftUI
 /// Settings, Week names: names that take turns week by week, for two-week timetables and shared care.
 struct WeekNamesView: View {
     @Environment(AppModel.self) private var model
+    @State private var newName = ""
 
     private var cycle: WeekCycle { model.vault.weekCycle }
 
@@ -19,25 +20,38 @@ struct WeekNamesView: View {
 
             if cycle.on {
                 Section {
+                    let removable = cycle.names.count > WeekCycle.minNames
                     ForEach(Array(cycle.names.enumerated()), id: \.offset) { index, name in
                         HStack {
                             WeekNameField(index: index, name: name) { rename(at: index, to: $0) }
-                            if cycle.names.count > WeekCycle.minNames {
-                                Button("Remove", role: .destructive) { remove(at: index) }
-                                    .buttonStyle(.borderless)
-                                    .accessibilityLabel("Remove \(name)")
+                            #if os(macOS)
+                            // The Mac has no swipe, so the button stays, as in Shortcuts it may open.
+                            if removable {
+                                Button(role: .destructive) { remove(at: index) } label: {
+                                    Label("Remove \(name)", systemImage: "minus.circle")
+                                }
+                                .labelStyle(.iconOnly)
+                                .buttonStyle(.borderless)
+                            }
+                            #endif
+                        }
+                        .contextMenu {
+                            if removable {
+                                Button("Remove \(name)", role: .destructive) { remove(at: index) }
                             }
                         }
+                        .deleteDisabled(!removable)
                     }
+                    // Highest first, so each offset still points at its own name.
+                    .onDelete { offsets in offsets.sorted(by: >).forEach(remove(at:)) }
                     if cycle.names.count < WeekCycle.maxNames {
-                        Button("Add a name") {
-                            model.setWeekCycle { $0 = $0.renamed($0.names + [WeekCycle.fallbackName($0.names.count)]) }
-                        }
+                        AddRow("Another name", text: $newName, addLabel: "Add a name", add: addName)
                     }
                 } header: {
-                    Text("Names, in order")
+                    SectionHeader("Names, in order")
                 } footer: {
-                    FooterText("Up to \(WeekCycle.maxNames) names of up to \(WeekCycle.maxNameLength) letters each.")
+                    FooterText("Up to \(WeekCycle.maxNames) names of up to \(WeekCycle.maxNameLength) letters each."
+                        + (cycle.names.count > WeekCycle.minNames ? " Swipe a name to remove it." : ""))
                 }
 
                 Section {
@@ -72,6 +86,13 @@ struct WeekNamesView: View {
             names[index] = text
             cycle = cycle.renamed(names)
         }
+    }
+
+    private func addName() {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, cycle.names.count < WeekCycle.maxNames else { return }
+        model.setWeekCycle { $0 = $0.renamed($0.names + [name]) }
+        newName = ""
     }
 
     private func remove(at index: Int) {

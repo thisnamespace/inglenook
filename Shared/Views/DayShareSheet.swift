@@ -55,16 +55,16 @@ struct DayShareSheet: View {
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } header: {
-                    Text("What they'll get").foregroundStyle(Color.primary)
+                    SectionHeader("What they'll get")
                 } footer: {
                     FooterText("Never notes, links, who else is invited or which calendar it's in.")
                 }
 
+                // Share is in the toolbar, as a form's named action. The badge says where it goes.
                 Section {
-                    ShareLink(item: text) {
-                        Label("Share", systemImage: "square.and.arrow.up")
-                    }
                     BoundaryBadge(leavesTo: "the app you pick")
+                } footer: {
+                    FooterText("Nothing goes until you tap Share and pick an app.")
                 }
             }
             .navigationTitle("Share the day")
@@ -72,11 +72,16 @@ struct DayShareSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    // Words only: iOS's share sheet opens on the tap (rule 4).
+                    ShareLink(item: text) { Text("Share") }
                 }
             }
         }
+        .presentationDetents([.medium, .large])
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 520)
         #endif

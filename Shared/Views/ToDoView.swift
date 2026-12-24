@@ -25,6 +25,10 @@ struct ToDoView: View {
     @State private var search = ""
     @State private var findHandled = 0
     @FocusState private var searchFocused: Bool
+    /// The row at the foot of the list: a title typed there is added on Return.
+    @State private var quickTitle = ""
+    @FocusState private var quickFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The board's sections with only the reminders that match the search, by title or by whose they are.
     private func matching(_ sections: [ToDoBoard.Section]) -> [ToDoBoard.Section] {
@@ -45,6 +49,8 @@ struct ToDoView: View {
         let shown = person.flatMap { filters.contains($0) ? $0 : nil }
         let board = model.toDoBoard(for: shown)
         let sections = matching(board.sections)
+        // With everything on screen in one list, its name on every row says nothing.
+        let showsList = Set(sections.flatMap(\.items).map(\.listTitle)).count > 1
 
         NavigationStack {
             List {
@@ -54,6 +60,9 @@ struct ToDoView: View {
                             title: "Reminders are off",
                             systemImage: "checklist",
                             message: "Turn them on in Settings, Connections. Inglenook reads them on this device only.")
+                        NavigationLink("Open Reminders in Connections") {
+                            ConnectorView(manifest: ConnectorManifest.manifest(for: .reminders))
+                        }
                     }
                 } else {
                     TaskTimerSection(onError: { error = $0 })
@@ -79,8 +88,11 @@ struct ToDoView: View {
                                 title: "Nothing to do",
                                 systemImage: "checkmark.circle",
                                 message: model.canWriteReminders
-                                    ? "Add a reminder or a chore with the plus button."
+                                    ? "Add a reminder or a chore, here or with the plus button."
                                     : "Reminders you add in Apple's Reminders app show here.")
+                            if model.canWriteReminders {
+                                Button("Add a reminder") { seed = ReminderSeed(person: newPerson(shown)) }
+                            }
                         }
                     }
 
@@ -92,13 +104,30 @@ struct ToDoView: View {
                     }
 
                     ForEach(sections) { section in
-                        Section(section.kind.title) {
+                        Section {
                             ForEach(section.items) { reminder in
                                 ReminderRow(
                                     reminder: reminder,
+                                    showsList: showsList,
+                                    showsRunningTimer: true,
                                     onEdit: { seed = ReminderSeed(existing: reminder) },
                                     onError: { error = $0 })
                             }
+                        } header: {
+                            SectionHeader(section.kind.title)
+                        }
+                    }
+
+                    // As at the foot of a list in Apple's Reminders: type a title, press Return.
+                    // The person's own words and their own act, written the way the form writes one.
+                    if model.canWriteReminders, search.isEmpty, !board.sections.isEmpty {
+                        Section {
+                            TextField("New reminder", text: $quickTitle)
+                                .focused($quickFocused)
+                                .submitLabel(.done)
+                                .onSubmit { addQuick(for: newPerson(shown)) }
+                        } footer: {
+                            FooterText("Press Return to add it, with no date. The plus button has the rest.")
                         }
                     }
 
@@ -114,13 +143,16 @@ struct ToDoView: View {
             .safeAreaInset(edge: .bottom) {
                 if let award = model.lastStar {
                     StarBanner(award: award)
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            .animation(.default, value: model.lastStar?.id)
+            .sensoryFeedback(trigger: model.lastStar?.id) { _, awarded in awarded == nil ? nil : .success }
             .asksFromHere()
             .toolbar {
                 if model.canWriteReminders {
                     Button {
-                        seed = ReminderSeed(person: shown == ToDoBoardBuilder.everyone ? nil : shown)
+                        seed = ReminderSeed(person: newPerson(shown))
                     } label: {
                         Label("Add reminder", systemImage: "plus")
                     }
@@ -158,6 +190,26 @@ struct ToDoView: View {
 }
 
 extension ToDoView {
+    /// Whose list a new reminder is offered for: the person shown, or no one for All and Everyone.
+    private func newPerson(_ shown: String?) -> String? {
+        shown == ToDoBoardBuilder.everyone ? nil : shown
+    }
+
+    /// Adds what was typed at the foot of the list, in the list the form would start on, with no
+    /// date. The field keeps the cursor, so several can be typed one after another.
+    private func addQuick(for person: String?) {
+        let draft = ReminderDraft(title: quickTitle.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard draft.problems.isEmpty else { return }
+        do {
+            _ = try model.saveReminder(
+                draft, listID: model.sources.reminderListID(forPerson: person, personTags: model.vault.personTags))
+            quickTitle = ""
+            quickFocused = true
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
     /// Inglenook's own field, not `.searchable`: the system's field clips its text at the largest
     /// sizes, and Apple's accessibility audit fails it (as with `EmptyState`).
     private var searchField: some View {
@@ -187,6 +239,10 @@ extension ToDoView {
 struct ReminderRow: View {
     @Environment(AppModel.self) private var model
     let reminder: FamilyReminder
+    /// False where every row on screen is in the same list, so its name isn't repeated.
+    var showsList = true
+    /// True on To do, where a row with the timer running on it says so with a button.
+    var showsRunningTimer = false
     /// Set where tapping the title should open the form.
     var onEdit: (() -> Void)?
     let onError: (String) -> Void
@@ -197,7 +253,7 @@ struct ReminderRow: View {
         if let due = ToDoBoardBuilder.dueLabel(for: reminder, now: Date(), calendar: .current) { parts.append(due) }
         if let person = reminder.person {
             parts.append(person)
-        } else if !reminder.listTitle.isEmpty {
+        } else if showsList, !reminder.listTitle.isEmpty {
             parts.append(reminder.listTitle)
         }
         if reminder.isChore { parts.append(reminder.repeats.label) }
@@ -222,6 +278,21 @@ struct ReminderRow: View {
                     .accessibilityHint("Opens it to change")
             } else {
                 text
+            }
+
+            // Only while a timer is running on this to-do: the way to see it, change it or stop it.
+            if showsRunningTimer, timerIsOnThis {
+                Button {
+                    choosingTimer = true
+                } label: {
+                    Image(systemName: "timer")
+                        .imageScale(.large)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Timer running on \(reminder.title)")
+                .accessibilityHint("Changes or stops it")
             }
         }
         // Swipe right to tick off, as in Apple's Reminders.
@@ -268,11 +339,16 @@ struct ReminderRow: View {
             ForEach(TaskTimer.presets, id: \.self) { minutes in
                 Button("\(minutes) minutes") { Task { await model.startTimer(on: reminder, minutes: minutes) } }
             }
+            if timerIsOnThis {
+                Button("Stop the timer") { Task { await model.stopTimer() } }
+            }
         } message: {
             Text(model.taskTimer == nil ? "It shows on Today and on the Lock Screen while it runs."
                                         : "This takes the place of the timer already running.")
         }
     }
+
+    private var timerIsOnThis: Bool { model.taskTimer?.reminderID == reminder.id }
 
     private func toggleDone() {
         do { try model.setReminder(reminder, done: !reminder.isDone) } catch { onError(error.localizedDescription) }
@@ -287,7 +363,7 @@ struct ReminderRow: View {
             Text(reminder.title)
                 .strikethrough(reminder.isDone)
             if !detail.isEmpty {
-                Text(detail).font(.footnote)
+                Text(detail).font(.footnote).foregroundStyle(Brand.inkMuted)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
