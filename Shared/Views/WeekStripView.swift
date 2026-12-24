@@ -1,0 +1,98 @@
+import InglenookCore
+import SwiftUI
+
+/// The week at the top of Today: today and the six days after it, as in Calendar. A tap shows
+/// that day. Today has a ring, the day on show is filled, and a dot says a day has something on.
+/// The shape says which is which, and VoiceOver hears it in words.
+struct WeekStripView: View {
+    let days: [Date]
+    let selected: Date
+    let now: Date
+    /// How many events each day has.
+    let count: (Date) -> Int
+    let onSelect: (Date) -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var widthClass
+    @ScaledMetric(relativeTo: .title3) private var disc: CGFloat = 36
+
+    /// How many days fit across. All seven, except on an iPhone at the largest text sizes, where
+    /// the strip keeps its one row and scrolls sideways instead of squeezing the numbers.
+    private var across: Int {
+        guard widthClass == .compact, typeSize.isAccessibilitySize else { return days.count }
+        return typeSize >= .accessibility3 ? 3 : 4
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(spacing: 0) {
+                    ForEach(Array(days.enumerated()), id: \.element) { index, day in
+                        cell(day)
+                            // For the UI tests, which can't know the weekday's name in every language.
+                            .accessibilityIdentifier("day-\(index)")
+                            .containerRelativeFrame(.horizontal, count: across, spacing: 0)
+                            .id(day)
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .onAppear { proxy.scrollTo(selected, anchor: .center) }
+            .onChange(of: selected) { _, day in
+                withAnimation { proxy.scrollTo(day, anchor: .center) }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Week")
+    }
+
+    private func cell(_ day: Date) -> some View {
+        let calendar = Calendar.current
+        let isToday = calendar.isDate(day, inSameDayAs: now)
+        let isSelected = calendar.isDate(day, inSameDayAs: selected)
+        let events = count(day)
+        let side = min(disc, 96)
+        return Button {
+            onSelect(day)
+        } label: {
+            VStack(spacing: 4) {
+                Text(day, format: .dateTime.weekday(.abbreviated))
+                    .font(.caption.weight(isToday ? .bold : .medium))
+                    .foregroundStyle(isToday ? Color.primary : Brand.inkMuted)
+                Text(day, format: .dateTime.day())
+                    .font(.title3.weight(isToday || isSelected ? .semibold : .regular))
+                    .monospacedDigit()
+                    .foregroundStyle(isSelected ? Brand.onTile : Color.primary)
+                    .frame(minWidth: side, minHeight: side)
+                    .background {
+                        if isSelected {
+                            Circle().fill(Color.accentColor)
+                        } else if isToday {
+                            Circle().strokeBorder(Color.accentColor, lineWidth: 2)
+                        }
+                    }
+                Circle()
+                    .fill(events > 0 ? Brand.inkMuted : Color.clear)
+                    .frame(width: 6, height: 6)
+            }
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(spoken(day, events: events))
+        .accessibilityHint(isSelected ? "" : "Shows this day")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// "Today, Thursday 24 December, 2 events".
+    private func spoken(_ day: Date, events: Int) -> String {
+        let date = day.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        let count = WeekStrip.countLine(events)
+        switch WeekStrip.relative(day, now: now, calendar: .current) {
+        case .today: return "Today, \(date), \(count)"
+        case .tomorrow: return "Tomorrow, \(date), \(count)"
+        case .later: return "\(date), \(count)"
+        }
+    }
+}

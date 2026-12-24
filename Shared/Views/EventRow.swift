@@ -3,7 +3,8 @@ import SwiftUI
 
 /// One event, laid out as Mail lays out a message (docs/design/components/EventRow.md): the
 /// person's avatar on the left, the title with the time and a chevron on the right, then whose it
-/// is, a clash said in words, and on Today's own day how long until it starts.
+/// is, a clash said in words, and on Today's own day how long until it starts. On Today a tap
+/// opens the event to read (`EventDetailView`).
 struct EventRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -50,7 +51,7 @@ struct EventRow: View {
             // A list tints a default button's label; plain keeps the row as text, with the chevron for the tap.
             .buttonStyle(.plain)
             .accessibilityLabel(spoken)
-            .accessibilityHint("Opens it to change")
+            .accessibilityHint("Opens it")
         } else {
             row(chevron: false)
                 .accessibilityElement(children: .combine)

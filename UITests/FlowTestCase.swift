@@ -135,6 +135,15 @@ class FlowTestCase: XCTestCase {
             XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.staticText.rawValue, ", \(title)")).firstMatch
     }
 
+    /// Shows a day in Today's week strip: 0 is today, 1 tomorrow, up to 6. Today lists one day at a
+    /// time, so an event on a later day is found after its day is tapped.
+    @MainActor
+    func showDay(_ daysFromNow: Int, file: StaticString = #filePath, line: UInt = #line) {
+        let day = app.buttons["day-\(daysFromNow)"].firstMatch
+        XCTAssertTrue(findAbove(day, swipes: 4), "Today's week strip has no day \(daysFromNow) from now.", file: file, line: line)
+        day.tap()
+    }
+
     /// Waits for a row, looking down the list if it is below the fold or behind the floating tab bar,
     /// where a tap or swipe would land on the bar instead.
     @MainActor

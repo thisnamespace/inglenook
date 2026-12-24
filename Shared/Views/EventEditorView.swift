@@ -55,16 +55,18 @@ struct EventEditorView: View {
     /// Asks to delete the event being changed, once the form has closed. Nil where the screen
     /// behind has no delete to offer.
     private var onDelete: (() -> Void)?
+    /// Told when the event starts, once it is saved, so Today can show that day.
+    private var onSaved: ((Date) -> Void)?
     /// The form as it opened, so a lock keeps a change to an event only once there is one. Nil for
     /// a form put back after a lock, which was worth keeping then and still is.
     private let started: KeptEvent?
 
-    init(seed: EditorSeed, onDelete: (() -> Void)? = nil) {
+    init(seed: EditorSeed, onDelete: (() -> Void)? = nil, onSaved: ((Date) -> Void)? = nil) {
         let opened = KeptEvent(
             existingID: seed.existing?.id, title: seed.draft.title, location: seed.draft.location ?? "",
             isAllDay: seed.draft.isAllDay, start: seed.draft.start, end: seed.draft.end, person: seed.draft.person,
             calendarID: seed.existing?.calendarID ?? "")
-        self.init(kept: opened, started: opened, onDelete: onDelete)
+        self.init(kept: opened, started: opened, onDelete: onDelete, onSaved: onSaved)
     }
 
     /// The form as it was left when Inglenook locked.
@@ -72,8 +74,9 @@ struct EventEditorView: View {
         self.init(kept: kept, started: nil)
     }
 
-    private init(kept: KeptEvent, started: KeptEvent?, onDelete: (() -> Void)? = nil) {
+    private init(kept: KeptEvent, started: KeptEvent?, onDelete: (() -> Void)? = nil, onSaved: ((Date) -> Void)? = nil) {
         self.onDelete = onDelete
+        self.onSaved = onSaved
         person = kept.person
         existingID = kept.existingID
         self.started = started
@@ -190,6 +193,7 @@ struct EventEditorView: View {
     private func save() {
         do {
             _ = try model.addEvent(draft, calendarID: calendarID.isEmpty ? nil : calendarID, id: existingID)
+            onSaved?(draft.start)
             dismiss()
         } catch {
             self.error = error.localizedDescription

@@ -23,121 +23,43 @@ struct TodayView: View {
     @State private var deleting: FamilyEvent?
     /// Clean up, Find or Tidy, opened from the More menu.
     @State private var tool: AskShortcut?
+    /// The day picked in the week strip. Nil for today, so Today follows the date over midnight.
+    /// In memory only: after a lock Today opens on today.
+    @State private var chosenDay: Date?
+    /// The event open to read.
+    @State private var viewing: FamilyEvent?
+    /// The event whose form opens once the sheet that shows it has closed.
+    @State private var editAfterViewing: FamilyEvent?
+    #if DEBUG
+    @State private var seedApplied = false
+    #endif
+
+    /// The day on show: the one picked in the strip, or today.
+    private var selectedDay: Date { WeekStrip.selected(chosenDay, now: now, calendar: .current) }
+    private var showsToday: Bool { Calendar.current.isDate(selectedDay, inSameDayAs: now) }
 
     private var calendarOn: Bool { model.vault.policy.grant(for: .calendar).access >= .read }
 
     var body: some View {
         NavigationStack {
             List {
+                // The week first, as in Calendar: a tap on a day shows that day.
+                if calendarOn {
+                    Section {
+                        WeekStripView(days: WeekStrip.days(from: now, calendar: .current), selected: selectedDay, now: now,
+                                      count: { WeekStrip.events(model.events, on: $0, calendar: .current).count },
+                                      onSelect: { chosenDay = $0 })
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                }
+
                 SaveProblemSection()
 
-                SetupSection()
-
-                TaskTimerSection(onError: { showProblem($0) })
-
-                if !model.pending.isEmpty {
-                    Section {
-                        ForEach(model.pending) { item in
-                            PendingRow(item: item) { result, refused in
-                                confirmFeedback = ConfirmFeedback(refused: refused)
-                                messageIsProblem = refused
-                                message = result
-                            }
-                        }
-                    } header: {
-                        WaitingForYouLabel()
-                    }
-                }
-
-                if !model.clashes.isEmpty {
-                    Section("Clashes") {
-                        ForEach(model.clashes) { clash in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Label {
-                                    Text(clash.person).font(.headline)
-                                } icon: {
-                                    Image(systemName: "exclamationmark.triangle").foregroundStyle(Brand.ember)
-                                }
-                                Text("\(clash.first.title) overlaps \(clash.second.title), \(clash.second.start, format: .dateTime.weekday(.wide).hour().minute())")
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-                }
-
-                // The day itself comes first, as in Calendar: what is on, with the line for now.
-                if calendarOn {
-                    daySection(Calendar.current.startOfDay(for: now), header: "On today")
-                }
-
-                CheckInSection(open: $checkIn)
-
-                if !toDoNow.isEmpty {
-                    Section("To do") {
-                        ForEach(toDoNow.prefix(maxToDo)) { reminder in
-                            ReminderRow(reminder: reminder, onError: { showProblem($0) })
-                        }
-                        if toDoNow.count > maxToDo {
-                            Text("\(toDoNow.count - maxToDo) more in To do")
-                                .foregroundStyle(Brand.inkMuted)
-                                .contentTransition(.numericText())
-                        }
-                    }
-                }
-
-                MealsTodaySection()
-
-                if !model.extraSupport.asked {
-                    ExtraSupportQuestion()
-                }
-
-                if model.extraSupport.has(.sitWithMe)
-                    || (model.extraSupport.has(.roughDay) && !model.roughDayProposal(now: now).isEmpty) {
-                    Section {
-                        // Two real buttons side by side, stacked at the largest text sizes, in place
-                        // of two lines of tinted text in a card.
-                        let layout = typeSize.isAccessibilitySize
-                            ? AnyLayout(VStackLayout(spacing: 8))
-                            : AnyLayout(HStackLayout(spacing: 12))
-                        layout {
-                            if model.extraSupport.has(.sitWithMe) {
-                                Button { sitting = true } label: {
-                                    Text("Sit with me").frame(maxWidth: .infinity)
-                                }
-                                .accessibilityHint("A timed session for one task, with Inglenook counting down beside you")
-                            }
-                            if model.extraSupport.has(.roughDay), !model.roughDayProposal(now: now).isEmpty {
-                                Button { roughDay = model.roughDayProposal() } label: {
-                                    Text("Rough day?").frame(maxWidth: .infinity)
-                                }
-                                .accessibilityHint("Moves what can wait to tomorrow")
-                            }
-                        }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .controlSize(.large)
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets())
-                    }
-                }
-
-                if calendarOn {
-                    // The days after today. Days with nothing on are left out.
-                    ForEach(days.dropFirst().filter { day in
-                        model.events.contains { Calendar.current.isDate($0.start, inSameDayAs: day) }
-                    }, id: \.self) { day in
-                        daySection(day, header: dayHeader(day))
-                    }
+                if showsToday {
+                    todaySections
                 } else {
-                    Section {
-                        EmptyState(
-                            title: "Calendars are off",
-                            systemImage: "calendar.badge.exclamationmark",
-                            message: "Turn them on in Settings, Connections. Inglenook reads them on this device only.")
-                        NavigationLink("Open Calendars in Connections") {
-                            ConnectorView(manifest: ConnectorManifest.manifest(for: .calendar))
-                        }
-                    }
+                    otherDaySections
                 }
             }
             // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
@@ -219,8 +141,32 @@ struct TodayView: View {
                 }
             }
             .sheet(item: $editor) { seed in
-                EventEditorView(seed: seed, onDelete: seed.existing.map { event in { deleting = event } })
+                // Today moves to the day the event is now on, so it is there to see.
+                EventEditorView(seed: seed, onDelete: seed.existing.map { event in { deleting = event } },
+                                onSaved: { chosenDay = $0 })
             }
+            // An event, opened to read. Edit closes it, and then the form opens.
+            .sheet(item: $viewing, onDismiss: {
+                if let event = editAfterViewing {
+                    editAfterViewing = nil
+                    editor = EditorSeed(editing: event)
+                }
+            }) { event in
+                EventDetailView(event: event, onEdit: model.canChange(event) ? { editAfterViewing = event } : nil)
+            }
+            #if DEBUG
+            // Test mode only: opens the day and the event a screenshot asks for (see `TodaySeed`).
+            .onChange(of: model.events.isEmpty, initial: true) { _, empty in
+                guard model.isUITest, TodaySeed.isOn, !empty, !seedApplied else { return }
+                seedApplied = true
+                let days = WeekStrip.days(from: now, calendar: .current)
+                if let offset = TodaySeed.dayOffset, offset < days.count { chosenDay = days[offset] }
+                if TodaySeed.opensEvent {
+                    let list = WeekStrip.events(model.events, on: selectedDay, calendar: .current)
+                    viewing = list.first { $0.notes != nil } ?? list.first
+                }
+            }
+            #endif
             // The walk-through, once, on the first run. Putting it away any way counts as seen.
             .sheet(isPresented: Binding(
                 get: { !model.vault.app.setupHidden && !model.vault.app.welcomeSeen },
@@ -272,6 +218,130 @@ struct TodayView: View {
         }
     }
 
+    /// Today itself, in the order it is needed: what waits for you, the day's events, what is
+    /// still to do, meals, then support.
+    @ViewBuilder private var todaySections: some View {
+        SetupSection()
+
+        TaskTimerSection(onError: { showProblem($0) })
+
+        if !model.pending.isEmpty {
+            Section {
+                ForEach(model.pending) { item in
+                    PendingRow(item: item) { result, refused in
+                        confirmFeedback = ConfirmFeedback(refused: refused)
+                        messageIsProblem = refused
+                        message = result
+                    }
+                }
+            } header: {
+                WaitingForYouLabel()
+            }
+        }
+
+        // What is on, with the line for now.
+        if calendarOn {
+            daySection(selectedDay)
+        }
+
+        // After the day they belong to: each row above already says what it clashes with.
+        if !model.clashes.isEmpty {
+            Section("Clashes") {
+                ForEach(model.clashes) { clash in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label {
+                            Text(clash.person).font(.headline)
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle").foregroundStyle(Brand.ember)
+                        }
+                        Text("\(clash.first.title) overlaps \(clash.second.title), \(clash.second.start, format: .dateTime.weekday(.wide).hour().minute())")
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+
+        CheckInSection(open: $checkIn)
+
+        if !toDoNow.isEmpty {
+            Section("To do") {
+                ForEach(toDoNow.prefix(maxToDo)) { reminder in
+                    ReminderRow(reminder: reminder, onError: { showProblem($0) })
+                }
+                if toDoNow.count > maxToDo {
+                    Text("\(toDoNow.count - maxToDo) more in To do")
+                        .foregroundStyle(Brand.inkMuted)
+                        .contentTransition(.numericText())
+                }
+            }
+        }
+
+        MealsTodaySection()
+
+        if !model.extraSupport.asked {
+            ExtraSupportQuestion()
+        }
+
+        if model.extraSupport.has(.sitWithMe)
+            || (model.extraSupport.has(.roughDay) && !model.roughDayProposal(now: now).isEmpty) {
+            Section {
+                // Two real buttons side by side, stacked at the largest text sizes, in place
+                // of two lines of tinted text in a card.
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: 8))
+                    : AnyLayout(HStackLayout(spacing: 12))
+                layout {
+                    if model.extraSupport.has(.sitWithMe) {
+                        Button { sitting = true } label: {
+                            Text("Sit with me").frame(maxWidth: .infinity)
+                        }
+                        .accessibilityHint("A timed session for one task, with Inglenook counting down beside you")
+                    }
+                    if model.extraSupport.has(.roughDay), !model.roughDayProposal(now: now).isEmpty {
+                        Button { roughDay = model.roughDayProposal() } label: {
+                            Text("Rough day?").frame(maxWidth: .infinity)
+                        }
+                        .accessibilityHint("Moves what can wait to tomorrow")
+                    }
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
+        }
+
+        if !calendarOn {
+            Section {
+                EmptyState(
+                    title: "Calendars are off",
+                    systemImage: "calendar.badge.exclamationmark",
+                    message: "Turn them on in Settings, Connections. Inglenook reads them on this device only.")
+                NavigationLink("Open Calendars in Connections") {
+                    ConnectorView(manifest: ConnectorManifest.manifest(for: .calendar))
+                }
+            }
+        }
+    }
+
+    /// Another day from the strip: its events, what is due, and its meals. What waits for you,
+    /// clashes and check-ins stay on today.
+    @ViewBuilder private var otherDaySections: some View {
+        daySection(selectedDay)
+
+        let due = WeekStrip.reminders(model.reminders, on: selectedDay, calendar: .current)
+        if !due.isEmpty {
+            Section("To do") {
+                ForEach(due) { reminder in
+                    ReminderRow(reminder: reminder, onError: { showProblem($0) })
+                }
+            }
+        }
+
+        MealsTodaySection(day: selectedDay)
+    }
+
     private let maxToDo = 5
 
     /// Undo, while the banner is still the one about the event just deleted.
@@ -296,23 +366,22 @@ struct TodayView: View {
         AskShortcut.allCases.filter { $0.isAvailable(policy: model.vault.policy) }
     }
 
-    /// One day's events, with the line for now on today's.
+    /// One day's events, with the line for now on today's. A tap opens one to read.
     @ViewBuilder
-    private func daySection(_ day: Date, header: String) -> some View {
-        Section(header) {
-            let list = model.events.filter { Calendar.current.isDate($0.start, inSameDayAs: day) }
+    private func daySection(_ day: Date) -> some View {
+        let relative = WeekStrip.relative(day, now: now, calendar: .current)
+        Section(dayTitle(day, relative)) {
+            let list = WeekStrip.events(model.events, on: day, calendar: .current)
             if list.isEmpty {
-                Text("Nothing on today").foregroundStyle(Brand.inkMuted)
+                Text(nothingOn(day, relative)).foregroundStyle(Brand.inkMuted)
             }
             let nowAt = DayTimeline.nowIndex(list, day: day, now: now, calendar: .current)
             ForEach(Array(list.enumerated()), id: \.element.id) { index, event in
                 if index == nowAt { NowLine(now: now) }
-                let canChange = model.canChange(event)
-                // A tap opens the event to change, where Inglenook may change it.
                 EventRow(event: event,
                          countdown: DayTimeline.countdown(event, now: now, calendar: .current),
-                         onOpen: canChange ? { editor = EditorSeed(editing: event) } : nil)
-                    .modifier(EventActions(event: event, canChange: canChange,
+                         onOpen: { viewing = event })
+                    .modifier(EventActions(event: event, canChange: model.canChange(event),
                                            onEdit: { editor = EditorSeed(editing: event) },
                                            onDelete: { deleting = event }))
             }
@@ -320,15 +389,27 @@ struct TodayView: View {
         }
     }
 
+    /// "On today", "Tomorrow, Friday 25 December", or "Saturday 26 December".
+    private func dayTitle(_ day: Date, _ relative: WeekStrip.Relative) -> String {
+        switch relative {
+        case .today: "On today"
+        case .tomorrow: "Tomorrow, \(dayHeader(day))"
+        case .later: dayHeader(day)
+        }
+    }
+
+    private func nothingOn(_ day: Date, _ relative: WeekStrip.Relative) -> String {
+        switch relative {
+        case .today: "Nothing on today"
+        case .tomorrow: "Nothing on tomorrow"
+        case .later: "Nothing on \(day.formatted(.dateTime.weekday(.wide)))"
+        }
+    }
+
     /// Overdue and due today, for everyone.
     private var toDoNow: [FamilyReminder] {
         let board = model.toDoBoard()
         return board.items(.overdue) + board.items(.today)
-    }
-
-    private var days: [Date] {
-        let start = Calendar.current.startOfDay(for: Date())
-        return (0..<7).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: start) }
     }
 
     /// "Monday 14 December", with the week's name on today and on the first day of each new week:

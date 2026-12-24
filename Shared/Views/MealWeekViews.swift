@@ -33,10 +33,12 @@ struct MealLineLabel: View {
 /// own entries and no source has to be on for them: with nothing planned it is two rows.
 struct MealsTodaySection: View {
     @Environment(AppModel.self) private var model
+    /// The day picked in Today's week strip. Nil for today.
+    var day: Date?
 
     var body: some View {
         let book = model.meals
-        let lines = model.mealLines(on: Date())
+        let lines = model.mealLines(on: day ?? Date())
         Section {
             ForEach(lines) { line in
                 VStack(alignment: .leading, spacing: 2) {
