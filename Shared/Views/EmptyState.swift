@@ -46,6 +46,21 @@ struct FooterText: View {
     var body: some View { Text(text).foregroundStyle(Brand.inkMuted) }
 }
 
+/// A footer that only says how a list works, such as "Press Return to add it". It shows while
+/// Show tips is on in Settings, where a new install starts, and goes once the person switches it
+/// off. A line that says where something is kept or sent is a `FooterText`, and always shows.
+struct TipText: View {
+    @Environment(AppModel.self) private var model: AppModel?
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        if model?.vault.app.showTips ?? true {
+            FooterText(text)
+        }
+    }
+}
+
 /// A section header drawn by Inglenook, in the same grey as a footer, so every header in the app
 /// reads alike whether the list or Inglenook wrote it.
 struct SectionHeader: View {

@@ -53,16 +53,21 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var setupHidden: Bool
     /// True once the person has seen the welcome that opens over Today on the first run.
     public var welcomeSeen: Bool
+    /// False once the person has put the short how-to lines away. What a screen says about where
+    /// data goes is not a tip, and always shows.
+    public var showTips: Bool
 
-    public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false, welcomeSeen: Bool = false) {
+    public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false, welcomeSeen: Bool = false,
+                showTips: Bool = true) {
         self.lockAfter = lockAfter
         self.setupHidden = setupHidden
         self.welcomeSeen = welcomeSeen
+        self.showTips = showTips
     }
 
     public static let standard = AppSettings()
 
-    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, welcomeSeen }
+    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, welcomeSeen, showTips }
 
     /// A choice this build can't read, from a newer one, falls back to locking at once.
     public init(from decoder: Decoder) throws {
@@ -70,5 +75,6 @@ public struct AppSettings: Codable, Sendable, Equatable {
         lockAfter = (try? c.decodeIfPresent(LockDelay.self, forKey: .lockAfter)) ?? .atOnce
         setupHidden = (try? c.decodeIfPresent(Bool.self, forKey: .setupHidden)) ?? false
         welcomeSeen = (try? c.decodeIfPresent(Bool.self, forKey: .welcomeSeen)) ?? false
+        showTips = (try? c.decodeIfPresent(Bool.self, forKey: .showTips)) ?? true
     }
 }

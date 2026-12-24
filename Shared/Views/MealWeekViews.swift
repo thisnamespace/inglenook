@@ -222,7 +222,7 @@ struct MealWeekView: View {
                 }
                 .disabled(MealDay.week(of: Date(), offset: offset - 1, calendar: .current).allSatisfy { book.plan.meals(on: $0).isEmpty })
             } footer: {
-                FooterText("Copies the week before onto this one, day for day.")
+                TipText("Copies the week before onto this one, day for day.")
             }
         }
         .navigationTitle("Meals")
@@ -372,7 +372,7 @@ struct MealSlotEditor: View {
                 }
                 Button(dishes.isEmpty ? "Add a dish" : "Add another dish") { adding = true }
             } footer: {
-                FooterText("One dish for a meal everyone shares. Add another when someone is having something different.")
+                TipText("One dish for a meal everyone shares. Add another when someone is having something different.")
             }
 
             MealWarningsSection(warnings: dishes.flatMap { MealCheck.warnings(for: $0, in: model.meals, people: model.mealPeople) })
@@ -482,7 +482,7 @@ struct DishEditor: View {
                         }
                     }
                 } footer: {
-                    FooterText("Leftovers buy nothing of their own. The earlier dish is cooked bigger to cover them.")
+                    TipText("Leftovers buy nothing of their own. The earlier dish is cooked bigger to cover them.")
                 }
             }
 
@@ -507,7 +507,7 @@ struct DishEditor: View {
             } header: {
                 SectionHeader("Swaps")
             } footer: {
-                FooterText("For someone having a different version, such as veggie sausages with the same mash.")
+                TipText("For someone having a different version, such as veggie sausages with the same mash.")
             }
 
             // Checked as it is edited, so a swap or a change of eaters shows at once.
@@ -680,7 +680,7 @@ struct SwapEditor: View {
                 TextField("Leaves out, such as sausages", text: $without)
                     .accessibilityLabel("Ingredients they leave out, separated by commas")
             } footer: {
-                FooterText("Ingredients of the recipe they don't have, separated by commas, so less is bought.")
+                TipText("Ingredients of the recipe they don't have, separated by commas, so less is bought.")
             }
 
             Section {
@@ -690,7 +690,7 @@ struct SwapEditor: View {
             } header: {
                 SectionHeader("Has instead")
             } footer: {
-                FooterText("One on each line, for one portion, such as \"2 veggie sausages\".")
+                TipText("One on each line, for one portion, such as \"2 veggie sausages\".")
             }
         }
         .navigationTitle(swapID == nil ? "New swap" : "Swap")
