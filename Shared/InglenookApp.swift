@@ -216,6 +216,9 @@ struct MainTabs: View {
             Tab("To do", systemImage: "checklist", value: AppTab.toDo) { ToDoView(findRequest: findRequest) }
             Tab("Board", systemImage: "rectangle.grid.2x2", value: AppTab.board) { BoardView() }
             Tab("Ask", systemImage: "bubble.left", value: AppTab.ask) { AskView() }
+                // The changes waiting for a tap, so every tab says something waits, and Settings
+                // too, which has no Ask bar. Inside the app only: nothing shows while locked (rule 10).
+                .badge(model.pending.count)
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
         }
         .tabViewStyle(.sidebarAdaptable)
