@@ -198,6 +198,7 @@ final class AppModel {
             let unasked = ProcessInfo.processInfo.arguments.contains("-InglenookExtraSupportUnasked")
             vault.extraSupport = unasked ? .off : ExtraSupport(asked: true, features: ExtraSupport.recommended)
             if ProcessInfo.processInfo.arguments.contains("-InglenookSeedLearning") { vault = Self.seededForLearning(vault) }
+            if TodaySeed.isOn { vault = TodaySeed.vault(vault) }
             // The first-run list is put away, so the flows start on the Today they were written for,
             // unless a test asks to see it.
             vault.app.setupHidden = !ProcessInfo.processInfo.arguments.contains("-InglenookShowSetup")
@@ -871,6 +872,9 @@ final class AppModel {
             let start = Calendar.current.startOfDay(for: Date())
             let end = Calendar.current.date(byAdding: .day, value: 7, to: start) ?? start
             events = sources.events(from: start, to: end, personTags: vault.personTags)
+            #if DEBUG
+            if isUITest, TodaySeed.isOn { events = TodaySeed.events(now: Date()) }
+            #endif
         } else {
             events = []
         }
