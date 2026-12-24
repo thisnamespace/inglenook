@@ -245,8 +245,10 @@ final class AccessibilityAuditTests: XCTestCase {
 
     /// The first run: the walk-through over Today, from the promise through its six questions to
     /// what was chosen, with no list left on Today after it. Then a first run closed at the
-    /// welcome, with the list of steps and Put this list away. At an accessibility text size. No
-    /// choice is tapped, so iOS asks for nothing. Every other test starts with both put away.
+    /// welcome, with the list of steps and Put this list away. At an accessibility text size,
+    /// where each question is a few words, its number is in the bar and Continue is the list's
+    /// last row, so the choices show first. No choice is tapped, so iOS asks for nothing and
+    /// nothing is ticked. Every other test starts with both put away.
     @MainActor
     func testFirstRunListPassesTheAudit() throws {
         let app = XCUIApplication()
@@ -263,16 +265,23 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(start, in: app)
         XCTAssertTrue(start.waitForNonExistence(timeout: 3), "The welcome stays after Get started")
 
-        // One question to a screen, each saying how far along it is.
+        // One question to a screen, each saying how far along it is, with its first choice on
+        // show before any scrolling.
         let next = app.buttons["Continue"].firstMatch
+        let firstChoices = ["Name", "Off", "Off", "Off", "Answers come from", "At once"]
         for number in 1...6 {
-            let progress = app.staticTexts["\(number) of 6"].firstMatch
+            let progress = app.descendants(matching: .any).matching(
+                NSPredicate(format: "label == %@", "\(number) of 6")).firstMatch
             XCTAssertTrue(progress.waitForExistence(timeout: 3), "Question \(number) of 6 doesn't show")
+            let choice = app.descendants(matching: .any).matching(
+                NSPredicate(format: "label BEGINSWITH %@ OR placeholderValue == %@", firstChoices[number - 1], firstChoices[number - 1])).firstMatch
+            XCTAssertTrue(choice.waitForExistence(timeout: 3) && Self.canTap(choice),
+                          "Question \(number) of 6 opens without a choice on show")
             try auditAtLargeText(app, "Walk-through question \(number)", into: &findings)
-            next.tap()
+            tapWhenVisible(next, in: app)
         }
-        let finish = app.buttons["Open Today"].firstMatch
-        XCTAssertTrue(finish.waitForExistence(timeout: 3), "The walk-through doesn't end with what was chosen")
+        let chosen = app.staticTexts["You're set up"].firstMatch
+        XCTAssertTrue(chosen.waitForExistence(timeout: 3), "The walk-through doesn't end with what was chosen")
         try auditAtLargeText(app, "What was chosen", into: &findings)
 
         // Back one, and out without finishing. Every question was answered by Continue, so Today
@@ -297,6 +306,32 @@ final class AccessibilityAuditTests: XCTestCase {
         try auditAtLargeText(app, "Today with the first-run list", into: &findings)
         tapWhenVisible(away, in: app)
         XCTAssertTrue(away.waitForNonExistence(timeout: 3), "The list stays after Put this list away")
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// The set-up guide as Settings opens it: the list of answers, one question opened from it
+    /// on its own, and Done back to the list. At an accessibility text size.
+    @MainActor
+    func testSetUpGuideOpensOneAnswerPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-InglenookShowSetup", "-InglenookShowWelcome",
+                               "-InglenookSeedSetUp", "-InglenookWalkThroughStep", "answers",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+
+        let list = app.staticTexts["Your answers"].firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 5), "The guide doesn't open on the list of answers")
+        try auditAtLargeText(app, "The list of answers", into: &findings)
+
+        // One answer opens its own question, with Done and no "2 of 6".
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Locks'")).firstMatch, in: app)
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(app.staticTexts["When to lock?"].firstMatch.waitForExistence(timeout: 3), "The answer doesn't open its question")
+        XCTAssertFalse(app.buttons["Continue"].firstMatch.exists, "One answer opened from the list still walks on")
+        try auditAtLargeText(app, "One answer from the list", into: &findings)
+        tapWhenVisible(done, in: app)
+        XCTAssertTrue(list.waitForExistence(timeout: 3), "Done doesn't go back to the list of answers")
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
