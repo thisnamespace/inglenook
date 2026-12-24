@@ -155,7 +155,8 @@ struct OnboardingView: View {
             Section {
                 ForEach(manifest.accessChoices, id: \.self) { level in
                     ChoiceRow(title: manifest.label(for: level),
-                              line: OnboardingStep.accessLine(level, reminders: id == .reminders),
+                              line: OnboardingStep.accessLine(level, reminders: id == .reminders, grant: grant,
+                                                              brains: model.vault.brainsInUse.map(\.kind)),
                               selected: grant.access == level) {
                         var next = grant
                         next.access = level
@@ -274,6 +275,7 @@ struct OnboardingView: View {
 
 /// The progress, the question in the brand's serif, and what the choice is for.
 private struct QuestionHeader: View {
+    @Environment(AppModel.self) private var model
     let step: OnboardingStep
 
     var body: some View {
@@ -289,7 +291,8 @@ private struct QuestionHeader: View {
                 // A long question wraps: the row was measured for fewer lines and cut it short.
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            Text(step.detail)
+            // From the state, so it never says nothing is sent of a source a cloud brain may see.
+            Text(step.detail(policy: model.vault.policy, brains: model.vault.brainsInUse.map(\.kind)))
                 .foregroundStyle(Brand.inkMuted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

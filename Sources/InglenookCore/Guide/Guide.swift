@@ -113,9 +113,14 @@ public enum SetupStep: String, Sendable, CaseIterable, Identifiable {
     /// The promise, as the welcome's opening lines.
     public static let promise = [
         "Nothing goes to us. There is no Inglenook server.",
-        "Everything starts switched off. You choose what Inglenook may read and change.",
+        "Every source starts switched off. You choose what Inglenook may read and change.",
         "A brain only proposes. Deletes and anything that leaves the house wait for your tap."
     ]
+
+    /// Under the first-run list. The brain does start on, as Apple's model on this device, so the
+    /// line is about sources and says so (rule 3: a source's default is off).
+    public static let startHereFooter =
+        "Every source is off until you switch it on. The brain starts as Apple's model, on this device. You can change each of these later in Settings."
 }
 
 /// The walk-through that opens over Today on the first run: one decision to a screen, in this
@@ -172,12 +177,22 @@ public enum OnboardingStep: String, Sendable, CaseIterable, Identifiable {
         switch self {
         case .welcome: "Your family's week, kept on your own devices."
         case .people: "Names let Inglenook say whose day is whose. Add as many as you like, or none."
-        case .calendars: "They are read on this device, where they already are. Nothing is copied or sent."
-        case .reminders: "They are read on this device, where they already are. Nothing is copied or sent."
+        case .calendars, .reminders: PrivacyLines.readLineWhateverTheState
         case .briefing: "The morning notification, the widget and Siri work without Face ID, so you choose how much they may show."
         case .brain: "A brain answers in Ask and proposes changes for you to confirm. Inglenook works without one."
         case .lock: "Inglenook opens with Face ID, Touch ID or your passcode."
         case .done: "Here is what you chose. Today is ready."
+        }
+    }
+
+    /// The same, from the state: for calendars and reminders it says what the brains in use may
+    /// see of them, so "nothing is sent" is never said of a source a cloud brain is sent.
+    /// - Parameter brains: every brain some feature uses (`Vault.brainsInUse`).
+    public func detail(policy: AccessPolicy, brains: [BrainKind]) -> String {
+        switch self {
+        case .calendars: PrivacyLines.readLine(for: .calendar, policy: policy, brains: brains)
+        case .reminders: PrivacyLines.readLine(for: .reminders, policy: policy, brains: brains)
+        default: detail
         }
     }
 
@@ -193,20 +208,28 @@ public enum OnboardingStep: String, Sendable, CaseIterable, Identifiable {
         }
     }
 
-    /// What an access level means for calendars or reminders, in a line.
-    public static func accessLine(_ access: AccessLevel, reminders: Bool) -> String {
+    /// What an access level means for calendars or reminders, in a line. With no grant given, the
+    /// Read and write line is conditional, so it is true whatever the grant says.
+    /// - Parameters:
+    ///   - grant: the source's grant, for whether a change may run under Allow and tell me.
+    ///   - brains: every brain some feature uses (`Vault.brainsInUse`).
+    public static func accessLine(_ access: AccessLevel, reminders: Bool, grant: Grant? = nil,
+                                  brains: [BrainKind] = []) -> String {
         let things = reminders ? "reminders" : "events"
         switch access {
         case .off: return "Inglenook doesn't look at them."
         case .read: return "Shows your \(things) and checks them. Changes nothing."
-        default: return "Also adds and changes \(things), each after you confirm."
+        default:
+            guard let grant else { return PrivacyLines.readAndWriteLineWhateverTheState(things: things) }
+            return PrivacyLines.readAndWriteLine(things: things, on: reminders ? .reminders : .calendar,
+                                                 grant: grant, brains: brains)
         }
     }
 
     /// What a briefing level shows outside the lock, in a line.
     public static func briefingLine(_ level: BriefingLevel) -> String {
         switch level {
-        case .off: "Nothing shows outside Inglenook."
+        case .off: PrivacyLines.briefingOff
         case .summary: "Numbers only, such as \u{201C}3 events, 1 clash\u{201D}."
         case .details: "Each event with its time and who it's for."
         }

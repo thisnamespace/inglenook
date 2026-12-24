@@ -770,7 +770,7 @@ struct ConnectorView: View {
                 } footer: {
                     FooterText(manifest.actsOnly
                                ? "Anything that leaves the house always waits for you. After Confirm, it goes only when you tap Send."
-                               : "Allow and tell me makes the change, then shows it in Ask with Undo for 5 minutes. It applies to Apple's on-device model unless you let cloud brains too. Deletes, anything from an email, skills and AI apps on a Mac always wait for you.")
+                               : "Allow and tell me makes the change, then shows it in Ask with Undo for 5 minutes. It applies to Apple's on-device model unless you let cloud brains too. \(PrivacyLines.alwaysWaits)")
                 }
             }
 
@@ -901,10 +901,10 @@ struct ConnectorView: View {
         ]
     }
 
+    /// Chosen from the grant and the brains in use, so it never says "stays on this device" of a
+    /// source a cloud brain is sent (rule 8).
     private var sendsTo: String {
-        if let through = manifest.leavesDeviceThrough { return "Only what you send yourself, through \(through)" }
-        if !manifest.hosts.isEmpty { return manifest.hosts.joined(separator: ", ") }
-        return manifest.userSuppliedHost ? "Your own network only" : "Nothing. It stays on this device"
+        PrivacyLines.sendsTo(manifest, policy: model.vault.policy, brains: model.vault.brainsInUse.map(\.kind))
     }
 
     /// The Shortcuts Inglenook may open, by name. Data, never code (rule 5).
@@ -1146,7 +1146,7 @@ struct BriefingSettingsView: View {
     private func explanation(for level: BriefingLevel) -> String {
         switch level {
         case .off:
-            return "Off: nothing about your family shows outside Inglenook's lock. No notification, and the widget and Siri show nothing."
+            return "Off: no briefing, and the widget and Siri show nothing. \(PrivacyLines.briefingOff)"
         case .summary:
             return "Counts only, such as \u{201C}3 events, 1 clash\u{201D}. No titles or names are kept or shown outside the lock."
         case .details:
@@ -1439,6 +1439,11 @@ struct ActionLogView: View {
                     Text(record.date, format: .dateTime).font(.footnote).foregroundStyle(Brand.inkMuted)
                 }
                 .accessibilityElement(children: .combine)
+            }
+            // What can never be on this list, whatever is chosen in Connections (rule 4). A row,
+            // so it scrolls with the list and is never cut by the screen's edge.
+            Section {
+                FooterText(PrivacyLines.alwaysWaits)
             }
         }
         .navigationTitle("Done without asking")

@@ -1,0 +1,275 @@
+import Foundation
+import Testing
+@testable import InglenookCore
+
+/// The lines that say what Inglenook does with a family's data are chosen from the state, and
+/// each must be true in that state: these set the state up and check the words against it.
+@Suite("Privacy lines say what is so")
+struct PrivacyLinesTests {
+    private func policy(_ connector: ConnectorID = .calendar, access: AccessLevel = .read,
+                        cloud: CloudVisibility = .none, approvals: [String: Approval] = [:],
+                        cloudMayAct: Bool = false) -> AccessPolicy {
+        var policy = AccessPolicy()
+        policy.set(Grant(access: access, cloudVisibility: cloud, approvals: approvals, cloudMayAct: cloudMayAct), for: connector)
+        return policy
+    }
+
+    // MARK: Read and write (b)
+
+    @Test func withEveryChangeAskedReadAndWriteSaysEachWaits() {
+        let grant = policy(access: .readWrite).grant(for: .calendar)
+        let line = OnboardingStep.accessLine(.readWrite, reminders: false, grant: grant, brains: [.onDevice])
+        #expect(line == "Also adds and changes events. Each change waits for your tap.")
+        #expect(ActionValidator.decide(ApprovalTests.create, policy: policy(access: .readWrite), from: .onDeviceBrain) == .needsConfirmation)
+    }
+
+    @Test func withAllowAndTellMeReadAndWriteDoesNotSayEachChangeWaits() {
+        let policy = policy(access: .readWrite, approvals: ["calendar.create": .allowAndTell])
+        // What happens: the change is made without a tap.
+        #expect(ActionValidator.decide(ApprovalTests.create, policy: policy, from: .onDeviceBrain) == .runAndTell)
+        let line = OnboardingStep.accessLine(.readWrite, reminders: false, grant: policy.grant(for: .calendar), brains: [.onDevice])
+        #expect(!line.contains("after you confirm"))
+        #expect(!line.contains("Each change waits"))
+        #expect(line.contains("without asking"))
+        #expect(line.contains("Undo"))
+    }
+
+    @Test func allowAndTellMeWithOnlyACloudBrainStillWaitsAndTheLineSaysSo() {
+        let asks = policy(access: .readWrite, approvals: ["calendar.create": .allowAndTell])
+        #expect(ActionValidator.decide(ApprovalTests.create, policy: asks, from: .cloudBrain) == .needsConfirmation)
+        #expect(OnboardingStep.accessLine(.readWrite, reminders: false, grant: asks.grant(for: .calendar), brains: [.claude])
+            .contains("Each change waits for your tap."))
+
+        let acts = policy(access: .readWrite, approvals: ["calendar.create": .allowAndTell], cloudMayAct: true)
+        #expect(ActionValidator.decide(ApprovalTests.create, policy: acts, from: .cloudBrain) == .runAndTell)
+        #expect(OnboardingStep.accessLine(.readWrite, reminders: false, grant: acts.grant(for: .calendar), brains: [.claude])
+            .contains("without asking"))
+    }
+
+    @Test func theLineMatchesTheValidatorForEveryChoiceAndBrain() {
+        for (connector, tool) in [(ConnectorID.calendar, "calendar.create"), (.reminders, "reminders.create"), (.reminders, "reminders.complete")] {
+            for approval in Approval.allCases {
+                for cloudMayAct in [false, true] {
+                    for brain in BrainKind.allCases {
+                        let policy = policy(connector, access: .readWrite, approvals: [tool: approval], cloudMayAct: cloudMayAct)
+                        let action = ProposedAction(tool: tool, arguments: ["title": "Swimming", "reminderID": "r1"])
+                        let runs = ActionValidator.decide(action, policy: policy, from: brain == .onDevice ? .onDeviceBrain : .cloudBrain) == .runAndTell
+                        let line = OnboardingStep.accessLine(.readWrite, reminders: connector == .reminders,
+                                                             grant: policy.grant(for: connector), brains: [brain])
+                        #expect(line.contains("Each change waits for your tap.") == !runs)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func withNoGrantToHandTheLinePromisesNothingTheGrantCouldBreak() {
+        let line = OnboardingStep.accessLine(.readWrite, reminders: true)
+        #expect(!line.contains("after you confirm"))
+        #expect(line.contains("unless you choose otherwise in Settings"))
+    }
+
+    // MARK: Reading a source (c)
+
+    @Test func withNoCloudBrainAllowedTheLineSaysNoneOfItGoes() {
+        for brains in [[BrainKind.onDevice], [.claude], [.onDevice, .ollama]] {
+            let line = PrivacyLines.readLine(for: .calendar, policy: policy(), brains: brains)
+            #expect(line.contains("Nothing is copied"))
+            #expect(line.contains("none of it goes to a cloud brain unless you allow it"))
+        }
+    }
+
+    @Test func withACloudBrainThatMaySeeCalendarsTheLineNamesItAndWhatItSees() {
+        let policy = policy(cloud: .summary)
+        #expect(policy.cloudVisibility(for: .calendar, yourKey: true) == .summary)
+        let line = PrivacyLines.readLine(for: .calendar, policy: policy, brains: [.claude])
+        #expect(!line.contains("on this device only"))
+        #expect(!line.contains("or sent"))
+        #expect(!line.contains("none of it goes"))
+        #expect(line.contains("Claude (Anthropic) may see titles and times"))
+        // Never copied, whichever brain (rule 6).
+        #expect(line.contains("Nothing is copied"))
+    }
+
+    @Test func aBrainOnThisDeviceIsNotSaidToBeSentAnythingButTheChoiceIsNotHidden() {
+        let line = PrivacyLines.readLine(for: .reminders, policy: policy(.reminders, cloud: .full), brains: [.onDevice])
+        #expect(line.contains("No brain you use now is sent them"))
+        #expect(line.contains("A cloud brain you choose later may see everything"))
+        #expect(!line.contains("on this device only"))
+    }
+
+    @Test func aFeaturesOwnCloudBrainCounts() {
+        let line = PrivacyLines.readLine(for: .calendar, policy: policy(cloud: .summary), brains: [.onDevice, .gemini])
+        #expect(line.contains("Gemini (Google) may see titles and times"))
+    }
+
+    @Test func theLineFollowsWhatTheBrainMaySeeAndNotTheGrantsRawValue() {
+        // Rule 8: where a source goes further for a brain on the user's own key, the others are
+        // told the lower level, as `cloudVisibility(for:yourKey:)` gives it.
+        for manifest in ConnectorManifest.all where manifest.ownKeyMaxCloudVisibility > manifest.maxCloudVisibility && !manifest.actsOnly {
+            var policy = AccessPolicy()
+            policy.set(Grant(access: .read, cloudVisibility: manifest.ownKeyMaxCloudVisibility), for: manifest.id)
+            let capped = policy.cloudVisibility(for: manifest.id, yourKey: false)
+            let seeing = PrivacyLines.cloudBrainsSeeing(manifest.id, policy: policy, brains: [.ollama, .claude])
+            #expect(seeing.first { $0.brain == .claude }?.sees == manifest.ownKeyMaxCloudVisibility)
+            #expect(seeing.first { $0.brain == .ollama }?.sees == (capped > .none ? capped : nil))
+        }
+    }
+
+    @Test func aSourceThatIsOffIsSeenByNoBrainWhateverWasChosenBefore() {
+        let line = PrivacyLines.readLine(for: .calendar, policy: policy(access: .off, cloud: .full), brains: [.claude])
+        #expect(line == PrivacyLines.readLineWhateverTheState)
+    }
+
+    @Test func theWalkThroughsStepsUseTheSameLines() {
+        let policy = policy(cloud: .summary)
+        #expect(OnboardingStep.calendars.detail(policy: policy, brains: [.claude])
+            == PrivacyLines.readLine(for: .calendar, policy: policy, brains: [.claude]))
+        for step in [OnboardingStep.calendars, .reminders] {
+            #expect(!step.detail.contains("copied or sent"))
+            #expect(step.detail.contains("unless you allow it"))
+        }
+        #expect(OnboardingStep.people.detail(policy: policy, brains: [.claude]) == OnboardingStep.people.detail)
+    }
+
+    // MARK: Everything starts off (d)
+
+    @Test func theWelcomeSaysEverySourceStartsOffWhichIsSoWhileTheBrainStartsOn() {
+        let vault = Vault.fresh
+        // What starts off: every source (rule 3).
+        #expect(vault.policy.enabledConnectors.isEmpty)
+        for manifest in ConnectorManifest.all { #expect(vault.policy.grant(for: manifest.id).access == .off) }
+        // What starts on: Apple's model on this device.
+        #expect(vault.brain.kind == .onDevice)
+        #expect(SetupStep.brain.isDone(in: vault))
+        for line in SetupStep.promise + [SetupStep.startHereFooter] {
+            #expect(!line.contains("Everything starts"))
+            #expect(!line.contains("Everything is off"))
+        }
+        #expect(SetupStep.promise.contains { $0.contains("Every source starts switched off") })
+        #expect(SetupStep.startHereFooter.contains("Every source is off"))
+        #expect(SetupStep.startHereFooter.contains("The brain starts as Apple's model, on this device"))
+    }
+
+    // MARK: Sends to (e)
+
+    @Test func sendsToSaysItStaysOnlyWhileNoCloudBrainMaySeeIt() {
+        let memory = ConnectorManifest.manifest(for: .memory)
+        let closed = PrivacyLines.sendsTo(memory, policy: policy(.memory, cloud: .none), brains: [.claude])
+        #expect(closed == "Nothing. It stays on this device, and no cloud brain sees it.")
+    }
+
+    @Test func sendsToNamesTheCloudBrainThatMaySeeIt() {
+        let memory = ConnectorManifest.manifest(for: .memory)
+        let policy = policy(.memory, cloud: .full)
+        let visibility = policy.cloudVisibility(for: .memory, yourKey: true)
+        #expect(visibility > .none)
+        let line = PrivacyLines.sendsTo(memory, policy: policy, brains: [.onDevice, .claude])
+        #expect(!line.contains("stays on this device"))
+        #expect(line.contains("Nothing by itself"))
+        #expect(line.contains("Claude (Anthropic) may see \(memory.label(for: visibility).lowercased())"))
+    }
+
+    @Test func sendsToWithTheChoiceMadeButNoCloudBrainInUseSaysBoth() {
+        let calendars = ConnectorManifest.manifest(for: .calendar)
+        let line = PrivacyLines.sendsTo(calendars, policy: policy(cloud: .summary), brains: [.onDevice])
+        #expect(!line.contains("stays on this device"))
+        #expect(line.contains("No brain you use now is sent it"))
+        #expect(line.contains("A cloud brain you choose later may see what you allow"))
+    }
+
+    @Test func sendsToNeverSaysItStaysWhileABrainInUseMaySeeTheSource() {
+        for manifest in ConnectorManifest.all {
+            for visibility in CloudVisibility.allCases {
+                for brain in BrainKind.allCases {
+                    var policy = AccessPolicy()
+                    policy.set(Grant(access: manifest.maxAccess, cloudVisibility: visibility), for: manifest.id)
+                    let seen = brain.leavesDevice && policy.cloudVisibility(for: manifest.id, yourKey: brain.usesYourKey) > .none
+                    let line = PrivacyLines.sendsTo(manifest, policy: policy, brains: [brain])
+                    if seen && !manifest.actsOnly {
+                        #expect(!line.contains("stays on this device"), "\(manifest.name), \(brain.name)")
+                        #expect(!line.contains("No cloud brain sees it"), "\(manifest.name), \(brain.name)")
+                        #expect(line.contains(brain.name), "\(manifest.name), \(brain.name)")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func aSourceWithItsOwnHostStillNamesIt() {
+        for manifest in ConnectorManifest.all where !manifest.hosts.isEmpty && manifest.leavesDeviceThrough == nil {
+            var policy = AccessPolicy()
+            policy.set(Grant(access: manifest.maxAccess, cloudVisibility: .full), for: manifest.id)
+            let line = PrivacyLines.sendsTo(manifest, policy: policy, brains: [.claude])
+            #expect(line.hasPrefix(manifest.hosts.joined(separator: ", ")))
+        }
+    }
+
+    // MARK: Briefing off (h)
+
+    @Test func briefingOffSaysWhatStillShowsAndNoMore() {
+        let line = OnboardingStep.briefingLine(.off)
+        #expect(!line.contains("Nothing shows outside Inglenook"))
+        // What still shows: a check-in's notification, with no question, title or name (rule 10).
+        let checkIn = CheckIn(subject: .own(question: "Has Pip taken the inhaler?"), person: "Pip", start: 8 * 60, lastAsk: 9 * 60,
+                              created: Date(timeIntervalSince1970: 1_800_000_000))
+        let shown = CheckInPlanner.wording(checkIn, step: .banner, level: .off)
+        #expect(!"\(shown.title) \(shown.body)".contains("Pip"))
+        #expect(!"\(shown.title) \(shown.body)".contains("inhaler"))
+        #expect(shown.body.contains("A check-in is waiting"))
+        #expect(line.contains("says only that one is waiting"))
+        #expect(line.contains("Done works without unlocking"))
+        // What doesn't: the list the widget and Siri read is empty, and no clip is made.
+        #expect(LockScreenSettings.make(briefing: BriefingSettings(level: .off), calendarReadable: true, personTags: ["c1": "Pip"]) == .off)
+        #expect(line.contains("No titles, names or counts"))
+    }
+
+    // MARK: What always waits (j)
+
+    @Test func theAlwaysWaitsLineNamesEveryKindTheValidatorHolds() {
+        let line = PrivacyLines.alwaysWaits
+        // Every action that can never be Allow and tell me falls under words in the line.
+        for tool in ToolDescriptor.all where tool.effect == .write && !tool.mayRunWithoutAsking {
+            let words: String
+            if tool.id.lowercased().contains("delete") { words = "deletes" }
+            else if tool.id.hasSuffix(".update") { words = "writes over what is there" }
+            else if tool.leavesDeviceTo != nil { words = "leaves this device" }
+            else if tool.connector == .checkIns { words = "when a check-in asks" }
+            else { Issue.record("\(tool.id) always waits, and the line has no words for it"); continue }
+            #expect(line.contains(words), "\(tool.id)")
+            // And it does wait, whatever is chosen (rule 4).
+            var policy = AccessPolicy()
+            policy.set(Grant(access: .readWrite, approvals: [tool.id: .allowAndTell], cloudMayAct: true), for: tool.connector)
+            policy.setAllowedShortcuts(["Bedtime"])
+            let action = ProposedAction(tool: tool.id, arguments: ["name": "Bedtime"])
+            for proposer in [Proposer.onDeviceBrain, .cloudBrain] {
+                #expect(ActionValidator.decide(action, policy: policy, from: proposer) == .needsConfirmation, "\(tool.id)")
+            }
+        }
+    }
+
+    @Test func theAlwaysWaitsLineNamesWhoseProposalsWait() {
+        let line = PrivacyLines.alwaysWaits
+        let policy = policy(access: .readWrite, approvals: ["calendar.create": .allowAndTell], cloudMayAct: true)
+        let words: [(Proposer, String)] = [(.skill, "a skill"), (.macApp, "an AI app on the Mac"),
+                                           (.capture, "a capture"), (.pastedAnswer, "a pasted answer")]
+        var capture = policy
+        capture.set(Grant(access: .read), for: .capture)
+        for (proposer, word) in words {
+            #expect(ActionValidator.decide(ApprovalTests.create, policy: capture, from: proposer) == .needsConfirmation)
+            #expect(line.contains(word))
+        }
+        var fromMail = ApprovalTests.create
+        fromMail.fromMail = true
+        #expect(ActionValidator.decide(fromMail, policy: policy, from: .onDeviceBrain) == .needsConfirmation)
+        #expect(line.contains("an email"))
+        var fromOthers = ApprovalTests.create
+        fromOthers.fromOthers = true
+        #expect(ActionValidator.decide(fromOthers, policy: policy, from: .onDeviceBrain) == .needsConfirmation)
+        #expect(line.contains("a shared list"))
+        // The four kinds of rule 4, each in the line.
+        for kind in ["deletes", "leaves this device", "words someone else wrote", "changes what Inglenook does later by itself"] {
+            #expect(line.contains(kind))
+        }
+    }
+}
