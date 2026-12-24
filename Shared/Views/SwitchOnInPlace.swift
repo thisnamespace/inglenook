@@ -6,9 +6,10 @@ import UIKit
 
 // What a tab shows when the source it needs is off or read only, from what the walk-through's
 // answers already decide (`SetupAnswers.swift` in core). Never asked: the same choice the
-// walk-through offers, in place, so there is no trip to Settings. Off by choice: a line, and
-// nothing to tap. A tap here is the person's own switch, written by `setGrant` as Settings writes
-// it, and iOS asks at that moment (rules 1 and 3). What a cloud brain may see is not touched.
+// walk-through offers, in place, so there is no trip to Settings. Off by choice: a line that
+// opens the source's screen in Settings, and asks nothing. A tap on a choice here is the person's
+// own switch, written by `setGrant` as Settings writes it, and iOS asks at that moment (rules 1
+// and 3). What a cloud brain may see is not touched.
 
 private extension ConnectorID {
     /// "Calendars are off", the title every screen and test knows it by.
@@ -57,6 +58,28 @@ struct SystemRefusedRows: View {
     }
 }
 
+/// Opens the source's own screen in Settings, Connections, from a note that says it is off or
+/// read only by choice. The note doesn't ask again; this is the way to change it, one tap away.
+struct SourceSettingsLink<Label: View>: View {
+    let id: ConnectorID
+    @ViewBuilder var label: Label
+
+    var body: some View {
+        NavigationLink {
+            ConnectorView(manifest: ConnectorManifest.manifest(for: id))
+        } label: {
+            label
+        }
+        .accessibilityHint("Opens \(id.things.capitalized) in Settings")
+    }
+}
+
+extension SourceSettingsLink where Label == Text {
+    init(id: ConnectorID) {
+        self.init(id: id) { Text("Change in Settings") }
+    }
+}
+
 /// Rows for a list whose source is off. Nothing while the source may be read.
 struct SourceOffRows: View {
     @Environment(AppModel.self) private var model
@@ -71,9 +94,16 @@ struct SourceOffRows: View {
             EmptyView()
         case .chosen:
             if brief {
-                Text(id.offTitle).foregroundStyle(Brand.inkMuted)
+                // The line is the link, so the way back is where it says they are off.
+                SourceSettingsLink(id: id) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(id.offTitle)
+                        Text("Change in Settings").font(.footnote).foregroundStyle(Brand.inkMuted)
+                    }
+                }
             } else {
                 EmptyState(title: id.offTitle, systemImage: id.offSymbol, message: "You chose to leave them off.")
+                SourceSettingsLink(id: id)
             }
         case .notAsked:
             EmptyState(title: id.offTitle, systemImage: id.offSymbol,
@@ -95,7 +125,25 @@ struct SourceOffCard: View {
         case nil:
             EmptyView()
         case .chosen:
-            EmptyState(title: id.offTitle, systemImage: id.offSymbol, message: "You chose to leave them off.")
+            VStack(alignment: .leading, spacing: 16) {
+                EmptyState(title: id.offTitle, systemImage: id.offSymbol, message: "You chose to leave them off.")
+                SourceSettingsLink(id: id) {
+                    // Full-contrast words with a chevron, as a list's link row has: the Board is not a list.
+                    HStack(spacing: 12) {
+                        Text("Change in Settings").foregroundStyle(Color.primary)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Brand.inkMuted)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .background(Surface.card, in: RoundedRectangle(cornerRadius: 16))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         case .notAsked:
             VStack(alignment: .leading, spacing: 16) {
                 EmptyState(title: id.offTitle, systemImage: id.offSymbol,
@@ -128,7 +176,7 @@ struct AllowWritingRows: View {
         if access < .readWrite {
             Label(access == .off
                   ? "\(id.things.capitalized) are off in Inglenook, so nothing can be added here."
-                  : "\(id.things.capitalized) are read only in Inglenook, so nothing can be added or \(id == .reminders ? "ticked off" : "changed") here.",
+                  : "\(id.things.capitalized) are set to Read only in Inglenook, so nothing can be added or \(id == .reminders ? "ticked off" : "changed") here.",
                   systemImage: "lock")
             if always || model.vault.whyReadOnly(id) != .chosen {
                 Button(id == .reminders ? "Let Inglenook add and tick off reminders" : "Let Inglenook add and change events") {
@@ -139,6 +187,9 @@ struct AllowWritingRows: View {
                         refused = model.vault.policy.grant(for: id).access == .off
                     }
                 }
+            } else {
+                // Read only by choice: it isn't asked again here, and Settings is one tap away.
+                SourceSettingsLink(id: id)
             }
             if refused { SystemRefusedRows(id: id) }
         }
