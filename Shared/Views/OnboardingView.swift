@@ -17,7 +17,7 @@ struct OnboardingView: View {
         NavigationStack {
             Group {
                 if step == .welcome {
-                    WelcomeIntro()
+                    WelcomeIntro { continueButton }
                 } else {
                     Form {
                         Section {
@@ -45,32 +45,40 @@ struct OnboardingView: View {
                     }
                 }
             }
-            // The one prominent button, in reach under every screen.
+            // The one prominent button, in reach under every question. The welcome carries its
+            // own under the promise: there a line of the promise cut off by a bar fails the
+            // audit's contrast check.
             .safeAreaBar(edge: .bottom) {
-                Button {
-                    if let next = step.next {
-                        step = next
-                    } else {
-                        model.update { $0.app.setupHidden = true }
-                        dismiss()
-                    }
-                } label: {
-                    Text(continueTitle).frame(maxWidth: 440)
+                if step != .welcome {
+                    continueButton
+                        .padding(.horizontal, 32)
+                        .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity)
+                        .background(.background)
                 }
-                // Solid, not glass: a label on glass fails the contrast audit.
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .foregroundStyle(Brand.onTile)
-                .controlSize(.large)
-                .padding(.horizontal, 32)
-                .padding(.vertical, 12)
-                .frame(maxWidth: .infinity)
-                .background(.background)
             }
         }
         #if os(macOS)
         .frame(minWidth: 520, minHeight: 600)
         #endif
+    }
+
+    private var continueButton: some View {
+        Button {
+            if let next = step.next {
+                step = next
+            } else {
+                model.update { $0.app.setupHidden = true }
+                dismiss()
+            }
+        } label: {
+            Text(continueTitle).frame(maxWidth: 440)
+        }
+        // Solid, not glass: a label on glass fails the contrast audit.
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .foregroundStyle(Brand.onTile)
+        .controlSize(.large)
     }
 
     private var continueTitle: LocalizedStringKey {
@@ -272,8 +280,9 @@ private struct ChoiceRow: View {
 }
 
 /// The mark, the name and the promise in three lines: the walk-through's first screen.
-private struct WelcomeIntro: View {
-    private static let symbols = ["lock.shield", "switch.2", "hand.tap"]
+private struct WelcomeIntro<Start: View>: View {
+    @ViewBuilder let start: Start
+    private var symbols: [String] { ["lock.shield", "switch.2", "hand.tap"] }
     @ScaledMetric(relativeTo: .title2) private var iconWidth: CGFloat = 32
 
     var body: some View {
@@ -294,7 +303,7 @@ private struct WelcomeIntro: View {
                         Label {
                             Text(line)
                         } icon: {
-                            Image(systemName: Self.symbols[index % Self.symbols.count])
+                            Image(systemName: symbols[index % symbols.count])
                                 .font(.title2)
                                 .foregroundStyle(.tint)
                                 // One width for all three, so the lines start at the same place.
@@ -306,6 +315,8 @@ private struct WelcomeIntro: View {
                         .foregroundStyle(Brand.inkMuted)
                 }
                 .frame(maxWidth: 480, alignment: .leading)
+                start
+                    .padding(.top, 8)
             }
             .padding(.horizontal, 32)
             .padding(.bottom, 24)
