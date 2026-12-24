@@ -20,16 +20,19 @@ struct SaveProblemSection: View {
     }
 }
 
-/// The first-run list on Today: what to switch on first, each with a tick once it is. Each step
+/// The first-run list on Today: what the walk-through didn't get to. Each step
 /// opens that source's own screen, which says what it reads, writes and sends before anything is
 /// switched on. It stays until the person puts it away. The promise itself is in `OnboardingView`.
 struct SetupSection: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if !model.vault.app.setupHidden {
+        // Only what the walk-through was closed before: an answered question isn't listed again,
+        // and with none left there is no list.
+        let left = SetupStep.left(in: model.vault)
+        if !model.vault.app.setupHidden, !left.isEmpty {
             Section {
-                ForEach(SetupStep.allCases) { step in
+                ForEach(left) { step in
                     let done = step.isDone(in: model.vault)
                     NavigationLink {
                         destination(step)

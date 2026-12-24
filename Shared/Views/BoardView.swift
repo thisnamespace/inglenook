@@ -118,10 +118,8 @@ struct BoardView: View {
 
     @ViewBuilder private func dayColumn(_ day: BoardDay, now: Date) -> some View {
         if !calendarOn {
-            EmptyState(
-                title: "Calendars are off",
-                systemImage: "calendar.badge.exclamationmark",
-                message: "Turn them on in Settings, Connections, and the board fills in.")
+            // Never asked: the choice, here. Off by choice: it says so (`SwitchOnInPlace.swift`).
+            SourceOffCard(id: .calendar)
         } else if !day.hasEvents {
             EmptyState(title: "Nothing on today or tomorrow", systemImage: "sun.max", message: "Enjoy it.")
         } else {

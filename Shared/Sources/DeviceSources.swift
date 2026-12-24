@@ -63,6 +63,19 @@ final class DeviceSources {
         return result.sorted { ($0.account, $0.title) < ($1.account, $1.title) }
     }
 
+    /// The calendars, or the reminder lists, by their own titles, for naming whose each is.
+    func calendars(for id: ConnectorID) -> [CalendarInfo] {
+        let list: [EKCalendar]
+        switch id {
+        // The birthdays calendar is everyone's, so it isn't offered.
+        case .calendar where calendarAllowed: list = store.calendars(for: .event).filter { $0.type != .birthday }
+        case .reminders where remindersAllowed: list = store.calendars(for: .reminder)
+        default: list = []
+        }
+        return list.map { CalendarInfo(id: $0.calendarIdentifier, title: $0.title, account: $0.source.title) }
+            .sorted { ($0.account, $0.title) < ($1.account, $1.title) }
+    }
+
     /// The device's birthday calendars, from Contacts. Only their identifiers, for birthday nudges.
     func birthdayCalendarIDs() -> Set<String> {
         guard calendarAllowed else { return [] }

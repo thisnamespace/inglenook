@@ -59,14 +59,9 @@ struct ToDoView: View {
         NavigationStack {
             List {
                 if !model.remindersOn {
+                    // Never asked: the choice, here. Off by choice: it says so (`SwitchOnInPlace.swift`).
                     Section {
-                        EmptyState(
-                            title: "Reminders are off",
-                            systemImage: "checklist",
-                            message: "Turn them on in Settings, Connections. Inglenook reads them on this device only.")
-                        NavigationLink("Open Reminders in Connections") {
-                            ConnectorView(manifest: ConnectorManifest.manifest(for: .reminders))
-                        }
+                        SourceOffRows(id: .reminders)
                     }
                 } else {
                     TaskTimerSection(onError: { error = $0 })
@@ -137,9 +132,9 @@ struct ToDoView: View {
                     }
 
                     if !model.canWriteReminders {
+                        // Read only by choice says so. Otherwise the change is offered here.
                         Section {
-                            Label("Reminders are set to read only in Inglenook, so nothing can be added or ticked off here. Change it in Settings, Connections.",
-                                  systemImage: "lock")
+                            AllowWritingRows(id: .reminders)
                         }
                     }
                 }
@@ -467,8 +462,7 @@ struct ReminderEditorView: View {
             Form {
                 if !model.canWriteReminders {
                     Section {
-                        Label("Reminders aren't set to read and write in Inglenook. Change it in Settings, Connections.",
-                              systemImage: "lock")
+                        AllowWritingRows(id: .reminders, always: true)
                     }
                 }
 

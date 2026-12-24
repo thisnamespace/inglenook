@@ -60,6 +60,9 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var showTips: Bool
     /// How To do sorts its reminders into sections: by due date until the person picks another.
     public var toDoGrouping: ToDoGrouping = .dueDate
+    /// The walk-through's questions the person has answered, by `OnboardingStep` name, so a tab can
+    /// tell "chose Off" from "never asked". Only which questions, never what was chosen.
+    public var answered: Set<String> = []
 
     public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false,
                 keepConversations: ConversationKeep = .standard, welcomeSeen: Bool = false,
@@ -73,7 +76,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     public static let standard = AppSettings()
 
-    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping }
+    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered }
 
     /// A choice this build can't read, from a newer one, falls back to the stricter one: locking at
     /// once, and keeping no conversation. A vault saved before conversations could be kept has no
@@ -90,5 +93,6 @@ public struct AppSettings: Codable, Sendable, Equatable {
         welcomeSeen = (try? c.decodeIfPresent(Bool.self, forKey: .welcomeSeen)) ?? false
         showTips = (try? c.decodeIfPresent(Bool.self, forKey: .showTips)) ?? true
         toDoGrouping = (try? c.decodeIfPresent(ToDoGrouping.self, forKey: .toDoGrouping)) ?? .dueDate
+        answered = (try? c.decodeIfPresent(Set<String>.self, forKey: .answered)) ?? []
     }
 }
