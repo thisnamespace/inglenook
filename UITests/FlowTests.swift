@@ -30,12 +30,19 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(find(moved), "The changed title is not on Today.")
         snap("Event changed")
 
-        // A tap on the row opens it too, as Mail opens a message.
+        // A tap on the row opens it to read, as Mail opens a message: nothing there to type in.
         moved.tap()
-        let opened = app.textFields["Title"].firstMatch
-        XCTAssertTrue(opened.waitForExistence(timeout: 5), "A tap on the row didn't open the event.")
-        XCTAssertEqual(opened.value as? String, "\(title) moved")
+        XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5), "A tap on the row didn't open the event.")
+        XCTAssertTrue(text(containing: "\(title) moved, ").exists, "The opened event doesn't show its title and when it is.")
+        XCTAssertFalse(app.textFields["Title"].exists, "The opened event can be typed in.")
         snap("Event opened from its row")
+        try auditElements(labelled: ["\(title) moved", "Calendar", "Edit"], on: "the opened event")
+        // Edit there opens the form on it.
+        app.buttons["Edit"].firstMatch.tap()
+        let opened = app.textFields["Title"].firstMatch
+        XCTAssertTrue(opened.waitForExistence(timeout: 5), "Edit on the opened event didn't open the form.")
+        XCTAssertEqual(opened.value as? String, "\(title) moved")
+        snap("Form opened from the event")
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(opened.waitForNonExistence(timeout: 5))
 
@@ -313,6 +320,8 @@ final class FlowTests: FlowTestCase {
         snap("Capture added it")
         app.buttons["Close"].firstMatch.tap()
 
+        // It is two days from now, so it is on that day in the week strip.
+        showDay(2)
         XCTAssertTrue(find(eventRow(title)), "The captured event is not on Today.")
         snap("Captured event on Today")
         deleteEvent(title)

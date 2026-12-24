@@ -25,7 +25,10 @@ final class BrainFlowTests: FlowTestCase {
 
         open("Today")
         XCTAssertTrue(app.staticTexts["Waiting for you"].waitForExistence(timeout: 5), "Today doesn't show what is waiting.")
+        // The event would be tomorrow's, so look there, then come back to what is waiting.
+        showDay(1)
         XCTAssertFalse(eventRow(title).exists, "The event was added before Confirm.")
+        showDay(0)
         // Confirm and Skip side by side at the same width, Confirm first.
         let confirmButton = app.buttons["Confirm"].firstMatch, skipButton = app.buttons["Skip"].firstMatch
         XCTAssertLessThan(confirmButton.frame.minX, skipButton.frame.minX, "Confirm is not on the left.")
@@ -35,8 +38,9 @@ final class BrainFlowTests: FlowTestCase {
 
         app.buttons["Confirm"].firstMatch.tap()
         XCTAssertTrue(dismissResult().contains(title), "Confirm didn't say what it added.")
-        XCTAssertTrue(find(eventRow(title)), "The confirmed event is not on Today.")
         XCTAssertFalse(app.staticTexts["Waiting for you"].exists, "The proposal is still waiting after Confirm.")
+        showDay(1)
+        XCTAssertTrue(find(eventRow(title)), "The confirmed event is not on Today.")
         snap("Confirmed event on Today")
 
         deleteEvent(title)
@@ -62,6 +66,7 @@ final class BrainFlowTests: FlowTestCase {
 
         open("Today")
         XCTAssertFalse(app.staticTexts["Waiting for you"].exists, "A skipped proposal is still waiting on Today.")
+        showDay(1)
         XCTAssertFalse(eventRow(title).exists, "A skipped proposal was added.")
     }
 
@@ -82,6 +87,7 @@ final class BrainFlowTests: FlowTestCase {
         snap("Change refused at Read only")
 
         open("Today")
+        showDay(1)
         XCTAssertFalse(eventRow(title).exists, "A refused change was made.")
     }
 
