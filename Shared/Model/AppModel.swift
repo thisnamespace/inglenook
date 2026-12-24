@@ -209,6 +209,16 @@ final class AppModel {
                let tab = AppTab.allCases.first(where: { $0.title == arguments[flag + 1] }) {
                 selectedTab = tab
             }
+            // "-InglenookSeedSetUp" is a walk-through gone through: three invented people, calendars
+            // and reminders at Read only, the briefing at Counts only.
+            if arguments.contains("-InglenookSeedSetUp") { vault = Self.seededAfterSetUp(vault) }
+            // "-InglenookAnswered calendars,reminders" takes those walk-through questions as
+            // answered with what is set, to see a tab as it is after the walk-through.
+            if let flag = arguments.firstIndex(of: "-InglenookAnswered"), flag + 1 < arguments.count {
+                for name in arguments[flag + 1].split(separator: ",") {
+                    if let step = OnboardingStep(rawValue: String(name)) { vault.app.markAnswered(step) }
+                }
+            }
         }
         #else
         isUITest = false
@@ -420,6 +430,7 @@ final class AppModel {
     }
 
     func setGrant(_ grant: Grant, for id: ConnectorID) async {
+        let asked = grant.access
         var grant = grant
         if grant.access > .off, [.calendar, .reminders].contains(id) {
             let allowed = await sources.requestAccess(for: id)
@@ -431,7 +442,12 @@ final class AppModel {
             healthNote = await openHealth(writing: grant.access == .readWrite)
             if healthNote != nil { grant = .off }
         }
-        update { $0.policy.set(grant, for: id) }
+        update {
+            $0.policy.set(grant, for: id)
+            // The person's own choice answers the walk-through's question, so no tab asks it again.
+            // Not when iOS refused: then the choice wasn't taken, and the tab still offers it.
+            if grant.access == asked, let question = OnboardingStep.question(for: id) { $0.app.markAnswered(question) }
+        }
         // Capture on makes the inbox's key; Capture off deletes the key, the inbox and the private key.
         if id == .capture { syncCaptureInbox() }
         await refresh()
@@ -800,7 +816,10 @@ final class AppModel {
         } else {
             notificationsDenied = false
         }
-        update { $0.briefing = BriefingSettings(level: level, hour: hour, minute: minute) }
+        update {
+            $0.briefing = BriefingSettings(level: level, hour: hour, minute: minute)
+            $0.app.markAnswered(.briefing)
+        }
         await syncBriefing()
     }
 

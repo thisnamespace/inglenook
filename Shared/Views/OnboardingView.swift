@@ -1,5 +1,8 @@
 import InglenookCore
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 /// The walk-through that opens over Today on the first run, and again from Settings: the promise,
 /// then one decision to a screen, then what was chosen. Each choice is written as it is tapped,
@@ -12,6 +15,9 @@ struct OnboardingView: View {
     @State private var step = OnboardingStep.welcome
     @State private var newName = ""
     @State private var nameProblem: String?
+    /// The source iOS wouldn't let Inglenook read when it was chosen here.
+    @State private var refused: ConnectorID?
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         NavigationStack {
@@ -61,10 +67,16 @@ struct OnboardingView: View {
         #if os(macOS)
         .frame(minWidth: 520, minHeight: 600)
         #endif
+        #if DEBUG
+        // UI test mode only: opens on the question a screenshot is wanted of.
+        .onAppear { if let asked = AppModel.walkThroughStepForTest { step = asked } }
+        #endif
     }
 
     private var continueButton: some View {
         Button {
+            // Continue takes what is ticked as the answer, so no tab asks the same thing again.
+            model.answer(step)
             if let next = step.next {
                 step = next
             } else {
@@ -139,19 +151,33 @@ struct OnboardingView: View {
     private func access(_ id: ConnectorID) -> some View {
         let manifest = ConnectorManifest.manifest(for: id)
         let grant = model.vault.policy.grant(for: id)
-        return Section {
-            ForEach(manifest.accessChoices, id: \.self) { level in
-                ChoiceRow(title: manifest.label(for: level),
-                          line: OnboardingStep.accessLine(level, reminders: id == .reminders),
-                          selected: grant.access == level) {
-                    var next = grant
-                    next.access = level
-                    // iOS asks here, the first time. If it is refused the choice goes back to Off.
-                    Task { await model.setGrant(next, for: id) }
+        return Group {
+            Section {
+                ForEach(manifest.accessChoices, id: \.self) { level in
+                    ChoiceRow(title: manifest.label(for: level),
+                              line: OnboardingStep.accessLine(level, reminders: id == .reminders),
+                              selected: grant.access == level) {
+                        var next = grant
+                        next.access = level
+                        Task {
+                            // iOS asks here, the first time. If it is refused the choice goes back to Off.
+                            await model.setGrant(next, for: id)
+                            refused = level > .off && model.vault.policy.grant(for: id).access == .off ? id : nil
+                            // A calendar called after someone named a moment ago is taken as theirs,
+                            // and shown below to change.
+                            model.matchPeople(to: id)
+                        }
+                    }
                 }
+                if refused == id {
+                    SystemRefusedRows(id: id)
+                }
+            } footer: {
+                later(id == .calendar ? .calendars : .reminders)
             }
-        } footer: {
-            later(id == .calendar ? .calendars : .reminders)
+            if grant.access >= .read {
+                WhoseSection(id: id)
+            }
         }
     }
 
@@ -164,6 +190,25 @@ struct OnboardingView: View {
                 ChoiceRow(title: level.label, line: OnboardingStep.briefingLine(level), selected: now.level == level) {
                     Task { await model.setBriefing(level: level, hour: now.hour, minute: now.minute) }
                 }
+            }
+            // The time is part of the same answer, so it is here and not a trip to Settings.
+            if now.level != .off {
+                DatePicker("Morning notification", selection: Binding(
+                    get: { Calendar.current.date(bySettingHour: now.hour, minute: now.minute, second: 0, of: Date()) ?? Date() },
+                    set: { date in
+                        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                        Task { await model.setBriefing(level: now.level, hour: parts.hour ?? 7, minute: parts.minute ?? 0) }
+                    }
+                ), displayedComponents: .hourAndMinute)
+            }
+            if model.notificationsDenied {
+                NoticeRow("Notifications are off for Inglenook in the Settings app, so there's no morning notification. The widget and Siri still work.")
+                #if os(iOS)
+                // A link the user taps: it opens Inglenook's page in the Settings app and sends nothing (rule 1).
+                Button("Open the Settings app") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+                #endif
             }
         } footer: {
             later(.briefing)
@@ -241,6 +286,8 @@ private struct QuestionHeader: View {
             // Onboarding is one of the places the serif appears (docs/design/brand.md).
             Text(step.question)
                 .font(.system(.title, design: .serif, weight: .semibold))
+                // A long question wraps: the row was measured for fewer lines and cut it short.
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             Text(step.detail)
                 .foregroundStyle(Brand.inkMuted)
@@ -251,10 +298,10 @@ private struct QuestionHeader: View {
 }
 
 /// One choice of several: what it is, what it means in a line, and a tick on the one chosen.
-private struct ChoiceRow: View {
+struct ChoiceRow: View {
     let title: String
     let line: String
-    let selected: Bool
+    var selected = false
     let choose: () -> Void
 
     var body: some View {
