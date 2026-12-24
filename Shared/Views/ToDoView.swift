@@ -127,7 +127,7 @@ struct ToDoView: View {
                                 .submitLabel(.done)
                                 .onSubmit { addQuick(for: newPerson(shown)) }
                         } footer: {
-                            FooterText("Press Return to add it, with no date. The plus button has the rest.")
+                            TipText("Press Return to add it, with no date. The plus button has the rest.")
                         }
                     }
 
@@ -464,7 +464,7 @@ struct ReminderEditorView: View {
                         Label("Something that repeats needs a first date.", systemImage: "exclamationmark.triangle")
                     }
                 } footer: {
-                    FooterText("A chore is a reminder that repeats.")
+                    TipText("A chore is a reminder that repeats.")
                 }
 
                 if !lists.isEmpty {

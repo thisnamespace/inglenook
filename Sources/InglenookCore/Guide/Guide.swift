@@ -117,3 +117,107 @@ public enum SetupStep: String, Sendable, CaseIterable, Identifiable {
         "A brain only proposes. Deletes and anything that leaves the house wait for your tap."
     ]
 }
+
+/// The walk-through that opens over Today on the first run: one decision to a screen, in this
+/// order. A choice is written the way Settings writes it, as it is tapped, so every source still
+/// starts off and nothing is switched on that the person didn't choose (rules 1 and 3). Fixed
+/// text: nothing here is read from the family's data.
+public enum OnboardingStep: String, Sendable, CaseIterable, Identifiable {
+    case welcome
+    case people
+    case calendars
+    case reminders
+    case briefing
+    case brain
+    case lock
+    case done
+
+    public var id: String { rawValue }
+
+    /// The steps that ask something, for "2 of 6".
+    public static let questions: [OnboardingStep] = allCases.filter { $0 != .welcome && $0 != .done }
+
+    /// "2 of 6", or nil on the welcome and the summary.
+    public var progress: String? {
+        guard let index = Self.questions.firstIndex(of: self) else { return nil }
+        return "\(index + 1) of \(Self.questions.count)"
+    }
+
+    public var next: OnboardingStep? {
+        guard let index = Self.allCases.firstIndex(of: self), index + 1 < Self.allCases.count else { return nil }
+        return Self.allCases[index + 1]
+    }
+
+    public var previous: OnboardingStep? {
+        guard let index = Self.allCases.firstIndex(of: self), index > 0 else { return nil }
+        return Self.allCases[index - 1]
+    }
+
+    /// What the screen asks.
+    public var question: String {
+        switch self {
+        case .welcome: "Welcome to Inglenook"
+        case .people: "Who is in your family?"
+        case .calendars: "May Inglenook use your calendars?"
+        case .reminders: "May Inglenook use your reminders?"
+        case .briefing: "What may show while Inglenook is locked?"
+        case .brain: "Who answers your questions?"
+        case .lock: "When should Inglenook lock?"
+        case .done: "You're set up"
+        }
+    }
+
+    /// One or two sentences on what the choice is for.
+    public var detail: String {
+        switch self {
+        case .welcome: "Your family's week, kept on your own devices."
+        case .people: "Names let Inglenook say whose day is whose. Add as many as you like, or none."
+        case .calendars: "They are read on this device, where they already are. Nothing is copied or sent."
+        case .reminders: "They are read on this device, where they already are. Nothing is copied or sent."
+        case .briefing: "The morning notification, the widget and Siri work without Face ID, so you choose how much they may show."
+        case .brain: "A brain answers in Ask and proposes changes for you to confirm. Inglenook works without one."
+        case .lock: "Inglenook opens with Face ID, Touch ID or your passcode."
+        case .done: "Here is what you chose. Today is ready."
+        }
+    }
+
+    /// Where the choice can be changed later, or nil where there is nothing to change.
+    public var changeLater: String? {
+        switch self {
+        case .welcome, .done: nil
+        case .people: "You can change this later in Settings, People."
+        case .calendars, .reminders: "You can change this later in Settings, Connections."
+        case .briefing: "You can change this later in Settings, Briefing."
+        case .brain: "You can change this later in Settings, Brain."
+        case .lock: "You can change this later in Settings."
+        }
+    }
+
+    /// What an access level means for calendars or reminders, in a line.
+    public static func accessLine(_ access: AccessLevel, reminders: Bool) -> String {
+        let things = reminders ? "reminders" : "events"
+        switch access {
+        case .off: return "Inglenook doesn't look at them."
+        case .read: return "Shows your \(things) and checks them. Changes nothing."
+        default: return "Also adds and changes \(things), each after you confirm."
+        }
+    }
+
+    /// What a briefing level shows outside the lock, in a line.
+    public static func briefingLine(_ level: BriefingLevel) -> String {
+        switch level {
+        case .off: "Nothing shows outside Inglenook."
+        case .summary: "Numbers only, such as \u{201C}3 events, 1 clash\u{201D}."
+        case .details: "Each event with its time and who it's for."
+        }
+    }
+
+    /// When a lock delay locks, in a line.
+    public static func lockLine(_ delay: LockDelay) -> String {
+        switch delay {
+        case .atOnce: "Every time you leave it."
+        case .oneMinute: "If you're away for more than a minute."
+        case .fiveMinutes: "If you're away for more than five minutes."
+        }
+    }
+}

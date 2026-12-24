@@ -112,6 +112,7 @@ struct ConnectionsView: View {
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var confirmErase = false
+    @State private var showGuide = false
 
     var body: some View {
         NavigationStack {
@@ -243,6 +244,12 @@ struct SettingsView: View {
                         set: { delay in model.update { $0.app.lockAfter = delay } })) {
                         ForEach(LockDelay.allCases) { Text($0.label).tag($0) }
                     }
+                    // The short how-to lines under lists. What says where something goes stays.
+                    Toggle("Show tips", isOn: Binding(
+                        get: { model.vault.app.showTips },
+                        set: { on in model.update { $0.app.showTips = on } }))
+                    // The first-run walk-through again: every choice in it shows what is set now.
+                    Button("Set-up guide") { showGuide = true }
                     Button("Lock now") { model.lock() }
                 } header: {
                     SectionHeader("This device")
@@ -261,6 +268,7 @@ struct SettingsView: View {
             // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
             .reopensKeptPlace(.settings)
             .navigationTitle("Settings")
+            .sheet(isPresented: $showGuide) { OnboardingView() }
             .confirmationDialog("Erase everything Inglenook has stored on this device?", isPresented: $confirmErase, titleVisibility: .visible) {
                 Button("Erase", role: .destructive) { model.eraseEverything() }
             } message: {

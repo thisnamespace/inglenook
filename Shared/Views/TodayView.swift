@@ -220,11 +220,11 @@ struct TodayView: View {
             .sheet(item: $editor) { seed in
                 EventEditorView(seed: seed, onDelete: seed.existing.map { event in { deleting = event } })
             }
-            // The welcome, once, on the first run. Putting it away any way counts as seen.
+            // The walk-through, once, on the first run. Putting it away any way counts as seen.
             .sheet(isPresented: Binding(
                 get: { !model.vault.app.setupHidden && !model.vault.app.welcomeSeen },
                 set: { if !$0 { model.update { $0.app.welcomeSeen = true } } }
-            )) { WelcomeSheet() }
+            )) { OnboardingView() }
             .sheet(isPresented: $capturing) { CaptureView() }
             .sheet(item: $checkIn) { item in CheckInSheet(checkIn: item) }
             .sheet(item: $roughDay) { proposal in RoughDaySheet(proposal: proposal) }
