@@ -124,7 +124,11 @@ struct BoardView: View {
             EmptyState(title: "Nothing on today or tomorrow", systemImage: "sun.max", message: "Enjoy it.")
         } else {
             if !day.onNow.isEmpty || !day.next.isEmpty { nowAndNext(day, now: now) }
-            if !model.clashes.isEmpty { clashNotice }
+            // A clash is said once (item v of the 24 Dec review): on the lines of its events in
+            // Today and Tomorrow below. Only one on a later day, which the Board doesn't list, is
+            // summed up here.
+            let later = WeekStrip.clashesElsewhere(model.clashes, shown: day.today + day.tomorrow)
+            if !later.isEmpty { clashNotice(later) }
             if !day.today.isEmpty {
                 BoardSection("Today") { timeline(day.today, now: now, tomorrow: false) }.id("today")
             }
@@ -134,16 +138,16 @@ struct BoardView: View {
         }
     }
 
-    private var clashNotice: some View {
+    private func clashNotice(_ clashes: [Clash]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Label {
-                Text("Clashes")
+                Text("Clashes later this week")
             } icon: {
                 Image(systemName: "exclamationmark.triangle").foregroundStyle(Brand.ember)
             }
             .font(.title2.bold())
-            ForEach(model.clashes) { clash in
-                Text("\(clash.person): \(clash.first.title) overlaps \(clash.second.title)")
+            ForEach(clashes) { clash in
+                Text("\(clash.person): \(clash.first.title) overlaps \(clash.second.title), \(clash.second.start, format: .dateTime.weekday(.wide).hour().minute())")
                     .font(.title3)
             }
         }
@@ -280,14 +284,15 @@ private struct BoardEventWords {
     var isOnNow: Bool { !event.isAllDay && event.start <= now && event.end > now }
 
     /// "18:15, Dentist, Sam, Clashes with Piano, Leave by 17:50", with "Tomorrow" first on tomorrow's.
-    func spoken(tomorrow: Bool = false, ends: Bool = false) -> String {
+    /// On now and Next leave the clash out: the same event says it in the day's list below.
+    func spoken(tomorrow: Bool = false, ends: Bool = false, saysClash: Bool = true) -> String {
         var parts = tomorrow ? ["Tomorrow"] : []
         parts.append(time)
         parts.append(event.title)
         parts.append(name)
         if ends { parts.append("until \(event.end.formatted(.dateTime.hour().minute()))") }
         if isOnNow, !ends { parts.append("On now") }
-        if let clash { parts.append(clash) }
+        if saysClash, let clash { parts.append(clash) }
         if let leave { parts.append(leave) }
         return parts.joined(separator: ", ")
     }
@@ -296,9 +301,11 @@ private struct BoardEventWords {
 /// The clash and leave-by lines under an event's title, said in words.
 private struct BoardEventNotes: View {
     let words: BoardEventWords
+    /// False on On now and Next, so a clash is said once on the Board: in the day's list.
+    var saysClash = true
 
     var body: some View {
-        if let clash = words.clash {
+        if saysClash, let clash = words.clash {
             // Said in words; the colour and the symbol only support it.
             Label {
                 Text(clash)
@@ -351,12 +358,12 @@ private struct BoardPanel: View {
                              : "\(words.name), \(words.time)")
                             .font(.title3.monospacedDigit())
                             .foregroundStyle(Brand.inkMuted)
-                        BoardEventNotes(words: words)
+                        BoardEventNotes(words: words, saysClash: false)
                     }
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityAddTraits(.isStaticText)
-                .accessibilityLabel(words.spoken(ends: showsEnd))
+                .accessibilityLabel(words.spoken(ends: showsEnd, saysClash: false))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
