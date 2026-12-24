@@ -243,19 +243,24 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// The first-run list on Today: the promise, the four steps and Put this list away, at an
-    /// accessibility text size. Every other test starts with the list put away.
+    /// The first run: the welcome over Today with the promise, then the list of four steps and Put
+    /// this list away, at an accessibility text size. Every other test starts with both put away.
     @MainActor
     func testFirstRunListPassesTheAudit() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-InglenookUITestMode", "-InglenookShowSetup",
+        app.launchArguments = ["-InglenookUITestMode", "-InglenookShowSetup", "-InglenookShowWelcome",
                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         app.launch()
         var findings: [String] = []
 
-        open("Today", in: app)
-        XCTAssertTrue(app.staticTexts["Nothing goes to us. There is no Inglenook server."].firstMatch.waitForExistence(timeout: 5),
-                      "Today doesn't open with the promise")
+        let promise = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@", "Nothing goes to us. There is no Inglenook server.")).firstMatch
+        XCTAssertTrue(promise.waitForExistence(timeout: 5), "The first run doesn't open with the promise")
+        try auditAtLargeText(app, "The welcome", into: &findings)
+        let start = app.buttons["Get started"].firstMatch
+        tapWhenVisible(start, in: app)
+        XCTAssertTrue(start.waitForNonExistence(timeout: 3), "The welcome stays after Get started")
+
         try auditAtLargeText(app, "Today with the first-run list", into: &findings)
         let away = app.buttons["Put this list away"].firstMatch
         tapWhenVisible(away, in: app)
@@ -557,8 +562,7 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         let field = app.textFields["Name"].firstMatch
         tapWhenVisible(field, in: app)
-        field.typeText("Pip\n")
-        tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+        field.typeText("Pip\n")  // Return adds the profile.
         settle(app)
         try auditAtLargeText(app, "People", into: &findings)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pip'")).firstMatch, in: app)
@@ -618,7 +622,8 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)
         settle(app)
-        XCTAssertTrue(app.staticTexts["No recipes yet"].waitForExistence(timeout: 5))
+        // The empty state reads as one element: its title, then its sentence.
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'No recipes yet'")).firstMatch.waitForExistence(timeout: 5))
         try auditAtLargeText(app, "Recipes, empty", into: &findings)
 
         tapWhenVisible(app.buttons["Add a recipe"].firstMatch, in: app)
@@ -633,10 +638,11 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(ingredients, in: app)
         ingredients.typeText("500g mince\n2 onions, chopped")
         // Plain code reads each line back as an amount, a unit and a food.
-        XCTAssertTrue(app.staticTexts["500 g mince"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["2 onions, chopped"].exists)
+        // The new recipe is a sheet, so what was read back can be below its foot.
+        XCTAssertTrue(bring(app.staticTexts["500 g mince"].firstMatch, in: app))
+        XCTAssertTrue(bring(app.staticTexts["2 onions, chopped"].firstMatch, in: app))
 
-        tapWhenVisible(app.buttons["Save recipe"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Save"].firstMatch, in: app)
         settle(app)
         let saved = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cottage pie'")).firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 5), "The saved recipe is listed in the book")
@@ -663,8 +669,7 @@ final class AccessibilityAuditTests: XCTestCase {
         for person in ["Pip", "Kit"] {
             let field = app.textFields["Name"].firstMatch
             tapWhenVisible(field, in: app)
-            field.typeText("\(person)\n")
-            tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+            field.typeText("\(person)\n")  // Return adds the profile.
             XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", person)).firstMatch.waitForExistence(timeout: 5))
         }
 
@@ -690,11 +695,9 @@ final class AccessibilityAuditTests: XCTestCase {
 
         let stamp = DateFormatter()
         stamp.dateFormat = "yyyy-MM-dd"
-        let dinner = app.buttons["meal-\(stamp.string(from: Date()))-dinner"].firstMatch
-        tapWhenVisible(dinner, in: app)
-        settle(app)
-        try auditAtLargeText(app, "A slot, empty", into: &findings)
-        tapWhenVisible(app.buttons["Add a dish"].firstMatch, in: app)
+        // An empty day is one row, Add a meal, which asks which meal and opens a new dish as a sheet.
+        tapWhenVisible(app.buttons["meal-add-\(stamp.string(from: Date()))"].firstMatch, in: app)
+        pickFromMenu(app.buttons["Dinner"].firstMatch)
         settle(app)
         // Before typing, so the keyboard doesn't cover the rows being audited.
         try auditAtLargeText(app, "New dish", into: &findings)
@@ -702,7 +705,12 @@ final class AccessibilityAuditTests: XCTestCase {
         let name = app.textFields["Dish name"].firstMatch
         tapWhenVisible(name, in: app)
         name.typeText("Takeaway\n")
-        tapWhenVisible(app.buttons["Add to the plan"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
+        settle(app)
+        let dinner = app.buttons["meal-\(stamp.string(from: Date()))-dinner"].firstMatch
+        XCTAssertTrue(dinner.waitForExistence(timeout: 5), "The week lists the meal that was planned")
+        try auditAtLargeText(app, "The week, with a dish", into: &findings)
+        tapWhenVisible(dinner, in: app)
         settle(app)
         XCTAssertTrue(app.buttons["Dinner: Takeaway, for everyone"].waitForExistence(timeout: 5), "The dish is in its slot, for both people")
         try auditAtLargeText(app, "A slot, with a dish", into: &findings)
@@ -741,7 +749,7 @@ final class AccessibilityAuditTests: XCTestCase {
         let ingredients = app.textViews["Ingredients, one on each line"].firstMatch
         tapWhenVisible(ingredients, in: app)
         ingredients.typeText("200g rice noodles\n2 tbsp peanut butter")
-        tapWhenVisible(app.buttons["Save recipe"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Save"].firstMatch, in: app)
         settle(app)
 
         open("Settings", in: app)
@@ -754,8 +762,7 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         let person = app.textFields["Name"].firstMatch
         tapWhenVisible(person, in: app)
-        person.typeText("Pip\n")
-        tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+        person.typeText("Pip\n")  // Return adds the profile.
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pip'")).firstMatch, in: app)
         settle(app)
         let allergy = app.textFields["Add an allergy"].firstMatch
@@ -781,25 +788,26 @@ final class AccessibilityAuditTests: XCTestCase {
         let stamp = DateFormatter()
         stamp.dateFormat = "yyyy-MM-dd"
         let slot = "meal-\(stamp.string(from: Date()))-dinner"
-        tapWhenVisible(app.buttons[slot].firstMatch, in: app)
-        tapWhenVisible(app.buttons["Add a dish"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["meal-add-\(stamp.string(from: Date()))"].firstMatch, in: app)
+        pickFromMenu(app.buttons["Dinner"].firstMatch)
         settle(app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipe'")).firstMatch, in: app)
         tapWhenVisible(app.buttons["Satay noodles"].firstMatch, in: app)
         settle(app)
-        let warning = "Pip: peanut butter contains peanuts (nuts)."
-        XCTAssertTrue(app.staticTexts[warning].waitForExistence(timeout: 5), "The dish warns before it is saved")
+        // A warning is a notice row: its symbol and its words read as one element.
+        let warning = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Pip: peanut butter contains peanuts (nuts).")).firstMatch
+        XCTAssertTrue(warning.waitForExistence(timeout: 5), "The dish warns before it is saved")
         try auditAtLargeText(app, "A dish with an allergy warning", into: &findings)
-        tapWhenVisible(app.buttons["Add to the plan"].firstMatch, in: app)
-        settle(app)
-        XCTAssertTrue(app.staticTexts[warning].waitForExistence(timeout: 5), "The slot carries the warning")
-        try auditAtLargeText(app, "A slot with an allergy warning", into: &findings)
-        app.navigationBars.buttons.firstMatch.tap()
+        tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
         settle(app)
         let row = app.buttons[slot].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertTrue(row.label.hasSuffix("Check for allergies"), "The week marks the slot: \(row.label)")
         try auditAtLargeText(app, "The week with an allergy mark", into: &findings)
+        tapWhenVisible(row, in: app)
+        settle(app)
+        XCTAssertTrue(warning.waitForExistence(timeout: 5), "The slot carries the warning")
+        try auditAtLargeText(app, "A slot with an allergy warning", into: &findings)
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
@@ -817,8 +825,7 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         let person = app.textFields["Name"].firstMatch
         tapWhenVisible(person, in: app)
-        person.typeText("Pip\n")
-        tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+        person.typeText("Pip\n")  // Return adds the profile.
         let profile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pip'")).firstMatch
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
         // A new profile is an adult's; a parent says this one is a child's.
@@ -852,7 +859,7 @@ final class AccessibilityAuditTests: XCTestCase {
         let ingredients = app.textViews["Ingredients, one on each line"].firstMatch
         tapWhenVisible(ingredients, in: app)
         ingredients.typeText("500g mince\n2 onions\n1kg potatoes")
-        tapWhenVisible(app.buttons["Save recipe"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Save"].firstMatch, in: app)
         settle(app)
         app.navigationBars.buttons.firstMatch.tap()
         settle(app)
@@ -879,14 +886,13 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         let stamp = DateFormatter()
         stamp.dateFormat = "yyyy-MM-dd"
-        tapWhenVisible(app.buttons["meal-\(stamp.string(from: Date()))-dinner"].firstMatch, in: app)
-        tapWhenVisible(app.buttons["Add a dish"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["meal-add-\(stamp.string(from: Date()))"].firstMatch, in: app)
+        pickFromMenu(app.buttons["Dinner"].firstMatch)
         settle(app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipe'")).firstMatch, in: app)
         tapWhenVisible(app.buttons["Cottage pie"].firstMatch, in: app)
-        tapWhenVisible(app.buttons["Add to the plan"].firstMatch, in: app)
-        settle(app)
-        app.navigationBars.buttons.firstMatch.tap()
+        // The new dish is a sheet, which closes back onto the week.
+        tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
         settle(app)
         tapWhenVisible(app.buttons["Tracking for this week"].firstMatch, in: app)
         settle(app)
@@ -930,8 +936,7 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         let person = app.textFields["Name"].firstMatch
         tapWhenVisible(person, in: app)
-        person.typeText("Robin\n")
-        tapWhenVisible(app.buttons["Add profile"].firstMatch, in: app)
+        person.typeText("Robin\n")  // Return adds the profile.
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Robin'")).firstMatch.waitForExistence(timeout: 5))
         // Apple Health follows whoever is you on this device.
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'You are'")).firstMatch, in: app)
@@ -952,7 +957,7 @@ final class AccessibilityAuditTests: XCTestCase {
         let ingredients = app.textViews["Ingredients, one on each line"].firstMatch
         tapWhenVisible(ingredients, in: app)
         ingredients.typeText("500g mince\n2 onions\n1kg potatoes")
-        tapWhenVisible(app.buttons["Save recipe"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Save"].firstMatch, in: app)
         settle(app)
         app.navigationBars.buttons.firstMatch.tap()
         settle(app)
@@ -981,14 +986,13 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         let stamp = DateFormatter()
         stamp.dateFormat = "yyyy-MM-dd"
-        tapWhenVisible(app.buttons["meal-\(stamp.string(from: Date()))-dinner"].firstMatch, in: app)
-        tapWhenVisible(app.buttons["Add a dish"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["meal-add-\(stamp.string(from: Date()))"].firstMatch, in: app)
+        pickFromMenu(app.buttons["Dinner"].firstMatch)
         settle(app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipe'")).firstMatch, in: app)
         tapWhenVisible(app.buttons["Cottage pie"].firstMatch, in: app)
-        tapWhenVisible(app.buttons["Add to the plan"].firstMatch, in: app)
-        settle(app)
-        app.navigationBars.buttons.firstMatch.tap()
+        // The new dish is a sheet, which closes back onto the week.
+        tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
         settle(app)
         tapWhenVisible(app.buttons["Tracking for this week"].firstMatch, in: app)
         settle(app)
@@ -1024,7 +1028,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(field, in: app)
         field.typeText("5000157024671")
         tapWhenVisible(app.buttons["Look up"].firstMatch, in: app)
-        XCTAssertTrue(app.staticTexts["Food labels is off. Switch it on above to look a barcode up."].waitForExistence(timeout: 5),
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Food labels is off. Switch it on above to look a barcode up.")).firstMatch.waitForExistence(timeout: 5),
                       "Nothing is looked up while the source is off")
 
         let toggle = app.switches["Look barcodes up at Open Food Facts"].firstMatch
@@ -1032,12 +1036,15 @@ final class AccessibilityAuditTests: XCTestCase {
         if toggle.value as? String != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
         settle(app)
         tapWhenVisible(app.buttons["Look up"].firstMatch, in: app)
-        XCTAssertTrue(app.staticTexts["Found Beanco Baked beans in tomato sauce, 415 g."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Found Beanco Baked beans in tomato sauce, 415 g.")).firstMatch.waitForExistence(timeout: 5))
         try auditAtLargeText(app, "Food labels, one kept", into: &findings)
 
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Beanco Baked beans'")).firstMatch, in: app)
         settle(app)
-        XCTAssertTrue(app.staticTexts["Contains soya. May contain milk."].waitForExistence(timeout: 5))
+        // The allergens sit below the figures, so they may need a scroll before they exist.
+        let allergens = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Contains soya. May contain milk.")).firstMatch
+        for _ in 0..<4 where !allergens.waitForExistence(timeout: 2) { app.swipeUp() }
+        XCTAssertTrue(allergens.waitForExistence(timeout: 5))
         try auditAtLargeText(app, "A label", into: &findings)
         let use = app.textFields["The ingredient or item this product is"].firstMatch
         tapWhenVisible(use, in: app)
@@ -1072,7 +1079,7 @@ final class AccessibilityAuditTests: XCTestCase {
         let ingredients = app.textViews["Ingredients, one on each line"].firstMatch
         tapWhenVisible(ingredients, in: app)
         ingredients.typeText("500g mince\n2 onions")
-        tapWhenVisible(app.buttons["Save recipe"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Save"].firstMatch, in: app)
         settle(app)
         app.navigationBars.buttons.firstMatch.tap()
         settle(app)
@@ -1081,14 +1088,13 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         let stamp = DateFormatter()
         stamp.dateFormat = "yyyy-MM-dd"
-        tapWhenVisible(app.buttons["meal-\(stamp.string(from: Date()))-dinner"].firstMatch, in: app)
-        tapWhenVisible(app.buttons["Add a dish"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["meal-add-\(stamp.string(from: Date()))"].firstMatch, in: app)
+        pickFromMenu(app.buttons["Dinner"].firstMatch)
         settle(app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipe'")).firstMatch, in: app)
         tapWhenVisible(app.buttons["Cottage pie"].firstMatch, in: app)
-        tapWhenVisible(app.buttons["Add to the plan"].firstMatch, in: app)
-        settle(app)
-        app.navigationBars.buttons.firstMatch.tap()
+        // The new dish is a sheet, which closes back onto the week.
+        tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
         settle(app)
 
         tapWhenVisible(app.buttons["Add what these meals need to the list"].firstMatch, in: app)
@@ -1366,7 +1372,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(field, in: app)
         field.typeText("not-a-real-key")
         tapWhenVisible(app.buttons["Save key"].firstMatch, in: app)
-        XCTAssertTrue(app.buttons["Saved"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Saved")).firstMatch.waitForExistence(timeout: 5))
         try auditAtLargeText(app, "A key under Other keys", into: &findings)
         app.navigationBars.buttons.firstMatch.tap()
         settle(app)

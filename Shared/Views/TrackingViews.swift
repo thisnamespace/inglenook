@@ -30,7 +30,7 @@ struct TrackingSettingsView: View {
         Form {
             Section {
                 if people.isEmpty {
-                    Text("Add the family in Settings, People first")
+                    NoticeRow("Add the family in Settings, People first")
                 }
                 ForEach(people) { person in
                     NavigationLink {
@@ -70,7 +70,7 @@ struct PersonTrackingView: View {
                     pick(.variety, person, tracking)
                     pick(.goodSources, person, tracking)
                 } header: {
-                    Text("Counts of meals")
+                    SectionHeader("Counts of meals")
                 } footer: {
                     FooterText("Variety counts the food groups and the different fruit and veg across the week. Good sources counts the meals with a good source of the things you choose. Neither shows a figure about \(isChild ? person.name : "you").")
                 }
@@ -99,7 +99,7 @@ struct PersonTrackingView: View {
                             pick(item, person, tracking)
                         }
                     } header: {
-                        Text("Figures for a day")
+                        SectionHeader("Figures for a day")
                     } footer: {
                         FooterText("From the meals planned for you, at your own portion size. Shown only to you.")
                     }
@@ -162,11 +162,11 @@ private struct TargetSection: View {
                         model.setTracking(next, for: person)
                     }
                 if target.amount > 0 {
-                    Text("\(target.kind.label) \(pick.text(target.amount)) a day")
+                    Text("\(target.kind.label) \(pick.text(target.amount)) a day").foregroundStyle(Brand.inkMuted)
                 }
             }
         } header: {
-            Text(pick.label)
+            SectionHeader(pick.label)
         }
         .onAppear {
             if let saved = target?.amount, saved > 0, amount.isEmpty {
@@ -207,12 +207,14 @@ struct TrackingWeekView: View {
                                 if let target = tracking.target(for: item), target.amount > 0 {
                                     let met = week.days.values.filter { target.isMet(by: item.amount(in: $0) ?? 0) }.count
                                     Text("\(target.kind.label) \(item.text(target.amount)): met on \(met) of \(week.days.count) \(week.days.count == 1 ? "day" : "days")")
+                                        .font(.footnote)
+                                        .foregroundStyle(Brand.inkMuted)
                                 }
                             }
                         }
                     }
                 } header: {
-                    Text(person.name)
+                    SectionHeader(person.name)
                 } footer: {
                     FooterText(Self.footer(week))
                 }
@@ -235,6 +237,8 @@ struct TrackingWeekView: View {
         ValueRow("Different fruit, veg and pulses", value: String(week.plants.count))
         if !week.plants.isEmpty {
             Text(week.plants.sorted().joined(separator: ", "))
+                .font(.footnote)
+                .foregroundStyle(Brand.inkMuted)
         }
         ValueRow("Meals with oily fish", value: String(week.oilyFishMeals))
         ValueRow("Days with no meat or fish", value: String(week.meatFreeDays))

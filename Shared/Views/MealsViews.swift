@@ -3,8 +3,8 @@ import SwiftUI
 
 // Meals and groceries (roadmap 2.14, docs/plans/meals.md). Step 2: the recipe book. Recipes are
 // the family's own entries, kept in the vault and listed here and in What Inglenook knows (rule 6).
-// Function first: these screens use the plainest patterns, and the design is reviewed once the
-// rest is built (Michael, 22 Dec 2026).
+// Built function first (Michael, 22 Dec 2026), then given the design pass of 23 Dec 2026: a
+// sentence under each row with the rest behind "How this works", and forms with Cancel and Save.
 
 /// Settings, Meals.
 struct MealsSettingsView: View {
@@ -14,35 +14,40 @@ struct MealsSettingsView: View {
         let people = model.mealPeople
         Form {
             Section {
-                NavigationLink("This week's meals") { MealWeekView() }
+                NavigationLink {
+                    MealWeekView()
+                } label: {
+                    SettingsRow("This week's meals", systemImage: "calendar", tint: .red)
+                }
             } footer: {
-                FooterText("Who is eating what, for every meal of the week. Once there is a recipe or a meal, today's meals show on Today.")
+                FooterText("Who is eating what, for every meal of the week.")
             }
 
             Section {
                 NavigationLink {
                     GroceryListView()
                 } label: {
-                    ValueRow("Shopping list", value: model.meals.list.summary)
+                    SettingsRow("Shopping list", value: model.meals.list.summary, systemImage: "cart", tint: .green)
                 }
                 NavigationLink {
                     OutsideListsView()
                 } label: {
                     let on = model.meals.outsideLists.filter { $0.access != .off }
-                    ValueRow("Add by voice", value: on.isEmpty ? "Off" : on.map(\.kind.label).joined(separator: ", "))
+                    SettingsRow("Add by voice", value: on.isEmpty ? "Off" : on.map(\.kind.label).joined(separator: ", "),
+                                systemImage: "mic", tint: .blue)
                 }
             } footer: {
-                FooterText("One list for everything: what the meals need, and anything you add. Add by voice keeps it in step with a Reminders list, for Siri, or with Alexa's list through Home Assistant.")
+                FooterText("One list for what the meals need and anything you add.")
             }
 
             Section {
                 NavigationLink {
                     RecipesView()
                 } label: {
-                    ValueRow("Recipes", value: RecipesView.count(model.meals.recipes.count))
+                    SettingsRow("Recipes", value: RecipesView.count(model.meals.recipes.count), systemImage: "book", tint: .orange)
                 }
             } footer: {
-                FooterText("What the family cooks. Kept in Inglenook's vault on this device, and in an encrypted copy if you make one.")
+                FooterText("What the family cooks, kept in Inglenook's vault.")
             }
 
             Section {
@@ -50,10 +55,11 @@ struct MealsSettingsView: View {
                     TrackingSettingsView()
                 } label: {
                     let on = model.mealPeople.filter { !model.meals.tracking.tracking(for: $0).isOff }.count
-                    ValueRow("Tracking", value: on == 0 ? "Off" : on == 1 ? "1 person" : "\(on) people")
+                    SettingsRow("Tracking", value: on == 0 ? "Off" : on == 1 ? "1 person" : "\(on) people",
+                                systemImage: "chart.bar", tint: .purple)
                 }
             } footer: {
-                FooterText("Off for everyone until switched on. Variety, good sources of vitamins and minerals, or figures such as fibre and calories, for each person who wants them.")
+                FooterText("Off for everyone until switched on.")
             }
 
             Section {
@@ -61,20 +67,22 @@ struct MealsSettingsView: View {
                     FoodLabelsView()
                 } label: {
                     let count = model.meals.labels.count
-                    ValueRow("Food labels", value: count > 0 ? String(count) : model.foodLabelsOn ? "On" : "Off")
+                    SettingsRow("Food labels", value: count > 0 ? String(count) : model.foodLabelsOn ? "On" : "Off",
+                                systemImage: "barcode", tint: .gray)
                 }
             } footer: {
-                FooterText("What is on a packet, by its barcode, from Open Food Facts: its figures, allergens and brand. Off until switched on.")
+                FooterText("Off until switched on, then looks a packet up by its barcode at Open Food Facts.")
             }
 
             Section {
                 NavigationLink {
                     ShopsSettingsView()
                 } label: {
-                    ValueRow("Shops", value: model.meals.shops.shops.isEmpty ? "None" : String(model.meals.shops.shops.count))
+                    SettingsRow("Shops", value: model.meals.shops.shops.isEmpty ? "None" : String(model.meals.shops.shops.count),
+                                systemImage: "storefront", tint: .teal)
                 }
             } footer: {
-                FooterText("Where you shop, and which kinds of item come from where. The list then splits into a list for each shop.")
+                FooterText("Where you shop, so the list splits into one for each shop.")
             }
 
             PortionsSection()
@@ -90,8 +98,21 @@ struct MealsSettingsView: View {
                         }
                     }
                 } footer: {
-                    FooterText("Today shows this person's meals, with a mark beside the ones they share. Everyone's shows every dish.")
+                    FooterText("Whose meals Today shows.")
                 }
+            }
+
+            // The longer account of each row, with every privacy fact in full.
+            Section {
+                HowThisWorksLink(paragraphs: [
+                    "This week's meals: who is eating what, for every meal of the week. Today shows today's meals, with the way to the week and to the shopping list.",
+                    "Shopping list: one list for everything, what the meals need and anything you add. Add by voice keeps it in step with a Reminders list, for Siri, or with Alexa's list through Home Assistant.",
+                    "Recipes: what the family cooks. Kept in Inglenook's vault on this device, and in an encrypted copy if you make one.",
+                    "Tracking: off for everyone until switched on. Variety, good sources of vitamins and minerals, or figures such as fibre and calories, for each person who wants them.",
+                    "Food labels: what is on a packet, by its barcode, from Open Food Facts: its figures, allergens and brand. Off until switched on. A lookup sends the barcode's digits and nothing else, and each one is in the Sent log.",
+                    "Shops: where you shop, and which kinds of item come from where. The list then splits into a list for each shop.",
+                    "Today shows: this person's meals, with a mark beside the ones they share. Everyone's shows every dish.",
+                ])
             }
         }
         .navigationTitle("Meals")
@@ -101,6 +122,7 @@ struct MealsSettingsView: View {
 /// The recipe book: every recipe by name, with a way to add one.
 struct RecipesView: View {
     @Environment(AppModel.self) private var model
+    @State private var adding = false
 
     static func count(_ recipes: Int) -> String {
         switch recipes {
@@ -114,29 +136,38 @@ struct RecipesView: View {
         let recipes = model.meals.recipesByTitle
         Form {
             Section {
-                NavigationLink("Add a recipe") { RecipeEditor(recipeID: nil) }
+                Button("Add a recipe") { adding = true }
             }
-            Section {
-                if recipes.isEmpty {
-                    Text("No recipes yet")
+            if recipes.isEmpty {
+                Section {
+                    EmptyState(title: "No recipes yet", systemImage: "book",
+                               message: "Add what the family cooks. A meal planned from a recipe puts its ingredients on the shopping list.")
                 }
-                ForEach(recipes) { recipe in
-                    NavigationLink {
-                        RecipeEditor(recipeID: recipe.id)
-                    } label: {
-                        RecipeRow(recipe: recipe)
+            } else {
+                Section {
+                    ForEach(recipes) { recipe in
+                        NavigationLink {
+                            RecipeEditor(recipeID: recipe.id)
+                        } label: {
+                            RecipeRow(recipe: recipe)
+                        }
                     }
+                    .onDelete { offsets in
+                        for index in offsets where recipes.indices.contains(index) { model.deleteRecipe(recipes[index].id) }
+                    }
+                } header: {
+                    SectionHeader("Recipes")
+                } footer: {
+                    FooterText("Tap a recipe to change or delete it.")
                 }
-                .onDelete { offsets in
-                    for index in offsets where recipes.indices.contains(index) { model.deleteRecipe(recipes[index].id) }
-                }
-            } header: {
-                Text("Recipes")
-            } footer: {
-                FooterText("Tap a recipe to change or delete it.")
             }
         }
         .navigationTitle("Recipes")
+        .sheet(isPresented: $adding) {
+            NavigationStack {
+                RecipeEditor(recipeID: nil, inSheet: true)
+            }
+        }
     }
 }
 
@@ -149,7 +180,7 @@ struct RecipeRow: View {
             Text(recipe.title)
             Text(summary)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Brand.inkMuted)
         }
         .accessibilityElement(children: .combine)
     }
@@ -163,13 +194,16 @@ struct RecipeRow: View {
 }
 
 /// Adds a recipe, or changes or deletes one. Ingredients and steps are typed or pasted one to a
-/// line, and plain code reads each ingredient's amount, unit and food.
+/// line, and plain code reads each ingredient's amount, unit and food. A new recipe is a sheet; one
+/// being changed is a pushed screen, which swaps its back button for Cancel once something differs.
 struct RecipeEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let recipeID: UUID?
     /// The form as it was left when Inglenook locked, to carry on from.
     var resuming: KeptRecipe?
+    /// True when it is the root of a sheet, which always offers Cancel.
+    var inSheet = false
 
     @State private var loaded = false
     @State private var title = ""
@@ -180,13 +214,29 @@ struct RecipeEditor: View {
     @State private var tags = ""
     @State private var error: String?
     @State private var confirmingDelete = false
+    /// The form as it was when it opened, to tell whether anything has changed.
+    @State private var original: KeptRecipe?
+    @State private var confirmingDiscard = false
+    /// Grows with the text size, so the boxes keep about five lines.
+    @ScaledMetric(relativeTo: .body) private var boxHeight: CGFloat = 140
 
     private var saved: Recipe? { recipeID.flatMap { model.meals.recipe($0) } }
     private var read: [Ingredient] { IngredientParser.ingredients(from: ingredients) }
+    private var current: KeptRecipe {
+        KeptRecipe(recipeID: recipeID, title: title, serves: serves, minutes: minutes,
+                   ingredients: ingredients, steps: steps, tags: tags)
+    }
+    private var changed: Bool { original.map { $0 != current } ?? false }
 
     var body: some View {
         let read = read
         Form {
+            if let error {
+                Section {
+                    NoticeRow(error, kind: .problem)
+                }
+            }
+
             Section {
                 TextField("Name", text: $title)
                     .accessibilityLabel("Recipe name")
@@ -201,10 +251,10 @@ struct RecipeEditor: View {
 
             Section {
                 TextEditor(text: $ingredients)
-                    .frame(minHeight: 140)
+                    .frame(minHeight: boxHeight)
                     .accessibilityLabel("Ingredients, one on each line")
             } header: {
-                Text("Ingredients")
+                SectionHeader("Ingredients")
             } footer: {
                 FooterText("One on each line, such as \"400 g mince\" or \"2 onions, chopped\". You can paste a whole list.")
             }
@@ -215,7 +265,7 @@ struct RecipeEditor: View {
                         Text(ingredient.line)
                     }
                 } header: {
-                    Text(read.count == 1 ? "Read as 1 ingredient" : "Read as \(read.count) ingredients")
+                    SectionHeader(read.count == 1 ? "Read as 1 ingredient" : "Read as \(read.count) ingredients")
                 } footer: {
                     FooterText("How Inglenook read each line. Change a line above if one is wrong.")
                 }
@@ -223,10 +273,10 @@ struct RecipeEditor: View {
 
             Section {
                 TextEditor(text: $steps)
-                    .frame(minHeight: 140)
+                    .frame(minHeight: boxHeight)
                     .accessibilityLabel("Steps, one on each line")
             } header: {
-                Text("Steps")
+                SectionHeader("Steps")
             } footer: {
                 FooterText("One step on each line. Leave it empty if you know the recipe.")
             }
@@ -237,14 +287,6 @@ struct RecipeEditor: View {
             } footer: {
                 if let saved {
                     FooterText("\(saved.source.label). \(saved.createdAt.formatted(date: .long, time: .omitted)).")
-                }
-            }
-
-            Section {
-                Button("Save recipe") { save() }
-                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || read.isEmpty)
-                if let error {
-                    Text(error)
                 }
             }
 
@@ -259,11 +301,33 @@ struct RecipeEditor: View {
         // The ingredients and steps boxes take Return as a new line, so scrolling puts the keyboard away.
         .scrollDismissesKeyboard(.immediately)
         .navigationTitle(recipeID == nil ? "New recipe" : "Recipe")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        // Back would drop what was typed without a word, so once something differs it is Cancel.
+        .navigationBarBackButtonHidden(changed)
+        .interactiveDismissDisabled(changed)
+        .toolbar {
+            if inSheet || changed {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        if changed { confirmingDiscard = true } else { dismiss() }
+                    }
+                }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") { save() }
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || read.isEmpty)
+            }
+        }
+        .confirmationDialog("Discard what you changed?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
+            Button("Discard changes", role: .destructive) { dismiss() }
+            Button("Keep editing", role: .cancel) {}
+        }
         .onAppear(perform: load)
         // A lock keeps the form as typed, to open again after Face ID (Michael's decision, 23 Dec 2026).
         .keepsPlaceOnLock { place in
-            place.form = .recipe(KeptRecipe(recipeID: recipeID, title: title, serves: serves, minutes: minutes,
-                                            ingredients: ingredients, steps: steps, tags: tags))
+            place.form = .recipe(current)
         }
         .confirmationDialog("Delete this recipe?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete recipe", role: .destructive) {
@@ -276,6 +340,16 @@ struct RecipeEditor: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
+        if let saved {
+            title = saved.title
+            serves = saved.serves
+            minutes = saved.minutes.map(String.init) ?? ""
+            ingredients = saved.ingredients.map(\.line).joined(separator: "\n")
+            steps = saved.steps.joined(separator: "\n")
+            tags = saved.tags.joined(separator: ", ")
+        }
+        original = current
+        // A form kept across a lock carries on as it was left, and counts as changed.
         if let resuming {
             title = resuming.title
             serves = resuming.serves
@@ -283,15 +357,7 @@ struct RecipeEditor: View {
             ingredients = resuming.ingredients
             steps = resuming.steps
             tags = resuming.tags
-            return
         }
-        guard let saved else { return }
-        title = saved.title
-        serves = saved.serves
-        minutes = saved.minutes.map(String.init) ?? ""
-        ingredients = saved.ingredients.map(\.line).joined(separator: "\n")
-        steps = saved.steps.joined(separator: "\n")
-        tags = saved.tags.joined(separator: ", ")
     }
 
     private func save() {

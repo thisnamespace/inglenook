@@ -115,7 +115,19 @@ public struct BrainReply: Codable, Sendable, Equatable {
             candidates.append(String(text[start...end]))
         }
         for candidate in candidates {
-            if let reply = decode(candidate) ?? decode(JSONScan.removingTrailingCommas(candidate)) {
+            if var reply = decode(candidate) ?? decode(JSONScan.removingTrailingCommas(candidate)) {
+                // A model that names the field its own way still said something.
+                if reply.reply.isEmpty {
+                    for key in ["answer", "response", "message", "text"] {
+                        guard let words = JSONScan.stringValue(forKey: key, in: candidate) else { continue }
+                        reply.reply = words.trimmingCharacters(in: .whitespacesAndNewlines)
+                        break
+                    }
+                }
+                // An object with nothing of an answer in it, such as a lone action, isn't the reply:
+                // the words around it, if any, are.
+                if reply.reply.isEmpty, reply.actions.isEmpty, reply.skills.isEmpty, reply.memories.isEmpty,
+                   reply.mentions.isEmpty { continue }
                 return reply
             }
         }
@@ -159,6 +171,8 @@ public struct BrainReply: Codable, Sendable, Equatable {
         if let inner = BrainReply.nested(in: text) { text = inner }
         // Any other JSON object in the text is format, not words.
         for object in JSONScan.objects(in: text) { text = text.replacingOccurrences(of: object, with: " ") }
+        // And what is left of the format: an object cut off part-way, a code fence, empty brackets.
+        text = JSONScan.removingLeftovers(from: text)
 
         let ids = Set(shown.map(\.id))
         let sources = Set(ConnectorID.allCases.map(\.rawValue))
@@ -259,6 +273,22 @@ enum JSONScan {
             }
         }
         return result
+    }
+
+    /// What is left once the whole objects are gone: an object or a list the model was cut off in
+    /// the middle of, a code fence, brackets with nothing in them, and a field's name with nothing
+    /// after it. From a cut-off object to the end of the text is format, so it all goes.
+    static func removingLeftovers(from text: String) -> String {
+        var out = text
+        // `{"tool": ...` or `[{"tool": ...` with no end. Whole objects were removed before this.
+        if let cut = out.range(of: #"\[?\s*\{\s*["'][^"'\n]*["']\s*:"#, options: .regularExpression) {
+            out = String(out[..<cut.lowerBound])
+        }
+        out = out.replacingOccurrences(of: "```[A-Za-z]*", with: " ", options: .regularExpression)
+        out = out.replacingOccurrences(of: #"\[[\s,]*\]"#, with: " ", options: .regularExpression)
+        out = out.replacingOccurrences(of: #"(?m)^[ \t]*["']?(reply|actions|skills|memories|mentions)["']?[ \t]*:[ \t]*$"#,
+                                       with: "", options: .regularExpression)
+        return out
     }
 
     /// Drops a comma that comes just before a closing brace or bracket, outside strings.

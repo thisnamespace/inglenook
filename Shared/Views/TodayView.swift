@@ -4,6 +4,9 @@ import SwiftUI
 struct TodayView: View {
     @Environment(AppModel.self) private var model
     @State private var message: String?
+    /// Whether `message` is a refusal or a failure, for the banner's symbol.
+    @State private var messageIsProblem = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editor: EditorSeed?
     @State private var capturing = false
     @State private var captureOff = false
@@ -18,6 +21,8 @@ struct TodayView: View {
     @State private var confirmFeedback: ConfirmFeedback?
     /// The event waiting for its delete to be confirmed.
     @State private var deleting: FamilyEvent?
+    /// Clean up, Find or Tidy, opened from the More menu.
+    @State private var tool: AskShortcut?
 
     private var calendarOn: Bool { model.vault.policy.grant(for: .calendar).access >= .read }
 
@@ -28,17 +33,14 @@ struct TodayView: View {
 
                 SetupSection()
 
-                TaskTimerSection(onError: { message = $0 })
-
-                CheckInSection(open: $checkIn)
-
-                MealsTodaySection()
+                TaskTimerSection(onError: { showProblem($0) })
 
                 if !model.pending.isEmpty {
                     Section {
                         ForEach(model.pending) { item in
                             PendingRow(item: item) { result, refused in
                                 confirmFeedback = ConfirmFeedback(refused: refused)
+                                messageIsProblem = refused
                                 message = result
                             }
                         }
@@ -63,17 +65,27 @@ struct TodayView: View {
                     }
                 }
 
+                // The day itself comes first, as in Calendar: what is on, with the line for now.
+                if calendarOn {
+                    daySection(Calendar.current.startOfDay(for: now), header: "On today")
+                }
+
+                CheckInSection(open: $checkIn)
+
                 if !toDoNow.isEmpty {
                     Section("To do") {
                         ForEach(toDoNow.prefix(maxToDo)) { reminder in
-                            ReminderRow(reminder: reminder, onError: { message = $0 })
+                            ReminderRow(reminder: reminder, onError: { showProblem($0) })
                         }
                         if toDoNow.count > maxToDo {
                             Text("\(toDoNow.count - maxToDo) more in To do")
+                                .foregroundStyle(Brand.inkMuted)
                                 .contentTransition(.numericText())
                         }
                     }
                 }
+
+                MealsTodaySection()
 
                 if !model.extraSupport.asked {
                     ExtraSupportQuestion()
@@ -82,44 +94,39 @@ struct TodayView: View {
                 if model.extraSupport.has(.sitWithMe)
                     || (model.extraSupport.has(.roughDay) && !model.roughDayProposal(now: now).isEmpty) {
                     Section {
-                        if model.extraSupport.has(.sitWithMe) {
-                            Button("Sit with me") { sitting = true }
+                        // Two real buttons side by side, stacked at the largest text sizes, in place
+                        // of two lines of tinted text in a card.
+                        let layout = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(spacing: 8))
+                            : AnyLayout(HStackLayout(spacing: 12))
+                        layout {
+                            if model.extraSupport.has(.sitWithMe) {
+                                Button { sitting = true } label: {
+                                    Text("Sit with me").frame(maxWidth: .infinity)
+                                }
                                 .accessibilityHint("A timed session for one task, with Inglenook counting down beside you")
-                        }
-                        if model.extraSupport.has(.roughDay), !model.roughDayProposal(now: now).isEmpty {
-                            // Plain text: a label with an icon in a list button is reported as clipped by
-                            // the accessibility audit, as Export as CSV was.
-                            Button("Rough day?") { roughDay = model.roughDayProposal() }
+                            }
+                            if model.extraSupport.has(.roughDay), !model.roughDayProposal(now: now).isEmpty {
+                                Button { roughDay = model.roughDayProposal() } label: {
+                                    Text("Rough day?").frame(maxWidth: .infinity)
+                                }
                                 .accessibilityHint("Moves what can wait to tomorrow")
+                            }
                         }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.large)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
                     }
                 }
 
                 if calendarOn {
-                    // Days with nothing on are left out, apart from today.
-                    ForEach(days.filter { day in
-                        Calendar.current.isDateInToday(day)
-                            || model.events.contains { Calendar.current.isDate($0.start, inSameDayAs: day) }
+                    // The days after today. Days with nothing on are left out.
+                    ForEach(days.dropFirst().filter { day in
+                        model.events.contains { Calendar.current.isDate($0.start, inSameDayAs: day) }
                     }, id: \.self) { day in
-                        Section(dayHeader(day)) {
-                            let list = model.events.filter { Calendar.current.isDate($0.start, inSameDayAs: day) }
-                            if list.isEmpty {
-                                Text("Nothing on today")
-                            }
-                            let nowAt = DayTimeline.nowIndex(list, day: day, now: now, calendar: .current)
-                            ForEach(Array(list.enumerated()), id: \.element.id) { index, event in
-                                if index == nowAt { NowLine(now: now) }
-                                let canChange = model.canChange(event)
-                                // A tap opens the event to change, where Inglenook may change it.
-                                EventRow(event: event,
-                                         countdown: DayTimeline.countdown(event, now: now, calendar: .current),
-                                         onOpen: canChange ? { editor = EditorSeed(editing: event) } : nil)
-                                    .modifier(EventActions(event: event, canChange: canChange,
-                                                           onEdit: { editor = EditorSeed(editing: event) },
-                                                           onDelete: { deleting = event }))
-                            }
-                            if let nowAt, nowAt == list.count, !list.isEmpty { NowLine(now: now) }
-                        }
+                        daySection(day, header: dayHeader(day))
                     }
                 } else {
                     Section {
@@ -136,6 +143,15 @@ struct TodayView: View {
             // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
             .reopensKeptPlace(.today)
             .navigationTitle("Today")
+            // The date under the title, in the navigation bar's own subtitle: "Wednesday 23 December, Week A".
+            .navigationSubtitle(dayHeader(Calendar.current.startOfDay(for: now)))
+            .navigationDestination(item: $tool) { tool in
+                switch tool {
+                case .cleanUpPhotos: PhotoCleanupView()
+                case .findPhotos: PhotoFindView()
+                case .tidy: TidyView()
+                }
+            }
             // Moves the now line and the countdowns along while Today is on screen.
             .task {
                 now = Date()
@@ -154,7 +170,7 @@ struct TodayView: View {
                     .accessibilityHint("Shows only what is on, the one thing to do, and what is next")
                 }
                 // The rest in one menu, as in Apple's apps, so the bar keeps to what's used most.
-                if model.captureOn || calendarOn {
+                if model.captureOn || calendarOn || !tools.isEmpty {
                     Menu {
                         if calendarOn {
                             Button {
@@ -176,6 +192,18 @@ struct TodayView: View {
                                 Label("Capture", systemImage: "text.viewfinder")
                             }
                         }
+                        // Clean up, Find and Tidy are things to do, so they are here and not in Settings.
+                        if !tools.isEmpty {
+                            Section {
+                                ForEach(tools, id: \.self) { item in
+                                    Button {
+                                        tool = item
+                                    } label: {
+                                        Label(item.menuTitle, systemImage: item.systemImage)
+                                    }
+                                }
+                            }
+                        }
                     } label: {
                         Label("More", systemImage: "ellipsis.circle")
                     }
@@ -190,8 +218,13 @@ struct TodayView: View {
                 }
             }
             .sheet(item: $editor) { seed in
-                EventEditorView(seed: seed)
+                EventEditorView(seed: seed, onDelete: seed.existing.map { event in { deleting = event } })
             }
+            // The welcome, once, on the first run. Putting it away any way counts as seen.
+            .sheet(isPresented: Binding(
+                get: { !model.vault.app.setupHidden && !model.vault.app.welcomeSeen },
+                set: { if !$0 { model.update { $0.app.welcomeSeen = true } } }
+            )) { WelcomeSheet() }
             .sheet(isPresented: $capturing) { CaptureView() }
             .sheet(item: $checkIn) { item in CheckInSheet(checkIn: item) }
             .sheet(item: $roughDay) { proposal in RoughDaySheet(proposal: proposal) }
@@ -220,7 +253,10 @@ struct TodayView: View {
                                 isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                                 titleVisibility: .visible, presenting: deleting) { event in
                 Button("Delete event", role: .destructive) {
-                    Task { message = await model.deleteEvent(event) }
+                    Task {
+                        messageIsProblem = false
+                        message = await model.deleteEvent(event)
+                    }
                 }
             } message: { event in
                 Text("It goes from \(event.calendarTitle.isEmpty ? "its calendar" : event.calendarTitle), on every device that shares it. If it repeats, only this one goes.")
@@ -229,26 +265,59 @@ struct TodayView: View {
             .sensoryFeedback(trigger: confirmFeedback) { _, feedback in
                 feedback.map { $0.refused ? .warning : .success }
             }
-            .alert("Done", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-                Button("OK") { message = nil }
-                // Apple's Calendar has no bin, so the moment after a delete is the chance to undo it.
-                if let deleted = model.deletedEvent, deleted.message == message {
-                    Button("Undo") {
-                        Task {
-                            let result = await model.undoDeleteEvent()
-                            // After this alert has closed, so its closing doesn't clear the result.
-                            try? await Task.sleep(for: .milliseconds(400))
-                            message = result
-                        }
-                    }
-                }
-            } message: {
-                Text(message ?? "")
-            }
+            // What happened, at the foot of the screen, with Undo after a delete: Apple's Calendar
+            // has no bin, so the moment after a delete is the chance to undo it.
+            .resultBanner($message, problem: messageIsProblem, undo: undoDelete)
         }
     }
 
     private let maxToDo = 5
+
+    /// Undo, while the banner is still the one about the event just deleted.
+    private var undoDelete: (() -> Void)? {
+        guard let deleted = model.deletedEvent, deleted.message == message else { return nil }
+        return {
+            Task {
+                let result = await model.undoDeleteEvent()
+                messageIsProblem = false
+                message = result
+            }
+        }
+    }
+
+    private func showProblem(_ text: String) {
+        messageIsProblem = true
+        message = text
+    }
+
+    /// Clean up, Find and Tidy, for the sources that are switched on.
+    private var tools: [AskShortcut] {
+        AskShortcut.allCases.filter { $0.isAvailable(policy: model.vault.policy) }
+    }
+
+    /// One day's events, with the line for now on today's.
+    @ViewBuilder
+    private func daySection(_ day: Date, header: String) -> some View {
+        Section(header) {
+            let list = model.events.filter { Calendar.current.isDate($0.start, inSameDayAs: day) }
+            if list.isEmpty {
+                Text("Nothing on today").foregroundStyle(Brand.inkMuted)
+            }
+            let nowAt = DayTimeline.nowIndex(list, day: day, now: now, calendar: .current)
+            ForEach(Array(list.enumerated()), id: \.element.id) { index, event in
+                if index == nowAt { NowLine(now: now) }
+                let canChange = model.canChange(event)
+                // A tap opens the event to change, where Inglenook may change it.
+                EventRow(event: event,
+                         countdown: DayTimeline.countdown(event, now: now, calendar: .current),
+                         onOpen: canChange ? { editor = EditorSeed(editing: event) } : nil)
+                    .modifier(EventActions(event: event, canChange: canChange,
+                                           onEdit: { editor = EditorSeed(editing: event) },
+                                           onDelete: { deleting = event }))
+            }
+            if let nowAt, nowAt == list.count, !list.isEmpty { NowLine(now: now) }
+        }
+    }
 
     /// Overdue and due today, for everyone.
     private var toDoNow: [FamilyReminder] {
@@ -273,6 +342,25 @@ struct TodayView: View {
     }
 }
 
+extension AskShortcut {
+    /// The name in Today's More menu, where "Open" would be one word too many.
+    var menuTitle: String {
+        switch self {
+        case .cleanUpPhotos: "Clean up photos"
+        case .findPhotos: "Find photos"
+        case .tidy: "Tidy calendars and reminders"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .cleanUpPhotos: "photo.stack"
+        case .findPhotos: "photo.badge.magnifyingglass"
+        case .tidy: "calendar.badge.checkmark"
+        }
+    }
+}
+
 /// Edit and Delete on an event's row, by swipe and by long press or right click. Only for an event
 /// Inglenook may change.
 struct EventActions: ViewModifier {
@@ -287,7 +375,8 @@ struct EventActions: ViewModifier {
                 .swipeActions(allowsFullSwipe: false) {
                     // Red, without the destructive role, so the row stays put until the dialog is answered.
                     Button("Delete", action: onDelete).tint(.red)
-                    Button("Edit", action: onEdit)
+                    // The system's own grey, as on Reminders' Details: the default was too pale to read.
+                    Button("Edit", action: onEdit).tint(.gray)
                 }
                 .contextMenu {
                     Button("Edit", systemImage: "pencil", action: onEdit)
@@ -332,7 +421,7 @@ struct PendingRow: View {
                 }
                 Text(item.summary)
                 if let from = item.from {
-                    Text("From: \(from)").font(.footnote)
+                    Text("From: \(from)").font(.footnote).foregroundStyle(Brand.inkMuted)
                 }
             }
             .accessibilityElement(children: .combine)

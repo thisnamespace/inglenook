@@ -124,8 +124,11 @@ struct PrivacyCover: View {
     var body: some View {
         ZStack {
             Rectangle().fill(.background)
-            Label("Inglenook", systemImage: "lock.fill")
-                .font(.title2.weight(.semibold))
+            VStack(spacing: 16) {
+                StillMark()
+                Text("Inglenook")
+                    .font(.system(.title, design: .serif, weight: .semibold))
+            }
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
@@ -272,9 +275,12 @@ struct LockView: View {
             Spacer()
             // The lock screen is one of the places the arch appears (docs/design/brand.md).
             StillMark()
+            // The brand's serif: the lock screen is one of the places the name is set in it.
             Text("Inglenook is locked")
-                .font(.title.weight(.semibold))
+                .font(.system(.title, design: .serif, weight: .semibold))
+                .multilineTextAlignment(.center)
             Text("Your family's data is encrypted on this device. Unlock with Face ID, Touch ID or your passcode.")
+                .foregroundStyle(Brand.inkMuted)
                 .multilineTextAlignment(.center)
             if case .failed(let message) = model.state {
                 Label(message, systemImage: "exclamationmark.octagon")
@@ -302,7 +308,9 @@ struct LockView: View {
                 Text(model.state == .unlocking ? "Unlocking…" : "Unlock")
                     .frame(maxWidth: .infinity)
             }
+            // Solid, not glass: a label on glass fails the contrast audit.
             .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
             .foregroundStyle(Brand.onTile)
             .controlSize(.large)
             .disabled(model.state == .unlocking)

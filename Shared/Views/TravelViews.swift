@@ -70,10 +70,16 @@ struct TravelSettingsView: View {
                         set: { app in Task { await model.updateTravel { $0.apps.set(app, for: route) } } }),
                                   choices: route.choices, name: \.name)
                 }
+                HowThisWorksLink("What the app gets", paragraphs: [
+                    "Directions on an event opens the app you choose, with only the place's name and position, and only when you tap.",
+                    "If the app isn't on this device, its website opens, or Apple Maps for walking and cycling.",
+                    "Citymapper is offered for public transport only.",
+                    "Once it opens, that app's own privacy applies."
+                ])
             } header: {
-                Text("Directions open in")
+                SectionHeader("Directions open in")
             } footer: {
-                FooterText("Directions on an event opens the app you choose, with only the place's name and position, and only when you tap. If the app isn't on this device, its website opens, or Apple Maps for walking and cycling. Citymapper is offered for public transport only. Once it opens, that app's own privacy applies.")
+                FooterText("The app you choose gets only the place's name and position, and only when you tap Directions.")
             }
 
             Section {
@@ -96,20 +102,26 @@ struct TravelSettingsView: View {
                         Text(travel.marginMinutes == 0 ? "No time to spare" : "\(travel.marginMinutes) minutes to spare")
                     }
                 }
+                HowThisWorksLink("What Apple Maps gets", paragraphs: [
+                    "For events with a place in the next day, Apple Maps works out how long the journey takes, and Inglenook shows when to leave on Today, the Board and the briefing.",
+                    "Apple gets the start and end of each journey, as it does when you use Apple Maps.",
+                    "Each lookup is listed in the Sent log, without the places.",
+                    "The times are kept only while Inglenook is open."
+                ])
             } header: {
-                Text("Travel times")
+                SectionHeader("Travel times")
             } footer: {
-                FooterText("For events with a place in the next day, Apple Maps works out how long the journey takes, and Inglenook shows when to leave on Today, the Board and the briefing. Apple gets the start and end of each journey, as it does when you use Apple Maps. Each lookup is listed in the Sent log, without the places. The times are kept only while Inglenook is open.")
+                FooterText("Apple Maps works out each journey, so Apple gets its start and end. Each lookup is listed in the Sent log.")
             }
 
             if model.vault.policy.grant(for: .travel).access >= .read {
                 if model.vault.policy.grant(for: .calendar).access < .read {
                     Section {
-                        Text("Calendars are off in Connections, so there's nothing to time yet.")
+                        NoticeRow("Calendars are off in Connections, so there's nothing to time yet.")
                     }
                 } else if let problem = model.travelProblem {
                     Section {
-                        Label(problem, systemImage: "exclamationmark.circle")
+                        NoticeRow(problem, kind: .problem)
                     }
                 }
             }
@@ -117,25 +129,15 @@ struct TravelSettingsView: View {
             Section {
                 if let home = travel.home {
                     ValueRow("Home", value: home.name)
-                    Button(role: .destructive) {
+                    Button("Delete home", role: .destructive) {
                         Task { await model.deleteHome() }
-                    } label: {
-                        Text("Delete home").foregroundStyle(Brand.danger)
                     }
                 } else {
-                    TextField("Home address", text: $address)
+                    AddRow("Home address", text: $address, addLabel: "Save home", add: saveHome)
                         #if os(iOS)
                         .textContentType(.fullStreetAddress)
                         #endif
-                    Button("Save home") {
-                        busy = true
-                        Task {
-                            await model.saveHome(address: address)
-                            if model.vault.travel.home != nil { address = "" }
-                            busy = false
-                        }
-                    }
-                    .disabled(busy || address.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .disabled(busy)
                     Button("Use where I am now") {
                         busy = true
                         Task {
@@ -145,13 +147,28 @@ struct TravelSettingsView: View {
                     }
                     .disabled(busy)
                 }
+                HowThisWorksLink("How home is used", paragraphs: [
+                    "Saved only if you choose, in Inglenook's encrypted vault, as the start of each journey.",
+                    "Saving an address asks Apple Maps where it is.",
+                    "Without home, journeys start from where you are while Inglenook is open, which iOS asks you about first."
+                ])
             } header: {
-                Text("Home")
+                SectionHeader("Home")
             } footer: {
-                FooterText("Saved only if you choose, in Inglenook's encrypted vault, as the start of each journey. Saving an address asks Apple Maps where it is. Without home, journeys start from where you are while Inglenook is open, which iOS asks you about first.")
+                FooterText("Saved only if you choose, in Inglenook's encrypted vault. Saving an address asks Apple Maps where it is.")
             }
         }
         .navigationTitle("Travel")
+    }
+
+    private func saveHome() {
+        guard !busy, !address.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        busy = true
+        Task {
+            await model.saveHome(address: address)
+            if model.vault.travel.home != nil { address = "" }
+            busy = false
+        }
     }
 }
 

@@ -24,13 +24,15 @@ enum CaptureItem: Transferable {
 /// Every Add is your own tap, whichever brain found it (rule 4).
 struct CaptureView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var drafts: [CaptureDraft] = []
     @State private var photo: PhotosPickerItem?
     @State private var reading = false
     @State private var hasRead = false
     @State private var note: String?
+    /// Whether the note says it worked, something fell short, or it failed.
+    @State private var noteKind = NoticeRow.Kind.note
     /// What you handed over, in memory only while the sheet is open, for a brain to read.
     @State private var captured = ""
     @State private var readingOnDevice = false
@@ -40,15 +42,36 @@ struct CaptureView: View {
         NavigationStack {
             List {
                 Section {
-                    PasteButton(payloadType: String.self) { strings in
-                        let text = strings.joined(separator: "\n")
-                        Task { @MainActor in read(text) }
+                    // Before anything is read: what Capture is for, and what it does with a picture.
+                    if !hasRead && !reading {
+                        EmptyState(title: "Read the dates in a letter",
+                                   systemImage: "doc.text.viewfinder",
+                                   message: "Inglenook reads a picture or some text on this device and proposes what to add. The picture is never kept.")
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
                     }
-                    PhotosPicker(selection: $photo, matching: .images) {
-                        Label("Choose Photo", systemImage: "photo")
+                    // The two ways in, as the system's own buttons. Side by side, or one under the
+                    // other at the largest text sizes.
+                    let layout = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+                    layout {
+                        PasteButton(payloadType: String.self) { strings in
+                            let text = strings.joined(separator: "\n")
+                            Task { @MainActor in read(text) }
+                        }
+                        .buttonBorderShape(.capsule)
+                        // Words only: a list button with a symbol fails the audit at large sizes.
+                        PhotosPicker(selection: $photo, matching: .images) {
+                            Text("Choose photo")
+                        }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
                     }
+                    .controlSize(.large)
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
                 } footer: {
-                    FooterText("Or drop a picture, text or a link here. Inglenook reads it on this device and keeps none of it. Links are never opened: a link goes in the event's notes.")
+                    FooterText("Or drop a picture, text or a link here. Nothing read is kept. Links are never opened: a link goes in the event's notes.")
                 }
 
                 if reading {
@@ -60,7 +83,7 @@ struct CaptureView: View {
                 }
 
                 if let note {
-                    Section { Text(note) }
+                    Section { NoticeRow(note, kind: noteKind) }
                 }
 
                 if !drafts.isEmpty {
@@ -69,7 +92,7 @@ struct CaptureView: View {
                             CaptureDraftRow(draft: draft) { add(draft) } onSkip: { remove(draft) }
                         }
                     } header: {
-                        Text("Found")
+                        SectionHeader("Found")
                     } footer: {
                         FooterText("Nothing is added until you tap Add. Check each date against the letter.")
                     }
@@ -85,11 +108,7 @@ struct CaptureView: View {
                 }
             }
             .navigationTitle("Capture")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
+            .toolbar { CloseToolbarItem() }
             .dropDestination(for: CaptureItem.self) { items, _ in
                 take(items)
                 return !items.isEmpty
@@ -149,7 +168,7 @@ struct CaptureView: View {
             guard let data = try await item.loadTransferable(type: Data.self) else { throw CaptureImageText.Failure.noText }
             await readImage(data)
         } catch {
-            note = error.localizedDescription
+            say(error.localizedDescription, .problem)
         }
     }
 
@@ -157,7 +176,7 @@ struct CaptureView: View {
         // The same limit as a file handed over by Shortcuts.
         guard data.count <= CaptureHandover.maxFileBytes else {
             hasRead = true
-            note = CaptureHandover.Problem.tooLarge.message
+            say(CaptureHandover.Problem.tooLarge.message, .problem)
             return
         }
         reading = true
@@ -166,7 +185,7 @@ struct CaptureView: View {
             read(try await CaptureImageText.text(in: data))
         } catch {
             hasRead = true
-            note = error.localizedDescription
+            say(error.localizedDescription, .problem)
         }
     }
 
@@ -182,7 +201,7 @@ struct CaptureView: View {
                 read(try await CapturePDFText.text(in: file))
             } catch {
                 hasRead = true
-                note = error.localizedDescription
+                say(error.localizedDescription, .problem)
             }
         case nil: break
         }
@@ -206,7 +225,7 @@ struct CaptureView: View {
         do {
             merge(try await model.captureDraftsOnDevice(from: text))
         } catch {
-            note = "Apple's model couldn't read it, so these are from Inglenook's own reading. \(error.localizedDescription)"
+            say("Apple's model couldn't read it, so these are from Inglenook's own reading. \(error.localizedDescription)", .warning)
         }
     }
 
@@ -222,9 +241,15 @@ struct CaptureView: View {
     private func add(_ draft: CaptureDraft) {
         Task {
             let result = await model.addCaptured(draft)
-            note = result.message
+            say(result.message, result.added ? .done : .problem)
             if result.added { remove(draft) }
         }
+    }
+
+    /// What happened, shown in a row under the buttons.
+    private func say(_ words: String, _ kind: NoticeRow.Kind) {
+        note = words
+        noteKind = kind
     }
 
     private func remove(_ draft: CaptureDraft) {
@@ -244,18 +269,18 @@ struct CaptureDraftRow: View {
                     .font(.headline)
                 Text(when)
                 if let person = draft.person {
-                    Text("For \(person)").font(.footnote)
+                    Text("For \(person)").font(.footnote).foregroundStyle(Brand.inkMuted)
                 }
                 if draft.weekdayDiffers {
                     Label("The text gives a different weekday for this date.", systemImage: "exclamationmark.triangle")
                         .font(.footnote)
                 }
                 if let link = draft.link, draft.kind == .event {
-                    Text("Link for the notes: \(link)").font(.footnote).lineLimit(1)
+                    Text("Link for the notes: \(link)").font(.footnote).foregroundStyle(Brand.inkMuted).lineLimit(1)
                 }
-                Text("From: \(draft.line)").font(.footnote).lineLimit(3)
+                Text("From: \(draft.line)").font(.footnote).foregroundStyle(Brand.inkMuted).lineLimit(3)
                 if let readBy = draft.readBy {
-                    Text("Found by \(readBy)").font(.footnote)
+                    Text("Found by \(readBy)").font(.footnote).foregroundStyle(Brand.inkMuted)
                 }
             }
             .accessibilityElement(children: .combine)

@@ -34,7 +34,7 @@ final class BrainFlowTests: FlowTestCase {
         try auditElements(labelled: [title, "Confirm", "Skip"], on: "Today's Waiting for you")
 
         app.buttons["Confirm"].firstMatch.tap()
-        XCTAssertTrue(dismissAlert("Done").contains(title), "Confirm didn't say what it added.")
+        XCTAssertTrue(dismissResult().contains(title), "Confirm didn't say what it added.")
         XCTAssertTrue(find(eventRow(title)), "The confirmed event is not on Today.")
         XCTAssertFalse(app.staticTexts["Waiting for you"].exists, "The proposal is still waiting after Confirm.")
         snap("Confirmed event on Today")
@@ -333,7 +333,7 @@ final class BrainFlowTests: FlowTestCase {
         reach(button(startingWith: "Claude (Anthropic)"))
         type("not-a-real-key", into: app.secureTextFields["API key"].firstMatch)
         app.buttons["Save key"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Saved"].firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Saved")).firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
         goBack()
 
         // Ask's own row, not the Ask tab.
