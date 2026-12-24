@@ -79,7 +79,7 @@ struct ToDoGroupingTests {
 
     @Test func byListIsInAlphabeticalOrderAndNamesWhoseListItIs() {
         let groups = ToDoBoardBuilder.groups(of: board, by: .list)
-        #expect(groups.map(\.title) == ["Chores", "Ella's jobs (Ella)", "Home", "Sam's jobs (Sam)", "Done today"])
+        #expect(groups.map(\.title) == ["Chores", "Ella's jobs", "Home", "Sam's jobs", "Done today"])
         #expect(titles(groups[2]) == ["Collect parcel", "Buy stamps"])
         #expect(titles(groups[3]) == ["Book the dentist", "Ring school", "Renew passport"])
     }
@@ -136,5 +136,57 @@ struct ToDoGroupingTests {
         let read = try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault))
         #expect(read.app.toDoGrouping == .person)
         #expect(read.app == vault.app)
+    }
+
+    @Test("A list's header names whose it is, unless its title already does")
+    func listLabelLeavesOutARepeatedName() {
+        #expect(ToDoBoardBuilder.listLabel(title: "Chores", person: "Sam") == "Chores (Sam)")
+        #expect(ToDoBoardBuilder.listLabel(title: "Sam's jobs", person: "Sam") == "Sam's jobs")
+        #expect(ToDoBoardBuilder.listLabel(title: "SAM", person: "Sam") == "SAM")
+        #expect(ToDoBoardBuilder.listLabel(title: "Home", person: nil) == "Home")
+    }
+
+    @Test("Show offers All, then Me for the owner, then the others")
+    func showOffersMeForTheOwner() {
+        let choices = ToDoBoardBuilder.showChoices(people: ["Ella", "Sam"], reminders: reminders, owner: "sam")
+        #expect(choices.map(\.label) == ["All", "Me", "Ella", "Everyone"])
+        #expect(choices.map(\.person) == [nil, "Sam", "Ella", "Everyone"])
+    }
+
+    @Test("Me shows the owner's reminders and no one else's")
+    func meShowsTheOwnersReminders() throws {
+        let choices = ToDoBoardBuilder.showChoices(people: ["Ella", "Sam"], reminders: reminders, owner: "Sam")
+        let me = try #require(choices.first { $0.label == ToDoBoardBuilder.me })
+        let board = ToDoBoardBuilder.build(now: now, reminders: reminders, person: me.person, calendar: utc)
+        let shown = board.sections.flatMap(\.items)
+        #expect(Set(shown.map(\.id)) == ["b", "c", "f"])
+        // Only a filter on this screen: All still has everything.
+        let all = ToDoBoardBuilder.build(now: now, reminders: reminders, person: choices[0].person, calendar: utc)
+        #expect(all.sections.flatMap(\.items).contains { $0.person == "Ella" })
+    }
+
+    @Test("With no owner, or an owner with no list, Show has no Me")
+    func showHasNoMeWithoutAnOwnersList() {
+        let none = ToDoBoardBuilder.showChoices(people: ["Ella", "Sam"], reminders: reminders, owner: nil)
+        #expect(none.map(\.label) == ["All", "Ella", "Sam", "Everyone"])
+        let other = ToDoBoardBuilder.showChoices(people: ["Ella", "Sam"], reminders: reminders, owner: "Pip")
+        #expect(other.map(\.label) == ["All", "Ella", "Sam", "Everyone"])
+        // The profile Inglenook starts as "Me" is no one's list, and the untagged lists are not the owner's.
+        let placeholder = ToDoBoardBuilder.showChoices(people: ["Ella", "Sam"], reminders: reminders, owner: "Everyone")
+        #expect(placeholder.map(\.label) == ["All", "Ella", "Sam", "Everyone"])
+    }
+
+    @Test("Someone else called Me keeps the word, and the owner keeps their name")
+    func someoneElseCalledMeKeepsTheWord() {
+        let theirs = reminders + [reminder("z", "Walk the dog", list: "me", listTitle: "Jobs", person: "Me")]
+        let choices = ToDoBoardBuilder.showChoices(people: ["Ella", "Me", "Sam"], reminders: theirs, owner: "Sam")
+        #expect(choices.map(\.label) == ["All", "Ella", "Me", "Sam", "Everyone"])
+        #expect(choices.map(\.person) == [nil, "Ella", "Me", "Sam", "Everyone"])
+    }
+
+    @Test("Show has nothing to offer when everything is one person's")
+    func showIsEmptyWithOnePerson() {
+        let sams = reminders.filter { $0.person == "Sam" }
+        #expect(ToDoBoardBuilder.showChoices(people: ["Sam"], reminders: sams, owner: "Sam").isEmpty)
     }
 }

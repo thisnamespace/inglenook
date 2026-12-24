@@ -17,6 +17,22 @@ public enum ToDoGrouping: String, Codable, Sendable, CaseIterable, Identifiable 
     }
 }
 
+/// One choice in To do's Show menu: whose reminders are on screen. It only narrows what this
+/// screen lists. It never limits what anyone may see, and it is not kept.
+public struct ToDoShowChoice: Sendable, Equatable, Identifiable {
+    /// What the menu calls it: "All", "Me", a name, or "Everyone" for lists that are no one's.
+    public var label: String
+    /// What `ToDoBoardBuilder.build` takes as its person. Nil for the lot.
+    public var person: String?
+
+    public var id: String { person ?? "" }
+
+    public init(label: String, person: String?) {
+        self.label = label
+        self.person = person
+    }
+}
+
 /// One section of the To do screen, whichever way it is grouped.
 public struct ToDoGroup: Sendable, Equatable, Identifiable {
     public var id: String
@@ -33,6 +49,38 @@ public struct ToDoGroup: Sendable, Equatable, Identifiable {
 extension ToDoBoardBuilder {
     /// The header for a list with no name of its own.
     public static let untitledList = "Untitled list"
+
+    /// The Show choice for every reminder.
+    public static let all = "All"
+    /// The Show choice for the reminders of whoever this device belongs to.
+    public static let me = "Me"
+
+    /// The choices for To do's Show menu: All, then Me when the person this device belongs to has
+    /// a list of their own, then the others in `filters`' order. Empty when there is nothing to
+    /// choose between.
+    ///
+    /// Me stands in for the owner's name, so the same list isn't offered twice. It is the same
+    /// filter under another word: nothing is hidden from anyone, and nothing new is kept.
+    ///
+    /// - Parameter owner: the name of the profile marked "You are" in Settings, People, if any.
+    public static func showChoices(people: [String], reminders: [FamilyReminder], owner: String? = nil) -> [ToDoShowChoice] {
+        let names = filters(people: people, reminders: reminders)
+        guard !names.isEmpty else { return [] }
+        let mine = owner.flatMap { owner in names.first { $0 != everyone && $0.lowercased() == owner.lowercased() } }
+        // Someone else already called "Me" keeps the word, and the owner keeps their name.
+        let meIsFree = !names.contains { $0 != mine && $0.lowercased() == me.lowercased() }
+        var choices = [ToDoShowChoice(label: all, person: nil)]
+        if let mine, meIsFree { choices.append(ToDoShowChoice(label: me, person: mine)) }
+        choices += names.filter { !(meIsFree && $0 == mine) }.map { ToDoShowChoice(label: $0, person: $0) }
+        return choices
+    }
+
+    /// A list's name with whose it is, as a header and in the reminder form: "Chores (Sam)". The
+    /// name is left off when the title already has it: "Sam's jobs", not "Sam's jobs (Sam)".
+    public static func listLabel(title: String, person: String?) -> String {
+        guard let person, !person.isEmpty, title.range(of: person, options: .caseInsensitive) == nil else { return title }
+        return "\(title) (\(person))"
+    }
 
     /// The board's reminders as the sections to show.
     ///
@@ -82,14 +130,14 @@ extension ToDoBoardBuilder {
     }
 
     /// Two lists can share a name, in different accounts, so each list is a section of its own.
-    /// A list tagged with a family member says so, as the reminder form does: "Chores (Sam)".
+    /// A list tagged with a family member says so, as the reminder form does (`listLabel`).
     private static func byList(_ open: [FamilyReminder]) -> [ToDoGroup] {
         var items: [String: [FamilyReminder]] = [:]
         for reminder in open { items[reminder.listID, default: []].append(reminder) }
         let groups = items.compactMap { id, items -> (name: String, group: ToDoGroup)? in
             guard let first = items.first else { return nil }
             let name = first.listTitle.isEmpty ? untitledList : first.listTitle
-            let title = first.person.map { "\(name) (\($0))" } ?? name
+            let title = listLabel(title: name, person: first.person)
             return (name, ToDoGroup(id: "list:" + id, title: title, items: items))
         }
         return groups.sorted { ($0.name.lowercased(), $0.group.id) < ($1.name.lowercased(), $1.group.id) }.map(\.group)
