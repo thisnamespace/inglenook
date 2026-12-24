@@ -94,10 +94,12 @@ struct AskView: View {
                     .lineLimit(2...6)
                 Button("Add to calendar") { quickAdd(question) }
                     .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty)
+                // The brain's own screen, from here, in place of a trip through Settings.
+                NavigationLink("Choose another brain") { BrainSettingsView() }
             } header: {
                 Text("Quick add")
             } footer: {
-                FooterText("This phone can't run Apple's on-device AI, so Inglenook reads the date and time itself and shows you the event to check before it's added. For questions, choose another brain in Settings.")
+                FooterText("This phone can't run Apple's on-device AI, so Inglenook reads the date and time itself and shows you the event to check before it's added. Another brain can answer questions.")
             }
         }
     }
