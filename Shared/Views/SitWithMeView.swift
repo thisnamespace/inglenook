@@ -35,8 +35,9 @@ struct SitWithMeView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar { CloseToolbarItem() }
-            // Start is the one prominent button, and stays in reach under the form.
-            .safeAreaInset(edge: .bottom) {
+            // Start is the one prominent button, and stays in reach under the form. A bar, so the
+            // form fades out under it and a row never shows through beside the button.
+            .safeAreaBar(edge: .bottom) {
                 if session.phase == .idle { startButton }
             }
             // Moves the countdown along, and notices the end if Inglenook was away when it came.
@@ -229,7 +230,7 @@ struct SitWithMeView: View {
                         .disabled(session.waitingForBrain)
                     }
                 } else {
-                    ProgressView("Thinking…")
+                    ThinkingRow()
                 }
             }
             Button("I'm stuck") { Task { await model.talkWhileSitting() } }

@@ -10,6 +10,7 @@ struct BoardView: View {
     @Environment(AppModel.self) private var model
     @State private var reminders: [ContextItem] = []
     @State private var keepAwake = false
+    @Environment(\.horizontalSizeClass) private var widthClass
 
     private var calendarOn: Bool { model.vault.policy.grant(for: .calendar).access >= .read }
 
@@ -84,7 +85,8 @@ struct BoardView: View {
                     if !todaysMeals.isEmpty { mealsCard }
                     if !reminders.isEmpty { remindersCard }
                 }
-                .padding(24)
+                // The other tabs' margin on an iPhone, and more room on an iPad or a Mac.
+                .padding(widthClass == .compact ? 16 : 24)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             // The same ground as the lists on the other tabs, with the cards raised on it.
@@ -257,7 +259,11 @@ struct PersonCard: View {
         VStack(alignment: .leading, spacing: 12) {
             // The same disc as on Today's rows; the name beside it says whose card it is.
             HStack(spacing: 12) {
-                PersonAvatar(person: person, slot: slot)
+                // At the largest text sizes the name has the room, so a long one isn't split
+                // mid-word. The name says whose card it is.
+                if !typeSize.isAccessibilitySize {
+                    PersonAvatar(person: person, slot: slot)
+                }
                 Text(name).font(.title2.bold())
                 Spacer()
                 Button {

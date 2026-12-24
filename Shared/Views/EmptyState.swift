@@ -182,7 +182,9 @@ struct SettingsRow: View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: systemImage)
                 .font(.system(size: side * 0.55, weight: .medium))
-                .foregroundStyle(.white)
+                // White on the tile in light, dark on it in dark, where the tile's colour is the
+                // lighter one: white there is hard to see.
+                .foregroundStyle(Surface.card)
                 .frame(width: side, height: side)
                 // A flat fill: the brand uses no gradients (docs/design/brand.md).
                 .background(tint, in: RoundedRectangle(cornerRadius: side * 0.24))

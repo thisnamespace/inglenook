@@ -76,6 +76,7 @@ struct WelcomeSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private static let symbols = ["lock.shield", "switch.2", "hand.tap"]
+    @ScaledMetric(relativeTo: .title2) private var iconWidth: CGFloat = 32
 
     var body: some View {
         ScrollView {
@@ -98,6 +99,8 @@ struct WelcomeSheet: View {
                             Image(systemName: Self.symbols[index % Self.symbols.count])
                                 .font(.title2)
                                 .foregroundStyle(.tint)
+                                // One width for all three, so the lines start at the same place.
+                                .frame(width: iconWidth)
                         }
                         .accessibilityElement(children: .combine)
                     }

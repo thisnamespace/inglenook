@@ -124,6 +124,7 @@ struct AskView: View {
 /// The conversation: each of your questions with Inglenook's reply beneath it, newest at the bottom.
 /// Held in memory only and cleared when Inglenook locks.
 struct ConversationThread: View {
+    @ScaledMetric(relativeTo: .body) private var sendSide: CGFloat = 30
     @Environment(AppModel.self) private var model
     @Binding var question: String
     let footer: String
@@ -238,7 +239,7 @@ struct ConversationThread: View {
                                 .disabled(thinking)
                             }
                         } else {
-                            ProgressView("Thinking…")
+                            ThinkingRow()
                         }
                     }
                     .id(exchange.id)
@@ -280,7 +281,9 @@ struct ConversationThread: View {
             // The keyboard stays up after Send and covers the tab bar. Dragging the thread down
             // puts it away, as in Messages.
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom) {
+            // A bar, not a plain inset: the thread fades out under it as it does under the tab bar,
+            // so words scrolling past don't read through the glass and into the field.
+            .safeAreaBar(edge: .bottom) {
                 // The field and Send float over the thread on the system's glass, as the tab bar
                 // below them does. The glass is the system's own: nothing here imitates it.
                 GlassEffectContainer(spacing: 8) {
@@ -320,8 +323,9 @@ struct ConversationThread: View {
                                         .font(.body.weight(.semibold))
                                 }
                             }
-                            // With the button's own padding this comes to 44 points each way.
-                            .frame(width: 30, height: 30)
+                            // With the button's own padding this comes to 44 points each way, and
+                            // it grows with the text beside it, up to a point.
+                            .frame(width: min(sendSide, 44), height: min(sendSide, 44))
                         }
                         // Solid, not glass: a symbol on glass fails the contrast audit.
                         .buttonStyle(.borderedProminent)
@@ -368,6 +372,17 @@ struct ConversationThread: View {
         // The keyboard goes, so the answer and its Confirm and Skip are not behind it.
         typing = false
         Task { await model.say(text) }
+    }
+}
+
+/// "Thinking…" with its spinner beside the word, as a row reads, not stacked over it.
+struct ThinkingRow: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView()
+            Text("Thinking…")
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
