@@ -52,6 +52,31 @@ public struct SubscriptionFinding: Sendable, Hashable, Identifiable {
     public var id: String { kind.rawValue + ":" + itemIDs.joined(separator: ",") }
 }
 
+/// What one person's subscriptions come to, or the shared ones.
+public struct SubscriptionShare: Sendable, Hashable, Identifiable {
+    /// The profile's id. Nil for the subscriptions that are shared.
+    public let person: UUID?
+    public let count: Int
+    /// The priced ones, over a year.
+    public let yearlyPence: Int
+    /// How many have no price entered yet.
+    public let missingPrice: Int
+
+    public var id: String { person?.uuidString ?? "shared" }
+    /// Rounded to the nearest penny, as `SubscriptionReview.total` does.
+    public var monthlyPence: Int { (yearlyPence + 6) / 12 }
+
+    /// "3 subscriptions, about £21.98 a month, £263.76 a year. 1 has no price yet."
+    public var text: String {
+        var text = "\(count) \(count == 1 ? "subscription" : "subscriptions")"
+        if missingPrice < count {
+            text += ", about \(Price.pounds(monthlyPence)) a month, \(Price.pounds(yearlyPence)) a year"
+        }
+        if missingPrice > 0 { text += ". \(missingPrice) \(missingPrice == 1 ? "has" : "have") no price yet" }
+        return text + "."
+    }
+}
+
 public enum SubscriptionReview {
     /// The subscriptions among these items: those with a price, trials left out until they start.
     static func subscriptions(_ items: [DueItem]) -> [DueItem] {
@@ -72,6 +97,29 @@ public enum SubscriptionReview {
         let missing = all.count - priced.count
         if missing > 0 { text += ". \(missing) \(missing == 1 ? "has" : "have") no price yet" }
         return text + "."
+    }
+
+    /// What each person's subscriptions come to, then the ones that are shared (Michael, 24 Dec
+    /// 2026: who each is for, to see what the family spends). One for a single person counts under
+    /// that person. One for the whole household, for more than one person, or for someone no longer
+    /// in `people`, counts once under shared and is not split: a split figure would read as
+    /// something each person pays. People with none are left out. In the order of `people`, shared last.
+    public static func shares(_ items: [DueItem], people: [UUID]) -> [SubscriptionShare] {
+        let all = subscriptions(items)
+        func share(_ person: UUID?, _ theirs: [DueItem]) -> SubscriptionShare? {
+            guard !theirs.isEmpty else { return nil }
+            let priced = theirs.compactMap(\.extras.price)
+            return SubscriptionShare(person: person, count: theirs.count,
+                                     yearlyPence: priced.reduce(0) { $0 + $1.yearlyPence },
+                                     missingPrice: theirs.count - priced.count)
+        }
+        func owner(_ item: DueItem) -> UUID? {
+            guard item.extras.people.count == 1, let one = item.extras.people.first, people.contains(one) else { return nil }
+            return one
+        }
+        let each = people.compactMap { person in share(person, all.filter { owner($0) == person }) }
+        let shared = share(nil, all.filter { owner($0) == nil })
+        return each + (shared.map { [$0] } ?? [])
     }
 
     /// What one monthly subscription adds up to: "£9.99 a month is £119.88 a year".

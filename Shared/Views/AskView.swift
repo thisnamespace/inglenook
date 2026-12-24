@@ -6,7 +6,7 @@ struct AskView: View {
     @State private var editor: EditorSeed?
 
     /// The question being typed. Held by the model, so a lock keeps it in the vault and puts it back
-    /// after Face ID (Michael's decision, 23 Dec 2026). The conversation itself is still dropped.
+    /// after Face ID (Michael's decision, 23 Dec 2026). The conversation is kept apart from it: see `KeptThread`.
     private var question: String {
         get { model.askDraft }
         nonmutating set { model.askDraft = newValue }
@@ -51,7 +51,8 @@ struct AskView: View {
             .sheet(item: $editor) { seed in
                 EventEditorView(seed: seed)
             }
-            .cloudConsentSheet(for: .ask, model: model)
+            // The Ask bar on another screen shows the same thread in a sheet, and its own consent sheet.
+            .cloudConsentSheet(for: .ask, model: model, when: !model.askingOverAnotherScreen)
             // From Siri's "Add a family event". With a brain, it becomes a turn in the conversation and
             // the event waits for you to confirm. Without one, the form opens filled in by plain code.
             .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in
@@ -102,18 +103,7 @@ struct AskView: View {
         }
     }
 
-    private var whereItGoes: String {
-        let brain = model.brain(for: .ask)
-        if brain.kind == .onDevice {
-            return "Answered on this device by Apple's model. Nothing is sent anywhere."
-        }
-        if brain.kind == .privateCloud {
-            return "Answered by Apple's larger model on Private Cloud Compute. Your question and only the sources you've shared with cloud brains go to Apple's servers, which Apple says keep nothing. Every send is listed in Settings, Sent log."
-        }
-        let hosts = brain.hosts.joined(separator: ", ")
-        let keeps = ConsentBook.keepsInBrief(brain.kind).map { " " + $0 } ?? ""
-        return "Answered by \(brain.kind.name). Your question and only the sources you've shared with it are sent to \(hosts).\(keeps) Every send is listed in Settings, Sent log."
-    }
+    private var whereItGoes: String { AskFooter.text(model) }
 
     private func quickAdd(_ phrase: String) {
         editor = EditorSeed(draft: PlainParser.draft(from: phrase, people: model.vault.people))
@@ -122,7 +112,7 @@ struct AskView: View {
 }
 
 /// The conversation: each of your questions with Inglenook's reply beneath it, newest at the bottom.
-/// Held in memory only and cleared when Inglenook locks.
+/// Held in memory while unlocked. A lock keeps it in the vault for as long as Settings says (`KeptThread`).
 struct ConversationThread: View {
     @ScaledMetric(relativeTo: .body) private var sendSide: CGFloat = 30
     @Environment(AppModel.self) private var model

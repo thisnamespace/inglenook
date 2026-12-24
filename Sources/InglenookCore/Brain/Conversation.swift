@@ -1,8 +1,8 @@
 import Foundation
 
 /// One message in a conversation with Inglenook.
-public struct ConversationTurn: Sendable, Equatable {
-    public enum Role: String, Sendable { case user, assistant }
+public struct ConversationTurn: Codable, Sendable, Equatable {
+    public enum Role: String, Codable, Sendable { case user, assistant }
 
     public var role: Role
     /// For the user, the question as asked, without the context block. For Inglenook, its reply.
@@ -22,12 +22,13 @@ public struct ConversationTurn: Sendable, Equatable {
     }
 }
 
-/// A conversation held in memory while Inglenook is unlocked. Never written to the vault (rule 6):
-/// Inglenook's replies are made of calendar and reminder contents.
+/// A conversation held in memory while Inglenook is unlocked. As Inglenook locks it goes into the
+/// vault inside a `KeptThread`, for as long as the person chose in Settings, and no longer (rule 6;
+/// Michael's decision, 24 Dec 2026). With "Until Inglenook locks" it is never written anywhere.
 ///
 /// It belongs to the brain and the access settings it started with. If either changes, the earlier
 /// turns are dropped, so a reply worked out under one brain's view never reaches another brain.
-public struct Conversation: Sendable, Equatable {
+public struct Conversation: Codable, Sendable, Equatable {
     /// Earlier turns sent with each question. Apple's on-device model has a small context window.
     public static let maxTurns = 20
     public static let maxOnDeviceTurns = 6
@@ -37,6 +38,8 @@ public struct Conversation: Sendable, Equatable {
     public private(set) var policy: AccessPolicy?
 
     public init() {}
+
+    public var isEmpty: Bool { turns.isEmpty }
 
     /// The earlier turns to send with the next question, or none if the brain or access changed.
     public func history(brain: BrainKind, policy: AccessPolicy) -> [ConversationTurn] {

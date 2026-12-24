@@ -250,6 +250,17 @@ struct SettingsView: View {
                     FooterText(model.vault.app.lockAfter.footer)
                 }
 
+                // How long Ask's conversation lasts across a lock (Michael's decision, 24 Dec 2026).
+                Section {
+                    Picker("Keep conversations for", selection: Binding(
+                        get: { model.vault.app.keepConversations },
+                        set: { keep in model.setKeepConversations(keep) })) {
+                        ForEach(ConversationKeep.allCases) { Text($0.label).tag($0) }
+                    }
+                } footer: {
+                    FooterText(model.vault.app.keepConversations.footer)
+                }
+
                 // Alone, and last, so it is never beside Lock now. Text only: a list button with a
                 // symbol is reported as clipped by the audit.
                 Section {
@@ -1200,6 +1211,24 @@ struct KnowsView: View {
                     SectionHeader("Where you were")
                 } footer: {
                     FooterText("Kept when Inglenook locked, to put back when you can carry on, such as when Photos is on again. Photo ids and ticks, never the pictures, and anything you had typed. Thrown away a day after it was kept.")
+                }
+            }
+
+            // The conversation in Ask and the changes waiting for a tap, kept across a lock for as long
+            // as Settings says (Michael's decision, 24 Dec 2026).
+            if let thread = model.vault.keptThread {
+                Section {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(thread.listings, id: \.self) { Text($0) }
+                        Text("Last used \(thread.touchedAt.formatted(date: .abbreviated, time: .shortened))")
+                            .font(.footnote)
+                            .foregroundStyle(Brand.inkMuted)
+                    }
+                    Button("Clear", role: .destructive) { model.forgetKeptThread() }
+                } header: {
+                    Text("Conversation in Ask")
+                } footer: {
+                    FooterText("Kept when Inglenook locked, for \(model.vault.app.keepConversations.label.lowercased()) after its last message, so Ask is as you left it. Replies can quote your calendar and reminders. Clear deletes the conversation and the changes waiting for your tap. Change how long in Settings, Keep conversations for.")
                 }
             }
 

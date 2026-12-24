@@ -148,6 +148,7 @@ struct ToDoView: View {
             }
             .animation(.default, value: model.lastStar?.id)
             .sensoryFeedback(trigger: model.lastStar?.id) { _, awarded in awarded == nil ? nil : .success }
+            .asksFromHere()
             .toolbar {
                 if model.canWriteReminders {
                     Button {

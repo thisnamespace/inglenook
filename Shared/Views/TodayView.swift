@@ -152,6 +152,7 @@ struct TodayView: View {
                 case .tidy: TidyView()
                 }
             }
+            .asksFromHere()
             // Moves the now line and the countdowns along while Today is on screen.
             .task {
                 now = Date()
