@@ -106,6 +106,8 @@ public struct Vault: Codable, Sendable, Equatable {
     /// as Settings says (`AppSettings.keepConversations`), then deleted. Never set with "Until
     /// Inglenook locks". Listed in What Inglenook knows, with Clear (rule 6).
     public var keptThread: KeptThread?
+    /// What each person has and wants (`CollectionBook`). "Bought" marks are yours alone.
+    public var collections: CollectionBook = .empty
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -177,7 +179,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
         case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread
-        case app
+        case app, collections
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -233,6 +235,7 @@ public struct Vault: Codable, Sendable, Equatable {
         meals = (try? c.decodeIfPresent(MealBook.self, forKey: .meals)) ?? .empty
         keptPlace = try? c.decodeIfPresent(KeptPlace.self, forKey: .keptPlace)
         keptThread = try? c.decodeIfPresent(KeptThread.self, forKey: .keptThread)
+        collections = (try? c.decodeIfPresent(CollectionBook.self, forKey: .collections)) ?? .empty
         // A vault saved before there was an owner: whoever Settings, Meals said this device was
         // becomes the owner, so Apple Health stays with the same person.
         let ownerSaved = (try? c.nestedContainer(keyedBy: ProfileBook.CodingKeys.self, forKey: .profiles))?.contains(.owner) ?? false
