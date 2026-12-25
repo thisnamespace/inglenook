@@ -171,6 +171,9 @@ struct ConversationThread: View {
         ScrollViewReader { proxy in
             List {
                 if model.exchanges.isEmpty {
+                    // Calendars or reminders that are off, said by Inglenook under the empty state
+                    // with the switch in place (`SwitchOnInPlace.swift`). The footer goes last.
+                    let off = Self.diarySources.filter { model.vault.whyOff($0) != nil }
                     Section {
                         // The arch, as on every empty screen, then somewhere to start.
                         EmptyState(title: "Ask about the week", systemImage: "bubble.left",
@@ -183,7 +186,14 @@ struct ConversationThread: View {
                             .disabled(thinking)
                         }
                     } footer: {
-                        FooterText(footer.text)
+                        if off.isEmpty { FooterText(footer.text) }
+                    }
+                    ForEach(off, id: \.self) { id in
+                        Section {
+                            AskSourceOffRows(id: id)
+                        } footer: {
+                            if id == off.last { FooterText(footer.text) }
+                        }
                     }
                 }
 
@@ -198,6 +208,14 @@ struct ConversationThread: View {
                     if hasRows(under: exchange) {
                         Section {
                             rows(under: exchange)
+                        }
+                    }
+                    // An answer about the week while calendars or reminders are off: Inglenook says
+                    // what the answer couldn't see, and offers the switch, under it.
+                    let notSeen = unseen(by: exchange)
+                    if !notSeen.isEmpty {
+                        Section {
+                            ForEach(notSeen, id: \.self) { AskSourceOffRows(id: $0, underAnswer: true) }
                         }
                     }
                 }
@@ -436,6 +454,21 @@ struct ConversationThread: View {
             }
         } else {
             Bubble(side: .inglenook) { ThinkingRow() }
+        }
+    }
+
+    /// The sources Ask answers about the week from, which it says when they are off.
+    static let diarySources: [ConnectorID] = [.calendar, .reminders]
+
+    /// The sources an answered question was about that Inglenook may not read. Said once, under the
+    /// latest answer about each, and not where the answer's refused change already names the source.
+    private func unseen(by exchange: AppModel.Exchange) -> [ConnectorID] {
+        guard !exchange.pasted, let result = exchange.result else { return [] }
+        let refused = Set(result.refusedSources.values)
+        return AskSourcesOff.unseen(by: exchange.question, policy: model.vault.policy).filter { id in
+            !refused.contains(id) && model.exchanges.last { turn in
+                !turn.pasted && turn.result != nil && AskSourcesOff.about(turn.question).contains(id)
+            }?.id == exchange.id
         }
     }
 
