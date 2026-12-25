@@ -14,6 +14,8 @@ struct EventDetailView: View {
     var onEdit: (() -> Void)?
     /// The clashes of the week the event is in. Nil for those of the week Inglenook holds.
     var clashes: [Clash]?
+    /// Opens the form at a new time once this sheet has closed, for Find a time and Move on a clash.
+    var onMove: ((EditorSeed) -> Void)?
 
     private var clash: String? { EventRowStyle.clashLine(for: event, in: clashes ?? model.clashes) }
     private var leaveBy: String? { model.leaveBy(for: event).map { LeaveByPlanner.label($0, calendar: .current) } }
@@ -52,7 +54,8 @@ struct EventDetailView: View {
                             NoticeRow("Read only: its calendar can't be changed from this device.")
                         } else {
                             // Says Calendars are read only, with the change in place or one tap away.
-                            AllowWritingRows(id: .calendar)
+                            // A clash offers the change itself, as the form does, so Move can follow.
+                            AllowWritingRows(id: .calendar, always: clash != nil && onMove != nil)
                         }
                     }
                 }
@@ -69,6 +72,28 @@ struct EventDetailView: View {
                     Section {
                         if let clash { NoticeRow(clash, kind: .warning) }
                         if let leaveBy { NoticeRow(leaveBy) }
+                    }
+                }
+
+                // What to do about a clash, in plain code (rule 12). Both open the form, and the
+                // change is the user's own Save. Read only is said once, under Edit above, with
+                // the switch; Move shows once the event can be changed.
+                if clash != nil, let onMove, onEdit != nil || !model.canWriteCalendar {
+                    Section {
+                        NavigationLink("Find a time") {
+                            ClashTimesView(event: event) { start in
+                                onMove(EditorSeed(moving: event, to: start))
+                                dismiss()
+                            }
+                        }
+                        .accessibilityHint("Lists free times of the same length")
+                        if onEdit != nil {
+                            Button("Move") {
+                                onMove(EditorSeed(moving: event))
+                                dismiss()
+                            }
+                            .accessibilityHint("Opens it with its time ready to change")
+                        }
                     }
                 }
 

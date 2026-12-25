@@ -273,6 +273,39 @@ final class FlowTests: FlowTestCase {
         deleteEvent(second)
     }
 
+    /// An event that clashes offers Find a time: free times of the same length for its person,
+    /// worked out on the device with no brain. Tapping one opens the form with that time filled
+    /// in, and nothing changes until Save. Invented events, seeded in test mode (rule 7), where
+    /// Calendars are Read only, so the form offers the switch and Move isn't offered.
+    @MainActor
+    func testAClashFindsATimeAndOpensTheFormThere() throws {
+        try launch(arguments: ["-InglenookSeedToday"])
+        open("Today")
+        reach(eventRow("Piano lesson"))
+        XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5), "The piano lesson didn't open.")
+        XCTAssertFalse(app.buttons["Move"].exists, "Move is offered on an event Inglenook may not change.")
+        reach(app.buttons["Find a time"].firstMatch)
+        XCTAssertTrue(app.navigationBars["Find a time"].waitForExistence(timeout: 5), "Find a time didn't open.")
+
+        // "Today, 17:00 to 17:45", or a day after: the time is whatever is free when the test runs.
+        let slot = app.buttons.matching(NSPredicate(format: "label CONTAINS ' to ' AND label CONTAINS ', '")).firstMatch
+        XCTAssertTrue(slot.waitForExistence(timeout: 5), "Find a time shows no free times.")
+        snap("Find a time for a clash")
+        let when = slot.label.components(separatedBy: " to ")[0]
+        let time = when.components(separatedBy: ", ").last ?? when
+        slot.tap()
+
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForExistence(timeout: 5), "Tapping a time didn't open the form.")
+        XCTAssertTrue(app.navigationBars["Event"].exists, "The form isn't on the piano lesson.")
+        // Moving puts the time first, so the first picker is Starts. iOS gives it no label of its own.
+        let starts = app.datePickers.firstMatch
+        XCTAssertTrue(starts.exists, "The form has no Starts.")
+        XCTAssertTrue(starts.buttons[time].exists, "The form doesn't start at \(time): \(starts.debugDescription)")
+        XCTAssertFalse(app.buttons["Save"].firstMatch.isEnabled, "Save is ready while Calendars are Read only.")
+        snap("The form at the time found")
+        app.buttons["Cancel"].firstMatch.tap()
+    }
+
     /// Today reaches any day: a week on by a swipe, a week back from the title's menu, and any
     /// date, and the day on show is the one picked. Invented events, seeded in test mode (rule 7).
     @MainActor

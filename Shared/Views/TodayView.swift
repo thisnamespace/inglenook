@@ -37,6 +37,8 @@ struct TodayView: View {
     /// The row the summary line asked to show, scrolled to and then put back to nil.
     @State private var scrollTarget: String?
     @Environment(\.openTab) private var openTab
+    /// A clashing event to open in the form at a new time, once its sheet has closed.
+    @State private var moveAfterViewing: EditorSeed?
     #if DEBUG
     @State private var seedApplied = false
     #endif
@@ -199,9 +201,13 @@ struct TodayView: View {
                     editAfterViewing = nil
                     editor = EditorSeed(editing: event)
                 }
+                if let seed = moveAfterViewing {
+                    moveAfterViewing = nil
+                    editor = seed
+                }
             }) { event in
                 EventDetailView(event: event, onEdit: model.canChange(event) ? { editAfterViewing = event } : nil,
-                                clashes: shownClashes)
+                                clashes: shownClashes, onMove: { moveAfterViewing = $0 })
             }
             #if DEBUG
             // Test mode only: opens the day and the event a screenshot asks for (see `TodaySeed`).
