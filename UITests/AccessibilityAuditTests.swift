@@ -37,6 +37,10 @@ final class AccessibilityAuditTests: XCTestCase {
                    app.tabBars.firstMatch.frame.intersects(element.frame) {
                     return true
                 }
+                // The same for a row under the Ask bar, which is opaque at the foot of the screen.
+                if issue.auditType == .contrast, let element = issue.element, self.underAskBar(element, in: app) {
+                    return true
+                }
                 // The audit enlarges the text, and a row it saw that is then pushed off screen is
                 // reported as not scaling, whether it does or not. Which rows that hits depends on the
                 // screen size and how full the list is. So a Dynamic Type finding on named text is
@@ -165,6 +169,21 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Shared outside the family"].waitForExistence(timeout: 5))
     }
 
+    /// True when a row has scrolled under the Ask bar at the foot of Today, To do or the Board.
+    /// The bar is opaque, so the audit samples the bar as the row's background, as it does under
+    /// the tab bar: that is where the list is scrolled to, not the row's colours. "Today, with
+    /// meals" and "Board, with meals" hit it on an iPad mini (25 Dec 2026). The bar runs from 8
+    /// points above its button to the foot of the window.
+    @MainActor
+    private func underAskBar(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        let bar = app.buttons.matching(NSPredicate(
+            format: "label BEGINSWITH 'Ask Inglenook' OR label == 'Carry on in Ask'")).firstMatch
+        guard bar.exists, bar.frame.width > 120 else { return false }
+        let window = app.windows.firstMatch.frame
+        let area = CGRect(x: window.minX, y: bar.frame.minY - 8, width: window.width, height: window.maxY - bar.frame.minY + 8)
+        return area.intersects(element.frame) && element.frame != bar.frame
+    }
+
     /// The part of the screen the frontmost list shows: a sheet's list on iPad, or the window.
     @MainActor
     private func visibleArea(of app: XCUIApplication) -> CGRect {
@@ -221,7 +240,13 @@ final class AccessibilityAuditTests: XCTestCase {
 
         open("Today", in: app)
         let yes = app.buttons["Yes, switch it on"].firstMatch
-        XCTAssertTrue(yes.waitForExistence(timeout: 5))
+        // Below the calendar choice, which comes first on Today now, so further down at this size.
+        var down = 0
+        while !yes.waitForExistence(timeout: 2) && down < 8 {
+            app.swipeUp()
+            down += 1
+        }
+        XCTAssertTrue(yes.exists)
         XCTAssertFalse(app.buttons["Now"].exists, "The Now view is absent until Extra support is on")
         try audit("Today with the question")
         tapWhenVisible(yes, in: app)
@@ -1531,6 +1556,8 @@ final class AccessibilityAuditTests: XCTestCase {
             if issue.auditType == .contrast, let element = issue.element {
                 let bars = app.tabBars.allElementsBoundByIndex + app.navigationBars.allElementsBoundByIndex
                 if bars.contains(where: { $0.frame.intersects(element.frame) }) { return true }
+                // And the Ask bar at the foot of Today, To do and the Board.
+                if self.underAskBar(element, in: app) { return true }
             }
             if issue.element == nil, issue.auditType == .elementDetection || issue.auditType == .textClipped { return true }
             // On iPad the screen behind a sheet stays in view, dimmed. The audit reads its text from

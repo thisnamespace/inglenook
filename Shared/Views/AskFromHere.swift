@@ -90,36 +90,17 @@ private struct AsksFromHere: ViewModifier {
         return model.exchanges.isEmpty ? "Ask Inglenook" : "Carry on in Ask"
     }
 
+    /// True when the bar or the button shows: Ask has a brain to answer, or a thread under way.
+    private var shows: Bool { model.brainAvailable || !model.exchanges.isEmpty }
+
+    /// The round button's room at the foot: 50 points and 6 above and below it.
+    private let compactRoom: CGFloat = 62
+
     func body(content: Content) -> some View {
         content
             // A bar, not an inset: the list fades out as it reaches it (docs/design/native.md).
             .safeAreaBar(edge: .bottom) {
-                if !(model.brainAvailable || !model.exchanges.isEmpty) {
-                    EmptyView()
-                } else if typeSize.isAccessibilitySize {
-                    // At the accessibility sizes the full-width bar wrapped to four lines and, with
-                    // the tab bar, took two fifths of the screen (Michael's decision, 24 Dec 2026).
-                    // A round button instead, a fixed size, with the same words for VoiceOver. The
-                    // Ask tab's badge says how many changes wait.
-                    HStack {
-                        Spacer()
-                        Button {
-                            asking = true
-                        } label: {
-                            Image(systemName: "bubble.left.fill")
-                                .font(.system(size: 22, weight: .semibold))
-                                .frame(width: 36, height: 36)
-                        }
-                        // Solid, not glass or a tint: a symbol on either fails the contrast audit.
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.circle)
-                        .foregroundStyle(Brand.onTile)
-                        .accessibilityLabel(label)
-                        .accessibilityHint("Opens Ask over this screen")
-                    }
-                    .padding(.horizontal)
-                    .padding(.vertical, 6)
-                } else {
+                if shows, !typeSize.isAccessibilitySize {
                     Button {
                         asking = true
                     } label: {
@@ -142,6 +123,32 @@ private struct AsksFromHere: ViewModifier {
                     // Opaque: over the bar's see-through material the label is sampled with
                     // whatever is behind it, and fails the audit's contrast check.
                     .background(.background)
+                }
+            }
+            // At the accessibility sizes the full-width bar wrapped to four lines and, with the tab
+            // bar, took two fifths of the screen (Michael's decision, 24 Dec 2026). A round button
+            // instead, a fixed size, with the same words for VoiceOver; the Ask tab's badge says how
+            // many changes wait. It floats over the list rather than sitting in a bar: a bar the
+            // width of the screen took the taps meant for a row showing through beside the button.
+            // The list keeps room at its foot, so its last row scrolls clear of the button.
+            .safeAreaPadding(.bottom, shows && typeSize.isAccessibilitySize ? compactRoom : 0)
+            .overlay(alignment: .bottomTrailing) {
+                if shows, typeSize.isAccessibilitySize {
+                    Button {
+                        asking = true
+                    } label: {
+                        Image(systemName: "bubble.left.fill")
+                            .font(.system(size: 22, weight: .semibold))
+                            .frame(width: 36, height: 36)
+                    }
+                    // Solid, not glass or a tint: a symbol on either fails the contrast audit.
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.circle)
+                    .foregroundStyle(Brand.onTile)
+                    .accessibilityLabel(label)
+                    .accessibilityHint("Opens Ask over this screen")
+                    .padding(.horizontal)
+                    .padding(.vertical, 6)
                 }
             }
             .sheet(isPresented: $asking) {

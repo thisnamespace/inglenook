@@ -95,7 +95,8 @@ struct TodayView: View {
                                       count: { WeekStrip.events(shownEvents, on: $0, calendar: .current).count },
                                       onSelect: { show($0) },
                                       onMove: { show(WeekStrip.moved(selectedDay, weeks: $0, calendar: .current)) },
-                                      onGoToDate: { goingToDate = true })
+                                      onGoToDate: { goingToDate = true },
+                                      onNow: model.extraSupport.has(.nowView) ? { showingNow = true } : nil)
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
                     }
@@ -142,10 +143,13 @@ struct TodayView: View {
                 }
             }
             .toolbar {
-                if model.extraSupport.has(.nowView) {
-                    // The word, not a symbol: a crosshair read as "find me".
-                    Button("Now") { showingNow = true }
-                        .accessibilityHint("Shows only what is on, the one thing to do, and what is next")
+                // With calendars on, Now is a word above the week strip. Without them there is no
+                // strip, so it is here, as a clock: a word on the toolbar's glass fails the audit.
+                if model.extraSupport.has(.nowView), !calendarOn {
+                    Button { showingNow = true } label: {
+                        Label("Now", systemImage: "clock")
+                    }
+                    .accessibilityHint("Shows only what is on, the one thing to do, and what is next")
                 }
                 // The rest in one menu, as in Apple's apps, so the bar keeps to what's used most.
                 if model.captureOn || calendarOn || !tools.isEmpty {

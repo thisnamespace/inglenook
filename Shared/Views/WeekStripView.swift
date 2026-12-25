@@ -17,6 +17,8 @@ struct WeekStripView: View {
     /// Moves a number of weeks: -1 for the week before, 1 for the week after.
     let onMove: (Int) -> Void
     let onGoToDate: () -> Void
+    /// Opens Now, part of Extra support. Nil when it is off, and no Now shows.
+    var onNow: (() -> Void)? = nil
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var widthClass
@@ -54,6 +56,22 @@ struct WeekStripView: View {
             // sizes the words were cut ("Go t…") or took two lines above a strip that has three.
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .accessibilityHint("Opens a calendar to pick any day")
+            if let onNow {
+                // The word, here in the list where it grows with the text: a word in the toolbar
+                // sits on glass, fails the contrast audit and doesn't grow. A crosshair there
+                // read as "find me".
+                Button(action: onNow) {
+                    Label("Now", systemImage: "clock")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.primary)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                .accessibilityLabel("Now")
+                .accessibilityHint("Shows only what is on, the one thing to do, and what is next")
+            }
             arrow("chevron.forward", "Next week", weeks: 1)
         }
     }

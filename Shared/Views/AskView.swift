@@ -44,19 +44,6 @@ struct AskPage: View {
         .toolbar {
             // In the sheet the trailing place is Done's, so these sit on the leading side.
             ToolbarItemGroup(placement: overAnotherScreen ? .cancellationAction : .primaryAction) {
-                // Part of Extra support: type or say everything on your mind, then sort it into tasks.
-                if model.brainAvailable(for: .breakDown), model.extraSupport.has(.breakDown) {
-                    Button {
-                        guard let prompt = DayShaping.brainDump(question) else { return }
-                        question = ""
-                        Task { await model.say(prompt, feature: .breakDown, handedOver: true) }
-                    } label: {
-                        // Words, not a symbol: a list symbol alone in the toolbar didn't say what it opens.
-                        Text("Sort into tasks")
-                    }
-                    .disabled(DayShaping.brainDump(question) == nil)
-                    .accessibilityHint("Turns what you have typed into separate tasks for you to confirm")
-                }
                 if !model.exchanges.isEmpty {
                     Button {
                         model.newConversation()
@@ -271,6 +258,25 @@ struct ConversationThread: View {
             .safeAreaBar(edge: .bottom) {
                 // The field and Send float over the thread on the system's glass, as the tab bar
                 // below them does. The glass is the system's own: nothing here imitates it.
+                VStack(alignment: .trailing, spacing: 8) {
+                // Part of Extra support: type or say everything on your mind, then sort it into
+                // tasks. In words, over the field, and only once there is something to sort: a
+                // list symbol in the toolbar didn't say what it opened, and a word there sits on
+                // glass and fails the contrast audit.
+                if model.brainAvailable(for: .breakDown), model.extraSupport.has(.breakDown),
+                   let prompt = DayShaping.brainDump(question) {
+                    Button {
+                        question = ""
+                        Task { await model.say(prompt, feature: .breakDown, handedOver: true) }
+                    } label: {
+                        Label("Sort into tasks", systemImage: "list.bullet")
+                    }
+                    // Solid, not glass or a tint, for the contrast audit.
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .foregroundStyle(Brand.onTile)
+                    .accessibilityHint("Turns what you have typed into separate tasks for you to confirm")
+                }
                 GlassEffectContainer(spacing: 8) {
                     HStack(alignment: .bottom, spacing: 8) {
                         HStack(alignment: .bottom, spacing: 4) {
@@ -321,6 +327,7 @@ struct ConversationThread: View {
                         .accessibilityLabel("Send")
                         .disabled(thinking || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
+                }
                 }
                 .padding(.horizontal)
                 .padding(.vertical, 8)
