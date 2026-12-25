@@ -222,6 +222,10 @@ struct MainTabs: View {
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
         }
         .tabViewStyle(.sidebarAdaptable)
+        #if DEBUG
+        // Test mode only: opens what a screenshot asked for (`AppModel+ShotsForTests.swift`).
+        .task { await model.openForScreenshot() }
+        #endif
         // After a lock, the event or reminder form you were filling in opens again (Michael's decision, 23 Dec 2026).
         .reopensKeptForm()
         .focusedSceneValue(\.selectedTab, selection)

@@ -217,7 +217,8 @@ final class AppModel {
         if isUITest {
             // UI tests run in the simulator with no passcode: use a throwaway key and never touch disk.
             key = VaultCrypto.newKey()
-            state = .unlocked
+            // "-InglenookStartLocked" shows the lock screen, for a screenshot of it.
+            state = Self.startsLockedForTest ? .locked : .unlocked
             // The add-on's features are on, so the tests reach them, unless a test asks to see the
             // setup question.
             let unasked = ProcessInfo.processInfo.arguments.contains("-InglenookExtraSupportUnasked")
@@ -300,6 +301,8 @@ final class AppModel {
     // MARK: Lock
 
     func unlock() async {
+        // A UI test has no key to ask for: its lock screen is there to be looked at.
+        guard !isUITest else { return }
         guard state != .unlocking else { return }
         state = .unlocking
         do {
