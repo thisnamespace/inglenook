@@ -32,9 +32,64 @@ struct GuidedShield {
     }
 }
 
+@available(iOS 26.0, macOS 26.0, *)
+@Generable(description: "Whether a question needs a web search")
+struct GuidedNeed {
+    @Guide(description: "web if it needs current information from the internet; followUp if it changes or narrows the last web search; device if Inglenook can answer it from the family's own calendar, reminders, lists, meals, people, weather, maps or general knowledge; unsure if it could fairly be either")
+    var need: GuidedNeedKind
+}
+
+@available(iOS 26.0, macOS 26.0, *)
+@Generable(description: "Where an answer comes from")
+enum GuidedNeedKind {
+    case web, followUp, device, unsure
+
+    var need: WebSearchIntent.Need {
+        switch self {
+        case .web: .web
+        case .followUp: .followUp
+        case .device: .device
+        case .unsure: .unsure
+        }
+    }
+}
 #endif
 
 enum ShieldOnDevice {
+    /// Instructions for deciding whether a question needs the web. The model sees only the question
+    /// and the last cleaned search (Michael's decision of 25 Dec 2026).
+    static let needInstructions = """
+    You decide whether a question to Inglenook, a family's organiser app in the UK, needs a web search. \
+    Inglenook answers on the device from the family's own calendar, reminders, shopping list, meals and \
+    recipes, chores, check-ins and profiles, from Apple Weather and Apple Maps, and from general \
+    knowledge such as cooking, spelling, sums and ideas. It needs the web for current information from \
+    the internet: products, prices, deals, shops and their opening times, reviews, tickets, what's on, \
+    news, travel disruption and local services. A short reply that narrows or changes the last web \
+    search is a follow-up. A reply about the family's own day is device, even after a web search. \
+    Never answer the question.
+    """
+
+    /// Step 2 of deciding whether to search, for `WebSearchIntent.decide`, or nil without the model.
+    static var need: (@Sendable (String, String?) async throws -> WebSearchIntent.Need)? {
+        guard isAvailable else { return nil }
+        return { @Sendable question, lastSearch in try await need(question, lastSearch: lastSearch) }
+    }
+
+    static func need(_ question: String, lastSearch: String?) async throws -> WebSearchIntent.Need {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            // A new session each time, so nothing from one question is in the next.
+            let session = LanguageModelSession(instructions: needInstructions)
+            var prompt = "Question: " + question
+            if let lastSearch { prompt += "\nLast web search: " + lastSearch }
+            let response = try await session.respond(to: prompt, generating: GuidedNeed.self,
+                                                     options: GenerationOptions(sampling: .greedy))
+            return response.content.need.need
+        }
+        #endif
+        throw BrainError.unreadableResponse(OnDeviceStatus.deviceNotEligible.message)
+    }
+
     /// True when Apple's on-device model can run now. Without it a search doesn't go unless you say
     /// "search anyway".
     static var isAvailable: Bool {

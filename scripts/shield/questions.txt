@@ -1,0 +1,155 @@
+# Invented questions for deciding whether a question needs the web (rule 7: no real family data).
+# question | expected | last cleaned search, if any
+# expected: web, device, followup, or either (a fair question both ways; unsure is right too)
+what time is swimming on Tuesday | device
+is anything on this Saturday | device
+when's Isla's next dentist appointment | device
+what's for tea tonight | device
+what's on the shopping list | device
+add milk to the shopping list | device
+remind me to call Grandad James at six | device
+move football to Thursday | device
+who's picking Will up from school | device
+have I got anything on tomorrow morning | device
+what chores has Daisy done this week | device
+how many stars has Billy got | device
+what did we have for dinner last Monday | device
+plan meals for next week | device
+suggest a dinner with chicken and rice | device
+what's in the spaghetti bolognese recipe | device
+how long until Christmas | device
+when is Rose's birthday | device
+what does Theo like | device
+is Izzy allergic to anything | device
+find a free evening for the four of us | device
+when are we all free next weekend | device
+what's the weather tomorrow | device
+will it rain at football on Saturday | device
+how long does it take to drive to Grandad's | device
+what time should we leave for the airport | device
+did I tick off the bins check-in | device
+read me today's briefing | device
+what reminders are overdue | device
+cancel the piano lesson on Friday | device
+how do I make pancakes | either
+what's a good name for a hamster | device
+tell me a joke for the kids | device
+what's 15 percent of 80 | device
+how many tablespoons in a cup | device
+how do you spell necessary | device
+what's the capital of Portugal | device
+write a birthday message for Aoife | device
+help me plan Sam's surprise party | device
+what should I pack for a weekend camping | device
+give me ideas for a rainy day indoors | either
+what can I cook with leftover potatoes | device
+how long do I boil an egg | device
+what's the difference between baking soda and baking powder | device
+summarise my week | device
+what's on the school run list | device
+how many check-ins are due today | device
+what's Sam doing on Wednesday | device
+remind me to buy a birthday card for Priya | device
+add a dentist appointment for Daisy next Tuesday at 4 | device
+what gift ideas do I have for Will | device
+how much is a PS5 at the moment | web
+where can I buy kids' wellies size 12 | web
+any deals on air fryers | web
+what's on sale at John Lewis | web
+cheapest Lego Duplo train set | web
+find me a toaster under 40 pounds | web
+is Argos open on Boxing Day | web
+what time does the tip close today | web
+Currys opening times Leeds | web
+how much are tickets for the Science and Media Museum | web
+best rated car seat for a three year old | web
+reviews of the Ninja air fryer | web
+is the Ninja Creami worth it | web
+where's the nearest place to get a bike repaired | web
+what's showing at the cinema this weekend | web
+are there any pantomimes in Leeds this Christmas | web
+how much does a family railcard cost | web
+new Paw Patrol toys for Christmas | web
+best price for a Nintendo Switch 2 | web
+which supermarket has the cheapest nappies | web
+any offers on Calpol | web
+how much is a passport renewal | web
+what are the bin collection changes over Christmas in Leeds | web
+is the M62 closed today | web
+train times Leeds to York on Saturday | web
+when do the January sales start at Next | web
+waterproof trousers for a six year old | web
+price of a Tonies box | web
+what's the latest on the Lego advent calendar sale | web
+recommended kids' scooters for age five | web
+what are good family days out near Harrogate | web
+does Aldi sell sledges this year | web
+what's the best broadband deal right now | web
+how much is car insurance for a Ford Focus | web
+latest news on the rail strikes | web
+when does the new Frozen film come out | web
+what's the price of petrol today | web
+buy a replacement charger for a Kindle | web
+look for a second hand bike for Isla | web
+gluten free birthday cakes Leeds | web
+swimming lessons for toddlers near me | web
+what does a Lego Friends set cost | web
+any good offers on family holidays to Cornwall | web
+what time does Asda close on Christmas Eve | web
+find a plumber in Headingley | web
+how much are Hunter wellies | web
+book reviews for The Wild Robot | web
+ice skating sessions in York | web
+what's on at the Royal Armouries this half term | web
+what about under 20 pounds | followup | kids wellies size 12
+and in blue | followup | kids wellies size 12
+any cheaper ones | followup | air fryer
+what about at Argos | followup | Lego Duplo train set
+how about size 13 | followup | kids wellies size 12
+and the 4 litre one | followup | Ninja air fryer
+what about on Sunday | followup | Currys opening times Leeds
+anything closer to Leeds | followup | family days out near Harrogate
+are any of those in stock | followup | Nintendo Switch 2 best price
+which one has the best reviews | followup | kids' scooters for age five
+thanks | device | kids wellies size 12
+add the Argos ones to my shopping list | device | kids wellies size 12
+remind me to buy them on Friday | device | air fryer
+what's on tomorrow | device | Lego Duplo train set
+what's for tea | device | Nintendo Switch 2 best price
+is that a good price | either | Ninja air fryer
+should I get the cheaper one | either | air fryer
+how much would that be for two | followup | family railcard cost
+what time do they open | followup | Currys Leeds
+what about the weekend | either | ice skating sessions in York
+wellies | either
+air fryer | either
+present for a nine year old who likes swimming | either
+something for Rose's birthday | either
+ideas for Teddy's stocking | either
+Lego | either
+what should I get Daisy for Christmas | either
+birthday party venues | web
+soft play | either
+I need new school shoes for Will | either
+we've run out of Calpol | either
+Isla wants a mermaid swimsuit | either
+the printer's out of ink | either
+find me something to do on Sunday | either
+is it worth getting a slow cooker | either
+what's a good board game for a family of five | either
+how do I get a red wine stain out of the carpet | either
+is it safe to give Calpol and Nurofen together | either
+what's the dose of Calpol for a six year old | either
+how do I reset the boiler | either
+what's the tip opening times | web
+remind me about the sale at Next | device
+when did I last check prices for nappies | device
+compare prices on my shopping list | device
+check prices for the meal plan | device
+what's the cheapest shop for my list | device
+what do we need for the lasagne | device
+how many calories in tonight's dinner | device
+what's Grandad James's phone number | device
+what's our wifi password | device
+where did I park | device
+what did you send | device

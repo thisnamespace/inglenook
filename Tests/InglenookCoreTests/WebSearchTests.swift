@@ -483,6 +483,80 @@ struct WebSearchIntentTests {
         }
     }
 
+    struct Down: Error {}
+
+    actor Seen {
+        var calls: [[String?]] = []
+        func add(_ question: String, _ last: String?) { calls.append([question, last]) }
+    }
+
+    @Test func theModelDecidesWhatThePhrasesLeave() async {
+        let seen = Seen()
+        let web = await WebSearchIntent.decide("is Argos open on Boxing Day?", lastSearch: "wellies size 12") { question, last in
+            await seen.add(question, last)
+            return .web
+        }
+        #expect(web == .search("is Argos open on Boxing Day"))
+        // It sees the question and the last cleaned search, and nothing else.
+        #expect(await seen.calls == [["is Argos open on Boxing Day", "wellies size 12"]])
+        #expect(await WebSearchIntent.decide("how do I boil an egg") { _, _ in .device } == .none)
+        #expect(await WebSearchIntent.decide("Lego") { _, _ in .unsure } == .maybe("Lego"))
+        #expect(await WebSearchIntent.decide("anything closer", lastSearch: "days out") { _, _ in .followUp } == .followUp("anything closer"))
+        // A follow-up with nothing to follow is a search of its own.
+        #expect(await WebSearchIntent.decide("anything closer") { _, _ in .followUp } == .search("anything closer"))
+    }
+
+    @Test func thePhrasesSettleTheirOwnWithoutTheModel() async {
+        let seen = Seen()
+        let model: @Sendable (String, String?) async throws -> WebSearchIntent.Need = { question, last in
+            await seen.add(question, last)
+            return .unsure
+        }
+        #expect(await WebSearchIntent.decide("search the web for a sledge", model: model) == .search("a sledge"))
+        #expect(await WebSearchIntent.decide("what's on tomorrow", model: model) == .none)
+        #expect(await WebSearchIntent.decide("find me a free evening next week", model: model) == .none)
+        #expect(await WebSearchIntent.decide("compare prices on my shopping list", model: model) == .none)
+        #expect(await WebSearchIntent.decide("what did you send?", model: model) == .whatWasSent)
+        #expect(await seen.calls.isEmpty)
+    }
+
+    @Test func withoutTheModelThePhrasesDecideAlone() async {
+        #expect(await WebSearchIntent.decide("are there any wellies on offer", model: nil) == .maybe("are there any wellies on offer"))
+        #expect(await WebSearchIntent.decide("is Argos open on Boxing Day", model: nil) == .none)
+        // A model that fails falls back to the phrases too.
+        #expect(await WebSearchIntent.decide("are there any wellies on offer") { _, _ in throw Down() }
+                == .maybe("are there any wellies on offer"))
+    }
+
+    /// The invented questions the Mac tool measures the model with (scripts/shield/questions.txt).
+    static let questions: [(text: String, expected: String, last: String?)] = {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("scripts/shield/questions.txt")
+        let file = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        return file.split(whereSeparator: \.isNewline).compactMap { line in
+            guard !line.hasPrefix("#") else { return nil }
+            let parts = line.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
+            guard parts.count >= 2 else { return nil }
+            return (parts[0], parts[1], parts.count > 2 && !parts[2].isEmpty ? parts[2] : nil)
+        }
+    }()
+
+    @Test func atLeastAHundredAndFiftyInventedQuestions() {
+        #expect(Self.questions.count >= 150)
+    }
+
+    @Test func thePhrasesNeverSearchTheFamilysOwnDay() {
+        // The quick route may miss a search, which the model then catches, but never starts one
+        // for a question Inglenook answers on the device.
+        for question in Self.questions where question.expected == "device" {
+            let intent = WebSearchIntent.read(question.text, lastSearch: question.last)
+            switch intent {
+            case .search, .followUp: Issue.record("searched: \(question.text)")
+            default: break
+            }
+        }
+    }
+
     @Test func spokenAnswers() {
         for yes in ["yes", "Yes please", "search anyway", "go ahead", "OK", "sure, do it"] {
             #expect(WebSearchIntent.answer(yes) == .yes, "\(yes)")

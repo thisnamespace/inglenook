@@ -1,8 +1,10 @@
 import Foundation
 
-/// What a question or a spoken line asks of web search, read by plain code (Michael's decision of
-/// 25 Dec 2026): set phrases start a search, everyday shopping words make Inglenook ask "Shall I
-/// search the web?", and a follow-up reuses only the last cleaned search.
+/// What a question or a spoken line asks of web search (Michael's decisions of 25 Dec 2026). Set
+/// phrases are the quick route: "search the web for" starts a search, and the family's own day never
+/// does. Apple's on-device model decides the rest, seeing only the question and the last cleaned
+/// search (`decide`), and Inglenook asks "Shall I search the web?" only when it is unsure. Without
+/// the model, the phrases decide alone. A follow-up reuses only the last cleaned search.
 public enum WebSearchIntent: Sendable, Hashable {
     /// Search for this, before the shield.
     case search(String)
@@ -41,7 +43,8 @@ public enum WebSearchIntent: Sendable, Hashable {
     ]
     static let ownDayPhrases = ["free time", "free evening", "free morning", "free afternoon", "free day", "free slot",
                                 "a time for", "a time to", "time for us", "when am i", "when are we", "what's on today",
-                                "what's on tomorrow", "what's on this week", "on my list"]
+                                "what's on tomorrow", "what's on this week", "on my list", "my list", "shopping list",
+                                "meal plan", "my shopping", "check prices"]
 
     static func isOwnDay(_ lower: String) -> Bool {
         !Set(SearchShield.words(in: lower)).isDisjoint(with: ownDay) || ownDayPhrases.contains { lower.contains($0) }
@@ -51,33 +54,79 @@ public enum WebSearchIntent: Sendable, Hashable {
     static let sentQuestions = ["what did you send", "what did you search", "what did you look up", "what was sent",
                                 "what got sent", "what did you search for", "what did you just send"]
 
+    /// What Apple's on-device model made of a question.
+    public enum Need: String, Sendable, Hashable, CaseIterable {
+        /// It needs current information from the web: shops, prices, opening times, what's on.
+        case web
+        /// It builds on the last web search: "what about under £20?".
+        case followUp
+        /// Inglenook can answer it on the device: the family's own day, lists, meals, or general knowledge.
+        case device
+        case unsure
+    }
+
+    /// Step 1, then the model, for a question in Ask, hands-free or a skill.
+    /// - Parameters:
+    ///   - lastSearch: the last cleaned search in this conversation. The model sees this and the
+    ///     question, and nothing else.
+    ///   - model: Apple's on-device model, or nil when it isn't available and the phrases decide alone.
+    public static func decide(_ question: String, lastSearch: String? = nil,
+                              model: (@Sendable (_ question: String, _ lastSearch: String?) async throws -> Need)?) async -> WebSearchIntent {
+        let (quick, settled) = quickRead(question, lastSearch: lastSearch)
+        guard !settled, let model else { return quick }
+        let text = strippedOpening(SearchShield.normalised(question).trimmingCharacters(in: .whitespacesAndNewlines))
+            .trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
+        guard !text.isEmpty else { return .none }
+        let need: Need
+        do {
+            need = try await model(text, lastSearch)
+        } catch {
+            return quick
+        }
+        switch need {
+        case .web: return .search(text)
+        case .followUp: return lastSearch == nil ? .search(text) : .followUp(text)
+        case .device: return .none
+        case .unsure: return .maybe(text)
+        }
+    }
+
+    /// The phrases alone. Used when Apple's on-device model isn't available.
     /// - Parameter lastSearch: the last cleaned search in this conversation, for follow-ups.
     public static func read(_ question: String, lastSearch: String? = nil) -> WebSearchIntent {
+        quickRead(question, lastSearch: lastSearch).intent
+    }
+
+    /// The phrases, and whether they settle it. A set phrase or the family's own day settles it;
+    /// shopping words, or nothing at all, leave it to the model.
+    static func quickRead(_ question: String, lastSearch: String?) -> (intent: WebSearchIntent, settled: Bool) {
         var text = SearchShield.normalised(question).trimmingCharacters(in: .whitespacesAndNewlines)
         text = strippedOpening(text)
         let lower = text.lowercased()
         let bare = lower.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
-        if sentQuestions.contains(where: { bare.hasPrefix($0) }) { return .whatWasSent }
+        if sentQuestions.contains(where: { bare.hasPrefix($0) }) { return (.whatWasSent, true) }
+        if bare.isEmpty { return (.none, true) }
         if lastSearch != nil, followUpStarts.contains(where: { bare == $0 || bare.hasPrefix($0 + " ") }),
            SearchShield.words(in: bare).count <= 8 {
-            return .followUp(text.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces)))
+            return (.followUp(text.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))), true)
         }
         for phrase in firm {
-            if let query = after(phrase, in: text) { return query.isEmpty ? .none : .search(query) }
+            if let query = after(phrase, in: text) { return (query.isEmpty ? .none : .search(query), true) }
         }
         let words = Set(SearchShield.words(in: lower))
         for phrase in everyday {
             guard let rest = after(phrase, in: text) else { continue }
             // "find me a free evening" is the calendar's.
-            if isOwnDay(lower) { return .none }
+            if isOwnDay(lower) { return (.none, true) }
             // "how much is" keeps its words: the search is the whole question.
             let query = phrase.hasPrefix("how much") || phrase.hasPrefix("what") || phrase.hasPrefix("where")
                 || phrase.hasPrefix("who") || phrase.hasPrefix("cheapest") || phrase.hasPrefix("is there")
                 ? text : rest
-            return query.isEmpty ? .none : .search(query)
+            return (query.isEmpty ? .none : .search(query), true)
         }
-        if !words.isDisjoint(with: shopping), !isOwnDay(lower) { return .maybe(text) }
-        return .none
+        if isOwnDay(lower) { return (.none, true) }
+        if !words.isDisjoint(with: shopping) { return (.maybe(text), false) }
+        return (.none, false)
     }
 
     /// A follow-up's search: the last cleaned search and the new words. Both go through the shield again.

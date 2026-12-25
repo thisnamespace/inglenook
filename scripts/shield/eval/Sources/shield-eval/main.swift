@@ -41,6 +41,10 @@ func words(_ text: String) -> [String] {
     fold(text).split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
 }
 
+if CommandLine.arguments.dropFirst().first == "intent" {
+    await intentEval(path: CommandLine.arguments.dropFirst(2).first ?? "scripts/shield/questions.txt")
+    exit(0)
+}
 if CommandLine.arguments.dropFirst().first == "probe" {
     await probe(Array(CommandLine.arguments.dropFirst(2)))
     exit(0)
