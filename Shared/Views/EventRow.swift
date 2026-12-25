@@ -3,8 +3,8 @@ import SwiftUI
 
 /// One event, laid out as Mail lays out a message (docs/design/components/EventRow.md): the
 /// person's avatar on the left, the title with the time and a chevron on the right, then whose it
-/// is, a clash said in words, and on Today's own day how long until it starts. On Today a tap
-/// opens the event to read (`EventDetailView`).
+/// is, a clash said in words, and on Now how long until it starts. Ask and Now use it; Today and
+/// the Board use `DayEventLine`, below.
 struct EventRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -179,6 +179,166 @@ struct PersonAvatar: View {
         }
         .foregroundStyle(.primary)
         .frame(width: side, height: side)
+        .accessibilityHidden(true)
+    }
+}
+
+/// One event in a day, laid out as the Board lays it out: the time in a column of its own, so
+/// every title starts at the same place, whose it is as a disc, then the title with the name and
+/// anything to know under it. The Board shows it in its wall-sized type, Today in the list's.
+struct DayEventLine: View {
+    enum Scale { case board, list }
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let event: FamilyEvent
+    let now: Date
+    var scale: Scale = .list
+    /// The clashes to say. Nil for those of the week Inglenook holds; Today gives its own for a
+    /// week it has paged to.
+    var clashes: [Clash]?
+    /// "Tomorrow" first in what VoiceOver reads, on the Board's tomorrow.
+    var tomorrow = false
+    /// When it ends, under the start, quieter. Today's list has room for it; the Board keeps to one time.
+    var showsEnd = false
+    /// Where it is, under the name. The Board leaves it out; Directions are on the opened event.
+    var showsPlace = false
+    /// "In 25 minutes" or "On now", on Today's own day. The Board says only "On now".
+    var countdown: String?
+
+    @ScaledMetric(relativeTo: .title3) private var boardTimeWidth: CGFloat = 76
+    @ScaledMetric(relativeTo: .body) private var listTimeWidth: CGFloat = 60
+
+    /// Whose it is only says something once the family has people, as on every other row.
+    private var showsPerson: Bool { scale == .board || !model.vault.people.isEmpty }
+    private var name: String { EventRowStyle.name(for: event.person) }
+    private var time: String { event.isAllDay ? "All day" : event.start.formatted(.dateTime.hour().minute()) }
+    /// When it ends, for anything that ends the same day.
+    private var end: String? {
+        guard showsEnd, !event.isAllDay, event.end > event.start,
+              Calendar.current.isDate(event.end, inSameDayAs: event.start) else { return nil }
+        return event.end.formatted(.dateTime.hour().minute())
+    }
+    private var clash: String? { EventRowStyle.clashLine(for: event, in: clashes ?? model.clashes) }
+    private var leave: String? { model.leaveBy(for: event).map { LeaveByPlanner.label($0, calendar: .current) } }
+    private var place: String? {
+        guard showsPlace else { return nil }
+        let text = event.location?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return text.isEmpty ? nil : text
+    }
+    private var isOnNow: Bool { !event.isAllDay && event.start <= now && event.end > now }
+    /// The line about now: the countdown where there is one, otherwise "On now" while it is.
+    private var nowLine: String? { countdown ?? (isOnNow ? "On now" : nil) }
+
+    private var titleFont: Font { scale == .board ? .title3 : .body }
+    private var timeFont: Font { scale == .board ? .title3 : .body }
+    private var lineFont: Font { scale == .board ? .body : .subheadline }
+
+    var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                // No room for the time beside the title: it goes above, and the name is in words.
+                VStack(alignment: .leading, spacing: 2) {
+                    times
+                    details
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    times.frame(width: scale == .board ? boardTimeWidth : listTimeWidth, alignment: .leading)
+                    if showsPerson {
+                        DayEventDisc(person: event.person, scale: scale)
+                            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + (scale == .board ? 6 : 5) }
+                    }
+                    details
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+    }
+
+    private var times: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(time)
+            if let end {
+                Text(end).font(lineFont.monospacedDigit())
+            }
+        }
+        .font(timeFont.monospacedDigit())
+        .foregroundStyle(Brand.inkMuted)
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(event.title).font(titleFont)
+            if showsPerson {
+                Text(name).font(lineFont).foregroundStyle(Brand.inkMuted)
+            }
+            if let place {
+                Text(place).font(lineFont).foregroundStyle(Brand.inkMuted)
+            }
+            if let nowLine {
+                Text(nowLine).font(lineFont.weight(.semibold))
+            }
+            if let clash {
+                // Said in words; the colour and the symbol only support it.
+                note(clash, symbol: "exclamationmark.triangle.fill")
+                    .font(lineFont)
+                    .foregroundStyle(Brand.emberInk)
+            }
+            if let leave {
+                note(leave, symbol: "figure.walk.departure")
+                    .font(lineFont.weight(.semibold))
+            }
+        }
+    }
+
+    /// A symbol and its words, close together. Not a `Label`: in a list a label's symbol takes a
+    /// column of its own, which pushed the words halfway across Today's row.
+    private func note(_ text: String, symbol: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: symbol)
+            Text(text)
+        }
+    }
+
+    /// "18:15 to 19:00, Dentist, Sam, Clashes with Piano, Leave by 17:50", with "Tomorrow" first
+    /// on the Board's tomorrow. Time first, so each row reads the same way.
+    private var spoken: String {
+        var parts = tomorrow ? ["Tomorrow"] : []
+        parts.append(end.map { "\(time) to \($0)" } ?? time)
+        parts.append(event.title)
+        if showsPerson { parts.append(name) }
+        if let place { parts.append(place) }
+        if let nowLine { parts.append(nowLine) }
+        if let clash { parts.append(clash) }
+        if let leave { parts.append(leave) }
+        return parts.joined(separator: ", ")
+    }
+}
+
+/// A person's colour and initial at the size of a line of the day. The name is written beside
+/// it, so VoiceOver skips the disc.
+struct DayEventDisc: View {
+    @Environment(AppModel.self) private var model
+    let person: String?
+    var scale: DayEventLine.Scale = .list
+    @ScaledMetric(relativeTo: .title3) private var boardSize: CGFloat = 30
+    @ScaledMetric(relativeTo: .body) private var listSize: CGFloat = 26
+
+    var body: some View {
+        let size = scale == .board ? boardSize : listSize
+        ZStack {
+            Circle().fill(Brand.person(EventRowStyle.colourSlot(for: person, among: model.vault.people)))
+            if let initial = EventRowStyle.initial(for: person) {
+                Text(initial).font(.system(size: size * 0.45, weight: .semibold))
+            } else {
+                Image(systemName: "person.2.fill").font(.system(size: size * 0.36, weight: .semibold))
+            }
+        }
+        .foregroundStyle(.primary)
+        .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 }

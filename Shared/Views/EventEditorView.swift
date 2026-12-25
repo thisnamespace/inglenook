@@ -19,9 +19,11 @@ enum PlainParser {
 /// Wraps a draft so a sheet can be presented for it.
 struct EditorSeed: Identifiable {
     let id = UUID()
-    let draft: EventDraft
+    private(set) var draft: EventDraft
     /// The event being changed. Nil for a new one.
     var existing: FamilyEvent?
+    /// Opened to move the event: its time comes first in the form.
+    private(set) var timeFirst = false
 
     init(draft: EventDraft) {
         self.draft = draft
@@ -29,9 +31,24 @@ struct EditorSeed: Identifiable {
 
     /// Opens the form on an event from the calendar, to change it.
     init(editing event: FamilyEvent) {
-        draft = EventDraft(title: event.title, start: event.start, end: event.end, isAllDay: event.isAllDay, person: event.person,
-                           location: event.location ?? "")
+        draft = Self.draft(of: event)
         existing = event
+    }
+
+    /// Opens the form on an event that clashes, with its time first and ready to change. A time
+    /// from Find a time is filled in, at the same length; nothing changes until Save.
+    init(moving event: FamilyEvent, to start: Date? = nil) {
+        self.init(editing: event)
+        timeFirst = true
+        if let start {
+            draft.start = start
+            draft.end = start.addingTimeInterval(max(event.end.timeIntervalSince(event.start), 0))
+        }
+    }
+
+    static func draft(of event: FamilyEvent) -> EventDraft {
+        EventDraft(title: event.title, start: event.start, end: event.end, isAllDay: event.isAllDay, person: event.person,
+                   location: event.location ?? "")
     }
 }
 
@@ -50,6 +67,9 @@ struct EventEditorView: View {
     @State private var end: Date
     @State private var location: String
     @State private var calendarID = ""
+    /// A person chosen under Who who has no calendar of their own here, so the calendar stayed as it
+    /// was. Only on screen: otherwise Who is read from whose the calendar is, and nothing is kept.
+    @State private var unmatchedWho: FormWho?
     @State private var error: String?
     /// Whether the event being changed is one of a series, asked of the calendar as the form opens.
     @State private var repeats = false
@@ -62,13 +82,20 @@ struct EventEditorView: View {
     /// The form as it opened, so a lock keeps a change to an event only once there is one. Nil for
     /// a form put back after a lock, which was worth keeping then and still is.
     private let started: KeptEvent?
+    /// Opened to move a clashing event: Starts and Ends come first.
+    private let timeFirst: Bool
 
     init(seed: EditorSeed, onDelete: (() -> Void)? = nil, onSaved: ((Date) -> Void)? = nil) {
-        let opened = KeptEvent(
-            existingID: seed.existing?.id, title: seed.draft.title, location: seed.draft.location ?? "",
-            isAllDay: seed.draft.isAllDay, start: seed.draft.start, end: seed.draft.end, person: seed.draft.person,
-            calendarID: seed.existing?.calendarID ?? "")
-        self.init(kept: opened, started: opened, onDelete: onDelete, onSaved: onSaved)
+        func kept(_ draft: EventDraft) -> KeptEvent {
+            KeptEvent(existingID: seed.existing?.id, title: draft.title, location: draft.location ?? "",
+                      isAllDay: draft.isAllDay, start: draft.start, end: draft.end, person: draft.person,
+                      calendarID: seed.existing?.calendarID ?? "")
+        }
+        let opened = kept(seed.draft)
+        // A move from Find a time opens with a new time, so it starts from the event as the
+        // calendar has it: Save is ready, and a lock keeps the change.
+        let started = seed.existing.map { kept(EditorSeed.draft(of: $0)) } ?? opened
+        self.init(kept: opened, started: started, timeFirst: seed.timeFirst, onDelete: onDelete, onSaved: onSaved)
     }
 
     /// The form as it was left when Inglenook locked.
@@ -76,9 +103,11 @@ struct EventEditorView: View {
         self.init(kept: kept, started: nil)
     }
 
-    private init(kept: KeptEvent, started: KeptEvent?, onDelete: (() -> Void)? = nil, onSaved: ((Date) -> Void)? = nil) {
+    private init(kept: KeptEvent, started: KeptEvent?, timeFirst: Bool = false, onDelete: (() -> Void)? = nil,
+                 onSaved: ((Date) -> Void)? = nil) {
         self.onDelete = onDelete
         self.onSaved = onSaved
+        self.timeFirst = timeFirst
         person = kept.person
         existingID = kept.existingID
         self.started = started
@@ -117,21 +146,37 @@ struct EventEditorView: View {
                     }
                 }
 
+                // Moving an event that clashes: the time first, where the change is.
+                if timeFirst {
+                    Section {
+                        timeRows
+                    } footer: {
+                        FooterText("Nothing changes until you tap Save.")
+                    }
+                }
+
                 Section {
                     TextField("Title", text: $title)
                         .focused($titleFocused)
                     TextField("Location", text: $location)
-                    Toggle("All day", isOn: $isAllDay)
-                    DatePicker("Starts", selection: $start, displayedComponents: isAllDay ? [.date] : [.date, .hourAndMinute])
-                    DatePicker("Ends", selection: $end, in: start..., displayedComponents: isAllDay ? [.date] : [.date, .hourAndMinute])
+                    if !timeFirst { timeRows }
                 }
 
                 if !calendars.isEmpty {
+                    let matcher = model.whoMatcher(for: calendars)
                     Section {
-                        Picker("Calendar", selection: $calendarID) {
+                        WhoPicker(matcher: matcher, calendarID: $calendarID, unmatched: $unmatchedWho,
+                                  preferred: model.sources.eventCalendarID(forPerson: nil, personTags: [:]))
+                        Picker("Calendar", selection: Binding(
+                            get: { calendarID },
+                            set: { calendarID = $0; unmatchedWho = nil })) {
                             ForEach(calendars) { calendar in
                                 Text(label(for: calendar, among: calendars)).tag(calendar.id)
                             }
+                        }
+                    } footer: {
+                        if let unmatchedWho, let current = calendars.first(where: { $0.id == calendarID }) {
+                            FooterText(FormWhoMatcher.note(for: unmatchedWho, reminder: false, stayingIn: current.title))
                         }
                     }
                 }
@@ -174,11 +219,18 @@ struct EventEditorView: View {
                 if calendarID.isEmpty {
                     calendarID = model.sources.eventCalendarID(forPerson: person, personTags: model.vault.personTags) ?? ""
                 }
-                // The row shows a calendar the form can save to, never an empty value.
+                let matcher = model.whoMatcher(for: calendars)
+                let wanted = matcher.who(named: person)
+                // The row shows a calendar the form can save to, never an empty value: the
+                // person's own if they have one here.
                 if !calendars.isEmpty, !calendars.contains(where: { $0.id == calendarID }) {
-                    calendarID = calendars[0].id
+                    calendarID = matcher.calendar(for: wanted, current: calendarID) ?? calendars[0].id
                 }
                 if let existingID { repeats = model.eventRepeats(id: existingID) }
+                // A new event for someone with no calendar of their own: Who still says whose it is.
+                if existingID == nil, person != nil, !calendars.isEmpty, matcher.who(forCalendar: calendarID) != wanted {
+                    unmatchedWho = wanted
+                }
             }
             // Moving the start keeps the event's length.
             .onChange(of: start) { old, new in
@@ -196,6 +248,12 @@ struct EventEditorView: View {
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 380)
         #endif
+    }
+
+    @ViewBuilder private var timeRows: some View {
+        Toggle("All day", isOn: $isAllDay)
+        DatePicker("Starts", selection: $start, displayedComponents: isAllDay ? [.date] : [.date, .hourAndMinute])
+        DatePicker("Ends", selection: $end, in: start..., displayedComponents: isAllDay ? [.date] : [.date, .hourAndMinute])
     }
 
     /// The calendar's own name, with whose it is. One simply called "Calendar", as a new

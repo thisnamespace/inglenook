@@ -47,6 +47,34 @@ struct ToDoView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            page
+                // From Today's summary line: everyone's reminders, at the first that is overdue.
+                // The view may be new, so look at the first value too.
+                .onChange(of: model.toDoShowsOverdue, initial: true) { _, asked in
+                    guard asked else { return }
+                    model.toDoShowsOverdue = false
+                    person = nil
+                    search = ""
+                    guard let first = firstOverdue else { return }
+                    // A moment later, once the list has its rows.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(300))
+                        withAnimation { proxy.scrollTo(first, anchor: .top) }
+                    }
+                }
+        }
+    }
+
+    /// The first overdue reminder in the order To do lists them, for everyone.
+    private var firstOverdue: String? {
+        let board = model.toDoBoard()
+        let overdue = Set(board.items(.overdue).map(\.id))
+        let groups = ToDoBoardBuilder.groups(of: board, by: model.vault.app.toDoGrouping, people: model.vault.people)
+        return groups.flatMap(\.items).first { overdue.contains($0.id) }?.id
+    }
+
+    @ViewBuilder private var page: some View {
         // "Me" is the list of whoever this device belongs to (Settings, People, You are). It only
         // narrows this screen, and the choice is not kept.
         let choices = ToDoBoardBuilder.showChoices(people: model.vault.people, reminders: model.reminders,
@@ -65,7 +93,8 @@ struct ToDoView: View {
         let saysEveryone = grouping == .dueDate && sections.contains { $0.items.contains { $0.person != nil } }
 
         NavigationStack {
-            List {
+            // One column, kept to a reading width, or in a wide window the sections in two.
+            ReadingList(split: .balanced) {
                 if !model.remindersOn {
                     // Never asked: the choice, here. Off by choice: it says so (`SwitchOnInPlace.swift`).
                     Section {
@@ -444,6 +473,9 @@ struct ReminderEditorView: View {
     @State private var due: Date
     @State private var repeats: ReminderRepeat
     @State private var listID: String
+    /// A person chosen under Who who has no list of their own here, so the list stayed as it was.
+    /// Only on screen: otherwise Who is read from whose the list is, and nothing is kept.
+    @State private var unmatchedWho: FormWho?
     @State private var error: String?
     /// The form as it opened, so a lock keeps a change to a reminder only once there is one. Nil for
     /// a form put back after a lock, which was worth keeping then and still is.
@@ -492,7 +524,7 @@ struct ReminderEditorView: View {
     }
 
     var body: some View {
-        let lists = model.sources.writableReminderLists()
+        let lists = model.reminderFormLists
         NavigationStack {
             Form {
                 if !model.canWriteReminders {
@@ -525,13 +557,22 @@ struct ReminderEditorView: View {
 
                 if !lists.isEmpty {
                     Section {
-                        Picker("List", selection: $listID) {
+                        WhoPicker(matcher: model.whoMatcher(for: lists), calendarID: $listID, unmatched: $unmatchedWho,
+                                  preferred: model.sources.reminderListID(forPerson: nil, personTags: [:]))
+                        Picker("List", selection: Binding(
+                            get: { listID },
+                            set: { listID = $0; unmatchedWho = nil })) {
                             ForEach(lists) { list in
                                 Text(label(for: list)).tag(list.id)
                             }
                         }
                     } footer: {
-                        FooterText("A list you share in Apple's Reminders app reaches the family through iCloud. Inglenook sends nothing itself.")
+                        VStack(alignment: .leading, spacing: 8) {
+                            if let unmatchedWho, let current = lists.first(where: { $0.id == listID }) {
+                                FooterText(FormWhoMatcher.note(for: unmatchedWho, reminder: true, stayingIn: current.title))
+                            }
+                            FooterText("A list you share in Apple's Reminders app reaches the family through iCloud. Inglenook sends nothing itself.")
+                        }
                     }
                 }
 
@@ -553,6 +594,16 @@ struct ReminderEditorView: View {
                 if listID.isEmpty {
                     listID = model.sources.reminderListID(forPerson: person, personTags: model.vault.personTags) ?? ""
                 }
+                // A reminder being changed stays in its own list.
+                guard existingID == nil, !lists.isEmpty else { return }
+                let matcher = model.whoMatcher(for: lists)
+                let wanted = matcher.who(named: person)
+                // The row shows a list the form can save to, never an empty value.
+                if !lists.contains(where: { $0.id == listID }) {
+                    listID = matcher.calendar(for: wanted, current: listID) ?? lists[0].id
+                }
+                // Opened for someone with no list of their own: Who still says whose it is.
+                if person != nil, matcher.who(forCalendar: listID) != wanted { unmatchedWho = wanted }
             }
             // Picking a repeat turns the date on, since a repeat needs one.
             .onChange(of: repeats) { _, new in

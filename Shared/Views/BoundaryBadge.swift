@@ -17,9 +17,12 @@ struct BoundaryBadge: View {
 
     var body: some View {
         let leaves = destination != nil
+        let words = (by.map { $0 + " \u{00B7} " } ?? "") + (destination.map { "Leaves this device: \($0)" } ?? "On this device")
         Label {
-            Text((by.map { $0 + " \u{00B7} " } ?? "") + (destination.map { "Leaves this device: \($0)" } ?? "On this device"))
+            // The host whole, never hyphenated at the largest text sizes.
+            Text(words.addressesKeptWhole)
                 .foregroundStyle(.primary)
+                .accessibilityLabel(words)
         } icon: {
             Image(systemName: leaves ? "arrow.up.right" : "lock")
                 .foregroundStyle(leaves ? Brand.brassInk : Brand.tileInk)
