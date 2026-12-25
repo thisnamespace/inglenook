@@ -43,7 +43,7 @@ struct ClashTimesView: View {
 
     private var footer: String {
         let who = event.person.map { "\($0) is free" } ?? "the calendars are free"
-        return "Times of the same length when \(who), from your calendars on this device. Nothing is sent or kept. Tap a time to open the event there; nothing changes until you tap Save."
+        return "Times of the same length when \(who), from your calendars on this device. Nothing is sent or kept. Tap a time to open the event there. Nothing changes until you tap Save."
     }
 
     /// "Today, 17:00 to 17:45", "Tomorrow, 08:00 to 08:45" or "Monday 28 December, 08:00 to 08:45".

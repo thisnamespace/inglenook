@@ -57,7 +57,8 @@ struct EventDetailView: View {
                             NoticeRow("Read only: its calendar can't be changed from this device.")
                         } else {
                             // Says Calendars are read only, with the change in place or one tap away.
-                            AllowWritingRows(id: .calendar)
+                            // A clash offers the change itself, as the form does, so Move can follow.
+                            AllowWritingRows(id: .calendar, always: clash != nil && onMove != nil)
                         }
                     }
                 }
@@ -70,7 +71,8 @@ struct EventDetailView: View {
                 }
 
                 // What to do about a clash, in plain code (rule 12). Both open the form, and the
-                // change is the user's own Save. Read only is said once, under Edit above.
+                // change is the user's own Save. Read only is said once, under Edit above, with
+                // the switch; Move shows once the event can be changed.
                 if clash != nil, let onMove, onEdit != nil || !model.canWriteCalendar {
                     Section {
                         NavigationLink("Find a time") {

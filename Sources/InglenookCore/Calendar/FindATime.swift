@@ -85,7 +85,8 @@ public enum FindATime {
     /// sitting 15 minutes apart. Nothing is kept: the screen reads the events live (rule 6).
     /// - Parameters:
     ///   - events: the events read for those days. The event itself is left out, so its own time
-    ///     doesn't count as busy. One with no person counts for everyone, as in `blocks`.
+    ///     doesn't count as busy, but not the other times of its series, which share its id and
+    ///     are still busy. One with no person counts for everyone, as in `blocks`.
     ///   - dayStartHour, dayEndHour: waking hours. They widen to take in the event's own time,
     ///     so a swim at 7:30 can move to another 7:30.
     ///   - perDay: the most offered on one day, so the next days are offered too.
@@ -110,7 +111,7 @@ public enum FindATime {
         }
 
         let people: Set<String> = event.person.map { [$0] } ?? []
-        let others = events.filter { $0.id != event.id }
+        let others = events.filter { $0.id != event.id || $0.start != event.start }
         let minutes = Int((length / 60).rounded(.up))
         let stretches = slots(in: others, people: people, from: from, to: to, minutes: minutes,
                               dayStartHour: opens, dayEndHour: closes, calendar: calendar, limit: 500)

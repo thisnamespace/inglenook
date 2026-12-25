@@ -44,6 +44,17 @@ struct ClashMovesTests {
         #expect(moves.map(\.start) == [Self.at(19, 15, 30), Self.at(19, 17), Self.at(20, 8), Self.at(21, 8)])
     }
 
+    @Test func theRestOfItsSeriesIsStillBusy() {
+        // A weekly lesson: the occurrence a week on shares its id, and keeps 16:00 busy that day.
+        var next = Self.piano
+        next.start = Self.at(26, 16)
+        next.end = Self.at(26, 16, 45)
+        let events = [Self.piano, Self.vet, next,
+                      Self.event("Day out", 26, (8, 0), (16, 0), person: nil)]
+        let moves = FindATime.moves(for: Self.piano, in: events, now: Self.at(26, 7), calendar: Self.london)
+        #expect(moves.map(\.start) == [Self.at(26, 16, 45)])
+    }
+
     @Test func startsOnAQuarterHourAndSkipsAStretchThatNoLongerFits() {
         // 10:07 to 10:55 is 48 minutes, but from 10:15 the 45 minutes run past 10:55.
         let events = [Self.piano, Self.vet, Self.event("Coffee", 19, (10, 55), (12, 0), person: nil)]
