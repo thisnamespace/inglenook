@@ -349,6 +349,11 @@ struct TodayView: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
             }
+            #if os(iOS)
+            // Close to the strip above and the events below: the line is a caption to the day,
+            // and the first event should start in the top quarter of the screen.
+            .listSectionSpacing(4)
+            #endif
         }
     }
 

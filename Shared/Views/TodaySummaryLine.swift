@@ -16,7 +16,8 @@ struct TodaySummaryLine: View {
         parts.indices.reduce(Text("")) { line, index in
             line + (index == 0 ? Text("") : Text(" ")) + sentence(index)
         }
-        .font(.subheadline.weight(.semibold))
+        // Footnote, so a day with a clash still says it on one line at the default size.
+        .font(.footnote.weight(.semibold))
         .foregroundStyle(Brand.tileInk)
         .tint(Brand.tileInk)
         .fixedSize(horizontal: false, vertical: true)
