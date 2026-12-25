@@ -64,7 +64,7 @@ struct EventDetailView: View {
                 // A maps app opens only on the tap of a way of travelling (rule 1).
                 if place != nil {
                     Section {
-                        DirectionsMenu(event: event)
+                        DirectionsMenu(event: event, fillsRow: true)
                     }
                 }
 

@@ -20,6 +20,9 @@ struct DirectionsMenu: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     let event: FamilyEvent
+    /// True where the menu is a list row of its own, as on the opened event: the whole row takes
+    /// the tap, not only the word and its symbol.
+    var fillsRow = false
 
     var body: some View {
         let choices = model.directions(for: event)
@@ -31,6 +34,8 @@ struct DirectionsMenu: View {
             } label: {
                 Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond")
                     .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: fillsRow ? .infinity : nil, alignment: .leading)
+                    .contentShape(.rect)
             }
             .menuStyle(.button)
             .buttonStyle(.borderless)
