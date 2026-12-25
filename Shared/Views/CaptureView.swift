@@ -37,6 +37,12 @@ struct CaptureView: View {
     @State private var captured = ""
     @State private var readingOnDevice = false
     @State private var askingCloud = false
+    /// Which drafts came from which picture, so the original can be offered for deleting once
+    /// everything found in it is dealt with (`ScreenshotCleanup`). Memory only.
+    @State private var origins: [CaptureOrigin] = []
+    /// Photos ids in the offer on screen.
+    @State private var offerIDs: [String] = []
+    @State private var offering = false
 
     var body: some View {
         NavigationStack {
@@ -61,7 +67,8 @@ struct CaptureView: View {
                         }
                         .buttonBorderShape(.capsule)
                         // Words only: a list button with a symbol fails the audit at large sizes.
-                        PhotosPicker(selection: $photo, matching: .images) {
+                        // With the library, so a picked photo carries its Photos id.
+                        PhotosPicker(selection: $photo, matching: .images, photoLibrary: .shared()) {
                             Text("Choose photo")
                         }
                         .buttonStyle(.bordered)
@@ -124,6 +131,13 @@ struct CaptureView: View {
                 photo = nil
                 Task { await readPhoto(item) }
             }
+            // One offer for every picture dealt with, and nothing moves without this tap (rule 4).
+            .confirmationDialog(ScreenshotCleanup.question(offerIDs.count), isPresented: $offering, titleVisibility: .visible) {
+                Button(ScreenshotCleanup.confirmTitle(offerIDs.count), role: .destructive) { deleteOffered() }
+                Button(ScreenshotCleanup.keepTitle, role: .cancel) { offerIDs = [] }
+            } message: {
+                Text(ScreenshotCleanup.detail(offerIDs.count))
+            }
             .sheet(isPresented: $askingCloud) {
                 CaptureAskSheet(text: captured, brain: model.brain(for: .capture)) { found in merge(found) }
             }
@@ -166,13 +180,14 @@ struct CaptureView: View {
         defer { reading = false }
         do {
             guard let data = try await item.loadTransferable(type: Data.self) else { throw CaptureImageText.Failure.noText }
-            await readImage(data)
+            await readImage(data, assetID: item.itemIdentifier)
         } catch {
             say(error.localizedDescription, .problem)
         }
     }
 
-    private func readImage(_ data: Data) async {
+    /// - Parameter assetID: Photos' own id, when the picture was picked from the library.
+    private func readImage(_ data: Data, assetID: String? = nil) async {
         // The same limit as a file handed over by Shortcuts.
         guard data.count <= CaptureHandover.maxFileBytes else {
             hasRead = true
@@ -182,7 +197,7 @@ struct CaptureView: View {
         reading = true
         defer { reading = false }
         do {
-            read(try await CaptureImageText.text(in: data))
+            read(try await CaptureImageText.text(in: data), assetID: assetID)
         } catch {
             hasRead = true
             say(error.localizedDescription, .problem)
@@ -191,6 +206,12 @@ struct CaptureView: View {
 
     private func readHandover(_ handover: CaptureHandover) async {
         if let text = handover.text { read(text) }
+        // Pictures from the share extension: which of the drafts each one gave.
+        for piece in IntentInbox.shared.pendingPictures {
+            let found = Set(model.captureDrafts(from: piece.text).map(\.id))
+            origins.append(CaptureOrigin(pictures: piece.pictures, draftIDs: found))
+        }
+        IntentInbox.shared.pendingPictures = []
         guard let file = handover.file else { return }
         switch handover.fileKind {
         case .image: await readImage(file)
@@ -208,22 +229,37 @@ struct CaptureView: View {
     }
 
     /// The text stays in memory while the sheet is open, so a brain can read it; it goes when the sheet closes.
-    private func read(_ text: String) {
+    private func read(_ text: String, assetID: String? = nil) {
         note = nil
         hasRead = true
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         captured = String((captured.isEmpty ? text : captured + "\n" + text).prefix(CaptureReader.maxCharacters))
-        merge(model.captureDrafts(from: text))
-        if model.captureReadsOnDevice { Task { await readOnDevice(text) } }
+        let found = model.captureDrafts(from: text)
+        merge(found)
+        var origin: UUID?
+        if let assetID {
+            let picked = CaptureOrigin(assetIDs: [assetID], draftIDs: Set(found.map(\.id)))
+            origins.append(picked)
+            origin = picked.id
+        }
+        if model.captureReadsOnDevice { Task { await readOnDevice(text, origin: origin) } }
     }
 
     /// Apple's model reads it after plain code, and adds anything plain code missed.
-    private func readOnDevice(_ text: String) async {
+    private func readOnDevice(_ text: String, origin: UUID? = nil) async {
         readingOnDevice = true
-        defer { readingOnDevice = false }
+        defer {
+            readingOnDevice = false
+            offerToDelete()
+        }
         do {
-            merge(try await model.captureDraftsOnDevice(from: text))
+            let found = try await model.captureDraftsOnDevice(from: text)
+            merge(found)
+            // What Apple's model found in a picture is the picture's too.
+            if let index = origins.firstIndex(where: { $0.id == origin }) {
+                origins[index].draftIDs.formUnion(found.map(\.id))
+            }
         } catch {
             say("Apple's model couldn't read it, so these are from Inglenook's own reading. \(error.localizedDescription)", .warning)
         }
@@ -254,6 +290,37 @@ struct CaptureView: View {
 
     private func remove(_ draft: CaptureDraft) {
         drafts.removeAll { $0.id == draft.id }
+        offerToDelete()
+    }
+
+    /// Once nothing on the sheet waits for Add or Skip, and nothing is still reading, offers once to
+    /// delete the pictures dealt with, when Photos is at Read and write and each is certainly the
+    /// same picture. Several go in one offer.
+    private func offerToDelete() {
+        guard drafts.isEmpty, !reading, !readingOnDevice, !offering else { return }
+        let ready = ScreenshotCleanup.ready(origins, waiting: Set(drafts.map(\.id)), policy: model.vault.policy)
+        guard !ready.isEmpty else { return }
+        // Offered once: whatever the answer, these aren't asked about again.
+        origins.removeAll { ready.contains($0) }
+        Task {
+            let matched = await model.photos.certainMatches(ready.flatMap(\.pictures))
+            let ids = ScreenshotCleanup.offerable(ready, matched: matched)
+            guard !ids.isEmpty else { return }
+            offerIDs = ids
+            offering = true
+        }
+    }
+
+    private func deleteOffered() {
+        let ids = offerIDs
+        offerIDs = []
+        Task {
+            do {
+                say(try await model.photos.delete(ids: ids), .done)
+            } catch {
+                say(error.localizedDescription, .problem)
+            }
+        }
     }
 }
 

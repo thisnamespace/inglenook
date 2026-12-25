@@ -41,6 +41,8 @@ extension AppModel {
 
         let items = inbox.drain(with: key, now: now)
         guard let text = CaptureInbox.handoverText(items) else { return }
+        IntentInbox.shared.pendingPictures += items.filter { !$0.pictures.isEmpty }
+            .map { CapturePictureText(text: $0.text, pictures: $0.pictures) }
         // Something from Shortcuts may be waiting too: the sheet reads both together.
         let pending = IntentInbox.shared.pendingCapture
         let joined = [pending?.text, text].compactMap { $0 }.joined(separator: "\n\n")
