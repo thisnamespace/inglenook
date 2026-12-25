@@ -1716,6 +1716,16 @@ final class AppModel {
                                calendar: .current, limit: 12)
     }
 
+    /// Times an event that clashes could move to, for its person, from its own day to a week
+    /// after. The days are read live, as a week Today pages to is, and nothing is kept (rule 6).
+    /// Plain code: no brain, nothing leaves the device (rule 12).
+    func clashMoves(for event: FamilyEvent) -> [FreeTime] {
+        let now = Date(), calendar = Calendar.current
+        let day = calendar.startOfDay(for: max(now, event.start))
+        guard let end = calendar.date(byAdding: .day, value: 8, to: calendar.startOfDay(for: event.start)), end > day else { return [] }
+        return FindATime.moves(for: event, in: events(from: day, to: end), now: now, calendar: calendar)
+    }
+
     // MARK: Acting for you: Messages, Mail, invites and Shortcuts (roadmap 2.7)
 
     /// Fills in iOS's own sheet, or opens Mail or Shortcuts. Only reached after Confirm, since every
