@@ -81,6 +81,13 @@ struct SetUpFirstEventTests {
         #expect(shown.footer.contains("Settings, People"))
     }
 
+    @Test func theLastScreenSaysItShowsYourDayOnlyWithCalendarsOn() {
+        var policy = AccessPolicy()
+        #expect(OnboardingStep.done.detail(policy: policy, brains: []) == "Today is ready.")
+        policy.set(Grant(access: .read), for: .calendar)
+        #expect(OnboardingStep.done.detail(policy: policy, brains: []) == "Here is your day, as Today will show it.")
+    }
+
     @Test func itsWordsFollowTheVoice() {
         let lines = [SetUpFirstEvent.calendarsOff, SetUpFirstEvent.readLive, SetUpFirstEvent.noNames]
         for line in lines {
