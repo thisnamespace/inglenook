@@ -61,9 +61,34 @@ public enum CaptureInbox {
         public var text: String
         public var link: String?
         public var sharedAt: Date
+        /// The pictures the text was read from, each known only by a fingerprint of its bytes, so
+        /// Inglenook can later offer to delete the original from Photos when it is certainly the
+        /// same picture. Never the picture itself.
+        public var pictures: [CapturePicture] = []
+
+        public init(kind: Kind, text: String, link: String?, sharedAt: Date, pictures: [CapturePicture] = []) {
+            self.kind = kind
+            self.text = text
+            self.link = link
+            self.sharedAt = sharedAt
+            self.pictures = pictures
+        }
+
+        enum CodingKeys: String, CodingKey { case kind, text, link, sharedAt, pictures }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            kind = try c.decode(Kind.self, forKey: .kind)
+            text = try c.decode(String.self, forKey: .text)
+            link = try c.decodeIfPresent(String.self, forKey: .link)
+            sharedAt = try c.decode(Date.self, forKey: .sharedAt)
+            // Items sealed before pictures had fingerprints.
+            pictures = (try? c.decodeIfPresent([CapturePicture].self, forKey: .pictures)) ?? []
+        }
 
         /// Trims the text and the link and cuts each to its limit. Nil when there is nothing left.
-        public static func make(kind: Kind, text: String?, link: String?, sharedAt: Date) -> Item? {
+        public static func make(kind: Kind, text: String?, link: String?, sharedAt: Date,
+                                pictures: [CapturePicture] = []) -> Item? {
             var words = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             if words.count > maxCharacters { words = String(words.prefix(maxCharacters)) }
             var address = link?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -71,7 +96,8 @@ public enum CaptureInbox {
             guard !words.isEmpty || address != nil else { return nil }
             // Whole seconds: all an expiry needs, and exactly what the sealed JSON keeps.
             let second = Date(timeIntervalSince1970: sharedAt.timeIntervalSince1970.rounded(.down))
-            return Item(kind: kind, text: words, link: address, sharedAt: second)
+            // A picture whose text couldn't be read is never offered for deleting.
+            return Item(kind: kind, text: words, link: address, sharedAt: second, pictures: words.isEmpty ? [] : pictures)
         }
     }
 
@@ -269,5 +295,29 @@ public struct CaptureInboxFolder: Sendable {
         var url = url
         try? url.setResourceValues(values)
         #endif
+    }
+}
+
+/// A picture shared to Inglenook, known only by a fingerprint: the SHA-256 of its bytes as the
+/// sharing app handed them over, and their count. An identical file in Photos is certainly the same
+/// picture; anything else is not.
+public struct CapturePicture: Codable, Hashable, Sendable {
+    public var sha256: String
+    public var byteCount: Int
+
+    public init(sha256: String, byteCount: Int) {
+        self.sha256 = sha256
+        self.byteCount = byteCount
+    }
+
+    /// The fingerprint of these bytes, taken before the picture is scaled down to be read.
+    public init(of data: Data) {
+        sha256 = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        byteCount = data.count
+    }
+
+    /// True only when these bytes are exactly the shared picture's.
+    public func matches(_ data: Data) -> Bool {
+        data.count == byteCount && CapturePicture(of: data).sha256 == sha256
     }
 }
