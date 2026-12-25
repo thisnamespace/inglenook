@@ -1765,9 +1765,9 @@ final class AppModel {
             guard vault.policy.allows(.read, on: .calendar) else {
                 throw DeviceSourceError.invalid("Calendars are off in Inglenook, so there's no event to share. Turn them on in Settings, Connections.")
             }
-            guard let id = action.arguments["eventID"], let event = sources.event(id: id, personTags: vault.personTags) else {
-                throw DeviceSourceError.notFound
-            }
+            guard let id = action.arguments["eventID"], !id.isEmpty else { throw DeviceSourceError.badArgument("event") }
+            // The day the invite is for, never the first day of a repeating event.
+            let event = try sources.event(id: id, personTags: vault.personTags)
             finishOutbound()
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -1807,7 +1807,7 @@ final class AppModel {
         if let change = changeSentence(action) { return change }
         var event: FamilyEvent?
         if action.tool == InviteFile.tool, vault.policy.allows(.read, on: .calendar), let id = action.arguments["eventID"] {
-            event = events.first { $0.id == id } ?? sources.event(id: id, personTags: vault.personTags)
+            event = events.first { $0.id == id } ?? (try? sources.event(id: id, personTags: vault.personTags))
         }
         return OutboundSentence.describe(action, event: event) ?? Self.describe(action)
     }

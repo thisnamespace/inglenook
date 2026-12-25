@@ -57,11 +57,16 @@ extension DeviceSources {
     func deleteEvents(_ ids: [String]) async throws -> String {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
         let library = await tidyLibrary()
-        let checked = TidyRules.checkEventDelete(ids, events: library.events, calendars: library.calendars)
+        // An id taken from Today carries its day as well; Tidy's ids are the identifier alone.
+        let identifiers = ids.map { EventOccurrenceRef(token: $0).identifier }
+        let checked = TidyRules.checkEventDelete(identifiers, events: library.events, calendars: library.calendars)
         var removed = 0
         do {
             for id in checked.allowed {
-                guard let event = store.event(withIdentifier: id) else { continue }
+                // Tidy never offers a repeating event, so the identifier alone names it. The look-up
+                // by identifier gives a series' first day, so one that repeats now is held back.
+                guard let event = EventKitOccurrences(store: store).firstOccurrence(withIdentifier: id),
+                      !event.hasRecurrenceRules, !event.isDetached else { continue }
                 try store.remove(event, span: .thisEvent, commit: false)
                 removed += 1
             }
