@@ -55,9 +55,9 @@ extension AppModel {
     /// Returns false when Ask's brain should answer it as before.
     func answerFromWeb(_ text: String, exchange id: Exchange.ID, spoken: Bool, handedOver: Bool) async -> Bool {
         // "Yes", "skip it" or "search anyway", said or typed to the turn before.
-        if let (waitingID, waiting) = waitingWebTurn(before: id), let said = WebSearchIntent.answer(text) {
-            settle(waitingID)
-            await reply(to: waiting, saying: said, in: id, spoken: spoken)
+        if let waiting = waitingWebTurn(before: id), let said = WebSearchIntent.answer(text) {
+            settle(waiting.id)
+            await reply(to: waiting.turn, saying: said, in: id, spoken: spoken)
             return true
         }
         let decided: WebSearchIntent
@@ -69,7 +69,7 @@ extension AppModel {
             if case .whatWasSent = WebSearchIntent.read(text) {
                 decided = .whatWasSent
             } else if WebSearchIntent.asksForTheWeb(text) {
-                say(webSearchProblem ?? "Web search is off.", to: id, web: nil, spoken: spoken)
+                tell(webSearchProblem ?? "Web search is off.", to: id, web: nil, spoken: spoken)
                 return true
             } else {
                 return false
@@ -79,13 +79,13 @@ extension AppModel {
         case .none:
             return false
         case .whatWasSent:
-            say(WebSearch.sentReadBack(vault.lastWebSearch()), to: id, web: nil, spoken: spoken)
+            tell(WebSearch.sentReadBack(vault.lastWebSearch()), to: id, web: nil, spoken: spoken)
         case .maybe(let query):
-            say(WebSearchIntent.askFirst, to: id, web: WebTurn(query: query, stage: .shallI), spoken: spoken)
+            tell(WebSearchIntent.askFirst, to: id, web: WebTurn(query: query, stage: .shallI), spoken: spoken)
         case .search(let query):
             // Words from Siri or a Shortcut could be anyone's, so they search only after a yes.
             if handedOver {
-                say(WebSearchIntent.askFirst, to: id, web: WebTurn(query: query, stage: .shallI), spoken: spoken)
+                tell(WebSearchIntent.askFirst, to: id, web: WebTurn(query: query, stage: .shallI), spoken: spoken)
             } else {
                 await search(query, in: id, spoken: spoken)
             }
@@ -121,7 +121,7 @@ extension AppModel {
 
     private func reply(to waiting: WebTurn, saying answer: WebSearchIntent.Answer, in id: Exchange.ID, spoken: Bool) async {
         guard answer == .yes else {
-            say("Skipped. Nothing was sent.", to: id, web: WebTurn(query: waiting.query, stage: .settled), spoken: spoken)
+            tell("Skipped. Nothing was sent.", to: id, web: WebTurn(query: waiting.query, stage: .settled), spoken: spoken)
             return
         }
         switch waiting.stage {
@@ -149,9 +149,9 @@ extension AppModel {
             // Ask's brain can't search: offer one that can, never switched without asking.
             if offered == nil, !WebSearch.supports(kind),
                let other = WebSearch.alternative(to: kind, settings: settings, keys: keyedBrains), other == settings.kind {
-                say(problem + " " + WebSearch.offer(other), to: id, web: WebTurn(query: query, stage: .otherBrain(other)), spoken: spoken)
+                tell(problem + " " + WebSearch.offer(other), to: id, web: WebTurn(query: query, stage: .otherBrain(other)), spoken: spoken)
             } else {
-                say(problem, to: id, web: WebTurn(query: query, stage: .settled), spoken: spoken)
+                tell(problem, to: id, web: WebTurn(query: query, stage: .settled), spoken: spoken)
             }
             return
         }
@@ -167,7 +167,7 @@ extension AppModel {
                 search = ready
             case .blocked(let block):
                 let stage: WebTurn.Stage = block.fallback.map { .blocked(fallback: $0) } ?? .settled
-                say(block.spoken, to: id, web: WebTurn(query: query, stage: stage), spoken: spoken)
+                tell(block.spoken, to: id, web: WebTurn(query: query, stage: stage), spoken: spoken)
                 return
             }
         }
@@ -217,7 +217,7 @@ extension AppModel {
             finish(search, results: results, searches: searches, host: host, bytes: nil, in: id, query: query, spoken: spoken)
         } catch let refusal as WebSearch.Refusal {
             countSearches(searches)
-            say(refusal == .noSearchesLeft ? (webSearchProblem ?? "That's today's web searches used.")
+            tell(refusal == .noSearchesLeft ? (webSearchProblem ?? "That's today's web searches used.")
                     : (webSearchProblem ?? "Nothing was sent."),
                 to: id, web: WebTurn(query: query, stage: .settled), spoken: spoken)
         } catch BrainError.provider(let status, _) {
@@ -229,13 +229,13 @@ extension AppModel {
             countSearches(searches)
             let words = status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, Brain."
                                                        : "\(name) answered with an error (\(status))."
-            say(words, to: id, web: WebTurn(query: query, stage: .settled, sent: search), spoken: spoken)
+            tell(words, to: id, web: WebTurn(query: query, stage: .settled, sent: search), spoken: spoken)
         } catch is NetworkGuardError {
-            say("Web search isn't switched on for \(name), so nothing was sent.", to: id,
+            tell("Web search isn't switched on for \(name), so nothing was sent.", to: id,
                 web: WebTurn(query: query, stage: .settled), spoken: spoken)
         } catch {
             countSearches(searches)
-            say("The web search didn't finish.", to: id, web: WebTurn(query: query, stage: .settled), spoken: spoken)
+            tell("The web search didn't finish.", to: id, web: WebTurn(query: query, stage: .settled), spoken: spoken)
         }
     }
 
@@ -248,7 +248,7 @@ extension AppModel {
         }
         countSearches(searches)
         lastCleanSearch = search
-        say(WebSearch.spoken(results), to: id, web: WebTurn(query: query, stage: .found(results), sent: search),
+        tell(WebSearch.spoken(results), to: id, web: WebTurn(query: query, stage: .found(results), sent: search),
             spoken: spoken, sentTo: host)
     }
 
@@ -263,7 +263,7 @@ extension AppModel {
     }
 
     /// Shows the words on the turn and reads them out when you spoke, or asked for answers aloud.
-    private func say(_ words: String, to id: Exchange.ID, web: WebTurn?, spoken: Bool, sentTo: String? = nil) {
+    private func tell(_ words: String, to id: Exchange.ID, web: WebTurn?, spoken: Bool, sentTo: String? = nil) {
         answer(id, reply: words, web: web, sentTo: sentTo)
         if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice.identifier) }
     }
