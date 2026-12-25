@@ -62,12 +62,20 @@ public struct ShieldPerson: Sendable, Hashable {
     public var description: String
     /// Later mentions, and the possessive: "the 9-year-old".
     public var shortDescription: String
+    /// What Apple's on-device model sees instead, in step 2: "my child", "a relative" or "someone".
+    /// Plain, so the model can't reword a description, and no age, so a child's age beside
+    /// "someone" doesn't trip its safety checks.
+    public var mask: String
 
-    public init(names: [String], description: String, shortDescription: String? = nil) {
+    public init(names: [String], description: String, shortDescription: String? = nil, mask: String = "someone") {
         self.names = names
         self.description = description
         self.shortDescription = shortDescription ?? description
+        self.mask = mask
     }
+
+    /// The words a mask may be, which step 2's findings never take out.
+    public static let maskWords: Set<String> = ["someone", "child", "relative"]
 }
 
 /// What a step of the shield made of the text.
@@ -124,7 +132,7 @@ public enum SearchShield {
 
     /// The words Apple's model may put in place of a detail it takes out.
     public static let generalWords: Set<String> = [
-        "a", "an", "the", "some", "someone", "somebody", "person", "people", "local", "nearby", "near", "me", "my",
+        "a", "an", "the", "some", "someone", "someone's", "somebody", "person", "people", "local", "nearby", "near", "me", "my",
         "our", "their", "them", "they", "child", "children", "kid", "kids", "adult", "friend", "friends",
         "relative", "family", "school", "primary", "secondary", "nursery", "college", "university",
         "work", "workplace", "office", "employer", "company", "job", "medical", "condition", "health",

@@ -305,7 +305,9 @@ struct WebSearchShieldTests {
 
     @Test func aGoodCleanIsSent() async throws {
         let outcome = await Self.clean("Hillside Primary uniform for Isla") { text in
-            ShieldModelResult(text: text.replacingOccurrences(of: "Hillside Primary", with: "school"), removed: [.school])
+            // The model sees family members only as "my child" or "a relative", never with an age.
+            #expect(text == "Hillside Primary uniform for my child")
+            return ShieldModelResult(found: [ShieldFinding("Hillside Primary", .school)])
         }
         guard case .ready(let search) = outcome else { Issue.record("blocked: \(outcome)"); return }
         #expect(search.text == "school uniform for a 9-year-old")
@@ -337,34 +339,43 @@ struct WebSearchShieldTests {
         #expect(await sends.count == 0)
     }
 
-    @Test func nothingIsSentWhenTheModelAddsWords() async throws {
-        let outcome = await Self.clean("goggles for Isla") { text in
-            ShieldModelResult(text: text + " in Leeds Hillside Primary", removed: [])
+    @Test func theModelCanOnlyTakeWordsAway() async throws {
+        // Words it "finds" that aren't in the search, or that would put a name back, change nothing.
+        let outcome = await Self.clean("goggles for Isla") { _ in
+            ShieldModelResult(found: [ShieldFinding("Isla", .otherName), ShieldFinding("Leeds Hillside Primary", .school),
+                                      ShieldFinding("my child", .otherName), ShieldFinding("for", .other)])
         }
+        guard case .ready(let search) = outcome else { Issue.record("blocked: \(outcome)"); return }
+        #expect(search.text == "goggles for a 9-year-old")
+        #expect(search.removed == [.name])
+    }
+
+    @Test func nothingIsSentWhenTheModelFindsEverything() async throws {
+        let outcome = await Self.clean("Hillside Primary") { _ in ShieldModelResult(found: [ShieldFinding("Hillside Primary", .health)]) }
         guard case .blocked(let block) = outcome else { Issue.record("sent"); return }
-        #expect(block.reason == .modelAdded(["leeds", "hillside"]))
+        #expect(block.reason == .nothingLeft)
         let sends = Sends()
         _ = try await WebSearchShield.send(outcome) { _ in await sends.record("") }
         #expect(await sends.count == 0)
     }
 
-    @Test func nothingIsSentWhenTheModelPutsANameBack() async throws {
-        // A model that answers with the original words: the last check finds the name.
-        let outcome = await Self.clean("goggles for Isla") { _ in ShieldModelResult(text: "goggles for Isla", removed: []) }
-        guard case .blocked(let block) = outcome else { Issue.record("sent"); return }
-        // "isla" is a new word to the model's input, so it is caught before the last check even runs.
-        #expect(block.reason == .modelAdded(["isla"]))
-        let sends = Sends()
-        _ = try await WebSearchShield.send(outcome) { _ in await sends.record("") }
-        #expect(await sends.count == 0)
+    @Test func takingDetailsOutReadsWell() {
+        func take(_ text: String, _ found: [ShieldFinding]) -> String { WebSearchShield.removing(found, from: text).text }
+        #expect(take("St Barnabas school jumper", [ShieldFinding("St Barnabas", .school)]) == "school jumper")
+        #expect(take("Oakwood fees", [ShieldFinding("Oakwood", .school)]) == "school fees")
+        #expect(take("Priya's birthday flowers", [ShieldFinding("Priya", .otherName)]) == "someone's birthday flowers")
+        #expect(take("a 40-year-old works at Barclays, commuter bike", [ShieldFinding("Barclays", .workplace)])
+                == "a 40-year-old works, commuter bike")
+        #expect(take("insulin cool bag", [ShieldFinding("insulin", .health)]) == "cool bag")
+        #expect(take("parking near Leeds General Infirmary", [ShieldFinding("near Leeds General Infirmary", .workplace)]) == "parking")
     }
 
     @Test func theLastCheckStopsWhatStepTwoPutTogether() async throws {
-        // Two short numbers step 1 rightly leaves; the model drops the word between them, and the
-        // last check finds a phone number. No new word was added, so only step 3 can catch it.
-        let outcome = await WebSearchShield.clean("boots size 07700 and 900123", people: [], now: ShieldFamily.now,
-                                                  calendar: ShieldFamily.calendar) { text in
-            ShieldModelResult(text: text.replacingOccurrences(of: " and ", with: " "), removed: [])
+        // Two short numbers step 1 rightly leaves. The model takes out the word between them, and
+        // the last check finds a phone number. No word was added, so only step 3 can catch it.
+        let outcome = await WebSearchShield.clean("boots size 07700 Isobel 900123", people: [], now: ShieldFamily.now,
+                                                  calendar: ShieldFamily.calendar) { _ in
+            ShieldModelResult(found: [ShieldFinding("Isobel", .health)])
         }
         guard case .blocked(let block) = outcome else { Issue.record("sent"); return }
         #expect(block.reason == .stillFound([.phone]))
@@ -399,8 +410,8 @@ struct WebSearchShieldTests {
     }
 
     @Test func theModelMayGeneralise() async {
-        let outcome = await Self.clean("ADHD fidget toys for Daisy") { text in
-            ShieldModelResult(text: text.replacingOccurrences(of: "ADHD ", with: ""), removed: [.health])
+        let outcome = await Self.clean("ADHD fidget toys for Daisy") { _ in
+            ShieldModelResult(found: [ShieldFinding("ADHD", .health)])
         }
         guard case .ready(let search) = outcome else { Issue.record("blocked"); return }
         #expect(search.text == "fidget toys for a 12-year-old who likes horses")
