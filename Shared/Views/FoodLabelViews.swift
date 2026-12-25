@@ -176,7 +176,7 @@ struct FoodLabelView: View {
                 } header: {
                     SectionHeader("Used for")
                 } footer: {
-                    FooterText("Recipes and the shopping list that name this ingredient then use this label.")
+                    TipText("Recipes and the shopping list that name this ingredient then use this label.")
                 }
                 Section {
                     Button("Delete this label", role: .destructive) {

@@ -244,4 +244,32 @@ struct ReviewFixesTests {
         #expect(BrainKeyCheck.worked(.claude, models: 1) == "The key works: 1 model to choose from.")
         #expect(BrainKeyCheck.worked(.ollama, models: 3) == "Ollama answered: 3 models.")
     }
+
+    // MARK: The walk-through
+
+    @Test func theWalkThroughAsksSixThingsInOrder() {
+        #expect(OnboardingStep.questions == [.people, .calendars, .reminders, .briefing, .brain, .lock])
+        #expect(OnboardingStep.welcome.progress == nil)
+        #expect(OnboardingStep.people.progress == "1 of 6")
+        #expect(OnboardingStep.lock.progress == "6 of 6")
+        #expect(OnboardingStep.done.progress == nil)
+        #expect(OnboardingStep.welcome.previous == nil)
+        #expect(OnboardingStep.welcome.next == .people)
+        #expect(OnboardingStep.done.next == nil)
+        #expect(OnboardingStep.done.previous == .lock)
+    }
+
+    @Test func everyQuestionSaysWhereToChangeItLater() {
+        for step in OnboardingStep.questions {
+            #expect(step.changeLater?.hasPrefix("You can change this later in Settings") == true)
+        }
+    }
+
+    @Test func tipsShowUntilPutAwayAndAnOlderVaultShowsThem() throws {
+        #expect(AppSettings().showTips)
+        let older = Data(#"{"lockAfter":"atOnce","setupHidden":true}"#.utf8)
+        #expect(try JSONDecoder().decode(AppSettings.self, from: older).showTips)
+        let hidden = try JSONEncoder().encode(AppSettings(showTips: false))
+        #expect(try !JSONDecoder().decode(AppSettings.self, from: hidden).showTips)
+    }
 }

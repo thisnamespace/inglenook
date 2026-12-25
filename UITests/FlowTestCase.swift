@@ -135,6 +135,15 @@ class FlowTestCase: XCTestCase {
             XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.staticText.rawValue, ", \(title)")).firstMatch
     }
 
+    /// Shows a day in Today's week strip: 0 is today, 1 tomorrow, up to 6. Today lists one day at a
+    /// time, so an event on a later day is found after its day is tapped.
+    @MainActor
+    func showDay(_ daysFromNow: Int, file: StaticString = #filePath, line: UInt = #line) {
+        let day = app.buttons["day-\(daysFromNow)"].firstMatch
+        XCTAssertTrue(findAbove(day, swipes: 4), "Today's week strip has no day \(daysFromNow) from now.", file: file, line: line)
+        day.tap()
+    }
+
     /// Waits for a row, looking down the list if it is below the fold or behind the floating tab bar,
     /// where a tap or swipe would land on the bar instead.
     @MainActor
@@ -142,7 +151,9 @@ class FlowTestCase: XCTestCase {
         func inReach() -> Bool {
             guard element.exists, element.isHittable else { return false }
             let bar = app.tabBars.firstMatch
-            guard !bar.exists || element.frame.midY < bar.frame.minY else { return false }
+            // A tab bar behind a sheet covers nothing in the sheet: Sit with me's Start is in a
+            // bar at the sheet's foot, lower than the tab bar it hides.
+            guard !bar.exists || !bar.isHittable || element.frame.midY < bar.frame.minY else { return false }
             // Ask's field floats over the thread: a row under it would take the field's tap.
             // The field's own Send, not the keyboard's key, and not the field's own mic beside it.
             let send = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier == %@", "Send", "arrow.up")).firstMatch
@@ -316,7 +327,8 @@ class FlowTestCase: XCTestCase {
     func deleteEvent(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         open("Today")
         let row = eventRow(title)
-        XCTAssertTrue(find(row), "\(title) is not on Today to delete.", file: file, line: line)
+        // Today may still be scrolled to where the last step left it, with the row above.
+        XCTAssertTrue(find(row) || findAbove(row), "\(title) is not on Today to delete.", file: file, line: line)
         row.swipeLeft()
         app.buttons["Delete"].firstMatch.tap()
         let confirm = app.buttons["Delete event"].firstMatch
@@ -397,8 +409,15 @@ class FlowTestCase: XCTestCase {
         type(question, into: growingField, file: file, line: line)
         // Not the keyboard's send key, whose identifier is also Send.
         app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Inglenook: \(reply)"].firstMatch.waitForExistence(timeout: 10),
+        XCTAssertTrue(answer(reply).waitForExistence(timeout: 10),
                       "Ask did not answer \u{201C}\(reply)\u{201D}.", file: file, line: line)
+    }
+
+    /// An answer's bubble in Ask, as VoiceOver reads it: "Inglenook answered, by" the brain, then the reply.
+    @MainActor
+    func answer(_ reply: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@",
+                                             "Inglenook answered", ": \(reply)")).firstMatch
     }
 
     /// A date and time tomorrow, in the form a brain writes it.

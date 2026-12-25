@@ -10,13 +10,13 @@ Inglenook should feel as though the maker of the phone could have shipped it. Th
 
 1. **The tint.** `tile` is the app's accent colour, so every system control picks it up.
 2. **Four meanings in colour.** Your decision, waiting for you, leaves this device, delete or denied.
-3. **The serif, in a few places.** The date on the Board, the briefing headline and the day number in the widget, the name itself on the lock screen and the welcome, and the time on the two focus screens, Now and Sit with me.
+3. **The serif, in a few places.** The date on the Board, the briefing headline and the day number in the widget, the name itself on the lock screen and the welcome, each question in the walk-through, and the time on the two focus screens, Now and Sit with me.
 4. **The arch.** The app icon, the lock screen, empty states and onboarding, and the speaking mark: the assistant's only face.
 5. **The voice.**
 
 Everything else is the platform's: backgrounds, navigation bars and their titles, tab bars and sidebars, lists, sheets, menus, buttons, switches, pickers, alerts, text fields, materials, transitions and haptics. Use each one as the system provides it, tinted and otherwise unstyled. When a new version of the system changes how they look, Inglenook changes with it and nothing needs redrawing.
 
-- If the system has a control for the job, use it. Draw your own only for what it lacks: the person cards on the Board, a notice, the boundary badge, the To do circle, the speaking mark.
+- If the system has a control for the job, use it. Draw your own only for what it lacks: the Board's panels, a notice, the boundary badge, the To do circle, the speaking mark.
 - Never imitate a system material, blur, shadow or corner shape. Ask the system for it.
 - Liquid Glass is the system's, and belongs to the layer of controls that floats over content. Bars, tab bars, sheets and menus take it by themselves. The few floating controls Inglenook draws take it from the system too, through `glassEffect`: the Ask field and the banner that says what just happened. A primary button is solid (`.borderedProminent`), not glass: a label on glass fails the contrast audit. Never put glass behind content, such as a card or a list row.
 - The test: put a screen beside Apple's Reminders or Settings, or beside Google Calendar on Android. Structure, spacing and controls should match. Only the tint, the four meanings and the words should differ.

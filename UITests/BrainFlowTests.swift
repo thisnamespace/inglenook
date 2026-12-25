@@ -25,7 +25,10 @@ final class BrainFlowTests: FlowTestCase {
 
         open("Today")
         XCTAssertTrue(app.staticTexts["Waiting for you"].waitForExistence(timeout: 5), "Today doesn't show what is waiting.")
+        // The event would be tomorrow's, so look there, then come back to what is waiting.
+        showDay(1)
         XCTAssertFalse(eventRow(title).exists, "The event was added before Confirm.")
+        showDay(0)
         // Confirm and Skip side by side at the same width, Confirm first.
         let confirmButton = app.buttons["Confirm"].firstMatch, skipButton = app.buttons["Skip"].firstMatch
         XCTAssertLessThan(confirmButton.frame.minX, skipButton.frame.minX, "Confirm is not on the left.")
@@ -35,8 +38,9 @@ final class BrainFlowTests: FlowTestCase {
 
         app.buttons["Confirm"].firstMatch.tap()
         XCTAssertTrue(dismissResult().contains(title), "Confirm didn't say what it added.")
-        XCTAssertTrue(find(eventRow(title)), "The confirmed event is not on Today.")
         XCTAssertFalse(app.staticTexts["Waiting for you"].exists, "The proposal is still waiting after Confirm.")
+        showDay(1)
+        XCTAssertTrue(find(eventRow(title)), "The confirmed event is not on Today.")
         snap("Confirmed event on Today")
 
         deleteEvent(title)
@@ -62,6 +66,7 @@ final class BrainFlowTests: FlowTestCase {
 
         open("Today")
         XCTAssertFalse(app.staticTexts["Waiting for you"].exists, "A skipped proposal is still waiting on Today.")
+        showDay(1)
         XCTAssertFalse(eventRow(title).exists, "A skipped proposal was added.")
     }
 
@@ -82,6 +87,7 @@ final class BrainFlowTests: FlowTestCase {
         snap("Change refused at Read only")
 
         open("Today")
+        showDay(1)
         XCTAssertFalse(eventRow(title).exists, "A refused change was made.")
     }
 
@@ -110,7 +116,7 @@ final class BrainFlowTests: FlowTestCase {
         snap("Answer with its event")
 
         ask("Please cancel it", expecting: "I can delete it.")
-        XCTAssertTrue(app.staticTexts["You: What's on this week?"].exists, "The follow-up lost the earlier question.")
+        XCTAssertTrue(app.staticTexts["You asked: What's on this week?"].exists, "The follow-up lost the earlier question.")
         XCTAssertTrue(find(text(containing: "Delete event: \(title)")), "The delete doesn't name the event.")
         snap("Delete waiting in Ask")
         open("Today")
@@ -201,7 +207,7 @@ final class BrainFlowTests: FlowTestCase {
         snap("Ask for a suggestion on History")
         askFor.tap()
 
-        XCTAssertTrue(app.staticTexts["Inglenook: It is usually done later than it first asks."].firstMatch.waitForExistence(timeout: 10),
+        XCTAssertTrue(answer("It is usually done later than it first asks.").waitForExistence(timeout: 10),
                       "Ask did not answer the suggestion.")
         XCTAssertTrue(text(containing: "Try for 7 days: Have you fed the fish?, first ask at 08:30, not 08:00").waitForExistence(timeout: 5),
                       "The change doesn't name the check-in and what it changes.")
@@ -365,9 +371,10 @@ final class BrainFlowTests: FlowTestCase {
         try auditElements(labelled: ["instead"], on: "the brains offered")
 
         other.tap()
-        XCTAssertTrue(app.staticTexts["Inglenook: A quiet week."].firstMatch.waitForExistence(timeout: 10),
+        XCTAssertTrue(answer("A quiet week.").waitForExistence(timeout: 10),
                       "The brain tapped didn't answer.")
-        XCTAssertTrue(text(containing: "answered by On this device (Apple)").exists, "The answer doesn't say which brain gave it.")
+        // The bubble says which brain answered, in the words VoiceOver reads.
+        XCTAssertTrue(answer("A quiet week.").label.contains("by On this device (Apple)"), "The answer doesn't say which brain gave it.")
         XCTAssertFalse(other.exists, "The brains are still offered after one was tapped.")
 
         // Ask's choice is still Claude: nothing was switched for it.

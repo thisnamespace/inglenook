@@ -13,7 +13,8 @@ struct ReminderSeed: Identifiable {
     var repeats: ReminderRepeat?
 }
 
-/// Reminders and chores, read from the device's Reminders and sorted by when they are due.
+/// Reminders and chores, read from the device's Reminders and sorted into sections by when they
+/// are due, by whose they are or by list.
 /// Everything here is the user's own action: no brain, nothing to confirm.
 struct ToDoView: View {
     @Environment(AppModel.self) private var model
@@ -30,16 +31,16 @@ struct ToDoView: View {
     @FocusState private var quickFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// The board's sections with only the reminders that match the search, by title or by whose they are.
-    private func matching(_ sections: [ToDoBoard.Section]) -> [ToDoBoard.Section] {
+    /// The sections with only the reminders that match the search, by title or by whose they are.
+    private func matching(_ groups: [ToDoGroup]) -> [ToDoGroup] {
         let query = search.trimmingCharacters(in: .whitespaces)
-        guard !query.isEmpty else { return sections }
-        return sections.compactMap { section in
-            var section = section
-            section.items = section.items.filter {
+        guard !query.isEmpty else { return groups }
+        return groups.compactMap { group in
+            var group = group
+            group.items = group.items.filter {
                 $0.title.localizedStandardContains(query) || ($0.person ?? $0.listTitle).localizedStandardContains(query)
             }
-            return section.items.isEmpty ? nil : section
+            return group.items.isEmpty ? nil : group
         }
     }
 
@@ -48,21 +49,19 @@ struct ToDoView: View {
         // A filter that no longer applies, such as after the last of someone's reminders is done, falls back to All.
         let shown = person.flatMap { filters.contains($0) ? $0 : nil }
         let board = model.toDoBoard(for: shown)
-        let sections = matching(board.sections)
-        // With everything on screen in one list, its name on every row says nothing.
-        let showsList = Set(sections.flatMap(\.items).map(\.listTitle)).count > 1
+        // Grouped as the person last chose. The choice is in the vault; the reminders are read live (rule 6).
+        let grouping = model.vault.app.toDoGrouping
+        let sections = matching(ToDoBoardBuilder.groups(of: board, by: grouping, people: model.vault.people))
+        // With everything on screen in one list, its name on every row says nothing. Nor does it
+        // under a header that names the list, or a name under a header that names the person.
+        let showsList = grouping != .list && Set(sections.flatMap(\.items).map(\.listTitle)).count > 1
 
         NavigationStack {
             List {
                 if !model.remindersOn {
+                    // Never asked: the choice, here. Off by choice: it says so (`SwitchOnInPlace.swift`).
                     Section {
-                        EmptyState(
-                            title: "Reminders are off",
-                            systemImage: "checklist",
-                            message: "Turn them on in Settings, Connections. Inglenook reads them on this device only.")
-                        NavigationLink("Open Reminders in Connections") {
-                            ConnectorView(manifest: ConnectorManifest.manifest(for: .reminders))
-                        }
+                        SourceOffRows(id: .reminders)
                     }
                 } else {
                     TaskTimerSection(onError: { error = $0 })
@@ -89,7 +88,8 @@ struct ToDoView: View {
                                 systemImage: "checkmark.circle",
                                 message: model.canWriteReminders
                                     ? "Add a reminder or a chore, here or with the plus button."
-                                    : "Reminders you add in Apple's Reminders app show here.")
+                                    : "Reminders you add in Apple's Reminders app show here.",
+                                tip: model.canWriteReminders)
                             if model.canWriteReminders {
                                 Button("Add a reminder") { seed = ReminderSeed(person: newPerson(shown)) }
                             }
@@ -109,12 +109,13 @@ struct ToDoView: View {
                                 ReminderRow(
                                     reminder: reminder,
                                     showsList: showsList,
+                                    showsPerson: grouping == .dueDate,
                                     showsRunningTimer: true,
                                     onEdit: { seed = ReminderSeed(existing: reminder) },
                                     onError: { error = $0 })
                             }
                         } header: {
-                            SectionHeader(section.kind.title)
+                            SectionHeader(section.title)
                         }
                     }
 
@@ -127,14 +128,14 @@ struct ToDoView: View {
                                 .submitLabel(.done)
                                 .onSubmit { addQuick(for: newPerson(shown)) }
                         } footer: {
-                            FooterText("Press Return to add it, with no date. The plus button has the rest.")
+                            TipText("Press Return to add it, with no date. The plus button has the rest.")
                         }
                     }
 
                     if !model.canWriteReminders {
+                        // Read only by choice says so. Otherwise the change is offered here.
                         Section {
-                            Label("Reminders are set to read only in Inglenook, so nothing can be added or ticked off here. Change it in Settings, Connections.",
-                                  systemImage: "lock")
+                            AllowWritingRows(id: .reminders)
                         }
                     }
                 }
@@ -148,7 +149,11 @@ struct ToDoView: View {
             }
             .animation(.default, value: model.lastStar?.id)
             .sensoryFeedback(trigger: model.lastStar?.id) { _, awarded in awarded == nil ? nil : .success }
+            .asksFromHere()
             .toolbar {
+                if model.remindersOn {
+                    groupMenu(grouping)
+                }
                 if model.canWriteReminders {
                     Button {
                         seed = ReminderSeed(person: newPerson(shown))
@@ -209,6 +214,22 @@ extension ToDoView {
         }
     }
 
+    /// The sections To do is sorted into: by due date, by person or by list. The choice is one of
+    /// the app's own settings, so it is kept in the vault and nowhere else (rule 10).
+    private func groupMenu(_ grouping: ToDoGrouping) -> some View {
+        Menu {
+            Picker("Group by", selection: Binding(
+                get: { grouping },
+                set: { choice in model.update { $0.app.toDoGrouping = choice } })) {
+                ForEach(ToDoGrouping.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Label("Group by", systemImage: "square.grid.3x1.below.line.grid.1x2")
+        }
+        .accessibilityValue(grouping.label)
+    }
+
     /// Inglenook's own field, not `.searchable`: the system's field clips its text at the largest
     /// sizes, and Apple's accessibility audit fails it (as with `EmptyState`).
     private var searchField: some View {
@@ -240,6 +261,8 @@ struct ReminderRow: View {
     let reminder: FamilyReminder
     /// False where every row on screen is in the same list, so its name isn't repeated.
     var showsList = true
+    /// False under a header that already says whose it is.
+    var showsPerson = true
     /// True on To do, where a row with the timer running on it says so with a button.
     var showsRunningTimer = false
     /// Set where tapping the title should open the form.
@@ -251,7 +274,7 @@ struct ReminderRow: View {
         var parts: [String] = []
         if let due = ToDoBoardBuilder.dueLabel(for: reminder, now: Date(), calendar: .current) { parts.append(due) }
         if let person = reminder.person {
-            parts.append(person)
+            if showsPerson { parts.append(person) }
         } else if showsList, !reminder.listTitle.isEmpty {
             parts.append(reminder.listTitle)
         }
@@ -440,8 +463,7 @@ struct ReminderEditorView: View {
             Form {
                 if !model.canWriteReminders {
                     Section {
-                        Label("Reminders aren't set to read and write in Inglenook. Change it in Settings, Connections.",
-                              systemImage: "lock")
+                        AllowWritingRows(id: .reminders, always: true)
                     }
                 }
 
@@ -464,7 +486,7 @@ struct ReminderEditorView: View {
                         Label("Something that repeats needs a first date.", systemImage: "exclamationmark.triangle")
                     }
                 } footer: {
-                    FooterText("A chore is a reminder that repeats.")
+                    TipText("A chore is a reminder that repeats.")
                 }
 
                 if !lists.isEmpty {

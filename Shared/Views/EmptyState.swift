@@ -6,7 +6,13 @@ struct EmptyState: View {
     let title: String
     let systemImage: String
     let message: String
+    /// True when the message only says how the screen works. It then shows while Show tips is on
+    /// in Settings, like a `TipText`.
+    var tip = false
+    @Environment(AppModel.self) private var model: AppModel?
     @ScaledMetric(relativeTo: .largeTitle) private var archWidth: CGFloat = 72
+
+    private var showsMessage: Bool { !tip || (model?.vault.app.showTips ?? true) }
 
     var body: some View {
         // Grows with the text, up to a point, so the words keep the room at the largest sizes.
@@ -26,10 +32,12 @@ struct EmptyState: View {
             Text(title)
                 .font(.headline)
                 .multilineTextAlignment(.center)
-            Text(message)
-                .font(.subheadline)
-                .foregroundStyle(Brand.inkMuted)
-                .multilineTextAlignment(.center)
+            if showsMessage {
+                Text(message)
+                    .font(.subheadline)
+                    .foregroundStyle(Brand.inkMuted)
+                    .multilineTextAlignment(.center)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 24)
@@ -44,6 +52,21 @@ struct FooterText: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View { Text(text).foregroundStyle(Brand.inkMuted) }
+}
+
+/// A footer that only says how a list works, such as "Press Return to add it". It shows while
+/// Show tips is on in Settings, where a new install starts, and goes once the person switches it
+/// off. A line that says where something is kept or sent is a `FooterText`, and always shows.
+struct TipText: View {
+    @Environment(AppModel.self) private var model: AppModel?
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        if model?.vault.app.showTips ?? true {
+            FooterText(text)
+        }
+    }
 }
 
 /// A section header drawn by Inglenook, in the same grey as a footer, so every header in the app

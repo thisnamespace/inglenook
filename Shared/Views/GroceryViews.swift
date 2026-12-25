@@ -320,7 +320,7 @@ struct CupboardView: View {
                         }
                     }
             } footer: {
-                FooterText("Swipe a staple to remove it.")
+                TipText("Swipe a staple to remove it.")
             }
         }
         .navigationTitle("In the cupboard")
@@ -352,7 +352,7 @@ struct PortionsSection: View {
             } header: {
                 SectionHeader("Portions")
             } footer: {
-                FooterText("How much of a recipe's adult portion each person eats. It sets how much the meals put on the list.")
+                TipText("How much of a recipe's adult portion each person eats. It sets how much the meals put on the list.")
             }
         }
     }

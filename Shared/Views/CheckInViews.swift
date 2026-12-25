@@ -154,7 +154,7 @@ struct CheckInSheet: View {
                             }
                         }
                     } footer: {
-                        FooterText("Goes back to waiting, and Inglenook asks again.")
+                        TipText("Goes back to waiting, and Inglenook asks again.")
                     }
                 case .notMarked, .notDue:
                     EmptyView()
@@ -389,7 +389,7 @@ struct CheckInEditor: View {
                     } header: {
                         SectionHeader("Steps")
                     } footer: {
-                        FooterText("Optional. A routine, such as Medication, Breakfast, Teeth, shows one step at a time and is done when the last one is.")
+                        TipText("Optional. A routine, such as Medication, Breakfast, Teeth, shows one step at a time and is done when the last one is.")
                     }
                 }
 
@@ -399,7 +399,7 @@ struct CheckInEditor: View {
                         Stepper(planned == 0 ? "No planned length" : "Planned: \(planned) minutes", value: $planned,
                                 in: 0...CheckInEntry.longestPlanned, step: 5)
                     } footer: {
-                        FooterText("Optional. Each day records the length planned, and you can change it on that day in History.")
+                        TipText("Optional. Each day records the length planned, and you can change it on that day in History.")
                     }
                 }
 

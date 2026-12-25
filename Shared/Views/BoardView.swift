@@ -4,117 +4,137 @@ import SwiftUI
 import UIKit
 #endif
 
-/// The family board: today and tomorrow at a glance, one card per person, made for an iPad on
-/// the kitchen wall or a Mac window left open. Works on iPhone as a single column.
+/// The family board, made for an iPad on the kitchen wall or a Mac window left open, and one
+/// column on an iPhone. It answers a glance in the order a family asks: what is on now and what
+/// comes next, then the day as one list in time order for everyone, tomorrow under it, and
+/// beside them the day's meals and each person's stars, next thing and reminders.
+/// The layout is worked out by `BoardDay`: plain code, no brain (rule 12), from sources read live.
 struct BoardView: View {
     @Environment(AppModel.self) private var model
-    @State private var reminders: [ContextItem] = []
     @State private var keepAwake = false
+    @State private var pageWidth: CGFloat = 0
+    @State private var sharing: ShareTarget?
     @Environment(\.horizontalSizeClass) private var widthClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Whose day the share sheet opens on. Nil inside is Everyone.
+    struct ShareTarget: Identifiable {
+        let person: String?
+        var id: String { person ?? "" }
+    }
 
     private var calendarOn: Bool { model.vault.policy.grant(for: .calendar).access >= .read }
-
-    private var upcoming: [FamilyEvent] {
-        let start = Calendar.current.startOfDay(for: Date())
-        let end = Calendar.current.date(byAdding: .day, value: 2, to: start) ?? start
-        return model.events.filter { $0.end > Date() && $0.start < end }.sorted { $0.start < $1.start }
-    }
-
-    struct Column: Identifiable {
-        let name: String
-        let events: [FamilyEvent]
-        var id: String { name }
-    }
-
-    /// One column per family member, then "Everyone" for untagged calendars.
-    private var personColumns: [Column] {
-        let groups = Dictionary(grouping: upcoming) { $0.person ?? "Everyone" }
-        let people = model.vault.people.filter { groups[$0] != nil }
-        let order = people + (groups["Everyone"] == nil ? [] : ["Everyone"])
-        return order.map { Column(name: $0, events: groups[$0] ?? []) }
-    }
+    private var margin: CGFloat { widthClass == .compact ? 16 : 24 }
+    /// The day on the left with meals and people beside it, once there is room for both. At the
+    /// largest text sizes everything is one column, so no title is squeezed.
+    private var twoColumns: Bool { pageWidth >= 760 && !typeSize.isAccessibilitySize }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    // Each minute: the clock, what is on now and the countdown to what is next.
                     TimelineView(.everyMinute) { context in
-                        VStack(alignment: .leading, spacing: 4) {
-                            // The brand's display serif: New York, the system's own.
-                            Text(context.date, format: .dateTime.weekday(.wide).day().month(.wide))
-                                .font(.system(.largeTitle, design: .serif, weight: .semibold))
-                                .accessibilityIdentifier("board.date")
-                            Text(context.date, format: .dateTime.hour().minute())
-                                .font(.title2.monospacedDigit())
-                                .foregroundStyle(Brand.inkMuted)
-                                .accessibilityIdentifier("board.time")
-                            if let weekName = model.weekName(on: context.date) {
-                                Text(weekName)
-                                    .font(.title3)
-                                    .foregroundStyle(Brand.inkMuted)
-                                    .accessibilityIdentifier("board.weekName")
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
+                        page(now: context.date)
                     }
-
-                    if !calendarOn {
-                        EmptyState(
-                            title: "Calendars are off",
-                            systemImage: "calendar.badge.exclamationmark",
-                            message: "Turn them on in Settings, Connections, and the board fills in.")
-                    } else {
-                        if !model.clashes.isEmpty { clashCard }
-                        if personColumns.isEmpty {
-                            EmptyState(title: "Nothing on today or tomorrow", systemImage: "sun.max",
-                                       message: "Enjoy it.")
-                        }
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 16, alignment: .top)],
-                                  alignment: .leading, spacing: 16) {
-                            ForEach(personColumns) { column in
-                                PersonCard(name: column.name, events: column.events,
-                                           person: column.name == EventRowStyle.everyone ? nil : column.name,
-                                           slot: EventRowStyle.colourSlot(
-                                               for: column.name == EventRowStyle.everyone ? nil : column.name,
-                                               among: model.vault.people),
-                                           clashes: model.clashes, leaveBy: model.leaveByTimes)
-                            }
-                        }
+                    // The other tabs' margin on an iPhone, and more room on an iPad or a Mac.
+                    .padding(margin)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+                // The same ground as the lists on the other tabs, with the cards raised on it.
+                .background(Surface.page)
+                .navigationTitle("Board")
+                .asksFromHere()
+                #if os(iOS)
+                // The date below is the Board's headline, so the bar's own title stays small.
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    Toggle(isOn: $keepAwake) {
+                        Label("Keep screen on", systemImage: keepAwake ? "sun.max.fill" : "sun.max")
                     }
-
-                    if !todaysMeals.isEmpty { mealsCard }
-                    if !reminders.isEmpty { remindersCard }
+                    .toggleStyle(.button)
                 }
-                // The other tabs' margin on an iPhone, and more room on an iPad or a Mac.
-                .padding(widthClass == .compact ? 16 : 24)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            // The same ground as the lists on the other tabs, with the cards raised on it.
-            .background(Surface.page)
-            .navigationTitle("Board")
-            #if os(iOS)
-            // The date below is the Board's headline, so the bar's own title stays small.
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            #if os(iOS)
-            .toolbar {
-                Toggle(isOn: $keepAwake) {
-                    Label("Keep screen on", systemImage: keepAwake ? "sun.max.fill" : "sun.max")
+                .onChange(of: keepAwake) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
+                .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+                #endif
+                .refreshable { await model.refresh() }
+                .sheet(item: $sharing) { DayShareSheet(person: $0.person) }
+                #if DEBUG
+                // A screenshot of a part below the fold: "-InglenookBoardShow people" beside the seed.
+                .task {
+                    guard let part = BoardSeed.partToShow else { return }
+                    try? await Task.sleep(for: .seconds(1))
+                    proxy.scrollTo(part, anchor: .top)
                 }
-                .toggleStyle(.button)
-            }
-            .onChange(of: keepAwake) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
-            .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
-            #endif
-            .task { reminders = await model.openReminderItems() }
-            .refreshable {
-                await model.refresh()
-                reminders = await model.openReminderItems()
+                #endif
             }
         }
     }
 
-    private var clashCard: some View {
+    private func page(now: Date) -> some View {
+        let day = BoardDay.build(now: now, events: calendarOn ? model.events : [], reminders: model.reminders,
+                                 people: model.vault.people, calendar: .current)
+        let meals = model.meals.lines(on: MealDay.stamp(now, calendar: .current), for: nil, people: model.mealPeople)
+        return VStack(alignment: .leading, spacing: 24) {
+            header(now)
+            if twoColumns {
+                HStack(alignment: .top, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 24) { dayColumn(day, now: now) }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if !meals.isEmpty || !day.people.isEmpty {
+                        VStack(alignment: .leading, spacing: 24) { sideColumn(day, meals: meals, now: now) }
+                            .frame(width: min(360, pageWidth * 0.38), alignment: .leading)
+                    }
+                }
+            } else {
+                dayColumn(day, now: now)
+                sideColumn(day, meals: meals, now: now)
+            }
+        }
+    }
+
+    private func header(_ now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            // The brand's display serif: New York, the system's own.
+            Text(now, format: .dateTime.weekday(.wide).day().month(.wide))
+                .font(.system(.largeTitle, design: .serif, weight: .semibold))
+                .accessibilityIdentifier("board.date")
+            Text(now, format: .dateTime.hour().minute())
+                .font(.title2.monospacedDigit())
+                .foregroundStyle(Brand.inkMuted)
+                .accessibilityIdentifier("board.time")
+            if let weekName = model.weekName(on: now) {
+                Text(weekName)
+                    .font(.title3)
+                    .foregroundStyle(Brand.inkMuted)
+                    .accessibilityIdentifier("board.weekName")
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: The day
+
+    @ViewBuilder private func dayColumn(_ day: BoardDay, now: Date) -> some View {
+        if !calendarOn {
+            // Never asked: the choice, here. Off by choice: it says so (`SwitchOnInPlace.swift`).
+            SourceOffCard(id: .calendar)
+        } else if !day.hasEvents {
+            EmptyState(title: "Nothing on today or tomorrow", systemImage: "sun.max", message: "Enjoy it.")
+        } else {
+            if !day.onNow.isEmpty || !day.next.isEmpty { nowAndNext(day, now: now) }
+            if !model.clashes.isEmpty { clashNotice }
+            if !day.today.isEmpty {
+                BoardSection("Today") { timeline(day.today, now: now, tomorrow: false) }.id("today")
+            }
+            if !day.tomorrow.isEmpty {
+                BoardSection("Tomorrow") { timeline(day.tomorrow, now: now, tomorrow: true) }.id("tomorrow")
+            }
+        }
+    }
+
+    private var clashNotice: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label {
                 Text("Clashes")
@@ -127,21 +147,71 @@ struct BoardView: View {
                     .font(.title3)
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Surface.card, in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .combine)
+        .boardCard()
+    }
+
+    /// Two panels, side by side where both fit on a line each and one above the other where not.
+    private func nowAndNext(_ day: BoardDay, now: Date) -> some View {
+        let onNow = BoardPanel(heading: "On now", events: day.onNow, empty: "Nothing on now", now: now, showsEnd: true)
+        let next = BoardPanel(heading: BoardDay.nextHeading(day.next, now: now, calendar: .current), events: day.next,
+                              empty: "Nothing else today", now: now, showsEnd: false)
+        let stacked = VStack(alignment: .leading, spacing: 16) {
+            onNow.boardCard()
+            next.boardCard()
+        }
+        return Group {
+            if typeSize.isAccessibilitySize {
+                stacked
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    // Top-aligned and the same height, so the two read as one band.
+                    HStack(alignment: .top, spacing: 16) {
+                        onNow.frame(maxHeight: .infinity, alignment: .top).boardCard()
+                        next.frame(maxHeight: .infinity, alignment: .top).boardCard()
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    stacked
+                }
+            }
+        }
+    }
+
+    /// The day as one list for the whole family, in time order: the person's disc says whose.
+    private func timeline(_ events: [FamilyEvent], now: Date, tomorrow: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(events) { event in
+                if event.id != events.first?.id { Divider() }
+                BoardEventRow(event: event, now: now, tomorrow: tomorrow)
+            }
+        }
+        .boardCard()
+    }
+
+    // MARK: Meals and people
+
+    @ViewBuilder private func sideColumn(_ day: BoardDay, meals: [MealLine], now: Date) -> some View {
+        if !meals.isEmpty {
+            BoardSection("Meals") { mealsCard(meals) }.id("meals")
+        }
+        if !day.people.isEmpty {
+            BoardSection("People") {
+                VStack(alignment: .leading, spacing: 16) {
+                    ForEach(day.people) { person in
+                        BoardPersonStrip(strip: person, now: now) { sharing = ShareTarget(person: person.name) }
+                            .boardCard()
+                    }
+                }
+            }
+            .id("people")
+        }
     }
 
     /// Today's meals for the whole family: the Board is everyone's, so each dish says who it is for.
-    private var todaysMeals: [MealLine] {
-        model.meals.lines(on: MealDay.stamp(Date(), calendar: .current), for: nil, people: model.mealPeople)
-    }
-
-    private var mealsCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Meals", systemImage: "fork.knife").font(.title2.bold())
-            ForEach(todaysMeals) { line in
+    private func mealsCard(_ meals: [MealLine]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(meals) { line in
+                if line.id != meals.first?.id { Divider() }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(line.slot.label)
                         .font(.body)
@@ -157,118 +227,248 @@ struct BoardView: View {
                         Text(with).font(.body).foregroundStyle(Brand.inkMuted)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(line.spoken)
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Surface.card, in: RoundedRectangle(cornerRadius: 16))
-    }
-
-    private var remindersCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Reminders", systemImage: "checklist").font(.title2.bold())
-            ForEach(reminders.prefix(12)) { item in
-                // The To do circle, as on To do. The Board only shows: ticking is on To do.
-                Label {
-                    Text(item.title)
-                } icon: {
-                    Image(systemName: "circle").foregroundStyle(Brand.inkMuted)
-                }
-                .font(.title3)
-            }
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Surface.card, in: RoundedRectangle(cornerRadius: 16))
+        .boardCard()
     }
 }
 
-struct PersonCard: View {
-    @Environment(AppModel.self) private var model
-    let name: String
-    let events: [FamilyEvent]
-    /// Nil for the Everyone card.
-    var person: String?
-    /// The person's colour, as on their event rows.
-    var slot = EventRowStyle.colourCount
-    var clashes: [Clash] = []
-    /// Leave-by times by event id, from Travel times.
-    var leaveBy: [String: Date] = [:]
-    @State private var sharing = false
-    @Environment(\.dynamicTypeSize) private var typeSize
+/// A heading on the page with what belongs to it underneath, as a grouped list's section has.
+private struct BoardSection<Content: View>: View {
+    let title: String
+    @ViewBuilder var content: Content
 
-    private func time(_ event: FamilyEvent) -> some View {
-        Group {
-            if event.isAllDay {
-                // An all-day event on another day says which, as a timed one does.
-                if Calendar.current.isDateInToday(event.start) {
-                    Text("All day")
-                } else {
-                    Text("\(event.start.formatted(.dateTime.weekday(.abbreviated))) all day")
-                }
-            } else if Calendar.current.isDateInToday(event.start) {
-                Text(event.start, format: .dateTime.hour().minute())
-            } else {
-                Text(event.start, format: .dateTime.weekday(.abbreviated).hour().minute())
-            }
-        }
-        .font(.title3.monospacedDigit())
-        .foregroundStyle(Brand.inkMuted)
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
     }
 
-    /// What VoiceOver reads for one line: "22:00, Piano, Clashes with Swimming".
-    private func spoken(_ event: FamilyEvent) -> String {
-        var parts: [String] = []
-        if event.isAllDay {
-            parts.append(Calendar.current.isDateInToday(event.start)
-                ? "All day" : "\(event.start.formatted(.dateTime.weekday(.wide))), all day")
-        } else if Calendar.current.isDateInToday(event.start) {
-            parts.append(event.start.formatted(.dateTime.hour().minute()))
-        } else {
-            parts.append(event.start.formatted(.dateTime.weekday(.wide).hour().minute()))
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.title2.bold())
+                .foregroundStyle(Color.primary)
+                .accessibilityAddTraits(.isHeader)
+            content
         }
+    }
+}
+
+private extension View {
+    /// A card Inglenook draws: the grouped list's row colour, no border and no shadow.
+    func boardCard() -> some View {
+        padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Surface.card, in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+/// What the Board says about one event, shared by its panels, its list and VoiceOver.
+private struct BoardEventWords {
+    let event: FamilyEvent
+    let now: Date
+    let clashes: [Clash]
+    let leaveBy: [String: Date]
+
+    var name: String { EventRowStyle.name(for: event.person) }
+    var time: String { event.isAllDay ? "All day" : event.start.formatted(.dateTime.hour().minute()) }
+    var clash: String? { EventRowStyle.clashLine(for: event, in: clashes) }
+    var leave: String? { leaveBy[event.id].map { LeaveByPlanner.label($0, calendar: .current) } }
+    var isOnNow: Bool { !event.isAllDay && event.start <= now && event.end > now }
+
+    /// "18:15, Dentist, Sam, Clashes with Piano, Leave by 17:50", with "Tomorrow" first on tomorrow's.
+    func spoken(tomorrow: Bool = false, ends: Bool = false) -> String {
+        var parts = tomorrow ? ["Tomorrow"] : []
+        parts.append(time)
         parts.append(event.title)
-        if let clash = EventRowStyle.clashLine(for: event, in: clashes) { parts.append(clash) }
-        if let leave = leaveBy[event.id] { parts.append(LeaveByPlanner.label(leave, calendar: .current)) }
+        parts.append(name)
+        if ends { parts.append("until \(event.end.formatted(.dateTime.hour().minute()))") }
+        if isOnNow, !ends { parts.append("On now") }
+        if let clash { parts.append(clash) }
+        if let leave { parts.append(leave) }
         return parts.joined(separator: ", ")
     }
+}
 
-    private func details(_ event: FamilyEvent) -> some View {
+/// The clash and leave-by lines under an event's title, said in words.
+private struct BoardEventNotes: View {
+    let words: BoardEventWords
+
+    var body: some View {
+        if let clash = words.clash {
+            // Said in words; the colour and the symbol only support it.
+            Label {
+                Text(clash)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill")
+            }
+            .font(.body)
+            .foregroundStyle(Brand.emberInk)
+        }
+        if let leave = words.leave {
+            Label(leave, systemImage: "figure.walk.departure")
+                .font(.body.weight(.semibold))
+        }
+    }
+}
+
+/// On now, or Next: the few events a glance is for, in the Board's largest type.
+private struct BoardPanel: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let heading: String
+    let events: [FamilyEvent]
+    /// What it says with nothing to show.
+    let empty: String
+    let now: Date
+    /// On now says when each ends; Next says when each starts.
+    let showsEnd: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(heading)
+                .font(.headline)
+                .foregroundStyle(Brand.inkMuted)
+                .accessibilityAddTraits(.isHeader)
+            if events.isEmpty {
+                Text(empty).font(.title3)
+            }
+            ForEach(events) { event in
+                let words = BoardEventWords(event: event, now: now, clashes: model.clashes, leaveBy: model.leaveByTimes)
+                HStack(alignment: .top, spacing: 12) {
+                    // At the largest text sizes the title has the room; the name is in words below.
+                    if !typeSize.isAccessibilitySize {
+                        PersonAvatar(person: event.person,
+                                     slot: EventRowStyle.colourSlot(for: event.person, among: model.vault.people))
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(event.title).font(.title2.bold())
+                        Text(showsEnd
+                             ? "\(words.name), until \(event.end.formatted(.dateTime.hour().minute()))"
+                             : "\(words.name), \(words.time)")
+                            .font(.title3.monospacedDigit())
+                            .foregroundStyle(Brand.inkMuted)
+                        BoardEventNotes(words: words)
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isStaticText)
+                .accessibilityLabel(words.spoken(ends: showsEnd))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// One line of the day: the time, whose it is, and the title with anything to know under it.
+private struct BoardEventRow: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let event: FamilyEvent
+    let now: Date
+    let tomorrow: Bool
+    /// Wide enough for "All day" and for "22:00", so every title starts at the same place.
+    @ScaledMetric(relativeTo: .title3) private var timeWidth: CGFloat = 76
+
+    private var words: BoardEventWords {
+        BoardEventWords(event: event, now: now, clashes: model.clashes, leaveBy: model.leaveByTimes)
+    }
+
+    private var time: some View {
+        Text(words.time)
+            .font(.title3.monospacedDigit())
+            .foregroundStyle(Brand.inkMuted)
+    }
+
+    private var details: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(event.title).font(.title3)
-            if let clash = EventRowStyle.clashLine(for: event, in: clashes) {
-                // Said in words; the colour and the symbol only support it.
-                Label {
-                    Text(clash)
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                }
-                .font(.body)
-                .foregroundStyle(Brand.emberInk)
+            Text(words.name).font(.body).foregroundStyle(Brand.inkMuted)
+            if words.isOnNow {
+                Text("On now").font(.body.weight(.semibold))
             }
-            if let leave = leaveBy[event.id] {
-                Label(LeaveByPlanner.label(leave, calendar: .current), systemImage: "figure.walk.departure")
-                    .font(.body.weight(.semibold))
-            }
+            BoardEventNotes(words: words)
         }
     }
 
     var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                // No room for the time beside the title: it goes above, and the name is in words.
+                VStack(alignment: .leading, spacing: 2) {
+                    time
+                    details
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    time.frame(width: timeWidth, alignment: .leading)
+                    BoardDisc(person: event.person)
+                        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 6 }
+                    details
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel(words.spoken(tomorrow: tomorrow))
+    }
+}
+
+/// A person's colour and initial at the size of a line of the day. The name is written beside
+/// it, so VoiceOver skips the disc.
+private struct BoardDisc: View {
+    @Environment(AppModel.self) private var model
+    let person: String?
+    @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 30
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Brand.person(EventRowStyle.colourSlot(for: person, among: model.vault.people)))
+            if let initial = EventRowStyle.initial(for: person) {
+                Text(initial).font(.system(size: size * 0.45, weight: .semibold))
+            } else {
+                Image(systemName: "person.2.fill").font(.system(size: size * 0.36, weight: .semibold))
+            }
+        }
+        .foregroundStyle(.primary)
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// One family member: their stars, what they do next, what they still have to do, and the
+/// button that shares their day. The Board only shows reminders: ticking is on To do.
+private struct BoardPersonStrip: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let strip: BoardDay.Person
+    let now: Date
+    let share: () -> Void
+
+    private var name: String { EventRowStyle.name(for: strip.name) }
+
+    /// "On now", "Next: 18:15", "Next: All day", or "Next: Tomorrow, 09:00".
+    private func when(_ event: FamilyEvent) -> String {
+        let words = BoardEventWords(event: event, now: now, clashes: [], leaveBy: [:])
+        if words.isOnNow { return "On now" }
+        return "Next: " + (Calendar.current.isDate(event.start, inSameDayAs: now) ? words.time : "Tomorrow, \(words.time)")
+    }
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            // The same disc as on Today's rows; the name beside it says whose card it is.
             HStack(spacing: 12) {
-                // At the largest text sizes the name has the room, so a long one isn't split
-                // mid-word. The name says whose card it is.
+                // At the largest text sizes the name has the room, so a long one isn't split mid-word.
                 if !typeSize.isAccessibilitySize {
-                    PersonAvatar(person: person, slot: slot)
+                    PersonAvatar(person: strip.name,
+                                 slot: EventRowStyle.colourSlot(for: strip.name, among: model.vault.people))
                 }
                 Text(name).font(.title2.bold())
                 Spacer()
-                Button {
-                    sharing = true
-                } label: {
+                Button(action: share) {
                     // At least 44 points each way, the smallest area the audit accepts for a tap.
                     Image(systemName: "square.and.arrow.up")
                         .font(.title3)
@@ -276,45 +476,42 @@ struct PersonCard: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
+                #if os(iOS)
+                .hoverEffect()
+                #endif
                 .accessibilityLabel("Share \(name)'s day")
             }
-            if let stars = model.starLine(for: person) {
+            if let stars = model.starLine(for: strip.name) {
                 // The star is the system's symbol, as in Settings, Stars, not a text glyph.
                 Text("\(Image(systemName: "star.fill")) \(stars)")
                     .font(.title3.weight(.semibold))
                     .accessibilityLabel("Stars: \(stars)")
             }
-            // One column for the times and one for the titles, so every title starts at the same
-            // place whether its time reads "22:00", "All day" or "Thu 22:00". At the largest text
-            // sizes the time goes above its title instead.
-            if typeSize.isAccessibilitySize {
-                ForEach(events) { event in
-                    VStack(alignment: .leading, spacing: 2) {
-                        time(event)
-                        details(event)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityAddTraits(.isStaticText)
-                    .accessibilityLabel(spoken(event))
+            if let next = strip.next {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(when(next))
+                        .font(.body.monospacedDigit())
+                        .foregroundStyle(Brand.inkMuted)
+                    Text(next.title).font(.title3)
                 }
-            } else {
-                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 12) {
-                    ForEach(events) { event in
-                        GridRow {
-                            // Read as one line with the title beside it.
-                            time(event).accessibilityHidden(true)
-                            details(event)
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityAddTraits(.isStaticText)
-                                .accessibilityLabel(spoken(event))
-                        }
-                    }
+                .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isStaticText)
+                .accessibilityLabel("\(when(next)), \(next.title)")
+            }
+            ForEach(strip.reminders) { reminder in
+                // The To do circle, as on To do.
+                Label {
+                    Text(reminder.title)
+                } icon: {
+                    Image(systemName: "circle").foregroundStyle(Brand.inkMuted)
                 }
+                .font(.title3)
+            }
+            if strip.moreReminders > 0 {
+                Text("And \(strip.moreReminders) more on To do")
+                    .font(.body)
+                    .foregroundStyle(Brand.inkMuted)
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Surface.card, in: RoundedRectangle(cornerRadius: 16))
-        .sheet(isPresented: $sharing) { DayShareSheet(person: person) }
     }
 }
