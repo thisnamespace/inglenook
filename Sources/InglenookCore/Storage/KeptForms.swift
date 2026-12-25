@@ -25,7 +25,9 @@ public enum KeptForm: Codable, Sendable, Equatable {
 
 /// The event form: adding one, or changing one from the calendar.
 public struct KeptEvent: Codable, Sendable, Equatable {
-    /// The calendar event being changed. Nil for a new one.
+    /// The calendar event being changed, as `FamilyEvent.id`: its identifier and the day of it.
+    /// Nil for a new one. One kept before the day was added is refused for a repeating event,
+    /// never taken as the series' first day (`OccurrenceResolver`).
     public var existingID: String?
     public var title: String
     public var location: String

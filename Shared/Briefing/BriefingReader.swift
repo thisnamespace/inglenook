@@ -15,7 +15,7 @@ enum CalendarReader {
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
         return store.events(matching: predicate).map { event in
             FamilyEvent(
-                id: event.eventIdentifier ?? event.calendarItemIdentifier,
+                id: reference(of: event),
                 title: event.title ?? "Untitled",
                 start: event.startDate,
                 end: event.endDate,
@@ -28,6 +28,14 @@ enum CalendarReader {
                 fromOthers: isFromOthers(event),
                 place: place(of: event))
         }
+    }
+
+    /// The event's id with the day it happens, so a change or a delete reaches this occurrence of a
+    /// repeating event and not the first one in the series. `occurrenceDate` stays the planned day
+    /// when one day of a series is moved.
+    static func reference(of event: EKEvent) -> String {
+        EventOccurrenceRef(identifier: event.eventIdentifier ?? event.calendarItemIdentifier,
+                           occurrence: event.occurrenceDate ?? event.startDate, isAllDay: event.isAllDay).token
     }
 
     /// The place's position, when it was picked from Maps. Read from the event on the device: no lookup.
