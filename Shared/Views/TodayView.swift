@@ -34,6 +34,9 @@ struct TodayView: View {
     @State private var viewing: FamilyEvent?
     /// The event whose form opens once the sheet that shows it has closed.
     @State private var editAfterViewing: FamilyEvent?
+    /// The row the summary line asked to show, scrolled to and then put back to nil.
+    @State private var scrollTarget: String?
+    @Environment(\.openTab) private var openTab
     #if DEBUG
     @State private var seedApplied = false
     #endif
@@ -95,6 +98,17 @@ struct TodayView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            page
+                .onChange(of: scrollTarget) { _, target in
+                    guard let target else { return }
+                    withAnimation { proxy.scrollTo(target, anchor: .top) }
+                    scrollTarget = nil
+                }
+        }
+    }
+
+    @ViewBuilder private var page: some View {
         NavigationStack {
             List {
                 // The week first, as in Calendar: a tap on a day shows that day.
@@ -108,6 +122,8 @@ struct TodayView: View {
                             .listRowBackground(Color.clear)
                     }
                 }
+
+                summarySection
 
                 SaveProblemSection()
 
@@ -358,6 +374,44 @@ struct TodayView: View {
                     Label("Next week", systemImage: "chevron.forward")
                 }
             }
+        }
+    }
+
+    /// What matters on the day on show, in one short line, each part opening what it names. Worked
+    /// out each time from what was read live, and gone when there is nothing to say.
+    @ViewBuilder private var summarySection: some View {
+        let parts = TodaySummary.parts(day: selectedDay, now: now,
+                                       events: calendarOn ? shownEvents : [], clashes: calendarOn ? shownClashes : [],
+                                       reminders: model.reminders, calendar: .current,
+                                       time: { $0.formatted(date: .omitted, time: .shortened) })
+        if !parts.isEmpty {
+            // A header with no rows: a row has iOS's minimum row height, which pushed the first
+            // event out of the top quarter of the screen.
+            Section {
+            } header: {
+                TodaySummaryLine(parts: parts, onOpen: openSummary)
+                    .textCase(nil)
+            }
+            #if os(iOS)
+            // Close to the strip above and the events below: the line is a caption to the day,
+            // and the first event should start in the top quarter of the screen.
+            .listSectionSpacing(4)
+            #endif
+        }
+    }
+
+    /// Opens what a part of the summary names.
+    private func openSummary(_ target: TodaySummary.Target) {
+        switch target {
+        case .events:
+            scrollTarget = WeekStrip.events(shownEvents, on: selectedDay, calendar: .current).first?.id
+        case .event(let id):
+            viewing = shownEvents.first { $0.id == id }
+        case .overdue:
+            model.toDoShowsOverdue = true
+            openTab(.toDo)
+        case .due:
+            scrollTarget = WeekStrip.reminders(model.reminders, on: selectedDay, calendar: .current).first?.id
         }
     }
 

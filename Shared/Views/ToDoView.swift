@@ -47,6 +47,34 @@ struct ToDoView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            page
+                // From Today's summary line: everyone's reminders, at the first that is overdue.
+                // The view may be new, so look at the first value too.
+                .onChange(of: model.toDoShowsOverdue, initial: true) { _, asked in
+                    guard asked else { return }
+                    model.toDoShowsOverdue = false
+                    person = nil
+                    search = ""
+                    guard let first = firstOverdue else { return }
+                    // A moment later, once the list has its rows.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(300))
+                        withAnimation { proxy.scrollTo(first, anchor: .top) }
+                    }
+                }
+        }
+    }
+
+    /// The first overdue reminder in the order To do lists them, for everyone.
+    private var firstOverdue: String? {
+        let board = model.toDoBoard()
+        let overdue = Set(board.items(.overdue).map(\.id))
+        let groups = ToDoBoardBuilder.groups(of: board, by: model.vault.app.toDoGrouping, people: model.vault.people)
+        return groups.flatMap(\.items).first { overdue.contains($0.id) }?.id
+    }
+
+    @ViewBuilder private var page: some View {
         // "Me" is the list of whoever this device belongs to (Settings, People, You are). It only
         // narrows this screen, and the choice is not kept.
         let choices = ToDoBoardBuilder.showChoices(people: model.vault.people, reminders: model.reminders,

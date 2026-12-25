@@ -283,6 +283,8 @@ final class AppModel {
     /// The tab last in front. In memory only, and kept through a lock, so unlocking returns to it.
     /// Which tab was open says nothing about the family.
     var selectedTab = AppTab.today
+    /// Set by Today's summary line to open To do at what is overdue; To do puts it back. In memory only.
+    var toDoShowsOverdue = false
     /// When Inglenook left the foreground with a grace before locking, on a clock that can't be set back.
     @ObservationIgnored private var leftForegroundAt: ContinuousClock.Instant?
     /// The event just deleted from Today, held so the delete can be undone. In memory only, for
