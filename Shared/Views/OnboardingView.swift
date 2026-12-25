@@ -99,14 +99,14 @@ struct OnboardingView: View {
             }
             // The one prominent button, in reach under every question. The welcome carries its
             // own under the promise: there a line of the promise cut off by a bar fails the
-            // audit's contrast check.
+            // audit's contrast check. Nothing is drawn behind it: the choices fade out under the
+            // bar behind the system's scroll edge effect, and the button's own fill carries its label.
             .safeAreaBar(edge: .bottom) {
                 if step != .welcome, !compact, showsMainButton {
                     mainButton
                         .padding(.horizontal, 32)
                         .padding(.vertical, 12)
                         .frame(maxWidth: .infinity)
-                        .background(.background)
                 }
             }
         }

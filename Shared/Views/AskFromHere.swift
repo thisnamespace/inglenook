@@ -93,36 +93,42 @@ private struct AsksFromHere: ViewModifier {
     /// True when the bar or the button shows: Ask has a brain to answer, or a thread under way.
     private var shows: Bool { model.brainAvailable || !model.exchanges.isEmpty }
 
+    /// True when the full-width bar shows: below the accessibility sizes, which have the round button.
+    private var barShows: Bool { shows && !typeSize.isAccessibilitySize }
+
     /// The round button's room at the foot: 50 points and 6 above and below it.
     private let compactRoom: CGFloat = 62
 
     func body(content: Content) -> some View {
         content
-            // A bar, not an inset: the list fades out as it reaches it (docs/design/native.md).
+            // The system's hard edge, not the soft one, so the rows under the bar don't read
+            // through the glass behind the field's words.
+            .scrollEdgeEffectStyle(barShows ? .hard : nil, for: .bottom)
+            // A bar, not an inset: the list fades out under it, behind the system's scroll edge
+            // effect, as it does under the tab bar (docs/design/native.md). Nothing is drawn behind
+            // the field: the bar is the system's.
             .safeAreaBar(edge: .bottom) {
-                if shows, !typeSize.isAccessibilitySize {
+                if barShows {
                     Button {
                         asking = true
                     } label: {
-                        Label {
-                            // `Color.primary`: the tint on a bordered button's fill fails the
-                            // accessibility audit's contrast check.
-                            Text(label).foregroundStyle(Color.primary)
-                        } icon: {
-                            Image(systemName: "bubble.left")
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Label(label, systemImage: "bubble.left")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .padding(.horizontal, 16)
+                            // `Color.primary`, words and symbol: the tint fails the audit's contrast
+                            // check on glass.
+                            .foregroundStyle(Color.primary)
+                            .contentShape(.rect(cornerRadius: 22))
+                            // The Ask field floats over the list on the system's glass, as the tab
+                            // bar below it does, and in the same shape as the Ask tab's own field.
+                            // Glass under plain words, as there and on the result banner: with a
+                            // glass button's style the tab audits found words they couldn't read.
+                            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
                     }
-                    .buttonStyle(.bordered)
-                    // On the button itself, before the bar's background: after it, the button's
-                    // frame for VoiceOver took in the background, which runs under the tab bar,
-                    // and its centre landed on a tab.
+                    .buttonStyle(.plain)
                     .accessibilityHint("Opens Ask over this screen")
                     .padding(.horizontal)
                     .padding(.vertical, 8)
-                    // Opaque: over the bar's see-through material the label is sampled with
-                    // whatever is behind it, and fails the audit's contrast check.
-                    .background(.background)
                 }
             }
             // At the accessibility sizes the full-width bar wrapped to four lines and, with the tab
@@ -130,8 +136,11 @@ private struct AsksFromHere: ViewModifier {
             // instead, a fixed size, with the same words for VoiceOver; the Ask tab's badge says how
             // many changes wait. It floats over the list rather than sitting in a bar: a bar the
             // width of the screen took the taps meant for a row showing through beside the button.
-            // The list keeps room at its foot, so its last row scrolls clear of the button.
-            .safeAreaPadding(.bottom, shows && typeSize.isAccessibilitySize ? compactRoom : 0)
+            // The list keeps room at its foot, so its last row scrolls clear of the button. A
+            // content margin on the scroll content, the system's own room at the end of a list:
+            // padding the safe area left the last row under the button when scrolled to the end.
+            // Nil below the accessibility sizes, so the list keeps its own margin there.
+            .contentMargins(.bottom, shows && typeSize.isAccessibilitySize ? compactRoom : nil, for: .scrollContent)
             .overlay(alignment: .bottomTrailing) {
                 if shows, typeSize.isAccessibilitySize {
                     Button {
