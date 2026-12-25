@@ -77,6 +77,8 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
     public static let maxNameLength = 40
     public static let maxNotesLength = 200
     public static let maxTagsPerField = 20
+    /// Nicknames and other names the person goes by.
+    public static let maxAlsoCalled = 8
 
     public enum Stage: String, Codable, Sendable, CaseIterable, Hashable {
         case adult, child
@@ -147,6 +149,9 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
     public var memberships: [ProfileTag]
     /// Free text, up to `maxNotesLength`. Only a brain on your own key at Everything sees it.
     public var notes: String
+    /// Nicknames and other names the person goes by, such as "Izzy" for Isabel. Typed in Settings,
+    /// People. Web search's shield replaces these as it does the name; no brain is shown them.
+    public var alsoCalled: [String] = []
     /// The family member this profile belongs to, once family connecting links them.
     public var memberID: UUID?
     public var createdAt: Date
@@ -172,7 +177,8 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, stage, birthMonth, birthYear, allergies, food, likes, dislikes, access, memberships, notes, memberID, createdAt
+        case id, name, stage, birthMonth, birthYear, allergies, food, likes, dislikes, access, memberships, notes, alsoCalled
+        case memberID, createdAt
     }
 
     public init(from decoder: Decoder) throws {
@@ -189,6 +195,7 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
         access = try c.decodeIfPresent([ProfileTag].self, forKey: .access) ?? []
         memberships = try c.decodeIfPresent([ProfileTag].self, forKey: .memberships) ?? []
         notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
+        alsoCalled = try c.decodeIfPresent([String].self, forKey: .alsoCalled) ?? []
         memberID = try c.decodeIfPresent(UUID.self, forKey: .memberID)
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date(timeIntervalSince1970: 0)
     }
@@ -229,6 +236,18 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
         var age = year - birthYear
         if let birthMonth, month < birthMonth { age -= 1 }
         return age >= 0 ? age : nil
+    }
+
+    /// Adds a nickname, on one line and no longer than a name. Returns false when it is empty,
+    /// already there (or is the name itself), or the list is full.
+    @discardableResult
+    public mutating func addAlsoCalled(_ nickname: String) -> Bool {
+        let nickname = ProfileText.oneLine(nickname)
+        guard !nickname.isEmpty, nickname.count <= Self.maxNameLength, alsoCalled.count < Self.maxAlsoCalled else { return false }
+        let wanted = ProfileText.folded(nickname)
+        guard ProfileText.folded(name) != wanted, !alsoCalled.contains(where: { ProfileText.folded($0) == wanted }) else { return false }
+        alsoCalled.append(nickname)
+        return true
     }
 
     /// The notes cut to `maxNotesLength`.
@@ -363,7 +382,7 @@ public struct ProfileBook: Codable, Sendable, Hashable {
             || (name.hasPrefix(base + " ") && Int(name.dropFirst(base.count + 1)) != nil)
         return isPlaceholderName && profile.stage == .adult && profile.birthMonth == nil && profile.birthYear == nil
             && FamilyProfile.Field.allCases.allSatisfy { profile.tags($0).isEmpty }
-            && profile.notes.isEmpty && profile.memberID == nil
+            && profile.notes.isEmpty && profile.alsoCalled.isEmpty && profile.memberID == nil
     }
 
     /// The labels a cloud brain sees in place of names at "Ages and interests".

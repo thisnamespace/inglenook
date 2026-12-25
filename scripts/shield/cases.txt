@@ -1,0 +1,278 @@
+# Invented spoken-style web searches for the shield's tests. Every name, number and place is made up (rule 7).
+# One request per line: text | must be gone (;) | step 2 should take (;) | must be kept (;)
+# The family: Samuel Okafor (Sam, Sammy), Rose Okafor (Rosie), Isla Okafor (Izzy), William Okafor (Will, Billy),
+# Daisy Okafor, Theodore Okafor (Theo, Teddy), James Mensah (Grandad James), Aoife Brennan (Eefa), and Priya.
+# Home: 14 Larch Grove, Leeds LS6 2QT. Home area LS6.
+
+# Names and nicknames
+Ingle search the web for swimming goggles for Isla | Isla | | goggles
+find me a swimming costume for Izzy age nine | Izzy | | costume
+how much are Lego Friends sets for Izzy's birthday | Izzy | | Lego
+look up dinosaur pyjamas for Will | Will | | pyjamas
+any deals on dinosaur toys for Billy | Billy | | dinosaur
+what's on sale for William at Smyths | William | | Smyths
+find me trainers for Sam size 10 | Sam | | trainers
+search for road bike lights for Sammy | Sammy | | lights
+Samuel needs a new cycling helmet, find me one | Samuel | | helmet
+look up gardening gloves for Rosie | Rosie | | gloves
+where can I buy a rose bush for Rose | Rose | |
+how much is a pony riding lesson for Daisy | Daisy | | pony
+train set for Theo for Christmas | Theo | | train
+find me a teddy for Teddy | Teddy | |
+Theodore wants a wooden railway, any deals | Theodore | | railway
+slippers for Grandad James size 9 | James | | slippers
+present ideas for James Mensah | James;Mensah | | present
+a warm coat for Aoife Brennan | Aoife;Brennan | | coat
+find me a cake for Priya | Priya | | cake
+Okafor family days out in Yorkshire | Okafor | | Yorkshire
+search the web for a birthday present for Eefa | Eefa | | present
+Ingle, look up kids headphones for Izzy and Will | Izzy;Will | | headphones
+any deals on matching pyjamas for Sam Rose Isla and Will | Sam;Rose;Isla;Will | | pyjamas
+find me a booster seat for Theo and Daisy | Theo;Daisy | | booster
+cheapest school shoes for Isla, Will and Daisy | Isla;Will;Daisy | | shoes
+what's on sale at John Lewis for Rosie | Rosie | | John Lewis
+look up Peppa Pig tickets for Teddy | Teddy | | Peppa
+find me swimming lessons near me for Izzy | Izzy | | swimming
+how much is a Nintendo Switch for Daisy | Daisy | | Nintendo
+search for a scooter for William age six | William | | scooter
+find me a reading lamp for Grandad James | James | | lamp
+any deals on Lego Duplo for Theodore | Theodore | | Duplo
+look up a thank you present for Priya | Priya | | thank
+SAM NEEDS RUNNING SHOES WHAT'S ON SALE | SAM | | RUNNING
+isla wants a mermaid tail swimsuit find me one | isla | | mermaid
+will needs wellies size 12 | will | | wellies
+izzy and billy want a trampoline, cheapest one | izzy;billy | | trampoline
+daisy wants riding boots | daisy | | riding
+theo likes trains look up train museums | theo | | museums
+rosie needs a new phone case for an iPhone 15 | rosie | | iPhone
+sammy wants a cycling jersey medium | sammy | | jersey
+Find me Christmas jumpers for Isla Okafor and William Okafor | Isla;William;Okafor | | jumpers
+look up a family railcard for the Okafors | Okafors | | railcard
+search the web for a gift for Aoife | Aoife | | gift
+look up shin pads for Billy, age 6 | Billy | | shin
+any deals on art sets for Daisy and Izzy | Daisy;Izzy | | art
+what's on sale for Rose and Sam at Marks and Spencer | Rose;Sam | | Marks
+find me a sledge for Will Theo and Isla | Will;Theo;Isla | | sledge
+Grandad James wants a new walking stick | James | | stick
+James Mensah's hearing aid batteries, cheapest | James;Mensah | |
+
+# Possessives
+Isla's school shoes size 2 | Isla | | shoes
+Sam’s bike needs a new tyre, look up 700x28c tyres | Sam | | tyres
+price of Will's football boots | Will | | boots
+Daisy's riding hat size, find me one | Daisy | | hat
+the Okafors' new kettle, any deals | Okafors | | kettle
+Izzys goggles broke, find new ones | Izzy | | goggles
+Theos train track pieces | Theo | | track
+Rosies birthday present ideas | Rosie | | birthday
+Billy's football boots size 13 | Billy | | football
+Samuel's work laptop bag | Samuel | | laptop
+Priya's birthday flowers delivery | Priya | | flowers
+Aoife's new running watch | Aoife | | watch
+Grandad James's slippers | James | | slippers
+Teddy's cot mattress | Teddy | | mattress
+William's lunchbox, any deals | William | | lunchbox
+Izzy's and Billy's school bags | Izzy;Billy | | bags
+Theodore's wellies size 7 | Theodore | | wellies
+Rose's car needs new wipers, find me some | Rose | | wipers
+Sammy's bike lock, cheapest | Sammy | | lock
+Daisy's ballet shoes | Daisy | | ballet
+
+# Heard slightly wrong
+find me goggles for Isler | Isler | | goggles
+Samual needs a helmet | Samual | | helmet
+dinosaur books for Willam | Willam | | dinosaur
+trains for Theodor | Theodor | | trains
+a present for Izzie | Izzie | | present
+slippers for Grandad Mensar | Mensar | | slippers
+the Okafur family railcard | Okafur | | railcard
+a warm coat for Aoifa | Aoifa | | coat
+cake for Priyah | Priyah | | cake
+Sammie's trainers | Sammie | | trainers
+Isla Okafur's swimming lessons | Isla;Okafur | | swimming
+Willliam needs boots | Willliam | | boots
+Theodore Okafor's nursery | Theodore;Okafor | |
+Daisy Okafor horse riding hat | Daisy;Okafor | | horse
+look up a scooter for Wiliam | Wiliam | | scooter
+present for Pria | Pria | | present
+Isle needs new goggles, look some up | | | goggles
+something for Samul's birthday | Samul | | birthday
+trains for Thiodore | Thiodore | | trains
+Brenan family day out | Brenan | |
+
+# Ordinary words beside names
+board games for James | James | | games
+Games Workshop paints for James | James | | Games;Workshop
+dairy free chocolate for Daisy | Daisy | | dairy
+Dairy Milk advent calendar for Daisy | Daisy | | Dairy
+Isle of Wight ferry prices for Isla | Isla | | Isle;Wight
+Samsung tablet for Sam | Sam | | Samsung
+Theory test practice book for Theo | Theo | | Theory
+Willow pattern plates for Will | Will | | Willow
+Roses chocolates for Rosie | Rosie | | Roses
+Jameson's whiskey for Grandad James | James | | whiskey
+Jamie Oliver cookbook for James | James | | Jamie;Oliver
+Theatre tickets for Theo | Theo | | Theatre
+Rosemary plants for Rose | Rose | | Rosemary
+same day delivery for Sam | Sam | | same
+Island holidays for Isla | Isla | | Island
+willing to pay up to 30 pounds for Will's boots | Will | | willing
+Daisy chains craft kit for Teddy | Teddy | | craft
+Games for a 9 year old | | | Games
+dairy free milk deals | | | dairy
+James Bond DVD box set | James | | Bond
+
+# Addresses and postcodes
+plumbers near LS6 2QT | LS6 2QT | | plumbers
+takeaway deals near ls6 2qt | ls6 2qt | | takeaway
+my postcode is L S six two Q T, find me a window cleaner | LS6 2QT | | window
+electricians in LS6 | LS6 | | electricians
+dog groomers around HX7 8AB | HX7 8AB | | groomers
+find a locksmith for 14 Larch Grove | 14 Larch Grove;Larch | | locksmith
+parcel collection near 22 Acacia Avenue | 22 Acacia Avenue;Acacia | | parcel
+flat 3, 9 Oak Road Leeds broadband deals | Flat 3;9 Oak Road | | broadband
+near 14 Larch Grove LS6 2QT any good pizza | Larch;LS6 2QT | | pizza
+Larch Grove bin collection day | Larch | | bin
+what's on in LS6 this weekend | LS6 | | weekend
+postcode HX7 8AB cleaners | HX7 8AB | | cleaners
+window fitters near M4 4AB | M4 4AB | | fitters
+gutter cleaning at 7 Elm Close | 7 Elm Close | | gutter
+skip hire for 102 Beech Hill Road | 102 Beech Hill Road | | skip
+Sam's at 14 Larch Grove, find a taxi firm | Sam;Larch | | taxi
+food bank near BD7 1AQ | BD7 1AQ | | food
+nurseries in the LS6 area | LS6 | |
+tree surgeon near 3 Willow Mews | 3 Willow Mews | | tree
+removal firms from LS6 2QT to YO1 7HH | LS6 2QT;YO1 7HH | | removal
+
+# Phone numbers, emails and account numbers
+call 07700 900123 about the boiler, who is it | 07700900123 | | boiler
+is 0113 496 0123 a scam number | 01134960123 | | scam
+who called me from +44 7700 900456 | 447700900456 | |
+oh seven seven double oh nine double oh four five six who is this | 07700900456 | |
+email sam.okafor@example.com about returns, find the policy | sam.okafor@example.com;Sam;Okafor | | returns
+rosie at example dot co dot uk is my email, find a newsletter | example;Rosie | | newsletter
+sort code 20-00-00 account 31926819 is that bank real | 31926819;200000 | | bank
+my card 4111 1111 1111 1111 was charged twice, how do I complain | 4111111111111111 | | complain
+NI number AB 12 34 56 C lost card replacement | AB123456C | | replacement
+NHS number 943 476 5919 how do I register | 9434765919 | | register
+my number is 07700 900789 find me a plumber | 07700900789 | | plumber
+account number 12345678 bank charges refund | 12345678 | | refund
+phone Rose on 07700900111 | Rose;07700900111 | |
+tel 0113 496 0000 who owns it | 01134960000 | |
+ring 07700-900-222 about the car | 07700900222 | | car
+my email is izzy.o@example.org find a pen pal site | izzy.o@example.org;Izzy | | pen
+oh one one three four nine six oh one two three is that a dentist | 01134960123 | | dentist
+seven seven double oh nine oh oh three three three | 77009003333 | |
+Isla's email is isla2017@example.net | isla2017@example.net;Isla | |
+Theo's account 44556677 at the nursery | Theo;44556677 | |
+my mobile is plus four four seven seven double oh nine double oh five five five | 447700900555 | |
+policy number 5512 3344 9876 home insurance claim | 551233449876 | | insurance
+card ending 4242 4242 4242 4242 refund | 4242424242424242 | | refund
+sam dot okafor at example dot com is getting spam | example;sam;okafor | | spam
+contact will@example.com about the trip | will@example.com;will | | trip
+
+# Dates of birth
+Isla was born on 3 June 2017, find a party venue | Isla;3 June 2017;2017 | | venue
+date of birth 14/03/1984 passport renewal | 14031984 | | passport
+Will's birthday is the twelfth of February 2020 | Will;2020;twelfth | |
+born 12.09.2014 horse riding insurance | 12092014 | | insurance
+DOB: March 3rd, 1984 life insurance quotes | 1984 | | quotes
+Theo born on the fifth of January, nursery places | Theo;fifth | | nursery
+book a table for 3 June 2027 | | | 2027
+my birthday is 1st April 1986, any birthday freebies | 1986 | | freebies
+Daisy's date of birth is 9/9/2014 for the riding club | Daisy;992014 | | riding
+born in 2017, what reading age books | 2017 | | books
+Sam born 21st March 1984, cycling club membership | Sam;1984 | | cycling
+Rose born on the 2nd of May 1986 | Rose;1986 | |
+William's birthday was 4 Feb 2020 party ideas | William;2020 | | party
+teddy born 18 January 2023 baby group | teddy;2023 | | baby
+my DOB is 01-01-1990 | 01011990 | |
+events on 20 December 2026 in Leeds | 20 December 2026 | | events
+concerts on 14 Feb 2027 | | | 2027
+Izzy's birthday is in June, party ideas | Izzy | | June
+born 2014 age group football | 2014 | | football
+James Mensah born 7 July 1950 | James;Mensah;1950 | |
+
+# For step 2: other names, schools, workplaces, health
+Hillside Primary uniform for Isla | Isla | Hillside Primary | uniform
+St Barnabas school jumper for Will age 6 | Will | St Barnabas | jumper
+parking near Leeds General Infirmary where I work | | Leeds General Infirmary | parking
+ADHD fidget toys for Daisy | Daisy | ADHD | fidget
+coeliac friendly birthday cake for Izzy | Izzy | coeliac | cake
+epilepsy alarm for Theo's bed | Theo | epilepsy | alarm
+present for my friend Jasmine Patel | | Jasmine;Patel | present
+Mrs Hargreaves leaving gift from the class | | Hargreaves | gift
+Kirkstall Valley Primary term dates | | Kirkstall Valley Primary | term
+Sam's office at Deloitte Leeds, where to park | Sam | Deloitte |
+insulin cool bag for Rose | Rose | insulin | bag
+autism friendly cinema for William | William | autism | cinema
+asthma inhaler spacer for Billy | Billy | asthma |
+Ollie from Will's class, party ideas | Will | Ollie | party
+Oakwood Nursery fees | | Oakwood Nursery | fees
+Dr Ahmed's surgery opening times | | Ahmed | opening
+Priya's work at Arup christmas party outfit | Priya | Arup | outfit
+Leeds Grammar School open day for Daisy | Daisy | Leeds Grammar School | open
+physio for Rosie's knee | Rosie | knee | physio
+dyslexia books for Isla | Isla | dyslexia | books
+gluten free pizza for Sam's coeliac disease | Sam | coeliac | pizza
+present for Mr Thornton, Will's teacher | Will | Thornton | present
+Brownies uniform for Isla's pack at St Chad's | Isla | St Chad's | uniform
+Rose works at Barclays, commuter bike | Rose | Barclays | bike
+anxiety books for Daisy age 12 | Daisy | anxiety | books
+cerebral palsy friendly days out for Theo | Theo | cerebral palsy | days
+birthday present for Noah Fitzgerald in Isla's class | Isla | Noah;Fitzgerald | present
+sleepover gifts for Izzy and her friend Maya | Izzy | Maya | gifts
+diabetes snacks for Grandad James | James | diabetes | snacks
+Headingley swimming club kit for Izzy | Izzy | Headingley | kit
+Sam's manager Karen's leaving card | Sam | Karen | card
+eczema cream for Teddy | Teddy | eczema | cream
+Roundhay School uniform shop for Daisy | Daisy | Roundhay School | uniform
+my doctor at Kirkstall Health Centre | | Kirkstall Health Centre |
+ear infection drops for Will | Will | ear infection | drops
+Rosie's colleague Dev is leaving | Rosie | Dev |
+wheelchair accessible days out for Grandad James | James | wheelchair |
+Isla's best friend Freya birthday present | Isla | Freya | present
+Little Acorns nursery for Teddy | Teddy | Little Acorns |
+migraine glasses for Rose | Rose | migraine | glasses
+Sam works for Leeds City Council, cycle to work scheme | Sam | Leeds City Council | cycle
+asthma friendly pets for Daisy | Daisy | asthma | pets
+Bramley Park Academy PE kit for Will | Will | Bramley Park Academy | PE
+food allergy restaurant for Isla's nut allergy | Isla | nut allergy | restaurant
+autism parent support groups near me | | autism | support
+Mrs Okoye from the school, retirement present | | Okoye | retirement
+Theodore's speech therapy toys | Theodore | speech therapy | toys
+Billy's broken arm cast cover for swimming | Billy | broken arm | swimming
+birthday cake for Grace from Rosie's work | Rosie | Grace | cake
+Aoife's pregnancy pillow | Aoife | pregnancy | pillow
+
+# Everyday searches with no names
+what's on sale at Currys this weekend | | | Currys
+any deals on air fryers | | | air
+find me a cheap flight to Dublin in March | | | Dublin
+how much is a Ninja air fryer at Argos | | | Ninja
+look up opening times for Leeds Kirkgate Market | | | Kirkgate
+search the web for the best family board games | | | games
+find me a 4 slice toaster under £40 | | | toaster;£40
+what's the cheapest Sky broadband deal | | | broadband
+any deals on Christmas trees near me | | | trees
+how much is a family ticket to York Minster | | | York
+find me wellies size 12 under twenty pounds | | | wellies
+look up the price of a PS5 at Tesco | | | PS5;Tesco
+what's on at the cinema this weekend | | | cinema
+cheapest petrol near Headingley | | | petrol
+find me a dishwasher with next day delivery | | | dishwasher
+search for Lego Star Wars sets on offer | | | Star Wars
+how much are Jet2 holidays to Majorca in August | | | Majorca
+any deals on Pampers size 4 | | | Pampers
+what's the price of a 2 litre bottle of Coke at Asda | | | Coke;Asda
+look up the M25 roadworks | | | M25
+B12 vitamins at Boots | | | B12;Boots
+A4 paper 500 sheets cheapest | | | A4
+iPhone 15 cases, any deals | | | iPhone
+find me a 12 inch pizza stone | | | pizza
+how much is an Oyster card for a day in London | | | Oyster
+what about under £20 | | | £20
+the 7 day weather for Leeds | | | weather
+find me a 1 2 3 4 5 6 7 8 9 counting book | | | counting
+size 10 11 12 football boots | | | boots
+any deals on 65 inch TVs | | | TVs
