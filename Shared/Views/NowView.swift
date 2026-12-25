@@ -33,11 +33,11 @@ struct NowView: View {
             ScrollView {
                 VStack(spacing: 36) {
                     // The serif, as on the Board's date (docs/design/brand.md).
-                    Text(now.formatted(date: .omitted, time: .shortened))
+                    Text(now.formatted(.dateTime.hour().minute()))
                         .font(.system(.largeTitle, design: .serif, weight: .semibold))
                         .monospacedDigit()
                         .contentTransition(.numericText())
-                        .accessibilityLabel("Now, \(now.formatted(date: .omitted, time: .shortened))")
+                        .accessibilityLabel("Now, \(now.formatted(.dateTime.hour().minute()))")
                         .accessibilityAddTraits(.isHeader)
 
                     if focus.isEmpty && current.isEmpty {
@@ -54,7 +54,7 @@ struct NowView: View {
                                         if let person = event.person {
                                             Text(person).font(.subheadline).foregroundStyle(Brand.inkMuted)
                                         }
-                                        Text("Until \(event.end.formatted(date: .omitted, time: .shortened))")
+                                        Text("Until \(event.end.formatted(.dateTime.hour().minute()))")
                                             .foregroundStyle(Brand.inkMuted)
                                         if let left = DayTimeline.remaining(event, now: now) {
                                             Text(left).font(.subheadline.weight(.semibold)).monospacedDigit()

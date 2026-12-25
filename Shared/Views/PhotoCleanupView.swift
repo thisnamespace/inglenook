@@ -218,13 +218,13 @@ struct PhotoCleanupView: View {
     private func similarTitle(_ group: SimilarShots) -> String {
         let date = (group.kept + group.extras).compactMap(\.created).min()
         let size = group.kept.count + group.extras.count
-        return "\(size) similar" + (date.map { ", " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "")
+        return "\(size) similar" + (date.map { ", " + $0.formatted(Date.FormatStyle(date: .abbreviated).hour().minute()) } ?? "")
     }
 
     private func burstTitle(_ burst: BurstExtras) -> String {
         let date = (burst.kept + burst.extras).compactMap(\.created).min()
         let size = burst.kept.count + burst.extras.count
-        return "Burst of \(size)" + (date.map { ", " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "")
+        return "Burst of \(size)" + (date.map { ", " + $0.formatted(Date.FormatStyle(date: .abbreviated).hour().minute()) } ?? "")
     }
 
     private var canMove: Bool { model.vault.policy.allows(.write, on: .photos) }

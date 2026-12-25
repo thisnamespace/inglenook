@@ -1230,7 +1230,7 @@ struct KnowsView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(kept.listings, id: \.self) { Text($0) }
-                        Text("Kept \(kept.savedAt.formatted(date: .abbreviated, time: .shortened))")
+                        Text("Kept \(kept.savedAt.formatted(Date.FormatStyle(date: .abbreviated).hour().minute()))")
                             .font(.footnote)
                             .foregroundStyle(Brand.inkMuted)
                     }
@@ -1248,7 +1248,7 @@ struct KnowsView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(thread.listings, id: \.self) { Text($0) }
-                        Text("Last used \(thread.touchedAt.formatted(date: .abbreviated, time: .shortened))")
+                        Text("Last used \(thread.touchedAt.formatted(Date.FormatStyle(date: .abbreviated).hour().minute()))")
                             .font(.footnote)
                             .foregroundStyle(Brand.inkMuted)
                     }

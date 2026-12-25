@@ -272,7 +272,7 @@ struct TidyView: View {
     private func when(_ event: TidyEvent) -> String {
         event.isAllDay
             ? event.start.formatted(date: .abbreviated, time: .omitted) + ", all day"
-            : event.start.formatted(date: .abbreviated, time: .shortened)
+            : event.start.formatted(Date.FormatStyle(date: .abbreviated).hour().minute())
     }
 
     private func completedText(_ reminder: TidyReminder, _ library: TidyLibrary) -> String {

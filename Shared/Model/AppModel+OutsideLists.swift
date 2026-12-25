@@ -77,7 +77,7 @@ extension AppModel {
             }
         }
         outsideListNotes[key] = failed == 0
-            ? "In step with \(current.name) at \(Date().formatted(date: .omitted, time: .shortened))."
+            ? "In step with \(current.name) at \(Date().formatted(.dateTime.hour().minute()))."
             : "\(failed) \(failed == 1 ? "change" : "changes") couldn't be written to \(current.name). Inglenook will try again."
     }
 
@@ -186,7 +186,7 @@ extension AppModel {
               current.access != .off else { return }
         let plan = ListBridge.plan(for: current, open: open, list: vault.meals.list)
         guard !plan.isEmpty else {
-            outsideListNotes[key] = "In step with \(current.name) at \(Date().formatted(date: .omitted, time: .shortened))."
+            outsideListNotes[key] = "In step with \(current.name) at \(Date().formatted(.dateTime.hour().minute()))."
             return
         }
         changed = true
@@ -220,7 +220,7 @@ extension AppModel {
             book.outsideLists.sort { $0.kind.rawValue < $1.kind.rawValue }
         }
         outsideListNotes[key] = failed == 0
-            ? "In step with \(current.name) at \(Date().formatted(date: .omitted, time: .shortened))."
+            ? "In step with \(current.name) at \(Date().formatted(.dateTime.hour().minute()))."
             : "\(failed) \(failed == 1 ? "change" : "changes") couldn't be written to \(current.name). Inglenook will try again."
     }
 }

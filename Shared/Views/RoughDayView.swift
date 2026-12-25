@@ -56,7 +56,7 @@ struct RoughDaySheet: View {
                     Toggle(isOn: binding(move.id)) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(move.reminder.title)
-                            Text("To tomorrow" + (move.reminder.dueHasTime ? ", \(move.to.formatted(date: .omitted, time: .shortened))" : ""))
+                            Text("To tomorrow" + (move.reminder.dueHasTime ? ", \(move.to.formatted(.dateTime.hour().minute()))" : ""))
                                 .font(.footnote)
                                 .foregroundStyle(Brand.inkMuted)
                         }

@@ -48,10 +48,10 @@ public enum PrivateCloudStatus: String, Sendable, Equatable, CaseIterable {
     /// The daily-limit message with the time it resets, when Apple gives one.
     public static func dailyLimitMessage(resetsAt reset: Date?, now: Date, calendar: Calendar = .current) -> String {
         guard let reset, reset > now else { return PrivateCloudStatus.dailyLimitReached.message }
-        let time = reset.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: calendar.timeZone))
+        let time = reset.formatted(Date.FormatStyle(timeZone: calendar.timeZone).hour().minute())
         let day = calendar.isDate(reset, inSameDayAs: now) ? "today at \(time)"
             : calendar.isDate(reset, inSameDayAs: calendar.date(byAdding: .day, value: 1, to: now) ?? now) ? "tomorrow at \(time)"
-            : reset.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, timeZone: calendar.timeZone))
+            : reset.formatted(Date.FormatStyle(date: .abbreviated, timeZone: calendar.timeZone).hour().minute())
         return "You've used today's Private Cloud Compute allowance. It resets \(day); until then, choose another brain in Settings or add events by hand."
     }
 }

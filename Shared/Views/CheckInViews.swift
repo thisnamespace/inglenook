@@ -138,7 +138,7 @@ struct CheckInSheet: View {
                             Button("In 30 minutes") { answer(.later(until: Date().addingTimeInterval(30 * 60))) }
                             Button("In 1 hour") { answer(.later(until: Date().addingTimeInterval(60 * 60))) }
                             if let after = model.afterNextEvent() {
-                                Button("After my next event, at \(after.formatted(date: .omitted, time: .shortened))") {
+                                Button("After my next event, at \(after.formatted(.dateTime.hour().minute()))") {
                                     answer(.later(until: after))
                                 }
                             }
@@ -666,7 +666,7 @@ enum CheckInText {
         return "\(days), \(times)" + (checkIn.keepAsking ? ", keeps asking" : "")
     }
 
-    static func time(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
+    static func time(_ date: Date) -> String { date.formatted(.dateTime.hour().minute()) }
 
     static func clock(_ minutes: Int) -> String { time(CheckInEditor.date(minutes)) }
 
