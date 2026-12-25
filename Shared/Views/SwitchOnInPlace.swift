@@ -165,6 +165,40 @@ struct SourceOffCard: View {
     }
 }
 
+/// Rows for Ask when a source it would answer from is off: Inglenook's own line on what Ask can't
+/// see, never the brain's, then the way to switch it on. Under the empty state it asks only when
+/// the walk-through never did, as the other tabs do. Under an answer about the week, the person has
+/// just asked for what the source holds, so the choice is offered there whatever they chose before,
+/// as a form they opened to add something offers it. Nothing while the source may be read.
+struct AskSourceOffRows: View {
+    @Environment(AppModel.self) private var model
+    let id: ConnectorID
+    /// True under an answer, false under Ask's empty state.
+    var underAnswer = false
+    @State private var refused = false
+
+    var body: some View {
+        if let why = model.vault.whyOff(id) {
+            Label(line, systemImage: id.offSymbol)
+            if underAnswer || why == .notAsked {
+                SwitchOnChoices(id: id, refused: $refused)
+                if refused { SystemRefusedRows(id: id) }
+            } else {
+                // Off by choice: it isn't asked again here, and Settings is one tap away.
+                SourceSettingsLink(id: id)
+            }
+        }
+    }
+
+    private var line: String {
+        switch (id, underAnswer) {
+        case (.reminders, false): "Reminders are off, so Ask can't see what's to do."
+        case (_, false): "Calendars are off, so Ask can't see what's on."
+        default: "\(id.offTitle), so this answer couldn't see them."
+        }
+    }
+}
+
 /// Rows for a screen that adds or changes something in a source Inglenook may not write to: what
 /// is so, and the change in place. Where the person chose Read only in the walk-through and the
 /// screen is only showing, `offers` is false and it says so without asking again.

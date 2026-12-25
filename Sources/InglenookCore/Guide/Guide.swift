@@ -58,6 +58,35 @@ public enum AskShortcut: String, Sendable, CaseIterable, Identifiable {
     }
 }
 
+/// Which of the family's diary sources a question in Ask is about, so Ask can say in its own words
+/// when one of them is off and the answer couldn't see it. Plain code matches the words: the brain
+/// is told nothing about it and never has to say what it didn't see.
+public enum AskSourcesOff {
+    /// Calendars, reminders or both, for a question about what's on or what's to do.
+    public static func about(_ question: String) -> [ConnectorID] {
+        let lowered = question.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+        let words = Set(lowered.split { !$0.isLetter }.map(String.init))
+        func has(_ any: String...) -> Bool { any.contains(where: words.contains) }
+        var sources: [ConnectorID] = []
+        let days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+        if has("calendar", "calendars", "event", "events", "diary", "week", "weekend", "today", "tonight",
+               "tomorrow", "busy", "free", "plans", "planned", "schedule", "appointment", "appointments",
+               "month", "clash", "clashes") || days.contains(where: words.contains) || lowered.contains("what's on") {
+            sources.append(.calendar)
+        }
+        if has("reminder", "reminders", "remind", "todo", "todos", "task", "tasks", "due", "overdue")
+            || lowered.contains("to do") || lowered.contains("to-do") {
+            sources.append(.reminders)
+        }
+        return sources
+    }
+
+    /// The sources a question is about that Inglenook may not read, so the answer didn't see them.
+    public static func unseen(by question: String, policy: AccessPolicy) -> [ConnectorID] {
+        about(question).filter { !policy.allows(.read, on: $0) }
+    }
+}
+
 /// The first-run list on Today: what to switch on, in order, each with what the manifest says it
 /// reads. Every source still starts off; a step only opens that source's own screen.
 public enum SetupStep: String, Sendable, CaseIterable, Identifiable {
