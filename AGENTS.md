@@ -56,11 +56,12 @@ Each rule keeps its number: code comments and tests cite them. Rules 1, 6 and 10
     - **It holds no title, name or words of the family's beyond what the briefing level allows**, or it is sealed so that only a key in the vault opens it.
     - **It goes when what it belongs to goes**: deleted with its check-in, or when its source is switched off.
 
-    Four things pass today. The README's table "What shows outside the lock" lists them at each briefing level.
+    Five things pass today. The README's table "What shows outside the lock" lists them at each briefing level.
     - **`LockScreenSettings`** holds only what the user's briefing level allows, and the widget, Siri intents and notifications show nothing beyond that level.
     - **The check-in ledger** (`CheckInLedger`) is the one thing written from the lock screen. Done on a check-in, from its notification, the widget or Siri, adds a line with the check-in's random id, the day and the time, and never a title, name or question. Unlocking moves the lines into the vault and empties the file.
     - **A check-in's voice clip** (`CheckInClipStore`) is a short sound file iOS plays as a notification's sound. It says no more than the briefing level allows, and is deleted with its check-in.
     - **Capture's sealed inbox** (`CaptureInbox`) holds a public key and at most 10 items sealed to it, each the text the share extension read on the device, never the image. An item is deleted when Inglenook next unlocks or after 24 hours. Only the private key in the vault opens them, and switching Capture off deletes the key and the inbox.
+    - **The quiet inbox** (`QuietInbox`), for the "Save for Inglenook" Shortcuts action, which never opens the app (Michael's decision, 26 Dec 2026). It holds at most 50 items sealed to Capture's public key, each the text or link a Shortcut handed over, with security codes refused. An item is deleted once Inglenook reads it, or unread after 3 days; a setting can make it fewer items or fewer days, never more. When it is full nothing is kept and a count of missed items goes up, which Inglenook reports and resets: the count is a number and nothing else. At most one notification a day says only how many are waiting, and remembers only the day it went. Switching Capture off deletes it with the key.
 
     Anything else that changes data opens the app and goes through Face ID and rule 4.
 11. `Shared/Briefing/` is compiled into the widget. Keep it free of the vault, keys, the brain and the network.

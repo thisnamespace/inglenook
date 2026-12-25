@@ -271,12 +271,22 @@ public struct CaptureInboxFolder: Sendable {
     public func erase() {
         try? FileManager.default.removeItem(at: inboxURL)
         try? FileManager.default.removeItem(at: publicKeyURL)
+        // The quiet inbox is sealed to the same key, so it goes with it.
+        QuietInboxFolder(root: root).erase()
     }
 
     // MARK: Files
 
-    static func write(_ data: Data, to url: URL) throws {
+    /// - Parameter whileLocked: for the quiet inbox, which a Shortcut may run while the phone is
+    ///   locked. Readable once the phone has been unlocked after starting up; what it holds is sealed
+    ///   to a key only the vault has, so that opens nothing.
+    static func write(_ data: Data, to url: URL, whileLocked: Bool = false) throws {
         #if os(iOS)
+        if whileLocked {
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            excludeFromBackup(url)
+            return
+        }
         // Unreadable while the phone is locked.
         try data.write(to: url, options: [.atomic, .completeFileProtection])
         #else
