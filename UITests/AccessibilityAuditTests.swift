@@ -334,6 +334,9 @@ final class AccessibilityAuditTests: XCTestCase {
 
         try auditAtLargeText(app, "Today with the first-run list", into: &findings)
         tapWhenVisible(away, in: app)
+        // On an iPad at this size the tab view opens as a sidebar over Today, and a first tap
+        // beside it only closes it.
+        if !away.waitForNonExistence(timeout: 3) { tapWhenVisible(away, in: app) }
         XCTAssertTrue(away.waitForNonExistence(timeout: 3), "The list stays after Put this list away")
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
