@@ -195,7 +195,6 @@ enum AppTab: Hashable, CaseIterable {
 
 struct MainTabs: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var typeSize
     /// This window's tab, once one is chosen in it. Until then it shows the tab last in front, which
     /// the model keeps through a lock: unlocking returns to where you were, not to Today.
     @State private var chosen: AppTab?
@@ -223,11 +222,6 @@ struct MainTabs: View {
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
         }
         .tabViewStyle(.sidebarAdaptable)
-        // On an iPad at the accessibility text sizes the top bar runs out of room, and Settings
-        // went behind its ">" on an iPad mini. The sidebar lists all five, so it is the default there.
-        #if os(iOS)
-        .defaultAdaptableTabBarPlacement(typeSize.isAccessibilitySize ? .sidebar : .automatic)
-        #endif
         #if DEBUG
         // Test mode only: opens what a screenshot asked for (`AppModel+ShotsForTests.swift`).
         .task { await model.openForScreenshot() }
