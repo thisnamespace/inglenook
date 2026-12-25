@@ -228,6 +228,14 @@ public enum SkillBook {
         skills[index].draft.schedule = schedule
     }
 
+    /// Approves a skill waiting for the family's tap. Its runs count from now, so a time that
+    /// passed while it waited doesn't make it run the moment it is approved.
+    public static func approve(_ id: Skill.ID, now: Date, in skills: inout [Skill]) {
+        guard let index = skills.firstIndex(where: { $0.id == id }), skills[index].status == .proposed else { return }
+        skills[index].status = .approved
+        skills[index].createdAt = now
+    }
+
     /// Approved skills whose time has come since they last ran.
     public static func due(_ skills: [Skill], now: Date, calendar: Calendar) -> [Skill] {
         skills.filter { skill in

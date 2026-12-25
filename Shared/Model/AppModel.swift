@@ -1876,7 +1876,11 @@ final class AppModel {
         update { vault in
             guard let index = vault.skills.firstIndex(where: { $0.id == id }) else { return }
             if status == .approved && !SkillBook.problems(with: vault.skills[index].draft, policy: vault.policy).isEmpty { return }
-            vault.skills[index].status = status
+            if status == .approved, vault.skills[index].status == .proposed {
+                SkillBook.approve(id, now: Date(), in: &vault.skills)
+            } else {
+                vault.skills[index].status = status
+            }
         }
     }
 

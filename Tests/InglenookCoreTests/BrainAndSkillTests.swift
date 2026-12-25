@@ -259,6 +259,22 @@ struct SkillTests {
         #expect(SkillBook.due([skill], now: date("2026-12-07T20:00:00Z"), calendar: london).isEmpty)
         #expect(SkillBook.due([skill], now: date("2026-12-08T07:30:00Z"), calendar: london).count == 1)
     }
+
+    /// A skill proposed on Monday for 07:00 daily and approved on Wednesday at 08:00 waits for
+    /// Thursday's 07:00: the mornings that passed while it waited don't make it run at once.
+    @Test func anApprovedSkillCountsFromItsApproval() {
+        var skills = [Skill(draft: SkillDraft(name: "Daily", instruction: "x", schedule: SkillSchedule(kind: .daily, hour: 7, minute: 0)),
+                            status: .proposed, origin: .brain, createdAt: date("2026-12-07T09:00:00Z"))]
+        let approved = date("2026-12-09T08:00:00Z")
+        SkillBook.approve(skills[0].id, now: approved, in: &skills)
+        #expect(skills[0].status == .approved)
+        #expect(SkillBook.due(skills, now: date("2026-12-09T08:05:00Z"), calendar: london).isEmpty)
+        #expect(SkillBook.due(skills, now: date("2026-12-10T07:30:00Z"), calendar: london).count == 1)
+        // Approve only takes a skill that is waiting: a paused one stays paused.
+        var paused = [Skill(draft: skills[0].draft, status: .paused, origin: .brain, createdAt: approved)]
+        SkillBook.approve(paused[0].id, now: approved, in: &paused)
+        #expect(paused[0].status == .paused)
+    }
 }
 
 @Suite("Clashes")
