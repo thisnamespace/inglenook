@@ -50,12 +50,12 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
         // writes over what was there and an event's guests may be told, so it always waits for a tap.
         ToolDescriptor(id: "calendar.update", connector: .calendar, effect: .write,
                        summary: "Change an event's title or time",
-                       arguments: ["eventID": "id from the context", "title": "optional new title",
+                       arguments: ["eventID": "id from the context, copied whole with its date", "title": "optional new title",
                                    "start": "optional new ISO 8601 date and time",
                                    "end": "optional new ISO 8601 date and time"],
                        alwaysConfirm: true),
         ToolDescriptor(id: "calendar.delete", connector: .calendar, effect: .write,
-                       summary: "Delete an event", arguments: ["eventID": "id from the context"],
+                       summary: "Delete an event", arguments: ["eventID": "id from the context, copied whole with its date"],
                        alwaysConfirm: true),
         // Tidy (roadmap 3.6). Never in a read-only, subscribed or birthday calendar, never a repeating event.
         ToolDescriptor(id: "calendar.deleteMany", connector: .calendar, effect: .write,
@@ -130,7 +130,7 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
                        alwaysConfirm: true),
         ToolDescriptor(id: "calendar.invite", connector: .invites, effect: .write,
                        summary: "Share an event as an invite",
-                       arguments: ["eventID": "id from the context"],
+                       arguments: ["eventID": "id from the context, copied whole with its date"],
                        alwaysConfirm: true),
         ToolDescriptor(id: "shortcuts.run", connector: .shortcuts, effect: .write,
                        summary: "Run one of your Shortcuts",

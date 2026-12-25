@@ -86,12 +86,25 @@ final class DeviceSources {
         CalendarReader.events(store: store, from: start, to: end, personTags: personTags, hidden: hidden)
     }
 
-    /// One event by id, read live for an invite. Nil when it's gone or Calendars aren't allowed.
-    /// Notes are left out: an invite never carries them.
-    func event(id: String, personTags: [String: String]) -> FamilyEvent? {
-        guard calendarAllowed, let event = store.event(withIdentifier: id) else { return nil }
+    // MARK: Finding one occurrence
+
+    /// The one day of an event that `id` names (`FamilyEvent.id`: the identifier and the occurrence
+    /// date). Never the first day of a series in its place: a day that can't be found is refused,
+    /// with a message that names it.
+    func occurrence(_ id: String, title: String? = nil) throws -> EKEvent {
+        guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
+        switch OccurrenceResolver.resolve(EventOccurrenceRef(token: id), in: EventKitOccurrences(store: store), title: title) {
+        case .success(let event): return event
+        case .failure(let refusal): throw DeviceSourceError.invalid(refusal.message)
+        }
+    }
+
+    /// One event by id, read live for an invite. Throws when that day is gone or Calendars aren't
+    /// allowed. Notes are left out: an invite never carries them.
+    func event(id: String, personTags: [String: String]) throws -> FamilyEvent {
+        let event = try occurrence(id)
         return FamilyEvent(
-            id: event.eventIdentifier ?? id, title: event.title ?? "Untitled",
+            id: CalendarReader.reference(of: event), title: event.title ?? "Untitled",
             start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
             calendarID: event.calendar.calendarIdentifier, calendarTitle: event.calendar.title,
             location: event.location, person: personTags[event.calendar.calendarIdentifier],
@@ -102,7 +115,7 @@ final class DeviceSources {
     // Titles for the card under "Waiting for you", read live so it names what it would change.
 
     func eventTitle(id: String) -> String? {
-        guard calendarAllowed, let event = store.event(withIdentifier: id) else { return nil }
+        guard let event = try? occurrence(id) else { return nil }
         return event.title ?? "Untitled"
     }
 
@@ -163,13 +176,16 @@ final class DeviceSources {
         event.calendar = calendar(forPerson: arguments["person"], personTags: personTags, type: .event)
             ?? store.defaultCalendarForNewEvents
         try store.save(event, span: .thisEvent, commit: true)
-        return ("Added \(title) to \(event.calendar.title)", event.eventIdentifier)
+        return ("Added \(title) to \(event.calendar.title)", CalendarReader.reference(of: event))
     }
 
-    /// Undoes an event Inglenook added a moment ago.
+    /// Undoes an event Inglenook added a moment ago. It was added as a one-off, so one that has
+    /// since become part of a series is left alone.
     func removeEvent(id: String) throws {
-        guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
-        guard let event = store.event(withIdentifier: id) else { throw DeviceSourceError.notFound }
+        let event = try occurrence(id)
+        guard !event.hasRecurrenceRules, !event.isDetached else {
+            throw DeviceSourceError.invalid("\(event.title ?? "That event") now repeats, so Inglenook left it alone. Change it in Calendar.")
+        }
         try store.remove(event, span: .thisEvent, commit: true)
     }
 
@@ -178,7 +194,8 @@ final class DeviceSources {
     /// changed. A new start with no new end keeps the event as long as it was.
     func updateEvent(_ arguments: [String: String]) throws -> String {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
-        guard let id = arguments["eventID"], let event = store.event(withIdentifier: id) else { throw DeviceSourceError.notFound }
+        guard let id = arguments["eventID"], !id.isEmpty else { throw DeviceSourceError.badArgument("event") }
+        let event = try occurrence(id)
         guard event.calendar.allowsContentModifications else {
             throw DeviceSourceError.invalid("That event is in a calendar that can't be changed.")
         }
@@ -195,23 +212,21 @@ final class DeviceSources {
         guard !title.isEmpty || start != nil || end != nil else { throw DeviceSourceError.badArgument("change") }
         let was = event.title ?? "the event"
         if !title.isEmpty { event.title = title }
-        if let start {
-            let length: TimeInterval = event.endDate.timeIntervalSince(event.startDate)
-            event.startDate = start
-            event.endDate = start.addingTimeInterval(event.isAllDay ? max(length, 0) : max(length, 60))
-        }
-        if let end {
-            let first: Date = event.startDate
-            event.endDate = event.isAllDay ? max(end, first) : max(end, first.addingTimeInterval(60))
-        }
+        let times = OccurrenceChange.times(start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
+                                           newStart: start, newEnd: end)
+        event.startDate = times.start
+        event.endDate = times.end
+        // This day only: the rest of the series keeps its time and title.
         try store.save(event, span: .thisEvent, commit: true)
         return "Changed \(was)"
     }
 
     func deleteEvent(_ arguments: [String: String]) throws -> String {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
-        guard let id = arguments["eventID"], let event = store.event(withIdentifier: id) else { throw DeviceSourceError.notFound }
+        guard let id = arguments["eventID"], !id.isEmpty else { throw DeviceSourceError.badArgument("event") }
+        let event = try occurrence(id)
         let title = event.title ?? "the event"
+        // This day only. A repeating event keeps every other day.
         try store.remove(event, span: .thisEvent, commit: true)
         return "Deleted \(title)"
     }
@@ -233,9 +248,10 @@ final class DeviceSources {
         let hadGuests: Bool
     }
 
-    /// A copy of an event as it is now, taken just before a delete the person confirmed.
+    /// A copy of the occurrence as it is now, taken just before a delete the person confirmed: the
+    /// day being deleted, with any change made to that day alone, never the series' first day.
     func copyOfEvent(id: String) -> EventCopy? {
-        guard calendarAllowed, let event = store.event(withIdentifier: id) else { return nil }
+        guard let event = try? occurrence(id) else { return nil }
         return EventCopy(
             title: event.title ?? "Untitled", calendarID: event.calendar.calendarIdentifier,
             start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
@@ -245,7 +261,9 @@ final class DeviceSources {
     }
 
     /// Undo for a delete from Today: adds the event back to the calendar it was in, as one event.
-    /// A repeating event comes back as the one occurrence that was deleted.
+    /// A repeating event comes back as the one occurrence that was deleted, as a one-off on that day
+    /// with no repeat rule: iOS lets no app take a deleted day out of a series' exceptions, and a new
+    /// rule would make a second series. Every other day is left as it is.
     func restoreEvent(_ copy: EventCopy) throws -> String {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
         guard let calendar = store.calendar(withIdentifier: copy.calendarID), calendar.allowsContentModifications else {
@@ -337,10 +355,13 @@ final class DeviceSources {
             .sorted { ($0.account, $0.title) < ($1.account, $1.title) }
     }
 
-    /// Whether an event is one of a series. Read as it is asked; nothing is kept.
+    /// Whether an event is one of a series. Read as it is asked; nothing is kept. Whether it repeats
+    /// belongs to the series, so the look-up by identifier alone answers it.
     func eventRepeats(id: String) -> Bool {
-        guard calendarAllowed, let event = store.event(withIdentifier: id) else { return false }
-        return event.hasRecurrenceRules
+        guard calendarAllowed,
+              let event = EventKitOccurrences(store: store).firstOccurrence(withIdentifier: EventOccurrenceRef(token: id).identifier)
+        else { return false }
+        return event.hasRecurrenceRules || event.isDetached
     }
 
     /// The calendar tagged for this person, or the device's default.
@@ -355,13 +376,21 @@ final class DeviceSources {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
         if let problem = draft.problems.first { throw DeviceSourceError.invalid(problem) }
         let chosen = calendarID.flatMap { store.calendar(withIdentifier: $0) }
-        guard let calendar = (chosen?.allowsContentModifications == true ? chosen : nil) ?? store.defaultCalendarForNewEvents else {
+        let existing = try id.map { try occurrence($0) }
+        // A change with no calendar picked stays where it is.
+        guard let calendar = (chosen?.allowsContentModifications == true ? chosen : nil)
+                ?? existing?.calendar ?? store.defaultCalendarForNewEvents else {
             throw DeviceSourceError.notFound
         }
         let event: EKEvent
-        if let id {
-            guard let existing = store.event(withIdentifier: id), existing.calendar.allowsContentModifications else {
-                throw DeviceSourceError.notFound
+        if let existing {
+            guard existing.calendar.allowsContentModifications else {
+                throw DeviceSourceError.invalid("That event is in a calendar that can't be changed.")
+            }
+            // One day of a series can't go to another calendar on its own: iOS would move them all.
+            if existing.hasRecurrenceRules || existing.isDetached,
+               existing.calendar.calendarIdentifier != calendar.calendarIdentifier {
+                throw DeviceSourceError.invalid("\(existing.title ?? "This event") repeats, and Inglenook changes one day at a time, so it can't move this day to another calendar. Nothing was changed.")
             }
             event = existing
         } else {
@@ -371,7 +400,7 @@ final class DeviceSources {
         event.isAllDay = draft.isAllDay
         event.startDate = draft.start
         event.endDate = draft.isAllDay ? max(draft.end, draft.start) : max(draft.end, draft.start.addingTimeInterval(60))
-        event.calendar = calendar
+        if event.calendar?.calendarIdentifier != calendar.calendarIdentifier { event.calendar = calendar }
         if let location = draft.location {
             let place = location.trimmingCharacters(in: .whitespacesAndNewlines)
             if place != (event.location ?? "") { event.location = place.isEmpty ? nil : place }
@@ -517,5 +546,34 @@ final class DeviceSources {
             if let date = local.date(from: text) { return date }
         }
         return nil
+    }
+}
+
+/// EventKit as an `OccurrenceStore`, so the app finds an occurrence with the same code the core
+/// tests run against a fake calendar.
+struct EventKitOccurrences: OccurrenceStore {
+    let store: EKEventStore
+
+    /// The only look-up by identifier alone for events. For a repeating event it gives the first day
+    /// of the series, which `OccurrenceResolver` uses to learn that it repeats, and never acts on.
+    func firstOccurrence(withIdentifier identifier: String) -> EKEvent? {
+        store.event(withIdentifier: identifier)
+    }
+
+    func occurrences(from start: Date, to end: Date, calendarID: String?) -> [EKEvent] {
+        var calendars: [EKCalendar]?
+        if let calendarID {
+            guard let calendar = store.calendar(withIdentifier: calendarID) else { return [] }
+            calendars = [calendar]
+        }
+        return store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: calendars))
+    }
+
+    func facts(of event: EKEvent) -> OccurrenceFacts {
+        OccurrenceFacts(identifier: event.eventIdentifier ?? event.calendarItemIdentifier,
+                        occurrenceDate: event.occurrenceDate ?? event.startDate,
+                        start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
+                        repeats: event.hasRecurrenceRules || event.isDetached,
+                        calendarID: event.calendar.calendarIdentifier, title: event.title ?? "Untitled")
     }
 }

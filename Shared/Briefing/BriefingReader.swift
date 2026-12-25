@@ -25,7 +25,7 @@ enum CalendarReader {
     static func read(_ found: [EKEvent], personTags: [String: String]) -> [FamilyEvent] {
         found.map { event in
             FamilyEvent(
-                id: event.eventIdentifier ?? event.calendarItemIdentifier,
+                id: reference(of: event),
                 title: event.title ?? "Untitled",
                 start: event.startDate,
                 end: event.endDate,
@@ -47,6 +47,14 @@ enum CalendarReader {
         guard let calendar else { return false }
         return calendar.allowsContentModifications && !calendar.isSubscribed
             && calendar.type != .subscription && calendar.type != .birthday
+    }
+
+    /// The event's id with the day it happens, so a change or a delete reaches this occurrence of a
+    /// repeating event and not the first one in the series. `occurrenceDate` stays the planned day
+    /// when one day of a series is moved.
+    static func reference(of event: EKEvent) -> String {
+        EventOccurrenceRef(identifier: event.eventIdentifier ?? event.calendarItemIdentifier,
+                           occurrence: event.occurrenceDate ?? event.startDate, isAllDay: event.isAllDay).token
     }
 
     /// The place's position, when it was picked from Maps. Read from the event on the device: no lookup.
