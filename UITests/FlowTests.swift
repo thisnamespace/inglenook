@@ -500,6 +500,7 @@ final class FlowTests: FlowTestCase {
     @MainActor
     /// The line at the top of Today says what matters, and each part opens what it names: two
     /// events added at the form's starting time clash, and the clash opens one of them.
+    @MainActor
     func testTodaysSummarySaysAClashAndOpensIt() throws {
         try launch()
         turnOn("Calendars")
