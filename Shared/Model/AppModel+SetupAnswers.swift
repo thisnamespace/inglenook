@@ -16,6 +16,13 @@ extension AppModel {
         return profiles + vault.people.filter { name in !profiles.contains(name) }
     }
 
+    /// Who the event and reminder forms offer for the calendars or lists given: the profiles, but
+    /// not an empty "Me" Inglenook made, then any name already given to a calendar or list.
+    /// Read from what is already kept; the forms keep nothing of it.
+    func whoMatcher(for calendars: [DeviceSources.CalendarInfo]) -> FormWhoMatcher {
+        FormWhoMatcher(names: vault.ownerChoices.map(\.name), tags: vault.personTags, calendarIDs: calendars.map(\.id))
+    }
+
     /// The calendars' or lists' titles by id, for matching to the names given in the walk-through.
     /// Empty while the source can't be read.
     func titles(for id: ConnectorID) -> [String: String] {

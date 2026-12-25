@@ -12,7 +12,9 @@ struct CloudConsentSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Text(lead)
+                    // The lead names the host the question goes to: kept whole, never hyphenated.
+                    Text(lead.addressesKeptWhole)
+                        .accessibilityLabel(lead)
                 } footer: {
                     FooterText("Inglenook has no server and sees none of it.")
                 }

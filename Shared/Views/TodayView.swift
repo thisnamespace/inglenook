@@ -34,6 +34,11 @@ struct TodayView: View {
     @State private var viewing: FamilyEvent?
     /// The event whose form opens once the sheet that shows it has closed.
     @State private var editAfterViewing: FamilyEvent?
+    /// The row the summary line asked to show, scrolled to and then put back to nil.
+    @State private var scrollTarget: String?
+    @Environment(\.openTab) private var openTab
+    /// A clashing event to open in the form at a new time, once its sheet has closed.
+    @State private var moveAfterViewing: EditorSeed?
     #if DEBUG
     @State private var seedApplied = false
     #endif
@@ -42,7 +47,6 @@ struct TodayView: View {
     /// off there is no strip to come back with, so it is today.
     private var selectedDay: Date { WeekStrip.selected(calendarOn ? chosenDay : nil, now: now, calendar: .current) }
     private var showsToday: Bool { Calendar.current.isDate(selectedDay, inSameDayAs: now) }
-    private var relative: WeekStrip.Relative { WeekStrip.relative(selectedDay, now: now, calendar: .current) }
     /// The seven days in the strip: the week, counted from today, that holds the day on show.
     private var weekDays: [Date] { WeekStrip.week(showing: selectedDay, now: now, calendar: .current) }
     private var showsThisWeek: Bool { WeekStrip.page(of: selectedDay, now: now, calendar: .current) == 0 }
@@ -52,19 +56,29 @@ struct TodayView: View {
 
     private var calendarOn: Bool { model.vault.policy.grant(for: .calendar).access >= .read }
 
-    /// "Today", "Tomorrow", "Yesterday", or the day in short: "Sat 9 Jan".
+    /// The day on show, said once, as the title: "Friday 25 December" on today. Another day is
+    /// "Sat 9 Jan", or "Sat 9 Jan 2027" in another year: the bar has Today beside it then, and a
+    /// longer title folded Add event away into a menu. At the largest text sizes the bar would cut
+    /// the long form short ("Thursday 24 Dece…"), so there today is short too.
     private var title: String {
-        switch relative {
-        case .today: "Today"
-        case .tomorrow: "Tomorrow"
-        case .yesterday: "Yesterday"
-        case .earlier, .later: selectedDay.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        let sameYear = Calendar.current.isDate(selectedDay, equalTo: now, toGranularity: .year)
+        if typeSize.isAccessibilitySize || !showsToday {
+            return sameYear
+                ? selectedDay.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                : selectedDay.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
         }
+        return sameYear
+            ? selectedDay.formatted(.dateTime.weekday(.wide).day().month(.wide))
+            : selectedDay.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
     }
 
-    /// The date under the title: "Wednesday 23 December, Week A". At the largest text sizes the
-    /// bar cuts it short ("Thursday 24 Dece…"), so there it is in the day's own header, which wraps.
-    private var subtitle: String { typeSize.isAccessibilitySize ? "" : dayHeader(selectedDay) }
+    /// The week's name under the title, on today and on the first day of each week: "Week A".
+    private var subtitle: String { weekName(selectedDay) ?? "" }
+
+    /// Shows the same weekday a number of weeks back or on.
+    private func move(weeks: Int) {
+        show(WeekStrip.moved(selectedDay, weeks: weeks, calendar: .current))
+    }
 
     /// Shows a day. Today is kept as nil, so it still follows the date over midnight.
     private func show(_ day: Date) {
@@ -86,21 +100,36 @@ struct TodayView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            page
+                .onChange(of: scrollTarget) { _, target in
+                    guard let target else { return }
+                    withAnimation { proxy.scrollTo(target, anchor: .top) }
+                    scrollTarget = nil
+                }
+        }
+    }
+
+    @ViewBuilder private var page: some View {
         NavigationStack {
-            List {
+            // One column, kept to a reading width. In a wide window, the week, the summary and the
+            // day's events and clashes (marked `.readingColumn(.first)`) beside the rest: what waits
+            // for you, check-ins, to do and meals, in the order they have here.
+            ReadingList(split: .marked) {
                 // The week first, as in Calendar: a tap on a day shows that day.
                 if calendarOn {
                     Section {
                         WeekStripView(days: weekDays, selected: selectedDay, now: now,
                                       count: { WeekStrip.events(shownEvents, on: $0, calendar: .current).count },
                                       onSelect: { show($0) },
-                                      onMove: { show(WeekStrip.moved(selectedDay, weeks: $0, calendar: .current)) },
-                                      onGoToDate: { goingToDate = true },
-                                      onNow: model.extraSupport.has(.nowView) ? { showingNow = true } : nil)
+                                      onMove: { move(weeks: $0) })
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
                     }
+                    .readingColumn(.first)
                 }
+
+                summarySection
 
                 SaveProblemSection()
 
@@ -110,12 +139,22 @@ struct TodayView: View {
                     otherDaySections
                 }
             }
+            #if os(iOS)
+            // The week and the day sit close, as one block, with the space of a list's own sections.
+            .listSectionSpacing(.compact)
+            // The week straight under the title, with no empty band above it.
+            .contentMargins(.top, 0, for: .scrollContent)
+            #endif
             // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
             .reopensKeptPlace(.today)
-            // The day on show, so the title is never "Today" over another day's events.
+            // The day on show, the one place its date is said.
             .navigationTitle(title)
+            #if os(iOS)
+            // In the bar's own row, so the week and the first event sit high on the screen, as in
+            // Apple's Calendar. A large title took a quarter of the screen before the first event.
+            .toolbarTitleDisplayMode(.inline)
+            #endif
             .settingsWithinReach()
-            // The date under the title, in the navigation bar's own subtitle: "Wednesday 23 December, Week A".
             .navigationSubtitle(subtitle)
             .navigationDestination(item: $tool) { tool in
                 switch tool {
@@ -143,76 +182,8 @@ struct TodayView: View {
                     }
                 }
             }
-            .toolbar {
-                // With calendars on, Now is a word above the week strip. Without them there is no
-                // strip, so it is here, as a clock: a word on the toolbar's glass fails the audit.
-                if model.extraSupport.has(.nowView), !calendarOn {
-                    Button { showingNow = true } label: {
-                        Label("Now", systemImage: "clock")
-                    }
-                    .accessibilityHint("Shows only what is on, the one thing to do, and what is next")
-                }
-                // The rest in one menu, as in Apple's apps, so the bar keeps to what's used most.
-                if model.captureOn || calendarOn || !tools.isEmpty {
-                    Menu {
-                        if calendarOn {
-                            Button {
-                                goingToDate = true
-                            } label: {
-                                Label("Go to date", systemImage: "calendar")
-                            }
-                            if !showsToday {
-                                Button {
-                                    show(now)
-                                } label: {
-                                    Label("Go to today", systemImage: "arrow.uturn.backward")
-                                }
-                            }
-                            Button {
-                                findingTime = true
-                            } label: {
-                                Label("Find a time", systemImage: "calendar.badge.clock")
-                            }
-                            .accessibilityHint("Finds when everyone is free")
-                            Button {
-                                sharingDay = true
-                            } label: {
-                                Label("Share the day", systemImage: "square.and.arrow.up")
-                            }
-                        }
-                        if model.captureOn {
-                            Button {
-                                capturing = true
-                            } label: {
-                                Label("Capture", systemImage: "text.viewfinder")
-                            }
-                        }
-                        // Clean up, Find and Tidy are things to do, so they are here and not in Settings.
-                        if !tools.isEmpty {
-                            Section {
-                                ForEach(tools, id: \.self) { item in
-                                    Button {
-                                        tool = item
-                                    } label: {
-                                        Label(item.menuTitle, systemImage: item.systemImage)
-                                    }
-                                }
-                            }
-                        }
-                    } label: {
-                        Label("More", systemImage: "ellipsis.circle")
-                    }
-                }
-                if calendarOn {
-                    Button {
-                        // On the day on show, so an event for Saturday starts on Saturday.
-                        editor = EditorSeed(draft: model.blankDraft(on: selectedDay))
-                    } label: {
-                        Label("Add event", systemImage: "plus")
-                    }
-                    .keyboardShortcut("n")
-                }
-            }
+            .toolbar { dayMenu }
+            .toolbar { actions }
             .sheet(item: $editor) { seed in
                 // Today moves to the day the event is now on, so it is there to see.
                 EventEditorView(seed: seed, onDelete: seed.existing.map { event in { deleting = event } },
@@ -234,9 +205,13 @@ struct TodayView: View {
                     editAfterViewing = nil
                     editor = EditorSeed(editing: event)
                 }
+                if let seed = moveAfterViewing {
+                    moveAfterViewing = nil
+                    editor = seed
+                }
             }) { event in
                 EventDetailView(event: event, onEdit: model.canChange(event) ? { editAfterViewing = event } : nil,
-                                clashes: shownClashes)
+                                clashes: shownClashes, onMove: { moveAfterViewing = $0 })
             }
             #if DEBUG
             // Test mode only: opens the day and the event a screenshot asks for (see `TodaySeed`).
@@ -320,6 +295,138 @@ struct TodayView: View {
         }
     }
 
+    /// Now, the More menu and Add event.
+    @ViewBuilder private var actions: some View {
+        // Now, as a clock: a word on the toolbar's glass fails the audit. Only on today,
+        // which is where now is, and so the bar keeps room for Today and Add on another day.
+        if model.extraSupport.has(.nowView), showsToday {
+            Button { showingNow = true } label: {
+                Label("Now", systemImage: "clock")
+            }
+            .accessibilityHint("Shows only what is on, the one thing to do, and what is next")
+        }
+        // The rest in one menu, as in Apple's apps, so the bar keeps to what's used most.
+        if model.captureOn || calendarOn || !tools.isEmpty {
+            Menu {
+                if calendarOn {
+                    Button {
+                        findingTime = true
+                    } label: {
+                        Label("Find a time", systemImage: "calendar.badge.clock")
+                    }
+                    .accessibilityHint("Finds when everyone is free")
+                    Button {
+                        sharingDay = true
+                    } label: {
+                        Label("Share the day", systemImage: "square.and.arrow.up")
+                    }
+                }
+                if model.captureOn {
+                    Button {
+                        capturing = true
+                    } label: {
+                        Label("Capture", systemImage: "text.viewfinder")
+                    }
+                }
+                // Clean up, Find and Tidy are things to do, so they are here and not in Settings.
+                if !tools.isEmpty {
+                    Section {
+                        ForEach(tools, id: \.self) { item in
+                            Button {
+                                tool = item
+                            } label: {
+                                Label(item.menuTitle, systemImage: item.systemImage)
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Label("More", systemImage: "ellipsis.circle")
+            }
+        }
+        if calendarOn {
+            Button {
+                // On the day on show, so an event for Saturday starts on Saturday.
+                editor = EditorSeed(draft: model.blankDraft(on: selectedDay))
+            } label: {
+                Label("Add event", systemImage: "plus")
+            }
+            .keyboardShortcut("n")
+        }
+    }
+
+    /// Moving about the days, on the title.
+    @ToolbarContentBuilder private var dayMenu: some ToolbarContent {
+        // Moving about the days, on the title, as in Apple's apps: what the swipe on the
+        // strip does, for a keyboard, a pointer and VoiceOver, and any date at all.
+        if calendarOn {
+            ToolbarTitleMenu {
+                Button {
+                    goingToDate = true
+                } label: {
+                    Label("Go to date", systemImage: "calendar")
+                }
+                if !showsToday {
+                    Button {
+                        show(now)
+                    } label: {
+                        Label("Go to today", systemImage: "arrow.uturn.backward")
+                    }
+                }
+                Button {
+                    move(weeks: -1)
+                } label: {
+                    Label("Previous week", systemImage: "chevron.backward")
+                }
+                Button {
+                    move(weeks: 1)
+                } label: {
+                    Label("Next week", systemImage: "chevron.forward")
+                }
+            }
+        }
+    }
+
+    /// What matters on the day on show, in one short line, each part opening what it names. Worked
+    /// out each time from what was read live, and gone when there is nothing to say.
+    @ViewBuilder private var summarySection: some View {
+        let parts = TodaySummary.parts(day: selectedDay, now: now,
+                                       events: calendarOn ? shownEvents : [], clashes: calendarOn ? shownClashes : [],
+                                       reminders: model.reminders, calendar: .current,
+                                       time: { $0.formatted(date: .omitted, time: .shortened) })
+        if !parts.isEmpty {
+            // A header with no rows: a row has iOS's minimum row height, which pushed the first
+            // event out of the top quarter of the screen.
+            Section {
+            } header: {
+                TodaySummaryLine(parts: parts, onOpen: openSummary)
+                    .textCase(nil)
+            }
+            #if os(iOS)
+            // Close to the strip above and the events below: the line is a caption to the day,
+            // and the first event should start in the top quarter of the screen.
+            .listSectionSpacing(4)
+            #endif
+            // Over the day it sums up, in a wide window's first column.
+            .readingColumn(.first)
+        }
+    }
+
+    /// Opens what a part of the summary names.
+    private func openSummary(_ target: TodaySummary.Target) {
+        switch target {
+        case .events:
+            scrollTarget = WeekStrip.events(shownEvents, on: selectedDay, calendar: .current).first?.id
+        case .event(let id):
+            viewing = shownEvents.first { $0.id == id }
+        case .overdue:
+            model.toDoShowsOverdue = true
+            openTab(.toDo)
+        case .due:
+            scrollTarget = WeekStrip.reminders(model.reminders, on: selectedDay, calendar: .current).first?.id
+        }
+    }
+
     /// Today itself, in the order it is needed: what waits for you, the day's events, what is
     /// still to do, meals, then support.
     @ViewBuilder private var todaySections: some View {
@@ -351,7 +458,7 @@ struct TodayView: View {
 
         // What is on, with the line for now.
         if calendarOn {
-            daySection(selectedDay)
+            daySection(selectedDay).readingColumn(.first)
         }
 
         // A clash is said once (item v of the 24 Dec review): on the rows of its own events,
@@ -372,6 +479,7 @@ struct TodayView: View {
                     .accessibilityElement(children: .combine)
                 }
             }
+            .readingColumn(.first)
         }
 
         CheckInSection(open: $checkIn)
@@ -436,7 +544,7 @@ struct TodayView: View {
     /// Another day from the strip: its events, what is due, and its meals. What waits for you,
     /// clashes and check-ins stay on today.
     @ViewBuilder private var otherDaySections: some View {
-        daySection(selectedDay)
+        daySection(selectedDay).readingColumn(.first)
 
         let due = WeekStrip.reminders(model.reminders, on: selectedDay, calendar: .current)
         if !due.isEmpty {
@@ -479,7 +587,8 @@ struct TodayView: View {
     @ViewBuilder
     private func daySection(_ day: Date) -> some View {
         let relative = WeekStrip.relative(day, now: now, calendar: .current)
-        Section(dayTitle(day, relative)) {
+        // No header: the title says the day.
+        Section {
             let list = WeekStrip.events(shownEvents, on: day, calendar: .current)
             if list.isEmpty {
                 Text(nothingOn(day, relative)).foregroundStyle(Brand.inkMuted)
@@ -487,25 +596,20 @@ struct TodayView: View {
             let nowAt = DayTimeline.nowIndex(list, day: day, now: now, calendar: .current)
             ForEach(Array(list.enumerated()), id: \.element.id) { index, event in
                 if index == nowAt { NowLine(now: now) }
-                EventRow(event: event,
-                         countdown: DayTimeline.countdown(event, now: now, calendar: .current),
-                         onOpen: { viewing = event }, clashes: shownClashes)
-                    .modifier(EventActions(event: event, canChange: model.canChange(event),
-                                           onEdit: { editor = EditorSeed(editing: event) },
-                                           onDelete: { deleting = event }))
+                // The Board's line, in the list's type. A tap opens it to read, with Directions there.
+                Button { viewing = event } label: {
+                    DayEventLine(event: event, now: now, clashes: shownClashes, showsEnd: true, showsPlace: true,
+                                 countdown: DayTimeline.countdown(event, now: now, calendar: .current))
+                        .contentShape(Rectangle())
+                }
+                // Plain, so the list doesn't tint the words as a link.
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens it")
+                .modifier(EventActions(event: event, canChange: model.canChange(event),
+                                       onEdit: { editor = EditorSeed(editing: event) },
+                                       onDelete: { deleting = event }))
             }
             if let nowAt, nowAt == list.count, !list.isEmpty { NowLine(now: now) }
-        }
-    }
-
-    /// "On today", "Tomorrow, Friday 25 December", or "Saturday 26 December". At the largest
-    /// text sizes today's says the date too, since the bar has no room for it there.
-    private func dayTitle(_ day: Date, _ relative: WeekStrip.Relative) -> String {
-        switch relative {
-        case .today: typeSize.isAccessibilitySize ? "On today, \(dayHeader(day))" : "On today"
-        case .tomorrow: "Tomorrow, \(dayHeader(day))"
-        case .yesterday: "Yesterday, \(dayHeader(day))"
-        case .earlier, .later: dayHeader(day)
         }
     }
 
@@ -514,8 +618,9 @@ struct TodayView: View {
         case .today: "Nothing on today"
         case .tomorrow: "Nothing on tomorrow"
         case .yesterday: "Nothing was on yesterday"
-        case .earlier: "Nothing was on \(day.formatted(.dateTime.weekday(.wide).day().month(.wide)))"
-        case .later: "Nothing on \(day.formatted(.dateTime.weekday(.wide).day().month(.wide)))"
+        // The title says which day, so the date isn't said twice.
+        case .earlier: "Nothing was on that day"
+        case .later: "Nothing on that day"
         }
     }
 
@@ -525,18 +630,13 @@ struct TodayView: View {
         return board.items(.overdue) + board.items(.today)
     }
 
-    /// "Monday 14 December", with the week's name on today and on the first day of each new week:
-    /// "Monday 21 December, Week A". A day in another year says which: "Saturday 9 January 2027".
-    private func dayHeader(_ day: Date) -> String {
-        let sameYear = Calendar.current.isDate(day, equalTo: now, toGranularity: .year)
-        let date = sameYear
-            ? day.formatted(.dateTime.weekday(.wide).day().month(.wide))
-            : day.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
-        guard let name = model.weekName(on: day) else { return date }
+    /// The week's name, "Week A", on today and on the first day of each new week. Nil otherwise.
+    private func weekName(_ day: Date) -> String? {
+        guard let name = model.weekName(on: day) else { return nil }
         let calendar = Calendar.current
         let isFirst = calendar.isDateInToday(day)
         let startsWeek = calendar.dateInterval(of: .weekOfYear, for: day)?.start == calendar.startOfDay(for: day)
-        return isFirst || startsWeek ? "\(date), \(name)" : date
+        return isFirst || startsWeek ? name : nil
     }
 }
 

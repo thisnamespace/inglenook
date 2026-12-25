@@ -12,4 +12,4 @@ You provide the destination, or nothing for the on-device form. The badge appear
 - Brass means "leaves the device" and nothing else. Do not use it for warnings, stars or highlights.
 - Never shorten "Leaves this device" to an icon alone.
 
-SwiftUI: the symbol, `lock` or `arrow.up.right`, and the words, `space-1` apart, in `.font(.caption.weight(.medium))`, on the system's `Capsule`. Where the words wrap at large text sizes, the corners keep the radius of the one-line capsule. The badge keeps `space-1` clear above and below it.
+SwiftUI: the symbol, `lock` or `arrow.up.right`, and the words, `space-1` apart, in `.font(.caption.weight(.medium))`, on a `RoundedRectangle` with the `radius-sm` corners (8) at every text size, one line or wrapped. The badge keeps `space-1` clear above and below it.

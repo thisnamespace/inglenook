@@ -53,7 +53,42 @@ struct EmptyState: View {
 struct FooterText: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).foregroundStyle(Brand.inkMuted) }
+    var body: some View {
+        // Footers are where a host is named: what an answer went to, and what Inglenook may contact.
+        Text(text.addressesKeptWhole)
+            .foregroundStyle(Brand.inkMuted)
+            .accessibilityLabel(text)
+    }
+}
+
+extension String {
+    /// The text with each web address, such as api.anthropic.com, kept from being hyphenated. At
+    /// the largest text sizes iOS hyphenated a host like a word ("an-thropic"), which reads as a
+    /// different address. SwiftUI has no switch for hyphenation, so each address gets invisible
+    /// characters: a word joiner between its letters, so no line breaks or hyphenates inside a
+    /// part, and a zero-width space after each dot, so a long address still wraps, at a dot. Other
+    /// words are left to hyphenate as usual.
+    ///
+    /// For showing only. VoiceOver, the UI tests and anything copied want the address as it is,
+    /// so give a view built from this the plain text as its accessibility label.
+    var addressesKeptWhole: String {
+        guard contains(".") else { return self }
+        // A run of labels joined by dots, ending in one of two or more letters: hosts and the end
+        // of an email address, not "e.g." or "2.5".
+        let address = #/[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/#
+        return replacing(address) { match in
+            var whole = ""
+            var previous: Character?
+            for character in match.output {
+                if let previous {
+                    whole.append(previous == "." ? "\u{200B}" : "\u{2060}")
+                }
+                whole.append(character)
+                previous = character
+            }
+            return whole
+        }
+    }
 }
 
 /// A footer that only says how a list works, such as "Press Return to add it". It shows while

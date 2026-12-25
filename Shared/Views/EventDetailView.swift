@@ -2,9 +2,9 @@ import InglenookCore
 import SwiftUI
 
 /// One event, opened from its row to read: what it is and when, then what can be done with it,
-/// then whose, which calendar, where, and its notes. Nothing here changes it. Edit, where
-/// Inglenook may change the event, opens the form. It shows the event as it was read from the
-/// calendar, and keeps no copy (rule 6).
+/// and Directions where it has a place, then whose, which calendar, where, and its notes. Nothing
+/// here changes it. Edit, where Inglenook may change the event, opens the form. It shows the
+/// event as it was read from the calendar, and keeps no copy (rule 6).
 struct EventDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -14,6 +14,8 @@ struct EventDetailView: View {
     var onEdit: (() -> Void)?
     /// The clashes of the week the event is in. Nil for those of the week Inglenook holds.
     var clashes: [Clash]?
+    /// Opens the form at a new time once this sheet has closed, for Find a time and Move on a clash.
+    var onMove: ((EditorSeed) -> Void)?
 
     private var clash: String? { EventRowStyle.clashLine(for: event, in: clashes ?? model.clashes) }
     private var leaveBy: String? { model.leaveBy(for: event).map { LeaveByPlanner.label($0, calendar: .current) } }
@@ -35,8 +37,8 @@ struct EventDetailView: View {
                 }
 
                 // What can be done, straight under what it is, so at the largest text sizes Edit
-                // and Directions are on the first screen and not below the clash and the notes.
-                // Rows, not buttons in the bar: the bar's glass fails the audit's contrast check.
+                // is on the first screen and not below the clash and the notes. Rows, not buttons
+                // in the bar: the bar's glass fails the audit's contrast check.
                 Section {
                     if let onEdit {
                         Button("Edit") {
@@ -45,9 +47,6 @@ struct EventDetailView: View {
                         }
                         .accessibilityHint("Opens it to change")
                     }
-                    if place != nil {
-                        DirectionsMenu(event: event)
-                    }
                     if onEdit == nil {
                         if model.canWriteCalendar {
                             // Calendars may be written, so it is this event's own calendar: a
@@ -55,8 +54,17 @@ struct EventDetailView: View {
                             NoticeRow("Read only: its calendar can't be changed from this device.")
                         } else {
                             // Says Calendars are read only, with the change in place or one tap away.
-                            AllowWritingRows(id: .calendar)
+                            // A clash offers the change itself, as the form does, so Move can follow.
+                            AllowWritingRows(id: .calendar, always: clash != nil && onMove != nil)
                         }
+                    }
+                }
+
+                // Directions, in a section of their own: off Today's rows, so a row is one tap.
+                // A maps app opens only on the tap of a way of travelling (rule 1).
+                if place != nil {
+                    Section {
+                        DirectionsMenu(event: event)
                     }
                 }
 
@@ -64,6 +72,28 @@ struct EventDetailView: View {
                     Section {
                         if let clash { NoticeRow(clash, kind: .warning) }
                         if let leaveBy { NoticeRow(leaveBy) }
+                    }
+                }
+
+                // What to do about a clash, in plain code (rule 12). Both open the form, and the
+                // change is the user's own Save. Read only is said once, under Edit above, with
+                // the switch; Move shows once the event can be changed.
+                if clash != nil, let onMove, onEdit != nil || !model.canWriteCalendar {
+                    Section {
+                        NavigationLink("Find a time") {
+                            ClashTimesView(event: event) { start in
+                                onMove(EditorSeed(moving: event, to: start))
+                                dismiss()
+                            }
+                        }
+                        .accessibilityHint("Lists free times of the same length")
+                        if onEdit != nil {
+                            Button("Move") {
+                                onMove(EditorSeed(moving: event))
+                                dismiss()
+                            }
+                            .accessibilityHint("Opens it with its time ready to change")
+                        }
                     }
                 }
 

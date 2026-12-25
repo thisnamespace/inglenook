@@ -15,39 +15,24 @@ struct BoundaryBadge: View {
         self.by = by
     }
 
-    /// Half the height of a badge on one line, so a badge that wraps has the same corners as the
-    /// capsule it would be on one line. It grows with the text, as the capsule does.
-    @ScaledMetric(relativeTo: .caption) private var wrappedRadius: CGFloat = 12
-
     var body: some View {
-        // The system's capsule while the words fit on one line. At large text sizes they wrap, and
-        // a capsule that tall would cut into them, so the corners keep the one-line radius.
-        ViewThatFits(in: .horizontal) {
-            content.fixedSize().background(fill, in: Capsule())
-            content.background(fill, in: RoundedRectangle(cornerRadius: wrappedRadius, style: .continuous))
-        }
-        // The same gap from the words above and below, whatever stack it sits in.
-        .padding(.vertical, 4)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var leaves: Bool { destination != nil }
-
-    private var fill: Color { leaves ? Brand.brassWash : Brand.tileWash }
-
-    /// The symbol and the words, a fixed step apart at every size, as a `Label` with the brand's
-    /// smallest space between them.
-    private var content: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
+        let leaves = destination != nil
+        let words = (by.map { $0 + " \u{00B7} " } ?? "") + (destination.map { "Leaves this device: \($0)" } ?? "On this device")
+        Label {
+            // The host whole, never hyphenated at the largest text sizes.
+            Text(words.addressesKeptWhole)
+                .foregroundStyle(.primary)
+                .accessibilityLabel(words)
+        } icon: {
             Image(systemName: leaves ? "arrow.up.right" : "lock")
                 .foregroundStyle(leaves ? Brand.brassInk : Brand.tileInk)
-                .accessibilityHidden(true)
-            Text((by.map { $0 + " \u{00B7} " } ?? "") + (destination.map { "Leaves this device: \($0)" } ?? "On this device"))
-                .foregroundStyle(Color.primary)
         }
         .font(.caption.weight(.medium))
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(leaves ? Brand.brassWash : Brand.tileWash))
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
