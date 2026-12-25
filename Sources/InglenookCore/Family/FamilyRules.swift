@@ -19,6 +19,7 @@ public enum FamilyRules {
         // Never, or not in version 1.
         case personalMemory, calendarContents, reminderContents, mail, photos
         case privateKey, accessPolicy, brainKey, skill
+        case giftIdeas
     }
 
     /// Who wants to share it.
@@ -43,6 +44,9 @@ public enum FamilyRules {
             return .refused("Keys and settings stay on this phone.")
         case .skill:
             return .refused("Sharing skills comes in a later version.")
+        case .giftIdeas:
+            // A gift is a surprise, so gift ideas are yours alone (Michael's decision of 26 Dec 2026).
+            return .refused("Gift ideas are yours alone. They're never shared with your family.")
         case .member, .personTag, .choreAssignee, .sharedFact, .request:
             // Sharing leaves the house, so it always takes the user's tap (rule 4).
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")
