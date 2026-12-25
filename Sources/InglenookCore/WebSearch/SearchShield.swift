@@ -5,16 +5,18 @@ import Foundation
 //   1. Plain code (this file) replaces every known name and nickname with a description that
 //      Profiles' cloud setting allows ("a 9-year-old who likes swimming"), and removes addresses,
 //      postcodes, phone numbers, emails, dates of birth and account numbers.
-//   2. Apple's on-device model removes or generalises anything left: other names, schools,
-//      workplaces, health details. It may only take words away (`SearchShield.addedWords`).
+//      It also makes named schools, clubs, hospitals and workplaces general (`ShieldPlaces.swift`)
+//      and takes out health words unless they describe a place or a product (`ShieldHealth.swift`).
+//   2. Apple's on-device model points at anything left: other names, schools, workplaces, health
+//      details. Plain code takes those words out, so it can never add one.
 //   3. Plain code checks the result again (`SearchShield.check`). If any step fails, nothing goes.
 // Wording rule: say "names and contact details removed", never "anonymous".
 
 /// A kind of detail the shield took out. The Sent log keeps these with the text that was sent.
 public enum ShieldDetail: String, Codable, Sendable, CaseIterable, Comparable {
     case name, address, postcode, phone, email, birthDate, accountNumber
-    // Found by Apple's on-device model, step 2.
-    case otherName, school, workplace, health, other
+    // Found by plain code when it knows the words, and by Apple's on-device model, step 2.
+    case otherName, school, club, medicalPlace, workplace, health, other
 
     public static func < (lhs: ShieldDetail, rhs: ShieldDetail) -> Bool {
         (allCases.firstIndex(of: lhs) ?? 0) < (allCases.firstIndex(of: rhs) ?? 0)
@@ -32,17 +34,20 @@ public enum ShieldDetail: String, Codable, Sendable, CaseIterable, Comparable {
         case .accountNumber: "an account number"
         case .otherName: "another name"
         case .school: "a school"
+        case .club: "a club"
+        case .medicalPlace: "a hospital or surgery"
         case .workplace: "a workplace"
         case .health: "a health detail"
         case .other: "another personal detail"
         }
     }
 
-    /// True for the kinds plain code finds, and checks for again before anything is sent.
+    /// True for the kinds plain code always finds, and checks for again before anything is sent.
+    /// Schools, clubs, hospitals, workplaces and health words it finds when it knows the words.
     public var plainCode: Bool {
         switch self {
         case .name, .address, .postcode, .phone, .email, .birthDate, .accountNumber: true
-        case .otherName, .school, .workplace, .health, .other: false
+        case .otherName, .school, .club, .medicalPlace, .workplace, .health, .other: false
         }
     }
 
@@ -66,19 +71,12 @@ public struct ShieldPerson: Sendable, Hashable {
     /// Plain, so the model can't reword a description, and no age, so a child's age beside
     /// "someone" doesn't trip its safety checks.
     public var mask: String
-    /// What a search says when a health word stays in it: "a child" or "an adult", with no age or
-    /// likes, so the health word can't be matched to a profile. Later mentions: "the child".
-    public var plain: String
-    public var plainShort: String
 
-    public init(names: [String], description: String, shortDescription: String? = nil, mask: String = "someone",
-                plain: String? = nil, plainShort: String? = nil) {
+    public init(names: [String], description: String, shortDescription: String? = nil, mask: String = "someone") {
         self.names = names
         self.description = description
         self.shortDescription = shortDescription ?? description
         self.mask = mask
-        self.plain = plain ?? description
-        self.plainShort = plainShort ?? plain ?? shortDescription ?? description
     }
 
     /// The words a mask may be, which step 2's findings never take out.
@@ -104,13 +102,23 @@ public enum SearchShield {
 
     /// Replaces known names, then removes contact details. `places` are the home area and any saved
     /// home address, which are removed wherever they appear.
+    /// - Parameter omitPeople: leave out who the search is for, because a health word stays in it.
+    ///   Set by itself when plain code keeps a health word such as "autism friendly".
     public static func scrub(_ text: String, people: [ShieldPerson], places: [String] = [],
-                             now: Date = Date(), calendar: Calendar = .current) -> ShieldedText {
+                             now: Date = Date(), calendar: Calendar = .current, omitPeople: Bool = false) -> ShieldedText {
         // Contact details first, so a name inside an email address doesn't break the address up.
         let (cleaned, details) = removingDetails(from: normalised(text), places: places, now: now, calendar: calendar)
         var removed = details
-        let (named, foundName) = replacingNames(in: cleaned, people: people)
+        // Named places before names, so "St James's Hospital" is "a hospital", not someone's.
+        let (placed, kinds) = generalisingPlaces(in: cleaned)
+        removed += kinds
+        let health = removingHealth(from: placed)
+        if health.removed { removed.append(.health) }
+        let omit = omitPeople || health.keptDescribing
+        let who = omit ? people.map { ShieldPerson(names: $0.names, description: removedMark) } : people
+        var (named, foundName) = replacingNames(in: health.text, people: who)
         if foundName { removed.append(.name) }
+        if omit { named = withoutWhoItsFor(named) }
         return ShieldedText(text: tidied(named), removed: removed)
     }
 
@@ -123,6 +131,8 @@ public enum SearchShield {
         let text = normalised(text)
         if replacingNames(in: text, people: people).found { found.append(.name) }
         found += removingDetails(from: text, places: places, now: now, calendar: calendar).found
+        found += generalisingPlaces(in: text).found
+        if hasPersonalHealth(text) { found.append(.health) }
         return Array(Set(found)).sorted()
     }
 
@@ -600,13 +610,16 @@ public enum SearchShield {
     /// is") dropped.
     static func tidied(_ text: String) -> String {
         let endsRemoved = text.trimmingCharacters(in: CharacterSet.whitespaces.union(.punctuationCharacters)).hasSuffix(removedMark)
-        var t = text.replacingOccurrences(of: removedMark, with: " ")
+        // "has autism, sensory toys" is "sensory toys" with "has" gone too.
+        let hangingBeforeMark = #"\s+(?:has|have|with|got|for|at|in|from|near|by)\s+"# + removedMark + #"(?=\s*[,.;?!])"#
+        var t = text.replacingOccurrences(of: hangingBeforeMark, with: " " + removedMark, options: [.regularExpression, .caseInsensitive])
+            .replacingOccurrences(of: removedMark, with: " ")
             .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
             .replacingOccurrences(of: #"\s+([,.?!'])"#, with: "$1", options: .regularExpression)
             .replacingOccurrences(of: #"([,.]){2,}"#, with: "$1", options: .regularExpression)
             .trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: ",;:-")))
         let hanging = ["near", "at", "in", "on", "to", "is", "my", "our", "postcode", "number", "email", "call", "ring", "from",
-                       "around", "for", "plus", "dot", "the", "of", "by"]
+                       "around", "for", "plus", "dot", "the", "of", "by", "has", "have", "with", "got", "and", "a", "an"]
         while endsRemoved, let last = t.split(separator: " ").last.map(String.init),
               hanging.contains(last.lowercased().trimmingCharacters(in: .punctuationCharacters)), t.split(separator: " ").count > 1 {
             t = String(t.dropLast(last.count)).trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: ",")))

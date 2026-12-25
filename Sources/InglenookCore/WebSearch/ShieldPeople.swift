@@ -51,8 +51,6 @@ public enum ShieldPeople {
             people[index].description = description(stage: person.stage, age: age, likes: likes)
             people[index].shortDescription = shortDescription(stage: person.stage, age: age)
             people[index].mask = person.stage == .adult ? "a relative" : "my child"
-            people[index].plain = description(stage: person.stage, age: nil, likes: [])
-            people[index].plainShort = shortDescription(stage: person.stage, age: nil)
             index += 1
         }
         for name in otherNames where !isPlaceholder(name) {

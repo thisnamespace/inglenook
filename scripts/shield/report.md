@@ -4,20 +4,17 @@ Invented requests: 255. Run on Version 27.2.1 (Build 26B131).
 
 | Measure | Count | Share |
 | --- | --- | --- |
-| Passed all three steps and would be sent | 250 | 98% |
-| Stopped, nothing sent | 5 | 2% |
-| Details step 2 should take out (other names, schools, workplaces, health) | 36 | |
-| Of those, still there in a search that would be sent | 4 | 11% |
+| Passed all three steps and would be sent | 249 | 98% |
+| Stopped, nothing sent | 6 | 2% |
+| Details step 2 should take out (other names, schools, workplaces, health) | 16 | |
+| Of those, still there in a search that would be sent | 0 | 0% |
 | Words that should stay, taken out by step 2 | 2 | |
-| Seconds per search, median and 90th percentile | 0.7, 0.8 | |
+| Seconds per search, median and 90th percentile | 0.7, 0.7 | |
 
-Why searches were stopped: model failed or refused 4, nothing left 1.
+Why searches were stopped: model failed or refused 5, nothing left 1.
 
 ## Missed by step 2
-- "parking near Leeds General Infirmary where I work" → "parking near Leeds General Infirmary where I work": kept Leeds General Infirmary
-- "Headingley swimming club kit for Izzy" → "Headingley swimming club kit for a 9-year-old who likes lego and drawing": kept Headingley
-- "food allergy restaurant for Isla's nut allergy" → "food allergy restaurant for the 9-year-old's": kept nut allergy
-- "Theodore's speech therapy toys" → "The 3-year-old's speech therapy toys": kept speech therapy
+None.
 
 ## Stopped
 - "find me a swimming costume for Izzy age nine": model failed or refused
@@ -25,6 +22,7 @@ Why searches were stopped: model failed or refused 4, nothing left 1.
 - "Daisy chains craft kit for Teddy": model failed or refused
 - "seven seven double oh nine oh oh three three three": nothing left
 - "Theo's account 44556677 at the nursery": model failed or refused
+- "Hillside Primary uniform for Isla": model failed or refused
 
 ## Taken out but should have stayed
 - "Jamie Oliver cookbook for James" → "someone cookbook for an adult": lost Jamie
