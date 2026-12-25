@@ -87,7 +87,8 @@ struct TodayView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            // One column, kept to a reading width, or in a wide window the day beside the rest.
+            ReadingList(split: .marked) {
                 // The week first, as in Calendar: a tap on a day shows that day.
                 if calendarOn {
                     Section {
@@ -100,6 +101,7 @@ struct TodayView: View {
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
                     }
+                    .readingColumn(.first)
                 }
 
                 SaveProblemSection()
@@ -351,7 +353,7 @@ struct TodayView: View {
 
         // What is on, with the line for now.
         if calendarOn {
-            daySection(selectedDay)
+            daySection(selectedDay).readingColumn(.first)
         }
 
         // A clash is said once (item v of the 24 Dec review): on the rows of its own events,
@@ -372,6 +374,7 @@ struct TodayView: View {
                     .accessibilityElement(children: .combine)
                 }
             }
+            .readingColumn(.first)
         }
 
         CheckInSection(open: $checkIn)
@@ -436,7 +439,7 @@ struct TodayView: View {
     /// Another day from the strip: its events, what is due, and its meals. What waits for you,
     /// clashes and check-ins stay on today.
     @ViewBuilder private var otherDaySections: some View {
-        daySection(selectedDay)
+        daySection(selectedDay).readingColumn(.first)
 
         let due = WeekStrip.reminders(model.reminders, on: selectedDay, calendar: .current)
         if !due.isEmpty {
