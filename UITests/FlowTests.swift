@@ -494,23 +494,18 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(row.waitForNonExistence(timeout: 5), "The profile is still there after Delete.")
     }
 
-    /// The line at the top of Today says what matters, and each part opens what it names: two
-    /// events added at the form's starting time clash, and the clash opens one of them.
+    /// The line at the top of Today says what matters, and each part opens what it names. The
+    /// seeded day has Ella's piano lesson and the vet at the same time: the clash in the line opens
+    /// one of them. Invented events, seeded in test mode (rule 7). A clash is two events for the
+    /// same person, so two events added by hand with no one's calendar wouldn't do.
     @MainActor
     func testTodaysSummarySaysAClashAndOpensIt() throws {
-        try launch()
-        turnOn("Calendars")
+        try launch(arguments: ["-InglenookSeedToday"])
         open("Today")
-        let first = unique("Rehearsal"), second = unique("Dentist")
-        for title in [first, second] {
-            app.buttons["Add event"].firstMatch.tap()
-            type(title, into: app.textFields["Title"].firstMatch)
-            app.buttons["Add"].firstMatch.tap()
-            XCTAssertTrue(find(eventRow(title)), "\(title) is not on Today.")
-        }
-        let clash = app.links.matching(NSPredicate(
-            format: "label CONTAINS 'clash' AND (label CONTAINS %@ OR label CONTAINS %@)", first, second)).firstMatch
-        XCTAssertTrue(clash.waitForExistence(timeout: 5), "The summary doesn't say the two events clash.")
+        let count = app.links.matching(NSPredicate(format: "label ENDSWITH 'things on.'")).firstMatch
+        XCTAssertTrue(count.waitForExistence(timeout: 5), "The summary doesn't say how many things are on.")
+        let clash = app.links.matching(NSPredicate(format: "label CONTAINS 'Piano lesson' AND label CONTAINS 'clash'")).firstMatch
+        XCTAssertTrue(clash.exists, "The summary doesn't say the piano lesson clashes.")
         snap("Today's summary with a clash")
         clash.tap()
         XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5), "The clash in the summary didn't open the event.")
