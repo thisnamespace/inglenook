@@ -500,23 +500,33 @@ struct BrainSettingsView: View {
 
 /// One row for each feature that asks a brain, like a source's in Connections: Standard, or one
 /// of the brains set up, chosen on the row's own screen. Features that are switched off are left
-/// out until they are on, unless they already have a brain of their own.
+/// out until they are on, unless they already have a brain of their own. The rows sit under
+/// Advanced, in "For each feature", closed until opened, or open when a feature already has a
+/// brain of its own. The footer, which says what each feature sends and where, shows either way.
 struct FeatureBrainsSection: View {
     @Environment(AppModel.self) private var model
+    /// Nil until the person opens or closes it.
+    @State private var expanded: Bool?
 
     var body: some View {
         let vault = model.vault
         let shown = BrainFeature.allCases.filter { vault.brainChoice(for: $0) != nil || isOn($0) }
+        let anyChosen = BrainFeature.allCases.contains { vault.brainChoice(for: $0) != nil }
         Section {
-            ForEach(shown) { feature in
-                NavigationLink {
-                    FeatureBrainView(feature: feature)
-                } label: {
-                    ValueRow(feature.name, value: vault.brainChoice(for: feature).map { BrainRouting.label($0, in: vault) } ?? "Standard")
+            DisclosureGroup(isExpanded: Binding(get: { expanded ?? anyChosen }, set: { expanded = $0 })) {
+                ForEach(shown) { feature in
+                    NavigationLink {
+                        FeatureBrainView(feature: feature)
+                    } label: {
+                        ValueRow(feature.name, value: vault.brainChoice(for: feature).map { BrainRouting.label($0, in: vault) } ?? "Standard")
+                    }
                 }
+            } label: {
+                Text("For each feature")
+                    .foregroundStyle(Color.primary)
             }
         } header: {
-            SectionHeader("For each feature")
+            SectionHeader("Advanced")
         } footer: {
             FooterText(footer(for: shown))
         }

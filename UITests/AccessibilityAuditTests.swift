@@ -1485,6 +1485,11 @@ final class AccessibilityAuditTests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         settle(app)
 
+        // The features' rows are under Advanced, in For each feature, closed to start with.
+        tapWhenVisible(app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'For each feature'")).firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Brain, For each feature open", into: &findings)
+
         // Skills' own screen: Standard, then each brain set up.
         tapWhenVisible(app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Skills,'")).firstMatch, in: app)
         settle(app)
