@@ -138,6 +138,7 @@ struct ToDoView: View {
                 }
             }
             .navigationTitle("To do")
+            .settingsWithinReach()
             .modifier(ToDoSearch(isOn: model.remindersOn, text: $search, isPresented: $searching))
             .safeAreaInset(edge: .bottom) {
                 if let award = model.lastStar {

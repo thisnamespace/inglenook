@@ -114,6 +114,7 @@ struct TodayView: View {
             .reopensKeptPlace(.today)
             // The day on show, so the title is never "Today" over another day's events.
             .navigationTitle(title)
+            .settingsWithinReach()
             // The date under the title, in the navigation bar's own subtitle: "Wednesday 23 December, Week A".
             .navigationSubtitle(subtitle)
             .navigationDestination(item: $tool) { tool in

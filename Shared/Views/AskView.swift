@@ -41,6 +41,8 @@ struct AskPage: View {
             }
         }
         .navigationTitle("Ask")
+        // Not in the sheet over another screen, which has its own buttons on the leading side.
+        .settingsWithinReach(!overAnotherScreen)
         .toolbar {
             // In the sheet the trailing place is Done's, so these sit on the leading side.
             ToolbarItemGroup(placement: overAnotherScreen ? .cancellationAction : .primaryAction) {

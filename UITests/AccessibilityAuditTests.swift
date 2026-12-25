@@ -1697,6 +1697,31 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// On an iPad at an accessibility text size the top tab bar has no room for Settings, so the
+    /// other tabs carry a Settings button. It opens Settings, and a sheet from inside Settings
+    /// still opens: the sidebar tried first broke that (25 Dec 2026).
+    @MainActor
+    func testSettingsIsInReachOnAnIPadAtLargeText() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Only an iPad's tab bar runs out of room")
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-InglenookOpenTab", "Today",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        let settings = app.navigationBars.buttons["Settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), "Today has no Settings button at this size")
+        settings.tap()
+        let checkIns = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Check-ins")).firstMatch
+        tapWhenVisible(checkIns, in: app)
+        settle(app)
+        let add = app.buttons["Add a check-in"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 3), "Settings, Check-ins doesn't open")
+        add.tap()
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 3), "Add a check-in doesn't open its form")
+        var findings: [String] = []
+        try auditAtLargeText(app, "New check-in, from the Settings button", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Settings, Check-ins; a new check-in; Today with it; Now; its sheet; its History. Calls `visit` on each
     /// once it has settled, since a sheet still sliding in is half transparent and fails contrast.
     @MainActor

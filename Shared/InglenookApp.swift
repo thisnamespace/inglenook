@@ -78,6 +78,46 @@ struct InglenookApp: App {
     }
 }
 
+extension EnvironmentValues {
+    /// Switches this window's tab, as tapping it in the tab bar does.
+    @Entry var openTab: (AppTab) -> Void = { _ in }
+}
+
+/// On an iPad at the accessibility text sizes the top tab bar has no room for all five tabs, and
+/// Settings went behind its arrow. There, the other tabs' toolbars carry a Settings button. Making
+/// the tabs a sidebar instead stopped sheets opening from inside Settings (25 Dec 2026), so the
+/// tab bar itself is left as iOS draws it.
+struct SettingsWithinReach: ViewModifier {
+    var enabled = true
+    @Environment(\.openTab) private var openTab
+    @Environment(\.dynamicTypeSize) private var typeSize
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    func body(content: Content) -> some View {
+        content.toolbar {
+            #if os(iOS)
+            if enabled, typeSize.isAccessibilitySize, sizeClass == .regular {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        openTab(.settings)
+                    } label: {
+                        Label("Settings", systemImage: "gearshape")
+                    }
+                }
+            }
+            #endif
+        }
+    }
+}
+
+extension View {
+    func settingsWithinReach(_ enabled: Bool = true) -> some View {
+        modifier(SettingsWithinReach(enabled: enabled))
+    }
+}
+
 /// The focused window's tab and Find, for the menu commands. Find is a counter To do watches,
 /// not a closure: a closure can't be compared, so it would refresh the menus on every update.
 extension FocusedValues {
@@ -222,6 +262,7 @@ struct MainTabs: View {
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .environment(\.openTab) { tab in selection.wrappedValue = tab }
         #if DEBUG
         // Test mode only: opens what a screenshot asked for (`AppModel+ShotsForTests.swift`).
         .task { await model.openForScreenshot() }
