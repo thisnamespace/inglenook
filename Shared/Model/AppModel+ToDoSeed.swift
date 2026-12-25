@@ -24,7 +24,25 @@ extension AppModel {
         return vault
     }
 
-    /// Invented reminders (rule 7) in four lists, three of them tagged with a family member, with
+    /// "-InglenookOwner Ella" marks that profile as you on this device, as Settings, People, You are
+    /// does, adding the profile if the throwaway vault has none of that name. For a screenshot of
+    /// To do's Show menu with Me in it.
+    static func seededOwner(_ fresh: Vault) -> Vault {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let flag = arguments.firstIndex(of: "-InglenookOwner"), flag + 1 < arguments.count else { return fresh }
+        let name = arguments[flag + 1]
+        var vault = fresh
+        if let profile = vault.profiles.people.first(where: { $0.name.lowercased() == name.lowercased() }) {
+            vault.chooseOwner(profile.id)
+        } else {
+            let profile = FamilyProfile(name: name, stage: .adult, createdAt: Date())
+            vault.profiles.people.append(profile)
+            vault.chooseOwner(profile.id)
+        }
+        return vault
+    }
+
+    /// Invented reminders (rule 7) in four lists, three of them tagged with a family member and one that is no one's, with
     /// dates either side of `now` so every section has something in it.
     static func seededReminders(now: Date = Date(), calendar: Calendar = .current) -> [FamilyReminder] {
         let today = calendar.startOfDay(for: now)
@@ -39,7 +57,7 @@ extension AppModel {
                            repeats: repeats, isDone: done != nil, completed: done)
         }
         func family(_ id: String, _ title: String, due: Date? = nil, repeats: ReminderRepeat = .never) -> FamilyReminder {
-            FamilyReminder(id: id, title: title, due: due, listID: "seed-family", listTitle: "Family", repeats: repeats)
+            FamilyReminder(id: id, title: title, due: due, listID: "seed-family", listTitle: "House jobs", repeats: repeats)
         }
         return [
             sams("seed-1", "Book the dentist", due: day(-2)),

@@ -149,21 +149,77 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(find(text(containing: "Every week")), "The chore doesn't say how often it repeats.")
         snap("Reminder and chore on To do")
 
-        let search = app.textFields["Search"].firstMatch
+        // Search is under the title, out of sight until the list is pulled down.
+        let search = app.searchFields.firstMatch
+        if !search.exists || !search.isHittable { pullDownToDo() }
         type("bins", into: search)
         XCTAssertTrue(app.buttons["Mark \(reminder) as done"].firstMatch.waitForNonExistence(timeout: 5),
                       "Search did not narrow the list.")
         XCTAssertTrue(app.buttons["Mark \(chore) as done"].firstMatch.exists, "Search hid the chore it should have found.")
         snap("Search narrows To do")
 
-        app.buttons["Clear search"].firstMatch.tap()
+        clearSearch(search)
         type("xylophone", into: search)
         XCTAssertTrue(app.staticTexts["No matches"].waitForExistence(timeout: 5), "Search with no match doesn't say so.")
         snap("Search with no match")
-        app.buttons["Clear search"].firstMatch.tap()
+        clearSearch(search)
+        // Cancel puts Search away again, so the rows are back in reach.
+        let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Close"])).firstMatch
+        if cancel.exists { cancel.tap() }
 
         deleteReminder(reminder)
         deleteReminder(chore)
+    }
+
+    /// Pulls To do's list down a little, which brings Search out from under the title.
+    @MainActor
+    private func pullDownToDo() {
+        let list = app.collectionViews.firstMatch
+        let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+        from.press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+    }
+
+    /// Empties the system's search field with its own clear button.
+    @MainActor
+    private func clearSearch(_ search: XCUIElement) {
+        let clear = search.buttons.firstMatch
+        XCTAssertTrue(clear.waitForExistence(timeout: 5), "Search has no clear button.")
+        clear.tap()
+    }
+
+    /// The first reminder is on screen when To do opens, with no Search or Show row above it. Show
+    /// is in the View menu, and Me there is the list of whoever this device belongs to. It only
+    /// narrows the screen: All brings everyone's back.
+    @MainActor
+    func testToDoShowsMeFromTheViewMenu() throws {
+        try launch(arguments: ["-InglenookSeedToDo", "-InglenookOwner", "Ella", "-InglenookOpenTab", "To do"])
+        let sams = app.buttons["Mark Book the dentist as done"].firstMatch
+        let ellas = app.buttons["Mark Feed the cat as done"].firstMatch
+        XCTAssertTrue(sams.waitForExistence(timeout: 10), "To do did not open with its seeded reminders.")
+        XCTAssertTrue(sams.isHittable, "The first reminder is not on screen when To do opens.")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Show")).firstMatch.exists,
+                       "To do still has a Show row above the list.")
+        snap("To do opens on its first reminder")
+
+        let view = app.buttons["View"].firstMatch
+        XCTAssertTrue(view.waitForExistence(timeout: 5), "To do has no View menu.")
+        view.tap()
+        XCTAssertTrue(app.buttons["Me"].firstMatch.waitForExistence(timeout: 5), "Show has no Me for the owner.")
+        XCTAssertFalse(app.buttons["Ella"].firstMatch.exists, "Show offers the owner twice, as Me and by name.")
+        snap("View menu with Show and Group by")
+        app.buttons["Me"].firstMatch.tap()
+        XCTAssertTrue(sams.waitForNonExistence(timeout: 5), "Me still shows someone else's reminder.")
+        XCTAssertTrue(ellas.exists, "Me hid the owner's own reminder.")
+        snap("To do showing Me")
+
+        view.tap()
+        app.buttons["All"].firstMatch.tap()
+        XCTAssertTrue(sams.waitForExistence(timeout: 5), "All did not bring everyone's reminders back.")
+
+        view.tap()
+        app.buttons["Person"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Everyone"].firstMatch.waitForExistence(timeout: 5),
+                      "Grouped by person, lists that are no one's are not under Everyone.")
     }
 
     /// Two events at once for the same person show as a clash on Today and on the Board. The person

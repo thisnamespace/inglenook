@@ -20,12 +20,14 @@ struct ToDoView: View {
     @Environment(AppModel.self) private var model
     /// Goes up each time Find is chosen from the menu or with Command-F.
     var findRequest = 0
-    @State private var person: String?
+    /// Whose reminders are showing. Nil for All. This screen's own filter, not kept.
+    @State private var person: String? = ToDoView.seeded("-InglenookToDoShow")
     @State private var seed: ReminderSeed?
     @State private var error: String?
-    @State private var search = ""
+    @State private var search = ToDoView.seeded("-InglenookToDoSearch") ?? ""
     @State private var findHandled = 0
-    @FocusState private var searchFocused: Bool
+    /// True while Search is open, with the cursor in it.
+    @State private var searching = ToDoView.seeded("-InglenookToDoSearch") != nil
     /// The row at the foot of the list: a title typed there is added on Return.
     @State private var quickTitle = ""
     @FocusState private var quickFocused: Bool
@@ -45,9 +47,12 @@ struct ToDoView: View {
     }
 
     var body: some View {
-        let filters = ToDoBoardBuilder.filters(people: model.vault.people, reminders: model.reminders)
+        // "Me" is the list of whoever this device belongs to (Settings, People, You are). It only
+        // narrows this screen, and the choice is not kept.
+        let choices = ToDoBoardBuilder.showChoices(people: model.vault.people, reminders: model.reminders,
+                                                   owner: model.vault.profiles.ownerProfile?.name)
         // A filter that no longer applies, such as after the last of someone's reminders is done, falls back to All.
-        let shown = person.flatMap { filters.contains($0) ? $0 : nil }
+        let shown = person.flatMap { name in choices.contains { $0.person == name } ? name : nil }
         let board = model.toDoBoard(for: shown)
         // Grouped as the person last chose. The choice is in the vault; the reminders are read live (rule 6).
         let grouping = model.vault.app.toDoGrouping
@@ -56,30 +61,23 @@ struct ToDoView: View {
         // under a header that names the list, or a name under a header that names the person.
         let showsList = grouping != .list && Set(sections.flatMap(\.items).map(\.listTitle)).count > 1
 
+        // By due date, rows say whose they are. Once any does, the rest say Everyone.
+        let saysEveryone = grouping == .dueDate && sections.contains { $0.items.contains { $0.person != nil } }
+
         NavigationStack {
             List {
                 if !model.remindersOn {
                     // Never asked: the choice, here. Off by choice: it says so (`SwitchOnInPlace.swift`).
                     Section {
                         SourceOffRows(id: .reminders)
+                        // Off by choice has nothing to tap in place, so the way to change it is here.
+                        if model.vault.whyOff(.reminders) == .chosen { RemindersSettingsLink() }
                     }
                 } else {
                     TaskTimerSection(onError: { error = $0 })
 
-                    if !board.sections.isEmpty || !search.isEmpty {
-                        Section { searchField }
-                    }
-
-                    if !filters.isEmpty {
-                        Section {
-                            Picker("Show", selection: Binding(get: { shown }, set: { person = $0 })) {
-                                Text("All").tag(String?.none)
-                                ForEach(filters, id: \.self) { name in
-                                    Text(name).tag(String?.some(name))
-                                }
-                            }
-                        }
-                    }
+                    // Search is in the navigation bar, out of sight until the list is pulled down, and
+                    // Show is in the View menu, so the first reminder is at the top.
 
                     if board.sections.isEmpty {
                         Section {
@@ -110,6 +108,7 @@ struct ToDoView: View {
                                     reminder: reminder,
                                     showsList: showsList,
                                     showsPerson: grouping == .dueDate,
+                                    saysEveryone: saysEveryone,
                                     showsRunningTimer: true,
                                     onEdit: { seed = ReminderSeed(existing: reminder) },
                                     onError: { error = $0 })
@@ -136,11 +135,14 @@ struct ToDoView: View {
                         // Read only by choice says so. Otherwise the change is offered here.
                         Section {
                             AllowWritingRows(id: .reminders)
+                            // Read only by choice offers no button in place, so the way to change it is here.
+                            if model.vault.whyReadOnly(.reminders) == .chosen { RemindersSettingsLink() }
                         }
                     }
                 }
             }
             .navigationTitle("To do")
+            .modifier(ToDoSearch(isOn: model.remindersOn, text: $search, isPresented: $searching))
             .safeAreaInset(edge: .bottom) {
                 if let award = model.lastStar {
                     StarBanner(award: award)
@@ -152,7 +154,7 @@ struct ToDoView: View {
             .asksFromHere()
             .toolbar {
                 if model.remindersOn {
-                    groupMenu(grouping)
+                    viewMenu(grouping, choices: choices, shown: shown)
                 }
                 if model.canWriteReminders {
                     Button {
@@ -167,12 +169,12 @@ struct ToDoView: View {
                 ReminderEditorView(seed: seed)
             }
             .refreshable { await model.refreshReminders() }
-            // Find from the menu, or Command-F, puts the cursor in the search field. The view may be
+            // Find from the menu, or Command-F, opens Search with the cursor in it. The view may be
             // new, so look at the first value too, and act on each request once.
             .onChange(of: findRequest, initial: true) { _, request in
                 guard request != findHandled else { return }
                 findHandled = request
-                searchFocused = true
+                searching = true
             }
             // From Siri's "Add a chore". The form opens filled in; nothing is saved until you tap Add.
             .onChange(of: IntentInbox.shared.pendingChore, initial: true) { _, chore in
@@ -214,10 +216,21 @@ extension ToDoView {
         }
     }
 
-    /// The sections To do is sorted into: by due date, by person or by list. The choice is one of
-    /// the app's own settings, so it is kept in the vault and nowhere else (rule 10).
-    private func groupMenu(_ grouping: ToDoGrouping) -> some View {
-        Menu {
+    /// One menu for what is on screen: whose reminders (Show), and the sections they are sorted
+    /// into (Group by). Show is this screen's own filter and is not kept. The grouping is one of the
+    /// app's own settings, so it is kept in the vault and nowhere else (rule 10).
+    ///
+    /// The button says View in words, since the symbol alone says nothing. With a filter on it
+    /// says whose reminders are showing instead, now that Show has no row of its own.
+    private func viewMenu(_ grouping: ToDoGrouping, choices: [ToDoShowChoice], shown: String?) -> some View {
+        let showing = choices.first { $0.person == shown }?.label ?? ToDoBoardBuilder.all
+        return Menu {
+            if !choices.isEmpty {
+                Picker("Show", selection: Binding(get: { shown }, set: { person = $0 })) {
+                    ForEach(choices) { Text($0.label).tag($0.person) }
+                }
+                .pickerStyle(.inline)
+            }
             Picker("Group by", selection: Binding(
                 get: { grouping },
                 set: { choice in model.update { $0.app.toDoGrouping = choice } })) {
@@ -225,32 +238,62 @@ extension ToDoView {
             }
             .pickerStyle(.inline)
         } label: {
-            Label("Group by", systemImage: "square.grid.3x1.below.line.grid.1x2")
+            // Words only: a toolbar draws a label as its symbol alone, whatever style it is given.
+            Text(shown == nil ? "View" : showing)
         }
-        .accessibilityValue(grouping.label)
+        .accessibilityLabel("View")
+        .accessibilityValue(choices.isEmpty ? "Grouped by \(grouping.label)" : "Showing \(showing), grouped by \(grouping.label)")
     }
 
-    /// Inglenook's own field, not `.searchable`: the system's field clips its text at the largest
-    /// sizes, and Apple's accessibility audit fails it (as with `EmptyState`).
-    private var searchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            TextField("Search", text: $search)
-                .focused($searchFocused)
-                .submitLabel(.search)
-                .autocorrectionDisabled()
-            if !search.isEmpty {
-                Button {
-                    search = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Clear search")
-            }
+    /// What Show and Search start with, for a screenshot, which can't tap the menu or type:
+    /// "-InglenookToDoShow Ella" and "-InglenookToDoSearch bins", in test mode only.
+    fileprivate static func seeded(_ name: String) -> String? {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-InglenookUITestMode"), let flag = arguments.firstIndex(of: name), flag + 1 < arguments.count {
+            return arguments[flag + 1]
         }
+        #endif
+        return nil
+    }
+}
+
+/// The system's search field for To do. On iPhone and iPad it is under the title and out of sight
+/// until the list is pulled down, so it takes no room from the reminders. On the Mac it is in the
+/// toolbar. It is left off while Reminders is off, when there is nothing to search.
+private struct ToDoSearch: ViewModifier {
+    let isOn: Bool
+    @Binding var text: String
+    @Binding var isPresented: Bool
+
+    func body(content: Content) -> some View {
+        if isOn {
+            content
+                .searchable(text: $text, isPresented: $isPresented, placement: placement, prompt: "Search")
+                // The View menu and the plus button stay while searching.
+                .searchPresentationToolbarBehavior(.avoidHidingContent)
+        } else {
+            content
+        }
+    }
+
+    private var placement: SearchFieldPlacement {
+        #if os(iOS)
+        .navigationBarDrawer(displayMode: .automatic)
+        #else
+        .automatic
+        #endif
+    }
+}
+
+/// The way from a note that Reminders is off or read only to the screen that changes it:
+/// Settings, Connections, Reminders, opened here. Nothing changes until a choice is made there.
+struct RemindersSettingsLink: View {
+    var body: some View {
+        NavigationLink("Change in Settings") {
+            ConnectorView(manifest: ConnectorManifest.manifest(for: .reminders))
+        }
+        .accessibilityHint("Opens Settings, Connections, Reminders")
     }
 }
 
@@ -263,6 +306,9 @@ struct ReminderRow: View {
     var showsList = true
     /// False under a header that already says whose it is.
     var showsPerson = true
+    /// True where other rows name a person: a reminder in a list that is no one's then says
+    /// Everyone, as on Today and the Board, in place of its list's name.
+    var saysEveryone = false
     /// True on To do, where a row with the timer running on it says so with a button.
     var showsRunningTimer = false
     /// Set where tapping the title should open the form.
@@ -275,6 +321,8 @@ struct ReminderRow: View {
         if let due = ToDoBoardBuilder.dueLabel(for: reminder, now: Date(), calendar: .current) { parts.append(due) }
         if let person = reminder.person {
             if showsPerson { parts.append(person) }
+        } else if saysEveryone {
+            parts.append(ToDoBoardBuilder.everyone)
         } else if showsList, !reminder.listTitle.isEmpty {
             parts.append(reminder.listTitle)
         }
@@ -464,6 +512,7 @@ struct ReminderEditorView: View {
                 if !model.canWriteReminders {
                     Section {
                         AllowWritingRows(id: .reminders, always: true)
+                        RemindersSettingsLink()
                     }
                 }
 
@@ -536,8 +585,7 @@ struct ReminderEditorView: View {
     }
 
     private func label(for list: DeviceSources.CalendarInfo) -> String {
-        if let name = model.vault.personTags[list.id] { return "\(list.title) (\(name))" }
-        return list.title
+        ToDoBoardBuilder.listLabel(title: list.title, person: model.vault.personTags[list.id])
     }
 
     private func save() {
