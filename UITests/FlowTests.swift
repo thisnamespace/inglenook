@@ -249,7 +249,8 @@ final class FlowTests: FlowTestCase {
         let row = eventRow(first)
         XCTAssertTrue(find(row) || findAbove(row), "\(first) is not on Today.")
         // The Board's row says "In 34 minutes" between the two when the event is within the hour.
-        XCTAssertTrue(row.label.contains(", Robin, ") && row.label.contains(", Clashes with \(second)"),
+        // Another test's event at the same hour may be named in the clash too.
+        XCTAssertTrue(row.label.contains(", Robin, ") && row.label.contains("Clashes with ") && row.label.contains(second),
                       "The row doesn't name Robin and the clash: \(row.label)")
         // Both events are on show, so no list of clashes says it again.
         let summary = app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' overlaps '")).firstMatch
