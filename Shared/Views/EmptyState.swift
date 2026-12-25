@@ -69,8 +69,9 @@ struct TipText: View {
     }
 }
 
-/// A section header drawn by Inglenook, in the same grey as a footer, so every header in the app
-/// reads alike whether the list or Inglenook wrote it.
+/// A section header drawn by Inglenook, in `Brand.inkMuted` as the brand asks, the same colour as a
+/// footer. Every header Inglenook draws uses this, on a sheet too, so they all read alike. It is a
+/// fixed colour, not the hierarchical `.secondary`, which resolves against the system's grey.
 struct SectionHeader: View {
     let text: String
     init(_ text: String) { self.text = text }

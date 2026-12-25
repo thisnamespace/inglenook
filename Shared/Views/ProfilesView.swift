@@ -500,7 +500,7 @@ struct FindTimeView: View {
                         .accessibilityHint("Adds an event at this time")
                     }
                 } header: {
-                    SheetHeader("Free")
+                    SectionHeader("Free")
                 } footer: {
                     FooterText("Worked out on this device from your calendars. Nothing is sent or kept. All-day events, such as birthdays, don't count. Tap a time to add an event. Change who and when below.")
                 }
@@ -515,7 +515,7 @@ struct FindTimeView: View {
                             set: { on in if on { left.remove(person) } else { left.insert(person) } }))
                     }
                 } header: {
-                    SheetHeader("Who")
+                    SectionHeader("Who")
                 } footer: {
                     FooterText(people.isEmpty
                         ? "Name the person for each calendar in Settings, People, to choose who."
@@ -539,7 +539,7 @@ struct FindTimeView: View {
                         ForEach((fromHour + 1)...24, id: \.self) { Text(hour($0)).tag($0) }
                     }
                 } header: {
-                    SheetHeader("When")
+                    SectionHeader("When")
                 }
             }
             .navigationTitle("Find a time")
@@ -566,13 +566,3 @@ struct FindTimeView: View {
     }
 }
 
-/// A section header on a sheet. The system's grey header misses 4.5:1 on a sheet's background at
-/// the largest text sizes, so it takes the primary colour, as `FooterText` does.
-private struct SheetHeader: View {
-    let text: String
-    init(_ text: String) { self.text = text }
-
-    var body: some View {
-        Text(text).foregroundStyle(Color.primary)
-    }
-}
