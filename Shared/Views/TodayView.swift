@@ -34,6 +34,9 @@ struct TodayView: View {
     @State private var viewing: FamilyEvent?
     /// The event whose form opens once the sheet that shows it has closed.
     @State private var editAfterViewing: FamilyEvent?
+    /// The row the summary line asked to show, scrolled to and then put back to nil.
+    @State private var scrollTarget: String?
+    @Environment(\.openTab) private var openTab
     #if DEBUG
     @State private var seedApplied = false
     #endif
@@ -86,6 +89,17 @@ struct TodayView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            page
+                .onChange(of: scrollTarget) { _, target in
+                    guard let target else { return }
+                    withAnimation { proxy.scrollTo(target, anchor: .top) }
+                    scrollTarget = nil
+                }
+        }
+    }
+
+    @ViewBuilder private var page: some View {
         NavigationStack {
             List {
                 // The week first, as in Calendar: a tap on a day shows that day.
@@ -101,6 +115,8 @@ struct TodayView: View {
                             .listRowBackground(Color.clear)
                     }
                 }
+
+                summarySection
 
                 SaveProblemSection()
 
@@ -317,6 +333,37 @@ struct TodayView: View {
             // What happened, at the foot of the screen, with Undo after a delete: Apple's Calendar
             // has no bin, so the moment after a delete is the chance to undo it.
             .resultBanner($message, problem: messageIsProblem, undo: undoDelete)
+        }
+    }
+
+    /// What matters on the day on show, in one short line, each part opening what it names. Worked
+    /// out each time from what was read live, and gone when there is nothing to say.
+    @ViewBuilder private var summarySection: some View {
+        let parts = TodaySummary.parts(day: selectedDay, now: now,
+                                       events: calendarOn ? shownEvents : [], clashes: calendarOn ? shownClashes : [],
+                                       reminders: model.reminders, calendar: .current,
+                                       time: { $0.formatted(date: .omitted, time: .shortened) })
+        if !parts.isEmpty {
+            Section {
+                TodaySummaryLine(parts: parts, onOpen: openSummary)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+            }
+        }
+    }
+
+    /// Opens what a part of the summary names.
+    private func openSummary(_ target: TodaySummary.Target) {
+        switch target {
+        case .events:
+            scrollTarget = WeekStrip.events(shownEvents, on: selectedDay, calendar: .current).first?.id
+        case .event(let id):
+            viewing = shownEvents.first { $0.id == id }
+        case .overdue:
+            model.toDoShowsOverdue = true
+            openTab(.toDo)
+        case .due:
+            scrollTarget = WeekStrip.reminders(model.reminders, on: selectedDay, calendar: .current).first?.id
         }
     }
 
