@@ -171,7 +171,11 @@ struct OnboardingView: View {
                 dismiss()
             }
         } label: {
-            Text(mainTitle).frame(maxWidth: 440)
+            Text(mainTitle)
+                .multilineTextAlignment(.center)
+                // Grows downwards rather than being cut, at the very largest sizes.
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 440)
         }
         // Solid, not glass: a label on glass fails the contrast audit.
         .buttonStyle(.borderedProminent)
@@ -412,7 +416,9 @@ struct OnboardingView: View {
     private var brain: some View {
         let kind = model.vault.brain.kind
         return Section {
-            ValueRow("Answers come from", value: kind.noun)
+            // One sentence that wraps, not a label and a value side by side: at the largest sizes
+            // on an iPad the pair cut each other short.
+            Text("Answers come from \(kind.noun).")
             if !model.brainAvailable {
                 NoticeRow("This device can't run Apple's on-device brain. Inglenook still shows your day and adds things by hand.", kind: .note)
             }
