@@ -2,7 +2,7 @@
 
 One source on the Connections screen, with the two choices the user makes for it: what Inglenook may do, and what a cloud brain may see.
 
-It shows the source's name, one sentence on what is read (taken from its `ConnectorManifest`), a boundary badge, and two segmented controls: Off, Read, Read and write; and Nothing, Titles and times, Everything.
+It shows the source's name, one sentence on what is read (taken from its `ConnectorManifest`), a boundary badge, and two segmented controls: Off, Read only, Read and write; and Nothing, Titles and times, Everything.
 
 You provide the manifest entry and the current grant. Every source starts at Off and Nothing.
 

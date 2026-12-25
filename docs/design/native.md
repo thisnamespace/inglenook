@@ -40,7 +40,7 @@ Controls are the system's:
 | Skip, Add event | `.buttonStyle(.bordered)` |
 | Cancel, Not now | `.buttonStyle(.borderless)` or `role: .cancel` |
 | Delete | `role: .destructive`, in a swipe action or a context menu |
-| Off, Read, Read and write | `Picker` with `.pickerStyle(.segmented)` |
+| Off, Read only, Read and write | `Picker` with `.pickerStyle(.segmented)` |
 | List rows | `List` with `Section`s; let the list style follow the platform |
 | Adding and editing | `.sheet` with `.presentationDetents` |
 

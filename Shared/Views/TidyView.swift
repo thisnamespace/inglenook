@@ -85,7 +85,7 @@ struct TidyView: View {
                 SelectionHeader(title: "Duplicate events: \(findings.duplicateExtras.count)",
                                 ids: findings.duplicateExtras.map(\.id), chosen: $chosen)
             } footer: {
-                FooterText("The same title at the same times. Repeating events, and events in read-only, subscribed or birthday calendars, are left alone.")
+                FooterText("The same title at the same times. Repeating events, and events in read only, subscribed or birthday calendars, are left alone.")
             }
         }
 
@@ -114,7 +114,7 @@ struct TidyView: View {
                 SelectionHeader(title: "Ticked off over a year ago: \(findings.oldReminders.count)",
                                 ids: findings.oldReminders.map(\.id), chosen: $chosen)
             } footer: {
-                FooterText("Repeating reminders and read-only lists are left alone. A shared list changes for everyone in it.")
+                FooterText("Repeating reminders and read only lists are left alone. A shared list changes for everyone in it.")
             }
         }
 

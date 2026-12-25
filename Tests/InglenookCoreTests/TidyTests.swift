@@ -264,7 +264,7 @@ struct TidyTests {
         policy.set(Grant(access: .read), for: tool.connector)
         let action = ProposedAction(tool: id, arguments: [:])
         guard case .denied = ActionValidator.decide(action, policy: policy, from: .onDeviceBrain) else {
-            Issue.record("\(id) ran with read-only access")
+            Issue.record("\(id) ran at Read only")
             return
         }
     }
