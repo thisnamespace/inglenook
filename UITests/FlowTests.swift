@@ -273,47 +273,57 @@ final class FlowTests: FlowTestCase {
         deleteEvent(second)
     }
 
-    /// Today reaches any day: a week on, a week back, and any date, and its title says which
-    /// day is on show. Invented events, seeded in test mode (rule 7).
+    /// Today reaches any day: a week on by a swipe, a week back from the title's menu, and any
+    /// date, and the day on show is the one picked. Invented events, seeded in test mode (rule 7).
     @MainActor
     func testTodayPagesByWeekAndGoesToADate() throws {
         try launch(arguments: ["-InglenookSeedToday"])
         open("Today")
-        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5), "Today doesn't open on today.")
+        let back = app.buttons["today.back"].firstMatch
+        XCTAssertTrue(app.buttons["day-0"].firstMatch.waitForExistence(timeout: 5), "Today has no week strip.")
+        XCTAssertTrue(app.buttons["day-0"].firstMatch.isSelected, "Today doesn't open on today.")
+        XCTAssertFalse(back.exists, "The way back to today shows on today.")
 
-        // Tomorrow, from the strip: the title follows the day.
+        // Tomorrow, from the strip: the day picked is the one on show.
         showDay(1)
-        XCTAssertTrue(app.navigationBars["Tomorrow"].waitForExistence(timeout: 5), "The title doesn't say Tomorrow.")
+        XCTAssertTrue(app.buttons["day-1"].firstMatch.isSelected, "Tomorrow is not the day on show.")
         XCTAssertTrue(find(eventRow("Film club")), "Tomorrow's event is not on show.")
         snap("Tomorrow")
 
-        // A week on: seven more days, and the title is no longer today's or tomorrow's.
-        let next = app.buttons["Next week"].firstMatch
-        XCTAssertTrue(findAbove(next, swipes: 3), "The strip has no Next week.")
-        next.tap()
-        XCTAssertTrue(app.navigationBars["Tomorrow"].waitForNonExistence(timeout: 5), "Next week left the title as it was.")
-        XCTAssertFalse(app.navigationBars["Today"].exists, "The title says Today over another day.")
+        // A week on, by a swipe across the strip: seven more days, and a way back to today.
+        let title = app.navigationBars.firstMatch.identifier
+        app.buttons["day-3"].firstMatch.swipeLeft()
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "Another day is on show with no way back to today.")
+        XCTAssertNotEqual(app.navigationBars.firstMatch.identifier, title, "A swipe left the title as it was.")
         XCTAssertTrue(app.buttons["day-6"].firstMatch.exists, "The week on show doesn't have seven days.")
         snap("A week on")
 
-        // Back to today in one tap, then a week back: days that have passed can be read too.
-        let back = app.buttons["today.back"].firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 5), "Another day is on show with no way back to today.")
+        // Back to today in one tap, then a week back from the title's menu: days that have passed
+        // can be read too, without a swipe.
         back.tap()
-        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5), "Today didn't come back.")
-        XCTAssertFalse(back.exists, "The way back to today shows on today.")
-        let previous = app.buttons["Previous week"].firstMatch
-        XCTAssertTrue(findAbove(previous, swipes: 3), "The strip has no Previous week.")
-        previous.tap()
+        XCTAssertTrue(back.waitForNonExistence(timeout: 5), "Today didn't come back.")
+        openTitleMenu()
+        app.buttons["Previous week"].firstMatch.tap()
         XCTAssertTrue(text(containing: "Nothing was on").waitForExistence(timeout: 5), "A week back is not on show.")
         snap("A week back")
 
-        // Go to date opens a calendar, and Today in it comes back.
+        // Go to date, from the same menu, opens a calendar, and Today in it comes back.
+        openTitleMenu()
         app.buttons["Go to date"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Go to date"].waitForExistence(timeout: 5), "Go to date didn't open.")
         snap("Go to date")
         app.buttons["goToDate.today"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5), "Go to date's Today didn't come back to today.")
+        XCTAssertTrue(back.waitForNonExistence(timeout: 5), "Go to date's Today didn't come back to today.")
+        XCTAssertTrue(app.buttons["day-0"].firstMatch.isSelected, "Go to date's Today didn't show today.")
+    }
+
+    /// Opens the menu on Today's title, the date, which holds Go to date and the weeks.
+    @MainActor
+    private func openTitleMenu(file: StaticString = #filePath, line: UInt = #line) {
+        let bar = app.navigationBars.firstMatch
+        let menu = bar.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", bar.identifier)).firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "Today's title has no menu.", file: file, line: line)
+        menu.tap()
     }
 
     /// The briefing has nothing to say until Calendars are on, then shows what it would say at the level chosen.
