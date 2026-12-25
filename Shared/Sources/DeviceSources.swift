@@ -375,8 +375,24 @@ final class DeviceSources {
     func saveEvent(_ draft: EventDraft, calendarID: String?, id: String? = nil) throws -> String {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
         if let problem = draft.problems.first { throw DeviceSourceError.invalid(problem) }
+        return try save(draft, calendarID: calendarID, into: id.map { try occurrence($0) })
+    }
+
+    /// Change all copies, from the form: this day of each copy, each found on its own by its own
+    /// identifier and occurrence date. A copy that can't be found is named and left; the rest change.
+    /// - Parameter leadCalendarID: the calendar picked in the form, for the copy the form opened.
+    func saveEventCopies(_ draft: EventDraft, copies: [CalendarCopy], leadID: String, leadCalendarID: String?,
+                         title: String) throws -> CopiesOutcome {
+        guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
+        if let problem = draft.problems.first { throw DeviceSourceError.invalid(problem) }
+        return OccurrenceCopies.each(copies, title: title, in: EventKitOccurrences(store: store)) { copy, event in
+            _ = try save(draft, calendarID: copy.id == leadID ? leadCalendarID : copy.calendarID, into: event)
+        }
+    }
+
+    /// Saves a new event, or a change to `existing`: one occurrence, already found.
+    private func save(_ draft: EventDraft, calendarID: String?, into existing: EKEvent?) throws -> String {
         let chosen = calendarID.flatMap { store.calendar(withIdentifier: $0) }
-        let existing = try id.map { try occurrence($0) }
         // A change with no calendar picked stays where it is.
         guard let calendar = (chosen?.allowsContentModifications == true ? chosen : nil)
                 ?? existing?.calendar ?? store.defaultCalendarForNewEvents else {
@@ -406,7 +422,7 @@ final class DeviceSources {
             if place != (event.location ?? "") { event.location = place.isEmpty ? nil : place }
         }
         try store.save(event, span: .thisEvent, commit: true)
-        return id == nil ? "Added \(draft.cleanTitle) to \(calendar.title)" : "Saved \(draft.cleanTitle)"
+        return existing == nil ? "Added \(draft.cleanTitle) to \(calendar.title)" : "Saved \(draft.cleanTitle)"
     }
 
     /// The calendars whose events Inglenook may change or delete.

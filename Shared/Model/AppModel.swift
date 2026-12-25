@@ -635,14 +635,17 @@ final class AppModel {
     /// may change, after the person tapped Change all on the card. Each copy keeps its own calendar.
     func changeEventCopies(_ draft: EventDraft, calendarID: String?, event: FamilyEvent) throws -> String {
         guard canWriteCalendar else { throw DeviceSourceError.readOnly }
-        _ = try sources.saveEvent(draft, calendarID: calendarID, id: event.id)
-        var changed = 1
-        for copy in event.changeableCopies where copy.id != event.id {
-            _ = try sources.saveEvent(draft, calendarID: copy.calendarID, id: copy.id)
-            changed += 1
-        }
+        // This day of each copy, each found by its own id and occurrence date. One that can't be
+        // found is named and left, never taken as the first day of its series.
+        var copies = event.changeableCopies
+        if !copies.contains(where: { $0.id == event.id }) { copies.insert(CalendarCopy(of: event), at: 0) }
+        let outcome = try sources.saveEventCopies(draft, copies: copies, leadID: event.id, leadCalendarID: calendarID,
+                                                  title: event.title)
         Task { await refresh() }
-        return "Saved \(draft.cleanTitle) in \(changed) calendars"
+        let sentence = outcome.sentence("Saved", title: draft.cleanTitle)
+        // Any copy left alone keeps the form open, saying which and why.
+        guard outcome.refused.isEmpty else { throw DeviceSourceError.invalid(sentence) }
+        return sentence
     }
 
     /// Whether an event's row may offer Edit and Delete: Calendars set to read and write, and a
@@ -658,29 +661,32 @@ final class AppModel {
     ///   change, each its own `calendar.delete` (`SameEvent`). Copies in read-only, subscribed or
     ///   birthday calendars are left.
     func deleteEvent(_ event: FamilyEvent, allCopies: Bool = false) async -> String {
-        let ids = allCopies ? event.changeableCopies.map(\.id) : [event.id]
-        let actions = (ids.isEmpty ? [event.id] : ids).map { ProposedAction(tool: "calendar.delete", arguments: ["eventID": $0]) }
+        let targets = allCopies && !event.changeableCopies.isEmpty ? event.changeableCopies : [CalendarCopy(of: event)]
+        let actions = targets.map { ProposedAction(tool: "calendar.delete", arguments: ["eventID": $0.id]) }
         for action in actions {
             if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .onDeviceBrain) { return reason }
         }
-        // Apple's Calendar has no bin, so what each copy held is kept in memory for Undo.
+        // Apple's Calendar has no bin, so what each copy held is kept in memory for Undo. Each copy
+        // is found by its own id and occurrence date; one that can't be found is named and left.
         var copies: [DeviceSources.EventCopy] = []
+        var outcome = CopiesOutcome()
         var message = ""
-        do {
-            for action in actions {
-                let copy = action.arguments["eventID"].flatMap { sources.copyOfEvent(id: $0) }
+        for (target, action) in zip(targets, actions) {
+            do {
+                let copy = sources.copyOfEvent(id: target.id)
                 message = try await perform(action).message
                 if let copy { copies.append(copy) }
+                outcome.done.append(target)
+            } catch {
+                outcome.refused.append(CopyRefusal(copy: target, message: error.localizedDescription))
             }
-        } catch {
-            if !copies.isEmpty {
-                deletedEvent = DeletedEvent(message: error.localizedDescription, date: Date(), copies: copies)
-                await refresh()
-            }
-            return error.localizedDescription
         }
-        if actions.count > 1 { message = "Deleted \(event.title) from \(actions.count) calendars" }
-        deletedEvent = copies.isEmpty ? nil : DeletedEvent(message: message, date: Date(), copies: copies)
+        if actions.count > 1 {
+            message = outcome.sentence("Deleted", title: event.title)
+        } else if let refusal = outcome.refused.first {
+            message = refusal.message
+        }
+        if !copies.isEmpty { deletedEvent = DeletedEvent(message: message, date: Date(), copies: copies) }
         await refresh()
         return message
     }
