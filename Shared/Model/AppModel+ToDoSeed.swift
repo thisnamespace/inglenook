@@ -42,6 +42,14 @@ extension AppModel {
         return vault
     }
 
+    /// The lists the reminder form offers, in place of the device's: the ones the seeded reminders are in.
+    static var seededLists: [DeviceSources.CalendarInfo] {
+        [.init(id: "seed-ella", title: "Ella's jobs", account: "Seed"),
+         .init(id: "seed-family", title: "House jobs", account: "Seed"),
+         .init(id: "seed-pip", title: "Pip's jobs", account: "Seed"),
+         .init(id: "seed-sam", title: "Sam's jobs", account: "Seed")]
+    }
+
     /// Invented reminders (rule 7) in four lists, three of them tagged with a family member and one that is no one's, with
     /// dates either side of `now` so every section has something in it.
     static func seededReminders(now: Date = Date(), calendar: Calendar = .current) -> [FamilyReminder] {

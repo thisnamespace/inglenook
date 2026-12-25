@@ -2,9 +2,9 @@ import InglenookCore
 import SwiftUI
 
 /// The week at the top of Today: seven days, starting with today and the six after it, as in
-/// Calendar. A tap shows that day. The row above goes a week back or on, keeping the weekday, and
-/// opens Go to date; they are buttons with words VoiceOver reads, and work at any text size, where
-/// a swipe would fight the strip's own sideways scroll. Today has a ring, the day on show is
+/// Calendar. A tap shows that day, and a swipe across goes a week back or on, keeping the weekday.
+/// The swipe has ways round it: Previous week and Next week are actions on each day for VoiceOver
+/// and in the title's menu for a keyboard or a pointer. Today has a ring, the day on show is
 /// filled, and a dot says a day has something on. The shape says which is which, and VoiceOver
 /// hears it in words.
 struct WeekStripView: View {
@@ -16,13 +16,19 @@ struct WeekStripView: View {
     let onSelect: (Date) -> Void
     /// Moves a number of weeks: -1 for the week before, 1 for the week after.
     let onMove: (Int) -> Void
-    let onGoToDate: () -> Void
-    /// Opens Now, part of Extra support. Nil when it is off, and no Now shows.
-    var onNow: (() -> Void)? = nil
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var widthClass
     @ScaledMetric(relativeTo: .title3) private var disc: CGFloat = 36
+    /// Where the sideways scroll was as a swipe began, at the largest text sizes, so a swipe pages
+    /// only from the end it is going past: until then it scrolls the days.
+    @State private var edges = Edges(atStart: true, atEnd: true)
+    @State private var edgesAtSwipe: Edges?
+
+    struct Edges: Equatable {
+        var atStart: Bool
+        var atEnd: Bool
+    }
 
     /// How many days fit across. All seven, except on an iPhone at the largest text sizes, where
     /// the strip keeps its one row and scrolls sideways instead of squeezing the numbers.
@@ -32,92 +38,69 @@ struct WeekStripView: View {
     }
 
     var body: some View {
-        VStack(spacing: 2) {
-            paging
-            strip
-        }
-    }
-
-    /// Previous week, Go to date, Next week.
-    private var paging: some View {
-        HStack(spacing: 8) {
-            arrow("chevron.backward", "Previous week", weeks: -1)
-            Button(action: onGoToDate) {
-                // Full-contrast words: the accent colour alone falls under the audit's threshold.
-                Label("Go to date", systemImage: "calendar")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.primary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            // Grows with the text up to a point, like the arrows beside it: at the very largest
-            // sizes the words were cut ("Go t…") or took two lines above a strip that has three.
-            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-            .accessibilityHint("Opens a calendar to pick any day")
-            if let onNow {
-                // The word, here in the list where it grows with the text: a word in the toolbar
-                // sits on glass, fails the contrast audit and doesn't grow. A crosshair there
-                // read as "find me".
-                Button(action: onNow) {
-                    Label("Now", systemImage: "clock")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.primary)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
+        Group {
+            if across >= days.count {
+                // All seven fit, so nothing scrolls, and a swipe is free to page.
+                HStack(spacing: 0) {
+                    ForEach(Array(days.enumerated()), id: \.element) { index, day in
+                        cell(day, index: index)
+                    }
                 }
-                .buttonStyle(.plain)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                .accessibilityLabel("Now")
-                .accessibilityHint("Shows only what is on, the one thing to do, and what is next")
+            } else {
+                scrolling
             }
-            arrow("chevron.forward", "Next week", weeks: 1)
         }
+        // Alongside the list's own scroll, so a drag up or down still scrolls Today.
+        .simultaneousGesture(swipe)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Week")
     }
 
-    private func arrow(_ symbol: String, _ label: String, weeks: Int) -> some View {
-        Button {
-            onMove(weeks)
-        } label: {
-            Image(systemName: symbol)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(Color.primary)
-                // At least 44 points each way, the smallest area the audit accepts for a tap.
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        // The arrow stops growing, so Go to date keeps the room at the largest text sizes.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .accessibilityLabel(label)
-        .accessibilityHint("Shows the same day of that week")
+    /// A swipe mostly sideways: to the left for the week after, to the right for the week before.
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 24)
+            .onChanged { _ in
+                if edgesAtSwipe == nil { edgesAtSwipe = edges }
+            }
+            .onEnded { value in
+                let start = edgesAtSwipe ?? edges
+                edgesAtSwipe = nil
+                let across = value.translation.width
+                guard abs(across) > 60, abs(across) > abs(value.translation.height) * 1.5 else { return }
+                if across < 0, start.atEnd {
+                    onMove(1)
+                } else if across > 0, start.atStart {
+                    onMove(-1)
+                }
+            }
     }
 
-    private var strip: some View {
+    private var scrolling: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 HStack(spacing: 0) {
                     ForEach(Array(days.enumerated()), id: \.element) { index, day in
-                        cell(day)
-                            // For the UI tests, which can't know the weekday's name in every language.
-                            .accessibilityIdentifier("day-\(index)")
+                        cell(day, index: index)
                             .containerRelativeFrame(.horizontal, count: across, spacing: 0)
                             .id(day)
                     }
                 }
             }
             .scrollIndicators(.hidden)
+            .onScrollGeometryChange(for: Edges.self) { geometry in
+                Edges(atStart: geometry.contentOffset.x <= 1,
+                      atEnd: geometry.contentOffset.x + geometry.containerSize.width >= geometry.contentSize.width - 1)
+            } action: { _, now in
+                edges = now
+            }
             .onAppear { proxy.scrollTo(selected, anchor: .center) }
             .onChange(of: selected) { _, day in
                 withAnimation { proxy.scrollTo(day, anchor: .center) }
             }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Week")
     }
 
-    private func cell(_ day: Date) -> some View {
+    private func cell(_ day: Date, index: Int) -> some View {
         let calendar = Calendar.current
         let isToday = calendar.isDate(day, inSameDayAs: now)
         let isSelected = calendar.isDate(day, inSameDayAs: selected)
@@ -154,6 +137,11 @@ struct WeekStripView: View {
         .accessibilityLabel(spoken(day, events: events))
         .accessibilityHint(isSelected ? "" : "Shows this day")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        // For the UI tests, which can't know the weekday's name in every language.
+        .accessibilityIdentifier("day-\(index)")
+        // The swipe, for VoiceOver: on each day, since VoiceOver offers actions on what has focus.
+        .accessibilityAction(named: "Previous week") { onMove(-1) }
+        .accessibilityAction(named: "Next week") { onMove(1) }
     }
 
     /// "Today, Thursday 24 December, 2 events".

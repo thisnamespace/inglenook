@@ -127,6 +127,7 @@ struct AskPage: View {
 struct ConversationThread: View {
     @ScaledMetric(relativeTo: .body) private var sendSide: CGFloat = 30
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var question: String
     /// True in the sheet the Ask bar opens: the field takes the keyboard at once, so the bar is
     /// one tap to typing. Not on the Ask tab, where the thread is what you came to read.
@@ -255,6 +256,12 @@ struct ConversationThread: View {
             // The keyboard stays up after Send and covers the tab bar. Dragging the thread down
             // puts it away, as in Messages.
             .scrollDismissesKeyboard(.interactively)
+            // A chat keeps its end in view: when the Reply field grows a line, the keyboard comes
+            // up or an answer grows, the list holds on to its foot, not its top. Holding the top
+            // left the last message under the field, worst at the largest text sizes, where one
+            // more line of the field is a fifth of the screen. Not before the first question, when
+            // the suggestions read from the top.
+            .defaultScrollAnchor(model.exchanges.isEmpty ? nil : .bottom, for: .sizeChanges)
             // A bar, not a plain inset: the thread fades out under it as it does under the tab bar,
             // so words scrolling past don't read through the glass and into the field.
             .safeAreaBar(edge: .bottom) {
@@ -283,7 +290,10 @@ struct ConversationThread: View {
                     HStack(alignment: .bottom, spacing: 8) {
                         HStack(alignment: .bottom, spacing: 4) {
                             TextField(model.exchanges.isEmpty ? "What's on this week?" : "Reply", text: $question, axis: .vertical)
-                                .lineLimit(1...5)
+                                // Fewer lines at the accessibility sizes, where five took most of
+                                // the screen and left the thread no room above the field. The
+                                // field scrolls inside itself past them.
+                                .lineLimit(typeSize.isAccessibilitySize ? 1...2 : 1...5)
                                 .focused($typing)
                                 .submitLabel(.send)
                                 // A box that grows to several lines turns Return into a new line instead of
@@ -352,6 +362,15 @@ struct ConversationThread: View {
             .onChange(of: model.pending.count) { _, _ in
                 withAnimation { scrollToNewest(proxy) }
             }
+            // The keyboard coming up shrinks the space above the field without moving the list,
+            // so the last message was left under the field. Once it is up, bring the end back.
+            .onChange(of: typing) { _, isTyping in
+                guard isTyping, !model.exchanges.isEmpty else { return }
+                Task {
+                    try? await Task.sleep(for: .milliseconds(350))
+                    withAnimation { scrollToNewest(proxy) }
+                }
+            }
             .onAppear {
                 // With a change waiting, the keyboard would cover its Confirm and Skip.
                 if focusesOnAppear && model.pending.isEmpty { typing = true }
@@ -383,7 +402,10 @@ struct ConversationThread: View {
                 // is an AppKit text view, and a label set on it sent SwiftUI and AppKit asking
                 // each other for it until the app ran out of stack (found by the Mac flows, 13 Dec 2026).
                 VStack(alignment: .leading) {
-                    Text(reply)
+                    // A host in the answer is kept whole at the accessibility sizes, where iOS
+                    // hyphenated it. Only there: the invisible characters that do it would be
+                    // copied with a selection, and at smaller sizes an address fits on a line.
+                    Text(typeSize.isAccessibilitySize ? reply.addressesKeptWhole : reply)
                         .textSelection(.enabled)
                 }
                 .accessibilityElement(children: .ignore)

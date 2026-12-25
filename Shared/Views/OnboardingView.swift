@@ -101,14 +101,14 @@ struct OnboardingView: View {
             }
             // The one prominent button, in reach under every question. The welcome carries its
             // own under the promise: there a line of the promise cut off by a bar fails the
-            // audit's contrast check.
+            // audit's contrast check. Nothing is drawn behind it: the choices fade out under the
+            // bar behind the system's scroll edge effect, and the button's own fill carries its label.
             .safeAreaBar(edge: .bottom) {
                 if step != .welcome, !compact, showsMainButton {
                     mainButton
                         .padding(.horizontal, 32)
                         .padding(.vertical, 12)
                         .frame(maxWidth: .infinity)
-                        .background(.background)
                 }
             }
         }
@@ -625,6 +625,33 @@ private struct WelcomeIntro<Start: View>: View {
     @ViewBuilder let start: Start
     private var symbols: [String] { ["lock.shield", "switch.2", "hand.tap"] }
     @ScaledMetric(relativeTo: .title2) private var iconWidth: CGFloat = 32
+    /// The widest the welcome's lines go, scaled with the text. On an iPad's page-sized sheet and
+    /// on the Mac the lines otherwise ran the sheet's full width, far from the mark above them.
+    @ScaledMetric(relativeTo: .body) private var readingWidth: CGFloat = 520
+    /// The list's width, and its height inside the bars, from outside it so the margins below
+    /// can't change them.
+    @State private var room: CGSize = .zero
+    /// The height of the welcome itself, without the margins.
+    @State private var contentHeight: CGFloat = 0
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    /// On an iPad and the Mac the welcome sits in the middle of the sheet, as a system welcome
+    /// does. On an iPhone it starts at the top, as it did, so Get started stays where it was.
+    private var centres: Bool {
+        #if os(iOS)
+        sizeClass == .regular
+        #else
+        true
+        #endif
+    }
+
+    /// Half the room the welcome leaves, once its height is known, so it doesn't open low and jump.
+    private var topMargin: CGFloat {
+        guard centres, contentHeight > 0 else { return 0 }
+        return max(0, ((room.height - contentHeight) / 2).rounded())
+    }
 
     var body: some View {
         // A list, not a scroll view: each line is a row, so one cut off by the sheet's edge on
@@ -669,6 +696,19 @@ private struct WelcomeIntro<Start: View>: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        // Margins, not a frame, so the list still scrolls from the sheet's edges and a line past
+        // the bottom is still a row scrolled past it.
+        .contentMargins(.horizontal, max(0, (room.width - readingWidth) / 2), for: .scrollContent)
+        .contentMargins(.top, topMargin, for: .scrollContent)
+        .onGeometryChange(for: CGSize.self) { proxy in
+            CGSize(width: proxy.size.width,
+                   height: proxy.size.height - proxy.safeAreaInsets.top - proxy.safeAreaInsets.bottom)
+        } action: { room = $0 }
+        // A scroll view's content size leaves out its margins, so setting the top one doesn't
+        // feed back into it.
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height } action: { _, height in
+            contentHeight = height
+        }
     }
 }
 
