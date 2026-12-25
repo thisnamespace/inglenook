@@ -498,6 +498,27 @@ final class FlowTests: FlowTestCase {
     /// names the app each way of travelling opens, and the Sent log lists Apple Maps with no place.
     /// In test mode Apple Maps isn't asked: every journey takes 20 minutes and home is a made-up point.
     @MainActor
+    /// The line at the top of Today says what matters, and each part opens what it names: two
+    /// events added at the form's starting time clash, and the clash opens one of them.
+    func testTodaysSummarySaysAClashAndOpensIt() throws {
+        try launch()
+        turnOn("Calendars")
+        open("Today")
+        let first = unique("Rehearsal"), second = unique("Dentist")
+        for title in [first, second] {
+            app.buttons["Add event"].firstMatch.tap()
+            type(title, into: app.textFields["Title"].firstMatch)
+            app.buttons["Add"].firstMatch.tap()
+            XCTAssertTrue(find(eventRow(title)), "\(title) is not on Today.")
+        }
+        let clash = app.links.matching(NSPredicate(
+            format: "label CONTAINS 'clash' AND (label CONTAINS %@ OR label CONTAINS %@)", first, second)).firstMatch
+        XCTAssertTrue(clash.waitForExistence(timeout: 5), "The summary doesn't say the two events clash.")
+        snap("Today's summary with a clash")
+        clash.tap()
+        XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5), "The clash in the summary didn't open the event.")
+    }
+
     func testAnEventWithAPlaceSaysWhenToLeaveAndOffersDirections() throws {
         try launch()
         turnOn("Calendars")
