@@ -112,9 +112,11 @@ struct GuidedSkill {
     var tools: [String]
     @Guide(.anyOf(["manual", "daily", "weekly"]))
     var schedule: String
-    @Guide(description: "1 is Sunday, 7 is Saturday. Only for weekly.")
+    @Guide(description: "1 is Sunday to 7 is Saturday. Only for weekly.")
     var weekday: Int?
+    @Guide(description: "0 to 23, the time the family gave. For daily and weekly. Never invent one: ask instead.")
     var hour: Int?
+    @Guide(description: "0 to 59")
     var minute: Int?
 
     var draft: SkillDraft {

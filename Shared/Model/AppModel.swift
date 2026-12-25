@@ -1340,9 +1340,9 @@ final class AppModel {
             }
         }
 
-        let before = vault.skills.count
-        update { SkillBook.propose(reply.skills, into: &$0.skills) }
-        result.proposedSkills = vault.skills.count - before
+        var proposed = 0
+        update { proposed = SkillBook.propose(reply.skills, into: &$0.skills) }
+        result.proposedSkills = proposed
         return result
     }
 
@@ -1878,6 +1878,11 @@ final class AppModel {
             if status == .approved && !SkillBook.problems(with: vault.skills[index].draft, policy: vault.policy).isEmpty { return }
             vault.skills[index].status = status
         }
+    }
+
+    /// Sets when a skill waiting for approval runs. It still waits for Approve.
+    func setSkillSchedule(_ id: Skill.ID, _ schedule: SkillSchedule) {
+        update { SkillBook.reschedule(id, to: schedule, in: &$0.skills) }
     }
 
     func deleteSkill(_ id: Skill.ID) {

@@ -388,6 +388,7 @@ public enum PromptBuilder {
 
         You may also propose a skill: a routine Inglenook runs on a schedule, such as checking next week for clashes
         every Sunday. A skill is an instruction to you plus the actions it may use. The family approves it first.
+        \(skillScheduleRules)
         You may propose short facts to remember, such as who drives on Tuesdays.\(profileLine(policy))\(mealsLine(policy))
 
         \(guided ? guidedFormat : jsonFormat)
@@ -411,6 +412,17 @@ public enum PromptBuilder {
             + "Do not give calories, weights or any nutrition figure for anyone, and never for a child."
     }
 
+    /// How a skill's schedule is written, for every brain. A schedule the brain gets wrong waits on
+    /// the skill's card for the family to set, but the brain is told the rules so it rarely does.
+    static let skillScheduleRules = """
+        A skill's schedule kind is "manual" (it runs when the family taps Run now), "daily" (hour, minute) or
+        "weekly" (weekday, hour, minute). weekday is 1 for Sunday to 7 for Saturday. hour is 0 to 23, and minute
+        is 0 to 59. If the family wants a daily or weekly skill but gives no time, or no day for a weekly one,
+        ask them for it in your reply and propose no skill yet: never invent a time. Skills can only be manual,
+        daily or weekly. If the family asks for a one-off, monthly or any other schedule, say in your reply that
+        skills can't run that way, offer manual, daily or weekly instead, and propose no skill.
+        """
+
     /// The reply itself, for every brain: words for the family, with the items it is about named by id
     /// so Inglenook can show them beneath it.
     private static let replyRules = """
@@ -427,13 +439,13 @@ public enum PromptBuilder {
          "actions": [{"tool": "an action id from the list above", "arguments": {"name": "value"}}],
          "skills": [{"name": "...", "instruction": "...", "tools": ["action ids from the list above"], "schedule": {"kind": "weekly", "weekday": 1, "hour": 18, "minute": 0}}],
          "memories": ["..."]}
-        Leave out any list you don't need. Schedule kinds: "manual", "daily" (hour, minute), "weekly" (weekday 1 = Sunday, hour, minute).
+        Leave out any list you don't need.
         """
 
     private static let guidedFormat = replyRules + """
 
         Leave actions, skills and memories empty unless the family asked for a change or said something worth
-        remembering. Schedule kinds: "manual", "daily" (hour, minute), "weekly" (weekday 1 = Sunday, hour, minute).
+        remembering.
         """
 
     /// The question plus the context lines this brain may see.
