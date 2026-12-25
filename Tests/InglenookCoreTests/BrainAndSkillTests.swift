@@ -130,16 +130,116 @@ struct SkillTests {
         let draft = SkillDraft(name: "x", instruction: "y", tools: ["files.delete"], schedule: SkillSchedule(kind: .daily, hour: 25))
         let problems = SkillBook.problems(with: draft, policy: AccessPolicy())
         #expect(problems.contains("It uses an action Inglenook doesn't have: files.delete"))
-        #expect(problems.contains("Its schedule is not a real time"))
+        #expect(problems.contains("Choose a time, then approve."))
     }
 
     @Test func brainSkillsArriveAsProposals() {
         var skills: [Skill] = []
         SkillBook.propose([SkillDraft(name: "Weekly check", instruction: "Check")], into: &skills)
         SkillBook.propose([SkillDraft(name: "weekly CHECK", instruction: "Again")], into: &skills)
+        // The second, still waiting, takes the first one's place.
         #expect(skills.count == 1)
+        #expect(skills.first?.draft.instruction == "Again")
         #expect(skills.first?.status == .proposed)
         #expect(skills.first?.origin == .brain)
+    }
+
+    // MARK: A schedule the brain got wrong waits for a time, rather than blocking approval
+
+    /// Proposes one draft and returns the skill it became.
+    func proposed(_ schedule: SkillSchedule) -> Skill? {
+        var skills: [Skill] = []
+        SkillBook.propose([SkillDraft(name: "Sunday plan", instruction: "Summarise the week ahead", schedule: schedule)],
+                          into: &skills)
+        return skills.first
+    }
+
+    /// The skill waits on its card, and approving works once the family has set the schedule.
+    func expectWaits(_ schedule: SkillSchedule, for needs: [SkillSchedule.Need], sentence: String) throws {
+        var skills = [try #require(proposed(schedule))]
+        let skill = skills[0]
+        #expect(skill.status == .proposed)
+        #expect(skill.draft.schedule.needs == needs)
+        #expect(SkillBook.problems(with: skill.draft, policy: AccessPolicy()) == [sentence])
+        SkillBook.reschedule(skill.id, to: SkillSchedule(kind: .weekly, weekday: 1, hour: 18, minute: 0), in: &skills)
+        #expect(SkillBook.problems(with: skills[0].draft, policy: AccessPolicy()).isEmpty)
+        #expect(skills[0].status == .proposed, "Setting the schedule must not approve it.")
+    }
+
+    @Test func aMissingHourWaitsForATime() throws {
+        try expectWaits(SkillSchedule(kind: .daily), for: [.time], sentence: "Choose a time, then approve.")
+    }
+
+    @Test func aMissingWeekdayWaitsForADay() throws {
+        try expectWaits(SkillSchedule(kind: .weekly, hour: 18), for: [.day], sentence: "Choose a day, then approve.")
+    }
+
+    @Test func weekdayZeroIsLeftBlank() throws {
+        try expectWaits(SkillSchedule(kind: .weekly, weekday: 0, hour: 18), for: [.day], sentence: "Choose a day, then approve.")
+        #expect(proposed(SkillSchedule(kind: .weekly, weekday: 0, hour: 18))?.draft.schedule.weekday == nil)
+    }
+
+    @Test func hourTwentyFourIsLeftBlank() throws {
+        try expectWaits(SkillSchedule(kind: .weekly, weekday: 1, hour: 24), for: [.time], sentence: "Choose a time, then approve.")
+        #expect(proposed(SkillSchedule(kind: .daily, hour: 24, minute: 0))?.draft.schedule.hour == nil)
+    }
+
+    @Test func aScheduleWrittenWronglyStillArrives() throws {
+        let text = #"{"reply":"ok","skills":[{"name":"Bins","instruction":"Remind about bins","schedule":{"kind":"Weekly","weekday":"Sunday","hour":19}}]}"#
+        let draft = try #require(BrainReply.parse(text).skills.first)
+        #expect(draft.schedule == SkillSchedule(kind: .weekly, hour: 19))
+        #expect(draft.schedule.needs == [.day])
+    }
+
+    @Test func anUnsupportedKindIsNamedAndOffersTheOthers() throws {
+        let text = #"{"reply":"ok","skills":[{"name":"Rent","instruction":"Remind about rent","schedule":{"kind":"monthly","hour":9}}]}"#
+        let draft = try #require(BrainReply.parse(text).skills.first)
+        #expect(draft.schedule.needs == [.unsupportedKind("monthly")])
+        #expect(!draft.schedule.isValid)
+        #expect(SkillBook.problems(with: draft, policy: AccessPolicy())
+                == [#"Skills can't run on a "monthly" schedule. Choose Manual, Daily or Weekly."#])
+        // Kept as it was written, so the vault doesn't turn it into a manual skill.
+        let saved = try JSONDecoder().decode(SkillSchedule.self, from: JSONEncoder().encode(draft.schedule))
+        #expect(saved == draft.schedule)
+    }
+
+    @Test func approvedSkillsKeepTheirSchedule() {
+        var skills = [Skill(draft: SkillDraft(name: "Daily", instruction: "x", schedule: SkillSchedule(kind: .daily, hour: 7)),
+                            status: .approved, origin: .user)]
+        SkillBook.reschedule(skills[0].id, to: SkillSchedule(kind: .daily, hour: 3), in: &skills)
+        #expect(skills[0].draft.schedule.hour == 7)
+    }
+
+    @Test func aNewProposalReplacesOneWaitingWithTheSameName() {
+        var skills: [Skill] = []
+        SkillBook.propose([SkillDraft(name: "Sunday plan", instruction: "Plan", schedule: SkillSchedule(kind: .weekly, hour: 18))],
+                          into: &skills)
+        let added = SkillBook.propose([SkillDraft(name: "sunday PLAN", instruction: "Plan the week",
+                                                  schedule: SkillSchedule(kind: .weekly, weekday: 1, hour: 18))], into: &skills)
+        #expect(added == 1)
+        #expect(skills.count == 1)
+        #expect(skills.first?.draft.instruction == "Plan the week")
+        #expect(skills.first?.draft.schedule.isValid == true)
+        #expect(skills.first?.status == .proposed)
+
+        // One already approved is left as it is.
+        skills[0].status = .approved
+        let again = SkillBook.propose([SkillDraft(name: "Sunday plan", instruction: "Something else")], into: &skills)
+        #expect(again == 0)
+        #expect(skills.first?.draft.instruction == "Plan the week")
+        #expect(skills.first?.status == .approved)
+    }
+
+    @Test func everyBrainIsToldTheScheduleRules() {
+        for guided in [false, true] {
+            let system = PromptBuilder.system(policy: AccessPolicy(), people: [], now: Date(),
+                                              timeZone: TimeZone(identifier: "UTC")!, guided: guided)
+            #expect(system.contains(#""manual""#) && system.contains(#""daily""#) && system.contains(#""weekly""#))
+            #expect(system.contains("weekday is 1 for Sunday to 7 for Saturday"))
+            #expect(system.contains("hour is 0 to 23"))
+            #expect(system.contains("never invent a time"))
+            #expect(system.contains("monthly"))
+        }
     }
 
     @Test func proposedSkillsNeverRun() {
@@ -158,6 +258,22 @@ struct SkillTests {
         skill.lastRun = now
         #expect(SkillBook.due([skill], now: date("2026-12-07T20:00:00Z"), calendar: london).isEmpty)
         #expect(SkillBook.due([skill], now: date("2026-12-08T07:30:00Z"), calendar: london).count == 1)
+    }
+
+    /// A skill proposed on Monday for 07:00 daily and approved on Wednesday at 08:00 waits for
+    /// Thursday's 07:00: the mornings that passed while it waited don't make it run at once.
+    @Test func anApprovedSkillCountsFromItsApproval() {
+        var skills = [Skill(draft: SkillDraft(name: "Daily", instruction: "x", schedule: SkillSchedule(kind: .daily, hour: 7, minute: 0)),
+                            status: .proposed, origin: .brain, createdAt: date("2026-12-07T09:00:00Z"))]
+        let approved = date("2026-12-09T08:00:00Z")
+        SkillBook.approve(skills[0].id, now: approved, in: &skills)
+        #expect(skills[0].status == .approved)
+        #expect(SkillBook.due(skills, now: date("2026-12-09T08:05:00Z"), calendar: london).isEmpty)
+        #expect(SkillBook.due(skills, now: date("2026-12-10T07:30:00Z"), calendar: london).count == 1)
+        // Approve only takes a skill that is waiting: a paused one stays paused.
+        var paused = [Skill(draft: skills[0].draft, status: .paused, origin: .brain, createdAt: approved)]
+        SkillBook.approve(paused[0].id, now: approved, in: &paused)
+        #expect(paused[0].status == .paused)
     }
 }
 

@@ -1,29 +1,108 @@
 import Foundation
 
 /// When a skill runs. Kept as a flat struct so any brain can write it as JSON.
+/// A brain may leave out the day or the time, or give one out of range: the skill then waits for
+/// the family to choose them on its card, and can't be approved until they have.
 public struct SkillSchedule: Codable, Sendable, Hashable {
     public enum Kind: String, Codable, Sendable, CaseIterable { case manual, daily, weekly }
+
+    /// What the family still has to choose before the skill can be approved.
+    public enum Need: Sendable, Hashable {
+        /// A kind of schedule skills can't do, such as "monthly", as the brain wrote it.
+        case unsupportedKind(String)
+        case day
+        case time
+    }
 
     public var kind: Kind
     /// 1 = Sunday to 7 = Saturday, as in Foundation's Calendar.
     public var weekday: Int?
+    /// 0 to 23.
     public var hour: Int?
     public var minute: Int?
+    /// A kind a brain asked for that skills can't do, such as "monthly". While it is set, `kind` is
+    /// only a placeholder and the family has to choose Manual, Daily or Weekly.
+    public var unsupportedKind: String?
 
-    public init(kind: Kind, weekday: Int? = nil, hour: Int? = nil, minute: Int? = nil) {
+    public init(kind: Kind, weekday: Int? = nil, hour: Int? = nil, minute: Int? = nil, unsupportedKind: String? = nil) {
         self.kind = kind
         self.weekday = weekday
         self.hour = hour
         self.minute = minute
+        self.unsupportedKind = unsupportedKind
     }
 
     public static let manual = SkillSchedule(kind: .manual)
 
-    public var isValid: Bool {
+    enum CodingKeys: String, CodingKey { case kind, weekday, hour, minute, unsupportedKind }
+
+    /// Lenient, so a schedule a brain got wrong still arrives as a skill that waits for a day or a
+    /// time, rather than being dropped: an unknown kind is kept to be named on the card, and a
+    /// number that isn't one is left out.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let raw = (try? c.decodeIfPresent(String.self, forKey: .kind))?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if let known = Kind(rawValue: raw.lowercased()) {
+            kind = known
+            unsupportedKind = try? c.decodeIfPresent(String.self, forKey: .unsupportedKind)
+        } else {
+            kind = .manual
+            unsupportedKind = raw.isEmpty ? "none" : String(raw.prefix(40))
+        }
+        weekday = try? c.decodeIfPresent(Int.self, forKey: .weekday)
+        hour = try? c.decodeIfPresent(Int.self, forKey: .hour)
+        minute = try? c.decodeIfPresent(Int.self, forKey: .minute)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(kind, forKey: .kind)
+        try c.encodeIfPresent(weekday, forKey: .weekday)
+        try c.encodeIfPresent(hour, forKey: .hour)
+        try c.encodeIfPresent(minute, forKey: .minute)
+        try c.encodeIfPresent(unsupportedKind, forKey: .unsupportedKind)
+    }
+
+    /// What is still to be chosen. Empty means the schedule can run.
+    public var needs: [Need] {
+        if let unsupportedKind { return [.unsupportedKind(unsupportedKind)] }
+        let timeIsReal = (0...23).contains(hour ?? -1) && (0...59).contains(minute ?? 0)
         switch kind {
-        case .manual: return true
-        case .daily: return (0...23).contains(hour ?? -1) && (0...59).contains(minute ?? 0)
-        case .weekly: return (1...7).contains(weekday ?? 0) && (0...23).contains(hour ?? -1) && (0...59).contains(minute ?? 0)
+        case .manual: return []
+        case .daily: return timeIsReal ? [] : [.time]
+        case .weekly:
+            return ((1...7).contains(weekday ?? 0) ? [] : [.day]) + (timeIsReal ? [] : [.time])
+        }
+    }
+
+    public var isValid: Bool { needs.isEmpty }
+
+    /// The same schedule with anything out of range left blank, for the family to choose: weekday 0
+    /// or hour 24 becomes no day or no time, rather than a skill that can never be approved.
+    public var cleaned: SkillSchedule {
+        var copy = self
+        if let weekday, !(1...7).contains(weekday) { copy.weekday = nil }
+        if !(0...23).contains(hour ?? 0) || !(0...59).contains(minute ?? 0) {
+            copy.hour = nil
+            copy.minute = nil
+        }
+        return copy
+    }
+
+    /// What the card asks for, in a sentence. Nil when nothing is missing.
+    public var needsSentence: String? {
+        let needs = self.needs
+        if case .unsupportedKind(let asked)? = needs.first {
+            return asked == "none"
+                ? "This skill didn't say when it runs. Choose Manual, Daily or Weekly."
+                : "Skills can't run on a \"\(asked)\" schedule. Choose Manual, Daily or Weekly."
+        }
+        switch (needs.contains(.day), needs.contains(.time)) {
+        case (true, true): return "Choose a day and a time, then approve."
+        case (true, false): return "Choose a day, then approve."
+        case (false, true): return "Choose a time, then approve."
+        case (false, false): return nil
         }
     }
 
@@ -104,7 +183,7 @@ public enum SkillBook {
         var problems: [String] = []
         if draft.name.trimmingCharacters(in: .whitespaces).isEmpty { problems.append("It has no name") }
         if draft.instruction.trimmingCharacters(in: .whitespaces).isEmpty { problems.append("It has no instruction") }
-        if !draft.schedule.isValid { problems.append("Its schedule is not a real time") }
+        if let needs = draft.schedule.needsSentence { problems.append(needs) }
         if !fits(draft) { problems.append("It is too long") }
         for id in draft.tools {
             guard let tool = ToolDescriptor.descriptor(id) else {
@@ -119,15 +198,42 @@ public enum SkillBook {
         return problems
     }
 
-    /// Adds brain drafts as proposals. Drafts with an existing name are skipped.
-    public static func propose(_ drafts: [SkillDraft], into skills: inout [Skill], now: Date = Date()) {
-        for draft in drafts {
-            guard skills.count < maxSkills else { return }
+    /// Adds brain drafts as proposals. A draft with the name of a skill still waiting for approval
+    /// replaces it, so asking again with a day or a time fixes the card. One with the name of an
+    /// approved or paused skill is skipped. Returns how many were added or replaced.
+    @discardableResult
+    public static func propose(_ drafts: [SkillDraft], into skills: inout [Skill], now: Date = Date()) -> Int {
+        var count = 0
+        for var draft in drafts {
             guard fits(draft) else { continue }
+            draft.schedule = draft.schedule.cleaned
             let name = draft.name.lowercased()
-            if skills.contains(where: { $0.draft.name.lowercased() == name }) { continue }
-            skills.append(Skill(draft: draft, status: .proposed, origin: .brain, createdAt: now))
+            let proposal = Skill(draft: draft, status: .proposed, origin: .brain, createdAt: now)
+            if let index = skills.firstIndex(where: { $0.draft.name.lowercased() == name }) {
+                guard skills[index].status == .proposed else { continue }
+                skills[index] = proposal
+            } else {
+                guard skills.count < maxSkills else { break }
+                skills.append(proposal)
+            }
+            count += 1
         }
+        return count
+    }
+
+    /// The family sets when a skill waiting for approval runs, on its card. Nothing runs until they
+    /// tap Approve (rule 4), and an approved or paused skill's schedule is left alone.
+    public static func reschedule(_ id: Skill.ID, to schedule: SkillSchedule, in skills: inout [Skill]) {
+        guard let index = skills.firstIndex(where: { $0.id == id }), skills[index].status == .proposed else { return }
+        skills[index].draft.schedule = schedule
+    }
+
+    /// Approves a skill waiting for the family's tap. Its runs count from now, so a time that
+    /// passed while it waited doesn't make it run the moment it is approved.
+    public static func approve(_ id: Skill.ID, now: Date, in skills: inout [Skill]) {
+        guard let index = skills.firstIndex(where: { $0.id == id }), skills[index].status == .proposed else { return }
+        skills[index].status = .approved
+        skills[index].createdAt = now
     }
 
     /// Approved skills whose time has come since they last ran.

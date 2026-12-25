@@ -67,13 +67,15 @@ struct SkillRow: View {
                     .font(.footnote)
                     .foregroundStyle(Brand.inkMuted)
             }
-            if !skill.draft.schedule.isValid {
-                NoticeRow("The time this skill asked to run isn't a real day or time, so it can't be approved. Choose Don't add, then ask the brain for it again with a day and a time.",
-                          kind: .warning)
-                    .font(.footnote)
+            // A skill waiting for approval: the family sets or changes when it runs, then approves.
+            if skill.status == .proposed {
+                SkillScheduleEditor(skill: skill)
             }
-            // The schedule's problem is said in full above.
-            ForEach(problems.filter { $0 != Self.scheduleProblem }, id: \.self) { problem in
+            if let needs = skill.draft.schedule.needsSentence {
+                NoticeRow(needs, kind: .warning).font(.footnote)
+            }
+            // What the schedule still needs is said once, above.
+            ForEach(problems.filter { $0 != skill.draft.schedule.needsSentence }, id: \.self) { problem in
                 NoticeRow(problem, kind: .warning).font(.footnote)
             }
             // Side by side, or one under the other at the largest text sizes.
@@ -107,10 +109,7 @@ struct SkillRow: View {
         .padding(.vertical, 4)
     }
 
-    /// The line `SkillBook.problems` gives for a schedule that isn't a real time.
-    private static let scheduleProblem = "Its schedule is not a real time"
-
-    /// When the skill runs, in words. Nothing for a schedule that isn't a real time: the notice says so.
+    /// When the skill runs, in words. Nothing for a schedule still to be chosen: the notice says so.
     private var scheduleText: String? {
         let s = skill.draft.schedule
         guard s.isValid else { return nil }
@@ -122,5 +121,84 @@ struct SkillRow: View {
             let names = Calendar.current.weekdaySymbols
             return "Every \(names[(s.weekday ?? 1) - 1]) at \(time)"
         }
+    }
+}
+
+/// Manual, Daily or Weekly, the day and the time, on a skill waiting for approval. A day or a time
+/// the brain left out or got wrong is blank here until the family chooses it. Changing it runs
+/// nothing: the skill still waits for Approve (rule 4).
+struct SkillScheduleEditor: View {
+    @Environment(AppModel.self) private var model
+    let skill: Skill
+
+    private var schedule: SkillSchedule { skill.draft.schedule }
+
+    private func set(_ change: (inout SkillSchedule) -> Void) {
+        var copy = schedule
+        change(&copy)
+        model.setSkillSchedule(skill.id, copy)
+    }
+
+    /// Nil while the brain asked for a kind skills can't do, so the family has to pick one.
+    private var kind: Binding<SkillSchedule.Kind?> {
+        Binding(get: { schedule.unsupportedKind == nil ? schedule.kind : nil },
+                set: { value in
+                    guard let value else { return }
+                    set { $0.kind = value; $0.unsupportedKind = nil }
+                })
+    }
+
+    private var weekday: Binding<Int?> {
+        Binding(get: { (1...7).contains(schedule.weekday ?? 0) ? schedule.weekday : nil },
+                set: { value in set { $0.weekday = value } })
+    }
+
+    private var hasTime: Bool {
+        (0...23).contains(schedule.hour ?? -1) && (0...59).contains(schedule.minute ?? 0)
+    }
+
+    private var time: Binding<Date> {
+        Binding(get: {
+                    Calendar.current.date(bySettingHour: schedule.hour ?? 9, minute: schedule.minute ?? 0, second: 0, of: Date()) ?? Date()
+                },
+                set: { date in
+                    let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                    set { $0.hour = parts.hour; $0.minute = parts.minute }
+                })
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Picker("Runs", selection: kind) {
+                if schedule.unsupportedKind != nil {
+                    Text("Choose").tag(SkillSchedule.Kind?.none)
+                }
+                Text("Manual").tag(SkillSchedule.Kind?.some(.manual))
+                Text("Daily").tag(SkillSchedule.Kind?.some(.daily))
+                Text("Weekly").tag(SkillSchedule.Kind?.some(.weekly))
+            }
+            .accessibilityLabel("When \(skill.draft.name) runs")
+            if schedule.unsupportedKind == nil && schedule.kind == .weekly {
+                Picker("Day", selection: weekday) {
+                    if weekday.wrappedValue == nil {
+                        Text("Choose").tag(Int?.none)
+                    }
+                    ForEach(1...7, id: \.self) { day in
+                        Text(Calendar.current.weekdaySymbols[day - 1]).tag(Int?.some(day))
+                    }
+                }
+            }
+            if schedule.unsupportedKind == nil && schedule.kind != .manual {
+                if hasTime {
+                    DatePicker("Time", selection: time, displayedComponents: .hourAndMinute)
+                } else {
+                    // No time yet: one is chosen here, never made up.
+                    Button("Choose a time") { set { $0.hour = 9; $0.minute = 0 } }
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel("Choose a time for \(skill.draft.name)")
+                }
+            }
+        }
+        .font(.callout)
     }
 }
