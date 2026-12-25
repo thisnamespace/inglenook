@@ -21,7 +21,7 @@ struct EventRow: View {
     var clashes: [Clash]?
 
     private var clash: String? { EventRowStyle.clashLine(for: event, in: clashes ?? model.clashes) }
-    private var name: String { EventRowStyle.name(for: event.person) }
+    private var name: String { EventRowStyle.names(for: event) }
     /// "Leave by 16:35", when Travel times has worked one out.
     private var leaveBy: String? { model.leaveBy(for: event).map { LeaveByPlanner.label($0, calendar: .current) } }
     @ScaledMetric(relativeTo: .headline) private var avatarSize: CGFloat = 44
@@ -211,7 +211,7 @@ struct DayEventLine: View {
 
     /// Whose it is only says something once the family has people, as on every other row.
     private var showsPerson: Bool { scale == .board || !model.vault.people.isEmpty }
-    private var name: String { EventRowStyle.name(for: event.person) }
+    private var name: String { EventRowStyle.names(for: event) }
     private var time: String { event.isAllDay ? "All day" : event.start.formatted(.dateTime.hour().minute()) }
     /// When it ends, for anything that ends the same day.
     private var end: String? {

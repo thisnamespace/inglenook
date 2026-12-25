@@ -133,6 +133,8 @@ struct TodayView: View {
 
                 SaveProblemSection()
 
+                HiddenCalendarsNote()
+
                 if showsToday {
                     todaySections
                 } else {
@@ -273,7 +275,20 @@ struct TodayView: View {
             .confirmationDialog("Delete \(deleting?.title ?? "event")?",
                                 isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                                 titleVisibility: .visible, presenting: deleting) { event in
-                Button("Delete event", role: .destructive) {
+                // The same event in several calendars: one card offers every copy Inglenook may
+                // change, and still waits for this tap (rule 4).
+                let copies = event.changeableCopies.count
+                if copies > 1 {
+                    Button("Delete all \(copies) copies", role: .destructive) {
+                        Task {
+                            messageIsProblem = false
+                            message = await model.deleteEvent(event, allCopies: true)
+                            loadWeek(showing: selectedDay)
+                        }
+                    }
+                }
+                Button(copies > 1 ? "Delete only from \(event.calendarTitle.isEmpty ? "this calendar" : event.calendarTitle)" : "Delete event",
+                       role: .destructive) {
                     Task {
                         messageIsProblem = false
                         message = await model.deleteEvent(event)
@@ -281,9 +296,7 @@ struct TodayView: View {
                     }
                 }
             } message: { event in
-                // What happens to a series is said only for an event that is one of a series.
-                Text("It goes from \(event.calendarTitle.isEmpty ? "its calendar" : event.calendarTitle), on every device that shares it."
-                     + (model.eventRepeats(id: event.id) ? " It repeats: only this one goes." : ""))
+                Text(deleteMessage(for: event))
             }
             // Here, not on the row: the row leaves the list as soon as Confirm is tapped.
             .sensoryFeedback(trigger: confirmFeedback) { _, feedback in
@@ -559,6 +572,23 @@ struct TodayView: View {
     }
 
     private let maxToDo = 5
+
+    /// Where a delete reaches. What happens to a series is said only for an event that is one of a
+    /// series, and copies in calendars Inglenook can't change are said to stay.
+    private func deleteMessage(for event: FamilyEvent) -> String {
+        var text: String
+        if event.changeableCopies.count > 1 {
+            text = "It's in \(EventRowStyle.list(event.changeableCopies.map(\.calendarTitle))). It goes from each calendar you choose, on every device that shares it."
+        } else {
+            text = "It goes from \(event.calendarTitle.isEmpty ? "its calendar" : event.calendarTitle), on every device that shares it."
+        }
+        let fixed = event.fixedCopies.map(\.calendarTitle).filter { !$0.isEmpty }
+        if !fixed.isEmpty {
+            text += " \(EventRowStyle.list(fixed)) can't be changed from here, so \(fixed.count == 1 ? "its copy stays" : "their copies stay")."
+        }
+        if model.eventRepeats(id: event.id) { text += " It repeats: only this one goes." }
+        return text
+    }
 
     /// Undo, while the banner is still the one about the event just deleted.
     private var undoDelete: (() -> Void)? {

@@ -32,6 +32,23 @@ public enum EventRowStyle {
         return name.isEmpty ? everyone : name
     }
 
+    /// The names under the title of an event that may be for several people: "Sam and Ella", or
+    /// "Everyone" when it is for no one in particular.
+    public static func names(for event: FamilyEvent) -> String {
+        let people = event.people
+        return people.isEmpty ? everyone : list(people)
+    }
+
+    /// "Piano", "Piano and Swimming", "Piano, Swimming and Chess".
+    public static func list(_ items: [String]) -> String {
+        switch items.count {
+        case 0: return ""
+        case 1: return items[0]
+        case 2: return "\(items[0]) and \(items[1])"
+        default: return items.dropLast().joined(separator: ", ") + " and " + items[items.count - 1]
+        }
+    }
+
     /// The events this one clashes with, in start order, each once.
     public static func clashing(with event: FamilyEvent, in clashes: [Clash]) -> [FamilyEvent] {
         var seen = Set<String>()
@@ -51,12 +68,6 @@ public enum EventRowStyle {
     public static func clashLine(for event: FamilyEvent, in clashes: [Clash]) -> String? {
         let titles = clashing(with: event, in: clashes).map(\.title)
         guard !titles.isEmpty else { return nil }
-        let list: String
-        switch titles.count {
-        case 1: list = titles[0]
-        case 2: list = "\(titles[0]) and \(titles[1])"
-        default: list = titles.dropLast().joined(separator: ", ") + " and " + titles[titles.count - 1]
-        }
-        return "Clashes with \(list)"
+        return "Clashes with \(list(titles))"
     }
 }

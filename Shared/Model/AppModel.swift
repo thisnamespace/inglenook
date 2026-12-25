@@ -106,6 +106,8 @@ final class AppModel {
     private(set) var state: LockState = .locked
     private(set) var vault: Vault = .fresh
     private(set) var events: [FamilyEvent] = []
+    /// The day holiday calendars were last compared, so it is done once a day at most. In memory only.
+    @ObservationIgnored var holidayCalendarsChecked: Date?
     /// Open reminders and those ticked off today. Held in memory only while unlocked.
     private(set) var reminders: [FamilyReminder] = []
     var pending: [PendingAction] = []
@@ -297,7 +299,8 @@ final class AppModel {
         /// What Today said when it went, so Undo is offered beside that message only.
         let message: String
         let date: Date
-        fileprivate let copy: DeviceSources.EventCopy
+        /// Each copy deleted: one, or every copy of an event that was in several calendars.
+        fileprivate let copies: [DeviceSources.EventCopy]
     }
 
     // MARK: Lock
@@ -628,6 +631,23 @@ final class AppModel {
         return message
     }
 
+    /// A change from the form to an event and each of its copies in the other calendars Inglenook
+    /// may change, after the person tapped Change all on the card. Each copy keeps its own calendar.
+    func changeEventCopies(_ draft: EventDraft, calendarID: String?, event: FamilyEvent) throws -> String {
+        guard canWriteCalendar else { throw DeviceSourceError.readOnly }
+        // This day of each copy, each found by its own id and occurrence date. One that can't be
+        // found is named and left, never taken as the first day of its series.
+        var copies = event.changeableCopies
+        if !copies.contains(where: { $0.id == event.id }) { copies.insert(CalendarCopy(of: event), at: 0) }
+        let outcome = try sources.saveEventCopies(draft, copies: copies, leadID: event.id, leadCalendarID: calendarID,
+                                                  title: event.title)
+        Task { await refresh() }
+        let sentence = outcome.sentence("Saved", title: draft.cleanTitle)
+        // Any copy left alone keeps the form open, saying which and why.
+        guard outcome.refused.isEmpty else { throw DeviceSourceError.invalid(sentence) }
+        return sentence
+    }
+
     /// Whether an event's row may offer Edit and Delete: Calendars set to read and write, and a
     /// calendar that can be changed (not a subscribed, birthday or read-only one).
     func canChange(_ event: FamilyEvent) -> Bool {
@@ -636,19 +656,39 @@ final class AppModel {
 
     /// Delete from an event's row. The person's own tap in the confirmation is the confirm that
     /// `calendar.delete` always needs (rule 4); the grant is still checked, as Tidy does.
-    func deleteEvent(_ event: FamilyEvent) async -> String {
-        let action = ProposedAction(tool: "calendar.delete", arguments: ["eventID": event.id])
-        if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .onDeviceBrain) { return reason }
-        // Apple's Calendar has no bin, so what the event held is kept in memory for Undo.
-        let copy = sources.copyOfEvent(id: event.id)
-        do {
-            let message = try await perform(action).message
-            deletedEvent = copy.map { DeletedEvent(message: message, date: Date(), copy: $0) }
-            await refresh()
-            return message
-        } catch {
-            return error.localizedDescription
+    ///
+    /// - Parameter allCopies: also deletes the event's copies in the other calendars Inglenook may
+    ///   change, each its own `calendar.delete` (`SameEvent`). Copies in read-only, subscribed or
+    ///   birthday calendars are left.
+    func deleteEvent(_ event: FamilyEvent, allCopies: Bool = false) async -> String {
+        let targets = allCopies && !event.changeableCopies.isEmpty ? event.changeableCopies : [CalendarCopy(of: event)]
+        let actions = targets.map { ProposedAction(tool: "calendar.delete", arguments: ["eventID": $0.id]) }
+        for action in actions {
+            if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .onDeviceBrain) { return reason }
         }
+        // Apple's Calendar has no bin, so what each copy held is kept in memory for Undo. Each copy
+        // is found by its own id and occurrence date; one that can't be found is named and left.
+        var copies: [DeviceSources.EventCopy] = []
+        var outcome = CopiesOutcome()
+        var message = ""
+        for (target, action) in zip(targets, actions) {
+            do {
+                let copy = sources.copyOfEvent(id: target.id)
+                message = try await perform(action).message
+                if let copy { copies.append(copy) }
+                outcome.done.append(target)
+            } catch {
+                outcome.refused.append(CopyRefusal(copy: target, message: error.localizedDescription))
+            }
+        }
+        if actions.count > 1 {
+            message = outcome.sentence("Deleted", title: event.title)
+        } else if let refusal = outcome.refused.first {
+            message = refusal.message
+        }
+        if !copies.isEmpty { deletedEvent = DeletedEvent(message: message, date: Date(), copies: copies) }
+        await refresh()
+        return message
     }
 
     /// Adds back the event just deleted from Today, within `undoWindow`. The person's own tap, on
@@ -660,13 +700,16 @@ final class AppModel {
             return "This can no longer be undone here."
         }
         guard canWriteCalendar else { return DeviceSourceError.readOnly.localizedDescription }
-        do {
-            let message = try sources.restoreEvent(deleted.copy)
-            await refresh()
-            return message
-        } catch {
-            return error.localizedDescription
+        var messages: [String] = []
+        for copy in deleted.copies {
+            do {
+                messages.append(try sources.restoreEvent(copy))
+            } catch {
+                messages.append(error.localizedDescription)
+            }
         }
+        await refresh()
+        return messages.joined(separator: " ")
     }
 
     // MARK: Checking a brain's key
@@ -718,7 +761,7 @@ final class AppModel {
         #if DEBUG
         if isUITest, TodaySeed.isOn { return TodaySeed.events(now: Date()) }
         #endif
-        return sources.events(from: start, to: end, personTags: vault.personTags)
+        return sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
     }
 
     /// Whether an event is one of a series, asked of the calendar as the form or the delete opens.
@@ -982,9 +1025,10 @@ final class AppModel {
     func refresh() async {
         guard state == .unlocked else { return }
         if vault.policy.grant(for: .calendar).access >= .read {
+            chooseHolidayCalendars()
             let start = Calendar.current.startOfDay(for: Date())
             let end = Calendar.current.date(byAdding: .day, value: 7, to: start) ?? start
-            events = sources.events(from: start, to: end, personTags: vault.personTags)
+            events = sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
             #if DEBUG
             if isUITest, TodaySeed.isOn { events = TodaySeed.events(now: Date()) }
             #endif
@@ -1720,7 +1764,7 @@ final class AppModel {
         guard state == .unlocked, vault.policy.grant(for: .calendar).access >= .read else { return [] }
         let now = Date()
         let end = Calendar.current.date(byAdding: .day, value: days, to: Calendar.current.startOfDay(for: now)) ?? now
-        let events = sources.events(from: now, to: end, personTags: vault.personTags)
+        let events = sources.events(from: now, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
         return FindATime.slots(in: events, people: people, from: now, to: end, minutes: minutes,
                                dayStartHour: dayStartHour, dayEndHour: dayEndHour, weekendsOnly: weekendsOnly,
                                calendar: .current, limit: 12)
@@ -1945,7 +1989,7 @@ final class AppModel {
         if policy.grant(for: .calendar).access >= .read {
             let start = Calendar.current.startOfDay(for: Date())
             let end = Calendar.current.date(byAdding: .day, value: days, to: start) ?? start
-            snapshot.events = sources.events(from: start, to: end, personTags: vault.personTags)
+            snapshot.events = sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
         }
         if policy.grant(for: .reminders).access >= .read {
             snapshot.reminders = await sources.openReminders(personTags: vault.personTags)

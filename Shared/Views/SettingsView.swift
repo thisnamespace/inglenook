@@ -874,6 +874,9 @@ struct ConnectorView: View {
                                ? "iOS doesn't tell Inglenook which lists you share. Mark any that people outside the family add to, and the brain will ask before acting on what's in them."
                                : "Invitations and subscribed calendars are treated this way already. Mark any other calendar that people outside the family add to.")
                 }
+                if manifest.id == .calendar {
+                    HiddenCalendarsSection()
+                }
                 Section {
                     NavigationLink("Tidy") { TidyView() }
                 } footer: {
@@ -979,6 +982,35 @@ struct ConnectorView: View {
 
     private func setShortcuts(_ names: [String]) {
         model.update { $0.policy.setAllowedShortcuts(names) }
+    }
+}
+
+/// Settings, Calendars, Hidden in Inglenook: subscribed calendars that hold the same events as
+/// another, which Inglenook shows through that one. Each can be shown again, and then stays shown.
+/// Only the choice is kept, in the vault; the titles are read live (rule 6).
+struct HiddenCalendarsSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let rows = model.hiddenCalendarRows
+        if !rows.isEmpty {
+            Section {
+                ForEach(rows) { row in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(row.title)
+                        Text("Same events as \(row.keptTitle)").font(.footnote).foregroundStyle(Brand.inkMuted)
+                        Button("Show again") { Task { await model.showCalendarAgain(row.id) } }
+                            .buttonStyle(.borderless)
+                            .accessibilityHint("Shows its events in Inglenook again")
+                    }
+                    .padding(.vertical, 2)
+                }
+            } header: {
+                SectionHeader("Hidden in Inglenook")
+            } footer: {
+                FooterText("They stay in Calendar as they are, and any event the calendar used in their place lacks still shows here.")
+            }
+        }
     }
 }
 

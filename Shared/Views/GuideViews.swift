@@ -20,6 +20,25 @@ struct SaveProblemSection: View {
     }
 }
 
+/// Said once on Today, after Inglenook hid subscribed calendars that hold the same events as
+/// another: which one it uses, which it hides here, and Undo. It changes only what Inglenook
+/// shows, so it needed no tap first. Settings, Calendars lists them, each with Show again.
+struct HiddenCalendarsNote: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let note = model.hiddenCalendarsNote {
+            Section {
+                NoticeRow(note)
+                Button("Undo") { Task { await model.undoHiddenCalendars() } }
+                    .accessibilityHint("Shows those calendars again in Inglenook")
+                Button("OK") { model.hiddenCalendarsTold() }
+            }
+            .readingColumn(.first)
+        }
+    }
+}
+
 /// The first-run list on Today: what the walk-through didn't get to, calendars first. Each row
 /// says what tapping it does, "Switch on", and opens that source's own screen, which says what it
 /// reads, writes and sends before anything is switched on. It stays until the person puts it away.

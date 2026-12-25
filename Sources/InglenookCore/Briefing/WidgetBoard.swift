@@ -120,7 +120,7 @@ public enum WidgetPeople {
     /// The events for one person, or all of them for everyone.
     public static func events(_ events: [FamilyEvent], for person: String?) -> [FamilyEvent] {
         guard let person else { return events }
-        return events.filter { $0.person == person }
+        return events.filter { $0.isFor(person) }
     }
 }
 
@@ -237,7 +237,8 @@ public enum WidgetBoardBuilder {
         } else {
             time = "\(BriefingBuilder.time(event.start, calendar)) – \(BriefingBuilder.time(event.end, calendar))"
         }
-        let person = event.person.map(BriefingBuilder.short).flatMap { $0.isEmpty ? nil : $0 }
+        let names = event.people.map(BriefingBuilder.short).filter { !$0.isEmpty }
+        let person = names.isEmpty ? nil : EventRowStyle.list(names)
         return WidgetBoard.Item(
             id: event.id,
             title: BriefingBuilder.short(event.title),

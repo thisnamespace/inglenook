@@ -20,6 +20,12 @@ public struct FamilyEvent: Codable, Sendable, Hashable, Identifiable {
     /// the event, for travel times and directions. Left out of `CodingKeys`, so it is never written
     /// anywhere or shown to a brain.
     public var place: GeoPoint?
+    /// False when its calendar is read only, subscribed or a birthday one, so Inglenook may not
+    /// change or delete it. Read with the event, and left out of `CodingKeys` like `place`.
+    public var calendarMayChange: Bool = true
+    /// Every calendar the same event is in, this one first, once `SameEvent.merge` has shown it as
+    /// one. Empty for an event read on its own. Read live and never written anywhere (rule 6).
+    public var copies: [CalendarCopy] = []
 
     enum CodingKeys: String, CodingKey {
         case id, title, start, end, isAllDay, calendarID, calendarTitle, location, notes, person, fromOthers
@@ -42,8 +48,9 @@ public struct FamilyEvent: Codable, Sendable, Hashable, Identifiable {
 
     public init(id: String, title: String, start: Date, end: Date, isAllDay: Bool = false, calendarID: String,
                 calendarTitle: String = "", location: String? = nil, notes: String? = nil, person: String? = nil,
-                fromOthers: Bool = false, place: GeoPoint? = nil) {
+                fromOthers: Bool = false, place: GeoPoint? = nil, calendarMayChange: Bool = true) {
         self.fromOthers = fromOthers
+        self.calendarMayChange = calendarMayChange
         self.place = place
         self.id = id
         self.title = title
@@ -74,7 +81,7 @@ public struct FamilyEvent: Codable, Sendable, Hashable, Identifiable {
         } else {
             when += ", all day"
         }
-        let detail = [person.map { "for \($0)" }, location, notes]
+        let detail = [people.isEmpty ? nil : "for " + EventRowStyle.list(people), location, notes]
             .compactMap { $0 }
             .filter { !$0.isEmpty }
             .joined(separator: "; ")
@@ -94,9 +101,14 @@ public struct Clash: Sendable, Hashable, Identifiable {
 public enum ClashDetector {
     /// Pairs of timed events for the same person that overlap. All-day events and
     /// events with no person tag are left out: they rarely mean someone is double booked.
+    /// An event that is for two people counts for each. An event and its own copy in another
+    /// calendar never clash, even where they weren't shown as one first.
     public static func clashes(in events: [FamilyEvent]) -> [Clash] {
-        let timed = events.filter { !$0.isAllDay && $0.person != nil && $0.end > $0.start }
-        let byPerson = Dictionary(grouping: timed) { $0.person! }
+        let timed = events.filter { !$0.isAllDay && !$0.people.isEmpty && $0.end > $0.start }
+        var byPerson: [String: [FamilyEvent]] = [:]
+        for event in timed {
+            for person in event.people { byPerson[person, default: []].append(event) }
+        }
         var result: [Clash] = []
         for person in byPerson.keys.sorted() {
             let list = byPerson[person]!.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
@@ -104,6 +116,7 @@ public enum ClashDetector {
                 for j in list.indices where j > i {
                     // Sorted by start, so once the next event starts after this one ends, stop.
                     if list[j].start >= list[i].end { break }
+                    if SameEvent.isCopy(list[i], list[j]) { continue }
                     result.append(Clash(person: person, first: list[i], second: list[j]))
                 }
             }
