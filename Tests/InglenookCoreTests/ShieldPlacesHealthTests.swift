@@ -109,4 +109,48 @@ struct ShieldHealthTests {
         guard case .ready(let search) = outcome else { Issue.record("blocked: \(outcome)"); return }
         #expect(search.text == "sensory friendly cinema")
     }
+
+    // A medicine bought in a shop stays as the product, and then says nothing of who it is for
+    // (Michael's decision of 26 Dec 2026). A question about a dose isn't shopping.
+    @Test(arguments: [
+        ("any offers on Calpol for Isla", "any offers on Calpol"),
+        ("cheapest ibuprofen", "cheapest ibuprofen"),
+        ("Piriton multipack deals for Teddy age 3", "Piriton multipack deals"),
+        ("buy Sudocrem for my daughter", "buy Sudocrem"),
+        ("paracetamol price at the chemist", "paracetamol price at the chemist")
+    ])
+    func aShopMedicineStaysAsTheProduct(text: String, expected: String) {
+        let cleaned = Self.scrub(text)
+        #expect(cleaned == expected)
+        #expect(SearchShield.check(cleaned, people: []).isEmpty)
+    }
+
+    @Test(arguments: [
+        ("ibuprofen dose for a 6 year old", "dose for a 6 year old"),
+        ("how much Calpol can I give a toddler", "how much can I give a toddler"),
+        ("is it safe to buy Nurofen and take with paracetamol", "is it safe to buy and take"),
+        ("Calpol for Isla", "for a 9-year-old")
+    ])
+    func aMedicineThatIsntShoppingGoes(text: String, expected: String) {
+        #expect(Self.scrub(text) == expected)
+    }
+
+    @Test func aShopMedicineTheModelFindsStays() async {
+        let query = "where can I buy Bonjela for Will"
+        let outcome = await WebSearchShield.clean(query, people: ShieldFamily.people(query: query),
+                                                  now: ShieldFamily.now, calendar: ShieldFamily.calendar) { _ in
+            ShieldModelResult(found: [ShieldFinding("Bonjela", .health)])
+        }
+        guard case .ready(let search) = outcome else { Issue.record("blocked: \(outcome)"); return }
+        #expect(search.text == "where can I buy Bonjela")
+    }
+
+    @Test func someonesMedicineTheModelFindsGoes() async {
+        let query = "cheapest refill for my son's Ritalin"
+        let outcome = await WebSearchShield.clean(query, people: [], now: ShieldFamily.now, calendar: ShieldFamily.calendar) { _ in
+            ShieldModelResult(found: [ShieldFinding("Ritalin", .health)])
+        }
+        guard case .ready(let search) = outcome else { Issue.record("blocked: \(outcome)"); return }
+        #expect(!search.text.lowercased().contains("ritalin"))
+    }
 }

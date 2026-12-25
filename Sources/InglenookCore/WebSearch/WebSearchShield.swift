@@ -189,7 +189,12 @@ public enum WebSearchShield {
         // A health word stays only when it describes a place or a product, as "autism friendly
         // cinema" does, and then the search says nothing of who it is for (Michael's decision of
         // 26 Dec 2026). Describing a person, a condition, a medicine or a symptom, it goes.
-        let staying = second.found.filter { $0.detail == .health && describesAThing($0.text, in: masked.text) }
+        // A medicine bought in a shop stays too, as the product searched for.
+        let staying = second.found.filter { finding in
+            finding.detail == .health && (describesAThing(finding.text, in: masked.text)
+                || (!isSomeones(finding.text, in: masked.text)
+                    && SearchShield.isShopMedicine(trimmed(finding.text).joined(separator: " "), in: masked.text)))
+        }
         let base = staying.isEmpty ? first.text
             : SearchShield.scrub(query, people: people, places: places, now: now, calendar: calendar, omitPeople: true).text
         let (text, byModel) = removing(second.found.filter { !staying.contains($0) }, from: base)

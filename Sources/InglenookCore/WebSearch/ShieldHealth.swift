@@ -4,6 +4,9 @@ import Foundation
 // describes a place or a product: "autism friendly cinema", "coeliac friendly cake", "wheelchair
 // accessible". Then the search says nothing of who it is for: no age, no likes, no "for Isla".
 // Anywhere else it describes a person, a condition, a medicine or a symptom, and it goes.
+// One more case stays: a medicine bought in a shop, searched for as a product ("any offers on
+// Calpol", "cheapest ibuprofen"), with the same rule about who it is for. A question about a dose
+// isn't shopping, so there the medicine goes.
 // Plain code knows the common words below; Apple's on-device model finds the rest in step 2.
 
 extension SearchShield {
@@ -30,7 +33,34 @@ extension SearchShield {
         "adrenaline pen", "ritalin", "methylphenidate", "melatonin", "antihistamine", "antihistamines", "cetirizine",
         "ibuprofen", "paracetamol", "antibiotics", "amoxicillin", "hydrocortisone", "steroid cream", "emollient",
         "sertraline", "fluoxetine", "metformin", "chemotherapy", "dialysis", "stoma", "catheter"
+    ] + shopMedicines
+
+    /// Medicines sold in a shop, which stay as the product when the search is shopping for them.
+    static let shopMedicines: [String] = [
+        "calpol", "calprofen", "nurofen", "piriton", "piriteze", "clarityn", "benadryl", "sudocrem", "gaviscon",
+        "lemsip", "strepsils", "bonjela", "infacol", "dentinox", "anbesol", "e45", "oilatum", "vicks", "olbas",
+        "sudafed", "rennie", "imodium", "dioralyte", "savlon", "germolene", "anthisan", "beconase", "otrivine",
+        "canesten"
     ]
+
+    /// Generic medicines in `healthWords` that are also sold in a shop.
+    static let shopGenerics: Set<String> = [
+        "ibuprofen", "paracetamol", "antihistamine", "antihistamines", "cetirizine", "hydrocortisone", "emollient"
+    ]
+
+    /// Words that make a search shopping for a product.
+    static let shoppingPattern = #"(?i)\b(?:deals?|offers?|sale|buy|buying|prices?|cheapest|cheap|cheaper|in stock|stock|delivery|deliver|shop|shops|pharmacy|chemist|order|multipack|multi-pack|discount|voucher|bulk|pack of|where can i get)\b"#
+
+    /// Words that make it a question about taking a medicine, which is never shopping.
+    static let dosePattern = #"(?i)\b(?:dose|doses|dosage|dosing|mg|ml|how much (?:to|should|can|do)|how many|how often|give (?:him|her|them|my|our|a|an)|safe (?:to|for)|side effects?|interact(?:s|ion|ions)?|overdose|take with|every \d+ hours?)\b"#
+
+    /// True when this word is a medicine sold in a shop and the search is shopping for it.
+    static func isShopMedicine(_ word: String, in text: String) -> Bool {
+        let name = folded(word.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard shopMedicines.contains(name) || shopGenerics.contains(name) else { return false }
+        return text.range(of: shoppingPattern, options: .regularExpression) != nil
+            && text.range(of: dosePattern, options: .regularExpression) == nil
+    }
 
     static let healthPattern: String = {
         let phrases = healthWords.sorted { $0.count > $1.count }.map { phrase in
@@ -58,7 +88,7 @@ extension SearchShield {
         var removed = false, kept = false
         for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).reversed() {
             guard let range = Range(match.range, in: text) else { continue }
-            if describesAThing(text, after: range.upperBound) {
+            if describesAThing(text, after: range.upperBound) || isShopMedicine(String(text[range]), in: text) {
                 kept = true
             } else {
                 result.replaceSubrange(range, with: " \(removedMark) ")
