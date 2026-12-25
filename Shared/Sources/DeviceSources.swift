@@ -82,8 +82,8 @@ final class DeviceSources {
         return Set(store.calendars(for: .event).filter { $0.type == .birthday }.map(\.calendarIdentifier))
     }
 
-    func events(from start: Date, to end: Date, personTags: [String: String]) -> [FamilyEvent] {
-        CalendarReader.events(store: store, from: start, to: end, personTags: personTags)
+    func events(from start: Date, to end: Date, personTags: [String: String], hidden: [String: String] = [:]) -> [FamilyEvent] {
+        CalendarReader.events(store: store, from: start, to: end, personTags: personTags, hidden: hidden)
     }
 
     /// One event by id, read live for an invite. Nil when it's gone or Calendars aren't allowed.
@@ -95,7 +95,8 @@ final class DeviceSources {
             start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
             calendarID: event.calendar.calendarIdentifier, calendarTitle: event.calendar.title,
             location: event.location, person: personTags[event.calendar.calendarIdentifier],
-            fromOthers: CalendarReader.isFromOthers(event), place: CalendarReader.place(of: event))
+            fromOthers: CalendarReader.isFromOthers(event), place: CalendarReader.place(of: event),
+            calendarMayChange: CalendarReader.mayChange(event.calendar))
     }
 
     // Titles for the card under "Waiting for you", read live so it names what it would change.

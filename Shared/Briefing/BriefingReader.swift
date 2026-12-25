@@ -10,10 +10,20 @@ import InglenookCore
 enum CalendarReader {
     static var allowed: Bool { EKEventStore.authorizationStatus(for: .event) == .fullAccess }
 
-    static func events(store: EKEventStore, from start: Date, to end: Date, personTags: [String: String]) -> [FamilyEvent] {
+    /// The same event in several calendars comes back once, with each copy's calendar and person
+    /// (`SameEvent`), so every screen, the widget, Siri and clash checks see it once.
+    /// - Parameter hidden: calendars hidden in Inglenook, each with the calendar kept in its place.
+    ///   The app passes the family's choice; the widget and Siri, which never open the vault, pass none.
+    static func events(store: EKEventStore, from start: Date, to end: Date, personTags: [String: String],
+                       hidden: [String: String] = [:]) -> [FamilyEvent] {
         guard allowed else { return [] }
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
-        return store.events(matching: predicate).map { event in
+        return SameEvent.merge(read(store.events(matching: predicate), personTags: personTags), hidden: hidden)
+    }
+
+    /// Events as plain values, each on its own: not yet shown once.
+    static func read(_ found: [EKEvent], personTags: [String: String]) -> [FamilyEvent] {
+        found.map { event in
             FamilyEvent(
                 id: event.eventIdentifier ?? event.calendarItemIdentifier,
                 title: event.title ?? "Untitled",
@@ -26,8 +36,17 @@ enum CalendarReader {
                 notes: event.notes,
                 person: personTags[event.calendar.calendarIdentifier],
                 fromOthers: isFromOthers(event),
-                place: place(of: event))
+                place: place(of: event),
+                calendarMayChange: mayChange(event.calendar))
         }
+    }
+
+    /// Whether Inglenook may change or delete events in this calendar: not a read-only, subscribed
+    /// or birthday one.
+    static func mayChange(_ calendar: EKCalendar?) -> Bool {
+        guard let calendar else { return false }
+        return calendar.allowsContentModifications && !calendar.isSubscribed
+            && calendar.type != .subscription && calendar.type != .birthday
     }
 
     /// The place's position, when it was picked from Maps. Read from the event on the device: no lookup.

@@ -44,7 +44,26 @@ extension DeviceSources {
         }
     }
 
-    private static func facts(_ calendar: EKCalendar) -> TidyCalendar {
+    /// The device's calendars, and the next year's events in those that could be holiday
+    /// calendars: subscribed or birthday ones Inglenook can't change. For `HolidayCalendars`, held
+    /// for the one choice and never stored (rule 6).
+    func holidayCalendarFacts(now: Date = Date(), personTags: [String: String]) -> (calendars: [TidyCalendar], events: [FamilyEvent]) {
+        guard calendarAllowed else { return ([], []) }
+        let all = store.calendars(for: .event)
+        let candidates = all.filter { ($0.isSubscribed || $0.type == .subscription || $0.type == .birthday) && !CalendarReader.mayChange($0) }
+        guard candidates.count > 1 else { return (all.map(Self.facts), []) }
+        let end = Calendar.current.date(byAdding: .year, value: 1, to: now) ?? now
+        let found = store.events(matching: store.predicateForEvents(withStart: now, end: end, calendars: candidates))
+        return (all.map(Self.facts), CalendarReader.read(found, personTags: personTags))
+    }
+
+    /// Every calendar's title by its identifier, read live to name the ones hidden in Inglenook.
+    func eventCalendarTitles() -> [String: String] {
+        guard calendarAllowed else { return [:] }
+        return Dictionary(store.calendars(for: .event).map { ($0.calendarIdentifier, $0.title) }) { first, _ in first }
+    }
+
+    static func facts(_ calendar: EKCalendar) -> TidyCalendar {
         TidyCalendar(id: calendar.calendarIdentifier, title: calendar.title,
                      accountID: calendar.source?.sourceIdentifier ?? "", accountTitle: calendar.source?.title ?? "",
                      allowsChanges: calendar.allowsContentModifications, isImmutable: calendar.isImmutable,

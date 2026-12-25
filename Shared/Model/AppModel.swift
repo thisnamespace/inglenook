@@ -106,6 +106,8 @@ final class AppModel {
     private(set) var state: LockState = .locked
     private(set) var vault: Vault = .fresh
     private(set) var events: [FamilyEvent] = []
+    /// The day holiday calendars were last compared, so it is done once a day at most. In memory only.
+    @ObservationIgnored var holidayCalendarsChecked: Date?
     /// Open reminders and those ticked off today. Held in memory only while unlocked.
     private(set) var reminders: [FamilyReminder] = []
     var pending: [PendingAction] = []
@@ -297,7 +299,8 @@ final class AppModel {
         /// What Today said when it went, so Undo is offered beside that message only.
         let message: String
         let date: Date
-        fileprivate let copy: DeviceSources.EventCopy
+        /// Each copy deleted: one, or every copy of an event that was in several calendars.
+        fileprivate let copies: [DeviceSources.EventCopy]
     }
 
     // MARK: Lock
@@ -628,6 +631,20 @@ final class AppModel {
         return message
     }
 
+    /// A change from the form to an event and each of its copies in the other calendars Inglenook
+    /// may change, after the person tapped Change all on the card. Each copy keeps its own calendar.
+    func changeEventCopies(_ draft: EventDraft, calendarID: String?, event: FamilyEvent) throws -> String {
+        guard canWriteCalendar else { throw DeviceSourceError.readOnly }
+        _ = try sources.saveEvent(draft, calendarID: calendarID, id: event.id)
+        var changed = 1
+        for copy in event.changeableCopies where copy.id != event.id {
+            _ = try sources.saveEvent(draft, calendarID: copy.calendarID, id: copy.id)
+            changed += 1
+        }
+        Task { await refresh() }
+        return "Saved \(draft.cleanTitle) in \(changed) calendars"
+    }
+
     /// Whether an event's row may offer Edit and Delete: Calendars set to read and write, and a
     /// calendar that can be changed (not a subscribed, birthday or read-only one).
     func canChange(_ event: FamilyEvent) -> Bool {
@@ -636,19 +653,36 @@ final class AppModel {
 
     /// Delete from an event's row. The person's own tap in the confirmation is the confirm that
     /// `calendar.delete` always needs (rule 4); the grant is still checked, as Tidy does.
-    func deleteEvent(_ event: FamilyEvent) async -> String {
-        let action = ProposedAction(tool: "calendar.delete", arguments: ["eventID": event.id])
-        if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .onDeviceBrain) { return reason }
-        // Apple's Calendar has no bin, so what the event held is kept in memory for Undo.
-        let copy = sources.copyOfEvent(id: event.id)
+    ///
+    /// - Parameter allCopies: also deletes the event's copies in the other calendars Inglenook may
+    ///   change, each its own `calendar.delete` (`SameEvent`). Copies in read-only, subscribed or
+    ///   birthday calendars are left.
+    func deleteEvent(_ event: FamilyEvent, allCopies: Bool = false) async -> String {
+        let ids = allCopies ? event.changeableCopies.map(\.id) : [event.id]
+        let actions = (ids.isEmpty ? [event.id] : ids).map { ProposedAction(tool: "calendar.delete", arguments: ["eventID": $0]) }
+        for action in actions {
+            if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .onDeviceBrain) { return reason }
+        }
+        // Apple's Calendar has no bin, so what each copy held is kept in memory for Undo.
+        var copies: [DeviceSources.EventCopy] = []
+        var message = ""
         do {
-            let message = try await perform(action).message
-            deletedEvent = copy.map { DeletedEvent(message: message, date: Date(), copy: $0) }
-            await refresh()
-            return message
+            for action in actions {
+                let copy = action.arguments["eventID"].flatMap { sources.copyOfEvent(id: $0) }
+                message = try await perform(action).message
+                if let copy { copies.append(copy) }
+            }
         } catch {
+            if !copies.isEmpty {
+                deletedEvent = DeletedEvent(message: error.localizedDescription, date: Date(), copies: copies)
+                await refresh()
+            }
             return error.localizedDescription
         }
+        if actions.count > 1 { message = "Deleted \(event.title) from \(actions.count) calendars" }
+        deletedEvent = copies.isEmpty ? nil : DeletedEvent(message: message, date: Date(), copies: copies)
+        await refresh()
+        return message
     }
 
     /// Adds back the event just deleted from Today, within `undoWindow`. The person's own tap, on
@@ -660,13 +694,16 @@ final class AppModel {
             return "This can no longer be undone here."
         }
         guard canWriteCalendar else { return DeviceSourceError.readOnly.localizedDescription }
-        do {
-            let message = try sources.restoreEvent(deleted.copy)
-            await refresh()
-            return message
-        } catch {
-            return error.localizedDescription
+        var messages: [String] = []
+        for copy in deleted.copies {
+            do {
+                messages.append(try sources.restoreEvent(copy))
+            } catch {
+                messages.append(error.localizedDescription)
+            }
         }
+        await refresh()
+        return messages.joined(separator: " ")
     }
 
     // MARK: Checking a brain's key
@@ -718,7 +755,7 @@ final class AppModel {
         #if DEBUG
         if isUITest, TodaySeed.isOn { return TodaySeed.events(now: Date()) }
         #endif
-        return sources.events(from: start, to: end, personTags: vault.personTags)
+        return sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
     }
 
     /// Whether an event is one of a series, asked of the calendar as the form or the delete opens.
@@ -982,9 +1019,10 @@ final class AppModel {
     func refresh() async {
         guard state == .unlocked else { return }
         if vault.policy.grant(for: .calendar).access >= .read {
+            chooseHolidayCalendars()
             let start = Calendar.current.startOfDay(for: Date())
             let end = Calendar.current.date(byAdding: .day, value: 7, to: start) ?? start
-            events = sources.events(from: start, to: end, personTags: vault.personTags)
+            events = sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
             #if DEBUG
             if isUITest, TodaySeed.isOn { events = TodaySeed.events(now: Date()) }
             #endif
@@ -1720,7 +1758,7 @@ final class AppModel {
         guard state == .unlocked, vault.policy.grant(for: .calendar).access >= .read else { return [] }
         let now = Date()
         let end = Calendar.current.date(byAdding: .day, value: days, to: Calendar.current.startOfDay(for: now)) ?? now
-        let events = sources.events(from: now, to: end, personTags: vault.personTags)
+        let events = sources.events(from: now, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
         return FindATime.slots(in: events, people: people, from: now, to: end, minutes: minutes,
                                dayStartHour: dayStartHour, dayEndHour: dayEndHour, weekendsOnly: weekendsOnly,
                                calendar: .current, limit: 12)
@@ -1945,7 +1983,7 @@ final class AppModel {
         if policy.grant(for: .calendar).access >= .read {
             let start = Calendar.current.startOfDay(for: Date())
             let end = Calendar.current.date(byAdding: .day, value: days, to: start) ?? start
-            snapshot.events = sources.events(from: start, to: end, personTags: vault.personTags)
+            snapshot.events = sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
         }
         if policy.grant(for: .reminders).access >= .read {
             snapshot.reminders = await sources.openReminders(personTags: vault.personTags)
