@@ -82,7 +82,11 @@ final class AccessibilityAuditTests: XCTestCase {
         var findings: [String] = []
         for text in texts {
             open(text.tab, in: app)
-            let element = text.identifier.isEmpty ? self.text(labelled: text.label, in: app.staticTexts) : app.staticTexts[text.identifier].firstMatch
+            // Any kind of element: the audit also reports a button's words, such as Sit with me,
+            // and a button has no static text of its own to find (25 Dec 2026).
+            let element = text.identifier.isEmpty
+                ? self.text(labelled: text.label, in: app.descendants(matching: .any))
+                : app.descendants(matching: .any)[text.identifier].firstMatch
             // The audit doesn't list findings top to bottom, so look down the screen, then back up.
             var swipes = 0
             while !(element.exists && Self.canTap(element)) && swipes < 30 {
