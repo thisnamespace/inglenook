@@ -177,9 +177,9 @@ final class AccessibilityAuditTests: XCTestCase {
     /// True when a row has scrolled under the Ask bar at the foot of Today, To do or the Board.
     /// The row fades out behind the bar's glass and the system's scroll edge effect, so the audit
     /// samples them as the row's background, as it does under the tab bar: that is where the list
-    /// is scrolled to, not the row's colours. "Today, with
-    /// meals" and "Board, with meals" hit it on an iPad mini (25 Dec 2026). The bar runs from 8
-    /// points above its button to the foot of the window.
+    /// is scrolled to, not the row's colours. "Today, with meals" and "Board, with meals" hit it
+    /// on an iPad mini (25 Dec 2026). The bar runs from 8 points above its button to the foot of
+    /// the window.
     @MainActor
     private func underAskBar(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         let bar = app.buttons.matching(NSPredicate(
