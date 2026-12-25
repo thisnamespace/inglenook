@@ -195,3 +195,16 @@ struct CollectionPrivacyTests {
         #expect(back.collections == vault.collections)
     }
 }
+
+@Suite("Collections: backups")
+struct CollectionBackupTests {
+    /// Your passphrase backup is yours, so collections and Bought go in it (Michael's decision of 26 Dec 2026).
+    @Test func collectionsAreInYourBackup() throws {
+        var vault = Vault()
+        vault.collections = CollectionFixtures.book()
+        let first = vault.collections.collections[0]
+        vault.collections.markBought(first.items[0].id, in: first.id, on: Date(timeIntervalSince1970: 1_800_000_000))
+        #expect(vault.forAnotherDevice().collections == vault.collections)
+        #expect(Vault().restoring(vault).collections == vault.collections)
+    }
+}
