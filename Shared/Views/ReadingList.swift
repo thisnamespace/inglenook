@@ -18,18 +18,23 @@ extension View {
 }
 
 /// A list for reading, as Today and To do are, that keeps its rows from stretching across a wide
-/// window. The rows stop at a reading width and the list sits in the middle, as Settings does on
-/// an iPad; the scroll indicator and the grouped background still reach the window's edges.
+/// window. The rows stop at a reading width and sit in the middle, as Settings does on an iPad;
+/// the scroll indicator and the grouped background still reach the window's edges, since only
+/// the list's content margins change.
 ///
-/// Where the window is wide enough for two, it shows two lists side by side, each with its own
-/// reading width. Today puts the day's events in one and the rest in the other; To do shares its
-/// sections out between them, in order. It stays one column on iPhone, in a narrow iPad window
-/// and at the accessibility text sizes, where two would leave each too little room.
+/// Where the window is wide enough for two, it shows two lists side by side, each kept to the
+/// reading width and the pair kept together in the middle. Today puts the day in the first and
+/// the rest in the second; To do shares its sections out between them, in order. VoiceOver reads
+/// the first column, then the second, as the eye does.
+///
+/// It stays one list on an iPhone, in a narrow iPad window and at the accessibility text sizes,
+/// where two would leave each too little room. That one list is the content as it is, in a
+/// plain `List`, so nothing about it changes there.
 struct ReadingList<Content: View>: View {
     enum Split {
-        /// Sections marked `.readingColumn(.first)` on the left, the rest on the right.
+        /// Sections marked `.readingColumn(.first)` in the first column, the rest in the second.
         case marked
-        /// The sections in order, the first ones on the left, so the two columns hold about as many rows.
+        /// The sections in order, the first ones in the first column, so the two hold about as many rows.
         case balanced
     }
 
@@ -37,9 +42,10 @@ struct ReadingList<Content: View>: View {
     @ViewBuilder let content: Content
 
     @State private var width: CGFloat = 0
-    /// The widest a column's rows go: about the readable width iOS gives text at this size, and
-    /// wider as the text grows, so the same words take the same number of lines.
-    @ScaledMetric(relativeTo: .body) private var readingWidth: CGFloat = 680
+    /// The widest a column's rows go. SwiftUI has no readable content guide, so this is the width
+    /// UIKit's `readableContentGuide` gives at the default text size, scaled with the text as that
+    /// guide is, so the same words take the same number of lines at every size.
+    @ScaledMetric(relativeTo: .body) private var readingWidth: CGFloat = 672
     /// The narrowest window that has two columns, each well over a phone's width.
     @ScaledMetric(relativeTo: .body) private var twoColumnWidth: CGFloat = 960
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -65,42 +71,58 @@ struct ReadingList<Content: View>: View {
                 Group(sections: content) { sections in
                     let (first, second) = columns(Array(sections))
                     if first.isEmpty || second.isEmpty {
-                        column(first + second, width: width)
+                        // Everything belongs in one column for now, such as Today with calendars off.
+                        column(first + second)
+                            .contentMargins(.horizontal, margin, for: .scrollContent)
                     } else {
                         HStack(spacing: 0) {
-                            column(first, width: width / 2)
-                            column(second, width: width / 2)
+                            column(first)
+                                .contentMargins(.horizontal, pair(leading: true), for: .scrollContent)
+                            column(second)
+                                .contentMargins(.horizontal, pair(leading: false), for: .scrollContent)
                         }
                     }
                 }
             } else {
                 List { content }
-                    .contentMargins(.horizontal, margin(width), for: .scrollContent)
+                    .contentMargins(.horizontal, margin, for: .scrollContent)
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
-    /// One column's list, built again from the sections it was given.
-    private func column(_ sections: [SectionConfiguration], width: CGFloat) -> some View {
+    /// One column's list, built again from the sections it was given. A section with no header
+    /// or footer is built without one, so it doesn't take the space of an empty one.
+    private func column(_ sections: [SectionConfiguration]) -> some View {
         List {
             ForEach(sections) { section in
-                Section {
-                    section.content
-                } header: {
-                    section.header
-                } footer: {
-                    section.footer
+                switch (section.header.isEmpty, section.footer.isEmpty) {
+                case (true, true):
+                    Section { section.content }
+                case (false, true):
+                    Section { section.content } header: { section.header }
+                case (true, false):
+                    Section { section.content } footer: { section.footer }
+                case (false, false):
+                    Section { section.content } header: { section.header } footer: { section.footer }
                 }
             }
         }
-        .contentMargins(.horizontal, margin(width), for: .scrollContent)
     }
 
-    /// The space each side of a column's rows that keeps them to the reading width, and never
+    /// The space each side of one list's rows that keeps them to the reading width, and never
     /// less than the list's own margin.
-    private func margin(_ width: CGFloat) -> CGFloat {
+    private var margin: CGFloat {
         max(ReadingListMetrics.edge, (width - readingWidth) / 2)
+    }
+
+    /// The margins of one of a pair of columns: the list's own margin on the side where they
+    /// meet, and the rest of the room on the outer side, so the two sit together in the middle of
+    /// a wide window rather than each in the middle of its half.
+    private func pair(leading: Bool) -> EdgeInsets {
+        let inner = ReadingListMetrics.edge
+        let outer = max(ReadingListMetrics.edge, width / 2 - readingWidth - inner)
+        return EdgeInsets(top: 0, leading: leading ? outer : inner, bottom: 0, trailing: leading ? inner : outer)
     }
 
     private func columns(_ sections: [SectionConfiguration]) -> ([SectionConfiguration], [SectionConfiguration]) {
@@ -122,7 +144,7 @@ enum ReadingListMetrics {
     static let edge: CGFloat = 20
 
     /// Where to split sections of these sizes, in order, so the two columns are as even as they
-    /// can be. The first column takes the extra when they can't be even.
+    /// can be. The first column takes the extra when they can't be even, as a newspaper's does.
     static func balancedSplit(_ sizes: [Int]) -> Int {
         guard sizes.count > 1 else { return sizes.count }
         let total = sizes.reduce(0, +)
@@ -132,7 +154,8 @@ enum ReadingListMetrics {
         for index in 0..<(sizes.count - 1) {
             running += sizes[index]
             let gap = abs(total - 2 * running)
-            if gap < bestGap {
+            // On a tie the later split wins, which leaves the extra in the first column.
+            if gap <= bestGap {
                 best = index + 1
                 bestGap = gap
             }

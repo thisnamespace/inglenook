@@ -112,7 +112,9 @@ struct TodayView: View {
 
     @ViewBuilder private var page: some View {
         NavigationStack {
-            // One column, kept to a reading width, or in a wide window the day beside the rest.
+            // One column, kept to a reading width. In a wide window, the week, the summary and the
+            // day's events and clashes (marked `.readingColumn(.first)`) beside the rest: what waits
+            // for you, check-ins, to do and meals, in the order they have here.
             ReadingList(split: .marked) {
                 // The week first, as in Calendar: a tap on a day shows that day.
                 if calendarOn {
@@ -405,6 +407,8 @@ struct TodayView: View {
             // and the first event should start in the top quarter of the screen.
             .listSectionSpacing(4)
             #endif
+            // Over the day it sums up, in a wide window's first column.
+            .readingColumn(.first)
         }
     }
 
