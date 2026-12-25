@@ -27,7 +27,7 @@ public enum PrivateCloudStatus: String, Sendable, Equatable, CaseIterable {
     public var message: String {
         switch self {
         case .ready:
-            return "Apple's larger model, on Apple's Private Cloud Compute servers. Free to use within Apple's daily allowance. Your question and only the sources you share with cloud brains are sent, and Apple says nothing is stored."
+            return "Apple's larger brain, on Apple's Private Cloud Compute servers. Free to use within Apple's daily allowance. Your question and only the sources you share with cloud brains are sent, and Apple says nothing is stored."
         case .needsNewerSystem:
             return "Private Cloud Compute needs iOS 27 or macOS 27. Choose another brain in Settings until this device is updated."
         case .deviceNotEligible:

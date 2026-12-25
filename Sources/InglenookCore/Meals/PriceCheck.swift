@@ -87,7 +87,7 @@ public enum PriceCheck {
     /// Why this brain can't check prices, or nil when it can.
     public static func problem(kind: BrainKind, hasKey: Bool, policy: AccessPolicy) -> String? {
         guard let name = searcher(kind) else {
-            return "Checking prices needs Claude, ChatGPT or Gemini on your own key, chosen in Settings, Brain. Apple's models and Ollama can't search the web from Inglenook."
+            return "Checking prices needs Claude, ChatGPT or Gemini on your own key, chosen in Settings, Brain. Apple's brains and Ollama can't search the web from Inglenook."
         }
         guard hasKey else { return "Add your \(name) key in Settings, Brain." }
         guard mayShowItems(to: kind, policy: policy) else {

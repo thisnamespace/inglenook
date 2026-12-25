@@ -61,7 +61,7 @@ enum BoardSeed {
                    place: String? = nil) -> FamilyEvent {
             FamilyEvent(id: "seed-\(id)", title: title, start: start, end: start.addingTimeInterval(TimeInterval(minutes * 60)),
                         isAllDay: allDay, calendarID: who.map { "seed-\($0.lowercased())" } ?? "seed-family",
-                        calendarTitle: who ?? "Family", location: place, person: who)
+                        calendarTitle: who ?? "Home", location: place, person: who)
         }
         return [
             event("bins", "Recycling goes out", today, minutes: 24 * 60, who: nil, allDay: true),
@@ -82,7 +82,7 @@ enum BoardSeed {
         let today = calendar.startOfDay(for: now)
         func item(_ id: String, _ title: String, who: String?, days: Int? = 0, repeats: ReminderRepeat = .never) -> FamilyReminder {
             FamilyReminder(id: "seed-\(id)", title: title, due: days.flatMap { calendar.date(byAdding: .day, value: $0, to: today) },
-                           listID: who.map { "seed-\($0.lowercased())" } ?? "seed-family", listTitle: who ?? "Family",
+                           listID: who.map { "seed-\($0.lowercased())" } ?? "seed-family", listTitle: who ?? "Home",
                            person: who, repeats: repeats)
         }
         return [

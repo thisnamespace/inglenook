@@ -79,7 +79,7 @@ struct CaptureView: View {
                 }
 
                 if readingOnDevice {
-                    Section { ProgressView("Apple's model is reading it on this device") }
+                    Section { ProgressView("Apple's on-device brain is reading it") }
                 }
 
                 if let note {
@@ -138,7 +138,7 @@ struct CaptureView: View {
         let brain = model.brain(for: .capture).kind
         let share = model.captureShare(for: captured)
         Section {
-            Button("Ask \(brain.name)") { askingCloud = true }
+            Button("Ask \(brain.noun)") { askingCloud = true }
                 .disabled((try? share.get()) == nil)
         } footer: {
             switch share {
@@ -225,7 +225,7 @@ struct CaptureView: View {
         do {
             merge(try await model.captureDraftsOnDevice(from: text))
         } catch {
-            say("Apple's model couldn't read it, so these are from Inglenook's own reading. \(error.localizedDescription)", .warning)
+            say("Apple's on-device brain couldn't read it, so these are from Inglenook's own reading. \(error.localizedDescription)", .warning)
         }
     }
 
@@ -280,7 +280,7 @@ struct CaptureDraftRow: View {
                 }
                 Text("From: \(draft.line)").font(.footnote).foregroundStyle(Brand.inkMuted).lineLimit(3)
                 if let readBy = draft.readBy {
-                    Text("Found by \(readBy)").font(.footnote).foregroundStyle(Brand.inkMuted)
+                    Text("Found by \(BrainKind.inSentence(readBy))").font(.footnote).foregroundStyle(Brand.inkMuted)
                 }
             }
             .accessibilityElement(children: .combine)

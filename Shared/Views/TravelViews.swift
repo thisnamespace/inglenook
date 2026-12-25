@@ -117,7 +117,7 @@ struct TravelSettingsView: View {
             if model.vault.policy.grant(for: .travel).access >= .read {
                 if model.vault.policy.grant(for: .calendar).access < .read {
                     Section {
-                        NoticeRow("Calendars are off in Connections, so there's nothing to time yet.")
+                        NoticeRow("Calendars are off in Settings, Connections, so there's nothing to time yet.")
                     }
                 } else if let problem = model.travelProblem {
                     Section {

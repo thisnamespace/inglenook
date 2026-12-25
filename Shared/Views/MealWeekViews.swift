@@ -202,7 +202,7 @@ struct MealWeekView: View {
                         IntentInbox.shared.pendingAsk = HandedAsk(prompt, for: .mealIdeas)
                     }
                 } footer: {
-                    FooterText("Asks \(model.brain(for: .mealIdeas).kind.name) in Ask for dinners on the empty days. Each one waits for your Confirm.")
+                    FooterText("Asks \(model.brain(for: .mealIdeas).kind.noun) in Ask for dinners on the empty days. Each one waits for your Confirm.")
                 }
             }
 

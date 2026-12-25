@@ -44,7 +44,7 @@ public enum CaptureBrain {
             case .captureOff: "Capture is off."
             case .notShared: "Captures aren't shared with cloud brains. To change that, go to Settings, Connections, Capture, and set what a cloud brain may see."
             case .noDatedLines: "No line has a date in it, so there's nothing to send."
-            case .onDevice: "Apple's model reads captures on this device. Nothing is sent."
+            case .onDevice: "Apple's on-device brain reads captures on this device. Nothing is sent."
             case .changed: "Your settings changed, so nothing was sent. Close this and look again at what would go."
             }
         }

@@ -44,7 +44,7 @@ struct CheckInNoticed: View {
                     }
                     if canAsk {
                         Button("Ask for a suggestion") { model.askForSuggestion(checkIn) }
-                            .accessibilityHint("Asks your AI model in Ask. Anything it suggests waits for you")
+                            .accessibilityHint("Asks your brain in Ask. Anything it suggests waits for you")
                     }
                 } header: {
                     SectionHeader("Noticed")
@@ -61,9 +61,9 @@ struct CheckInNoticed: View {
             ? " Nothing changes unless you choose it. A trial shows the counts before and after. Not now keeps the offer away for a month."
             : " Nothing changes by itself."
         if canAsk {
-            text += " Ask for a suggestion goes through Ask to \(model.brain(for: .checkInSuggestions).kind.name), which sees this check-in as Connections allows. Anything it suggests waits under Waiting for you."
+            text += " Ask for a suggestion goes through Ask to \(model.brain(for: .checkInSuggestions).kind.noun), which sees this check-in as far as Settings, Connections allows. Anything it suggests waits under Waiting for you."
         } else if model.brainAvailable(for: .checkInSuggestions), !model.vault.policy.allows(.write, on: .checkIns) {
-            text += " To ask your AI model as well, set Check-ins to Read and write in Connections."
+            text += " To ask your brain as well, set Check-ins to Read and write in Settings, Connections."
         }
         return text
     }
@@ -139,7 +139,7 @@ struct CheckInDayEditor: View {
                     } header: {
                         SectionHeader("Note")
                     } footer: {
-                        FooterText("Your own words, kept in the vault and listed in Settings, What Inglenook knows. An AI model sees notes only if you set Check-ins to Everything in Connections.")
+                        FooterText("Your own words, kept in the vault and listed in Settings, What Inglenook knows. A brain sees notes only if you set Check-ins to Everything in Settings, Connections.")
                     }
                 }
                 if !isToday {

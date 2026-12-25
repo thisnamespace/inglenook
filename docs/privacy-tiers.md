@@ -8,7 +8,7 @@ The promise is the same at every level: **Inglenook has no server and never sees
 
 | Tier | Who processes your data | What can it see | What the provider says it keeps | Status |
 |---|---|---|---|---|
-| **1. On this device** (Apple's model, the default) | Your phone | Everything you've switched on | Nothing leaves the phone | Built |
+| **1. On this device** (Apple's on-device brain, the default) | Your phone | Everything you've switched on | Nothing leaves the phone | Built |
 | **2. Apple Private Cloud Compute** | Apple's servers, one question at a time | Each source at its standard limit (below) | Apple says data is used only for the request, isn't stored, and isn't accessible to Apple; outside researchers can inspect the server software | Built; needs Apple's entitlement |
 | **3. Siri AI** | Apple, through Siri | Only what Inglenook's Siri tools return. Siri also has its own access to your mail and messages, which you gave Apple, not Inglenook | Apple's Siri AI terms. Not yet published for the developer preview | Proposed |
 | **4. Your own key** (Claude, ChatGPT, Gemini) | That company, under your own account | Each source up to its own-key limit (below). You choose, and every source starts at Nothing | See "Your own key" below | Built |
@@ -79,7 +79,7 @@ The aim: tidy the inbox and unsubscribe from noise, moving mail to folders so yo
    - bulk-mail markers;
    - senders you never open or reply to.
 
-   Apple's on-device model can help with borderline cases. Mail stays at Nothing for every cloud brain, your key included. That keeps the promise, and it keeps mail off any server, which matters for Google's review (step 6).
+   Apple's on-device brain can help with borderline cases. Mail stays at Nothing for every cloud brain, your key included. That keeps the promise, and it keeps mail off any server, which matters for Google's review (step 6).
 2. **Suggest.** For example: "42 newsletters from 9 senders this month". Nothing has moved yet.
 3. **Move.** One tap applies a label such as "Inglenook/Noise" and archives the mail. It's reversible, and Inglenook never deletes. You check the folder and delete it yourself.
 4. **Earn trust per sender.** After you've confirmed a sender's batches a few times without undoing, Inglenook offers "Allow and tell me" for that sender. It then says what it moved and offers undo. You can turn it back to "Ask each time" whenever you like.

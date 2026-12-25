@@ -445,7 +445,7 @@ final class AccessibilityAuditTests: XCTestCase {
             if !app.keyboards.firstMatch.waitForExistence(timeout: 3) { task.tap() }
             task.typeText("Washing up\n")
             tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "During the session")).firstMatch, in: app)
-            let level = app.buttons["Spoken lines and the AI model"].firstMatch
+            let level = app.buttons["Spoken lines and the brain"].firstMatch
             XCTAssertTrue(level.waitForExistence(timeout: 5))
             level.tap()
             tapWhenVisible(app.buttons["Start"].firstMatch, in: app)

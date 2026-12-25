@@ -54,11 +54,7 @@ public enum AskFooterWords {
 
     /// The brain as a noun in a sentence.
     public static func noun(_ kind: BrainKind) -> String {
-        switch kind {
-        case .onDevice: "Apple's on-device brain"
-        case .privateCloud: "Apple's larger model on Private Cloud Compute"
-        default: kind.name
-        }
+        kind.noun
     }
 
     public static func words(_ happened: Happened) -> Words {

@@ -58,7 +58,7 @@ public enum BrainSends {
                                              : "The brain sends nothing.")
         } else {
             for brain in sending {
-                sentences.append("\(brain.name) is sent what you ask and only what you share with it in Connections. It goes to \(brain.place).")
+                sentences.append("\(brain.name) is sent what you ask and only what you share with it in Settings, Connections. It goes to \(brain.place).")
             }
             sentences.append("Every send is listed in the Sent log.")
         }

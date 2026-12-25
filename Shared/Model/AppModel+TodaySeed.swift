@@ -35,7 +35,7 @@ enum TodaySeed {
 
     /// The calendars the form offers, in place of the device's: the ones the seeded events are in.
     static var calendars: [DeviceSources.CalendarInfo] {
-        [.init(id: "seed-family", title: "Family", account: "Seed"),
+        [.init(id: "seed-family", title: "Home", account: "Seed"),
          .init(id: "seed-ella", title: "Ella's calendar", account: "Seed"),
          .init(id: "seed-pip", title: "Pip's calendar", account: "Seed"),
          .init(id: "seed-sam", title: "Sam's calendar", account: "Seed")]
@@ -64,11 +64,11 @@ enum TodaySeed {
                    place: String? = nil, notes: String? = nil) -> FamilyEvent {
             FamilyEvent(id: "seed-\(id)", title: title, start: at(day, from.0, from.1), end: at(day, to.0, to.1),
                         calendarID: who.map { "seed-\($0.lowercased())" } ?? "seed-family",
-                        calendarTitle: who.map { "\($0)'s calendar" } ?? "Family", location: place, notes: notes, person: who)
+                        calendarTitle: who.map { "\($0)'s calendar" } ?? "Home", location: place, notes: notes, person: who)
         }
         return [
             FamilyEvent(id: "seed-fair", title: "School winter fair", start: at(0, 0), end: at(0, 23, 59), isAllDay: true,
-                        calendarID: "seed-family", calendarTitle: "Family"),
+                        calendarID: "seed-family", calendarTitle: "Home"),
             event("swim", "Swimming", day: 0, from: (7, 30), to: (8, 15), who: "Sam", place: "Leisure centre"),
             event("piano", "Piano lesson", day: 0, from: (16, 0), to: (16, 45), who: "Ella", place: "12 Mill Lane",
                   notes: "Bring the grade 2 book and the practice diary.\nUse the side gate: the front bell doesn't work."),

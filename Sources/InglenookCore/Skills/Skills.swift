@@ -195,7 +195,7 @@ public struct MemoryItem: Codable, Sendable, Hashable, Identifiable {
         case .brain:
             var line = "Learned"
             if let source { line += " from \(source.phrase)" }
-            if let learnedBy, !learnedBy.isEmpty { line += ", by \(learnedBy)" }
+            if let learnedBy, !learnedBy.isEmpty { line += ", by \(BrainKind.inSentence(learnedBy))" }
             return edited ? line + ". Edited by you" : line
         }
     }

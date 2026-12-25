@@ -67,7 +67,7 @@ public struct ProfileTag: Codable, Sendable, Hashable, Identifiable {
     public var provenance: String {
         guard let source else { return "Added by you" }
         var line = "Learned from \(source.phrase)"
-        if let learnedBy, !learnedBy.isEmpty { line += ", by \(learnedBy)" }
+        if let learnedBy, !learnedBy.isEmpty { line += ", by \(BrainKind.inSentence(learnedBy))" }
         return line
     }
 }

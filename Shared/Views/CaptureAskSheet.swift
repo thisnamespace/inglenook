@@ -63,7 +63,7 @@ struct CaptureAskSheet: View {
                         // Never switched without asking: each other brain set up, one tap each.
                         // The sheet then shows what that brain would get, and Send sends it.
                         ForEach(alternatives, id: \.self) { other in
-                            Button("Ask \(other.kind.name) instead") {
+                            Button("Ask \(other.kind.noun) instead") {
                                 brain = other
                                 self.error = nil
                                 nothingFound = false
@@ -73,7 +73,7 @@ struct CaptureAskSheet: View {
                     }
                 }
             }
-            .navigationTitle("Ask \(brain.kind.name)")
+            .navigationTitle("Ask \(brain.kind.noun)")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -106,7 +106,7 @@ struct CaptureAskSheet: View {
             onFound(found)
             nothingFound = found.isEmpty
             if found.isEmpty {
-                error = "\(brain.kind.name) found no dates in it."
+                error = "\(brain.kind.noun) found no dates in it."
             } else {
                 dismiss()
             }

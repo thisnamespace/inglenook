@@ -412,14 +412,15 @@ struct OnboardingView: View {
     private var brain: some View {
         let kind = model.vault.brain.kind
         return Section {
-            ValueRow("Answers come from", value: kind.name)
+            ValueRow("Answers come from", value: kind.noun)
             if !model.brainAvailable {
-                NoticeRow("This device can't run Apple's model. Inglenook still shows your day and adds things by hand.", kind: .note)
+                NoticeRow("This device can't run Apple's on-device brain. Inglenook still shows your day and adds things by hand.", kind: .note)
             }
             NavigationLink("Choose another brain") { BrainSettingsView() }
         } footer: {
             // Where a question goes is always said, whichever brain is set (rule 1).
-            under(.brain, also: (kind == .onDevice ? "Apple's model on this device sends nothing anywhere. " : "")
+            under(.brain, also: OnboardingStep.whatABrainIs + " "
+                  + (kind == .onDevice ? "Apple's on-device brain sends nothing anywhere. " : "")
                   + OnboardingStep.otherBrains)
         }
     }

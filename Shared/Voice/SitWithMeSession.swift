@@ -39,7 +39,7 @@ final class SitWithMeSession {
         /// The brain the turn was sent to, named in the line under the answer.
         let settings: BrainSettings
         /// The brain's name when the turn was sent, for the line under the answer.
-        var brain: String { settings.kind.name }
+        var brain: String { settings.kind.noun }
         var result: AppModel.AskResult?
         var error: String?
         /// After an error, the other brains set up that could answer, offered one tap each.

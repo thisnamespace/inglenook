@@ -119,7 +119,7 @@ struct AskPage: View {
             } header: {
                 Text("Quick add")
             } footer: {
-                FooterText("This phone can't run Apple's on-device AI, so Inglenook reads the date and time itself and shows you the event to check before it's added. Another brain can answer questions.")
+                FooterText("This phone can't run Apple's on-device brain, so Inglenook reads the date and time itself and shows you the event to check before it's added. Another brain can answer questions.")
             }
         }
     }
@@ -454,7 +454,7 @@ struct ConversationThread: View {
         } else if exchange.error != nil {
             // Never switched without asking: each other brain set up, one tap each.
             ForEach(exchange.alternatives, id: \.self) { brain in
-                Button("Ask \(brain.kind.name) instead") {
+                Button("Ask \(brain.kind.noun) instead") {
                     Task { await model.retry(exchange, with: brain) }
                 }
                 .disabled(thinking)
@@ -541,7 +541,7 @@ enum AskAttribution {
         guard let brain = exchange.brain else {
             return exchange.pasted ? "Claude's answer, pasted by you. Read on this device." : "Answered by Inglenook"
         }
-        let name = AskFooterWords.noun(brain.kind)
+        let name = brain.kind.noun
         return exchange.feature == .ask ? name : "\(exchange.feature.name), \(name)"
     }
 
@@ -549,7 +549,7 @@ enum AskAttribution {
     static func spoken(_ exchange: AppModel.Exchange) -> String {
         if exchange.pasted { return "Claude answered, pasted by you" }
         guard let brain = exchange.brain else { return "Inglenook answered" }
-        return "Inglenook answered, by \(brain.kind.name)"
+        return "Inglenook answered, by \(brain.kind.noun)"
     }
 }
 

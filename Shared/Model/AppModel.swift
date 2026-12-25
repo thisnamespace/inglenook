@@ -762,7 +762,7 @@ final class AppModel {
                                                calendar: .current, detect: CaptureDetector.dates)
         let found = try await CaptureOnDevice.found(in: fitted, people: people, now: now)
         return CaptureBrain.drafts(from: found, people: people, now: now, calendar: .current,
-                                   readBy: "Apple's model on this device")
+                                   readBy: BrainKind.onDevice.noun)
     }
 
     /// Exactly what a cloud brain would get for this capture, or why it gets nothing.
@@ -1652,7 +1652,7 @@ final class AppModel {
                 throw DeviceSourceError.badArgument("change")
             }
             // Who suggested it, for What Inglenook knows: the brain by name, or the app or answer it came from.
-            let who = by.map { $0 == BrainKind.onDevice.name ? "Apple's on-device model" : $0 }
+            let who = by.map(BrainKind.inSentence)
                 ?? LearningSource(proposer: proposer, fromMail: action.fromMail).phrase
             if let problem = await startTrial(change, checkInID: id, suggestedBy: who) {
                 throw DeviceSourceError.invalid(problem)

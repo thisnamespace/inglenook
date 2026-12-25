@@ -309,7 +309,7 @@ final class BrainFlowTests: FlowTestCase {
         reach(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "fed the fish")).firstMatch)
         reach(app.buttons["History"].firstMatch)
         XCTAssertTrue(find(app.staticTexts["On a 7 day trial"].firstMatch), "History doesn't show the trial.")
-        XCTAssertTrue(text(containing: "Suggested by Apple's on-device model").exists, "The trial doesn't say who suggested it.")
+        XCTAssertTrue(text(containing: "Suggested by Apple's on-device brain").exists, "The trial doesn't say who suggested it.")
         snap("Trial on History")
     }
 
@@ -368,7 +368,7 @@ final class BrainFlowTests: FlowTestCase {
         reach(app.buttons["Sit with me"].firstMatch)
         type(task, into: app.textFields.firstMatch)
         hideKeyboard()
-        choose("Spoken lines and the AI model", for: "During the session")
+        choose("Spoken lines and the brain", for: "During the session")
         reach(app.buttons["Start"].firstMatch)
         XCTAssertTrue(app.buttons["I've finished"].firstMatch.waitForExistence(timeout: 5), "The session didn't start.")
     }
@@ -389,7 +389,7 @@ final class BrainFlowTests: FlowTestCase {
         reach(app.buttons["I'm stuck"].firstMatch)
         XCTAssertTrue(app.staticTexts["Inglenook: Start with the glasses."].firstMatch.waitForExistence(timeout: 10),
                       "I'm stuck got no answer.")
-        XCTAssertTrue(text(containing: "Answered by").exists, "The answer doesn't say which model gave it.")
+        XCTAssertTrue(text(containing: "Answered by").exists, "The answer doesn't say which brain gave it.")
         XCTAssertTrue(text(containing: "On this device").exists, "The answer has no boundary badge.")
         // Calendars are off, so the change the brain proposed is refused, not offered or made.
         XCTAssertTrue(find(text(containing: "Not allowed:")), "A change from the brain wasn't checked against the grant.")
@@ -411,7 +411,7 @@ final class BrainFlowTests: FlowTestCase {
         let stuck = app.buttons["I'm stuck"].firstMatch
         XCTAssertTrue(find(stuck), "I'm stuck isn't shown.")
         XCTAssertFalse(stuck.isEnabled, "I'm stuck can be tapped with no brain.")
-        XCTAssertTrue(find(text(containing: "needs an AI model")), "Nothing says I'm stuck needs a brain.")
+        XCTAssertTrue(find(text(containing: "needs a brain")), "Nothing says I'm stuck needs a brain.")
         let countdown = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "minutes left")).firstMatch
         XCTAssertTrue(countdown.exists, "The countdown isn't showing with no brain.")
         snap("I'm stuck with no brain")
@@ -450,7 +450,7 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertTrue(text(containing: "Claude (Anthropic) has no key on this device").waitForExistence(timeout: 10),
                       "Ask doesn't say why Claude couldn't answer.")
         XCTAssertFalse(app.buttons["Don't send"].exists, "A brain with no key asked to send.")
-        let other = app.buttons["Ask On this device (Apple) instead"].firstMatch
+        let other = app.buttons["Ask Apple's on-device brain instead"].firstMatch
         XCTAssertTrue(other.exists, "The brain on this device isn't offered instead.")
         // The keyboard and the question box cover the end of the thread.
         hideKeyboard()
@@ -470,7 +470,7 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertTrue(answer("A quiet week.").waitForExistence(timeout: 10),
                       "The brain tapped didn't answer.")
         // The bubble says which brain answered, in the words VoiceOver reads.
-        XCTAssertTrue(answer("A quiet week.").label.contains("by On this device (Apple)"), "The answer doesn't say which brain gave it.")
+        XCTAssertTrue(answer("A quiet week.").label.contains("by Apple's on-device brain"), "The answer doesn't say which brain gave it.")
         XCTAssertFalse(other.exists, "The brains are still offered after one was tapped.")
 
         // Ask's choice is still Claude: nothing was switched for it.

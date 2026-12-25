@@ -9,7 +9,7 @@ import InglenookCore
 extension AppModel {
     /// What stands in the way of a Reminders list being kept in step, or nil.
     var remindersListProblem: String? {
-        if !canWriteReminders { return "Set Reminders to read and write in Settings, Connections, to keep a list in step." }
+        if !canWriteReminders { return "Set Reminders to Read and write in Settings, Connections, to keep a list in step." }
         if !sources.remindersAllowed { return "iOS hasn't given Inglenook access to your reminders. You can change this in the Settings app." }
         return nil
     }

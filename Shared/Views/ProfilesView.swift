@@ -427,8 +427,8 @@ struct KnowsProfilesSections: View {
             SectionHeader("Profiles")
         } footer: {
             FooterText(model.vault.policy.grant(for: .profiles).access >= .read
-                ? "Tap a profile to change or delete anything in it. Brains see profiles as Profiles in Connections allows."
-                : "Profiles is off in Connections, so no brain sees these and none can add to them.")
+                ? "Tap a profile to change or delete anything in it. Brains see profiles as far as Profiles allows in Settings, Connections."
+                : "Profiles is off in Settings, Connections, so no brain sees these and none can add to them.")
         }
 
         if !learned.isEmpty {

@@ -234,8 +234,11 @@ extension OnboardingStep {
         }
     }
 
+    /// What "brain" means, said once, on the brain step.
+    public static let whatABrainIs = "The brain is what answers questions and proposes changes."
+
     /// The brain step's line on every brain but Apple's on this device.
-    public static let otherBrains = "Other brains send your questions off this device, and each says where. A brain sees only what each connection lets it."
+    public static let otherBrains = "Other brains send your questions off this device, and each says where. A brain sees only what each source lets it."
 
     /// Under "Which one are you?": what the answer is for, and what it never does.
     public static let whichOneLine = "This only tells Inglenook which profile is yours on this device. It never limits what anyone can see."

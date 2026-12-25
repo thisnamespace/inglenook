@@ -223,7 +223,7 @@ struct SitWithMeView: View {
                     NoticeRow(error, kind: .problem)
                     // Never switched without asking: each other brain set up, one tap each.
                     ForEach(exchange.alternatives, id: \.self) { brain in
-                        Button("Ask \(brain.kind.name) instead") {
+                        Button("Ask \(brain.kind.noun) instead") {
                             session.clearAlternatives(exchange.id)
                             Task { await model.talkWhileSitting(exchange.typed, using: brain) }
                         }
@@ -256,7 +256,7 @@ struct SitWithMeView: View {
         } footer: {
             FooterText(model.brainAvailable(for: .sitWithMe)
                 ? whereItGoes + " Nothing said here is kept."
-                : "\u{201C}I'm stuck\u{201D} needs an AI model, chosen in Settings. The countdown and the spoken lines carry on without one.")
+                : "\u{201C}I'm stuck\u{201D} needs a brain, chosen in Settings, Brain. The countdown and the spoken lines carry on without one.")
         }
     }
 
@@ -283,7 +283,7 @@ struct SitWithMeView: View {
         let brain = model.brain(for: .sitWithMe)
         switch brain.kind {
         case .onDevice:
-            return "\u{201C}I'm stuck\u{201D} asks Apple's model on this device for the next small step. Nothing is sent anywhere."
+            return "\u{201C}I'm stuck\u{201D} asks Apple's on-device brain for the next small step. Nothing is sent anywhere."
         case .privateCloud:
             return "\u{201C}I'm stuck\u{201D} sends the task, and only the sources you've shared with cloud brains, to Apple's Private Cloud Compute. Every send is listed in Settings, Sent log."
         default:
@@ -295,7 +295,7 @@ struct SitWithMeView: View {
         switch level {
         case .quiet: "Countdown only"
         case .prompts: "Spoken lines"
-        case .conversation: "Spoken lines and the AI model"
+        case .conversation: "Spoken lines and the brain"
         }
     }
 
@@ -307,8 +307,8 @@ struct SitWithMeView: View {
             return "It says the task and the time at the start, then only at the points you choose, in the voice chosen in Settings."
         case .conversation:
             return model.brainAvailable(for: .sitWithMe)
-                ? "As spoken lines, with \u{201C}I'm stuck\u{201D}, which asks \(model.brain(for: .sitWithMe).kind.name) for the next small step, and a box to say something. Answers are read aloud. Nothing said is kept."
-                : "Talking to an AI model needs one, chosen in Settings. Without one the session runs with spoken lines."
+                ? "As spoken lines, with \u{201C}I'm stuck\u{201D}, which asks \(model.brain(for: .sitWithMe).kind.noun) for the next small step, and a box to say something. Answers are read aloud. Nothing said is kept."
+                : "Talking to a brain needs one, chosen in Settings, Brain. Without one the session runs with spoken lines."
         }
     }
 

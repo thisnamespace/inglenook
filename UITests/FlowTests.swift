@@ -322,7 +322,7 @@ final class FlowTests: FlowTestCase {
         try launch()
         openSettings()
         reach(button(startingWith: "Briefing"))
-        XCTAssertTrue(find(text(containing: "Calendars are off in Connections")),
+        XCTAssertTrue(find(text(containing: "Calendars are off in Settings, Connections")),
                       "The briefing doesn't say why it has nothing to show.")
         snap("Briefing with Calendars off")
 
@@ -452,14 +452,14 @@ final class FlowTests: FlowTestCase {
         snap("Fact deleted")
     }
 
-    /// With no AI model, a typed line still becomes an event to check, read by plain code. And with
+    /// With no brain, a typed line still becomes an event to check, read by plain code. And with
     /// Calendars off, the form says so and can't add it.
     @MainActor
     func testQuickAddWithNoBrainFillsInTheForm() throws {
         try launch(brain: .none)
         open("Ask")
         let quickAdd = app.buttons["Add to calendar"].firstMatch
-        XCTAssertTrue(quickAdd.waitForExistence(timeout: 5), "With no AI model, Ask doesn't offer Quick add.")
+        XCTAssertTrue(quickAdd.waitForExistence(timeout: 5), "With no brain, Ask doesn't offer Quick add.")
 
         type("Swimming tomorrow 5pm", into: growingField)
         snap("Quick add")

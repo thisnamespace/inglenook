@@ -58,7 +58,7 @@ public enum BrainFeature: String, Codable, Sendable, CaseIterable, Identifiable 
         case .sitWithMe: "\u{201C}I'm stuck\u{201D}, and what you say, in Sit with me."
         case .capture: "Asking a brain to find the dates in something you captured."
         case .priceChecks: "Checking prices for your Cheapest of rules."
-        case .mail: "Finding dates in Gmail. Only Apple's model on this device is ever shown mail: with another brain, the rules read it alone."
+        case .mail: "Finding dates in Gmail. Only Apple's on-device brain is ever shown mail: with another brain, the rules read it alone."
         }
     }
 
@@ -172,7 +172,7 @@ extension BrainRouting {
     /// Why a brain couldn't answer, in words, naming the brain. Shown with the other brains that
     /// could answer instead, so the reason has to make sense on its own.
     public static func reason(_ error: Error, brain: BrainSettings) -> String {
-        let name = brain.kind.name
+        let name = brain.kind.noun
         switch error {
         case BrainError.missingAPIKey:
             return "\(name) has no key on this device. Add one in Settings, Brain."

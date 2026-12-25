@@ -22,7 +22,7 @@ public enum PrivacyLines {
     /// "Claude (Anthropic) may see titles and times", one sentence for each brain that sees something.
     private static func maySee(_ seeing: [(brain: BrainKind, sees: CloudVisibility)],
                                manifest: ConnectorManifest) -> String {
-        seeing.map { "\($0.brain.name) may see \(manifest.label(for: $0.sees).lowercased()) when you ask it something." }
+        seeing.map { "\($0.brain.noun) may see \(manifest.label(for: $0.sees).lowercased()) when you ask it something." }
             .joined(separator: " ")
     }
 

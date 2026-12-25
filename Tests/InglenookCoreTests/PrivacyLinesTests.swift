@@ -148,7 +148,7 @@ struct PrivacyLinesTests {
         }
         #expect(SetupStep.promise.contains { $0.contains("Every source starts switched off") })
         #expect(SetupStep.startHereFooter.contains("Every source is off"))
-        #expect(SetupStep.startHereFooter.contains("The brain starts as Apple's model, on this device"))
+        #expect(SetupStep.startHereFooter.contains("The brain starts as Apple's on-device brain"))
     }
 
     // MARK: Sends to (e)
@@ -189,7 +189,7 @@ struct PrivacyLinesTests {
                     if seen && !manifest.actsOnly {
                         #expect(!line.contains("stays on this device"), "\(manifest.name), \(brain.name)")
                         #expect(!line.contains("No cloud brain sees it"), "\(manifest.name), \(brain.name)")
-                        #expect(line.contains(brain.name), "\(manifest.name), \(brain.name)")
+                        #expect(line.contains(brain.noun), "\(manifest.name), \(brain.name)")
                     }
                 }
             }

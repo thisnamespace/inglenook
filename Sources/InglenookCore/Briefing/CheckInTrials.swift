@@ -152,7 +152,7 @@ public struct CheckInTrial: Codable, Sendable, Hashable, Identifiable {
 
     /// Where it came from, for What Inglenook knows.
     public var provenance: String {
-        "Suggested by " + (suggestedBy ?? "Inglenook, from counting this check-in's history")
+        "Suggested by " + (suggestedBy.map(BrainKind.inSentence) ?? "Inglenook, from counting this check-in's history")
     }
 }
 

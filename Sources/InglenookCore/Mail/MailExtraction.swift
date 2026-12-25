@@ -32,7 +32,7 @@ public enum MailExtraction {
     public typealias Reader = @Sendable (_ instructions: String, _ prompt: String) async throws -> Found?
 
     /// Shown on the card, so the user knows a model read the message rather than plain rules.
-    public static let readBy = "Apple's model on this device"
+    public static let readBy = BrainKind.onDevice.noun
 
     public static let fenceStart = "<<<EMAIL"
     public static let fenceEnd = "EMAIL>>>"

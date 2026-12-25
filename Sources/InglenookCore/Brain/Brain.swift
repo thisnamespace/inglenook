@@ -24,6 +24,28 @@ public enum BrainKind: String, Codable, Sendable, CaseIterable {
         }
     }
 
+    /// The brain as a noun in a sentence: "Answered by Apple's on-device brain". `name` is the
+    /// short form for a row in a list of brains, and never goes inside a sentence.
+    public var noun: String {
+        switch self {
+        case .onDevice: "Apple's on-device brain"
+        case .privateCloud: "Apple's larger brain on Private Cloud Compute"
+        default: name
+        }
+    }
+
+    /// What Inglenook wrote for Apple's on-device brain before it had one noun. A brain's name is
+    /// kept with a learned fact, a skill, a trial and a change made without asking, so these are
+    /// still read.
+    static let earlierOnDeviceWords = ["Apple's model on this device", "Apple's on-device model"]
+
+    /// A brain's name as it was kept, put as a noun for a sentence. Anything that isn't a brain's
+    /// name, such as "Claude" for a pasted answer, comes back as it was.
+    public static func inSentence(_ kept: String) -> String {
+        if earlierOnDeviceWords.contains(kept) { return BrainKind.onDevice.noun }
+        return allCases.first { $0.name == kept }?.noun ?? kept
+    }
+
     /// True for every brain except Apple's on-device model.
     public var leavesDevice: Bool { self != .onDevice }
 

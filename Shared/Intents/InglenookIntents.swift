@@ -83,7 +83,7 @@ struct TodayBriefingIntent: AppIntent {
             return .result(dialog: "Briefings are off. In Inglenook, open Settings, then Briefing, and choose what Siri may read out.")
         }
         guard let briefing = BriefingReader.today(settings: settings) else {
-            return .result(dialog: "Inglenook can't read your calendars. Open Inglenook and check Connections.")
+            return .result(dialog: "Inglenook can't read your calendars. Open Inglenook and check Settings, Connections.")
         }
         return .result(dialog: "\(briefing.spoken)")
     }
@@ -122,7 +122,7 @@ struct LeftToDoIntent: AppIntent {
             return .result(dialog: "Briefings are off. In Inglenook, open Settings, then Briefing, and choose what Siri may read out.")
         }
         guard let briefing = await BriefingReader.leftToDo(settings: settings) else {
-            return .result(dialog: "Inglenook can't read your reminders. Open Inglenook and check Connections.")
+            return .result(dialog: "Inglenook can't read your reminders. Open Inglenook and check Settings, Connections.")
         }
         return .result(dialog: "\(briefing.spoken)")
     }

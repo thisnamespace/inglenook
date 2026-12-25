@@ -31,7 +31,7 @@ Tick these off in order. Each one names what you should see.
 | 3 | Settings, scroll to the bottom | "Inglenook may not contact any server right now." | Simulator only |
 | 4 | Settings, Calendars, set to Read only | iOS asks for full calendar access. Today then lists the next 7 days, Google calendars included | Yes, 8 Dec 2026 |
 | 5 | Set Calendars to Read and write, tap the plus on Today, add an event | The event appears in Apple's Calendar app | Not reported |
-| 6 | Settings, Brain, On this device (Apple) | "Apple's model on this device. Free, and nothing leaves the device." | Not reported |
+| 6 | Settings, Brain, On this device (Apple) | "Apple's on-device brain. Free, and nothing leaves the device." | Not reported |
 | 7 | Turn on Aeroplane Mode, then ask "What's on this week?" | An answer. With no connection, it can only have come from the phone | Not reported |
 | 8 | Settings, Briefing, set Show to Counts only | Under "Today's briefing", lines with numbers and no names | Not reported |
 | 9 | Add the Inglenook widget to the home screen | The same counts. Lock the phone: no titles or names anywhere | Not reported |
