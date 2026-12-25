@@ -19,18 +19,20 @@ struct EmptyState: View {
         let width = min(archWidth, 120)
         VStack(spacing: 8) {
             // The symbol stands in the arch: one of the few places the brand's shape appears
-            // (docs/design/components/EmptyState.md).
+            // (docs/design/components/EmptyState.md). The arch and its symbol take the tint; the
+            // screen behind them does not.
             Image(systemName: systemImage)
                 .font(.largeTitle)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.accentColor)
                 .frame(width: width, height: width * 88 / 72)
-                .background(.fill.tertiary,
+                .background(Brand.tileWash,
                             in: UnevenRoundedRectangle(topLeadingRadius: width / 2, bottomLeadingRadius: 8,
                                                        bottomTrailingRadius: 8, topTrailingRadius: width / 2))
                 .padding(.bottom, 8)
                 .accessibilityHidden(true)
             Text(title)
                 .font(.headline)
+                .foregroundStyle(Color.primary)
                 .multilineTextAlignment(.center)
             if showsMessage {
                 Text(message)

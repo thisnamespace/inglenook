@@ -2,7 +2,7 @@
 
 What a screen shows when there is nothing to show, and one of the few places the arch appears.
 
-A symbol stands in the arch (72 by 88px, `plaster-sunk`, the top fully rounded), then a title in `headline` and one sentence in `subheadline`, both in `ink` and centred, with `space-8` above and below.
+A symbol in `tile` stands in the arch (72 by 88px, `tile-wash`, the top fully rounded), then a title in `headline` in `ink` and one sentence in `subheadline` in `ink-muted`, both centred, with `space-8` above and below. Only the arch takes the tint: the screen behind it keeps the system's background.
 
 You provide a symbol, a title and a sentence, and at most one bordered Button.
 
