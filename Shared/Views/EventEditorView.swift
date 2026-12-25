@@ -67,6 +67,9 @@ struct EventEditorView: View {
     @State private var end: Date
     @State private var location: String
     @State private var calendarID = ""
+    /// A person chosen under Who who has no calendar of their own here, so the calendar stayed as it
+    /// was. Only on screen: otherwise Who is read from whose the calendar is, and nothing is kept.
+    @State private var unmatchedWho: FormWho?
     @State private var error: String?
     /// Whether the event being changed is one of a series, asked of the calendar as the form opens.
     @State private var repeats = false
@@ -160,11 +163,20 @@ struct EventEditorView: View {
                 }
 
                 if !calendars.isEmpty {
+                    let matcher = model.whoMatcher(for: calendars)
                     Section {
-                        Picker("Calendar", selection: $calendarID) {
+                        WhoPicker(matcher: matcher, calendarID: $calendarID, unmatched: $unmatchedWho,
+                                  preferred: model.sources.eventCalendarID(forPerson: nil, personTags: [:]))
+                        Picker("Calendar", selection: Binding(
+                            get: { calendarID },
+                            set: { calendarID = $0; unmatchedWho = nil })) {
                             ForEach(calendars) { calendar in
                                 Text(label(for: calendar, among: calendars)).tag(calendar.id)
                             }
+                        }
+                    } footer: {
+                        if let unmatchedWho, let current = calendars.first(where: { $0.id == calendarID }) {
+                            FooterText(FormWhoMatcher.note(for: unmatchedWho, reminder: false, stayingIn: current.title))
                         }
                     }
                 }
@@ -207,11 +219,18 @@ struct EventEditorView: View {
                 if calendarID.isEmpty {
                     calendarID = model.sources.eventCalendarID(forPerson: person, personTags: model.vault.personTags) ?? ""
                 }
-                // The row shows a calendar the form can save to, never an empty value.
+                let matcher = model.whoMatcher(for: calendars)
+                let wanted = matcher.who(named: person)
+                // The row shows a calendar the form can save to, never an empty value: the
+                // person's own if they have one here.
                 if !calendars.isEmpty, !calendars.contains(where: { $0.id == calendarID }) {
-                    calendarID = calendars[0].id
+                    calendarID = matcher.calendar(for: wanted, current: calendarID) ?? calendars[0].id
                 }
                 if let existingID { repeats = model.eventRepeats(id: existingID) }
+                // A new event for someone with no calendar of their own: Who still says whose it is.
+                if existingID == nil, person != nil, !calendars.isEmpty, matcher.who(forCalendar: calendarID) != wanted {
+                    unmatchedWho = wanted
+                }
             }
             // Moving the start keeps the event's length.
             .onChange(of: start) { old, new in

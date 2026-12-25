@@ -737,6 +737,14 @@ final class AppModel {
         return sources.writableEventCalendars()
     }
 
+    /// The Reminders lists the reminder form may save to.
+    var reminderFormLists: [DeviceSources.CalendarInfo] {
+        #if DEBUG
+        if isUITest, Self.seedsToDo { return Self.seededLists }
+        #endif
+        return sources.writableReminderLists()
+    }
+
     // MARK: Capture: dates from a letter, screenshot or text you hand over
 
     var captureOn: Bool { vault.policy.allows(.read, on: .capture) }

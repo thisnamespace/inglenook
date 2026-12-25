@@ -616,6 +616,79 @@ final class FlowTests: FlowTestCase {
         deleteEvent(title)
     }
 
+    /// Who on the event form picks that person's calendar, Everyone picks the one that is no one's,
+    /// and a calendar chosen by hand shows whose it is. Robin, a profile with no calendar, leaves
+    /// the calendar as it was, and the footer says so. Invented calendars, seeded in test mode (rule 7).
+    @MainActor
+    func testWhoOnTheEventFormPicksTheirCalendar() throws {
+        try launch(arguments: ["-InglenookSeedToday", "-InglenookOwner", "Robin", "-InglenookOpenTab", "Today",
+                               "-InglenookOpenEventForm", "new"])
+        XCTAssertTrue(app.navigationBars["New event"].waitForExistence(timeout: 10), "The event form didn't open.")
+        putKeyboardAway()
+        XCTAssertTrue(find(picker("Who", showing: "Everyone")), "A new event doesn't start in the calendar that is no one's.")
+        XCTAssertTrue(picker("Calendar", showing: "Home").exists)
+
+        choose("Sam", for: "Who")
+        XCTAssertTrue(picker("Calendar", showing: "Sam's calendar").waitForExistence(timeout: 5), "Sam didn't pick Sam's calendar.")
+        snap("Who picked Sam's calendar")
+
+        choose("Ella's calendar (Ella)", for: "Calendar")
+        XCTAssertTrue(picker("Who", showing: "Ella").waitForExistence(timeout: 5), "Ella's calendar didn't show Ella under Who.")
+
+        choose("Everyone", for: "Who")
+        XCTAssertTrue(picker("Calendar", showing: "Home").waitForExistence(timeout: 5), "Everyone didn't pick Home.")
+
+        choose("Robin", for: "Who")
+        XCTAssertTrue(find(text(containing: "Robin has no calendar of their own")), "The footer doesn't say Robin has no calendar.")
+        XCTAssertTrue(picker("Calendar", showing: "Home").exists, "A person with no calendar changed the calendar.")
+        snap("Robin has no calendar")
+        app.buttons["Cancel"].firstMatch.tap()
+    }
+
+    /// The same on the reminder form, with Reminders lists.
+    @MainActor
+    func testWhoOnTheReminderFormPicksTheirList() throws {
+        try launch(arguments: ["-InglenookSeedToDo", "-InglenookOwner", "Robin", "-InglenookOpenTab", "To do"])
+        let add = app.buttons["Add reminder"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "To do has no Add reminder button.")
+        add.tap()
+        XCTAssertTrue(app.navigationBars["New reminder"].waitForExistence(timeout: 5), "The reminder form didn't open.")
+        putKeyboardAway()
+        XCTAssertTrue(find(picker("Who", showing: "Everyone")), "A new reminder doesn't start in the list that is no one's.")
+        XCTAssertTrue(picker("List", showing: "House jobs").exists)
+
+        choose("Pip", for: "Who")
+        XCTAssertTrue(picker("List", showing: "Pip's jobs").waitForExistence(timeout: 5), "Pip didn't pick Pip's list.")
+        snap("Who picked Pip's list")
+
+        choose("Sam's jobs", for: "List")
+        XCTAssertTrue(picker("Who", showing: "Sam").waitForExistence(timeout: 5), "Sam's list didn't show Sam under Who.")
+
+        choose("Robin", for: "Who")
+        XCTAssertTrue(find(text(containing: "Robin has no list of their own")), "The footer doesn't say Robin has no list.")
+        XCTAssertTrue(picker("List", showing: "Sam's jobs").exists, "A person with no list changed the list.")
+        app.buttons["Cancel"].firstMatch.tap()
+    }
+
+    /// A form's picker row showing a choice.
+    @MainActor
+    private func picker(_ label: String, showing choice: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(
+            format: "label BEGINSWITH %@ AND (label CONTAINS %@ OR value CONTAINS %@)", label, choice, choice)).firstMatch
+    }
+
+    /// A new form starts in its title with the keyboard up. Return puts it away without
+    /// dragging, which would close the sheet.
+    @MainActor
+    private func putKeyboardAway() {
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.waitForExistence(timeout: 2) else { return }
+        // By where it is: a plain tap asks to scroll the key into view first, and the keyboard refuses.
+        keyboard.buttons.matching(NSPredicate(format: "label ==[c] 'return' OR label ==[c] 'done'")).firstMatch
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        _ = keyboard.waitForNonExistence(timeout: 3)
+    }
+
     /// A date as a school letter writes it, such as "Friday 18 December".
     private func britishDate(daysFromNow days: Int) -> String {
         let formatter = DateFormatter()
