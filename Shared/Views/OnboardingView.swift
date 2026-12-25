@@ -582,6 +582,8 @@ private struct QuestionHeader: View {
             if let detail {
                 Text(detail)
                     .foregroundStyle(Brand.inkMuted)
+                    // As the question above: measured for fewer lines, the row cut it short.
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

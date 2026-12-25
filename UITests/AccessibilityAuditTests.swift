@@ -317,7 +317,10 @@ final class AccessibilityAuditTests: XCTestCase {
         }
         let chosen = app.staticTexts["You're set up"].firstMatch
         XCTAssertTrue(chosen.waitForExistence(timeout: 3), "The walk-through doesn't end with what was chosen")
-        try auditAtLargeText(app, "What was chosen", into: &findings)
+        // "Today is ready." is the footer under the day, near the list's end, where the audit's
+        // stepped text size calls it clipped before its row catches up. A screenshot on an iPad
+        // mini at this size shows it whole (25 Dec 2026), as with Continue above.
+        try auditAtLargeText(app, "What was chosen", into: &findings) { $0 != "Today is ready." }
 
         // Back one, and out without finishing. Every question was answered by Continue, so Today
         // has no list of them to go through again.
