@@ -184,10 +184,9 @@ struct MealWeekView: View {
                     .accessibilityIdentifier("meal-add-\(day)")
                 } header: {
                     if day == today {
-                        // `Color.primary`, so today stands out from the other days' grey.
-                        Text("Today, \(Self.dayTitle(day))")
+                        // Bold, so today stands out from the other days in the same colour.
+                        SectionHeader("Today, \(Self.dayTitle(day))")
                             .fontWeight(.semibold)
-                            .foregroundStyle(Color.primary)
                     } else {
                         SectionHeader(Self.dayTitle(day))
                     }

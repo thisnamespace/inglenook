@@ -17,7 +17,7 @@ struct MealsSettingsView: View {
                 NavigationLink {
                     MealWeekView()
                 } label: {
-                    SettingsRow("This week's meals", systemImage: "calendar", tint: .red)
+                    SettingsRow("This week's meals", systemImage: "calendar", tint: .accentColor)
                 }
             } footer: {
                 TipText("Who is eating what, for every meal of the week.")
@@ -27,14 +27,14 @@ struct MealsSettingsView: View {
                 NavigationLink {
                     GroceryListView()
                 } label: {
-                    SettingsRow("Shopping list", value: model.meals.list.summary, systemImage: "cart", tint: .green)
+                    SettingsRow("Shopping list", value: model.meals.list.summary, systemImage: "cart", tint: .accentColor)
                 }
                 NavigationLink {
                     OutsideListsView()
                 } label: {
                     let on = model.meals.outsideLists.filter { $0.access != .off }
                     SettingsRow("Add by voice", value: on.isEmpty ? "Off" : on.map(\.kind.label).joined(separator: ", "),
-                                systemImage: "mic", tint: .blue)
+                                systemImage: "mic", tint: .accentColor)
                 }
             } footer: {
                 TipText("One list for what the meals need and anything you add.")
@@ -44,7 +44,7 @@ struct MealsSettingsView: View {
                 NavigationLink {
                     RecipesView()
                 } label: {
-                    SettingsRow("Recipes", value: RecipesView.count(model.meals.recipes.count), systemImage: "book", tint: .orange)
+                    SettingsRow("Recipes", value: RecipesView.count(model.meals.recipes.count), systemImage: "book", tint: .accentColor)
                 }
             } footer: {
                 FooterText("What the family cooks, kept in Inglenook's vault.")
@@ -56,7 +56,7 @@ struct MealsSettingsView: View {
                 } label: {
                     let on = model.mealPeople.filter { !model.meals.tracking.tracking(for: $0).isOff }.count
                     SettingsRow("Tracking", value: on == 0 ? "Off" : on == 1 ? "1 person" : "\(on) people",
-                                systemImage: "chart.bar", tint: .purple)
+                                systemImage: "chart.bar", tint: .accentColor)
                 }
             } footer: {
                 FooterText("Off for everyone until switched on.")
@@ -68,7 +68,7 @@ struct MealsSettingsView: View {
                 } label: {
                     let count = model.meals.labels.count
                     SettingsRow("Food labels", value: count > 0 ? String(count) : model.foodLabelsOn ? "On" : "Off",
-                                systemImage: "barcode", tint: .gray)
+                                systemImage: "barcode", tint: .accentColor)
                 }
             } footer: {
                 FooterText("Off until switched on, then looks a packet up by its barcode at Open Food Facts.")
@@ -79,7 +79,7 @@ struct MealsSettingsView: View {
                     ShopsSettingsView()
                 } label: {
                     SettingsRow("Shops", value: model.meals.shops.shops.isEmpty ? "None" : String(model.meals.shops.shops.count),
-                                systemImage: "storefront", tint: .teal)
+                                systemImage: "storefront", tint: .accentColor)
                 }
             } footer: {
                 TipText("Where you shop, so the list splits into one for each shop.")

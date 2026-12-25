@@ -213,7 +213,7 @@ struct PhotoFindView: View {
     }
 
     static func dateText(_ photo: FoundPhoto) -> String {
-        photo.created.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "No date"
+        photo.created.map { $0.formatted(Date.FormatStyle(date: .abbreviated).hour().minute()) } ?? "No date"
     }
 
     private var canMove: Bool { model.vault.policy.allows(.write, on: .photos) }

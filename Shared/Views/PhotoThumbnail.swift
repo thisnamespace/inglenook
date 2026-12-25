@@ -90,6 +90,6 @@ struct PhotoTileStrip: View {
 
     /// What VoiceOver says for a preview that opens a larger look.
     static func lookLabel(_ created: Date?) -> String {
-        "Look at photo" + (created.map { " from " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "")
+        "Look at photo" + (created.map { " from " + $0.formatted(Date.FormatStyle(date: .abbreviated).hour().minute()) } ?? "")
     }
 }

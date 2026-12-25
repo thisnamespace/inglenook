@@ -432,7 +432,8 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Saved")).firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
         goBack()
 
-        // Ask's own row, not the Ask tab.
+        // Ask's own row, not the Ask tab, under Advanced, in For each feature.
+        reach(app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'For each feature'")).firstMatch)
         let askRow = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ask,'")).firstMatch
         reach(askRow)
         reach(app.buttons["Claude (Anthropic)"].firstMatch)

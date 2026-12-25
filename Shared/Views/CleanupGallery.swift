@@ -151,7 +151,7 @@ struct PhotoGridCell: View {
     static func badgeLabel(_ photo: PhotoFacts) -> String {
         if photo.isFavourite { return "Favourite, always kept" }
         if photo.isHidden { return "Hidden, always kept" }
-        return "Select" + (photo.created.map { " photo from " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "")
+        return "Select" + (photo.created.map { " photo from " + $0.formatted(Date.FormatStyle(date: .abbreviated).hour().minute()) } ?? "")
     }
 }
 

@@ -741,7 +741,7 @@ struct NowLine: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("Now, \(now.formatted(date: .omitted, time: .shortened))")
+            Text("Now, \(now.formatted(.dateTime.hour().minute()))")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.tint)
             Capsule().fill(.tint).frame(height: 2)

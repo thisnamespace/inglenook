@@ -15,24 +15,31 @@ struct BoundaryBadge: View {
         self.by = by
     }
 
+    /// The brand's `radius-sm`, the corners of every badge, at every text size, on one line or
+    /// wrapped.
+    private static let cornerRadius: CGFloat = 8
+
     var body: some View {
         let leaves = destination != nil
         let words = (by.map { $0 + " \u{00B7} " } ?? "") + (destination.map { "Leaves this device: \($0)" } ?? "On this device")
-        Label {
-            // The host whole, never hyphenated at the largest text sizes.
-            Text(words.addressesKeptWhole)
-                .foregroundStyle(.primary)
-                .accessibilityLabel(words)
-        } icon: {
+        // The symbol and the words a fixed step apart, `space-1`, at every size.
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
             Image(systemName: leaves ? "arrow.up.right" : "lock")
                 .foregroundStyle(leaves ? Brand.brassInk : Brand.tileInk)
+                .accessibilityHidden(true)
+            // The host whole, never hyphenated at the largest text sizes.
+            Text(words.addressesKeptWhole)
+                .foregroundStyle(Color.primary)
+                .accessibilityLabel(words)
         }
         .font(.caption.weight(.medium))
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(leaves ? Brand.brassWash : Brand.tileWash))
+        .background(leaves ? Brand.brassWash : Brand.tileWash,
+                    in: RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
+        .accessibilityElement(children: .combine)
+        // The same gap, `space-1`, from what sits above and below, whatever stack it is in.
+        .padding(.vertical, 4)
         .fixedSize(horizontal: false, vertical: true)
     }
 }

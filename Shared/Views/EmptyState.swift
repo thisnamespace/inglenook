@@ -19,18 +19,20 @@ struct EmptyState: View {
         let width = min(archWidth, 120)
         VStack(spacing: 8) {
             // The symbol stands in the arch: one of the few places the brand's shape appears
-            // (docs/design/components/EmptyState.md).
+            // (docs/design/components/EmptyState.md). The arch and its symbol take the tint; the
+            // screen behind them does not.
             Image(systemName: systemImage)
                 .font(.largeTitle)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.accentColor)
                 .frame(width: width, height: width * 88 / 72)
-                .background(.fill.tertiary,
+                .background(Brand.tileWash,
                             in: UnevenRoundedRectangle(topLeadingRadius: width / 2, bottomLeadingRadius: 8,
                                                        bottomTrailingRadius: 8, topTrailingRadius: width / 2))
                 .padding(.bottom, 8)
                 .accessibilityHidden(true)
             Text(title)
                 .font(.headline)
+                .foregroundStyle(Color.primary)
                 .multilineTextAlignment(.center)
             if showsMessage {
                 Text(message)
@@ -104,8 +106,9 @@ struct TipText: View {
     }
 }
 
-/// A section header drawn by Inglenook, in the same grey as a footer, so every header in the app
-/// reads alike whether the list or Inglenook wrote it.
+/// A section header drawn by Inglenook, in `Brand.inkMuted` as the brand asks, the same colour as a
+/// footer. Every header Inglenook draws uses this, on a sheet too, so they all read alike. It is a
+/// fixed colour, not the hierarchical `.secondary`, which resolves against the system's grey.
 struct SectionHeader: View {
     let text: String
     init(_ text: String) { self.text = text }
