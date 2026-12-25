@@ -494,10 +494,6 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(row.waitForNonExistence(timeout: 5), "The profile is still there after Delete.")
     }
 
-    /// Home saved, Travel times on, and an event with a place: its row says when to leave, Directions
-    /// names the app each way of travelling opens, and the Sent log lists Apple Maps with no place.
-    /// In test mode Apple Maps isn't asked: every journey takes 20 minutes and home is a made-up point.
-    @MainActor
     /// The line at the top of Today says what matters, and each part opens what it names: two
     /// events added at the form's starting time clash, and the clash opens one of them.
     @MainActor
@@ -520,6 +516,10 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5), "The clash in the summary didn't open the event.")
     }
 
+    /// Home saved, Travel times on, and an event with a place: its row says when to leave, Directions
+    /// names the app each way of travelling opens, and the Sent log lists Apple Maps with no place.
+    /// In test mode Apple Maps isn't asked: every journey takes 20 minutes and home is a made-up point.
+    @MainActor
     func testAnEventWithAPlaceSaysWhenToLeaveAndOffersDirections() throws {
         try launch()
         turnOn("Calendars")
