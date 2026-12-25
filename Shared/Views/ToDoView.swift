@@ -70,8 +70,6 @@ struct ToDoView: View {
                     // Never asked: the choice, here. Off by choice: it says so (`SwitchOnInPlace.swift`).
                     Section {
                         SourceOffRows(id: .reminders)
-                        // Off by choice has nothing to tap in place, so the way to change it is here.
-                        if model.vault.whyOff(.reminders) == .chosen { RemindersSettingsLink() }
                     }
                 } else {
                     TaskTimerSection(onError: { error = $0 })
@@ -135,8 +133,6 @@ struct ToDoView: View {
                         // Read only by choice says so. Otherwise the change is offered here.
                         Section {
                             AllowWritingRows(id: .reminders)
-                            // Read only by choice offers no button in place, so the way to change it is here.
-                            if model.vault.whyReadOnly(.reminders) == .chosen { RemindersSettingsLink() }
                         }
                     }
                 }
@@ -283,17 +279,6 @@ private struct ToDoSearch: ViewModifier {
         #else
         .automatic
         #endif
-    }
-}
-
-/// The way from a note that Reminders is off or read only to the screen that changes it:
-/// Settings, Connections, Reminders, opened here. Nothing changes until a choice is made there.
-struct RemindersSettingsLink: View {
-    var body: some View {
-        NavigationLink("Change in Settings") {
-            ConnectorView(manifest: ConnectorManifest.manifest(for: .reminders))
-        }
-        .accessibilityHint("Opens Settings, Connections, Reminders")
     }
 }
 
@@ -512,7 +497,6 @@ struct ReminderEditorView: View {
                 if !model.canWriteReminders {
                     Section {
                         AllowWritingRows(id: .reminders, always: true)
-                        RemindersSettingsLink()
                     }
                 }
 

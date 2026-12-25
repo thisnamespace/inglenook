@@ -199,36 +199,3 @@ struct AllowWritingRows: View {
         }
     }
 }
-
-/// Whose each calendar or list is, picked from the names already given, so nobody types a name
-/// twice. Shown in the walk-through once the source is on. Settings, People has the same choice.
-struct WhoseSection: View {
-    @Environment(AppModel.self) private var model
-    let id: ConnectorID
-
-    var body: some View {
-        let names = model.familyNames
-        let calendars = model.sources.calendars(for: id)
-        if !names.isEmpty, !calendars.isEmpty {
-            Section {
-                ForEach(calendars) { calendar in
-                    Picker(calendar.title, selection: Binding(
-                        get: { model.vault.personTags[calendar.id] },
-                        set: { model.setPerson($0, forCalendar: calendar.id) })) {
-                        Text("Everyone").tag(String?.none)
-                        ForEach(names, id: \.self) { Text($0).tag(String?.some($0)) }
-                    }
-                    // The value in the muted ink, as in Connections.
-                    .tint(Brand.inkMuted)
-                }
-            } header: {
-                SectionHeader(id == .reminders ? "Whose is each list?" : "Whose is each calendar?")
-            } footer: {
-                FooterText((id == .reminders
-                            ? "A name puts the list's to-dos under that person in To do."
-                            : "A name puts the calendar's events on that person's card on the Board, and in clashes.")
-                           + " Only the name is kept, in Inglenook's vault on this device.")
-            }
-        }
-    }
-}

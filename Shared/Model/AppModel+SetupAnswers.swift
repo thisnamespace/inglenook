@@ -33,12 +33,6 @@ extension AppModel {
         // Today, the Board and To do show the names from the next read.
         Task { await refresh() }
     }
-
-    /// Whose a calendar or list is, chosen from the family's names. Nil for no one in particular.
-    func setPerson(_ name: String?, forCalendar id: String) {
-        guard vault.personTags[id] != name else { return }
-        update { $0.personTags[id] = name }
-    }
 }
 
 #if DEBUG
