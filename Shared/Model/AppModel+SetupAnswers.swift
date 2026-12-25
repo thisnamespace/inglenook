@@ -16,17 +16,22 @@ extension AppModel {
         return profiles + vault.people.filter { name in !profiles.contains(name) }
     }
 
-    /// After Calendars or Reminders is switched on in the walk-through: a calendar or list whose
-    /// title is one person's name, such as "Sam" or "Sam's swimming", is taken as theirs. The
-    /// walk-through shows each match on the same screen, where it can be changed. One already
-    /// named is left alone, and only the name is kept (rule 6).
-    func matchPeople(to id: ConnectorID) {
-        guard vault.policy.allows(.read, on: id) else { return }
-        let titles = Dictionary(uniqueKeysWithValues: sources.calendars(for: id).map { ($0.id, $0.title) })
-        let found = PersonTagMatcher.suggestions(titles: titles, names: vault.profiles.people.map(\.name),
-                                                 existing: vault.personTags)
-        guard !found.isEmpty else { return }
-        update { $0.personTags.merge(found) { current, _ in current } }
+    /// The calendars' or lists' titles by id, for matching to the names given in the walk-through.
+    /// Empty while the source can't be read.
+    func titles(for id: ConnectorID) -> [String: String] {
+        guard vault.policy.allows(.read, on: id) else { return [:] }
+        return Dictionary(sources.calendars(for: id).map { ($0.id, $0.title) }) { first, _ in first }
+    }
+
+    /// Continue on Calendars or Reminders in the walk-through: the names on show, suggested and
+    /// picked, are kept. Until then a suggestion is only on screen (Michael's decision, 24 Dec
+    /// 2026). Only the name is kept, against the calendar's identifier (rule 6).
+    func save(_ draft: PersonTagDraft) {
+        let tags = draft.applied(to: vault.personTags)
+        guard tags != vault.personTags else { return }
+        update { $0.personTags = tags }
+        // Today, the Board and To do show the names from the next read.
+        Task { await refresh() }
     }
 
     /// Whose a calendar or list is, chosen from the family's names. Nil for no one in particular.
@@ -60,6 +65,14 @@ extension AppModel {
         guard arguments.contains("-InglenookUITestMode"), let flag = arguments.firstIndex(of: "-InglenookWalkThroughStep"),
               flag + 1 < arguments.count else { return nil }
         return OnboardingStep(rawValue: arguments[flag + 1])
+    }
+
+    /// "-InglenookWalkThroughStep answers" opens the guide as Settings does: the list of answers.
+    static var walkThroughShowsAnswersForTest: Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains("-InglenookUITestMode"), let flag = arguments.firstIndex(of: "-InglenookWalkThroughStep"),
+              flag + 1 < arguments.count else { return false }
+        return arguments[flag + 1] == "answers"
     }
 }
 #endif

@@ -110,3 +110,169 @@ public enum PersonTagMatcher {
             .replacingOccurrences(of: "\u{2019}", with: "'")
     }
 }
+
+/// Whose each calendar or list is, as the walk-through holds it while its step is on screen. A
+/// calendar named after one person is offered as theirs, labelled as a suggestion; the person may
+/// change any of them. Nothing here is in the vault until `applied(to:)` is saved, which Continue
+/// does and no other way out of the step does (Michael's decision, 24 Dec 2026).
+public struct PersonTagDraft: Sendable, Equatable {
+    /// Matches by title that the person hasn't changed, by calendar or list id.
+    public private(set) var suggested: [String: String] = [:]
+    /// What the person picked by hand on this step. A nil value is "Everyone".
+    public private(set) var chosen: [String: String?] = [:]
+
+    public init() {}
+
+    public init(titles: [String: String], names: [String], existing: [String: String]) {
+        suggest(titles: titles, names: names, existing: existing)
+    }
+
+    /// Adds a suggestion for each calendar that has no name in the vault and none picked here.
+    /// Called again when the calendars arrive after the step opened.
+    public mutating func suggest(titles: [String: String], names: [String], existing: [String: String]) {
+        let found = PersonTagMatcher.suggestions(titles: titles, names: names, existing: existing)
+        for (id, name) in found where chosen[id] == nil { suggested[id] = name }
+    }
+
+    /// The name on show for a calendar: the hand pick, then the suggestion, then what the vault has.
+    public func name(for id: String, existing: [String: String]) -> String? {
+        if let picked = chosen[id] { return picked }
+        return suggested[id] ?? existing[id]
+    }
+
+    /// The suggested name, while the row still shows it untouched.
+    public func suggestion(for id: String) -> String? {
+        chosen[id] == nil ? suggested[id] : nil
+    }
+
+    /// A pick by hand. It replaces the suggestion, and is still only in the draft.
+    public mutating func choose(_ name: String?, for id: String) {
+        chosen[id] = .some(name)
+        suggested[id] = nil
+    }
+
+    /// The vault's names with the draft laid over them: what Continue saves.
+    public func applied(to existing: [String: String]) -> [String: String] {
+        var tags = existing
+        for (id, name) in suggested { tags[id] = name }
+        for (id, name) in chosen { tags[id] = name }
+        return tags
+    }
+}
+
+extension Vault {
+    /// The profile the person has said is theirs on this device. Nil while the owner is still the
+    /// empty "Me" Inglenook made, or there is none: then "Which one are you?" is still open.
+    public var chosenOwner: FamilyProfile? {
+        guard let owner = profiles.ownerProfile, !ProfileBook.isUntouchedPlaceholder(owner) else { return nil }
+        return owner
+    }
+
+    /// The people "Which one are you?" offers: everyone but an empty "Me" Inglenook made.
+    public var ownerChoices: [FamilyProfile] {
+        profiles.people.filter { !ProfileBook.isUntouchedPlaceholder($0) }
+    }
+
+    /// Whether the walk-through ticks what is set for a question. It ticks nothing in advance
+    /// (Michael's decision, 24 Dec 2026): a tick shows once the person has answered, here or on
+    /// the choice's own screen, or has moved the setting from where a new install starts.
+    public func showsChoice(for step: OnboardingStep) -> Bool {
+        if app.hasAnswered(step) { return true }
+        switch step {
+        case .calendars: return policy.grant(for: .calendar).access != .off
+        case .reminders: return policy.grant(for: .reminders).access != .off
+        case .briefing: return briefing.level != .off
+        case .lock: return app.lockAfter != .atOnce
+        case .welcome, .people, .brain, .done: return false
+        }
+    }
+}
+
+// The walk-through's own words. Fixed text: nothing here is read from the family's data.
+extension OnboardingStep {
+    /// The question in two or three words, for the largest text sizes, where the full question
+    /// filled the screen and hid the choices under it.
+    public var shortQuestion: String {
+        switch self {
+        case .welcome, .done: question
+        case .people: "Your family"
+        case .calendars: "Use your calendars?"
+        case .reminders: "Use your reminders?"
+        case .briefing: "Shown while locked?"
+        case .brain: "Who answers?"
+        case .lock: "When to lock?"
+        }
+    }
+
+    /// What holds while no choice is ticked, so Continue past an unticked question says what it leaves.
+    public var untilChosen: String? {
+        switch self {
+        case .calendars: "Nothing is chosen yet. Until you choose, Inglenook doesn't look at your calendars."
+        case .reminders: "Nothing is chosen yet. Until you choose, Inglenook doesn't look at your reminders."
+        case .briefing: "Nothing is chosen yet. Until you choose, nothing shows outside Inglenook."
+        case .lock: "Nothing is chosen yet. Until you choose, Inglenook locks every time you leave it."
+        case .welcome, .people, .brain, .done: nil
+        }
+    }
+
+    /// What each access level lets the person do, said under the choice in the walk-through. It
+    /// recommends neither. Whether a brain's change waits for a tap is read from the grant as it
+    /// stands, so the line is true at that moment (rule 4).
+    public static func choiceLine(_ access: AccessLevel, reminders: Bool, grant: Grant) -> String {
+        switch access {
+        case .off:
+            return "Inglenook doesn't look at them."
+        case .read:
+            return reminders ? "See your reminders in To do. Inglenook changes nothing."
+                             : "See your events on Today and the Board. Inglenook changes nothing."
+        default:
+            let does = reminders ? "Also add, change and tick off reminders in Inglenook."
+                                 : "Also add and change events in Inglenook."
+            let asksFirst = !grant.approvals.values.contains(.allowAndTell)
+            return does + (asksFirst ? " What a brain proposes waits for your tap."
+                                     : " Some changes a brain proposes are set to run without asking.")
+        }
+    }
+
+    /// The brain step's line on every brain but Apple's on this device.
+    public static let otherBrains = "Other brains send your questions off this device, and each says where. A brain sees only what each connection lets it."
+
+    /// Under "Which one are you?": what the answer is for, and what it never does.
+    public static let whichOneLine = "This only tells Inglenook which profile is yours on this device. It never limits what anyone can see."
+
+    /// The name of the answer in the list of answers: "Family", "Calendars".
+    public var answerTitle: String {
+        switch self {
+        case .welcome, .done: ""
+        case .people: "Family"
+        case .calendars: SetupStep.calendars.title
+        case .reminders: SetupStep.reminders.title
+        case .briefing: SetupStep.briefing.title
+        case .brain: SetupStep.brain.title
+        case .lock: "Locks"
+        }
+    }
+
+    /// The answer as it stands, in a word or two, from the vault's own settings.
+    public func answer(in vault: Vault) -> String {
+        switch self {
+        case .welcome, .done: return ""
+        case .people:
+            let count = vault.profiles.people.count
+            return count == 0 ? "No one yet" : count == 1 ? "1 person" : "\(count) people"
+        case .calendars: return SetupStep.calendars.status(in: vault)
+        case .reminders: return SetupStep.reminders.status(in: vault)
+        case .briefing: return SetupStep.briefing.status(in: vault)
+        case .brain: return SetupStep.brain.status(in: vault)
+        case .lock: return vault.app.lockAfter.label
+        }
+    }
+}
+
+extension SetupStep {
+    /// What tapping the step's row on Today does, as the row's last line: "Switch on", or
+    /// "Change" for one that is on already.
+    public func actionLabel(in vault: Vault) -> String {
+        isDone(in: vault) ? "Change" : "Switch on"
+    }
+}

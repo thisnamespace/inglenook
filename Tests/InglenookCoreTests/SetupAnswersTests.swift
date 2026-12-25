@@ -90,3 +90,105 @@ struct SetupAnswersTests {
         #expect(found == ["b": "Ella"])
     }
 }
+
+@Suite("The walk-through suggests, and saves on Continue")
+struct WalkThroughChoicesTests {
+    @Test func aSuggestedNameIsNotSavedUntilTheDraftIsApplied() {
+        var vault = Vault.fresh
+        vault.personTags = ["c": "Pip"]
+        let draft = PersonTagDraft(titles: ["a": "Ella", "b": "Family", "c": "Sam"], names: ["Sam", "Ella"],
+                                   existing: vault.personTags)
+        // Shown as a suggestion, and the vault is as it was: leaving the step now keeps nothing.
+        #expect(draft.suggestion(for: "a") == "Ella")
+        #expect(draft.name(for: "a", existing: vault.personTags) == "Ella")
+        #expect(draft.suggestion(for: "b") == nil)
+        // One already named is left alone.
+        #expect(draft.suggestion(for: "c") == nil)
+        #expect(draft.name(for: "c", existing: vault.personTags) == "Pip")
+        #expect(vault.personTags == ["c": "Pip"])
+        // Continue saves it.
+        vault.personTags = draft.applied(to: vault.personTags)
+        #expect(vault.personTags == ["a": "Ella", "c": "Pip"])
+    }
+
+    @Test func aSuggestionCanBeChangedBeforeItIsSaved() {
+        var draft = PersonTagDraft(titles: ["a": "Ella", "b": "Sam's football"], names: ["Sam", "Ella"], existing: [:])
+        draft.choose("Sam", for: "a")
+        draft.choose(nil, for: "b")
+        #expect(draft.suggestion(for: "a") == nil)
+        #expect(draft.name(for: "a", existing: [:]) == "Sam")
+        #expect(draft.name(for: "b", existing: [:]) == nil)
+        #expect(draft.applied(to: [:]) == ["a": "Sam"])
+        // Calendars that arrive later don't bring a changed suggestion back.
+        draft.suggest(titles: ["a": "Ella", "d": "Ella's piano"], names: ["Sam", "Ella"], existing: [:])
+        #expect(draft.name(for: "a", existing: [:]) == "Sam")
+        #expect(draft.suggestion(for: "d") == "Ella")
+    }
+
+    @Test func aHandPickOfEveryoneClearsANameAlreadyKept() {
+        var draft = PersonTagDraft()
+        draft.choose(nil, for: "a")
+        #expect(draft.applied(to: ["a": "Sam", "b": "Ella"]) == ["b": "Ella"])
+    }
+
+    @Test func whichOneAreYouSetsTheOwnerAndKeepsNothingElse() throws {
+        var vault = Vault.fresh
+        vault.profiles.ensureOwner()
+        try vault.profiles.addProfile(named: "Sam")
+        try vault.profiles.addProfile(named: "Ella")
+        // The empty "Me" Inglenook made is not an answer, and is not offered as one.
+        #expect(vault.chosenOwner == nil)
+        #expect(vault.ownerChoices.map(\.name) == ["Sam", "Ella"])
+        let ella = try #require(vault.profiles.people.first { $0.name == "Ella" })
+        vault.chooseOwner(ella.id)
+        #expect(vault.chosenOwner?.name == "Ella")
+        #expect(vault.profiles.owner == ella.id)
+        // The untouched "Me" goes, and nobody else's profile changes.
+        #expect(vault.profiles.people.map(\.name) == ["Sam", "Ella"])
+    }
+
+    @Test func skippingWhichOneAreYouLeavesTheOwnerAsItWas() throws {
+        var vault = Vault.fresh
+        vault.profiles.ensureOwner()
+        let before = vault.profiles
+        try vault.profiles.addProfile(named: "Sam")
+        #expect(vault.profiles.owner == before.owner)
+        #expect(vault.chosenOwner == nil)
+    }
+
+    @Test func aNewInstallTicksNothingInTheWalkThrough() {
+        let vault = Vault.fresh
+        for step in OnboardingStep.allCases { #expect(!vault.showsChoice(for: step)) }
+        var answered = vault
+        answered.app.markAnswered(.calendars)
+        #expect(answered.showsChoice(for: .calendars))
+        #expect(!answered.showsChoice(for: .reminders))
+        // A setting moved on its own screen shows as it is.
+        var moved = vault
+        moved.app.lockAfter = .fiveMinutes
+        #expect(moved.showsChoice(for: .lock))
+    }
+
+    @Test func theAccessLinesSayWhatIsTrueOfTheGrantAsItStands() {
+        let fresh = Grant()
+        let write = OnboardingStep.choiceLine(.readWrite, reminders: false, grant: fresh)
+        #expect(write.contains("waits for your tap"))
+        var loose = Grant(access: .readWrite)
+        loose.approvals["any"] = .allowAndTell
+        let told = OnboardingStep.choiceLine(.readWrite, reminders: false, grant: loose)
+        #expect(!told.contains("waits for your tap"))
+        #expect(told.contains("without asking"))
+        #expect(OnboardingStep.choiceLine(.read, reminders: true, grant: fresh).contains("changes nothing"))
+    }
+
+    @Test func theListOfAnswersNamesAllSixQuestions() {
+        let vault = Vault.fresh
+        for step in OnboardingStep.questions {
+            #expect(!step.answerTitle.isEmpty)
+            #expect(!step.answer(in: vault).isEmpty)
+            #expect(step.shortQuestion.count < step.question.count)
+        }
+        #expect(SetupStep.calendars.actionLabel(in: vault) == "Switch on")
+        #expect(SetupStep.brain.actionLabel(in: vault) == "Change")
+    }
+}

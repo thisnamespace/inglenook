@@ -4,47 +4,93 @@ import SwiftUI
 import UIKit
 #endif
 
-/// The walk-through that opens over Today on the first run, and again from Settings: the promise,
-/// then one decision to a screen, then what was chosen. Each choice is written as it is tapped,
-/// the way its own screen in Settings writes it, so nothing is on that wasn't chosen (rules 1 and
-/// 3) and iOS asks for calendars, reminders and notifications at the moment each is switched on.
-/// Finishing puts the first-run list on Today away. Closing part-way leaves it there.
+/// The walk-through that opens over Today on the first run: the promise, then one decision to a
+/// screen, then what was chosen. Each choice is written as it is tapped, the way its own screen in
+/// Settings writes it, so nothing is on that wasn't chosen (rules 1 and 3) and iOS asks for
+/// calendars, reminders and notifications at the moment each is switched on. Nothing is ticked in
+/// advance, and whose a calendar is is only suggested until Continue (Michael's decisions, 24 Dec
+/// 2026). Finishing puts the first-run list on Today away. Closing part-way leaves it there.
+///
+/// Opened from Settings it is the list of answers, each opening its own question, so changing one
+/// doesn't mean walking all six.
 struct OnboardingView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var step = OnboardingStep.welcome
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.openURL) private var openURL
+    /// True when opened from Settings: the summary is then a list of answers to open one by one.
+    @State private var reviewing: Bool
+    @State private var step: OnboardingStep
+    /// True while one question is open from the list of answers. Done goes back to the list.
+    @State private var single = false
     @State private var newName = ""
     @State private var nameProblem: String?
     /// The source iOS wouldn't let Inglenook read when it was chosen here.
     @State private var refused: ConnectorID?
-    @Environment(\.openURL) private var openURL
+    /// Whose each calendar and list is, as suggested and picked on the step. Saved by Continue,
+    /// dropped by any other way out.
+    @State private var drafts: [ConnectorID: PersonTagDraft] = [:]
+    /// Skip was tapped under "Which one are you?". Only on screen: nothing is kept for it (rule 6).
+    @State private var skippedOwner = false
+
+    init(fromSettings: Bool = false) {
+        _reviewing = State(initialValue: fromSettings)
+        _step = State(initialValue: fromSettings ? .done : .welcome)
+    }
+
+    /// At the largest text sizes the question and a pinned Continue filled the screen, and every
+    /// question could be passed without seeing a choice. There the header is a few words, what
+    /// the choice is for goes under the choices, and Continue is the list's last row.
+    private var compact: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
         NavigationStack {
             Group {
                 if step == .welcome {
-                    WelcomeIntro { continueButton }
+                    WelcomeIntro { mainButton }
                 } else {
                     Form {
                         Section {
-                            QuestionHeader(step: step)
+                            QuestionHeader(progress: compact || single ? nil : step.progress, question: question,
+                                           detail: compact ? nil : detail)
                         }
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
                         choices
+                        if compact, showsMainButton {
+                            // A row, so it scrolls with the choices and never covers one.
+                            Section {
+                                mainButton.frame(maxWidth: .infinity)
+                            }
+                            .listRowBackground(Color.clear)
+                        }
                     }
+                    // A new list for each question, so it opens at the top, on the choices, and
+                    // not where the last one was scrolled to.
+                    .id(step)
                 }
             }
+            // The progress is in the bar at the largest sizes, where iOS keeps it small.
+            .navigationTitle(compact && !single ? step.progress ?? "" : "")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                if let previous = step.previous {
+                if single {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Back") { step = previous }
+                        // Back to the answers, keeping no suggestion that wasn't confirmed.
+                        Button("Back") { show(.done) }
+                    }
+                } else if let previous = step.previous, !(reviewing && step == .done) {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Back") { show(previous) }
                     }
                 }
-                if step != .done {
+                if reviewing {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(step == .done ? "Done" : "Close") { dismiss() }
+                    }
+                } else if step != .done {
                     ToolbarItem(placement: .confirmationAction) {
                         // Leaves the first-run list on Today, to carry on from there.
                         Button("Finish later") { dismiss() }
@@ -55,8 +101,8 @@ struct OnboardingView: View {
             // own under the promise: there a line of the promise cut off by a bar fails the
             // audit's contrast check.
             .safeAreaBar(edge: .bottom) {
-                if step != .welcome {
-                    continueButton
+                if step != .welcome, !compact, showsMainButton {
+                    mainButton
                         .padding(.horizontal, 32)
                         .padding(.vertical, 12)
                         .frame(maxWidth: .infinity)
@@ -67,24 +113,65 @@ struct OnboardingView: View {
         #if os(macOS)
         .frame(minWidth: 520, minHeight: 600)
         #endif
+        // A calendar called after someone named a moment ago is suggested as theirs, once the
+        // source may be read and its calendars are in.
+        .task(id: suggestKey) { suggest() }
         #if DEBUG
-        // UI test mode only: opens on the question a screenshot is wanted of.
-        .onAppear { if let asked = AppModel.walkThroughStepForTest { step = asked } }
+        // UI test mode only: opens on the question a screenshot is wanted of, or on the answers.
+        .onAppear {
+            if AppModel.walkThroughShowsAnswersForTest {
+                reviewing = true
+                step = .done
+            } else if let asked = AppModel.walkThroughStepForTest {
+                step = asked
+            }
+        }
         #endif
     }
 
-    private var continueButton: some View {
+    private var question: String {
+        if reviewing, step == .done { return "Your answers" }
+        return compact ? step.shortQuestion : step.question
+    }
+
+    /// What the step is for, from the state as it stands, so it never says nothing is sent of a
+    /// source a cloud brain may see.
+    private var stateDetail: String {
+        step.detail(policy: model.vault.policy, brains: model.vault.brainsInUse.map(\.kind))
+    }
+
+    private var detail: String {
+        reviewing && step == .done ? "Tap an answer to change it." : stateDetail
+    }
+
+    /// The list of answers closes with Done in the bar, so it has no button of its own.
+    private var showsMainButton: Bool { !(reviewing && step == .done) }
+
+    /// Moves to another screen without Continue: a suggestion not confirmed is dropped.
+    private func show(_ next: OnboardingStep) {
+        drafts = [:]
+        refused = nil
+        single = false
+        step = next
+    }
+
+    private var mainButton: some View {
         Button {
-            // Continue takes what is ticked as the answer, so no tab asks the same thing again.
+            // Continue takes what is set as the answer, so no tab asks the same thing again, and
+            // keeps whose each calendar is as it shows.
             model.answer(step)
-            if let next = step.next {
+            if let id = source(of: step), let draft = drafts[id] { model.save(draft) }
+            drafts = [:]
+            if single {
+                show(.done)
+            } else if let next = step.next {
                 step = next
             } else {
                 model.update { $0.app.setupHidden = true }
                 dismiss()
             }
         } label: {
-            Text(continueTitle).frame(maxWidth: 440)
+            Text(mainTitle).frame(maxWidth: 440)
         }
         // Solid, not glass: a label on glass fails the contrast audit.
         .buttonStyle(.borderedProminent)
@@ -93,11 +180,12 @@ struct OnboardingView: View {
         .controlSize(.large)
     }
 
-    private var continueTitle: LocalizedStringKey {
+    private var mainTitle: LocalizedStringKey {
+        if single { return "Done" }
         switch step {
-        case .welcome: "Get started"
-        case .done: "Open Today"
-        default: "Continue"
+        case .welcome: return "Get started"
+        case .done: return "Open Today"
+        default: return "Continue"
         }
     }
 
@@ -110,27 +198,74 @@ struct OnboardingView: View {
         case .briefing: briefing
         case .brain: brain
         case .lock: lock
-        case .done: summary
+        case .done:
+            if reviewing { answers } else { summary }
         }
     }
 
-    private func later(_ step: OnboardingStep) -> some View {
-        FooterText(step.changeLater ?? "")
+    /// Under a question's choices: what holds while nothing is ticked, what the choice is for
+    /// (at the largest sizes, where the header leaves it out), and where to change it later.
+    private func under(_ step: OnboardingStep, also extra: String? = nil) -> some View {
+        var lines: [String] = []
+        if !model.vault.showsChoice(for: step), let until = step.untilChosen { lines.append(until) }
+        if let extra { lines.append(extra) }
+        if compact { lines.append(stateDetail) }
+        if let later = step.changeLater { lines.append(later) }
+        return FooterText(lines.joined(separator: " "))
+    }
+
+    private func source(of step: OnboardingStep) -> ConnectorID? {
+        switch step {
+        case .calendars: .calendar
+        case .reminders: .reminders
+        default: nil
+        }
     }
 
     // MARK: Who is in the family
 
     private var people: some View {
-        Section {
-            ForEach(model.vault.profiles.people) { profile in
-                Text(profile.name)
+        Group {
+            Section {
+                ForEach(model.vault.profiles.people) { profile in
+                    Text(profile.name)
+                }
+                AddRow("Name", text: $newName, addLabel: "Add person") { addPerson() }
+                if let nameProblem {
+                    NoticeRow(nameProblem, kind: .problem)
+                }
+            } footer: {
+                under(.people)
             }
-            AddRow("Name", text: $newName, addLabel: "Add person") { addPerson() }
-            if let nameProblem {
-                NoticeRow(nameProblem, kind: .problem)
+            whichOne
+        }
+    }
+
+    /// "Which one are you?" (Michael's decision, 24 Dec 2026). It sets the profile Settings,
+    /// People calls "You are", and keeps nothing else (rule 6). It never limits what anyone sees.
+    @ViewBuilder private var whichOne: some View {
+        let vault = model.vault
+        let offered = vault.ownerChoices
+        if !offered.isEmpty {
+            let mine = vault.chosenOwner
+            Section {
+                ForEach(offered) { person in
+                    ChoiceRow(title: person.name, line: "", selected: mine?.id == person.id) {
+                        skippedOwner = false
+                        model.update { $0.chooseOwner(person.id) }
+                    }
+                }
+                // Once someone is chosen there is nothing to skip: Settings, People changes it.
+                if mine == nil {
+                    ChoiceRow(title: "Skip", line: "Leave it for now.", selected: skippedOwner) {
+                        skippedOwner = true
+                    }
+                }
+            } header: {
+                SectionHeader("Which one are you?")
+            } footer: {
+                FooterText(OnboardingStep.whichOneLine)
             }
-        } footer: {
-            later(.people)
         }
     }
 
@@ -151,22 +286,20 @@ struct OnboardingView: View {
     private func access(_ id: ConnectorID) -> some View {
         let manifest = ConnectorManifest.manifest(for: id)
         let grant = model.vault.policy.grant(for: id)
+        let step: OnboardingStep = id == .calendar ? .calendars : .reminders
+        let ticked = model.vault.showsChoice(for: step)
         return Group {
             Section {
                 ForEach(manifest.accessChoices, id: \.self) { level in
                     ChoiceRow(title: manifest.label(for: level),
-                              line: OnboardingStep.accessLine(level, reminders: id == .reminders, grant: grant,
-                                                              brains: model.vault.brainsInUse.map(\.kind)),
-                              selected: grant.access == level) {
+                              line: OnboardingStep.choiceLine(level, reminders: id == .reminders, grant: grant),
+                              selected: ticked && grant.access == level) {
                         var next = grant
                         next.access = level
                         Task {
                             // iOS asks here, the first time. If it is refused the choice goes back to Off.
                             await model.setGrant(next, for: id)
                             refused = level > .off && model.vault.policy.grant(for: id).access == .off ? id : nil
-                            // A calendar called after someone named a moment ago is taken as theirs,
-                            // and shown below to change.
-                            model.matchPeople(to: id)
                         }
                     }
                 }
@@ -174,10 +307,67 @@ struct OnboardingView: View {
                     SystemRefusedRows(id: id)
                 }
             } footer: {
-                later(id == .calendar ? .calendars : .reminders)
+                under(step)
             }
             if grant.access >= .read {
-                WhoseSection(id: id)
+                whose(id)
+            }
+        }
+    }
+
+    /// What `suggest` waits on: the step, whether its source may be read, and how many calendars are in.
+    private var suggestKey: String {
+        guard let id = source(of: step) else { return step.rawValue }
+        return "\(step.rawValue) \(model.titles(for: id).count)"
+    }
+
+    private func suggest() {
+        guard let id = source(of: step) else { return }
+        let titles = model.titles(for: id)
+        guard !titles.isEmpty else {
+            drafts[id] = nil
+            return
+        }
+        var draft = drafts[id] ?? PersonTagDraft()
+        draft.suggest(titles: titles, names: model.vault.profiles.people.map(\.name), existing: model.vault.personTags)
+        drafts[id] = draft
+    }
+
+    /// Whose each calendar or list is, picked from the names already given. A match by title is
+    /// shown as a suggestion, and the whole section is saved by Continue and by nothing else.
+    @ViewBuilder private func whose(_ id: ConnectorID) -> some View {
+        let names = model.familyNames
+        let calendars = model.sources.calendars(for: id)
+        let kept = model.vault.personTags
+        let draft = drafts[id] ?? PersonTagDraft()
+        if !names.isEmpty, !calendars.isEmpty {
+            Section {
+                ForEach(calendars) { calendar in
+                    Picker(selection: Binding(
+                        get: { draft.name(for: calendar.id, existing: kept) },
+                        set: { name in
+                            var next = drafts[id] ?? PersonTagDraft()
+                            next.choose(name, for: calendar.id)
+                            drafts[id] = next
+                        })) {
+                        Text("Everyone").tag(String?.none)
+                        ForEach(names, id: \.self) { Text($0).tag(String?.some($0)) }
+                    } label: {
+                        Text(calendar.title)
+                        if let suggested = draft.suggestion(for: calendar.id) {
+                            Text("Suggested: \(suggested)")
+                        }
+                    }
+                    // The value in the muted ink, as in Connections.
+                    .tint(Brand.inkMuted)
+                }
+            } header: {
+                SectionHeader(id == .reminders ? "Whose is each list?" : "Whose is each calendar?")
+            } footer: {
+                FooterText((id == .reminders
+                            ? "A name puts the list's to-dos under that person in To do."
+                            : "A name puts the calendar's events on that person's card on the Board, and in clashes.")
+                           + " A suggestion comes from the \(id == .reminders ? "list" : "calendar")'s title. These are kept when you tap \(single ? "Done" : "Continue"), and only the name is kept, in Inglenook's vault on this device.")
             }
         }
     }
@@ -186,9 +376,10 @@ struct OnboardingView: View {
 
     private var briefing: some View {
         let now = model.vault.briefing
+        let ticked = model.vault.showsChoice(for: .briefing)
         return Section {
             ForEach(BriefingLevel.allCases, id: \.self) { level in
-                ChoiceRow(title: level.label, line: OnboardingStep.briefingLine(level), selected: now.level == level) {
+                ChoiceRow(title: level.label, line: OnboardingStep.briefingLine(level), selected: ticked && now.level == level) {
                     Task { await model.setBriefing(level: level, hour: now.hour, minute: now.minute) }
                 }
             }
@@ -212,7 +403,7 @@ struct OnboardingView: View {
                 #endif
             }
         } footer: {
-            later(.briefing)
+            under(.briefing)
         }
     }
 
@@ -227,8 +418,9 @@ struct OnboardingView: View {
             }
             NavigationLink("Choose another brain") { BrainSettingsView() }
         } footer: {
-            FooterText((kind == .onDevice ? "Apple's model on this device sends nothing anywhere. " : "")
-                       + (OnboardingStep.brain.changeLater ?? ""))
+            // Where a question goes is always said, whichever brain is set (rule 1).
+            under(.brain, also: (kind == .onDevice ? "Apple's model on this device sends nothing anywhere. " : "")
+                  + OnboardingStep.otherBrains)
         }
     }
 
@@ -236,14 +428,18 @@ struct OnboardingView: View {
 
     private var lock: some View {
         let now = model.vault.app.lockAfter
+        let ticked = model.vault.showsChoice(for: .lock)
         return Section {
             ForEach(LockDelay.allCases) { delay in
-                ChoiceRow(title: delay.label, line: OnboardingStep.lockLine(delay), selected: now == delay) {
-                    model.update { $0.app.lockAfter = delay }
+                ChoiceRow(title: delay.label, line: OnboardingStep.lockLine(delay), selected: ticked && now == delay) {
+                    model.update {
+                        $0.app.lockAfter = delay
+                        $0.app.markAnswered(.lock)
+                    }
                 }
             }
         } footer: {
-            later(.lock)
+            under(.lock)
         }
     }
 
@@ -251,16 +447,14 @@ struct OnboardingView: View {
 
     private var summary: some View {
         let vault = model.vault
-        let count = vault.profiles.people.count
         return Group {
             Section {
-                ValueRow("Family", value: count == 0 ? "No one yet" : count == 1 ? "1 person" : "\(count) people")
-                ForEach(SetupStep.allCases) { step in
-                    ValueRow(step.title, value: step.status(in: vault))
+                ForEach(OnboardingStep.questions) { asked in
+                    ValueRow(asked.answerTitle, value: asked.answer(in: vault))
                 }
-                ValueRow("Locks", value: vault.app.lockAfter.label)
             } footer: {
-                FooterText("All of this can be changed in Settings, and this guide can be opened again from there.")
+                FooterText((compact ? stateDetail + " " : "")
+                           + "All of this can be changed in Settings, and this guide can be opened again from there.")
             }
             Section {
                 Toggle("Show tips", isOn: Binding(
@@ -271,32 +465,66 @@ struct OnboardingView: View {
             }
         }
     }
+
+    /// The guide as Settings opens it: each answer as it stands, opening its own question.
+    private var answers: some View {
+        let vault = model.vault
+        return Group {
+            Section {
+                ForEach(OnboardingStep.questions) { asked in
+                    Button {
+                        show(asked)
+                        single = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            ValueRow(asked.answerTitle, value: asked.answer(in: vault))
+                            Image(systemName: "chevron.forward")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Brand.inkMuted)
+                                .accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            } footer: {
+                FooterText((compact ? "Tap an answer to change it. " : "")
+                           + "Each answer can also be changed on its own screen in Settings.")
+            }
+            Section {
+                Button("Go through all six again") { show(.welcome) }
+            }
+        }
+    }
 }
 
-/// The progress, the question in the brand's serif, and what the choice is for.
+/// The progress, the question in the brand's serif, and what the choice is for. At the largest
+/// text sizes it is the question alone, in a few words, so the choices show under it.
 private struct QuestionHeader: View {
-    @Environment(AppModel.self) private var model
-    let step: OnboardingStep
+    let progress: String?
+    let question: String
+    let detail: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let progress = step.progress {
+            if let progress {
                 Text(progress)
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Brand.inkMuted)
             }
             // Onboarding is one of the places the serif appears (docs/design/brand.md).
-            Text(step.question)
+            Text(question)
                 .font(.system(.title, design: .serif, weight: .semibold))
                 // A long question wraps: the row was measured for fewer lines and cut it short.
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            // From the state, so it never says nothing is sent of a source a cloud brain may see.
-            Text(step.detail(policy: model.vault.policy, brains: model.vault.brainsInUse.map(\.kind)))
-                .foregroundStyle(Brand.inkMuted)
+            if let detail {
+                Text(detail)
+                    .foregroundStyle(Brand.inkMuted)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 8)
+        .padding(.vertical, detail == nil ? 0 : 8)
     }
 }
 
@@ -312,7 +540,9 @@ struct ChoiceRow: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).foregroundStyle(Color.primary)
-                    Text(line).font(.footnote).foregroundStyle(Brand.inkMuted)
+                    if !line.isEmpty {
+                        Text(line).font(.footnote).foregroundStyle(Brand.inkMuted)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if selected {

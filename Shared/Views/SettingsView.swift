@@ -248,7 +248,7 @@ struct SettingsView: View {
                     Toggle("Show tips", isOn: Binding(
                         get: { model.vault.app.showTips },
                         set: { on in model.update { $0.app.showTips = on } }))
-                    // The first-run walk-through again: every choice in it shows what is set now.
+                    // The walk-through's answers as they stand, each opening its own question.
                     Button("Set-up guide") { showGuide = true }
                     Button("Lock now") { model.lock() }
                 } header: {
@@ -283,7 +283,7 @@ struct SettingsView: View {
             .opensSettingForTest()
             #endif
             .navigationTitle("Settings")
-            .sheet(isPresented: $showGuide) { OnboardingView() }
+            .sheet(isPresented: $showGuide) { OnboardingView(fromSettings: true) }
             .confirmationDialog("Erase everything Inglenook has stored on this device?", isPresented: $confirmErase, titleVisibility: .visible) {
                 Button("Erase", role: .destructive) { model.eraseEverything() }
             } message: {

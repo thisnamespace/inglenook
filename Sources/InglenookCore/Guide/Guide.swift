@@ -120,7 +120,7 @@ public enum SetupStep: String, Sendable, CaseIterable, Identifiable {
     /// Under the first-run list. The brain does start on, as Apple's model on this device, so the
     /// line is about sources and says so (rule 3: a source's default is off).
     public static let startHereFooter =
-        "Every source is off until you switch it on. The brain starts as Apple's model, on this device. You can change each of these later in Settings."
+        "Tap a row to switch it on. Every source is off until you do. The brain starts as Apple's model, on this device. You can change each of these later in Settings."
 }
 
 /// The walk-through that opens over Today on the first run: one decision to a screen, in this
