@@ -34,8 +34,8 @@ public enum FindATime {
     /// and bank holidays, don't count. An empty `people` means the whole family.
     public static func blocks(_ event: FamilyEvent, people: Set<String>) -> Bool {
         guard !event.isAllDay, event.end > event.start else { return false }
-        guard let person = event.person, !people.isEmpty else { return true }
-        return people.contains(person)
+        guard !event.people.isEmpty, !people.isEmpty else { return true }
+        return !people.isDisjoint(with: event.people)
     }
 
     /// Free times of at least `minutes`, between `dayStartHour` and `dayEndHour` each day, from
@@ -110,7 +110,7 @@ public enum FindATime {
             closes = min(24, max(closes, endHour == 0 ? 24 : endHour))
         }
 
-        let people: Set<String> = event.person.map { [$0] } ?? []
+        let people = Set(event.people)
         let others = events.filter { $0.id != event.id || $0.start != event.start }
         let minutes = Int((length / 60).rounded(.up))
         let stretches = slots(in: others, people: people, from: from, to: to, minutes: minutes,

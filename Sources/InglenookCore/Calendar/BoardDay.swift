@@ -56,7 +56,7 @@ public struct BoardDay: Sendable, Equatable {
         let open = reminders.filter { !$0.isDone }
         func strip(_ name: String?) -> Person? {
             // A timed event before an all-day one: "next" is something to be at.
-            let theirs = (today + tomorrow).filter { $0.person == name }
+            let theirs = (today + tomorrow).filter { name.map($0.isFor) ?? $0.people.isEmpty }
             let nextEvent = theirs.first { !$0.isAllDay } ?? theirs.first
             let mine = open.filter { $0.person == name }.sorted { a, b in
                 switch (a.due, b.due) {
@@ -72,7 +72,7 @@ public struct BoardDay: Sendable, Equatable {
         }
         // Someone tagged on an event or a list but no longer among the family's people still shows.
         var names: [String] = people
-        for extra in (live.compactMap(\.person) + open.compactMap(\.person)).sorted() where !names.contains(extra) {
+        for extra in (live.flatMap(\.people) + open.compactMap(\.person)).sorted() where !names.contains(extra) {
             names.append(extra)
         }
         let strips = names.compactMap { strip($0) } + [strip(nil)].compactMap { $0 }

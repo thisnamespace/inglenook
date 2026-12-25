@@ -197,7 +197,7 @@ public enum BriefingBuilder {
                     when = time(event.start, calendar)
                 }
                 var line = "\(when) \(short(event.title))"
-                if let person = event.person, !person.isEmpty { line += " (\(short(person)))" }
+                if !event.people.isEmpty { line += " (\(EventRowStyle.list(event.people.map(short))))" }
                 if let leave = leaveBy[event.id] { line += ", " + LeaveByPlanner.label(leave, calendar: calendar).lowercased() }
                 lines.append(line)
             }

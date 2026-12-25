@@ -36,7 +36,7 @@ public enum DayShare {
         let onTheDay = happening(on: options.day, in: events, calendar: calendar)
 
         if let person = options.person {
-            let mine = onTheDay.filter { $0.person == person }
+            let mine = onTheDay.filter { $0.isFor(person) }
             guard !mine.isEmpty else { return "Nothing on for \(person) on \(date)." }
             return (["\(person), \(date)"] + lines(mine, options: options, leaveBy: leaveBy, calendar: calendar))
                 .joined(separator: "\n")
@@ -44,12 +44,12 @@ public enum DayShare {
 
         guard !onTheDay.isEmpty else { return "Nothing on for anyone on \(date)." }
         var blocks = [date]
-        let people = Set(onTheDay.compactMap(\.person)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        let people = Set(onTheDay.flatMap(\.people)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         for person in people {
-            let mine = onTheDay.filter { $0.person == person }
+            let mine = onTheDay.filter { $0.isFor(person) }
             blocks.append(([person] + lines(mine, options: options, leaveBy: leaveBy, calendar: calendar)).joined(separator: "\n"))
         }
-        let shared = onTheDay.filter { $0.person == nil }
+        let shared = onTheDay.filter { $0.people.isEmpty }
         if !shared.isEmpty {
             blocks.append(([everyone] + lines(shared, options: options, leaveBy: leaveBy, calendar: calendar)).joined(separator: "\n"))
         }
