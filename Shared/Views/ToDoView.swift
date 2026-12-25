@@ -444,6 +444,9 @@ struct ReminderEditorView: View {
     @State private var due: Date
     @State private var repeats: ReminderRepeat
     @State private var listID: String
+    /// A person chosen under Who who has no list of their own here, so the list stayed as it was.
+    /// Only on screen: otherwise Who is read from whose the list is, and nothing is kept.
+    @State private var unmatchedWho: FormWho?
     @State private var error: String?
     /// The form as it opened, so a lock keeps a change to a reminder only once there is one. Nil for
     /// a form put back after a lock, which was worth keeping then and still is.
@@ -492,7 +495,7 @@ struct ReminderEditorView: View {
     }
 
     var body: some View {
-        let lists = model.sources.writableReminderLists()
+        let lists = model.reminderFormLists
         NavigationStack {
             Form {
                 if !model.canWriteReminders {
@@ -525,13 +528,22 @@ struct ReminderEditorView: View {
 
                 if !lists.isEmpty {
                     Section {
-                        Picker("List", selection: $listID) {
+                        WhoPicker(matcher: model.whoMatcher(for: lists), calendarID: $listID, unmatched: $unmatchedWho,
+                                  preferred: model.sources.reminderListID(forPerson: nil, personTags: [:]))
+                        Picker("List", selection: Binding(
+                            get: { listID },
+                            set: { listID = $0; unmatchedWho = nil })) {
                             ForEach(lists) { list in
                                 Text(label(for: list)).tag(list.id)
                             }
                         }
                     } footer: {
-                        FooterText("A list you share in Apple's Reminders app reaches the family through iCloud. Inglenook sends nothing itself.")
+                        VStack(alignment: .leading, spacing: 8) {
+                            if let unmatchedWho, let current = lists.first(where: { $0.id == listID }) {
+                                FooterText(FormWhoMatcher.note(for: unmatchedWho, reminder: true, stayingIn: current.title))
+                            }
+                            FooterText("A list you share in Apple's Reminders app reaches the family through iCloud. Inglenook sends nothing itself.")
+                        }
                     }
                 }
 
@@ -553,6 +565,16 @@ struct ReminderEditorView: View {
                 if listID.isEmpty {
                     listID = model.sources.reminderListID(forPerson: person, personTags: model.vault.personTags) ?? ""
                 }
+                // A reminder being changed stays in its own list.
+                guard existingID == nil, !lists.isEmpty else { return }
+                let matcher = model.whoMatcher(for: lists)
+                let wanted = matcher.who(named: person)
+                // The row shows a list the form can save to, never an empty value.
+                if !lists.contains(where: { $0.id == listID }) {
+                    listID = matcher.calendar(for: wanted, current: listID) ?? lists[0].id
+                }
+                // Opened for someone with no list of their own: Who still says whose it is.
+                if person != nil, matcher.who(forCalendar: listID) != wanted { unmatchedWho = wanted }
             }
             // Picking a repeat turns the date on, since a repeat needs one.
             .onChange(of: repeats) { _, new in
