@@ -111,6 +111,14 @@ extension AppModel {
         await reply(to: turn, saying: answer, in: exchange.id, spoken: false)
     }
 
+    /// The Search the web button under an answer from the brain: the same question, through the
+    /// shield, as if it had said "search the web for".
+    func searchWeb(for exchange: Exchange) async {
+        let turn = Exchange(question: "Search the web for this", brain: brain(for: .ask))
+        appendExchange(turn)
+        await search(exchange.question, in: turn.id, spoken: false)
+    }
+
     private func reply(to waiting: WebTurn, saying answer: WebSearchIntent.Answer, in id: Exchange.ID, spoken: Bool) async {
         guard answer == .yes else {
             say("Skipped. Nothing was sent.", to: id, web: WebTurn(query: waiting.query, stage: .settled), spoken: spoken)

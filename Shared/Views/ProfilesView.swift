@@ -215,6 +215,7 @@ struct ProfileEditor: View {
     @State private var name = ""
     @State private var notes = ""
     @State private var newTags: [FamilyProfile.Field: String] = [:]
+    @State private var newNickname = ""
     @State private var error: String?
     @State private var confirmDelete = false
 
@@ -248,6 +249,8 @@ struct ProfileEditor: View {
             } footer: {
                 FooterText(ageLine(profile))
             }
+
+            alsoCalledSection(profile)
 
             if let error {
                 Section { NoticeRow(error, kind: .problem) }
@@ -332,6 +335,60 @@ struct ProfileEditor: View {
             FooterText(field == .allergies
                 ? "\(field.example). Allergies go to a brain whenever it may see ages and interests, so no suggestion ignores one."
                 : "\(field.example).")
+        }
+    }
+
+    /// Nicknames, so a web search takes "Izzy" out as surely as "Isla" (Michael's decision of 25 Dec 2026).
+    private func alsoCalledSection(_ profile: FamilyProfile) -> some View {
+        Section {
+            ForEach(profile.alsoCalled, id: \.self) { nickname in
+                HStack {
+                    Text(nickname)
+                    #if os(macOS)
+                    Spacer()
+                    Button(role: .destructive) {
+                        removeNickname(nickname)
+                    } label: {
+                        Label("Remove \(nickname)", systemImage: "minus.circle")
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    #endif
+                }
+            }
+            .onDelete { offsets in
+                offsets.map { profile.alsoCalled[$0] }.forEach(removeNickname)
+            }
+            if profile.alsoCalled.count < FamilyProfile.maxAlsoCalled {
+                AddRow("Such as Izzy", text: $newNickname, addLabel: "Add to also called", fieldLabel: "Also called") {
+                    addNickname()
+                }
+            }
+        } header: {
+            SectionHeader("Also called")
+        } footer: {
+            FooterText("Nicknames and short names. A web search takes these out with the name.")
+        }
+    }
+
+    private func addNickname() {
+        var added = false
+        model.update { vault in
+            guard let index = vault.profiles.people.firstIndex(where: { $0.id == profileID }) else { return }
+            added = vault.profiles.people[index].addAlsoCalled(newNickname)
+        }
+        if added {
+            newNickname = ""
+            error = nil
+        } else if !newNickname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            error = "That name is already here, or there are already \(FamilyProfile.maxAlsoCalled)."
+        }
+    }
+
+    private func removeNickname(_ nickname: String) {
+        model.update { vault in
+            guard let index = vault.profiles.people.firstIndex(where: { $0.id == profileID }) else { return }
+            vault.profiles.people[index].alsoCalled.removeAll { $0 == nickname }
         }
     }
 

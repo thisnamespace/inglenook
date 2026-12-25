@@ -478,6 +478,7 @@ struct ConversationThread: View {
            shortcut.isAvailable(policy: model.vault.policy) { return true }
         guard let result = exchange.result else { return exchange.error != nil && !exchange.alternatives.isEmpty }
         if let web = exchange.web, web.waits || !web.results.isEmpty || web.sent != nil { return true }
+        if exchange.web == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id { return true }
         return !result.done.isEmpty || !result.doneForYou.isEmpty || !result.refused.isEmpty || !result.mentions.isEmpty
             || result.proposedSkills > 0
             || result.proposed.contains { id in model.pending.contains { $0.id == id } || outcomes[id] != nil }
@@ -516,6 +517,11 @@ struct ConversationThread: View {
                 } else if let outcome = outcomes[id] {
                     Label(outcome, systemImage: "checkmark.circle")
                 }
+            }
+            // Web search is on, and the brain answered: the same question can go to the web instead.
+            if exchange.web == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id {
+                Button("Search the web") { Task { await model.searchWeb(for: exchange) } }
+                    .disabled(thinking)
             }
             if result.proposedSkills > 0 {
                 Text("\(result.proposedSkills) new skill\(result.proposedSkills == 1 ? "" : "s") proposed. Review in Settings, Skills.")
