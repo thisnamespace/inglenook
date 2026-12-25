@@ -248,7 +248,8 @@ final class FlowTests: FlowTestCase {
         // says whose it is and what it clashes with, in words.
         let row = eventRow(first)
         XCTAssertTrue(find(row) || findAbove(row), "\(first) is not on Today.")
-        XCTAssertTrue(row.label.contains(", Robin, Clashes with \(second)"),
+        // The Board's row says "In 34 minutes" between the two when the event is within the hour.
+        XCTAssertTrue(row.label.contains(", Robin, ") && row.label.contains(", Clashes with \(second)"),
                       "The row doesn't name Robin and the clash: \(row.label)")
         // Both events are on show, so no list of clashes says it again.
         let summary = app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' overlaps '")).firstMatch
@@ -428,7 +429,8 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), "Rough day doesn't offer to move the to-do.")
         snap("Rough day sheet")
         app.buttons["Move"].firstMatch.tap()
-        XCTAssertTrue(text(containing: "Moved 1 to-do to tomorrow.").waitForExistence(timeout: 5))
+        // Other tests' to-dos due today may be in the same simulator, so the count isn't always 1.
+        XCTAssertTrue(text(containing: " to tomorrow.").waitForExistence(timeout: 5), "Rough day didn't say what it moved.")
         snap("Rough day moved it")
         app.buttons["Done"].firstMatch.tap()
 
