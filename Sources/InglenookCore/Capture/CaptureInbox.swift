@@ -62,9 +62,26 @@ public enum CaptureInbox {
         public var link: String?
         public var sharedAt: Date
 
-        /// Trims the text and the link and cuts each to its limit. Nil when there is nothing left.
+        /// Trims the text and the link and cuts each to its limit. Nil when there is nothing left,
+        /// or when it was a security code (`prepare` says which).
         public static func make(kind: Kind, text: String?, link: String?, sharedAt: Date) -> Item? {
-            var words = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            try? prepare(kind: kind, text: text, link: link, sharedAt: sharedAt).get()
+        }
+
+        /// As `make`, saying why nothing is kept. A message with a one-time code, a password
+        /// reset, a sign-in link or a bank security message is dropped whole; in a chat of several
+        /// messages only those messages go (`SecurityCodes`). Nothing about it is logged or counted.
+        public static func prepare(kind: Kind, text: String?, link: String?, sharedAt: Date) -> Result<Item, Problem> {
+            let raw = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let words = raw.isEmpty ? raw : SecurityCodes.kept(raw)
+            let linkIsSignIn = link.map(SecurityCodes.isSecurityMessage) ?? false
+            guard let words, !linkIsSignIn else { return .failure(.securityCode) }
+            guard let item = trimmed(kind: kind, text: words, link: link, sharedAt: sharedAt) else { return .failure(.empty) }
+            return .success(item)
+        }
+
+        static func trimmed(kind: Kind, text: String, link: String?, sharedAt: Date) -> Item? {
+            var words = text.trimmingCharacters(in: .whitespacesAndNewlines)
             if words.count > maxCharacters { words = String(words.prefix(maxCharacters)) }
             var address = link?.trimmingCharacters(in: .whitespacesAndNewlines)
             if address?.isEmpty == true || (address?.count ?? 0) > maxLinkCharacters { address = nil }
@@ -82,6 +99,8 @@ public enum CaptureInbox {
         case full
         /// Nothing to keep.
         case empty
+        /// It held a security code, a password reset, a sign-in link or a bank security message.
+        case securityCode
         /// The file couldn't be written, as when the phone is locked.
         case notWritten
         case malformed
@@ -91,6 +110,7 @@ public enum CaptureInbox {
             case .captureOff: "Capture is off. Turn it on in Inglenook, in Settings, Connections, then share this again. Nothing was kept."
             case .full: "Inglenook already has \(CaptureInbox.maxItems) things waiting. Open Inglenook to read them, then share this again. Nothing was kept."
             case .empty: "Inglenook couldn't find any text in that. Nothing was kept."
+            case .securityCode: "That looks like a security code or a sign-in message, so Inglenook didn't keep it."
             case .notWritten, .malformed: "Inglenook couldn't keep that. Nothing was kept. Open Inglenook and use Capture instead."
             }
         }
@@ -216,6 +236,9 @@ public struct CaptureInboxFolder: Sendable {
         deleteExpired(now: now)
         guard waiting().count < CaptureInbox.maxItems else { return .full }
         guard let item else { return .empty }
+        // Checked again here, where everything is sealed, whoever made the item.
+        guard SecurityCodes.kept(item.text) == item.text || item.text.isEmpty,
+              !(item.link.map(SecurityCodes.isSecurityMessage) ?? false) else { return .securityCode }
         do {
             let sealed = try CaptureInbox.seal(item, to: key)
             try FileManager.default.createDirectory(at: inboxURL, withIntermediateDirectories: true)

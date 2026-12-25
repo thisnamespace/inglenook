@@ -38,10 +38,13 @@ public enum CaptureBrain {
         case onDevice
         /// The settings changed after the Ask sheet showed what would go.
         case changed
+        /// The text was a security code or a sign-in message, which never goes to a brain.
+        case securityCode
 
         public var message: String {
             switch self {
             case .captureOff: "Capture is off."
+            case .securityCode: "That looks like a security code or a sign-in message, so nothing was sent."
             case .notShared: "Captures aren't shared with cloud brains. To change that, go to Settings, Connections, Capture, and set what a cloud brain may see."
             case .noDatedLines: "No line has a date in it, so there's nothing to send."
             case .onDevice: "Apple's model reads captures on this device. Nothing is sent."
@@ -72,7 +75,8 @@ public enum CaptureBrain {
         guard brain.leavesDevice else { throw .onDevice }
         guard policy.allows(.read, on: .capture) else { throw .captureOff }
         let visibility = policy.cloudVisibility(for: .capture, yourKey: brain.usesYourKey)
-        let text = String(text.prefix(CaptureReader.maxCharacters))
+        // A message with a security code never goes to a brain.
+        guard let text = SecurityCodes.kept(String(text.prefix(CaptureReader.maxCharacters))) else { throw .securityCode }
         let sent: String
         switch visibility {
         case .none:
@@ -104,7 +108,7 @@ public enum CaptureBrain {
     /// with the line above it, which often holds the title.
     public static func onDeviceText(_ text: String, characterLimit: Int, now: Date, calendar: Calendar,
                                     detect: (String) -> [DetectedDate] = { _ in [] }) -> String {
-        let text = String(text.prefix(CaptureReader.maxCharacters))
+        let text = SecurityCodes.kept(String(text.prefix(CaptureReader.maxCharacters))) ?? ""
         guard text.count > characterLimit else { return text }
         let lines = CaptureReader.lines(in: text)
         let dated = Set(datedLines(in: text, now: now, calendar: calendar, detect: detect))

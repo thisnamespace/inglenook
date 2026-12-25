@@ -58,6 +58,12 @@ public struct MailSummary: Sendable, Hashable, Identifiable {
         self.html = html
     }
 
+    /// True when the email is a one-time code, a password reset, a sign-in link or a bank security
+    /// message (`SecurityCodes`). Such an email is never read for dates or shown to a brain.
+    public var isSecurityMessage: Bool {
+        SecurityCodes.isSecurityMessage([subject, snippet, body ?? ""].joined(separator: "\n"))
+    }
+
     /// "Name <address>", or just the address, so a forged display name can't hide where it came from.
     public var sender: String {
         guard let name = fromName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return fromAddress }
@@ -68,6 +74,10 @@ public struct MailSummary: Sendable, Hashable, Identifiable {
     /// body sit in `detail`, which `ContextGate` drops at that level. Cloud brains see no mail at
     /// all for now (the Gmail manifest's cloud ceiling is Nothing).
     public func contextItem(when: String) -> ContextItem {
+        // A security message shows the brain only that one came, never what it says.
+        if isSecurityMessage {
+            return ContextItem(id: id, source: .gmail, title: "From \(fromAddress): a security message, not read", when: when, detail: nil)
+        }
         let text = [snippet, body ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
         return ContextItem(id: id, source: .gmail, title: "From \(sender): \(subject)", when: when,
                            detail: text.isEmpty ? nil : text)

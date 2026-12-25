@@ -68,7 +68,8 @@ public enum CaptureReader {
 
     public static func read(_ text: String, people: [String] = [], now: Date, calendar: Calendar,
                             detect: (String) -> [DetectedDate] = { _ in [] }) -> [CaptureDraft] {
-        let text = String(text.prefix(maxCharacters))
+        // Shared chats, screenshots' text and pastes: a message with a security code isn't read.
+        guard let text = SecurityCodes.kept(String(text.prefix(maxCharacters))) else { return [] }
         let allLinks = links(in: text)
         let onlyLink = allLinks.count == 1 ? allLinks.first : nil
         var drafts: [CaptureDraft] = []
