@@ -359,3 +359,14 @@ struct GiftPrivacyTests {
         }
     }
 }
+
+@Suite("Gifts: backups")
+struct GiftBackupTests {
+    /// Your passphrase backup is yours, so gift ideas go in it (Michael's decision of 26 Dec 2026).
+    @Test func giftIdeasAreInYourBackup() throws {
+        var vault = Vault()
+        vault.gifts = GiftFixtures.book()
+        #expect(vault.forAnotherDevice().gifts == vault.gifts)
+        #expect(Vault().restoring(vault).gifts == vault.gifts)
+    }
+}
