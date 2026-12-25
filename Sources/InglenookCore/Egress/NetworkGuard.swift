@@ -28,6 +28,11 @@ public struct NetworkGuard: Sendable, Equatable {
         allowedHosts = hosts
     }
 
+    /// A guard for one job, such as a web search, allowing only these hosts.
+    public init(allowing hosts: Set<String>) {
+        allowedHosts = hosts
+    }
+
     public func check(_ url: URL) throws {
         guard let host = url.host?.lowercased(), !host.isEmpty else { throw NetworkGuardError.noHost }
         guard allowedHosts.contains(host) else { throw NetworkGuardError.hostNotAllowed(host) }

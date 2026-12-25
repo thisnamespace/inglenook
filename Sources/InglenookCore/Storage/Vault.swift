@@ -343,11 +343,12 @@ public struct Vault: Codable, Sendable, Equatable {
         policy.grant(for: .webSearch).access >= .read && webSearch.agreedAt != nil
     }
 
-    /// The guard for a search: its one host, and nothing a source or a brain declares.
+    /// The guard for a search: only the host of the brain web search was agreed to for, while Ask
+    /// uses that brain, and nothing a source or another brain declares.
     public var webSearchGuard: NetworkGuard {
-        var only = AccessPolicy()
-        if webSearchOn { only.set(policy.grant(for: .webSearch), for: .webSearch) }
-        return NetworkGuard(policy: only, brains: [])
+        let ask = brain(for: .ask).kind
+        guard webSearchOn, ask == webSearch.kind, let host = WebSearch.host(ask) else { return NetworkGuard(allowing: []) }
+        return NetworkGuard(allowing: [host])
     }
 
     /// The last web search still holding its text, for "What did you send?".

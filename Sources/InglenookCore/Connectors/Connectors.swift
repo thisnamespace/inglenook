@@ -23,7 +23,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case health
     /// Open Food Facts, for what is on a packet, by its barcode (roadmap 2.14).
     case foodLabels
-    /// Web search through Claude on the user's own key, with the privacy shield (25 Dec 2026).
+    /// Web search through the brain chosen for Ask, when it is Claude, ChatGPT or Gemini on the
+    /// user's own key, with the privacy shield (25 Dec 2026).
     case webSearch
 }
 
@@ -172,9 +173,11 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             id: .webSearch, name: "Web search",
             reads: "Nothing of yours. What you ask to look up, in Ask, hands-free or a skill, cleaned on this device first: names become \"a 9-year-old who likes swimming\", and addresses, postcodes, phone numbers, emails, dates of birth and account numbers are taken out",
             writes: "In the Sent log, the exact text of each search and the kinds of detail taken out, kept for 30 days",
-            // Only the cleaned search goes, to Claude on the user's key. No brain is shown it as a
-            // source; what comes back is read as results and can't propose a change (rule 4).
-            hosts: ["api.anthropic.com"], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+            // Only the cleaned search goes, to the one company agreed to: the brain chosen for Ask
+            // on the user's key. A search's guard allows only that brain's host (`Vault.webSearchGuard`).
+            // No brain is shown it as a source; what comes back is read as results and can't
+            // propose a change (rule 4).
+            hosts: ["api.anthropic.com", "api.openai.com", "generativelanguage.googleapis.com"], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .health, name: "Apple Health: nutrition",
             reads: "On iPhone and iPad: the calories, protein, carbohydrate, fat, sugars, fibre and salt logged in Health as eaten, by any app, for the things you track. Read when you look, never kept",
