@@ -31,14 +31,11 @@ struct TodaySummaryLine: View {
 
     private static let scheme = "inglenook-summary"
 
-    /// A sentence as a link. A clash or something overdue starts with a warning symbol in ember,
-    /// never the colour alone: the words say it.
+    /// A sentence as a link. A clash or something overdue says so in its words. A warning symbol
+    /// joined to the link left the link with no label at all, for VoiceOver and for the UI tests.
     private func sentence(_ index: Int) -> Text {
-        let part = parts[index]
-        var words = AttributedString("\(part.text).")
+        var words = AttributedString("\(parts[index].text).")
         words.link = URL(string: "\(Self.scheme)://part/\(index)")
-        guard part.needsYou else { return Text(words) }
-        return Text(Image(systemName: "exclamationmark.triangle.fill")).foregroundStyle(Brand.emberInk)
-            + Text(" ") + Text(words)
+        return Text(words)
     }
 }
