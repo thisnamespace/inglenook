@@ -616,7 +616,10 @@ final class FlowTests: FlowTestCase {
     private func putKeyboardAway() {
         let keyboard = app.keyboards.firstMatch
         guard keyboard.waitForExistence(timeout: 2) else { return }
-        keyboard.buttons.matching(NSPredicate(format: "label ==[c] 'return' OR label ==[c] 'done'")).firstMatch.tap()
+        // By where it is: a plain tap asks to scroll the key into view first, and the keyboard refuses.
+        keyboard.buttons.matching(NSPredicate(format: "label ==[c] 'return' OR label ==[c] 'done'")).firstMatch
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        _ = keyboard.waitForNonExistence(timeout: 3)
     }
 
     /// A date as a school letter writes it, such as "Friday 18 December".
