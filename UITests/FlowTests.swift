@@ -494,8 +494,9 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(row.waitForNonExistence(timeout: 5), "The profile is still there after Delete.")
     }
 
-    /// Home saved, Travel times on, and an event with a place: its row says when to leave, Directions
-    /// names the app each way of travelling opens, and the Sent log lists Apple Maps with no place.
+    /// Home saved, Travel times on, and an event with a place: its row says when to leave, and
+    /// Directions, on the opened event, names the app each way of travelling opens. The Sent log
+    /// lists Apple Maps with no place.
     /// In test mode Apple Maps isn't asked: every journey takes 20 minutes and home is a made-up point.
     @MainActor
     func testAnEventWithAPlaceSaysWhenToLeaveAndOffersDirections() throws {
@@ -528,6 +529,10 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(leaving.waitForExistence(timeout: 10), "The row doesn't say when to leave: \(row.label)")
         snap("Leave by on the row")
 
+        // Directions are on the opened event, not on the row.
+        XCTAssertFalse(app.buttons["Directions to \(title)"].exists, "Directions are still on the row.")
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5), "A tap on the row didn't open the event.")
         let directions = app.buttons["Directions to \(title)"].firstMatch
         reach(directions)
         // No Citymapper app in the simulator, so London's public transport opens its website.
@@ -538,6 +543,8 @@ final class FlowTests: FlowTestCase {
         // A tap outside the menu closes it without opening a maps app.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
         XCTAssertTrue(button(startingWith: "On foot, in").waitForNonExistence(timeout: 5), "The Directions menu didn't close.")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Event"].waitForNonExistence(timeout: 5), "The event didn't close.")
 
         openSettings()
         reach(app.buttons["Sent log"].firstMatch)

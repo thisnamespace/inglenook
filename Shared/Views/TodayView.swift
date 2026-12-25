@@ -487,12 +487,18 @@ struct TodayView: View {
             let nowAt = DayTimeline.nowIndex(list, day: day, now: now, calendar: .current)
             ForEach(Array(list.enumerated()), id: \.element.id) { index, event in
                 if index == nowAt { NowLine(now: now) }
-                EventRow(event: event,
-                         countdown: DayTimeline.countdown(event, now: now, calendar: .current),
-                         onOpen: { viewing = event }, clashes: shownClashes)
-                    .modifier(EventActions(event: event, canChange: model.canChange(event),
-                                           onEdit: { editor = EditorSeed(editing: event) },
-                                           onDelete: { deleting = event }))
+                // The Board's line, in the list's type. A tap opens it to read, with Directions there.
+                Button { viewing = event } label: {
+                    DayEventLine(event: event, now: now, clashes: shownClashes, showsEnd: true, showsPlace: true,
+                                 countdown: DayTimeline.countdown(event, now: now, calendar: .current))
+                        .contentShape(Rectangle())
+                }
+                // Plain, so the list doesn't tint the words as a link.
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens it")
+                .modifier(EventActions(event: event, canChange: model.canChange(event),
+                                       onEdit: { editor = EditorSeed(editing: event) },
+                                       onDelete: { deleting = event }))
             }
             if let nowAt, nowAt == list.count, !list.isEmpty { NowLine(now: now) }
         }

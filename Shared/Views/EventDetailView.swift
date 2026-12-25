@@ -2,9 +2,9 @@ import InglenookCore
 import SwiftUI
 
 /// One event, opened from its row to read: what it is and when, then what can be done with it,
-/// then whose, which calendar, where, and its notes. Nothing here changes it. Edit, where
-/// Inglenook may change the event, opens the form. It shows the event as it was read from the
-/// calendar, and keeps no copy (rule 6).
+/// and Directions where it has a place, then whose, which calendar, where, and its notes. Nothing
+/// here changes it. Edit, where Inglenook may change the event, opens the form. It shows the
+/// event as it was read from the calendar, and keeps no copy (rule 6).
 struct EventDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -35,8 +35,8 @@ struct EventDetailView: View {
                 }
 
                 // What can be done, straight under what it is, so at the largest text sizes Edit
-                // and Directions are on the first screen and not below the clash and the notes.
-                // Rows, not buttons in the bar: the bar's glass fails the audit's contrast check.
+                // is on the first screen and not below the clash and the notes. Rows, not buttons
+                // in the bar: the bar's glass fails the audit's contrast check.
                 Section {
                     if let onEdit {
                         Button("Edit") {
@@ -44,9 +44,6 @@ struct EventDetailView: View {
                             dismiss()
                         }
                         .accessibilityHint("Opens it to change")
-                    }
-                    if place != nil {
-                        DirectionsMenu(event: event)
                     }
                     if onEdit == nil {
                         if model.canWriteCalendar {
@@ -57,6 +54,14 @@ struct EventDetailView: View {
                             // Says Calendars are read only, with the change in place or one tap away.
                             AllowWritingRows(id: .calendar)
                         }
+                    }
+                }
+
+                // Directions, in a section of their own: off Today's rows, so a row is one tap.
+                // A maps app opens only on the tap of a way of travelling (rule 1).
+                if place != nil {
+                    Section {
+                        DirectionsMenu(event: event)
                     }
                 }
 
