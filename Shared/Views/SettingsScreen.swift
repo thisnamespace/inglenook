@@ -1,0 +1,120 @@
+import InglenookCore
+import SwiftUI
+
+/// Opens one of Settings' inner screens as the app starts, since a screenshot can't tap. Only
+/// with "-InglenookUITestMode -InglenookOpenSettings <name>", in the throwaway vault a UI test
+/// runs with (rule 7). The names:
+///
+/// - `brain`, `connections` (or `grants`), `skills`
+/// - `sent`, `knows`, `done` (Done without asking)
+/// - `keep`, `help`, `device`: no screen of their own, so Settings opens scrolled to Keep
+///   conversations for, to Help (Show tips and Set-up guide), or to This device
+/// - `people`, `briefing` (or `lock`), `checkins`, `meals`, `weeknames`, `travel`, `support`, `voice`
+/// - a source by its id, which opens its screen in Connections: `calendars`, `reminders`,
+///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
+enum SettingsScreen: Hashable {
+    case brain, connections, skills
+    case sent, knows, done
+    case keep, help, device
+    case people, briefing, checkIns, meals, weekNames, travel, support, voice
+    case source(ConnectorID)
+
+    init?(named name: String) {
+        switch name.lowercased() {
+        case "brain": self = .brain
+        case "connections", "grants": self = .connections
+        case "skills": self = .skills
+        case "sent": self = .sent
+        case "knows": self = .knows
+        case "done": self = .done
+        case "keep": self = .keep
+        case "help": self = .help
+        case "device": self = .device
+        case "people": self = .people
+        case "briefing", "lock": self = .briefing
+        case "checkins": self = .checkIns
+        case "meals": self = .meals
+        case "weeknames": self = .weekNames
+        case "travel": self = .travel
+        case "support": self = .support
+        case "voice": self = .voice
+        case "calendars": self = .source(.calendar)
+        default:
+            guard let id = ConnectorID.allCases.first(where: { $0.rawValue.lowercased() == name.lowercased() }) else { return nil }
+            self = .source(id)
+        }
+    }
+
+    /// The screen named after "-InglenookOpenSettings", if there is one.
+    static var asked: SettingsScreen? {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let flag = arguments.firstIndex(of: "-InglenookOpenSettings"), flag + 1 < arguments.count else { return nil }
+        return SettingsScreen(named: arguments[flag + 1])
+        #else
+        return nil
+        #endif
+    }
+
+    /// The row in Settings' own list to scroll to, for a part of it that has no screen.
+    var row: String? {
+        switch self {
+        case .keep: "keep-conversations"
+        case .help: "show-tips"
+        case .device: "lock-when-you-leave"
+        default: nil
+        }
+    }
+
+    @MainActor @ViewBuilder var destination: some View {
+        switch self {
+        case .brain: BrainSettingsView()
+        case .connections: ConnectionsView()
+        case .skills: SkillsView()
+        case .sent: LedgerView()
+        case .knows: KnowsView()
+        case .done: ActionLogView()
+        case .keep, .help, .device: EmptyView()
+        case .people: PeopleView()
+        case .briefing: BriefingSettingsView()
+        case .checkIns: CheckInsSettingsView()
+        case .meals: MealsSettingsView()
+        case .weekNames: WeekNamesView()
+        case .travel: TravelSettingsView()
+        case .support: ExtraSupportView()
+        case .voice: VoiceSettingsView()
+        case .source(let id): ConnectorView(manifest: ConnectorManifest.manifest(for: id))
+        }
+    }
+}
+
+/// Opens the screen a test asked for, once, the first time Settings shows.
+private struct OpensAskedSettingsScreen: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @State private var opened: SettingsScreen?
+    @State private var looked = false
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content
+                .navigationDestination(item: $opened) { $0.destination }
+                .onAppear {
+                    guard !looked else { return }
+                    looked = true
+                    guard model.isUITest, let asked = SettingsScreen.asked else { return }
+                    if let row = asked.row {
+                        proxy.scrollTo(row, anchor: .top)
+                    } else {
+                        opened = asked
+                    }
+                }
+        }
+    }
+}
+
+extension View {
+    /// In test mode, opens the Settings screen named after "-InglenookOpenSettings".
+    func opensAskedSettingsScreen() -> some View {
+        modifier(OpensAskedSettingsScreen())
+    }
+}

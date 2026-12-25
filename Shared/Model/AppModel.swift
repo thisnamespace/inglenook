@@ -241,6 +241,8 @@ final class AppModel {
                let tab = AppTab.allCases.first(where: { $0.title == arguments[flag + 1] }) {
                 selectedTab = tab
             }
+            // "-InglenookOpenSettings sent" opens that screen in Settings (see `SettingsScreen`).
+            if SettingsScreen.asked != nil { selectedTab = .settings }
             // "-InglenookSeedSetUp" is a walk-through gone through: three invented people, calendars
             // and reminders at Read only, the briefing at Counts only.
             if arguments.contains("-InglenookSeedSetUp") { vault = Self.seededAfterSetUp(vault) }

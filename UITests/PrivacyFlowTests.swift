@@ -16,6 +16,8 @@ final class PrivacyFlowTests: FlowTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Saved")).firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
         snap("Claude chosen with a key")
         goBack()
+        XCTAssertTrue(find(text(containing: "It goes to api.anthropic.com.")),
+                      "Settings doesn't say where the chosen brain sends.")
         XCTAssertTrue(find(app.staticTexts["Inglenook may contact only: api.anthropic.com."].firstMatch),
                       "Settings doesn't list the one host the brain may reach.")
         snap("Only the brain's host is allowed")
@@ -37,6 +39,29 @@ final class PrivacyFlowTests: FlowTestCase {
         reach(app.buttons["Sent log"].firstMatch)
         XCTAssertTrue(app.staticTexts["Nothing sent"].waitForExistence(timeout: 5), "The Sent log lists a send that was declined.")
         snap("Sent log is empty")
+    }
+
+    /// Settings opens on the brain and the privacy screens: the line under Brain is about the brain
+    /// alone, the Sent log and What Inglenook knows need no scroll, and the guide and tips have a
+    /// section of their own.
+    @MainActor
+    func testSettingsPutsPrivacyNearTheTop() throws {
+        try launch()
+        openSettings()
+        XCTAssertTrue(app.staticTexts["The brain runs on this device and sends nothing."].firstMatch.waitForExistence(timeout: 5),
+                      "Settings doesn't say the on-device brain sends nothing.")
+        let sent = app.buttons["Sent log"].firstMatch
+        let knows = app.buttons["What Inglenook knows"].firstMatch
+        XCTAssertTrue(sent.isHittable, "The Sent log is not on Settings' first screen.")
+        XCTAssertTrue(knows.isHittable, "What Inglenook knows is not on Settings' first screen.")
+        XCTAssertLessThan(sent.frame.minY, button(startingWith: "People").frame.minY, "Privacy is not above the family's rows.")
+        snap("Settings opens on the brain and privacy")
+        XCTAssertTrue(find(app.buttons["Done without asking"].firstMatch), "Done without asking is gone from Settings.")
+        XCTAssertTrue(find(button(startingWith: "Keep conversations for")), "Keep conversations for is gone from Settings.")
+        XCTAssertTrue(find(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Help")).firstMatch), "Settings has no Help section.")
+        XCTAssertTrue(find(app.switches["Show tips"].firstMatch), "Show tips is gone from Settings.")
+        reach(app.buttons["Set-up guide"].firstMatch)
+        snap("Set-up guide from Help")
     }
 
     /// Erase takes back grants and everything Inglenook has kept.
