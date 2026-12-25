@@ -1,0 +1,282 @@
+import Foundation
+import InglenookCore
+
+// Web search in Ask and hands-free (Michael's decisions of 25 and 26 Dec 2026). Apple's on-device
+// model decides whether a question needs the web, seeing only the question and the last cleaned
+// search; set phrases are the quick route and the fallback. The search goes through the shield
+// (plain code, then the on-device model, then plain code again) and only what passes is sent, to
+// the brain chosen for Ask on the user's own key, through `GuardedHTTP` and a guard that allows
+// that one host. Each send is in the Sent log with its exact text. What comes back is read as
+// results by plain code and nothing else, so a web page can never propose a change (rule 4).
+
+/// A turn web search answered, or one waiting for "yes" or "skip". In memory only: the words
+/// asked are the family's, and the results are someone else's.
+struct WebTurn {
+    enum Stage {
+        /// "Shall I search the web?"
+        case shallI
+        /// The shield stopped it: "Skip it, or search anyway?" Search anyway sends `fallback`.
+        case blocked(fallback: CleanSearch)
+        /// Ask's brain can't search: "Search with ChatGPT instead?"
+        case otherBrain(BrainKind)
+        /// Results, from what was sent.
+        case found([WebResult])
+        /// Answered, skipped or refused: nothing to tap.
+        case settled
+    }
+
+    /// What was asked for, before the shield.
+    var query: String
+    var stage: Stage
+    /// What was sent, after the shield. Nil when nothing was.
+    var sent: CleanSearch?
+
+    /// True while the turn waits for a tap or a spoken answer.
+    var waits: Bool {
+        switch stage {
+        case .shallI, .blocked, .otherBrain: true
+        case .found, .settled: false
+        }
+    }
+
+    var results: [WebResult] {
+        if case .found(let results) = stage { results } else { [] }
+    }
+}
+
+extension AppModel {
+    /// Why a search can't run now with Ask's brain, or nil when it can.
+    var webSearchProblem: String? {
+        let kind = brain(for: .ask).kind
+        return WebSearch.problem(vault.webSearch, brain: kind, on: vault.webSearchOn, hasKey: vault.brainKey(for: kind) != nil)
+    }
+
+    /// Answers a turn from the web when it is for the web, or answers "Shall I search the web?".
+    /// Returns false when Ask's brain should answer it as before.
+    func answerFromWeb(_ text: String, exchange id: Exchange.ID, spoken: Bool, handedOver: Bool) async -> Bool {
+        // "Yes", "skip it" or "search anyway", said or typed to the turn before.
+        if let (waitingID, waiting) = waitingWebTurn(before: id), let said = WebSearchIntent.answer(text) {
+            settle(waitingID)
+            await reply(to: waiting, saying: said, in: id, spoken: spoken)
+            return true
+        }
+        let decided: WebSearchIntent
+        if vault.webSearchOn {
+            decided = await WebSearchIntent.decide(text, lastSearch: lastCleanSearch?.text,
+                                                   model: isUITest ? nil : ShieldOnDevice.need)
+        } else {
+            // Off: only "What did you send?" and a question for the web in so many words are taken.
+            if case .whatWasSent = WebSearchIntent.read(text) {
+                decided = .whatWasSent
+            } else if WebSearchIntent.asksForTheWeb(text) {
+                say(webSearchProblem ?? "Web search is off.", to: id, web: nil, spoken: spoken)
+                return true
+            } else {
+                return false
+            }
+        }
+        switch decided {
+        case .none:
+            return false
+        case .whatWasSent:
+            say(WebSearch.sentReadBack(vault.lastWebSearch()), to: id, web: nil, spoken: spoken)
+        case .maybe(let query):
+            say(WebSearchIntent.askFirst, to: id, web: WebTurn(query: query, stage: .shallI), spoken: spoken)
+        case .search(let query):
+            // Words from Siri or a Shortcut could be anyone's, so they search only after a yes.
+            if handedOver {
+                say(WebSearchIntent.askFirst, to: id, web: WebTurn(query: query, stage: .shallI), spoken: spoken)
+            } else {
+                await search(query, in: id, spoken: spoken)
+            }
+        case .followUp(let words):
+            guard let last = lastCleanSearch else { return false }
+            await search(WebSearchIntent.followUpQuery(words, lastSearch: last.text), in: id, spoken: spoken)
+        }
+        return true
+    }
+
+    /// A tap on a turn's button: the same as saying yes or no to it.
+    func answerWebTurn(_ id: Exchange.ID, _ answer: WebSearchIntent.Answer) async {
+        guard let turn = exchanges.first(where: { $0.id == id })?.web, turn.waits else { return }
+        settle(id)
+        let words = switch (turn.stage, answer) {
+        case (.blocked, .yes): "Search anyway"
+        case (.otherBrain(let kind), .yes): "Search with \(WebSearch.searcher(kind) ?? kind.name)"
+        case (_, .yes): "Yes, search the web"
+        case (_, .no): "Skip it"
+        }
+        let exchange = Exchange(question: words, brain: brain(for: .ask))
+        appendExchange(exchange)
+        await reply(to: turn, saying: answer, in: exchange.id, spoken: false)
+    }
+
+    private func reply(to waiting: WebTurn, saying answer: WebSearchIntent.Answer, in id: Exchange.ID, spoken: Bool) async {
+        guard answer == .yes else {
+            say("Skipped. Nothing was sent.", to: id, web: WebTurn(query: waiting.query, stage: .settled), spoken: spoken)
+            return
+        }
+        switch waiting.stage {
+        case .shallI:
+            await search(waiting.query, in: id, spoken: spoken)
+        case .blocked(let fallback):
+            // Only what plain code cleaned and checked (`ShieldBlock.fallback`).
+            await search(waiting.query, in: id, spoken: spoken, cleaned: fallback)
+        case .otherBrain(let kind):
+            await search(waiting.query, in: id, spoken: spoken, with: kind)
+        case .found, .settled:
+            break
+        }
+    }
+
+    /// Cleans the search and sends what passes. `cleaned` is a search plain code cleaned, sent
+    /// after "search anyway"; `kind` is a brain offered when Ask's can't search.
+    private func search(_ query: String, in id: Exchange.ID, spoken: Bool, cleaned: CleanSearch? = nil,
+                        with offered: BrainKind? = nil) async {
+        let ask = brain(for: .ask)
+        let kind = offered ?? ask.kind
+        let settings = vault.webSearch
+        let hasKey = vault.brainKey(for: kind) != nil
+        if let problem = WebSearch.problem(settings, brain: kind, on: vault.webSearchOn, hasKey: hasKey) {
+            // Ask's brain can't search: offer one that can, never switched without asking.
+            if offered == nil, !WebSearch.supports(kind),
+               let other = WebSearch.alternative(to: kind, settings: settings, keys: keyedBrains), other == settings.kind {
+                say(problem + " " + WebSearch.offer(other), to: id, web: WebTurn(query: query, stage: .otherBrain(other)), spoken: spoken)
+            } else {
+                say(problem, to: id, web: WebTurn(query: query, stage: .settled), spoken: spoken)
+            }
+            return
+        }
+
+        let search: CleanSearch
+        if let cleaned {
+            search = cleaned
+        } else {
+            let outcome = await WebSearchShield.clean(query, people: vault.webSearchPeople(query: query),
+                                                      places: vault.webSearchPlaces, model: isUITest ? nil : ShieldOnDevice.step)
+            switch outcome {
+            case .ready(let ready):
+                search = ready
+            case .blocked(let block):
+                let stage: WebTurn.Stage = block.fallback.map { .blocked(fallback: $0) } ?? .settled
+                say(block.spoken, to: id, web: WebTurn(query: query, stage: stage), spoken: spoken)
+                return
+            }
+        }
+
+        let brainSettings = kind == ask.kind ? ask : BrainSettings(kind: kind)
+        let name = WebSearch.searcher(kind) ?? kind.name
+        let now = Date()
+        if isUITest {
+            // No network in UI tests: two invented shops, the second without a price.
+            let results = [
+                WebResult(shop: "Argos", what: "Kids' wellies, size 12", price: "£12.00",
+                          url: "https://www.argos.co.uk/product/0000001", seenAt: now),
+                WebResult(shop: "John Lewis", what: "Kids' wellies", price: nil,
+                          url: "https://www.johnlewis.com/kids-wellies/p0000002", seenAt: now)
+            ]
+            finish(search, results: results, searches: 1, host: WebSearch.host(kind) ?? name, bytes: search.text.utf8.count,
+                   in: id, query: query, spoken: spoken)
+            return
+        }
+        var host = WebSearch.host(kind) ?? name
+        var bytes = 0
+        var searches = 0
+        do {
+            var paused: [[String: Any]]?
+            var reply: WebSearch.Reply?
+            for _ in 0...PriceCheck.maxContinuations {
+                // Built afresh each time from the settings as they are now, so switching web search
+                // off stops the next send.
+                let request = try WebSearch.request(vault.webSearch, brain: brainSettings, on: vault.webSearchOn,
+                                                    apiKey: vault.brainKey(for: kind), search: search,
+                                                    searches: max(vault.webSearch.allowance(on: Date()) - searches, 0),
+                                                    paused: paused)
+                host = request.url?.host ?? host
+                bytes = request.httpBody?.count ?? 0
+                let sent = try await GuardedHTTP.send(request, networkGuard: vault.webSearchGuard(searchingWith: kind))
+                bytes = 0
+                guard state == .unlocked else { return }
+                update { $0.record(EgressRecord(host: sent.host, purpose: WebSearch.purpose, sources: [.webSearch],
+                                                 bytesSent: sent.bytesSent, sentText: search.text, removed: search.removed)) }
+                let read = try WebSearch.reply(from: sent.data, kind: kind)
+                searches += read.searches
+                paused = read.paused
+                reply = read
+                if paused == nil { break }
+            }
+            let results = reply.map { WebSearch.results(from: $0, seenAt: now) } ?? []
+            finish(search, results: results, searches: searches, host: host, bytes: nil, in: id, query: query, spoken: spoken)
+        } catch let refusal as WebSearch.Refusal {
+            countSearches(searches)
+            say(refusal == .noSearchesLeft ? (webSearchProblem ?? "That's today's web searches used.")
+                    : (webSearchProblem ?? "Nothing was sent."),
+                to: id, web: WebTurn(query: query, stage: .settled), spoken: spoken)
+        } catch BrainError.provider(let status, _) {
+            // The request reached the provider, so it is in the Sent log even though it failed.
+            if bytes > 0, state == .unlocked {
+                update { $0.record(EgressRecord(host: host, purpose: WebSearch.purpose, sources: [.webSearch], bytesSent: bytes,
+                                                 sentText: search.text, removed: search.removed)) }
+            }
+            countSearches(searches)
+            let words = status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, Brain."
+                                                       : "\(name) answered with an error (\(status))."
+            say(words, to: id, web: WebTurn(query: query, stage: .settled, sent: search), spoken: spoken)
+        } catch is NetworkGuardError {
+            say("Web search isn't switched on for \(name), so nothing was sent.", to: id,
+                web: WebTurn(query: query, stage: .settled), spoken: spoken)
+        } catch {
+            countSearches(searches)
+            say("The web search didn't finish.", to: id, web: WebTurn(query: query, stage: .settled), spoken: spoken)
+        }
+    }
+
+    private func finish(_ search: CleanSearch, results: [WebResult], searches: Int, host: String, bytes: Int?,
+                        in id: Exchange.ID, query: String, spoken: Bool) {
+        if let bytes {
+            // The UI-test stand-in logs the line a real search would, in its throwaway vault.
+            update { $0.record(EgressRecord(host: host, purpose: WebSearch.purpose, sources: [.webSearch], bytesSent: bytes,
+                                             sentText: search.text, removed: search.removed)) }
+        }
+        countSearches(searches)
+        lastCleanSearch = search
+        say(WebSearch.spoken(results), to: id, web: WebTurn(query: query, stage: .found(results), sent: search),
+            spoken: spoken, sentTo: host)
+    }
+
+    private func countSearches(_ searches: Int) {
+        guard searches > 0, state == .unlocked else { return }
+        update { $0.webSearch.count(searches, on: Date()) }
+    }
+
+    /// The brains with a key saved, for "Search with ChatGPT instead?".
+    private var keyedBrains: [BrainKind] {
+        BrainKind.allCases.filter { $0.usesYourKey && vault.brainKey(for: $0) != nil }
+    }
+
+    /// Shows the words on the turn and reads them out when you spoke, or asked for answers aloud.
+    private func say(_ words: String, to id: Exchange.ID, web: WebTurn?, spoken: Bool, sentTo: String? = nil) {
+        answer(id, reply: words, web: web, sentTo: sentTo)
+        if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice.identifier) }
+    }
+
+    // MARK: Switching it on
+
+    /// Settings, Connections, Web search: switched on for Ask's brain, having read its screen.
+    func agreeToWebSearch(perQuestion: Int, perDay: Int) {
+        let kind = brain(for: .ask).kind
+        guard WebSearch.supports(kind) else { return }
+        update { $0.agreeToWebSearch(kind, perQuestion: perQuestion, perDay: perDay) }
+    }
+
+    func switchOffWebSearch() {
+        update { $0.switchOffWebSearch() }
+    }
+
+    func setWebSearchCaps(perQuestion: Int? = nil, perDay: Int? = nil) {
+        update {
+            if let perQuestion { $0.webSearch.perQuestion = perQuestion }
+            if let perDay { $0.webSearch.perDay = perDay }
+        }
+    }
+}

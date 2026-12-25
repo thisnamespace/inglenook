@@ -477,6 +477,7 @@ struct ConversationThread: View {
         if !exchange.pasted, let shortcut = AskShortcut.match(exchange.question),
            shortcut.isAvailable(policy: model.vault.policy) { return true }
         guard let result = exchange.result else { return exchange.error != nil && !exchange.alternatives.isEmpty }
+        if let web = exchange.web, web.waits || !web.results.isEmpty || web.sent != nil { return true }
         return !result.done.isEmpty || !result.doneForYou.isEmpty || !result.refused.isEmpty || !result.mentions.isEmpty
             || result.proposedSkills > 0
             || result.proposed.contains { id in model.pending.contains { $0.id == id } || outcomes[id] != nil }
@@ -486,6 +487,10 @@ struct ConversationThread: View {
         if !exchange.pasted {
             // A screen of Inglenook's own that does this, if the question asks for one.
             AskShortcutRow(question: exchange.question)
+        }
+        if let web = exchange.web {
+            // Results, or Yes and Skip while web search waits for an answer.
+            WebTurnRows(exchange: exchange, turn: web, disabled: thinking)
         }
         if let result = exchange.result {
             // By position: the same message can come back twice, such as two unusable facts.

@@ -91,6 +91,13 @@ public enum WebSearchIntent: Sendable, Hashable {
         }
     }
 
+    /// True when the words ask for the web in so many words, such as "search the web for", so
+    /// Inglenook says web search is off rather than answering some other way.
+    public static func asksForTheWeb(_ question: String) -> Bool {
+        let text = strippedOpening(SearchShield.normalised(question).trimmingCharacters(in: .whitespacesAndNewlines))
+        return firm.contains { after($0, in: text) != nil }
+    }
+
     /// The phrases alone. Used when Apple's on-device model isn't available.
     /// - Parameter lastSearch: the last cleaned search in this conversation, for follow-ups.
     public static func read(_ question: String, lastSearch: String? = nil) -> WebSearchIntent {

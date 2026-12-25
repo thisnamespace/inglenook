@@ -345,9 +345,12 @@ public struct Vault: Codable, Sendable, Equatable {
 
     /// The guard for a search: only the host of the brain web search was agreed to for, while Ask
     /// uses that brain, and nothing a source or another brain declares.
-    public var webSearchGuard: NetworkGuard {
-        let ask = brain(for: .ask).kind
-        guard webSearchOn, ask == webSearch.kind, let host = WebSearch.host(ask) else { return NetworkGuard(allowing: []) }
+    public var webSearchGuard: NetworkGuard { webSearchGuard(searchingWith: brain(for: .ask).kind) }
+
+    /// The guard for a search with `kind`: Ask's brain, or the one "Search with ChatGPT instead?"
+    /// offered. Only the host of the brain web search was agreed to for, and nothing else.
+    public func webSearchGuard(searchingWith kind: BrainKind) -> NetworkGuard {
+        guard webSearchOn, kind == webSearch.kind, let host = WebSearch.host(kind) else { return NetworkGuard(allowing: []) }
         return NetworkGuard(allowing: [host])
     }
 

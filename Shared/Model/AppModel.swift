@@ -159,6 +159,8 @@ final class AppModel {
         var alternatives: [BrainSettings] = []
         /// An answer the user pasted back from the Claude app, rather than a question.
         var pasted = false
+        /// A turn web search answered, or that waits for "yes" or "skip". In memory only.
+        var web: WebTurn?
     }
 
     /// The consent sheet waiting for an answer, before the first send to a brain off the device.
@@ -1057,6 +1059,10 @@ final class AppModel {
         let policy = vault.policy
         // The rest of this conversation waits too: the brain's reply to it goes back as history.
         if handedOver { threadSawOthers = true }
+        // A question for the web, or an answer to "Shall I search the web?", goes to web search
+        // instead of the brain. Only from Ask's own brain: a brain tapped after a failure answers as asked.
+        if feature == .ask, brain == nil,
+           await answerFromWeb(text, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         let mark = SendMark()
         do {
             // Earlier turns go only to the brain they were said to: another brain starts afresh.
@@ -1083,6 +1089,37 @@ final class AppModel {
             exchanges[index].alternatives = alternatives(after: error, tried: settings)
             if spoken { AnswerSpeaker.shared.speak("That didn't work. \(reason)", voice: vault.voice.identifier) }
         }
+    }
+
+    /// Web search's answer to a turn (`AppModel+WebSearch.swift`). The words go in the bubble and,
+    /// said aloud, are what hands-free hears; they are not history for the brain, since a web page
+    /// is someone else's words.
+    func answer(_ id: Exchange.ID, reply: String, web: WebTurn?, sentTo: String? = nil) {
+        guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
+        var result = AskResult(reply: reply)
+        result.sentTo = sentTo
+        if sentTo != nil { result.sentSources = [.webSearch] }
+        exchanges[index].result = result
+        exchanges[index].web = web
+        threadTouchedAt = Date()
+    }
+
+    /// A turn of web search's own, such as a tap on Search anyway, which shows as yours.
+    func appendExchange(_ exchange: Exchange) {
+        exchanges.append(exchange)
+    }
+
+    /// The turn before this one, when it is still waiting for "yes" or "skip".
+    func waitingWebTurn(before id: Exchange.ID) -> (id: Exchange.ID, turn: WebTurn)? {
+        guard let index = exchanges.firstIndex(where: { $0.id == id }), index > 0,
+              let turn = exchanges[index - 1].web, turn.waits else { return nil }
+        return (exchanges[index - 1].id, turn)
+    }
+
+    /// Settles a turn that waited, so its buttons go.
+    func settle(_ id: Exchange.ID) {
+        guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
+        exchanges[index].web?.stage = .settled
     }
 
     /// Asks a turn that failed again, with a brain the user tapped. The failed turn stays in the
@@ -1113,6 +1150,7 @@ final class AppModel {
         conversation.clear()
         exchanges = []
         threadSawOthers = false
+        lastCleanSearch = nil
         threadTouchedAt = nil
     }
 
@@ -1199,6 +1237,10 @@ final class AppModel {
     /// such as an invitation. The brain's own replies go back to it as history, so later turns
     /// are treated the same way until the conversation starts afresh.
     @ObservationIgnored private var threadSawOthers = false
+
+    /// The last search this conversation sent, after the shield: the only thing a follow-up such
+    /// as "what about under £20?" builds on, and all Apple's model sees of the thread when it decides.
+    var lastCleanSearch: CleanSearch?
 
     /// - Parameter feature: which feature asked. Its brain answers, unless `brain` names another,
     ///   and everything after follows that brain: what it sees, the consent sheet, the Sent log
