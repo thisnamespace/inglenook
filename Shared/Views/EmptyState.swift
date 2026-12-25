@@ -54,10 +54,11 @@ struct FooterText: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        // Footers are where a host is named: what an answer went to, and what Inglenook may contact.
-        Text(text.addressesKeptWhole)
+        // Plain, with no invisible characters to keep an address whole: in a footer they made the
+        // audit find the text clipped on an iPad at the large sizes (25 Dec 2026), with or without
+        // a label of the plain words. So a footer may still hyphenate a long host.
+        Text(text)
             .foregroundStyle(Brand.inkMuted)
-            .accessibilityLabel(text)
     }
 }
 
