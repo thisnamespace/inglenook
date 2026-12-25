@@ -101,34 +101,30 @@ private struct AsksFromHere: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // The system's hard edge, not the soft one, so the rows under the bar don't read
-            // through the glass behind the field's words.
-            .scrollEdgeEffectStyle(barShows ? .hard : nil, for: .bottom)
-            // A bar, not an inset: the list fades out under it, behind the system's scroll edge
-            // effect, as it does under the tab bar (docs/design/native.md). Nothing is drawn behind
-            // the field: the bar is the system's.
+            // A bar, not an inset: the list reaches it as it does the tab bar (docs/design/native.md).
             .safeAreaBar(edge: .bottom) {
                 if barShows {
                     Button {
                         asking = true
                     } label: {
-                        Label(label, systemImage: "bubble.left")
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .padding(.horizontal, 16)
-                            // `Color.primary`, words and symbol: the tint fails the audit's contrast
-                            // check on glass.
-                            .foregroundStyle(Color.primary)
-                            .contentShape(.rect(cornerRadius: 22))
-                            // The Ask field floats over the list on the system's glass, as the tab
-                            // bar below it does, and in the same shape as the Ask tab's own field.
-                            // Glass under plain words, as there and on the result banner: with a
-                            // glass button's style the tab audits found words they couldn't read.
-                            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
+                        Label {
+                            // `Color.primary`: the tint on a bordered button's fill fails the
+                            // accessibility audit's contrast check.
+                            Text(label).foregroundStyle(Color.primary)
+                        } icon: {
+                            Image(systemName: "bubble.left")
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.bordered)
                     .accessibilityHint("Opens Ask over this screen")
                     .padding(.horizontal)
                     .padding(.vertical, 8)
+                    // Opaque. Each see-through way was tried on 25 Dec 2026, on an iPad mini: the
+                    // field on glass, on the bar material, the bar material behind the whole bar,
+                    // and no fill over the system's hard scroll edge. In each the audit sampled the
+                    // rows behind the field's words and failed their contrast.
+                    .background(.background)
                 }
             }
             // At the accessibility sizes the full-width bar wrapped to four lines and, with the tab
