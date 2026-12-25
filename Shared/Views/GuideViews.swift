@@ -56,7 +56,7 @@ struct SetupSection: View {
             } header: {
                 Text("Start here")
             } footer: {
-                FooterText("Everything is off until you switch it on. You can change each of these later in Settings.")
+                FooterText(SetupStep.startHereFooter)
             }
         }
     }

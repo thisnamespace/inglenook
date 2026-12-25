@@ -28,7 +28,9 @@ private struct SwitchOnChoices: View {
         let manifest = ConnectorManifest.manifest(for: id)
         ForEach(manifest.accessChoices.filter { $0 > .off }, id: \.self) { level in
             ChoiceRow(title: manifest.label(for: level),
-                      line: OnboardingStep.accessLine(level, reminders: id == .reminders)) {
+                      line: OnboardingStep.accessLine(level, reminders: id == .reminders,
+                                                      grant: model.vault.policy.grant(for: id),
+                                                      brains: model.vault.brainsInUse.map(\.kind))) {
                 Task {
                     var grant = model.vault.policy.grant(for: id)
                     grant.access = level
@@ -77,7 +79,8 @@ struct SourceOffRows: View {
             }
         case .notAsked:
             EmptyState(title: id.offTitle, systemImage: id.offSymbol,
-                       message: "Inglenook reads them on this device only.")
+                       message: PrivacyLines.readLine(for: id, policy: model.vault.policy,
+                                                         brains: model.vault.brainsInUse.map(\.kind)))
             SwitchOnChoices(id: id, refused: $refused)
             if refused { SystemRefusedRows(id: id) }
         }
@@ -99,7 +102,8 @@ struct SourceOffCard: View {
         case .notAsked:
             VStack(alignment: .leading, spacing: 16) {
                 EmptyState(title: id.offTitle, systemImage: id.offSymbol,
-                           message: "Inglenook reads them on this device only.")
+                           message: PrivacyLines.readLine(for: id, policy: model.vault.policy,
+                                                         brains: model.vault.brainsInUse.map(\.kind)))
                 VStack(alignment: .leading, spacing: 16) {
                     SwitchOnChoices(id: id, refused: $refused)
                         .frame(minHeight: 44)
