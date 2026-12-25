@@ -35,7 +35,7 @@ struct AskPage: View {
             // A turn handed over from Break this down or another feature with a brain of its own
             // shows here even when Ask's brain can't run on this phone.
             if model.brainAvailable || !model.exchanges.isEmpty {
-                ConversationThread(question: questionBinding, footer: AskFooter.text(model))
+                ConversationThread(question: questionBinding, focusesOnAppear: overAnotherScreen)
             } else {
                 quickAddForm
             }
@@ -51,7 +51,8 @@ struct AskPage: View {
                         question = ""
                         Task { await model.say(prompt, feature: .breakDown, handedOver: true) }
                     } label: {
-                        Label("Sort what's on my mind", systemImage: "list.bullet.indent")
+                        // Words, not a symbol: a list symbol alone in the toolbar didn't say what it opens.
+                        Text("Sort into tasks")
                     }
                     .disabled(DayShaping.brainDump(question) == nil)
                     .accessibilityHint("Turns what you have typed into separate tasks for you to confirm")
@@ -138,7 +139,9 @@ struct ConversationThread: View {
     @ScaledMetric(relativeTo: .body) private var sendSide: CGFloat = 30
     @Environment(AppModel.self) private var model
     @Binding var question: String
-    let footer: String
+    /// True in the sheet the Ask bar opens: the field takes the keyboard at once, so the bar is
+    /// one tap to typing. Not on the Ask tab, where the thread is what you came to read.
+    var focusesOnAppear = false
     @State private var confirmed: [String] = []
     /// What happened to each change confirmed or skipped under an answer.
     @State private var outcomes: [AppModel.PendingAction.ID: String] = [:]
@@ -160,7 +163,21 @@ struct ConversationThread: View {
         model.exchanges.last.map { $0.result == nil && $0.error == nil } ?? false
     }
 
+    #if os(iOS)
+    /// Whether to offer the hand-over to the Claude app, and pasting its answer back. Only when
+    /// Ask's brain is one that leaves the device, so the family has already chosen to share with a
+    /// cloud brain: not when Apple's on-device brain is Ask's brain or gave the last answer. Not with
+    /// Claude, ChatGPT or Gemini on your own key, which is already a strong brain. And not while a
+    /// change waits for a tap, when Confirm and Skip are what the screen is asking for.
+    private var offersClaudeApp: Bool {
+        guard let last = model.exchanges.last, model.pending.isEmpty else { return false }
+        guard model.brain(for: .ask).kind.leavesDevice, !model.hasBrainOnYourKey else { return false }
+        return last.brain?.kind != .onDevice
+    }
+    #endif
+
     var body: some View {
+        let footer = AskFooter.words(model)
         ScrollViewReader { proxy in
             List {
                 if model.exchanges.isEmpty {
@@ -176,7 +193,7 @@ struct ConversationThread: View {
                             .disabled(thinking)
                         }
                     } footer: {
-                        FooterText(footer)
+                        FooterText(footer.text)
                     }
                 }
 
@@ -196,9 +213,7 @@ struct ConversationThread: View {
                 }
 
                 #if os(iOS)
-                // With Claude, ChatGPT or Gemini on your own key, Inglenook already has a strong brain,
-                // so there's no point offering to carry on in the Claude app.
-                if !model.exchanges.isEmpty && !model.hasBrainOnYourKey {
+                if offersClaudeApp {
                     ContinueInClaudeSection(disabled: thinking)
                 }
                 #endif
@@ -219,7 +234,14 @@ struct ConversationThread: View {
                     Section {
                         EmptyView()
                     } footer: {
-                        FooterText(footer)
+                        FooterText(footer.text)
+                    }
+                    // The send the footer speaks of, one tap away. Under the footer, so it is in
+                    // view at the end of the thread at the largest text sizes too.
+                    if footer.listedInSentLog {
+                        Section {
+                            NavigationLink("Sent log") { LedgerView() }
+                        }
                     }
                     // The end of the thread, to scroll to. A row of its own, under the footer: a
                     // section with no rows gave the list nothing to find, so a thread put back
@@ -321,6 +343,10 @@ struct ConversationThread: View {
             .onChange(of: model.pending.count) { _, _ in
                 withAnimation { scrollToNewest(proxy) }
             }
+            .onAppear {
+                // With a change waiting, the keyboard would cover its Confirm and Skip.
+                if focusesOnAppear && model.pending.isEmpty { typing = true }
+            }
             .task {
                 guard !model.exchanges.isEmpty else { return }
                 // Once the rows are laid out: a scroll asked for before that goes nowhere.
@@ -355,16 +381,18 @@ struct ConversationThread: View {
                 .accessibilityAddTraits(.isStaticText)
                 .accessibilityLabel("\(AskAttribution.spoken(exchange)): \(reply)")
             }
-            // Under every answer: which brain gave it, and whether the question left this device.
+            // Under every answer, once: which brain gave it, and whether the question left this
+            // device. The badge names the brain, so no line above it says so again.
             // An answer pasted back from the Claude app was read here by plain code, so it has no badge.
-            VStack(alignment: .leading, spacing: 4) {
-                Text(AskAttribution.written(exchange))
-                    .font(.footnote)
-                    .foregroundStyle(Brand.inkMuted)
-                    // The answer's own label already says it.
-                    .accessibilityHidden(true)
+            Group {
                 if exchange.brain != nil {
-                    BoundaryBadge(leavesTo: result.sentTo)
+                    BoundaryBadge(leavesTo: result.sentTo, by: AskAttribution.written(exchange))
+                } else {
+                    Text(AskAttribution.written(exchange))
+                        .font(.footnote)
+                        .foregroundStyle(Brand.inkMuted)
+                        // The answer's own label already says it.
+                        .accessibilityHidden(true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -400,7 +428,10 @@ struct ConversationThread: View {
             ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
             // Made without asking, because the user chose "Allow and tell me".
             ForEach(result.doneForYou) { DoneForYouRow(item: $0) }
-            ForEach(Array(result.refused.enumerated()), id: \.offset) { Label("Not allowed: \($0.element)", systemImage: "nosign") }
+            // What `ActionValidator` refused (rule 4), with the screen that changes the grant.
+            ForEach(Array(result.refused.enumerated()), id: \.offset) { refusal in
+                RefusedChangeRow(reason: refusal.element, source: result.refusedSources[refusal.offset])
+            }
             // The events, reminders and facts the answer is about, drawn from Inglenook's own data.
             ForEach(result.mentions) { item in
                 MentionedItemRow(item: item) { problem = $0 }
@@ -504,12 +535,14 @@ extension Surface {
 /// always Inglenook's or Claude's own, never the brain's in place of Inglenook's (AGENTS.md, The name).
 @MainActor
 enum AskAttribution {
-    /// Under the bubble: "Answered by Claude (Anthropic)", with the feature first when it wasn't Ask.
+    /// Under the bubble, in the boundary badge: "Claude (Anthropic)", with the feature first when
+    /// it wasn't Ask. With no brain, a line of its own.
     static func written(_ exchange: AppModel.Exchange) -> String {
         guard let brain = exchange.brain else {
             return exchange.pasted ? "Claude's answer, pasted by you. Read on this device." : "Answered by Inglenook"
         }
-        return exchange.feature == .ask ? "Answered by \(brain.kind.name)" : "\(exchange.feature.name), answered by \(brain.kind.name)"
+        let name = AskFooterWords.noun(brain.kind)
+        return exchange.feature == .ask ? name : "\(exchange.feature.name), \(name)"
     }
 
     /// For VoiceOver, before the reply: "Inglenook answered, by Claude (Anthropic)".
@@ -517,6 +550,24 @@ enum AskAttribution {
         if exchange.pasted { return "Claude answered, pasted by you" }
         guard let brain = exchange.brain else { return "Inglenook answered" }
         return "Inglenook answered, by \(brain.kind.name)"
+    }
+}
+
+/// A change `ActionValidator` refused, under the answer that proposed it: what wasn't done and,
+/// when a grant is why, a way straight to the screen that changes it. Opening that screen changes
+/// nothing by itself: the person sets the grant, and the brain's next proposal is checked against
+/// it as always (rule 4).
+struct RefusedChangeRow: View {
+    @Environment(AppModel.self) private var model
+    let reason: String
+    let source: ConnectorID?
+
+    var body: some View {
+        Label(RefusedChangeWords.row(reason: reason, source: source, policy: model.vault.policy), systemImage: "nosign")
+        if let source {
+            let manifest = ConnectorManifest.manifest(for: source)
+            NavigationLink("Change \(manifest.name) in Settings") { ConnectorView(manifest: manifest) }
+        }
     }
 }
 

@@ -174,8 +174,9 @@ final class DeviceFlowTests: FlowTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "The keyboard stayed up after Return.")
         snap("Shortcut on the list")
 
-        ask("Turn the lights off", expecting: "Turning them off.")
-        XCTAssertTrue(text(containing: "Not allowed:").waitForExistence(timeout: 5), "A Shortcut not on the list wasn't refused.")
+        // The brain said "Turning them off.", which isn't shown: nothing was run.
+        ask("Turn the lights off", expecting: "That change wasn't made. The reason is below.")
+        XCTAssertTrue(text(containing: "Not done:").waitForExistence(timeout: 5), "A Shortcut not on the list wasn't refused.")
         XCTAssertFalse(app.buttons["Confirm"].exists, "A Shortcut not on the list was offered.")
         snap("Shortcut not on the list refused")
 

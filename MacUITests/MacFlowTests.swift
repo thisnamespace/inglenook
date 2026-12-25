@@ -77,8 +77,9 @@ final class MacFlowTests: XCTestCase {
         ask("When is swimming?", expecting: "Swimming is at half past five.")
         snap("Answer in Ask")
 
-        ask("Please remember Sam swims on Tuesdays", expecting: "I'll keep that.")
-        XCTAssertTrue(text(containing: "Not allowed:").waitForExistence(timeout: 5), "A change to Memory, which is off, wasn't refused.")
+        // The brain said "I'll keep that.", which isn't shown: nothing was kept.
+        ask("Please remember Sam swims on Tuesdays", expecting: "That change wasn't made. The reason is below.")
+        XCTAssertTrue(text(containing: "Not done.").waitForExistence(timeout: 5), "A change to Memory, which is off, wasn't refused.")
         XCTAssertFalse(app.buttons["Confirm"].exists, "A change to Memory was offered while Memory is off.")
         snap("Change refused")
     }

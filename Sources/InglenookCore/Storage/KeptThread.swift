@@ -84,6 +84,9 @@ public struct KeptExchange: Codable, Sendable, Equatable {
     /// its Undo lasted five minutes and is not kept.
     public var done: [String]
     public var refused: [String]
+    /// For a refusal a grant made, by its place in `refused`: the source whose screen in Settings
+    /// changes it. Nil in a thread kept before this was added.
+    public var refusedSources: [Int: ConnectorID]?
     public var sentTo: String?
     /// The changes this answer proposed, by `KeptPending.id`, so they show under it again.
     public var proposed: [UUID]
@@ -92,7 +95,7 @@ public struct KeptExchange: Codable, Sendable, Equatable {
 
     public init(question: String, feature: BrainFeature = .ask, handedOver: Bool = false, brain: BrainSettings? = nil,
                 pasted: Bool = false, reply: String, done: [String] = [], refused: [String] = [], sentTo: String? = nil,
-                proposed: [UUID] = [], sawOthers: Bool = false) {
+                proposed: [UUID] = [], sawOthers: Bool = false, refusedSources: [Int: ConnectorID]? = nil) {
         self.question = question
         self.feature = feature
         self.handedOver = handedOver
@@ -101,6 +104,7 @@ public struct KeptExchange: Codable, Sendable, Equatable {
         self.reply = reply
         self.done = done
         self.refused = refused
+        self.refusedSources = refusedSources
         self.sentTo = sentTo
         self.proposed = proposed
         self.sawOthers = sawOthers
