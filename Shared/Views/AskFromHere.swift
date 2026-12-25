@@ -136,8 +136,11 @@ private struct AsksFromHere: ViewModifier {
             // instead, a fixed size, with the same words for VoiceOver; the Ask tab's badge says how
             // many changes wait. It floats over the list rather than sitting in a bar: a bar the
             // width of the screen took the taps meant for a row showing through beside the button.
-            // The list keeps room at its foot, so its last row scrolls clear of the button.
-            .safeAreaPadding(.bottom, shows && typeSize.isAccessibilitySize ? compactRoom : 0)
+            // The list keeps room at its foot, so its last row scrolls clear of the button. A
+            // content margin on the scroll content, the system's own room at the end of a list:
+            // padding the safe area left the last row under the button when scrolled to the end.
+            // Nil below the accessibility sizes, so the list keeps its own margin there.
+            .contentMargins(.bottom, shows && typeSize.isAccessibilitySize ? compactRoom : nil, for: .scrollContent)
             .overlay(alignment: .bottomTrailing) {
                 if shows, typeSize.isAccessibilitySize {
                     Button {
