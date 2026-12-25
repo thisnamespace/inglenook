@@ -141,7 +141,7 @@ struct BrainRoutingTests {
         vault.setOfferedModels(["claude-haiku-5", "claude-opus-5"], for: .claude)
         #expect(BrainRouting.models(for: .claude, in: vault) == ["claude-opus-5", BrainKind.claude.defaultModel, "claude-haiku-5"])
         #expect(BrainRouting.label(BrainChoice(kind: .claude, model: "claude-haiku-5"), in: vault) == "Claude (Anthropic), claude-haiku-5")
-        #expect(BrainRouting.label(BrainChoice(kind: .onDevice), in: vault) == "On this device (Apple)")
+        #expect(BrainRouting.label(BrainChoice(kind: .onDevice), in: vault) == "Apple's on-device brain")
         // Removing the key forgets the models it listed.
         vault.setBrainKey(nil, for: .claude)
         #expect(vault.offeredModels(for: .claude).isEmpty)
