@@ -181,7 +181,7 @@ public enum OnboardingStep: String, Sendable, CaseIterable, Identifiable {
         case .briefing: "The morning notification, the widget and Siri work without Face ID, so you choose how much they may show."
         case .brain: "A brain answers in Ask and proposes changes for you to confirm. Inglenook works without one."
         case .lock: "Inglenook opens with Face ID, Touch ID or your passcode."
-        case .done: "Here is what you chose. Today is ready."
+        case .done: "Today is ready."
         }
     }
 
@@ -192,6 +192,8 @@ public enum OnboardingStep: String, Sendable, CaseIterable, Identifiable {
         switch self {
         case .calendars: PrivacyLines.readLine(for: .calendar, policy: policy, brains: brains)
         case .reminders: PrivacyLines.readLine(for: .reminders, policy: policy, brains: brains)
+        // With calendars on, the screen opens on the family's own day.
+        case .done where policy.grant(for: .calendar).access >= .read: "Here is your day, as Today will show it."
         default: detail
         }
     }

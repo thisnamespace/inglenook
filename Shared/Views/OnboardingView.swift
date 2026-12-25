@@ -32,6 +32,8 @@ struct OnboardingView: View {
     @State private var drafts: [ConnectorID: PersonTagDraft] = [:]
     /// Skip was tapped under "Which one are you?". Only on screen: nothing is kept for it (rule 6).
     @State private var skippedOwner = false
+    /// "See what you chose" is open on the last screen. Only on screen.
+    @State private var showsChoices = false
 
     init(fromSettings: Bool = false) {
         _reviewing = State(initialValue: fromSettings)
@@ -456,16 +458,21 @@ struct OnboardingView: View {
 
     // MARK: What was chosen
 
+    /// The family's own day first, so the person sees Inglenook working on it, then what was
+    /// chosen behind "See what you chose". The event is the one read live a moment ago, held in
+    /// memory as Today holds it, and nothing of it is kept (rule 6).
     private var summary: some View {
         let vault = model.vault
         return Group {
+            firstEvent
             Section {
-                ForEach(OnboardingStep.questions) { asked in
-                    ValueRow(asked.answerTitle, value: asked.answer(in: vault))
+                DisclosureGroup("See what you chose", isExpanded: $showsChoices) {
+                    ForEach(OnboardingStep.questions) { asked in
+                        ValueRow(asked.answerTitle, value: asked.answer(in: vault))
+                    }
                 }
             } footer: {
-                FooterText((compact ? stateDetail + " " : "")
-                           + "All of this can be changed in Settings, and this guide can be opened again from there.")
+                FooterText("All of this can be changed in Settings, and this guide can be opened again from there.")
             }
             Section {
                 Toggle("Show tips", isOn: Binding(
@@ -473,6 +480,49 @@ struct OnboardingView: View {
                     set: { on in model.update { $0.app.showTips = on } }))
             } footer: {
                 FooterText("Short lines under a list that say how it works. Switch them off once you know your way around.")
+            }
+        }
+    }
+
+    /// Today's first event still to come, or the next after today, with whose it is and any clash.
+    /// With calendars off, it says so and offers the calendars question again, here.
+    @ViewBuilder private var firstEvent: some View {
+        if model.vault.policy.grant(for: .calendar).access >= .read {
+            let now = Date()
+            let shown = SetUpFirstEvent.pick(events: model.events, now: now, calendar: .current,
+                                             namesOnCalendars: !model.vault.people.isEmpty)
+            Section {
+                if let lead = shown.lead {
+                    Text(lead)
+                }
+                if let event = shown.event {
+                    // Today's own row: whose it is, and any clash in words.
+                    // "In 25 minutes" today; one on now already says so over it.
+                    EventRow(event: event, countdown: event.start > now
+                             ? DayTimeline.countdown(event, now: now, calendar: .current) : nil)
+                        .accessibilityIdentifier("set-up-first-event")
+                }
+            } header: {
+                SectionHeader(shown.heading)
+            } footer: {
+                FooterText((compact ? stateDetail + " " : "") + shown.footer)
+            }
+        } else {
+            Section {
+                Label {
+                    Text(SetUpFirstEvent.calendarsOff)
+                } icon: {
+                    Image(systemName: "calendar.badge.exclamationmark").foregroundStyle(Brand.inkMuted)
+                }
+                // The same question as before, opened on its own: Done comes back here.
+                Button("Choose for calendars") {
+                    show(.calendars)
+                    single = true
+                }
+            } header: {
+                SectionHeader("Today")
+            } footer: {
+                if compact { FooterText(stateDetail) }
             }
         }
     }
