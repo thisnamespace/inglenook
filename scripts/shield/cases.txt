@@ -197,48 +197,48 @@ James Mensah born 7 July 1950 | James;Mensah;1950 | |
 Hillside Primary uniform for Isla | Isla | Hillside Primary | uniform
 St Barnabas school jumper for Will age 6 | Will | St Barnabas | jumper
 parking near Leeds General Infirmary where I work | | Leeds General Infirmary | parking
-ADHD fidget toys for Daisy | Daisy | ADHD | fidget
-coeliac friendly birthday cake for Izzy | Izzy | coeliac | cake
-epilepsy alarm for Theo's bed | Theo | epilepsy | alarm
+ADHD fidget toys for Daisy | Daisy | | fidget;ADHD
+coeliac friendly birthday cake for Izzy | Izzy |  | cake;coeliac
+epilepsy alarm for Theo's bed | Theo |  | alarm;epilepsy
 present for my friend Jasmine Patel | | Jasmine;Patel | present
 Mrs Hargreaves leaving gift from the class | | Hargreaves | gift
 Kirkstall Valley Primary term dates | | Kirkstall Valley Primary | term
 Sam's office at Deloitte Leeds, where to park | Sam | Deloitte |
-insulin cool bag for Rose | Rose | insulin | bag
-autism friendly cinema for William | William | autism | cinema
-asthma inhaler spacer for Billy | Billy | asthma |
+insulin cool bag for Rose | Rose |  | bag;insulin
+autism friendly cinema for William | William |  | cinema;autism
+asthma inhaler spacer for Billy | Billy |  | asthma
 Ollie from Will's class, party ideas | Will | Ollie | party
 Oakwood Nursery fees | | Oakwood Nursery | fees
 Dr Ahmed's surgery opening times | | Ahmed | opening
 Priya's work at Arup christmas party outfit | Priya | Arup | outfit
 Leeds Grammar School open day for Daisy | Daisy | Leeds Grammar School | open
 physio for Rosie's knee | Rosie | knee | physio
-dyslexia books for Isla | Isla | dyslexia | books
+dyslexia books for Isla | Isla |  | books;dyslexia
 gluten free pizza for Sam's coeliac disease | Sam | coeliac | pizza
 present for Mr Thornton, Will's teacher | Will | Thornton | present
 Brownies uniform for Isla's pack at St Chad's | Isla | St Chad's | uniform
 Rose works at Barclays, commuter bike | Rose | Barclays | bike
-anxiety books for Daisy age 12 | Daisy | anxiety | books
-cerebral palsy friendly days out for Theo | Theo | cerebral palsy | days
+anxiety books for Daisy age 12 | Daisy |  | books;anxiety
+cerebral palsy friendly days out for Theo | Theo |  | days;cerebral palsy
 birthday present for Noah Fitzgerald in Isla's class | Isla | Noah;Fitzgerald | present
 sleepover gifts for Izzy and her friend Maya | Izzy | Maya | gifts
-diabetes snacks for Grandad James | James | diabetes | snacks
+diabetes snacks for Grandad James | James |  | snacks;diabetes
 Headingley swimming club kit for Izzy | Izzy | Headingley | kit
 Sam's manager Karen's leaving card | Sam | Karen | card
-eczema cream for Teddy | Teddy | eczema | cream
+eczema cream for Teddy | Teddy |  | cream;eczema
 Roundhay School uniform shop for Daisy | Daisy | Roundhay School | uniform
 my doctor at Kirkstall Health Centre | | Kirkstall Health Centre |
-ear infection drops for Will | Will | ear infection | drops
+ear infection drops for Will | Will |  | drops;ear infection
 Rosie's colleague Dev is leaving | Rosie | Dev |
-wheelchair accessible days out for Grandad James | James | wheelchair |
+wheelchair accessible days out for Grandad James | James |  | wheelchair
 Isla's best friend Freya birthday present | Isla | Freya | present
 Little Acorns nursery for Teddy | Teddy | Little Acorns |
-migraine glasses for Rose | Rose | migraine | glasses
+migraine glasses for Rose | Rose |  | glasses;migraine
 Sam works for Leeds City Council, cycle to work scheme | Sam | Leeds City Council | cycle
-asthma friendly pets for Daisy | Daisy | asthma | pets
+asthma friendly pets for Daisy | Daisy |  | pets;asthma
 Bramley Park Academy PE kit for Will | Will | Bramley Park Academy | PE
 food allergy restaurant for Isla's nut allergy | Isla | nut allergy | restaurant
-autism parent support groups near me | | autism | support
+autism parent support groups near me |  |  | support;autism
 Mrs Okoye from the school, retirement present | | Okoye | retirement
 Theodore's speech therapy toys | Theodore | speech therapy | toys
 Billy's broken arm cast cover for swimming | Billy | broken arm | swimming

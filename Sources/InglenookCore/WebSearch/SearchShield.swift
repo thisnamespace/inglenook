@@ -66,12 +66,19 @@ public struct ShieldPerson: Sendable, Hashable {
     /// Plain, so the model can't reword a description, and no age, so a child's age beside
     /// "someone" doesn't trip its safety checks.
     public var mask: String
+    /// What a search says when a health word stays in it: "a child" or "an adult", with no age or
+    /// likes, so the health word can't be matched to a profile. Later mentions: "the child".
+    public var plain: String
+    public var plainShort: String
 
-    public init(names: [String], description: String, shortDescription: String? = nil, mask: String = "someone") {
+    public init(names: [String], description: String, shortDescription: String? = nil, mask: String = "someone",
+                plain: String? = nil, plainShort: String? = nil) {
         self.names = names
         self.description = description
         self.shortDescription = shortDescription ?? description
         self.mask = mask
+        self.plain = plain ?? description
+        self.plainShort = plainShort ?? plain ?? shortDescription ?? description
     }
 
     /// The words a mask may be, which step 2's findings never take out.

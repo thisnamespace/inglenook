@@ -351,7 +351,7 @@ struct WebSearchShieldTests {
     }
 
     @Test func nothingIsSentWhenTheModelFindsEverything() async throws {
-        let outcome = await Self.clean("Hillside Primary") { _ in ShieldModelResult(found: [ShieldFinding("Hillside Primary", .health)]) }
+        let outcome = await Self.clean("Hillside Primary") { _ in ShieldModelResult(found: [ShieldFinding("Hillside Primary", .workplace)]) }
         guard case .blocked(let block) = outcome else { Issue.record("sent"); return }
         #expect(block.reason == .nothingLeft)
         let sends = Sends()
@@ -375,7 +375,7 @@ struct WebSearchShieldTests {
         // the last check finds a phone number. No word was added, so only step 3 can catch it.
         let outcome = await WebSearchShield.clean("boots size 07700 Isobel 900123", people: [], now: ShieldFamily.now,
                                                   calendar: ShieldFamily.calendar) { _ in
-            ShieldModelResult(found: [ShieldFinding("Isobel", .health)])
+            ShieldModelResult(found: [ShieldFinding("Isobel", .workplace)])
         }
         guard case .blocked(let block) = outcome else { Issue.record("sent"); return }
         #expect(block.reason == .stillFound([.phone]))
@@ -409,12 +409,39 @@ struct WebSearchShieldTests {
         #expect(await sends.count == 0)
     }
 
-    @Test func theModelMayGeneralise() async {
+    @Test func aHealthWordThatHelpsStaysWithoutAgeOrLikes() async {
         let outcome = await Self.clean("ADHD fidget toys for Daisy") { _ in
             ShieldModelResult(found: [ShieldFinding("ADHD", .health)])
         }
         guard case .ready(let search) = outcome else { Issue.record("blocked"); return }
-        #expect(search.text == "fidget toys for a 12-year-old who likes horses")
+        // It helps the search and is no one's, so it stays; Daisy is then only "a child".
+        #expect(search.text == "ADHD fidget toys for a child")
+        #expect(search.removed == [.name])
+    }
+
+    @Test func aHealthWordSaidToBeSomeonesGoes() async {
+        let outcome = await Self.clean("gluten free pizza for Sam's coeliac disease") { text in
+            #expect(text == "gluten free pizza for a relative's coeliac disease")
+            return ShieldModelResult(found: [ShieldFinding("coeliac disease", .health)])
+        }
+        guard case .ready(let search) = outcome else { Issue.record("blocked"); return }
+        #expect(search.text == "gluten free pizza for the 42-year-old's")
         #expect(search.removed == [.name, .health])
+        #expect(WebSearchShield.isSomeones("nut allergy", in: "restaurant for my child's nut allergy"))
+        #expect(WebSearchShield.isSomeones("eczema", in: "cream for my eczema"))
+        #expect(WebSearchShield.isSomeones("a nut allergy", in: "food allergy restaurant for my child's nut allergy"))
+        #expect(!WebSearchShield.isSomeones("autism", in: "autism friendly cinema for my child"))
+        #expect(!WebSearchShield.isSomeones("epilepsy", in: "epilepsy alarm for my child's bed"))
+    }
+
+    @Test func aHealthWordStaysOnlyWithPlainDescriptions() async {
+        // With two people and a like that matters, nobody keeps an age or a like.
+        let outcome = await Self.clean("asthma friendly pets for Daisy and Will") { _ in
+            ShieldModelResult(found: [ShieldFinding("asthma", .health)])
+        }
+        guard case .ready(let search) = outcome else { Issue.record("blocked"); return }
+        #expect(!search.text.contains("year-old"))
+        #expect(!search.text.contains("likes"))
+        #expect(search.text.contains("asthma"))
     }
 }
