@@ -190,6 +190,9 @@ struct EventEditorView: View {
                 if started.map({ now.isWorthKeeping(started: $0) }) ?? true { place.form = .event(now) }
             }
         }
+        // Page-sized on an iPad: as a form sheet at the largest text size it had room for little
+        // more than the Read only note (25 Dec 2026). Every size, as the audit steps the size.
+        .presentationSizing(.page)
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 380)
         #endif
