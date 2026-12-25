@@ -93,31 +93,39 @@ private struct AsksFromHere: ViewModifier {
     /// True when the bar or the button shows: Ask has a brain to answer, or a thread under way.
     private var shows: Bool { model.brainAvailable || !model.exchanges.isEmpty }
 
+    /// True when the full-width bar shows: below the accessibility sizes, which have the round button.
+    private var barShows: Bool { shows && !typeSize.isAccessibilitySize }
+
     /// The round button's room at the foot: 50 points and 6 above and below it.
     private let compactRoom: CGFloat = 62
 
     func body(content: Content) -> some View {
         content
+            // The system's hard edge, not the soft one, so the rows under the bar don't read
+            // through the glass behind the field's words.
+            .scrollEdgeEffectStyle(barShows ? .hard : nil, for: .bottom)
             // A bar, not an inset: the list fades out under it, behind the system's scroll edge
             // effect, as it does under the tab bar (docs/design/native.md). Nothing is drawn behind
-            // the button: the bar is the system's.
+            // the field: the bar is the system's.
             .safeAreaBar(edge: .bottom) {
-                if shows, !typeSize.isAccessibilitySize {
+                if barShows {
                     Button {
                         asking = true
                     } label: {
-                        Label {
-                            // `Color.primary`: the tint fails the audit's contrast check on glass.
-                            Text(label).foregroundStyle(Color.primary)
-                        } icon: {
-                            Image(systemName: "bubble.left")
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Label(label, systemImage: "bubble.left")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .padding(.horizontal, 16)
+                            // `Color.primary`, words and symbol: the tint fails the audit's contrast
+                            // check on glass.
+                            .foregroundStyle(Color.primary)
+                            .contentShape(.rect(cornerRadius: 22))
+                            // The Ask field floats over the list on the system's glass, as the tab
+                            // bar below it does, and in the same shape as the Ask tab's own field.
+                            // Glass under plain words, as there and on the result banner: with a
+                            // glass button's style the tab audits found words they couldn't read.
+                            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
                     }
-                    // The Ask field floats over the list on the system's glass, as the tab bar
-                    // below it does and as the Ask tab's own field does.
-                    .buttonStyle(.glass)
-                    .controlSize(.large)
+                    .buttonStyle(.plain)
                     .accessibilityHint("Opens Ask over this screen")
                     .padding(.horizontal)
                     .padding(.vertical, 8)
