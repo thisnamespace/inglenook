@@ -1260,7 +1260,18 @@ final class AppModel {
                 // The guard refuses before anything goes, so the mark is set only once it has passed.
                 if let url = request.url, (try? networkGuard.check(url)) != nil { sendMark?.host = url.host }
                 // The guard allows this brain's host only, so the send can't reach another feature's brain.
-                let sent = try await GuardedHTTP.send(request, networkGuard: networkGuard)
+                let sent: GuardedHTTP.Result
+                do {
+                    sent = try await GuardedHTTP.send(request, networkGuard: networkGuard)
+                } catch {
+                    // A refusal still means the request reached the provider, so it is in the Sent
+                    // log too (rule 1), as a refused key check is.
+                    if let refused = error as? BrainError, case .provider = refused, let host = request.url?.host {
+                        update { $0.record(EgressRecord(host: host, purpose: purpose, sources: sources,
+                                                         bytesSent: request.httpBody?.count ?? 0)) }
+                    }
+                    throw error
+                }
                 let record = EgressRecord(host: sent.host, purpose: purpose, sources: sources, bytesSent: sent.bytesSent)
                 update { $0.record(record) }
                 result.sentTo = sent.host
