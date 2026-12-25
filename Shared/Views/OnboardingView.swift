@@ -110,6 +110,9 @@ struct OnboardingView: View {
                 }
             }
         }
+        // On an iPad the form-sized sheet left the largest text room for the question and little
+        // more: Continue sat under its bottom edge. A page-sized one has the height.
+        .presentationSizing(WalkThroughSizing(large: compact))
         #if os(macOS)
         .frame(minWidth: 520, minHeight: 600)
         #endif
@@ -615,5 +618,16 @@ private struct WelcomeIntro<Start: View>: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+    }
+}
+
+/// Page-sized at the accessibility text sizes and form-sized otherwise, chosen in one sizing so
+/// the sheet's contents keep their place when the text size changes.
+private struct WalkThroughSizing: PresentationSizing {
+    let large: Bool
+
+    func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
+        large ? PagePresentationSizing.page.proposedSize(for: root, context: context)
+              : FormPresentationSizing.form.proposedSize(for: root, context: context)
     }
 }
