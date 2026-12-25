@@ -278,7 +278,7 @@ private struct BoardEventWords {
     let clashes: [Clash]
     let leaveBy: [String: Date]
 
-    var name: String { EventRowStyle.name(for: event.person) }
+    var name: String { EventRowStyle.names(for: event) }
     var time: String { event.isAllDay ? "All day" : event.start.formatted(.dateTime.hour().minute()) }
     var clash: String? { EventRowStyle.clashLine(for: event, in: clashes) }
     var leave: String? { leaveBy[event.id].map { LeaveByPlanner.label($0, calendar: .current) } }

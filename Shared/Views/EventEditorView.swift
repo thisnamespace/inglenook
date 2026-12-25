@@ -84,6 +84,11 @@ struct EventEditorView: View {
     private let started: KeptEvent?
     /// Opened to move a clashing event: Starts and Ends come first.
     private let timeFirst: Bool
+    /// The event being changed, when it is in several calendars Inglenook may change: Save then
+    /// asks, on one card, whether to change every copy (`SameEvent`). Nil otherwise, and for a
+    /// form put back after a lock.
+    private let withCopies: FamilyEvent?
+    @State private var askingCopies = false
 
     init(seed: EditorSeed, onDelete: (() -> Void)? = nil, onSaved: ((Date) -> Void)? = nil) {
         func kept(_ draft: EventDraft) -> KeptEvent {
@@ -95,7 +100,8 @@ struct EventEditorView: View {
         // A move from Find a time opens with a new time, so it starts from the event as the
         // calendar has it: Save is ready, and a lock keeps the change.
         let started = seed.existing.map { kept(EditorSeed.draft(of: $0)) } ?? opened
-        self.init(kept: opened, started: started, timeFirst: seed.timeFirst, onDelete: onDelete, onSaved: onSaved)
+        self.init(kept: opened, started: started, timeFirst: seed.timeFirst, onDelete: onDelete, onSaved: onSaved,
+                  withCopies: seed.existing.flatMap { $0.changeableCopies.count > 1 ? $0 : nil })
     }
 
     /// The form as it was left when Inglenook locked.
@@ -104,7 +110,8 @@ struct EventEditorView: View {
     }
 
     private init(kept: KeptEvent, started: KeptEvent?, timeFirst: Bool = false, onDelete: (() -> Void)? = nil,
-                 onSaved: ((Date) -> Void)? = nil) {
+                 onSaved: ((Date) -> Void)? = nil, withCopies: FamilyEvent? = nil) {
+        self.withCopies = withCopies
         self.onDelete = onDelete
         self.onSaved = onSaved
         self.timeFirst = timeFirst
@@ -209,9 +216,19 @@ struct EventEditorView: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(existingID == nil ? "Add" : "Save") { save() }
-                        .disabled(!model.canWriteCalendar || !draft.problems.isEmpty || unchanged)
+                    Button(existingID == nil ? "Add" : "Save") {
+                        if withCopies != nil { askingCopies = true } else { save() }
+                    }
+                    .disabled(!model.canWriteCalendar || !draft.problems.isEmpty || unchanged)
                 }
+            }
+            // The same event in several calendars: one card, and the change waits for its tap.
+            .confirmationDialog("Change every copy?", isPresented: $askingCopies, titleVisibility: .visible,
+                                presenting: withCopies) { event in
+                Button("Change all \(event.changeableCopies.count) copies") { save(allCopiesOf: event) }
+                Button("Change only \(event.calendarTitle.isEmpty ? "this one" : "in " + event.calendarTitle)") { save() }
+            } message: { event in
+                Text(copiesMessage(event))
             }
             .onAppear {
                 // A new event starts in its title, as in Calendar. One being changed doesn't raise the keyboard.
@@ -266,6 +283,28 @@ struct EventEditorView: View {
         if plain || shared, !calendar.account.isEmpty { label += ", \(calendar.account)" }
         if let name = model.vault.personTags[calendar.id] { label += " (\(name))" }
         return label
+    }
+
+    /// Where the event's copies are, and which are left as they are.
+    private func copiesMessage(_ event: FamilyEvent) -> String {
+        var text = "It's in \(EventRowStyle.list(event.changeableCopies.map(\.calendarTitle)))."
+        let fixed = event.fixedCopies.map(\.calendarTitle).filter { !$0.isEmpty }
+        if !fixed.isEmpty {
+            text += " \(EventRowStyle.list(fixed)) can't be changed from here, so \(fixed.count == 1 ? "its copy stays" : "their copies stay") as \(fixed.count == 1 ? "it is" : "they are")."
+        }
+        return text
+    }
+
+    /// The event and each copy Inglenook may change, each in its own calendar. The calendar chosen
+    /// on the form applies to the event opened.
+    private func save(allCopiesOf event: FamilyEvent) {
+        do {
+            _ = try model.changeEventCopies(draft, calendarID: calendarID.isEmpty ? nil : calendarID, event: event)
+            onSaved?(draft.start)
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 
     private func save() {
