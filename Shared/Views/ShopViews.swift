@@ -273,9 +273,10 @@ private struct ShopItemRow: View {
             Button {
                 model.setMeals { $0.list.tick(item.id, !item.ticked) }
             } label: {
+                // The accent, as the circle on the shopping list and in To do.
                 Image(systemName: item.ticked ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(Color.accentColor)
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(item.ticked ? "Put \(item.name) back" : "Tick off \(item.name)")
