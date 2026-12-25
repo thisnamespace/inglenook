@@ -98,31 +98,29 @@ private struct AsksFromHere: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // A bar, not an inset: the list fades out as it reaches it (docs/design/native.md).
+            // A bar, not an inset: the list fades out under it, behind the system's scroll edge
+            // effect, as it does under the tab bar (docs/design/native.md). Nothing is drawn behind
+            // the button: the bar is the system's.
             .safeAreaBar(edge: .bottom) {
                 if shows, !typeSize.isAccessibilitySize {
                     Button {
                         asking = true
                     } label: {
                         Label {
-                            // `Color.primary`: the tint on a bordered button's fill fails the
-                            // accessibility audit's contrast check.
+                            // `Color.primary`: the tint fails the audit's contrast check on glass.
                             Text(label).foregroundStyle(Color.primary)
                         } icon: {
                             Image(systemName: "bubble.left")
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .buttonStyle(.bordered)
-                    // On the button itself, before the bar's background: after it, the button's
-                    // frame for VoiceOver took in the background, which runs under the tab bar,
-                    // and its centre landed on a tab.
+                    // The Ask field floats over the list on the system's glass, as the tab bar
+                    // below it does and as the Ask tab's own field does.
+                    .buttonStyle(.glass)
+                    .controlSize(.large)
                     .accessibilityHint("Opens Ask over this screen")
                     .padding(.horizontal)
                     .padding(.vertical, 8)
-                    // Opaque: over the bar's see-through material the label is sampled with
-                    // whatever is behind it, and fails the audit's contrast check.
-                    .background(.background)
                 }
             }
             // At the accessibility sizes the full-width bar wrapped to four lines and, with the tab
