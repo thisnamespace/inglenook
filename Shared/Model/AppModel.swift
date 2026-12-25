@@ -695,10 +695,38 @@ final class AppModel {
         }
     }
 
-    /// A blank draft starting at the next full hour.
-    func blankDraft() -> EventDraft {
-        let start = QuickEntry.nextHour(after: Date(), calendar: .current)
+    /// A blank draft starting at the next full hour, on the day Today is showing: today unless
+    /// another day is picked there.
+    func blankDraft(on day: Date? = nil) -> EventDraft {
+        let now = Date()
+        let start = WeekStrip.newEventStart(on: day ?? now, now: now, calendar: .current)
         return EventDraft(title: "", start: start, end: start.addingTimeInterval(3600))
+    }
+
+    /// The events of a week Today pages to, read live from the calendar for the days asked for
+    /// and held by the screen only while it shows them. Nothing is copied or kept (rule 6).
+    func events(from start: Date, to end: Date) -> [FamilyEvent] {
+        guard state == .unlocked, vault.policy.grant(for: .calendar).access >= .read else { return [] }
+        #if DEBUG
+        if isUITest, TodaySeed.isOn { return TodaySeed.events(now: Date()) }
+        #endif
+        return sources.events(from: start, to: end, personTags: vault.personTags)
+    }
+
+    /// Whether an event is one of a series, asked of the calendar as the form or the delete opens.
+    func eventRepeats(id: String) -> Bool {
+        #if DEBUG
+        if isUITest, TodaySeed.isOn { return TodaySeed.repeats(id) }
+        #endif
+        return sources.eventRepeats(id: id)
+    }
+
+    /// The calendars the event form may save to.
+    var eventFormCalendars: [DeviceSources.CalendarInfo] {
+        #if DEBUG
+        if isUITest, TodaySeed.isOn { return TodaySeed.calendars }
+        #endif
+        return sources.writableEventCalendars()
     }
 
     // MARK: Capture: dates from a letter, screenshot or text you hand over

@@ -1,37 +1,81 @@
 import Foundation
 
-/// The week strip at the top of Today: today and the six days after it, the same seven days
-/// Inglenook reads from the calendar while it is open. Plain code, so it works with no brain
-/// (rule 12). Nothing here is kept: the events are the ones read live (rule 6).
+/// The week strip at the top of Today: seven days at a time, counted from today. The first week
+/// is today and the six days after it; the weeks before and after are reached a week at a time,
+/// or with Go to date. Plain code, so it works with no brain (rule 12). Nothing here is kept: the
+/// events are read live for the week on show (rule 6).
 public enum WeekStrip {
-    /// How many days the strip shows, today included.
+    /// How many days the strip shows.
     public static let length = 7
 
-    /// Where a day stands beside today, for its name: "Today", "Tomorrow", or its weekday.
+    /// Where a day stands beside today, for its name: "Today", "Tomorrow", "Yesterday", or its date.
     public enum Relative: Sendable, Equatable {
-        case today, tomorrow, later
+        case earlier, yesterday, today, tomorrow, later
     }
 
     /// The start of today and of each of the six days after it.
     public static func days(from now: Date, calendar: Calendar) -> [Date] {
-        let start = calendar.startOfDay(for: now)
-        return (0..<length).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+        week(0, now: now, calendar: calendar)
     }
 
-    /// The day on show: the one chosen while it is still in the strip, otherwise today. So a day
-    /// chosen yesterday gives way to today once midnight has passed it.
+    /// Which week a day is in: 0 for today and the six days after, 1 for the seven after those,
+    /// -1 for the seven days before today.
+    public static func page(of day: Date, now: Date, calendar: Calendar) -> Int {
+        let today = calendar.startOfDay(for: now)
+        let days = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: day)).day ?? 0
+        // Rounded down, so yesterday is in the week before and not in this one.
+        return Int((Double(days) / Double(length)).rounded(.down))
+    }
+
+    /// The seven days of a week, counted from today as `page` counts them.
+    public static func week(_ page: Int, now: Date, calendar: Calendar) -> [Date] {
+        let today = calendar.startOfDay(for: now)
+        return (0..<length).compactMap { calendar.date(byAdding: .day, value: page * length + $0, to: today) }
+    }
+
+    /// The seven days on show with a day: the week that holds it.
+    public static func week(showing day: Date, now: Date, calendar: Calendar) -> [Date] {
+        week(page(of: day, now: now, calendar: calendar), now: now, calendar: calendar)
+    }
+
+    /// The day on show: the start of the one chosen, otherwise today. With nothing chosen Today
+    /// follows the date over midnight; a chosen day stays, since it may now be one that has passed.
     public static func selected(_ chosen: Date?, now: Date, calendar: Calendar) -> Date {
-        let all = days(from: now, calendar: calendar)
-        let today = all.first ?? calendar.startOfDay(for: now)
-        guard let chosen else { return today }
-        return all.first { calendar.isDate($0, inSameDayAs: chosen) } ?? today
+        calendar.startOfDay(for: chosen ?? now)
+    }
+
+    /// The same weekday a number of weeks on, or back: where Next week and Previous week go.
+    public static func moved(_ day: Date, weeks: Int, calendar: Calendar) -> Date {
+        let start = calendar.startOfDay(for: day)
+        return calendar.date(byAdding: .day, value: weeks * length, to: start) ?? start
+    }
+
+    /// When a new event starts if it is added while a day is on show: on that day, at the next
+    /// full hour by the clock, as a new event on today does.
+    public static func newEventStart(on day: Date, now: Date, calendar: Calendar) -> Date {
+        let next = QuickEntry.nextHour(after: now, calendar: calendar)
+        guard !calendar.isDate(day, inSameDayAs: now) else { return next }
+        let hour = calendar.component(.hour, from: next)
+        let start = calendar.startOfDay(for: day)
+        return calendar.date(bySettingHour: hour, minute: 0, second: 0, of: start) ?? start
     }
 
     public static func relative(_ day: Date, now: Date, calendar: Calendar) -> Relative {
-        if calendar.isDate(day, inSameDayAs: now) { return .today }
-        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)),
-           calendar.isDate(day, inSameDayAs: tomorrow) { return .tomorrow }
-        return .later
+        let today = calendar.startOfDay(for: now)
+        let days = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: day)).day ?? 0
+        switch days {
+        case 0: return .today
+        case 1: return .tomorrow
+        case -1: return .yesterday
+        default: return days < 0 ? .earlier : .later
+        }
+    }
+
+    /// The clashes that none of the events on show is part of. A clash is said once on a screen:
+    /// on the rows of its events where they are listed, and in a summary only where they are not.
+    public static func clashesElsewhere(_ clashes: [Clash], shown: [FamilyEvent]) -> [Clash] {
+        let ids = Set(shown.map(\.id))
+        return clashes.filter { !ids.contains($0.first.id) && !ids.contains($0.second.id) }
     }
 
     /// The events on a day, in the order shown: all-day ones first, then by start. An event that

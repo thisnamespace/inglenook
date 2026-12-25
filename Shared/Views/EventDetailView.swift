@@ -1,9 +1,10 @@
 import InglenookCore
 import SwiftUI
 
-/// One event, opened from its row to read: what it is, when, whose, which calendar, where, and
-/// its notes. Nothing here changes it. Edit, where Inglenook may change the event, opens the form.
-/// It shows the event as it was read from the calendar, and keeps no copy (rule 6).
+/// One event, opened from its row to read: what it is and when, then what can be done with it,
+/// then whose, which calendar, where, and its notes. Nothing here changes it. Edit, where
+/// Inglenook may change the event, opens the form. It shows the event as it was read from the
+/// calendar, and keeps no copy (rule 6).
 struct EventDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -11,8 +12,10 @@ struct EventDetailView: View {
     let event: FamilyEvent
     /// Opens the form once this sheet has closed. Nil for an event Inglenook may not change.
     var onEdit: (() -> Void)?
+    /// The clashes of the week the event is in. Nil for those of the week Inglenook holds.
+    var clashes: [Clash]?
 
-    private var clash: String? { EventRowStyle.clashLine(for: event, in: model.clashes) }
+    private var clash: String? { EventRowStyle.clashLine(for: event, in: clashes ?? model.clashes) }
     private var leaveBy: String? { model.leaveBy(for: event).map { LeaveByPlanner.label($0, calendar: .current) } }
     private var place: String? { trimmed(event.location) }
     private var notes: String? { trimmed(event.notes) }
@@ -29,28 +32,56 @@ struct EventDetailView: View {
                     }
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .combine)
-                    if let clash { NoticeRow(clash, kind: .warning) }
-                    if let leaveBy { NoticeRow(leaveBy) }
                 }
 
+                // What can be done, straight under what it is, so at the largest text sizes Edit
+                // and Directions are on the first screen and not below the clash and the notes.
+                // Rows, not buttons in the bar: the bar's glass fails the audit's contrast check.
                 Section {
-                    // Whose it is only says something once the family has people, as on the row.
-                    if !model.vault.people.isEmpty {
-                        ValueRow("Who", value: EventRowStyle.name(for: event.person))
+                    if let onEdit {
+                        Button("Edit") {
+                            onEdit()
+                            dismiss()
+                        }
+                        .accessibilityHint("Opens it to change")
                     }
-                    if !event.calendarTitle.isEmpty {
-                        ValueRow("Calendar", value: event.calendarTitle)
+                    if place != nil {
+                        DirectionsMenu(event: event)
                     }
-                } footer: {
                     if onEdit == nil {
-                        TipText("This event can't be changed here. Its calendar is read only, or Calendars is set to Read in Settings, Connections.")
+                        if model.canWriteCalendar {
+                            // Calendars may be written, so it is this event's own calendar: a
+                            // subscribed or birthday one, which nothing in Inglenook changes.
+                            NoticeRow("Read only: its calendar can't be changed from this device.")
+                        } else {
+                            // Says Calendars are read only, with the change in place or one tap away.
+                            AllowWritingRows(id: .calendar)
+                        }
+                    }
+                }
+
+                if clash != nil || leaveBy != nil {
+                    Section {
+                        if let clash { NoticeRow(clash, kind: .warning) }
+                        if let leaveBy { NoticeRow(leaveBy) }
+                    }
+                }
+
+                // Whose it is only says something once the family has people, as on the row.
+                if !model.vault.people.isEmpty || !event.calendarTitle.isEmpty {
+                    Section {
+                        if !model.vault.people.isEmpty {
+                            ValueRow("Who", value: EventRowStyle.name(for: event.person))
+                        }
+                        if !event.calendarTitle.isEmpty {
+                            ValueRow("Calendar", value: event.calendarTitle)
+                        }
                     }
                 }
 
                 if let place {
                     Section {
                         Text(place).textSelection(.enabled)
-                        DirectionsMenu(event: event)
                     } header: {
                         SectionHeader("Place")
                     }
@@ -61,17 +92,6 @@ struct EventDetailView: View {
                         Text(notes).textSelection(.enabled)
                     } header: {
                         SectionHeader("Notes")
-                    }
-                }
-
-                // A row, not a button in the bar: the bar's glass fails the audit's contrast check.
-                if let onEdit {
-                    Section {
-                        Button("Edit") {
-                            onEdit()
-                            dismiss()
-                        }
-                        .accessibilityHint("Opens it to change")
                     }
                 }
             }
@@ -92,9 +112,12 @@ struct EventDetailView: View {
     }
 
     /// The day, then the time: "Thursday 24 December", "16:00 to 16:45". One that runs over
-    /// several days says where it starts and where it ends.
+    /// several days says where it starts and where it ends. At the largest text sizes the day is
+    /// "Thu 24 Dec", so the two lines stay two and the actions stay on the first screen.
     private var whenLines: [String] {
-        let day = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide)
+        let day = typeSize.isAccessibilitySize
+            ? Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated)
+            : Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide)
         // The device's 12 or 24 hour setting decides the form.
         let time = Date.FormatStyle.dateTime.hour().minute()
         let sameDay = Calendar.current.isDate(event.end, inSameDayAs: event.start)

@@ -16,7 +16,11 @@ struct EventRow: View {
     /// Opens the event in a sheet. Nil where the row only shows it, and then it has no chevron.
     var onOpen: (() -> Void)?
 
-    private var clash: String? { EventRowStyle.clashLine(for: event, in: model.clashes) }
+    /// The clashes to say on the row. Nil for those of the week Inglenook holds; Today gives its
+    /// own for a week it has paged to.
+    var clashes: [Clash]?
+
+    private var clash: String? { EventRowStyle.clashLine(for: event, in: clashes ?? model.clashes) }
     private var name: String { EventRowStyle.name(for: event.person) }
     /// "Leave by 16:35", when Travel times has worked one out.
     private var leaveBy: String? { model.leaveBy(for: event).map { LeaveByPlanner.label($0, calendar: .current) } }

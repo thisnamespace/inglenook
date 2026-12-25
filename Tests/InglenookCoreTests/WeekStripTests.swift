@@ -26,23 +26,106 @@ struct WeekStripTests {
         #expect(days.last == date("2026-12-16T00:00:00Z"))
     }
 
-    @Test func aChosenDayHoldsWhileItIsInTheStrip() {
+    @Test func aChosenDayHoldsAndNothingChosenIsToday() {
         let saturday = date("2026-12-12T15:00:00Z")
         #expect(WeekStrip.selected(saturday, now: now, calendar: utc) == date("2026-12-12T00:00:00Z"))
         #expect(WeekStrip.selected(nil, now: now, calendar: utc) == date("2026-12-10T00:00:00Z"))
     }
 
-    @Test func aChosenDayGivesWayToTodayOnceItHasPassed() {
+    @Test func aChosenDayStaysOnceItHasPassedOrIsWeeksAway() {
         let nextWeek = date("2026-12-14T08:00:00Z")
-        #expect(WeekStrip.selected(date("2026-12-12T00:00:00Z"), now: nextWeek, calendar: utc) == date("2026-12-14T00:00:00Z"))
-        // And one past the end of the strip.
-        #expect(WeekStrip.selected(date("2026-12-17T00:00:00Z"), now: now, calendar: utc) == date("2026-12-10T00:00:00Z"))
+        #expect(WeekStrip.selected(date("2026-12-12T00:00:00Z"), now: nextWeek, calendar: utc) == date("2026-12-12T00:00:00Z"))
+        #expect(WeekStrip.selected(date("2027-01-09T10:00:00Z"), now: now, calendar: utc) == date("2027-01-09T00:00:00Z"))
+        // With nothing chosen, Today follows the date over midnight.
+        #expect(WeekStrip.selected(nil, now: nextWeek, calendar: utc) == date("2026-12-14T00:00:00Z"))
     }
 
-    @Test func namesTodayAndTomorrow() {
+    @Test func weeksAreCountedFromToday() {
+        #expect(WeekStrip.page(of: now, now: now, calendar: utc) == 0)
+        #expect(WeekStrip.page(of: date("2026-12-16T23:00:00Z"), now: now, calendar: utc) == 0)
+        #expect(WeekStrip.page(of: date("2026-12-17T00:00:00Z"), now: now, calendar: utc) == 1)
+        #expect(WeekStrip.page(of: date("2026-12-31T12:00:00Z"), now: now, calendar: utc) == 3)
+        // Yesterday is in the week before, and so is the day seven back.
+        #expect(WeekStrip.page(of: date("2026-12-09T12:00:00Z"), now: now, calendar: utc) == -1)
+        #expect(WeekStrip.page(of: date("2026-12-03T00:00:00Z"), now: now, calendar: utc) == -1)
+        #expect(WeekStrip.page(of: date("2026-12-02T23:00:00Z"), now: now, calendar: utc) == -2)
+    }
+
+    @Test func aWeekForwardsOrBackIsItsSevenDays() {
+        let next = WeekStrip.week(1, now: now, calendar: utc)
+        #expect(next.count == 7)
+        #expect(next.first == date("2026-12-17T00:00:00Z"))
+        #expect(next.last == date("2026-12-23T00:00:00Z"))
+        let last = WeekStrip.week(-1, now: now, calendar: utc)
+        #expect(last.first == date("2026-12-03T00:00:00Z"))
+        #expect(last.last == date("2026-12-09T00:00:00Z"))
+        #expect(WeekStrip.week(0, now: now, calendar: utc) == WeekStrip.days(from: now, calendar: utc))
+    }
+
+    @Test func goToDateShowsTheWeekThatHoldsTheDay() {
+        // Over the new year, four weeks on.
+        let day = date("2027-01-09T10:00:00Z")
+        let week = WeekStrip.week(showing: day, now: now, calendar: utc)
+        #expect(week.first == date("2027-01-07T00:00:00Z"))
+        #expect(week.contains(date("2027-01-09T00:00:00Z")))
+        // And a day that has passed.
+        let before = WeekStrip.week(showing: date("2026-11-30T18:00:00Z"), now: now, calendar: utc)
+        #expect(before.first == date("2026-11-26T00:00:00Z"))
+        #expect(before.contains(date("2026-11-30T00:00:00Z")))
+        // The day chosen is always one of the seven on show.
+        for offset in -30...30 {
+            let chosen = WeekStrip.moved(now, weeks: 0, calendar: utc).addingTimeInterval(TimeInterval(offset) * 86_400)
+            #expect(WeekStrip.week(showing: chosen, now: now, calendar: utc).contains(chosen))
+        }
+    }
+
+    @Test func nextAndPreviousWeekKeepTheWeekday() {
+        let saturday = date("2026-12-12T15:00:00Z")
+        #expect(WeekStrip.moved(saturday, weeks: 1, calendar: utc) == date("2026-12-19T00:00:00Z"))
+        #expect(WeekStrip.moved(saturday, weeks: -1, calendar: utc) == date("2026-12-05T00:00:00Z"))
+        #expect(WeekStrip.moved(saturday, weeks: -2, calendar: utc) == date("2026-11-28T00:00:00Z"))
+        // One week on is always the next page.
+        let on = WeekStrip.moved(saturday, weeks: 1, calendar: utc)
+        #expect(WeekStrip.page(of: on, now: now, calendar: utc) == WeekStrip.page(of: saturday, now: now, calendar: utc) + 1)
+    }
+
+    @Test func aNewEventStartsOnTheDayOnShow() {
+        // 09:35 now, so the next full hour is 10:00.
+        #expect(WeekStrip.newEventStart(on: now, now: now, calendar: utc) == date("2026-12-10T10:00:00Z"))
+        #expect(WeekStrip.newEventStart(on: date("2026-12-12T00:00:00Z"), now: now, calendar: utc) == date("2026-12-12T10:00:00Z"))
+        #expect(WeekStrip.newEventStart(on: date("2026-12-05T00:00:00Z"), now: now, calendar: utc) == date("2026-12-05T10:00:00Z"))
+        // Late in the evening the next hour is midnight: tomorrow for today, and the day's own start for another day.
+        let late = date("2026-12-10T23:20:00Z")
+        #expect(WeekStrip.newEventStart(on: late, now: late, calendar: utc) == date("2026-12-11T00:00:00Z"))
+        #expect(WeekStrip.newEventStart(on: date("2026-12-12T00:00:00Z"), now: late, calendar: utc) == date("2026-12-12T00:00:00Z"))
+    }
+
+    @Test func namesTodayTomorrowAndYesterday() {
         #expect(WeekStrip.relative(date("2026-12-10T23:00:00Z"), now: now, calendar: utc) == .today)
         #expect(WeekStrip.relative(date("2026-12-11T00:00:00Z"), now: now, calendar: utc) == .tomorrow)
         #expect(WeekStrip.relative(date("2026-12-12T00:00:00Z"), now: now, calendar: utc) == .later)
+        #expect(WeekStrip.relative(date("2026-12-09T08:00:00Z"), now: now, calendar: utc) == .yesterday)
+        #expect(WeekStrip.relative(date("2026-12-08T08:00:00Z"), now: now, calendar: utc) == .earlier)
+    }
+
+    @Test func aClashIsSummedUpOnlyWhereItsEventsAreNotOnShow() {
+        func timed(_ id: String, _ start: String, _ end: String) -> FamilyEvent {
+            FamilyEvent(id: id, title: "Event \(id)", start: date(start), end: date(end), calendarID: "c", person: "Sam")
+        }
+        let events = [
+            timed("football", "2026-12-10T16:00:00Z", "2026-12-10T17:00:00Z"),
+            timed("piano", "2026-12-10T16:30:00Z", "2026-12-10T17:15:00Z"),
+            timed("party", "2026-12-12T14:00:00Z", "2026-12-12T16:00:00Z"),
+            timed("dentist", "2026-12-12T15:00:00Z", "2026-12-12T15:30:00Z")
+        ]
+        let clashes = ClashDetector.clashes(in: events)
+        #expect(clashes.count == 2)
+        let today = WeekStrip.events(events, on: now, calendar: utc)
+        #expect(WeekStrip.clashesElsewhere(clashes, shown: today).map(\.first.id) == ["party"])
+        let saturday = WeekStrip.events(events, on: date("2026-12-12T00:00:00Z"), calendar: utc)
+        #expect(WeekStrip.clashesElsewhere(clashes, shown: saturday).map(\.first.id) == ["football"])
+        #expect(WeekStrip.clashesElsewhere(clashes, shown: events).isEmpty)
+        #expect(WeekStrip.clashesElsewhere(clashes, shown: []).count == 2)
     }
 
     @Test func aDaysEventsAreAllDayFirstThenByStart() {

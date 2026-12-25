@@ -188,32 +188,76 @@ final class FlowTests: FlowTestCase {
         addEvent(first)
         addEvent(second)
         open("Today")
-        let clash = app.staticTexts.matching(NSPredicate(
-            format: "label CONTAINS ' overlaps ' AND label CONTAINS %@ AND label CONTAINS %@", first, second)).firstMatch
-        XCTAssertTrue(find(clash), "Today doesn't show the clash.")
-        snap("Clash on Today")
-
-        // Each event's own row says whose it is and what it clashes with, in words.
+        // A clash is said once on a screen. On Today that is on the rows of its own events: each
+        // says whose it is and what it clashes with, in words.
         let row = eventRow(first)
-        // The day's events are above the clashes now, so the row is back up the list.
-        XCTAssertTrue(findAbove(row), "\(first) is not on Today.")
+        XCTAssertTrue(find(row) || findAbove(row), "\(first) is not on Today.")
         XCTAssertTrue(row.label.contains(", Robin, Clashes with \(second)"),
                       "The row doesn't name Robin and the clash: \(row.label)")
+        // Both events are on show, so no list of clashes says it again.
+        let summary = app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' overlaps '")).firstMatch
+        XCTAssertFalse(summary.exists, "Today says the clash again in a list: \(summary.exists ? summary.label : "")")
         snap("Clash on the event's row")
         try auditElements(labelled: [first, second], on: "Today's event rows")
 
+        // On the Board it is on the events' lines in the day's list, and not in a card as well.
         open("Board")
-        XCTAssertTrue(text(containing: "Robin: ").waitForExistence(timeout: 5), "The Board doesn't show Robin's clash.")
         XCTAssertTrue(text(containing: "Clashes with \(second)").waitForExistence(timeout: 5),
-                      "Robin's card doesn't say the clash beside the event.")
+                      "The Board doesn't say the clash beside the event.")
+        XCTAssertFalse(text(containing: "Robin: ").exists, "The Board says the clash again in a card.")
         snap("Clash on the Board")
         try auditElements(labelled: [first, second, "Robin"], on: "the Board")
 
         deleteEvent(first)
-        XCTAssertTrue(text(containing: "\(first) overlaps").waitForNonExistence(timeout: 5)
-                      && text(containing: "overlaps \(first)").waitForNonExistence(timeout: 5),
-                      "The clash is still shown with one event gone.")
+        let left = eventRow(second)
+        XCTAssertTrue(find(left) || findAbove(left), "\(second) is not on Today.")
+        let quiet = XCTNSPredicateExpectation(predicate: NSPredicate(format: "NOT label CONTAINS 'Clashes with'"), object: left)
+        XCTAssertEqual(XCTWaiter().wait(for: [quiet], timeout: 5), .completed,
+                       "The clash is still shown with one event gone: \(left.label)")
         deleteEvent(second)
+    }
+
+    /// Today reaches any day: a week on, a week back, and any date, and its title says which
+    /// day is on show. Invented events, seeded in test mode (rule 7).
+    @MainActor
+    func testTodayPagesByWeekAndGoesToADate() throws {
+        try launch(arguments: ["-InglenookSeedToday"])
+        open("Today")
+        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5), "Today doesn't open on today.")
+
+        // Tomorrow, from the strip: the title follows the day.
+        showDay(1)
+        XCTAssertTrue(app.navigationBars["Tomorrow"].waitForExistence(timeout: 5), "The title doesn't say Tomorrow.")
+        XCTAssertTrue(find(eventRow("Film club")), "Tomorrow's event is not on show.")
+        snap("Tomorrow")
+
+        // A week on: seven more days, and the title is no longer today's or tomorrow's.
+        let next = app.buttons["Next week"].firstMatch
+        XCTAssertTrue(findAbove(next, swipes: 3), "The strip has no Next week.")
+        next.tap()
+        XCTAssertTrue(app.navigationBars["Tomorrow"].waitForNonExistence(timeout: 5), "Next week left the title as it was.")
+        XCTAssertFalse(app.navigationBars["Today"].exists, "The title says Today over another day.")
+        XCTAssertTrue(app.buttons["day-6"].firstMatch.exists, "The week on show doesn't have seven days.")
+        snap("A week on")
+
+        // Back to today in one tap, then a week back: days that have passed can be read too.
+        let back = app.buttons["today.back"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "Another day is on show with no way back to today.")
+        back.tap()
+        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5), "Today didn't come back.")
+        XCTAssertFalse(back.exists, "The way back to today shows on today.")
+        let previous = app.buttons["Previous week"].firstMatch
+        XCTAssertTrue(findAbove(previous, swipes: 3), "The strip has no Previous week.")
+        previous.tap()
+        XCTAssertTrue(text(containing: "Nothing was on").waitForExistence(timeout: 5), "A week back is not on show.")
+        snap("A week back")
+
+        // Go to date opens a calendar, and Today in it comes back.
+        app.buttons["Go to date"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Go to date"].waitForExistence(timeout: 5), "Go to date didn't open.")
+        snap("Go to date")
+        app.buttons["goToDate.today"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5), "Go to date's Today didn't come back to today.")
     }
 
     /// The briefing has nothing to say until Calendars are on, then shows what it would say at the level chosen.
