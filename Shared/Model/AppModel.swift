@@ -283,6 +283,8 @@ final class AppModel {
     /// The tab last in front. In memory only, and kept through a lock, so unlocking returns to it.
     /// Which tab was open says nothing about the family.
     var selectedTab = AppTab.today
+    /// Set by Today's summary line to open To do at what is overdue; To do puts it back. In memory only.
+    var toDoShowsOverdue = false
     /// When Inglenook left the foreground with a grace before locking, on a clock that can't be set back.
     @ObservationIgnored private var leftForegroundAt: ContinuousClock.Instant?
     /// The event just deleted from Today, held so the delete can be undone. In memory only, for
@@ -733,6 +735,14 @@ final class AppModel {
         if isUITest, TodaySeed.isOn { return TodaySeed.calendars }
         #endif
         return sources.writableEventCalendars()
+    }
+
+    /// The Reminders lists the reminder form may save to.
+    var reminderFormLists: [DeviceSources.CalendarInfo] {
+        #if DEBUG
+        if isUITest, Self.seedsToDo { return Self.seededLists }
+        #endif
+        return sources.writableReminderLists()
     }
 
     // MARK: Capture: dates from a letter, screenshot or text you hand over
@@ -1714,6 +1724,16 @@ final class AppModel {
         return FindATime.slots(in: events, people: people, from: now, to: end, minutes: minutes,
                                dayStartHour: dayStartHour, dayEndHour: dayEndHour, weekendsOnly: weekendsOnly,
                                calendar: .current, limit: 12)
+    }
+
+    /// Times an event that clashes could move to, for its person, from its own day to a week
+    /// after. The days are read live, as a week Today pages to is, and nothing is kept (rule 6).
+    /// Plain code: no brain, nothing leaves the device (rule 12).
+    func clashMoves(for event: FamilyEvent) -> [FreeTime] {
+        let now = Date(), calendar = Calendar.current
+        let day = calendar.startOfDay(for: max(now, event.start))
+        guard let end = calendar.date(byAdding: .day, value: 8, to: calendar.startOfDay(for: event.start)), end > day else { return [] }
+        return FindATime.moves(for: event, in: events(from: day, to: end), now: now, calendar: calendar)
     }
 
     // MARK: Acting for you: Messages, Mail, invites and Shortcuts (roadmap 2.7)

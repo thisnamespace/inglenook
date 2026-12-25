@@ -273,47 +273,90 @@ final class FlowTests: FlowTestCase {
         deleteEvent(second)
     }
 
-    /// Today reaches any day: a week on, a week back, and any date, and its title says which
-    /// day is on show. Invented events, seeded in test mode (rule 7).
+    /// An event that clashes offers Find a time: free times of the same length for its person,
+    /// worked out on the device with no brain. Tapping one opens the form with that time filled
+    /// in, and nothing changes until Save. Invented events, seeded in test mode (rule 7), where
+    /// Calendars are Read only, so the form offers the switch and Move isn't offered.
+    @MainActor
+    func testAClashFindsATimeAndOpensTheFormThere() throws {
+        try launch(arguments: ["-InglenookSeedToday"])
+        open("Today")
+        reach(eventRow("Piano lesson"))
+        XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5), "The piano lesson didn't open.")
+        XCTAssertFalse(app.buttons["Move"].exists, "Move is offered on an event Inglenook may not change.")
+        reach(app.buttons["Find a time"].firstMatch)
+        XCTAssertTrue(app.navigationBars["Find a time"].waitForExistence(timeout: 5), "Find a time didn't open.")
+
+        // "Today, 17:00 to 17:45", or a day after: the time is whatever is free when the test runs.
+        let slot = app.buttons.matching(NSPredicate(format: "label CONTAINS ' to ' AND label CONTAINS ', '")).firstMatch
+        XCTAssertTrue(slot.waitForExistence(timeout: 5), "Find a time shows no free times.")
+        snap("Find a time for a clash")
+        let when = slot.label.components(separatedBy: " to ")[0]
+        let time = when.components(separatedBy: ", ").last ?? when
+        slot.tap()
+
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForExistence(timeout: 5), "Tapping a time didn't open the form.")
+        XCTAssertTrue(app.navigationBars["Event"].exists, "The form isn't on the piano lesson.")
+        // Moving puts the time first, so the first picker is Starts. iOS gives it no label of its own.
+        let starts = app.datePickers.firstMatch
+        XCTAssertTrue(starts.exists, "The form has no Starts.")
+        XCTAssertTrue(starts.buttons[time].exists, "The form doesn't start at \(time): \(starts.debugDescription)")
+        XCTAssertFalse(app.buttons["Save"].firstMatch.isEnabled, "Save is ready while Calendars are Read only.")
+        snap("The form at the time found")
+        app.buttons["Cancel"].firstMatch.tap()
+    }
+
+    /// Today reaches any day: a week on by a swipe, a week back from the title's menu, and any
+    /// date, and the day on show is the one picked. Invented events, seeded in test mode (rule 7).
     @MainActor
     func testTodayPagesByWeekAndGoesToADate() throws {
         try launch(arguments: ["-InglenookSeedToday"])
         open("Today")
-        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5), "Today doesn't open on today.")
+        let back = app.buttons["today.back"].firstMatch
+        XCTAssertTrue(app.buttons["day-0"].firstMatch.waitForExistence(timeout: 5), "Today has no week strip.")
+        XCTAssertTrue(app.buttons["day-0"].firstMatch.isSelected, "Today doesn't open on today.")
+        XCTAssertFalse(back.exists, "The way back to today shows on today.")
 
-        // Tomorrow, from the strip: the title follows the day.
+        // Tomorrow, from the strip: the day picked is the one on show.
         showDay(1)
-        XCTAssertTrue(app.navigationBars["Tomorrow"].waitForExistence(timeout: 5), "The title doesn't say Tomorrow.")
+        XCTAssertTrue(app.buttons["day-1"].firstMatch.isSelected, "Tomorrow is not the day on show.")
         XCTAssertTrue(find(eventRow("Film club")), "Tomorrow's event is not on show.")
         snap("Tomorrow")
 
-        // A week on: seven more days, and the title is no longer today's or tomorrow's.
-        let next = app.buttons["Next week"].firstMatch
-        XCTAssertTrue(findAbove(next, swipes: 3), "The strip has no Next week.")
-        next.tap()
-        XCTAssertTrue(app.navigationBars["Tomorrow"].waitForNonExistence(timeout: 5), "Next week left the title as it was.")
-        XCTAssertFalse(app.navigationBars["Today"].exists, "The title says Today over another day.")
+        // A week on, by a swipe across the strip: seven more days, and a way back to today.
+        let title = app.navigationBars.firstMatch.identifier
+        app.buttons["day-3"].firstMatch.swipeLeft()
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "Another day is on show with no way back to today.")
+        XCTAssertNotEqual(app.navigationBars.firstMatch.identifier, title, "A swipe left the title as it was.")
         XCTAssertTrue(app.buttons["day-6"].firstMatch.exists, "The week on show doesn't have seven days.")
         snap("A week on")
 
-        // Back to today in one tap, then a week back: days that have passed can be read too.
-        let back = app.buttons["today.back"].firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 5), "Another day is on show with no way back to today.")
+        // Back to today in one tap, then a week back from the title's menu: days that have passed
+        // can be read too, without a swipe.
         back.tap()
-        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5), "Today didn't come back.")
-        XCTAssertFalse(back.exists, "The way back to today shows on today.")
-        let previous = app.buttons["Previous week"].firstMatch
-        XCTAssertTrue(findAbove(previous, swipes: 3), "The strip has no Previous week.")
-        previous.tap()
+        XCTAssertTrue(back.waitForNonExistence(timeout: 5), "Today didn't come back.")
+        openTitleMenu()
+        app.buttons["Previous week"].firstMatch.tap()
         XCTAssertTrue(text(containing: "Nothing was on").waitForExistence(timeout: 5), "A week back is not on show.")
         snap("A week back")
 
-        // Go to date opens a calendar, and Today in it comes back.
+        // Go to date, from the same menu, opens a calendar, and Today in it comes back.
+        openTitleMenu()
         app.buttons["Go to date"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Go to date"].waitForExistence(timeout: 5), "Go to date didn't open.")
         snap("Go to date")
         app.buttons["goToDate.today"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5), "Go to date's Today didn't come back to today.")
+        XCTAssertTrue(back.waitForNonExistence(timeout: 5), "Go to date's Today didn't come back to today.")
+        XCTAssertTrue(app.buttons["day-0"].firstMatch.isSelected, "Go to date's Today didn't show today.")
+    }
+
+    /// Opens the menu on Today's title, the date, which holds Go to date and the weeks.
+    @MainActor
+    private func openTitleMenu(file: StaticString = #filePath, line: UInt = #line) {
+        let bar = app.navigationBars.firstMatch
+        let menu = bar.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", bar.identifier)).firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "Today's title has no menu.", file: file, line: line)
+        menu.tap()
     }
 
     /// The briefing has nothing to say until Calendars are on, then shows what it would say at the level chosen.
@@ -494,8 +537,26 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(row.waitForNonExistence(timeout: 5), "The profile is still there after Delete.")
     }
 
-    /// Home saved, Travel times on, and an event with a place: its row says when to leave, Directions
-    /// names the app each way of travelling opens, and the Sent log lists Apple Maps with no place.
+    /// The line at the top of Today says what matters, and each part opens what it names. The
+    /// seeded day has Ella's piano lesson and the vet at the same time: the clash in the line opens
+    /// one of them. Invented events, seeded in test mode (rule 7). A clash is two events for the
+    /// same person, so two events added by hand with no one's calendar wouldn't do.
+    @MainActor
+    func testTodaysSummarySaysAClashAndOpensIt() throws {
+        try launch(arguments: ["-InglenookSeedToday"])
+        open("Today")
+        let count = app.links.matching(NSPredicate(format: "label ENDSWITH 'things on.'")).firstMatch
+        XCTAssertTrue(count.waitForExistence(timeout: 5), "The summary doesn't say how many things are on.")
+        let clash = app.links.matching(NSPredicate(format: "label CONTAINS 'Piano lesson' AND label CONTAINS 'clash'")).firstMatch
+        XCTAssertTrue(clash.exists, "The summary doesn't say the piano lesson clashes.")
+        snap("Today's summary with a clash")
+        clash.tap()
+        XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5), "The clash in the summary didn't open the event.")
+    }
+
+    /// Home saved, Travel times on, and an event with a place: its row says when to leave, and
+    /// Directions, on the opened event, names the app each way of travelling opens. The Sent log
+    /// lists Apple Maps with no place.
     /// In test mode Apple Maps isn't asked: every journey takes 20 minutes and home is a made-up point.
     @MainActor
     func testAnEventWithAPlaceSaysWhenToLeaveAndOffersDirections() throws {
@@ -528,6 +589,10 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(leaving.waitForExistence(timeout: 10), "The row doesn't say when to leave: \(row.label)")
         snap("Leave by on the row")
 
+        // Directions are on the opened event, not on the row.
+        XCTAssertFalse(app.buttons["Directions to \(title)"].exists, "Directions are still on the row.")
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5), "A tap on the row didn't open the event.")
         let directions = app.buttons["Directions to \(title)"].firstMatch
         reach(directions)
         // No Citymapper app in the simulator, so London's public transport opens its website.
@@ -538,6 +603,8 @@ final class FlowTests: FlowTestCase {
         // A tap outside the menu closes it without opening a maps app.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
         XCTAssertTrue(button(startingWith: "On foot, in").waitForNonExistence(timeout: 5), "The Directions menu didn't close.")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Event"].waitForNonExistence(timeout: 5), "The event didn't close.")
 
         openSettings()
         reach(app.buttons["Sent log"].firstMatch)
@@ -547,6 +614,79 @@ final class FlowTests: FlowTestCase {
         snap("Apple Maps in the Sent log")
 
         deleteEvent(title)
+    }
+
+    /// Who on the event form picks that person's calendar, Everyone picks the one that is no one's,
+    /// and a calendar chosen by hand shows whose it is. Robin, a profile with no calendar, leaves
+    /// the calendar as it was, and the footer says so. Invented calendars, seeded in test mode (rule 7).
+    @MainActor
+    func testWhoOnTheEventFormPicksTheirCalendar() throws {
+        try launch(arguments: ["-InglenookSeedToday", "-InglenookOwner", "Robin", "-InglenookOpenTab", "Today",
+                               "-InglenookOpenEventForm", "new"])
+        XCTAssertTrue(app.navigationBars["New event"].waitForExistence(timeout: 10), "The event form didn't open.")
+        putKeyboardAway()
+        XCTAssertTrue(find(picker("Who", showing: "Everyone")), "A new event doesn't start in the calendar that is no one's.")
+        XCTAssertTrue(picker("Calendar", showing: "Home").exists)
+
+        choose("Sam", for: "Who")
+        XCTAssertTrue(picker("Calendar", showing: "Sam's calendar").waitForExistence(timeout: 5), "Sam didn't pick Sam's calendar.")
+        snap("Who picked Sam's calendar")
+
+        choose("Ella's calendar (Ella)", for: "Calendar")
+        XCTAssertTrue(picker("Who", showing: "Ella").waitForExistence(timeout: 5), "Ella's calendar didn't show Ella under Who.")
+
+        choose("Everyone", for: "Who")
+        XCTAssertTrue(picker("Calendar", showing: "Home").waitForExistence(timeout: 5), "Everyone didn't pick Home.")
+
+        choose("Robin", for: "Who")
+        XCTAssertTrue(find(text(containing: "Robin has no calendar of their own")), "The footer doesn't say Robin has no calendar.")
+        XCTAssertTrue(picker("Calendar", showing: "Home").exists, "A person with no calendar changed the calendar.")
+        snap("Robin has no calendar")
+        app.buttons["Cancel"].firstMatch.tap()
+    }
+
+    /// The same on the reminder form, with Reminders lists.
+    @MainActor
+    func testWhoOnTheReminderFormPicksTheirList() throws {
+        try launch(arguments: ["-InglenookSeedToDo", "-InglenookOwner", "Robin", "-InglenookOpenTab", "To do"])
+        let add = app.buttons["Add reminder"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "To do has no Add reminder button.")
+        add.tap()
+        XCTAssertTrue(app.navigationBars["New reminder"].waitForExistence(timeout: 5), "The reminder form didn't open.")
+        putKeyboardAway()
+        XCTAssertTrue(find(picker("Who", showing: "Everyone")), "A new reminder doesn't start in the list that is no one's.")
+        XCTAssertTrue(picker("List", showing: "House jobs").exists)
+
+        choose("Pip", for: "Who")
+        XCTAssertTrue(picker("List", showing: "Pip's jobs").waitForExistence(timeout: 5), "Pip didn't pick Pip's list.")
+        snap("Who picked Pip's list")
+
+        choose("Sam's jobs", for: "List")
+        XCTAssertTrue(picker("Who", showing: "Sam").waitForExistence(timeout: 5), "Sam's list didn't show Sam under Who.")
+
+        choose("Robin", for: "Who")
+        XCTAssertTrue(find(text(containing: "Robin has no list of their own")), "The footer doesn't say Robin has no list.")
+        XCTAssertTrue(picker("List", showing: "Sam's jobs").exists, "A person with no list changed the list.")
+        app.buttons["Cancel"].firstMatch.tap()
+    }
+
+    /// A form's picker row showing a choice.
+    @MainActor
+    private func picker(_ label: String, showing choice: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(
+            format: "label BEGINSWITH %@ AND (label CONTAINS %@ OR value CONTAINS %@)", label, choice, choice)).firstMatch
+    }
+
+    /// A new form starts in its title with the keyboard up. Return puts it away without
+    /// dragging, which would close the sheet.
+    @MainActor
+    private func putKeyboardAway() {
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.waitForExistence(timeout: 2) else { return }
+        // By where it is: a plain tap asks to scroll the key into view first, and the keyboard refuses.
+        keyboard.buttons.matching(NSPredicate(format: "label ==[c] 'return' OR label ==[c] 'done'")).firstMatch
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        _ = keyboard.waitForNonExistence(timeout: 3)
     }
 
     /// A date as a school letter writes it, such as "Friday 18 December".

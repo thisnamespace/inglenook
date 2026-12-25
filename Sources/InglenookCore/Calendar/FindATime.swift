@@ -78,6 +78,67 @@ public enum FindATime {
         return Array(result.prefix(limit))
     }
 
+    /// Times an event that clashes could move to: the same length, when its person is free, in
+    /// plain code from the calendars already read. Its own day first, from `now` on, then the
+    /// days after, up to `days` after its own. Each time starts on a quarter hour at the start of
+    /// a free stretch, so the few offered spread across the day and the days after rather than
+    /// sitting 15 minutes apart. Nothing is kept: the screen reads the events live (rule 6).
+    /// - Parameters:
+    ///   - events: the events read for those days. The event itself is left out, so its own time
+    ///     doesn't count as busy, but not the other times of its series, which share its id and
+    ///     are still busy. One with no person counts for everyone, as in `blocks`.
+    ///   - dayStartHour, dayEndHour: waking hours. They widen to take in the event's own time,
+    ///     so a swim at 7:30 can move to another 7:30.
+    ///   - perDay: the most offered on one day, so the next days are offered too.
+    public static func moves(for event: FamilyEvent, in events: [FamilyEvent], now: Date, days: Int = 7,
+                             dayStartHour: Int = 8, dayEndHour: Int = 20, step: Int = 15, perDay: Int = 2,
+                             limit: Int = 4, calendar: Calendar) -> [FreeTime] {
+        let length = event.end.timeIntervalSince(event.start)
+        guard !event.isAllDay, length > 0, days >= 0, step > 0, perDay > 0, limit > 0 else { return [] }
+        let day = calendar.startOfDay(for: event.start)
+        guard let to = calendar.date(byAdding: .day, value: days + 1, to: day) else { return [] }
+        let from = max(now, day)
+        guard to > from else { return [] }
+
+        // An event that runs past midnight keeps the usual hours.
+        var opens = dayStartHour, closes = dayEndHour
+        if calendar.isDate(event.start, inSameDayAs: event.end.addingTimeInterval(-1)) {
+            let starts = calendar.dateComponents([.hour], from: event.start)
+            let ends = calendar.dateComponents([.hour, .minute], from: event.end)
+            opens = min(opens, starts.hour ?? opens)
+            let endHour = (ends.hour ?? 0) + ((ends.minute ?? 0) > 0 ? 1 : 0)
+            closes = min(24, max(closes, endHour == 0 ? 24 : endHour))
+        }
+
+        let people: Set<String> = event.person.map { [$0] } ?? []
+        let others = events.filter { $0.id != event.id || $0.start != event.start }
+        let minutes = Int((length / 60).rounded(.up))
+        let stretches = slots(in: others, people: people, from: from, to: to, minutes: minutes,
+                              dayStartHour: opens, dayEndHour: closes, calendar: calendar, limit: 500)
+
+        var result: [FreeTime] = []
+        var onDay: [Date: Int] = [:]
+        for stretch in stretches {
+            let start = roundedUp(stretch.start, step: step, calendar: calendar)
+            let end = start.addingTimeInterval(length)
+            guard end <= stretch.end, start != event.start else { continue }
+            let key = calendar.startOfDay(for: start)
+            guard onDay[key, default: 0] < perDay else { continue }
+            onDay[key, default: 0] += 1
+            result.append(FreeTime(start: start, end: end))
+            if result.count == limit { break }
+        }
+        return result
+    }
+
+    /// The first quarter hour, or other step in minutes, at or after `date`.
+    static func roundedUp(_ date: Date, step: Int, calendar: Calendar) -> Date {
+        let parts = calendar.dateComponents([.minute, .second, .nanosecond], from: date)
+        let past = TimeInterval(((parts.minute ?? 0) % step) * 60 + (parts.second ?? 0))
+            + TimeInterval(parts.nanosecond ?? 0) / 1_000_000_000
+        return past == 0 ? date : date.addingTimeInterval(TimeInterval(step * 60) - past)
+    }
+
     /// "Sat 13 Dec, 10:00 to 15:00".
     public static func describe(_ slot: FreeTime, calendar: Calendar) -> String {
         func formatter(_ format: String) -> DateFormatter {
