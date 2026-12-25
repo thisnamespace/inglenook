@@ -93,7 +93,8 @@ struct ToDoView: View {
         let saysEveryone = grouping == .dueDate && sections.contains { $0.items.contains { $0.person != nil } }
 
         NavigationStack {
-            List {
+            // One column, kept to a reading width, or in a wide window the sections in two.
+            ReadingList(split: .balanced) {
                 if !model.remindersOn {
                     // Never asked: the choice, here. Off by choice: it says so (`SwitchOnInPlace.swift`).
                     Section {

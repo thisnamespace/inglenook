@@ -112,7 +112,10 @@ struct TodayView: View {
 
     @ViewBuilder private var page: some View {
         NavigationStack {
-            List {
+            // One column, kept to a reading width. In a wide window, the week, the summary and the
+            // day's events and clashes (marked `.readingColumn(.first)`) beside the rest: what waits
+            // for you, check-ins, to do and meals, in the order they have here.
+            ReadingList(split: .marked) {
                 // The week first, as in Calendar: a tap on a day shows that day.
                 if calendarOn {
                     Section {
@@ -123,6 +126,7 @@ struct TodayView: View {
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
                     }
+                    .readingColumn(.first)
                 }
 
                 summarySection
@@ -403,6 +407,8 @@ struct TodayView: View {
             // and the first event should start in the top quarter of the screen.
             .listSectionSpacing(4)
             #endif
+            // Over the day it sums up, in a wide window's first column.
+            .readingColumn(.first)
         }
     }
 
@@ -452,7 +458,7 @@ struct TodayView: View {
 
         // What is on, with the line for now.
         if calendarOn {
-            daySection(selectedDay)
+            daySection(selectedDay).readingColumn(.first)
         }
 
         // A clash is said once (item v of the 24 Dec review): on the rows of its own events,
@@ -473,6 +479,7 @@ struct TodayView: View {
                     .accessibilityElement(children: .combine)
                 }
             }
+            .readingColumn(.first)
         }
 
         CheckInSection(open: $checkIn)
@@ -537,7 +544,7 @@ struct TodayView: View {
     /// Another day from the strip: its events, what is due, and its meals. What waits for you,
     /// clashes and check-ins stay on today.
     @ViewBuilder private var otherDaySections: some View {
-        daySection(selectedDay)
+        daySection(selectedDay).readingColumn(.first)
 
         let due = WeekStrip.reminders(model.reminders, on: selectedDay, calendar: .current)
         if !due.isEmpty {
