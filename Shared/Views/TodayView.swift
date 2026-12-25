@@ -344,10 +344,12 @@ struct TodayView: View {
                                        reminders: model.reminders, calendar: .current,
                                        time: { $0.formatted(date: .omitted, time: .shortened) })
         if !parts.isEmpty {
+            // A header with no rows: a row has iOS's minimum row height, which pushed the first
+            // event out of the top quarter of the screen.
             Section {
+            } header: {
                 TodaySummaryLine(parts: parts, onOpen: openSummary)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+                    .textCase(nil)
             }
             #if os(iOS)
             // Close to the strip above and the events below: the line is a caption to the day,
