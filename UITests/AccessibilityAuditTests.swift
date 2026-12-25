@@ -1681,6 +1681,22 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// The lock screen at an accessibility text size: its sentence was cut off between two spacers
+    /// at the largest size on an iPhone (25 Dec 2026). The words now scroll above Unlock.
+    @MainActor
+    func testLockScreenPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-InglenookStartLocked",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+        XCTAssertTrue(app.staticTexts["Inglenook is locked"].firstMatch.waitForExistence(timeout: 5),
+                      "The lock screen doesn't show")
+        XCTAssertTrue(app.buttons["Unlock"].firstMatch.exists, "Unlock isn't in reach")
+        try auditAtLargeText(app, "The lock screen", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Settings, Check-ins; a new check-in; Today with it; Now; its sheet; its History. Calls `visit` on each
     /// once it has settled, since a sheet still sliding in is half transparent and fails contrast.
     @MainActor

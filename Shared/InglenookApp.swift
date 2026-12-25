@@ -279,7 +279,37 @@ struct LockView: View {
 
     var body: some View {
         VStack(spacing: 24) {
-            Spacer()
+            // The words scroll, centred while they fit, above buttons that stay in reach: at the
+            // largest text size the sentence was cut off between two spacers (25 Dec 2026).
+            GeometryReader { proxy in
+                ScrollView {
+                    words
+                        .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                // When the words run past the screen, the scroll bar shows that there is more.
+                .scrollIndicatorsFlash(onAppear: true)
+            }
+            buttons
+        }
+        .padding(32)
+        .confirmationDialog("Start again with an empty Inglenook?", isPresented: $confirmStartAgain, titleVisibility: .visible) {
+            Button("Erase and start again", role: .destructive) {
+                Task { await model.startAgain() }
+            }
+        } message: {
+            Text("What Inglenook stored on this device is deleted: grants, skills, memory, the logs and brain keys. It can't be opened as it is. Your calendars, reminders and photos are not touched.")
+        }
+        // Face ID can't run while the app is in the background, which is where a lock on leaving
+        // happens. So Inglenook asks once it is in front, at launch and on every return.
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            guard phase == .active, model.state == .locked else { return }
+            Task { await model.unlock() }
+        }
+    }
+
+    private var words: some View {
+        VStack(spacing: 24) {
             // The lock screen is one of the places the arch appears (docs/design/brand.md).
             StillMark()
             // The brand's serif: the lock screen is one of the places the name is set in it.
@@ -298,43 +328,33 @@ struct LockView: View {
                 Text("This happens when the key was removed from this device, for example because the phone's passcode was turned off. What Inglenook stored can't be recovered. Your calendars, reminders and photos are not touched.")
                     .multilineTextAlignment(.center)
             }
-            Spacer()
-            if model.vaultCannotOpen {
-                Button {
-                    confirmStartAgain = true
-                } label: {
-                    Text("Start again")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        if model.vaultCannotOpen {
             Button {
-                Task { await model.unlock() }
+                confirmStartAgain = true
             } label: {
-                Text(model.state == .unlocking ? "Unlocking…" : "Unlock")
+                Text("Start again")
                     .frame(maxWidth: .infinity)
             }
-            // Solid, not glass: a label on glass fails the contrast audit.
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .foregroundStyle(Brand.onTile)
+            .buttonStyle(.bordered)
             .controlSize(.large)
-            .disabled(model.state == .unlocking)
         }
-        .padding(32)
-        .confirmationDialog("Start again with an empty Inglenook?", isPresented: $confirmStartAgain, titleVisibility: .visible) {
-            Button("Erase and start again", role: .destructive) {
-                Task { await model.startAgain() }
-            }
-        } message: {
-            Text("What Inglenook stored on this device is deleted: grants, skills, memory, the logs and brain keys. It can't be opened as it is. Your calendars, reminders and photos are not touched.")
-        }
-        // Face ID can't run while the app is in the background, which is where a lock on leaving
-        // happens. So Inglenook asks once it is in front, at launch and on every return.
-        .onChange(of: scenePhase, initial: true) { _, phase in
-            guard phase == .active, model.state == .locked else { return }
+        Button {
             Task { await model.unlock() }
+        } label: {
+            Text(model.state == .unlocking ? "Unlocking…" : "Unlock")
+                .frame(maxWidth: .infinity)
         }
+        // Solid, not glass: a label on glass fails the contrast audit.
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .foregroundStyle(Brand.onTile)
+        .controlSize(.large)
+        .disabled(model.state == .unlocking)
     }
 }
