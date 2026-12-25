@@ -165,7 +165,9 @@ struct ReviewFixesTests {
         ("What's on this week?", [ConnectorID.calendar]),
         ("Who's free on Saturday morning?", [.calendar]),
         ("What's left to do today?", [.calendar, .reminders]),
+        ("What\u{2019}s on?", [.calendar]),
         ("Remind me to buy stamps", [.reminders]),
+        ("Is anything overdue?", [.reminders]),
         ("Tell me a joke", [])
     ] as [(String, [ConnectorID])])
     func askKnowsWhichSourcesAQuestionIsAbout(question: String, sources: [ConnectorID]) {
@@ -176,6 +178,7 @@ struct ReviewFixesTests {
         #expect(AskSourcesOff.unseen(by: "What's left to do today?", policy: AccessPolicy()) == [.calendar, .reminders])
         #expect(AskSourcesOff.unseen(by: "What's left to do today?", policy: Self.policy([.calendar])) == [.reminders])
         #expect(AskSourcesOff.unseen(by: "What's on this week?", policy: Self.policy([.calendar])).isEmpty)
+        #expect(AskSourcesOff.unseen(by: "Tell me a joke", policy: AccessPolicy()).isEmpty)
     }
 
     // MARK: The first-run list
