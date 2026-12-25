@@ -372,79 +372,15 @@ private struct BoardPanel: View {
 }
 
 /// One line of the day: the time, whose it is, and the title with anything to know under it.
+/// Today's rows are the same line in the list's type (`DayEventLine`).
 private struct BoardEventRow: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var typeSize
     let event: FamilyEvent
     let now: Date
     let tomorrow: Bool
-    /// Wide enough for "All day" and for "22:00", so every title starts at the same place.
-    @ScaledMetric(relativeTo: .title3) private var timeWidth: CGFloat = 76
-
-    private var words: BoardEventWords {
-        BoardEventWords(event: event, now: now, clashes: model.clashes, leaveBy: model.leaveByTimes)
-    }
-
-    private var time: some View {
-        Text(words.time)
-            .font(.title3.monospacedDigit())
-            .foregroundStyle(Brand.inkMuted)
-    }
-
-    private var details: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(event.title).font(.title3)
-            Text(words.name).font(.body).foregroundStyle(Brand.inkMuted)
-            if words.isOnNow {
-                Text("On now").font(.body.weight(.semibold))
-            }
-            BoardEventNotes(words: words)
-        }
-    }
 
     var body: some View {
-        Group {
-            if typeSize.isAccessibilitySize {
-                // No room for the time beside the title: it goes above, and the name is in words.
-                VStack(alignment: .leading, spacing: 2) {
-                    time
-                    details
-                }
-            } else {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    time.frame(width: timeWidth, alignment: .leading)
-                    BoardDisc(person: event.person)
-                        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 6 }
-                    details
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isStaticText)
-        .accessibilityLabel(words.spoken(tomorrow: tomorrow))
-    }
-}
-
-/// A person's colour and initial at the size of a line of the day. The name is written beside
-/// it, so VoiceOver skips the disc.
-private struct BoardDisc: View {
-    @Environment(AppModel.self) private var model
-    let person: String?
-    @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 30
-
-    var body: some View {
-        ZStack {
-            Circle().fill(Brand.person(EventRowStyle.colourSlot(for: person, among: model.vault.people)))
-            if let initial = EventRowStyle.initial(for: person) {
-                Text(initial).font(.system(size: size * 0.45, weight: .semibold))
-            } else {
-                Image(systemName: "person.2.fill").font(.system(size: size * 0.36, weight: .semibold))
-            }
-        }
-        .foregroundStyle(.primary)
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
+        DayEventLine(event: event, now: now, scale: .board, tomorrow: tomorrow)
+            .accessibilityAddTraits(.isStaticText)
     }
 }
 
