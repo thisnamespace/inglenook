@@ -332,6 +332,7 @@ final class AccessibilityAuditTests: XCTestCase {
         later.tap()
         XCTAssertTrue(later.waitForNonExistence(timeout: 3), "The walk-through stays after Finish later")
 
+        closeSidebarOverContent(app)
         try auditAtLargeText(app, "Today with the first-run list", into: &findings)
         tapWhenVisible(away, in: app)
         // On an iPad at this size the tab view opens as a sidebar over Today, and a first tap
@@ -1826,5 +1827,19 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     private func open(_ tab: String, in app: XCUIApplication) {
         app.tab(tab).tap()
+        closeSidebarOverContent(app)
+    }
+
+    /// On an iPad in portrait at an accessibility size the tabs are a sidebar that opens over the
+    /// screen and dims it, so a tap on the screen only closes the sidebar, and the dimmed rows fail
+    /// contrast. A person closes it first, and so does the test (25 Dec 2026).
+    @MainActor
+    private func closeSidebarOverContent(_ app: XCUIApplication) {
+        let toggle = app.buttons["ToggleSidebar"].firstMatch
+        let window = app.windows.firstMatch.frame
+        guard window.height > window.width, toggle.waitForExistence(timeout: 1),
+              toggle.label == "Hide Sidebar", Self.canTap(toggle) else { return }
+        toggle.tap()
+        Thread.sleep(forTimeInterval: 0.5)
     }
 }
