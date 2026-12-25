@@ -32,6 +32,8 @@ public struct Vault: Codable, Sendable, Equatable {
     public var skills: [Skill]
     public var memory: [MemoryItem]
     public private(set) var ledger: [EgressRecord]
+    /// Web search: whether it is on, its caps and today's count (Michael's decisions of 25 Dec 2026).
+    public var webSearch: WebSearchSettings = .off
     /// Changes made without asking, newest first. No titles or names (rule 6).
     public private(set) var actionLog: [ActionRecord]
     /// Mac only: lets AI apps on this Mac, such as Claude Desktop, use Inglenook as a connector.
@@ -177,7 +179,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
         case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread
-        case app
+        case app, webSearch
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -233,6 +235,7 @@ public struct Vault: Codable, Sendable, Equatable {
         meals = (try? c.decodeIfPresent(MealBook.self, forKey: .meals)) ?? .empty
         keptPlace = try? c.decodeIfPresent(KeptPlace.self, forKey: .keptPlace)
         keptThread = try? c.decodeIfPresent(KeptThread.self, forKey: .keptThread)
+        webSearch = (try? c.decodeIfPresent(WebSearchSettings.self, forKey: .webSearch)) ?? .off
         // A vault saved before there was an owner: whoever Settings, Meals said this device was
         // becomes the owner, so Apple Health stays with the same person.
         let ownerSaved = (try? c.nestedContainer(keyedBy: ProfileBook.CodingKeys.self, forKey: .profiles))?.contains(.owner) ?? false
@@ -323,6 +326,33 @@ public struct Vault: Codable, Sendable, Equatable {
     public mutating func record(_ record: EgressRecord) {
         ledger.insert(record, at: 0)
         if ledger.count > Vault.maxLedgerRecords { ledger.removeLast(ledger.count - Vault.maxLedgerRecords) }
+        forgetOldSentText(at: record.date)
+    }
+
+    /// A web search's text goes after `EgressRecord.sentTextDays`; its line stays, without it.
+    /// Called on each send and when Inglenook unlocks.
+    public mutating func forgetOldSentText(at now: Date = Date()) {
+        for index in ledger.indices where ledger[index].sentTextExpired(at: now) {
+            ledger[index].sentText = nil
+            ledger[index].removed = nil
+        }
+    }
+
+    /// True when web search is switched on in Settings, Connections, and was agreed to on its screen.
+    public var webSearchOn: Bool {
+        policy.grant(for: .webSearch).access >= .read && webSearch.agreedAt != nil
+    }
+
+    /// The guard for a search: its one host, and nothing a source or a brain declares.
+    public var webSearchGuard: NetworkGuard {
+        var only = AccessPolicy()
+        if webSearchOn { only.set(policy.grant(for: .webSearch), for: .webSearch) }
+        return NetworkGuard(policy: only, brains: [])
+    }
+
+    /// The last web search still holding its text, for "What did you send?".
+    public func lastWebSearch(at now: Date = Date()) -> EgressRecord? {
+        ledger.first { $0.purpose.hasPrefix(WebSearch.purpose) && $0.sentText != nil && !$0.sentTextExpired(at: now) }
     }
 
     public mutating func clearLedger() { ledger.removeAll() }
@@ -359,6 +389,9 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.taskTimer = nil
         copy.keptPlace = nil
         copy.keptThread = nil
+        // Someone else's device agrees for itself, and counts its own searches.
+        copy.webSearch.agreedAt = nil
+        copy.webSearch.searchesToday = 0
         return copy
     }
 

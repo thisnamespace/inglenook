@@ -105,6 +105,7 @@ struct ConnectionsView: View {
         case .meals: "fork.knife"
         case .health: "heart"
         case .foodLabels: "barcode"
+        case .webSearch: "magnifyingglass"
         }
     }
 }

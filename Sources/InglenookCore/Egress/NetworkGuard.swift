@@ -34,21 +34,53 @@ public struct NetworkGuard: Sendable, Equatable {
     }
 }
 
-/// One line in the Sent log: what left the device, when, and why. Bodies are never stored.
+/// One line in the Sent log: what left the device, when, and why. Bodies are never stored, with
+/// one exception: a web search keeps the exact text it sent, after the shield cleaned it, and the
+/// kinds of detail taken out, so you can check it (Michael's decision of 25 Dec 2026). That text is
+/// in the vault only, Clear deletes it, and it goes by itself after `sentTextDays` (rule 6).
 public struct EgressRecord: Codable, Sendable, Hashable, Identifiable {
+    public static let sentTextDays = 30
+
     public var id: UUID
     public var date: Date
     public var host: String
     public var purpose: String
     public var sources: [ConnectorID]
     public var bytesSent: Int
+    /// Web search only: exactly what was searched for.
+    public var sentText: String?
+    /// Web search only: what the shield took out.
+    public var removed: [ShieldDetail]?
 
-    public init(id: UUID = UUID(), date: Date = Date(), host: String, purpose: String, sources: [ConnectorID], bytesSent: Int) {
+    public init(id: UUID = UUID(), date: Date = Date(), host: String, purpose: String, sources: [ConnectorID], bytesSent: Int,
+                sentText: String? = nil, removed: [ShieldDetail]? = nil) {
         self.id = id
         self.date = date
         self.host = host
         self.purpose = purpose
         self.sources = sources
         self.bytesSent = bytesSent
+        self.sentText = sentText
+        self.removed = removed
+    }
+
+    enum CodingKeys: String, CodingKey { case id, date, host, purpose, sources, bytesSent, sentText, removed }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        date = try c.decode(Date.self, forKey: .date)
+        host = try c.decode(String.self, forKey: .host)
+        purpose = try c.decode(String.self, forKey: .purpose)
+        sources = try c.decode([ConnectorID].self, forKey: .sources)
+        bytesSent = try c.decode(Int.self, forKey: .bytesSent)
+        sentText = try c.decodeIfPresent(String.self, forKey: .sentText)
+        // A kind from a newer build is dropped, not the line.
+        removed = (try? c.decodeIfPresent([Lenient<ShieldDetail>].self, forKey: .removed))?.compactMap(\.value)
+    }
+
+    /// True once the kept text is too old to keep.
+    public func sentTextExpired(at now: Date) -> Bool {
+        sentText != nil && now.timeIntervalSince(date) > Double(Self.sentTextDays) * 86_400
     }
 }
