@@ -10,6 +10,10 @@
 #   scripts/ui-tests.sh all                   all of the above but device, one after another
 #   scripts/ui-tests.sh audit testTravelPassesTheAudit
 #                                             one test of that set
+#                                             (or AccessibilityAuditTests/testTravelPassesTheAudit)
+#
+# A run fails if fewer tests ran than it was given, none included, and a test name the set's
+# class doesn't have is refused before anything is built.
 #   SHARDS=1 scripts/ui-tests.sh flows        on one simulator, showing the tests as they run
 #
 # The app is built once. A set's tests are then dealt out to several simulators that run at the
@@ -37,7 +41,9 @@ usage() {
 [ $# -ge 1 ] || usage
 MODE="$1"
 shift
+# A test may be given as "testName" or "Class/testName". The class is the set's own either way.
 ONLY="${1:-}"
+ONLY="${ONLY##*/}"
 
 # Each set takes the lock below for itself, so "all" must not hold it. It used to, and its first
 # set then waited for the lock without end.
@@ -147,6 +153,21 @@ tests_of() {
     done
 }
 
+# How many tests a log says ran: xcodebuild's last "Executed" line is the whole run's.
+executed() {
+    { grep -oE "Executed [0-9]+ tests?" "$1" || true; } | tail -1 | grep -oE "[0-9]+" || echo 0
+}
+
+# Fails, saying so, when a log ran fewer tests than it was given: a run of none passes otherwise.
+ran_all() {
+    local ran
+    ran="$(executed "$1")"
+    if [ "$ran" -lt "$2" ]; then
+        echo "Only $ran of $2 tests ran. Log: $1" >&2
+        return 1
+    fi
+}
+
 run() {
     local kind="$1" name="$2" specs="$3" photos="${4:-0}"
     local sim
@@ -167,6 +188,9 @@ run() {
         local class="${specs%% *}"
         class="${class#-only-testing:InglenookUITests/}"
         tests="${class%%/*}/$ONLY"
+        # A name the class doesn't have ran nothing and still passed (25 Dec 2026).
+        grep -qE "func $ONLY\(\)" "UITests/${class%%/*}.swift" ||
+            { echo "UITests/${class%%/*}.swift has no test called $ONLY." >&2; exit 1; }
     else
         # shellcheck disable=SC2086 # the set is several arguments
         tests="$(tests_of $specs)"
@@ -231,11 +255,13 @@ run() {
     if [ "$shards" -eq 1 ]; then
         echo "On $(simulator_name "${sims[1]}"):${only[1]}"
         # shellcheck disable=SC2086 # the test list is several arguments
+        local status=0
         TEST_RUNNER_INGLENOOK_SEEDED_PHOTOS="$photos" xcodebuild test-without-building \
             -xctestrun "$xctestrun" -destination "platform=iOS Simulator,id=${sims[1]}" \
             -resultBundlePath "$OUT/$MODE-$stamp.xcresult" \
-            ${only[1]} CODE_SIGNING_ALLOWED=NO
-        return
+            ${only[1]} CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$OUT/$MODE-$stamp.log" || status=$?
+        ran_all "$OUT/$MODE-$stamp.log" "$count" || status=1
+        return "$status"
     fi
 
     for ((n = 1; n <= shards; n++)); do
@@ -255,6 +281,7 @@ run() {
             echo "Shard $n FAILED."
             failed=1
         fi
+        ran_all "$OUT/$MODE-$stamp-shard$n.log" "${counts[n]}" || failed=1
         grep -E "Test Case .* failed|Executed [0-9]+ tests|error:" "$OUT/$MODE-$stamp-shard$n.log" | cut -c1-300 | tail -20 || true
     done
     if [ "$failed" -ne 0 ]; then
