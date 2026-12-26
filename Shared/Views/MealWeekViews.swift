@@ -29,8 +29,8 @@ struct MealLineLabel: View {
     }
 }
 
-/// "Check for allergies", under a dish with an allergy warning or that couldn't be checked for
-/// one: on Today, the Board and the week. Words as well as the mark, so it doesn't rest on a
+/// "Check for allergies", under a dish with an allergy warning or with no recipe to check for one
+/// of the 14: on Today, the Board and the week. Words as well as the mark, so it doesn't rest on a
 /// symbol or a colour. VoiceOver hears it in the line's `spoken`.
 struct AllergyMark: View {
     var body: some View {

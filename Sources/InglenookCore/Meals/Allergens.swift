@@ -348,7 +348,14 @@ public enum Diet: String, Sendable, CaseIterable, Hashable {
 /// Something about a dish worth a look before it is cooked for someone.
 public struct MealWarning: Sendable, Hashable, Identifiable {
     public enum Kind: Int, Sendable, Hashable, Comparable {
-        case allergy, notChecked, diet, dislike
+        /// An allergen found, or an allergy outside the 14 found by its own word.
+        case allergy
+        /// A dish with no recipe, eaten by someone with one of the 14.
+        case notChecked
+        /// A quiet line inside the dish: an ingredient the check doesn't know, or an allergy
+        /// outside the 14 such as kiwi (Michael's decision, 26 Dec 2026). No mark on the plan.
+        case notKnown
+        case diet, dislike
 
         public static func < (lhs: Kind, rhs: Kind) -> Bool { lhs.rawValue < rhs.rawValue }
     }
@@ -360,7 +367,8 @@ public struct MealWarning: Sendable, Hashable, Identifiable {
 
     public var id: String { "\(kind.rawValue)|\(person.uuidString)|\(text)" }
 
-    /// True for the kinds that put a mark on the plan: an allergy, or a dish that couldn't be checked for one.
+    /// True for the kinds that put a mark on the plan: an allergy, or a dish with no recipe to
+    /// check for one of the 14. What the check doesn't know is a quiet line, not a mark.
     public var isSerious: Bool { kind == .allergy || kind == .notChecked }
 }
 
@@ -436,7 +444,7 @@ public enum MealCheck {
             let known = allergies.filter { !Allergen.named(by: $0).isEmpty }
             let unknown = allergies.filter { Allergen.named(by: $0).isEmpty }
             for allergy in unknown {
-                warn(.notChecked, "\(allergy) isn't one of the 14 allergens this check knows, so only foods named \(allergy) are found. Read the labels.")
+                warn(.notKnown, "Not checked: \(allergy), which isn't one of the 14 allergens. Only foods named \(allergy) are found, so read the labels.")
             }
             let title = dish.title(for: person.id)
             /// Allergens already warned about for this person, so the dish's name doesn't say them again.
@@ -444,7 +452,8 @@ public enum MealCheck {
 
             let ingredients = ingredients(for: person.id, at: dish, in: book)
             if ingredients == nil, !allergies.isEmpty {
-                warn(.notChecked, "\(title) has no recipe, so it isn't checked for \(list(allergies)).")
+                // Loud only when one of the 14 goes unchecked; an allergy outside them alone is quiet.
+                warn(known.isEmpty ? .notKnown : .notChecked, "\(title) has no recipe, so it isn't checked for \(list(allergies)).")
             }
 
             var unrecognised: [String] = []
@@ -495,7 +504,7 @@ public enum MealCheck {
             }
             if !unrecognised.isEmpty {
                 let them = unrecognised.count == 1 ? "its label" : "their labels"
-                warn(.notChecked, "this check doesn't know \(list(unrecognised)), so read \(them) for \(list(known)).")
+                warn(.notKnown, "Not checked: \(unrecognised.joined(separator: ", ")). Read \(them) for \(list(known)).")
             }
 
             // The dish's own name, as for a takeaway or "Satay at Gran's", for anything the
@@ -524,7 +533,7 @@ public enum MealCheck {
         return "Check for allergies: " + serious.map(\.text).joined(separator: " ") + " Read the label."
     }
 
-    /// The ids of dishes on these days with an allergy warning or an unchecked dish, for the mark on the plan.
+    /// The ids of dishes on these days with an allergy warning or no recipe to check, for the mark on the plan.
     public static func seriousDishes(on days: [String], in book: MealBook, people: [FamilyProfile]) -> Set<UUID> {
         guard people.contains(where: { !allergies(of: $0).isEmpty }) else { return [] }
         let chosen = Set(days)
@@ -537,7 +546,7 @@ public enum MealCheck {
         return marked
     }
 
-    /// True when a dish has an allergy warning, or can't be checked for one: the mark on the plan,
+    /// True when a dish has an allergy warning, or has no recipe to check for one of the 14: the mark on the plan,
     /// on Today and on the Board.
     public static func isSerious(_ dish: Dish, in book: MealBook, people: [FamilyProfile]) -> Bool {
         allergyMatters(for: [dish], people: people) && warnings(for: dish, in: book, people: people).contains(where: \.isSerious)
