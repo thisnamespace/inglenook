@@ -37,15 +37,27 @@ final class AnswerSpeaker {
     private let kokoro = KokoroSpeechEngine.shared
     /// Goes up with every answer and every stop, so a late fallback from an earlier answer does nothing.
     private var generation = 0
+    /// How many answers have been read since Inglenook opened, so a voice's phrases take turns.
+    private var turn = 0
 
     /// Called when an answer has been read out in full, so a hands-free conversation can listen again.
     var onFinish: (() -> Void)? {
         didSet { VoicePresence.shared.handsFree = onFinish != nil }
     }
 
-    /// With the voice chosen in Settings, Voice.
-    func speak(_ text: String, voice settings: VoiceSettings) {
-        speak(text, voice: settings.spoken)
+    /// An answer, with the voice chosen in Settings, Voice, in that voice's own way of speaking unless
+    /// it is switched off there.
+    /// - Parameter plainly: true for words that are said as they are: a failure, or a session's prompts.
+    func speak(_ text: String, voice settings: VoiceSettings, plainly: Bool = false) {
+        let manner = plainly ? .plain : settings.manner(language: VoiceLibrary.language)
+        let words = manner.spoken(text, turn: turn)
+        if manner != .plain { turn += 1 }
+        speak(words, voice: settings.spoken, orPlainly: text)
+    }
+
+    /// A voice's sample, said its own way.
+    func hear(_ text: String, by voice: MadeVoice, fallback: String?) {
+        speak(voice.speakingManner.spoken(text, turn: 0), voice: .made(voice, fallback: fallback), orPlainly: text)
     }
 
     /// With one of Apple's voices: the one saved in the vault, or nil for the best one installed.
@@ -53,7 +65,8 @@ final class AnswerSpeaker {
         speak(text, voice: .system(identifier: identifier))
     }
 
-    func speak(_ text: String, voice: SpokenVoice) {
+    /// - Parameter orPlainly: what Apple's voice says if the made voice can't speak. The words as written.
+    func speak(_ text: String, voice: SpokenVoice, orPlainly: String? = nil) {
         stop()
         let generation = generation
         let finished: @MainActor (Bool) -> Void = { [weak self] _ in
@@ -69,7 +82,7 @@ final class AnswerSpeaker {
             if spoke {
                 finished(true)
             } else {
-                self.apple.speak(text, voice: voice, done: finished)
+                self.apple.speak(orPlainly ?? text, voice: voice, done: finished)
             }
         }
     }

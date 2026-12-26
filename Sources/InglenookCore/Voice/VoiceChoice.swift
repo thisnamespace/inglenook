@@ -11,6 +11,14 @@ public struct VoiceSettings: Codable, Sendable, Equatable {
     public var made: [MadeVoice] = []
     public var speaksWith: MadeVoice.ID?
     public static let mostMade = 20
+    /// Settings, Voice, Its own way of speaking: a made voice may add a short phrase of its own before
+    /// or after an answer (`VoiceManner`). Only what is said aloud, never the screen. On to start.
+    public var ownManner = true
+
+    /// The manner answers are read in. Apple's voices read the words as written.
+    public func manner(language: String) -> VoiceManner {
+        ownManner ? readingVoice(language: language)?.speakingManner ?? .plain : .plain
+    }
 
     /// The made voice that speaks, if it is still here.
     public var madeVoice: MadeVoice? { made.first { $0.id == speaksWith } }
@@ -49,7 +57,7 @@ public struct VoiceSettings: Codable, Sendable, Equatable {
     public static let automatic = VoiceSettings()
 
     enum CodingKeys: String, CodingKey {
-        case identifier, markCorner, made, speaksWith
+        case identifier, markCorner, made, speaksWith, ownManner
     }
 
     public init(from decoder: Decoder) throws {
@@ -58,6 +66,7 @@ public struct VoiceSettings: Codable, Sendable, Equatable {
         markCorner = (try? c.decodeIfPresent(MarkCorner.self, forKey: .markCorner)) ?? .topTrailing
         made = ((try? c.decodeIfPresent([Lenient<MadeVoice>].self, forKey: .made)) ?? []).compactMap(\.value)
         speaksWith = (try? c.decodeIfPresent(MadeVoice.ID.self, forKey: .speaksWith)) ?? nil
+        ownManner = (try? c.decodeIfPresent(Bool.self, forKey: .ownManner)) ?? true
     }
 }
 

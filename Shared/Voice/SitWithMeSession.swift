@@ -82,7 +82,7 @@ final class SitWithMeSession {
                 if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
                 guard let self, !Task.isCancelled, self.phase == .running else { return }
                 // A line whose moment passed while Inglenook was away isn't said late.
-                if speak, wait > -30 { AnswerSpeaker.shared.speak(prompt.text, voice: voice) }
+                if speak, wait > -30 { AnswerSpeaker.shared.speak(prompt.text, voice: voice, plainly: true) }
             }
             // With no lines to say, the end still comes on time.
             let wait = now.addingTimeInterval(TimeInterval(plan.minutes * 60)).timeIntervalSinceNow

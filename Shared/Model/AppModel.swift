@@ -1600,7 +1600,7 @@ final class AppModel {
             exchanges[index].triedHost = mark.host
             // Never switched without asking: the other brains set up are offered, one tap each.
             exchanges[index].alternatives = alternatives(after: error, tried: settings)
-            if spoken { AnswerSpeaker.shared.speak("That didn't work. \(reason)", voice: vault.voice) }
+            if spoken { AnswerSpeaker.shared.speak("That didn't work. \(reason)", voice: vault.voice, plainly: true) }
         }
     }
 
