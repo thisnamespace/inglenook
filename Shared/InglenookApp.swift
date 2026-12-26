@@ -3,6 +3,8 @@ import InglenookCore
 import SwiftUI
 #if os(iOS)
 import UIKit
+#elseif os(macOS)
+import AppKit
 #endif
 
 @main
@@ -45,6 +47,12 @@ struct InglenookApp: App {
                 // limit then.
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
                     model.deviceLocked()
+                }
+                #elseif os(macOS)
+                // Quitting doesn't take a Mac's app to the background, so a save still waiting
+                // for its second is written now.
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                    model.saveWaitingChanges()
                 }
                 #endif
         }

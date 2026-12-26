@@ -417,7 +417,7 @@ final class AppModel {
         vault.keptPlace = packKeptPlace()
         // The conversation in Ask and the changes waiting for a tap, for as long as Settings says.
         vault.keptThread = packKeptThread()
-        persist()
+        saveNow()
         // An answer isn't read out once Inglenook is locked.
         AnswerSpeaker.shared.stop()
         leftForegroundAt = nil
@@ -500,7 +500,20 @@ final class AppModel {
         }
     }
 
+    /// Saves come together: the vault is sealed and written whole, and a text field bound to it
+    /// would otherwise write it for every letter typed. See `CoalescedSave`.
+    @ObservationIgnored private let saves = CoalescedSave(delay: .seconds(1))
+
+    /// Saves the vault within a second, once for all the changes made in that time. Locking,
+    /// leaving for the background and erasing call `saveNow()` instead, so nothing is lost.
     private func persist() {
+        guard key != nil, !isUITest else { return }
+        saves.schedule { [weak self] in self?.saveNow() }
+    }
+
+    /// Writes the vault now, taking in any save that was waiting.
+    private func saveNow() {
+        saves.cancel()
         guard let key, !isUITest else { return }
         do {
             try store.save(vault, key: key)
@@ -513,8 +526,13 @@ final class AppModel {
         }
     }
 
+    /// Writes a save still waiting for its second, if one is. For quitting on the Mac.
+    func saveWaitingChanges() {
+        if saves.isPending { saveNow() }
+    }
+
     /// Today's Try again, after a save failed.
-    func retrySave() { persist() }
+    func retrySave() { saveNow() }
 
     // MARK: Leaving and coming back
 
@@ -530,7 +548,7 @@ final class AppModel {
         // Still unlocked for the grace, but iOS may end the app before it comes back: the thread
         // goes into the vault now, so it is there at the next unlock either way.
         vault.keptThread = packKeptThread()
-        persist()
+        saveNow()
         AnswerSpeaker.shared.stop()
         if leftForegroundAt == nil { leftForegroundAt = ContinuousClock.now }
     }
@@ -642,7 +660,7 @@ final class AppModel {
         reopenSheet = nil
         reopenSetUp = nil
         forgetTravel()
-        persist()
+        saveNow()
         // Back to Today, where a fresh Inglenook opens on the welcome.
         selectedTab = .today
         erasures += 1
