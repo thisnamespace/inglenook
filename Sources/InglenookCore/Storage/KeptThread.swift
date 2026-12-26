@@ -21,16 +21,18 @@ public enum ConversationKeep: String, Codable, Sendable, CaseIterable, Identifia
     case oneDay
     case oneWeek
     case thirtyDays
+    /// Until the person deletes them (Michael's decision, 26 Dec 2026).
+    case forever
 
     /// Where a new install, and a vault saved before there was a choice, starts.
     public static let standard: ConversationKeep = .oneDay
 
     public var id: String { rawValue }
 
-    /// Nil for "Until Inglenook locks", which keeps nothing.
+    /// Nil for "Until Inglenook locks", which keeps nothing, and for "For ever", which has no end.
     public var seconds: TimeInterval? {
         switch self {
-        case .untilLock: nil
+        case .untilLock, .forever: nil
         case .oneHour: 60 * 60
         case .oneDay: 24 * 60 * 60
         case .oneWeek: 7 * 24 * 60 * 60
@@ -45,6 +47,7 @@ public enum ConversationKeep: String, Codable, Sendable, CaseIterable, Identifia
         case .oneDay: "1 day"
         case .oneWeek: "1 week"
         case .thirtyDays: "30 days"
+        case .forever: "For ever"
         }
     }
 
@@ -52,15 +55,17 @@ public enum ConversationKeep: String, Codable, Sendable, CaseIterable, Identifia
     public var footer: String {
         switch self {
         case .untilLock:
-            "A conversation in Ask, and any change waiting for your tap, is cleared every time Inglenook locks. Nothing of it is saved."
+            "A conversation in Ask, and any change waiting for your tap, is cleared every time Inglenook locks. Nothing of it is saved, and there are no past conversations."
         case .oneHour, .oneDay, .oneWeek, .thirtyDays:
-            "A conversation in Ask, and any change waiting for your tap, is still there after a lock, for \(label) after its last message. It is kept in the vault on this device, where replies can quote your calendar and reminders, and is deleted when the time is up or you start a new conversation. See or clear it in What Inglenook knows."
+            "A conversation in Ask, and any change waiting for your tap, is still there after a lock, for \(label) after its last message. Starting a new one puts it under Past conversations in Ask for the rest of that time. They are kept in the vault on this device, where replies can quote your calendar and reminders. Pin one to keep it longer."
+        case .forever:
+            "Conversations in Ask are kept until you delete them, up to \(ConversationShelf.most), under Past conversations in Ask. They are in the vault on this device, where replies can quote your calendar and reminders."
         }
     }
 
     /// True once a thread last touched at `touchedAt` has had its time. A date well in the future,
-    /// which only a wrong clock gives, counts as expired. "Until Inglenook locks" has no time to run
-    /// out: what is in memory stays until the lock.
+    /// which only a wrong clock gives, counts as expired. "Until Inglenook locks" and "For ever" have
+    /// no time to run out: with the first, what is in memory stays until the lock.
     public func expired(touchedAt: Date, now: Date) -> Bool {
         guard let seconds else { return false }
         let age = now.timeIntervalSince(touchedAt)

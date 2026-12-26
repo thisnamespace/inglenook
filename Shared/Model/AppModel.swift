@@ -430,6 +430,7 @@ final class AppModel {
             guard stillOpen(mark) else { return }
             // The conversation in Ask and the changes waiting for a tap, if their time isn't up.
             restoreKeptThread()
+            tidyConversations()
             logUnloggedSends()
             syncConnector()
             await refresh()
@@ -1648,13 +1649,47 @@ final class AppModel {
         return ask.usesYourKey && vault.brainKey(for: ask) != nil
     }
 
-    /// Starts Ask afresh: the thread goes from memory and from the vault. Changes still waiting for
-    /// a tap stay, and stay kept.
-    func newConversation() {
+    /// Starts Ask afresh: the thread goes on the list of past conversations, for as long as Settings
+    /// says, or with "Until Inglenook locks" is dropped (Michael's decision, 26 Dec 2026). Changes still
+    /// waiting for a tap stay, and stay kept.
+    func newConversation(now: Date = Date()) {
+        let thread = exchanges.isEmpty ? nil : packKeptThread(now: now)
         clearThread()
-        guard state == .unlocked, vault.keptThread != nil else { return }
-        let left = packKeptThread()
-        update { $0.keptThread = left }
+        guard state == .unlocked, thread != nil || vault.keptThread != nil || vault.conversations.openID != nil else { return }
+        let left = packKeptThread(now: now)
+        update {
+            if let thread { $0.conversations.add(thread, keep: $0.app.keepConversations, now: now) } else { $0.conversations.closeOpen(deleting: false) }
+            $0.keptThread = left
+        }
+    }
+
+    // MARK: Past conversations (`ConversationShelf`)
+
+    /// Opens one again in Ask, where it carries on. What was in Ask goes on the list.
+    func openConversation(_ id: PastConversation.ID, now: Date = Date()) {
+        newConversation(now: now)
+        var opened: KeptThread?
+        update { opened = $0.conversations.open(id, now: now) }
+        guard let opened else { return }
+        putThread(opened.named())
+        threadTouchedAt = now
+    }
+
+    /// At each unlock: deletes those whose time is up, and clears away the kinds tidying has learned,
+    /// if the person chose that. What it cleared is said in Ask, with a way to put it back.
+    func tidyConversations(now: Date = Date()) {
+        var shelf = vault.conversations
+        shelf.purge(keep: vault.app.keepConversations, now: now)
+        tidiedConversations = shelf.tidyByItself(now: now)
+        guard shelf != vault.conversations else { return }
+        update { $0.conversations = shelf }
+    }
+
+    /// Puts back everything the last tidy cleared away by itself.
+    func putBackTidied(now: Date = Date()) {
+        let ids = tidiedConversations
+        tidiedConversations = []
+        update { vault in ids.forEach { vault.conversations.putBack($0, now: now) } }
     }
 
     /// Takes the thread out of memory and leaves the vault alone. A lock uses this: what it kept is
@@ -1703,11 +1738,19 @@ final class AppModel {
     func restoreKeptThread(now: Date = Date()) {
         guard let kept = vault.keptThread?.named() else { return }
         guard !kept.isExpired(keep: vault.app.keepConversations, now: now) else {
-            update { $0.keptThread = nil }
+            update {
+                $0.keptThread = nil
+                $0.conversations.closeOpen(deleting: false)
+            }
             return
         }
         // Only into an Ask that is empty: a thread started since is never mixed with an older one.
         guard exchanges.isEmpty, conversation.isEmpty else { return }
+        putThread(kept)
+    }
+
+    /// Puts a kept thread, with its names back in it, into Ask.
+    private func putThread(_ kept: KeptThread) {
         conversation = kept.conversation
         handedOverLabels = kept.handedOver ?? [:]
         exchanges = kept.exchanges.map { turn in
@@ -1739,7 +1782,17 @@ final class AppModel {
     func forgetKeptThread() {
         clearThread()
         pending = []
-        if vault.keptThread != nil { update { $0.keptThread = nil } }
+        guard vault.keptThread != nil || vault.conversations.openID != nil else { return }
+        update {
+            $0.keptThread = nil
+            $0.conversations.closeOpen(deleting: true)
+        }
+    }
+
+    /// Every past conversation goes, and what tidying learned from them. The one in Ask stays.
+    func forgetPastConversations() {
+        tidiedConversations = []
+        update { $0.conversations.clear() }
     }
 
     /// Settings: how long a conversation is kept. Choosing "Until Inglenook locks" deletes what the
@@ -1748,8 +1801,12 @@ final class AppModel {
         update {
             $0.app.keepConversations = keep
             if keep == .untilLock { $0.keptThread = nil }
+            $0.conversations.purge(keep: keep, now: Date())
         }
     }
+
+    /// Past conversations tidying cleared away by itself at this unlock, until it has been seen.
+    var tidiedConversations: [PastConversation.ID] = []
 
     /// True once a turn of this conversation was answered from something another person wrote,
     /// such as an invitation. The brain's own replies go back to it as history, so later turns

@@ -49,6 +49,11 @@ struct AskPage: View {
             ToolbarItemGroup(placement: overAnotherScreen ? .cancellationAction : .primaryAction) {
                 // At the largest text sizes the name has no room over the field, so it is a symbol here.
                 if typeSize.isAccessibilitySize { AskBrainMenu(symbolOnly: true) }
+                if model.vault.app.keepConversations != .untilLock {
+                    NavigationLink { PastConversationsView() } label: {
+                        Label("Past conversations", systemImage: "clock.arrow.circlepath")
+                    }
+                }
                 if !model.exchanges.isEmpty {
                     Button {
                         model.newConversation()
@@ -201,6 +206,7 @@ struct ConversationThread: View {
                         if off.isEmpty { FooterText(footer.text) }
                     }
                     .lookRows()
+                    TidiedNotice()
                     ForEach(off, id: \.self) { id in
                         Section {
                             AskSourceOffRows(id: id)

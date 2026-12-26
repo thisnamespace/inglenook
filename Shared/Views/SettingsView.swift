@@ -120,6 +120,8 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var confirmErase = false
     @State private var showGuide = false
+    /// A shorter time chosen for conversations, waiting for a yes because it deletes some.
+    @State private var shorter: ConversationKeep?
 
     var body: some View {
         NavigationStack {
@@ -170,10 +172,21 @@ struct SettingsView: View {
                     // How long Ask's conversation lasts across a lock (Michael's decision, 24 Dec 2026).
                     Picker("Keep conversations for", selection: Binding(
                         get: { model.vault.app.keepConversations },
-                        set: { keep in model.setKeepConversations(keep) })) {
+                        set: { keep in
+                            // A shorter time deletes what is older, so it says how many first.
+                            if model.vault.conversations.wouldGo(keeping: keep, now: Date()) > 0 { shorter = keep } else { model.setKeepConversations(keep) }
+                        })) {
                         ForEach(ConversationKeep.allCases) { Text($0.label).tag($0) }
                     }
                     .id(SettingsScreen.keep.row)
+                    .confirmationDialog("Delete older conversations?", isPresented: Binding(get: { shorter != nil }, set: { if !$0 { shorter = nil } }),
+                                        titleVisibility: .visible, presenting: shorter) { keep in
+                        Button("Keep for \(keep.label.lowercased()), and delete \(model.vault.conversations.wouldGo(keeping: keep, now: Date()))", role: .destructive) {
+                            model.setKeepConversations(keep)
+                        }
+                    } message: { _ in
+                        Text("Past conversations older than that go now, and can't be put back.")
+                    }
                 } header: {
                     SectionHeader("Privacy")
                 } footer: {
@@ -1496,6 +1509,19 @@ struct KnowsView: View {
                     Text("Conversation in Ask")
                 } footer: {
                     FooterText("Kept when Inglenook locked, for \(model.vault.app.keepConversations.label.lowercased()) after its last message, so Ask is as you left it. Replies can quote your calendar and reminders. Clear deletes the conversation and the changes waiting for your tap. Change how long in Settings, Keep conversations for.")
+                }
+                .lookRows()
+            }
+
+            if !model.vault.conversations.isEmpty {
+                Section {
+                    NavigationLink { PastConversationsView() } label: {
+                        ValueRow("Past conversations", value: String(model.vault.conversations.listed.count))
+                    }
+                    let learned = model.vault.conversations.tidying.learned
+                    ForEach(learned, id: \.self) { Text("Clears away by itself: \($0.label.prefix(1).lowercased() + $0.label.dropFirst())") }
+                } footer: {
+                    FooterText("Open or delete any of them there. Tidying counts what you agree to clear away, and never looks at what was said.")
                 }
                 .lookRows()
             }

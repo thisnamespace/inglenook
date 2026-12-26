@@ -1,0 +1,244 @@
+import InglenookCore
+import SwiftUI
+
+/// Ask, Past conversations: every conversation still kept, to open again, search, pin or delete, and
+/// what tidying suggests clearing away (Michael's decision, 26 Dec 2026). See `ConversationShelf`.
+struct PastConversationsView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var choosing: Suggestion?
+
+    private struct Suggestion: Identifiable {
+        let id = UUID()
+        let conversations: [PastConversation]
+    }
+
+    var body: some View {
+        let shelf = model.vault.conversations
+        let found = shelf.matching(query)
+        let suggested = query.isEmpty ? shelf.suggestion(now: Date()) : []
+        List {
+            if !suggested.isEmpty {
+                Section {
+                    Text("\(suggested.count) old conversations look finished with.")
+                    Button("Choose what to clear away") { choosing = Suggestion(conversations: suggested) }
+                    Button("Not now") { model.update { $0.conversations.putOff(now: Date()) } }
+                } header: {
+                    SectionHeader("Tidy up?")
+                }
+                .lookRows()
+            }
+            if found.isEmpty {
+                Section {
+                    EmptyState(title: query.isEmpty ? "No past conversations" : "Nothing found", systemImage: "bubble.left.and.bubble.right",
+                               message: query.isEmpty ? "When you start a new conversation in Ask, the one before comes here."
+                                   : "No conversation has all of those words.")
+                }
+                .lookRows()
+            }
+            let pinned = found.filter(\.pinned)
+            if !pinned.isEmpty { list(pinned, title: "Pinned") }
+            let rest = found.filter { !$0.pinned }
+            if !rest.isEmpty { list(rest, title: pinned.isEmpty ? nil : "Earlier") }
+
+            Section {
+                Picker("Tidy up old ones", selection: Binding(
+                    get: { shelf.tidying.mode },
+                    set: { mode in model.update { $0.conversations.tidying.mode = mode } })) {
+                    ForEach(TidyMode.allCases) { Text($0.label).tag($0) }
+                }
+                if !shelf.recentlyDeleted.isEmpty {
+                    NavigationLink { DeletedConversationsView() } label: {
+                        ValueRow("Recently deleted", value: String(shelf.recentlyDeleted.count))
+                    }
+                }
+            } footer: {
+                FooterText(shelf.tidying.mode.footer + " Kept for: \(model.vault.app.keepConversations.label.lowercased()). Change it in Settings, Keep conversations for.")
+            }
+            .lookRows()
+        }
+        .lookPage()
+        .pushedTitle("Past conversations")
+        .searchable(text: $query, prompt: "Search what was said")
+        .sheet(item: $choosing) { TidyConversationsView(conversations: $0.conversations) }
+    }
+
+    private func list(_ conversations: [PastConversation], title: String?) -> some View {
+        Section {
+            ForEach(conversations) { conversation in
+                Button {
+                    model.openConversation(conversation.id)
+                    dismiss()
+                } label: {
+                    PastConversationRow(conversation: conversation)
+                }
+                .tint(.primary)
+                .accessibilityHint("Opens it in Ask, to carry on")
+                .swipeActions(edge: .trailing) {
+                    Button("Delete", role: .destructive) { model.update { $0.conversations.delete(conversation.id, now: Date()) } }
+                }
+                .swipeActions(edge: .leading) { pin(conversation) }
+                .contextMenu {
+                    pin(conversation)
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        model.update { $0.conversations.delete(conversation.id, now: Date()) }
+                    }
+                }
+            }
+        } header: {
+            if let title { SectionHeader(title) }
+        }
+        .lookRows()
+    }
+
+    private func pin(_ conversation: PastConversation) -> some View {
+        Button(conversation.pinned ? "Unpin" : "Pin", systemImage: conversation.pinned ? "pin.slash" : "pin") {
+            model.update { $0.conversations.setPinned(!conversation.pinned, conversation.id) }
+        }
+    }
+}
+
+/// The first thing asked, when it was last used and how long it is.
+private struct PastConversationRow: View {
+    let conversation: PastConversation
+    var detail: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(conversation.title).lineLimit(2)
+            Text(detail ?? words)
+                .font(.footnote)
+                .foregroundStyle(Brand.inkMuted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private var words: String {
+        let count = conversation.thread.exchanges.count
+        return conversation.lastUsed.formatted(date: .abbreviated, time: .shortened) + ", \(count) \(count == 1 ? "question" : "questions")"
+    }
+}
+
+/// What tidying suggests, all chosen to start with. Those left out are kept and not suggested again.
+private struct TidyConversationsView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let conversations: [PastConversation]
+    @State private var keeping: Set<PastConversation.ID> = []
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                ForEach(StaleKind.allCases, id: \.self) { kind in
+                    let group = conversations.filter { StaleKind.of($0, now: Date()) == kind }
+                    if !group.isEmpty {
+                        Section {
+                            ForEach(group) { conversation in
+                                Toggle(isOn: Binding(
+                                    get: { !keeping.contains(conversation.id) },
+                                    set: { on in if on { keeping.remove(conversation.id) } else { keeping.insert(conversation.id) } })) {
+                                    PastConversationRow(conversation: conversation)
+                                }
+                            }
+                        } header: {
+                            SectionHeader(kind.label)
+                        }
+                        .lookRows()
+                    }
+                }
+                Section {
+                    EmptyView()
+                } footer: {
+                    FooterText("Switch off any you want to keep. The rest go to Recently deleted for 30 days.")
+                }
+                .lookRows()
+            }
+            .lookPage()
+            .navigationTitle("Tidy up")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Clear away \(conversations.count - keeping.count)") {
+                        let ids = conversations.map(\.id)
+                        model.update { $0.conversations.answer(suggested: ids, clearing: Set(ids).subtracting(keeping), now: Date()) }
+                        dismiss()
+                    }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 440, minHeight: 480)
+        #endif
+    }
+}
+
+/// Conversations deleted in the last 30 days, to put back or delete now.
+struct DeletedConversationsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var confirming = false
+
+    var body: some View {
+        let deleted = model.vault.conversations.recentlyDeleted
+        List {
+            Section {
+                if deleted.isEmpty { Text("Nothing here").foregroundStyle(Brand.inkMuted) }
+                ForEach(deleted) { conversation in
+                    PastConversationRow(conversation: conversation, detail: conversation.tidiedAs.map { "Cleared away: \($0.label)" })
+                        .swipeActions(edge: .leading) { putBack(conversation) }
+                        .swipeActions(edge: .trailing) { deleteNow(conversation) }
+                        .contextMenu {
+                            putBack(conversation)
+                            deleteNow(conversation)
+                        }
+                }
+            } footer: {
+                FooterText("Each goes for good 30 days after it was deleted, or sooner if its time in Settings, Keep conversations for runs out.")
+            }
+            .lookRows()
+            if !deleted.isEmpty {
+                Section {
+                    Button("Delete all now", role: .destructive) { confirming = true }
+                }
+                .lookRows()
+            }
+        }
+        .lookPage()
+        .pushedTitle("Recently deleted")
+        .confirmationDialog("Delete all of these now?", isPresented: $confirming, titleVisibility: .visible) {
+            Button("Delete all", role: .destructive) { model.update { $0.conversations.emptyRecentlyDeleted() } }
+        } message: {
+            Text("They can't be put back after this.")
+        }
+    }
+
+    private func putBack(_ conversation: PastConversation) -> some View {
+        Button("Put back", systemImage: "arrow.uturn.backward") { model.update { $0.conversations.putBack(conversation.id, now: Date()) } }
+    }
+
+    private func deleteNow(_ conversation: PastConversation) -> some View {
+        Button("Delete now", systemImage: "trash", role: .destructive) { model.update { $0.conversations.deleteForGood(conversation.id) } }
+    }
+}
+
+/// In an empty Ask: what tidying cleared away by itself, with a way to put it back.
+struct TidiedNotice: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let count = model.tidiedConversations.count
+        if count > 0 {
+            Section {
+                Text("Cleared away \(count) old \(count == 1 ? "conversation" : "conversations"), as you usually do.")
+                Button("Put back") { model.putBackTidied() }
+                Button("OK") { model.tidiedConversations = [] }
+            }
+            .lookRows()
+        }
+    }
+}

@@ -106,7 +106,7 @@ struct KeptThreadTests {
     @Test func aTimeThisBuildCantReadKeepsNothing() throws {
         let data = try JSONEncoder().encode(AppSettings(lockAfter: .fiveMinutes, keepConversations: .oneWeek))
         var json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-        json["keepConversations"] = "forever"
+        json["keepConversations"] = "a century"
         let back = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
         #expect(back.keepConversations == .untilLock)
         #expect(back.lockAfter == .fiveMinutes)
@@ -186,7 +186,7 @@ struct KeptThreadTests {
     }
 
     @Test func theChoicesAreNamedForSettings() {
-        #expect(ConversationKeep.allCases.map(\.label) == ["Until Inglenook locks", "1 hour", "1 day", "1 week", "30 days"])
+        #expect(ConversationKeep.allCases.map(\.label) == ["Until Inglenook locks", "1 hour", "1 day", "1 week", "30 days", "For ever"])
         #expect(ConversationKeep.untilLock.seconds == nil)
         #expect(ConversationKeep.oneDay.footer.contains("for 1 day after its last message"))
     }
