@@ -741,12 +741,25 @@ struct BrainKeySection: View {
 /// A key for a brain other than Standard, so it can be chosen for a feature.
 struct BrainKeyView: View {
     let kind: BrainKind
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         Form {
+            // A large title doesn't wrap, so at the accessibility sizes "ChatGPT (OpenAI)" was cut
+            // to "ChatGPT (Op…". There the title goes inline and the whole name is a heading here.
+            if textSize.isAccessibilitySize {
+                Text(kind.name)
+                    .font(.title.bold())
+                    .accessibilityAddTraits(.isHeader)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+            }
             BrainKeySection(kind: kind)
         }
         .navigationTitle(kind.name)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(textSize.isAccessibilitySize ? .inline : .automatic)
+        #endif
     }
 }
 

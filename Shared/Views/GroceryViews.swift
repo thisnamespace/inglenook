@@ -190,6 +190,7 @@ struct GroceryBuildView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var span = Span.thisWeek
+    @Environment(\.dynamicTypeSize) private var textSize
 
     enum Span: String, CaseIterable {
         case thisWeek, nextWeek, bothWeeks
@@ -220,8 +221,17 @@ struct GroceryBuildView: View {
         let diff = proposal.diff
         Form {
             Section {
-                Picker("Meals for", selection: $span) {
-                    ForEach(Span.allCases, id: \.self) { Text($0.label).tag($0) }
+                // A menu cut its choice to "The res…is week" at the largest text sizes on an
+                // iPhone (26 Dec 2026). There the choices are rows of their own, which wrap.
+                if textSize.isAccessibilitySize {
+                    Picker("Meals for", selection: $span) {
+                        ForEach(Span.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.inline)
+                } else {
+                    Picker("Meals for", selection: $span) {
+                        ForEach(Span.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
                 }
             }
 
