@@ -272,6 +272,7 @@ struct ChildChoresView: View {
             Section {
                 if !model.remindersOn {
                     NoticeRow("Turn on Reminders in Settings, Connections to see chores here.")
+                    SourceSettingsLink(id: .reminders) { Text("Open Reminders") }
                 } else if model.systemRefusesReminders {
                     SystemRefusedRows(id: .reminders, chooseAgain: false)
                 } else if chores.today.isEmpty {
@@ -405,6 +406,7 @@ struct ChildChoresView: View {
             let rewards = book.rewardsAffordableFirst(for: person)
             if rewards.isEmpty {
                 NoticeRow("No rewards yet. Add them in Settings, People, Chore stars.")
+                NavigationLink("Open Chore stars") { StarsSettingsView() }
             }
             ForEach(rewards) { reward in
                 let needed = book.needed(for: reward, by: person)

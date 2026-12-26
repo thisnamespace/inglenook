@@ -67,6 +67,7 @@ struct DaysOutView: View {
                 Section {
                     EmptyState(title: "Who is in the family?", systemImage: "person.2",
                                message: "Add profiles with what each person likes in Settings, People, and ideas are chosen to suit them.")
+                    NavigationLink("Open People") { PeopleView() }
                 }
                 .lookRows()
             } else {
@@ -202,8 +203,12 @@ struct DaysOutView: View {
                             openTab(.ask)
                         }
                     }
+                    if model.vault.webSearch.nearby == .nothing {
+                        SourceSettingsLink(id: .webSearch) { Text("Choose what Near me may say") }
+                    }
                 } else {
                     Text("Needs web search, in Settings, Connections.")
+                    SourceSettingsLink(id: .webSearch) { Text("Open Web search") }
                 }
             } header: {
                 SectionHeader("What's on")

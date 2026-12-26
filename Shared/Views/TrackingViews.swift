@@ -31,6 +31,7 @@ struct TrackingSettingsView: View {
             Section {
                 if people.isEmpty {
                     NoticeRow("Add the family in Settings, People first")
+                    NavigationLink("Open People") { PeopleView() }
                 }
                 ForEach(people) { person in
                     NavigationLink {

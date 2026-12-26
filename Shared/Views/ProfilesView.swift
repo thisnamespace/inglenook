@@ -545,6 +545,9 @@ struct KnowsProfilesSections: View {
             }
             DeletedProfileRow()
             NavigationLink("People and profiles") { PeopleView() }
+            if model.vault.policy.grant(for: .profiles).access < .read {
+                SourceSettingsLink(id: .profiles) { Text("Open Profiles") }
+            }
         } header: {
             SectionHeader("Profiles")
         } footer: {

@@ -125,6 +125,8 @@ struct BillsView: View {
                         Label(reading ? "Reading the picture" : "Read from a photo or screenshot", systemImage: "text.viewfinder")
                     }
                     .disabled(reading)
+                } else {
+                    SourceSettingsLink(id: .capture) { Text("Open Capture") }
                 }
             } else {
                 AllowWritingRows(id: .reminders)

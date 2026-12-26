@@ -123,8 +123,9 @@ struct WebSearchSettingsView: View {
                 capsSection(settings, kind: settings.kind, saved: true)
             } else if !WebSearch.supports(ask) {
                 Section {
-                    Text("\(ask.noun.prefix(1).uppercased() + ask.noun.dropFirst()) can't search the web. Claude, ChatGPT and Gemini on your own key can. Choose one for Ask in Settings, Brain, then come back here.")
+                    Text("\(ask.noun.prefix(1).uppercased() + ask.noun.dropFirst()) can't search the web. Claude, ChatGPT and Gemini on your own key can. Choose one for Ask, then come back here.")
                         .fixedSize(horizontal: false, vertical: true)
+                    NavigationLink("Choose a brain") { BrainSettingsView() }
                     if on { Button("Switch off web search", role: .destructive) { model.switchOffWebSearch() } }
                 }
                 .lookRows()

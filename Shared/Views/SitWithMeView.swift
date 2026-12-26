@@ -156,6 +156,9 @@ struct SitWithMeView: View {
                 Toggle("5 minutes left", isOn: $fiveLeft)
                 Toggle("Ask if I'm still on it every 10 minutes", isOn: $stillOn)
             }
+            if level == .conversation && !model.brainAvailable(for: .sitWithMe) {
+                NavigationLink("Choose a brain") { BrainSettingsView() }
+            }
         } footer: {
             FooterText(levelFooter)
         }

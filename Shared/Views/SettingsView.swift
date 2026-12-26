@@ -1301,6 +1301,7 @@ struct BriefingSettingsView: View {
             if model.vault.policy.grant(for: .calendar).access < .read {
                 Section {
                     Text("Calendars are off in Settings, Connections, so there's nothing to brief on yet.")
+                    SourceSettingsLink(id: .calendar) { Text("Open Calendars") }
                 }
                 .lookRows()
             } else if let preview = model.briefingPreview {
@@ -1401,6 +1402,9 @@ struct KnowsView: View {
                 if model.vault.memory.isEmpty {
                     Text("Nothing yet")
                         .foregroundStyle(Brand.inkMuted)
+                }
+                if model.vault.policy.grant(for: .memory).access < .read {
+                    SourceSettingsLink(id: .memory) { Text("Open Memory") }
                 }
                 ForEach(model.vault.memory) { item in
                     NavigationLink {
