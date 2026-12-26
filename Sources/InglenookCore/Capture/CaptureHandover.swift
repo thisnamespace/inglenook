@@ -18,7 +18,7 @@ public struct CaptureHandover: Sendable, Equatable {
             case .empty: "There was nothing to read. Share some text, a picture or a PDF."
             case .tooLarge: "That file is too large for Inglenook to read. The limit is 20 MB."
             case .unsupported: "Inglenook reads text, pictures and PDFs only."
-            case .securityCode: "That looks like a security code or a sign-in message, so Inglenook didn't read it."
+            case .securityCode: "That looks like a one-time code or a sign-in message, so Inglenook didn't read it. To read it anyway, paste it into Capture."
             }
         }
     }
@@ -33,6 +33,9 @@ public struct CaptureHandover: Sendable, Equatable {
     public let text: String?
     public let file: Data?
     public let fileKind: FileKind?
+    /// How many lines of the text were left out as security codes (`SecurityCodes`), so Capture can
+    /// say why. The lines themselves are gone.
+    public var leftOut = 0
 
     /// Checks what Shortcuts handed over. Text is trimmed and cut to `maxCharacters`; a file must be
     /// a picture or a PDF, told apart by its first bytes, and no larger than `maxFileBytes`.
@@ -40,10 +43,13 @@ public struct CaptureHandover: Sendable, Equatable {
         var kept = text?.trimmingCharacters(in: .whitespacesAndNewlines)
         if kept?.isEmpty == true { kept = nil }
         if let value = kept, value.count > maxCharacters { kept = String(value.prefix(maxCharacters)) }
-        // A security code is never read: a single message goes whole, a chat loses only that message.
+        // A security code is never read: only the lines that hold one go, before it is held.
+        var leftOut = 0
         if let value = kept {
-            guard let staying = SecurityCodes.kept(value) else { return .failure(.securityCode) }
-            kept = staying
+            let screened = SecurityCodes.screen(value)
+            leftOut = screened.leftOut
+            kept = screened.isEmpty ? nil : screened.text
+            if kept == nil, file == nil || file?.isEmpty == true { return .failure(.securityCode) }
         }
 
         var kind: FileKind?
@@ -55,7 +61,9 @@ public struct CaptureHandover: Sendable, Equatable {
             kind = found
         }
         guard kept != nil || data != nil else { return .failure(.empty) }
-        return .success(CaptureHandover(text: kept, file: data, fileKind: kind))
+        var handover = CaptureHandover(text: kept, file: data, fileKind: kind)
+        handover.leftOut = leftOut
+        return .success(handover)
     }
 
     /// The kind of file from its first bytes. The type Shortcuts reports can be missing or generic.

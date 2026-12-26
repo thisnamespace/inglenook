@@ -93,19 +93,28 @@ public enum CaptureInbox {
             try? prepare(kind: kind, text: text, link: link, sharedAt: sharedAt, pictures: pictures).get()
         }
 
-        /// As `make`, saying why nothing is kept. A message with a one-time code, a password
-        /// reset, a sign-in link or a bank security message is dropped whole; in a chat of several
-        /// messages only those messages go (`SecurityCodes`). Nothing about it is logged or counted.
+        /// As `make`, saying why nothing is kept. Each line with a one-time code, a sign-in or reset
+        /// link or a bank security message is left out, and a sign-in link shared on its own
+        /// (`SecurityCodes`); the rest is kept. Nothing about what went is logged.
+        /// - Parameter readCodes: the person tapped Read it anyway on the share sheet, so nothing is left out.
         public static func prepare(kind: Kind, text: String?, link: String?, sharedAt: Date,
-                                   pictures: [CapturePicture] = []) -> Result<Item, Problem> {
+                                   pictures: [CapturePicture] = [], readCodes: Bool = false) -> Result<Item, Problem> {
             let raw = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let words = raw.isEmpty ? raw : SecurityCodes.kept(raw)
-            let linkIsSignIn = link.map(SecurityCodes.isSecurityMessage) ?? false
-            guard let words, !linkIsSignIn else { return .failure(.securityCode) }
-            guard let item = trimmed(kind: kind, text: words, link: link, sharedAt: sharedAt, pictures: pictures) else {
-                return .failure(.empty)
+            let screened = readCodes ? SecurityCodes.Screened(text: raw, leftOut: 0) : SecurityCodes.screen(raw)
+            let linkIsSignIn = !readCodes && (link.map { SecurityCodes.isSecurityLine($0) } ?? false)
+            let words = screened.isEmpty ? "" : screened.text
+            let address = linkIsSignIn ? nil : link
+            guard let item = trimmed(kind: kind, text: words, link: address, sharedAt: sharedAt, pictures: pictures) else {
+                return .failure(screened.leftOut > 0 || linkIsSignIn ? .securityCode : .empty)
             }
             return .success(item)
+        }
+
+        /// How many lines of a share `prepare` would leave out, a sign-in link counting as one, so the
+        /// share sheet can say why and offer Read it anyway.
+        public static func leftOut(text: String?, link: String?) -> Int {
+            let raw = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return SecurityCodes.screen(raw).leftOut + ((link.map { SecurityCodes.isSecurityLine($0) } ?? false) ? 1 : 0)
         }
 
         static func trimmed(kind: Kind, text: String, link: String?, sharedAt: Date,
@@ -140,7 +149,7 @@ public enum CaptureInbox {
             case .captureOff: "Capture is off. Turn it on in Inglenook, in Settings, Connections, then share this again. Nothing was kept."
             case .full: "Inglenook already has \(CaptureInbox.maxItems) things waiting. Open Inglenook to read them, then share this again. Nothing was kept."
             case .empty: "Inglenook couldn't find any text in that. Nothing was kept."
-            case .securityCode: "That looks like a security code or a sign-in message, so Inglenook didn't keep it."
+            case .securityCode: "That looks like a one-time code or a sign-in message, so Inglenook didn't keep it."
             case .notWritten, .malformed: "Inglenook couldn't keep that. Nothing was kept. Open Inglenook and use Capture instead."
             }
         }
@@ -261,14 +270,15 @@ public struct CaptureInboxFolder: Sendable {
     /// Seals an item to the published key and writes it, after deleting expired files. Refuses when
     /// Capture is off or `maxItems` are waiting. The extension holds no private key, so it can't read
     /// back what it wrote. Nil when it was kept, otherwise why not.
-    public func put(_ item: CaptureInbox.Item?, now: Date) -> CaptureInbox.Problem? {
+    /// - Parameter readCodes: the person tapped Read it anyway, so a line with a code is sealed too.
+    public func put(_ item: CaptureInbox.Item?, now: Date, readCodes: Bool = false) -> CaptureInbox.Problem? {
         guard let key = publicKey() else { return .captureOff }
         deleteExpired(now: now)
         guard waiting().count < CaptureInbox.maxItems else { return .full }
         guard let item else { return .empty }
         // Checked again here, where everything is sealed, whoever made the item.
-        guard SecurityCodes.kept(item.text) == item.text || item.text.isEmpty,
-              !(item.link.map(SecurityCodes.isSecurityMessage) ?? false) else { return .securityCode }
+        guard readCodes || (SecurityCodes.screen(item.text).leftOut == 0
+                            && !(item.link.map { SecurityCodes.isSecurityLine($0) } ?? false)) else { return .securityCode }
         do {
             let sealed = try CaptureInbox.seal(item, to: key)
             try FileManager.default.createDirectory(at: inboxURL, withIntermediateDirectories: true)

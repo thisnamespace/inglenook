@@ -66,10 +66,12 @@ public enum CaptureReader {
     /// Words that make a dated line a reminder rather than an event. "by" counts only just before the date.
     public static let reminderWords = ["bring", "return", "deadline"]
 
+    /// - Parameter readCodes: the person tapped Read it anyway, so a line with a code is read too.
     public static func read(_ text: String, people: [String] = [], now: Date, calendar: Calendar,
-                            detect: (String) -> [DetectedDate] = { _ in [] }) -> [CaptureDraft] {
-        // Shared chats, screenshots' text and pastes: a message with a security code isn't read.
-        guard let text = SecurityCodes.kept(String(text.prefix(maxCharacters))) else { return [] }
+                            detect: (String) -> [DetectedDate] = { _ in [] }, readCodes: Bool = false) -> [CaptureDraft] {
+        // Shared chats, screenshots' text and pastes: a line with a security code isn't read.
+        let cut = String(text.prefix(maxCharacters))
+        guard let text = readCodes ? cut : SecurityCodes.kept(cut) else { return [] }
         let allLinks = links(in: text)
         let onlyLink = allLinks.count == 1 ? allLinks.first : nil
         var drafts: [CaptureDraft] = []

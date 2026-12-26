@@ -71,12 +71,13 @@ public enum CaptureBrain {
     /// - Parameter detect: the platform's date detector, as for `CaptureReader.read`.
     public static func share(_ text: String, policy: AccessPolicy, brain: BrainKind, people: [String],
                              now: Date, calendar: Calendar,
-                             detect: (String) -> [DetectedDate] = { _ in [] }) throws(Refusal) -> Share {
+                             detect: (String) -> [DetectedDate] = { _ in [] }, readCodes: Bool = false) throws(Refusal) -> Share {
         guard brain.leavesDevice else { throw .onDevice }
         guard policy.allows(.read, on: .capture) else { throw .captureOff }
         let visibility = policy.cloudVisibility(for: .capture, yourKey: brain.usesYourKey)
-        // A message with a security code never goes to a brain.
-        guard let text = SecurityCodes.kept(String(text.prefix(CaptureReader.maxCharacters))) else { throw .securityCode }
+        // A line with a security code never goes to a brain, unless the person tapped Read it anyway.
+        let cut = String(text.prefix(CaptureReader.maxCharacters))
+        guard let text = readCodes ? cut : SecurityCodes.kept(cut) else { throw .securityCode }
         let sent: String
         switch visibility {
         case .none:
@@ -107,8 +108,9 @@ public enum CaptureBrain {
     /// What Apple's model reads: the whole text when it fits its window, otherwise each dated line
     /// with the line above it, which often holds the title.
     public static func onDeviceText(_ text: String, characterLimit: Int, now: Date, calendar: Calendar,
-                                    detect: (String) -> [DetectedDate] = { _ in [] }) -> String {
-        let text = SecurityCodes.kept(String(text.prefix(CaptureReader.maxCharacters))) ?? ""
+                                    detect: (String) -> [DetectedDate] = { _ in [] }, readCodes: Bool = false) -> String {
+        let cut = String(text.prefix(CaptureReader.maxCharacters))
+        let text = readCodes ? cut : SecurityCodes.kept(cut) ?? ""
         guard text.count > characterLimit else { return text }
         let lines = CaptureReader.lines(in: text)
         let dated = Set(datedLines(in: text, now: now, calendar: calendar, detect: detect))

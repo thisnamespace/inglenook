@@ -9,12 +9,17 @@ enum ShareOutcome: Equatable {
     case kept
     /// Nothing was kept, with why.
     case refused(String)
+    /// Some lines looked like a one-time code or a sign-in message and were left out. Nothing is
+    /// sealed until Done (the rest) or Read it anyway (all of it). Says why (`SecurityCodes.why`).
+    case leftOut(String)
 }
 
 struct ShareSheetView: View {
     let outcome: ShareOutcome
     /// Closes the sheet. While reading, it cancels and nothing is kept.
     let done: () -> Void
+    /// Keeps every line after all, when some were left out. Nil where there is nothing to read again.
+    var readAnyway: (() -> Void)? = nil
 
     var body: some View {
         NavigationStack {
@@ -35,6 +40,13 @@ struct ShareSheetView: View {
                     case .refused(let message):
                         Text(message)
                             .fixedSize(horizontal: false, vertical: true)
+                    case .leftOut(let why):
+                        Text(why)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let readAnyway {
+                            // `SecurityCodes.readAnyway`: this file is built without InglenookCore.
+                            Button("Read it anyway", action: readAnyway)
+                        }
                     }
                 } footer: {
                     if outcome == .kept {

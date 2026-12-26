@@ -1,39 +1,57 @@
 import Foundation
 
-// Security codes are never kept (Michael's decision of 26 Dec 2026). Before anything shared is
+// Security codes are never kept (Michael's decisions of 26 Dec 2026). Before anything shared is
 // sealed to Capture's inbox, read from a chat or a screenshot, or read in an email, plain code looks
-// for one-time codes, password resets, sign-in links and bank security messages. A message with one
-// is dropped whole; in a longer chat only that message goes. Nothing about what it said is logged or
-// counted: these functions return the text that stays, and nothing else.
+// for one-time codes, sign-in and reset links and bank security messages. Only the line that holds
+// one is left out, and the rest is read; Capture says why, and offers "Read it anyway" where the
+// words are still on the sheet. Years, dates, times, phone numbers, prices, reference numbers and
+// room numbers are not codes. Nothing about what a line said is logged: these functions return the
+// text that stays and how many lines went, and nothing else.
 //
 // This file is compiled into the share extension as well as InglenookCore, so it uses Foundation only.
 
 public enum SecurityCodes {
-    /// Words that make a message a security message wherever they appear.
+    /// Words that only a security message uses. A line with one goes, code or not.
     static let phrases: [String] = [
         "verification code", "verify code", "security code", "one-time code", "one time code", "onetime code",
-        "one-time passcode", "one time passcode", "one-time password", "one time password", "otp", "passcode",
+        "one-time passcode", "one time passcode", "one-time password", "one time password", "otp",
         "login code", "log in code", "log-in code", "sign-in code", "sign in code", "signin code", "authentication code",
-        "auth code", "access code", "2fa", "two-factor", "two factor", "2-step", "two-step", "multi-factor",
+        "auth code", "2fa", "two-factor", "two factor", "2-step verification", "two-step verification", "multi-factor",
         "don't share this code", "do not share this code", "never share this code", "don't share it with anyone",
         "do not share it with anyone", "never share it with anyone", "will never ask for this code",
-        "won't ask for this code", "will never ask you for", "is your code", "your code is", "enter this code",
-        "use this code to", "password reset", "reset your password", "reset password", "forgot your password",
-        "change your password", "new password", "sign-in link", "sign in link", "login link", "log in link",
-        "magic link", "tap to sign in", "click to sign in", "tap to log in", "click to log in", "confirm it's you",
-        "confirm it is you", "was this you", "new sign-in", "new sign in", "unusual sign-in", "unusual activity",
+        "won't ask for this code", "is your code", "your code is", "enter this code",
+        "use this code to", "password reset", "reset your password", "sign-in link", "sign in link", "login link",
+        "log in link", "magic link", "tap to sign in", "click to sign in", "tap to log in", "click to log in",
+        "confirm it's you", "confirm it is you", "was this you", "new sign-in", "unusual sign-in",
         "suspicious activity", "approve this sign-in", "approve the sign-in", "approve this payment",
-        "approve the payment", "authorise this payment", "authorize this payment", "confirm this payment",
-        "did you make this payment", "did you just try", "card reader", "pinsentry", "secure key", "3d secure",
-        "your pin", "pin number", "security alert", "fraud team", "fraud alert", "your bank will never",
-        "we will never ask", "we'll never ask"
+        "approve the payment", "authorise this payment", "authorize this payment", "did you make this payment",
+        "did you just try", "pinsentry", "3d secure", "fraud alert", "your bank will never"
     ]
 
     /// Words before "code" that make it something ordinary: "promo code", "dress code", "postcode".
     static let ordinaryCodes: Set<String> = [
         "promo", "promotional", "discount", "voucher", "offer", "referral", "dress", "post", "area", "zip", "qr", "bar",
         "tax", "colour", "color", "source", "morse", "highway", "sort", "dialling", "dialing", "country", "product",
-        "style", "booking", "reference", "gift"
+        "style", "booking", "reference", "gift", "course", "class", "subject", "exam", "school", "centre", "center",
+        "uniform", "behaviour", "conduct", "payment", "parking"
+    ]
+
+    /// Words just before a number that say what it is, so it isn't a code: "Room 1204",
+    /// "reference 482913", "pupil number 48213", "call 0113 496 0000".
+    static let numberLabels: Set<String> = [
+        "reference", "ref", "room", "rm", "order", "invoice", "account", "acct", "booking", "ticket", "tickets",
+        "pupil", "student", "candidate", "member", "membership", "policy", "case", "tel", "telephone", "phone",
+        "mobile", "call", "ring", "fax", "flight", "bus", "route", "page", "pages", "flat", "house", "unit",
+        "block", "class", "extension", "ext", "upn", "uln", "item", "product", "catalogue", "postcode",
+        "seat", "row", "platform", "train", "coach", "table", "reg", "registration", "isbn", "issue", "volume",
+        "number", "no", "trip", "club", "team", "group", "price", "cost", "costs", "total", "charity", "vat"
+    ]
+    /// Words that make "number" or "no" ordinary when they come just before it: "phone number",
+    /// "reference no". Without one, "your number is 4821" could be a code.
+    static let ordinaryNumbers: Set<String> = [
+        "phone", "telephone", "mobile", "reference", "ref", "pupil", "student", "candidate", "member", "membership",
+        "order", "invoice", "account", "booking", "ticket", "room", "policy", "case", "contact", "house", "flat",
+        "seat", "table", "registration", "charity", "company", "vat", "item", "product", "page", "bus", "route", "flight"
     ]
 
     /// A code: 4 to 8 digits, maybe in groups with spaces or dashes ("123 456", "12-34-56"), or
@@ -48,24 +66,79 @@ public enum SecurityCodes {
     /// Parts of a link that make it a sign-in or reset link.
     static let linkWords = #"(?i)https?://\S*(?:sign-?in|log-?in|magic|reset|password|passwd|verify|verification|auth|otp|token=|code=|one-?time)\S*"#
 
-    /// True when this one message is a security message, and must not be kept.
+    /// A UK phone number: 0 or +44 and 9 or 10 more digits, with spaces, dashes or brackets.
+    static let phonePattern = #"(?:\+44\s?\(?0?\)?\s?|\(?0)\d(?:[\s-]?\)?\s?\d){8,9}(?!\d)"#
+
+    /// What is left of something once the lines with a code are taken out.
+    public struct Screened: Sendable, Equatable {
+        /// The lines that stay, as they were.
+        public var text: String
+        /// How many lines were left out.
+        public var leftOut: Int
+
+        public init(text: String, leftOut: Int) {
+            self.text = text
+            self.leftOut = leftOut
+        }
+
+        /// Nothing left to read.
+        public var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    /// The button that reads the lines left out after all, where the words are still on the sheet.
+    public static let readAnyway = "Read it anyway"
+
+    /// Why some lines weren't read, for Capture and the share sheet.
+    public static func why(_ leftOut: Int) -> String {
+        leftOut == 1
+            ? "Inglenook left out 1 line that looks like a one-time code or a sign-in message, so it isn't read or kept."
+            : "Inglenook left out \(leftOut) lines that look like one-time codes or sign-in messages, so they aren't read or kept."
+    }
+
+    /// Takes out each line that holds a code, a sign-in or reset link, or a bank security message.
+    /// Every other line stays as it was, in order.
+    public static func screen(_ text: String) -> Screened {
+        let lines = text.components(separatedBy: .newlines)
+        var staying: [String] = []
+        var leftOut = 0
+        for (index, line) in lines.enumerated() {
+            let before = index > 0 ? lines[index - 1] : nil
+            let after = index + 1 < lines.count ? lines[index + 1] : nil
+            if isSecurityLine(line, before: before, after: after) { leftOut += 1 } else { staying.append(line) }
+        }
+        guard leftOut > 0 else { return Screened(text: text, leftOut: 0) }
+        return Screened(text: staying.joined(separator: "\n"), leftOut: leftOut)
+    }
+
+    /// The words that stay of something shared, or nil when nothing does. Only the lines with a
+    /// code go (`screen`).
+    public static func kept(_ text: String) -> String? {
+        let screened = screen(text)
+        if screened.leftOut == 0 { return text }
+        return screened.isEmpty ? nil : screened.text
+    }
+
+    /// True when any line of it is a security line: an email like this is left alone whole.
     public static func isSecurityMessage(_ text: String) -> Bool {
-        let lower = text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+        screen(text).leftOut > 0
+    }
+
+    /// True when this line holds a code, a sign-in or reset link, or words only a security message
+    /// uses. A line that is only a code goes when the line next to it talks of a code.
+    public static func isSecurityLine(_ line: String, before: String? = nil, after: String? = nil) -> Bool {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return false }
+        let lower = trimmed.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
         if phrases.contains(where: { contains(lower, phrase: $0) }) { return true }
         if lower.range(of: linkWords, options: .regularExpression) != nil { return true }
         // Google's "G-123456".
-        if text.range(of: #"\bG-\d{6}\b"#, options: .regularExpression) != nil { return true }
-        return hasCodeNearCodeWord(text)
-    }
-
-    /// The words that stay of something shared. A single message with a code goes whole, so this is
-    /// nil; in a chat of several messages, only the messages with a code go.
-    public static func kept(_ text: String) -> String? {
-        let messages = self.messages(in: text)
-        guard messages.count > 1 else { return isSecurityMessage(text) ? nil : text }
-        let staying = messages.filter { !isSecurityMessage($0) }
-        guard !staying.isEmpty else { return nil }
-        return staying.count == messages.count ? text : staying.joined(separator: "\n")
+        if trimmed.range(of: #"\bG-\d{6}\b"#, options: .regularExpression) != nil { return true }
+        if hasCodeNearCodeWord(trimmed) { return true }
+        // "Your verification code:" with the code on the next line, or the other way round.
+        if isOnlyACode(trimmed) {
+            for next in [before, after].compactMap({ $0 }) where talksOfACode(next) { return true }
+        }
+        return false
     }
 
     /// A chat's messages. A line that opens with a time, a date or "Name:" starts a new one, as in
@@ -87,20 +160,97 @@ public enum SecurityCodes {
     /// A code and, within a few words of it, "code", "PIN", "verify", "sign in" and the like, not
     /// "promo code" or "dress code".
     static func hasCodeNearCodeWord(_ text: String) -> Bool {
-        guard let codes = try? NSRegularExpression(pattern: codePattern),
-              let words = try? NSRegularExpression(pattern: codeWords, options: [.caseInsensitive]) else { return false }
+        let wordRanges = codeWordRanges(in: text)
+        guard !wordRanges.isEmpty else { return false }
+        for code in codes(in: text) {
+            for word in wordRanges where distanceInWords(text, code, word) <= 6 { return true }
+        }
+        return false
+    }
+
+    /// "code", "PIN", "verify" and the like, not "promo code" or "dress code".
+    static func codeWordRanges(in text: String) -> [Range<String.Index>] {
+        guard let words = try? NSRegularExpression(pattern: codeWords, options: [.caseInsensitive]) else { return [] }
         let range = NSRange(text.startIndex..., in: text)
-        let wordRanges = words.matches(in: text, range: range).compactMap { Range($0.range, in: text) }.filter { word in
+        return words.matches(in: text, range: range).compactMap { Range($0.range, in: text) }.filter { word in
             // "promo code", "post code": the word before "code" makes it ordinary.
             let before = text[..<word.lowerBound].split(whereSeparator: { !$0.isLetter }).last.map { $0.lowercased() } ?? ""
             return !(text[word].lowercased().hasPrefix("code") && ordinaryCodes.contains(before))
         }
-        guard !wordRanges.isEmpty else { return false }
-        for match in codes.matches(in: text, range: range) {
-            guard let code = Range(match.range, in: text) else { continue }
-            for word in wordRanges where distanceInWords(text, code, word) <= 6 { return true }
+    }
+
+    /// True when a line talks of a code, so a code on the line next to it is one.
+    static func talksOfACode(_ line: String) -> Bool {
+        let lower = line.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+        return !codeWordRanges(in: line).isEmpty || phrases.contains { contains(lower, phrase: $0) }
+    }
+
+    /// True when the line is a code and nothing else: "482913", "48 29 13.", "A7K-9QX".
+    static func isOnlyACode(_ line: String) -> Bool {
+        let bare = line.trimmingCharacters(in: CharacterSet.whitespaces.union(.punctuationCharacters))
+        guard !bare.isEmpty else { return false }
+        return codes(in: bare).contains { bare[$0] == bare[...] }
+    }
+
+    /// The things in a line that could be a code. Not a year, a date, a time, a phone number, a
+    /// price, or a number with a word before it that says what it is ("Room 1204", "ref 482913").
+    static func codes(in text: String) -> [Range<String.Index>] {
+        guard let regex = try? NSRegularExpression(pattern: codePattern) else { return [] }
+        let whole = NSRange(text.startIndex..., in: text)
+        let phones = ((try? NSRegularExpression(pattern: phonePattern))?.matches(in: text, range: whole) ?? [])
+            .compactMap { Range($0.range, in: text) }
+        return regex.matches(in: text, range: whole).compactMap { Range($0.range, in: text) }.filter { range in
+            !phones.contains { $0.overlaps(range) } && isCode(String(text[range]), at: range, in: text)
         }
-        return false
+    }
+
+    static let monthNames = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+    static let timeWords: Set<String> = ["at", "from", "until", "till", "by", "before", "after", "to", "between", "and", "around"]
+    static let money: Set<String> = ["pounds", "pound", "p", "pence", "gbp", "euros", "euro", "dollars", "quid"]
+
+    static func isCode(_ found: String, at range: Range<String.Index>, in text: String) -> Bool {
+        let digits = found.filter(\.isNumber)
+        // Longer than any code: a phone or account number.
+        if digits.count > 8 { return false }
+        let before = text[..<range.lowerBound].split(whereSeparator: { $0.isWhitespace || $0 == "(" || $0 == "[" })
+            .suffix(2).map { $0.lowercased().trimmingCharacters(in: .punctuationCharacters) }
+        let after = text[range.upperBound...].split(whereSeparator: \.isWhitespace).first
+            .map { $0.lowercased().trimmingCharacters(in: .punctuationCharacters) } ?? ""
+        let justBefore = before.last ?? ""
+        let rawBefore = text[..<range.lowerBound].trimmingCharacters(in: .whitespaces)
+        // "Room 1204", "reference 482913", "pupil number 48213", but not "your number is 4821".
+        if before.contains(where: { numberLabels.contains($0) && $0 != "number" && $0 != "no" }) { return false }
+        if ["number", "no"].contains(justBefore), before.count == 2, ordinaryNumbers.contains(before[0]) { return false }
+        // "1250 pounds".
+        if money.contains(after) { return false }
+        // A date in numbers: "2027-03-14", "14 03 2027".
+        if isNumericDate(found) { return false }
+        // Next to a month's name: "March 2027", "2027 March".
+        if [justBefore, after].contains(where: { word in monthNames.contains { word.hasPrefix($0) } && word.count >= 3 }) {
+            return false
+        }
+        if found.count == 4, let number = Int(found) {
+            // A year, unless it is plainly given as a code: "Your code is 2027", "PIN: 1999".
+            if (1900...2099).contains(number),
+               !(["is", "code", "pin", "otp", "passcode"].contains(justBefore) || rawBefore.hasSuffix(":")) {
+                return false
+            }
+            // A time: "at 1830", "1715 hrs".
+            if number / 100 < 24, number % 100 < 60,
+               timeWords.contains(justBefore) || ["hrs", "hr", "h", "hours"].contains(after) {
+                return false
+            }
+        }
+        return true
+    }
+
+    static func isNumericDate(_ found: String) -> Bool {
+        let parts = found.split(whereSeparator: { $0 == "-" || $0 == " " }).compactMap { Int($0) }
+        guard parts.count == 3 else { return false }
+        let (a, b, c) = (parts[0], parts[1], parts[2])
+        let yearFirst = (1900...2099).contains(a) && (1...12).contains(b) && (1...31).contains(c)
+        let dayFirst = (1...31).contains(a) && (1...12).contains(b) && (c < 100 || (1900...2099).contains(c))
+        return yearFirst || dayFirst
     }
 
     static func distanceInWords(_ text: String, _ a: Range<String.Index>, _ b: Range<String.Index>) -> Int {

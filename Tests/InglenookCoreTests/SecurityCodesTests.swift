@@ -7,8 +7,8 @@ import Crypto
 import Testing
 @testable import InglenookCore
 
-// Security codes are never kept (Michael's decision of 26 Dec 2026). Every message here is invented
-// (rule 7), and none is a real code.
+// Security codes are never kept (Michael's decisions of 26 Dec 2026): only the line with one goes.
+// Every message and letter here is invented (rule 7), and none is a real code.
 
 @Suite("Security codes")
 struct SecurityCodesTests {
@@ -31,11 +31,14 @@ struct SecurityCodesTests {
         "Example Bank: approve this payment of £24.99 in your banking app",
         "Example Bank will never ask you for your full card details. Suspicious activity on card ending 1234",
         "Your security code for the parcel locker is 3390",
-        "the door code is 4821"
+        "the door code is 4821",
+        "Your code is 2027"
     ])
-    func aSecurityMessageIsDroppedWhole(message: String) {
+    func aLineWithACodeGoes(message: String) {
+        #expect(SecurityCodes.isSecurityLine(message), "\(message)")
         #expect(SecurityCodes.isSecurityMessage(message))
         #expect(SecurityCodes.kept(message) == nil)
+        #expect(SecurityCodes.screen(message).leftOut == 1)
     }
 
     @Test(arguments: [
@@ -54,12 +57,111 @@ struct SecurityCodesTests {
         "Tax code 1257L on the letter",
         "Flight EZY1234 lands at 0845"
     ])
-    func anOrdinaryMessageIsKept(message: String) {
+    func anOrdinaryLineIsKept(message: String) {
         #expect(!SecurityCodes.isSecurityMessage(message), "\(message)")
         #expect(SecurityCodes.kept(message) == message)
     }
 
-    @Test func aChatLosesOnlyTheMessageWithACode() {
+    /// Twenty invented school letters. Every date, time, phone number, reference, price and room
+    /// stays; only a line with a real one-time code goes.
+    static let letters: [(letter: String, codeLines: [String])] = [
+        ("""
+        Example Primary School, 12 Elm Road, Testford TE1 2AB. Tel: 0113 496 0000
+        Dear Parents, Year 4 trip to the Science Museum on Thursday 15 January 2027.
+        Coaches leave at 08:45 and return by 15:30. The cost is £12.50, paid on ParentPay by 9 January.
+        Payment reference TRIP-4821. Questions to the office on 0113 496 0000.
+        """, []),
+        ("""
+        Harvest Festival, Friday 2 October 2026 at 2.30pm in the hall, room 104.
+        Please bring tins by 30/09/2026. Collections in Room 12B.
+        """, []),
+        ("""
+        Parents' evening: Tuesday 10 March 2027, 3.30 to 7pm. Book a slot on SchoolCloud.
+        Your login is your child's pupil number 482913 and their date of birth.
+        """, []),
+        ("""
+        Sports day is on Wednesday 9 June 2027 from 1.15pm. Reserve date 16/06/2027.
+        Wear house colours. Lunch is £2.40, reference SD2027.
+        """, []),
+        ("""
+        Christmas Fair, Saturday 5 December 2026, 10am to 1pm. Raffle tickets £1 a strip, 5 for £4.
+        Stall 12 in the hall. Call Ms Example on 07700 900456 to help.
+        """, []),
+        ("""
+        Swimming lessons start in the summer term 2027 at Testford Leisure Centre.
+        The coach leaves at 1315 and is back by 1500. Cost £3.30 a week or 3.30p per minute, never mind.
+        """, []),
+        ("""
+        Term dates 2026-2027: autumn term starts 3 September 2026, spring term 5 January 2027.
+        INSET days 2026-10-23 and 2027-02-15.
+        """, []),
+        ("""
+        Year 6 SATs week begins 10 May 2027. Breakfast club from 7.45am in room 2.
+        Charity number 1234567. Company number 07654321.
+        """, []),
+        ("""
+        Nativity, Thursday 17 December 2026 at 9.30am and 2pm. Two tickets per family.
+        Ticket number 0042 will be checked at the door.
+        """, []),
+        ("""
+        Flu vaccinations on 14/10/2026. The nurse will be in room 3 from 0900.
+        Consent forms online, school URN 123456.
+        """, []),
+        ("""
+        To log in to ParentPay for the first time, use the code 482913 sent to your phone.
+        The trip to Example Farm is on Friday 21 May 2027, £8.75, reference FARM21.
+        """, ["To log in to ParentPay for the first time, use the code 482913 sent to your phone."]),
+        ("""
+        ParentPay: your verification code is 552211. Don't share it.
+        Dinner money for summer term 2027 is £2.60 a day.
+        """, ["ParentPay: your verification code is 552211. Don't share it."]),
+        ("""
+        Your one-time code for SchoolCloud is
+        739104
+        Appointments open Monday 1 March 2027 at 6pm.
+        """, ["Your one-time code for SchoolCloud is", "739104"]),
+        ("""
+        Bake sale, Friday 12 February 2027 at 3.15pm. Cakes 50p, drinks £1.20.
+        Contact the PTA on 01632 960123 or pta@example.org.
+        """, []),
+        ("""
+        Uniform shop open Saturday 4 September 2027, 9am to 12 noon, unit 7, Example Retail Park TE2 3CD.
+        Order online with order number 20270904.
+        """, []),
+        ("""
+        Residential trip, Mon 3 to Fri 7 May 2027. Deposit £50 by 31 January, then £45 a month.
+        Account 12345678, sort code 12-34-56.
+        """, []),
+        ("""
+        The school will close at 1.30pm on Friday 18 December 2026. Clubs restart 6 January.
+        Year 2 may bring a toy on the last day.
+        """, []),
+        ("""
+        Mrs Example's class, room 21, Year 3. Reading books every Monday.
+        Library books due back 22/01/2027. Fines 10p a day.
+        """, []),
+        ("""
+        School photos, Tuesday 29 September 2026. Sibling photos from 8.15am.
+        Order online with code ZX81QA by 20 October. Prices from £9.99.
+        """, ["Order online with code ZX81QA by 20 October. Prices from £9.99."]),
+        ("""
+        Sign in to Arbor with 4821 9032 to see the report.
+        Reports go home on Friday 16 July 2027. Phone 0113 496 0001 with any questions.
+        """, ["Sign in to Arbor with 4821 9032 to see the report."])
+    ]
+
+    @Test func twentySchoolLettersKeepEverythingButTheCodes() {
+        #expect(Self.letters.count == 20)
+        for (letter, codeLines) in Self.letters {
+            let screened = SecurityCodes.screen(letter)
+            let lines = letter.components(separatedBy: .newlines)
+            let expected = lines.filter { !codeLines.contains($0) }.joined(separator: "\n")
+            #expect(screened.text == expected, "\(letter)")
+            #expect(screened.leftOut == codeLines.count, "\(letter)")
+        }
+    }
+
+    @Test func aChatLosesOnlyTheLineWithACode() {
         let chat = """
         [24/12/2026, 18:02] Sam: Swimming moved to Thursday at 5
         [24/12/2026, 18:03] Rose: OK, I'll bring the goggles
@@ -67,53 +169,66 @@ struct SecurityCodesTests {
         for the parcel app
         [24/12/2026, 18:06] Rose: Party on Saturday at 2
         """
-        let kept = SecurityCodes.kept(chat)
-        #expect(kept == """
+        #expect(SecurityCodes.kept(chat) == """
         [24/12/2026, 18:02] Sam: Swimming moved to Thursday at 5
         [24/12/2026, 18:03] Rose: OK, I'll bring the goggles
+        for the parcel app
         [24/12/2026, 18:06] Rose: Party on Saturday at 2
         """)
-        // A screenshot of a chat reads as "Name: words" lines.
         let screenshot = "Sam: Swimming on Thursday\nRose: Your verification code is 4821\nSam: Party at 2"
         #expect(SecurityCodes.kept(screenshot) == "Sam: Swimming on Thursday\nSam: Party at 2")
-        // A chat of only codes keeps nothing.
         #expect(SecurityCodes.kept("Sam: code 4821\nRose: PIN 1234") == nil)
     }
 
-    @Test func nothingWithACodeIsSealed() throws {
+    @Test func itSaysWhyAndOffersToReadItAnyway() {
+        #expect(SecurityCodes.why(1).contains("1 line"))
+        #expect(SecurityCodes.why(2).contains("2 lines"))
+        #expect(SecurityCodes.readAnyway == "Read it anyway")
+    }
+
+    @Test func nothingWithACodeIsSealedUnlessReadAnyway() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let folder = CaptureInboxFolder(root: root)
         let key = CaptureInbox.newPrivateKey()
         try folder.publish(key.publicKey)
-        // The real clock: the inbox dates its files by it.
         let now = Date()
 
-        let refused = CaptureInbox.Item.prepare(kind: .text, text: "Your verification code is 4821", link: nil, sharedAt: now)
-        #expect(refused == .failure(.securityCode))
+        #expect(CaptureInbox.Item.prepare(kind: .text, text: "Your verification code is 4821", link: nil, sharedAt: now)
+                == .failure(.securityCode))
         #expect(CaptureInbox.Item.make(kind: .image, text: "Your code is 4821", link: nil, sharedAt: now) == nil)
-        // A sign-in link drops the whole share, words and all.
-        #expect(CaptureInbox.Item.prepare(kind: .link, text: "Party on Saturday", link: "https://example.com/login?token=abc",
-                                          sharedAt: now) == .failure(.securityCode))
+        // Only the line goes; the rest is kept.
+        let mixed = "Party on Saturday 14 March at 2\nYour code is 4821"
+        #expect(try CaptureInbox.Item.prepare(kind: .text, text: mixed, link: nil, sharedAt: now).get().text
+                == "Party on Saturday 14 March at 2")
+        #expect(CaptureInbox.Item.leftOut(text: mixed, link: nil) == 1)
+        // A sign-in link goes, and the words with it stay.
+        let linked = try CaptureInbox.Item.prepare(kind: .link, text: "Party on Saturday",
+                                                    link: "https://example.com/login?token=abc", sharedAt: now).get()
+        #expect(linked.link == nil && linked.text == "Party on Saturday")
+        // Read it anyway keeps every line.
+        let anyway = try CaptureInbox.Item.prepare(kind: .text, text: mixed, link: nil, sharedAt: now, readCodes: true).get()
+        #expect(anyway.text == mixed)
+        #expect(folder.put(anyway, now: now) == .securityCode)
+        #expect(folder.put(anyway, now: now, readCodes: true) == nil)
         // An item made some other way is still checked where it is sealed.
         let sneaked = CaptureInbox.Item(kind: .text, text: "Your OTP is 552211", link: nil, sharedAt: now)
         #expect(folder.put(sneaked, now: now) == .securityCode)
-        #expect(folder.waiting().isEmpty)
-
-        let ordinary = try CaptureInbox.Item.prepare(kind: .text, text: "meet at 1830 by the swings", link: nil, sharedAt: now).get()
-        #expect(folder.put(ordinary, now: now) == nil)
-        #expect(folder.drain(with: key, now: now).map(\.text) == ["meet at 1830 by the swings"])
-        #expect(CaptureInbox.Problem.securityCode.message.contains("didn't keep it"))
+        #expect(folder.drain(with: key, now: now).map(\.text) == [mixed])
     }
 
     @Test func shortcutsReadersBrainsAndMailSkipCodes() throws {
         #expect(CaptureHandover.make(text: "Your code is 4821", file: nil) == .failure(.securityCode))
-        #expect(try CaptureHandover.make(text: "Sam: Party at 2\nRose: PIN 4821", file: nil).get().text == "Sam: Party at 2")
+        let handover = try CaptureHandover.make(text: "Sam: Party at 2\nRose: PIN 4821", file: nil).get()
+        #expect(handover.text == "Sam: Party at 2")
+        #expect(handover.leftOut == 1)
 
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
         let now = Date(timeIntervalSince1970: 1_798_000_000)
-        #expect(CaptureReader.read("Your code for Saturday 14 March is 4821", now: now, calendar: calendar).isEmpty)
+        let letter = "Your code for Saturday 14 March is 4821"
+        #expect(CaptureReader.read(letter, now: now, calendar: calendar).isEmpty)
+        #expect(CaptureReader.read(letter, now: now, calendar: calendar, readCodes: true).count == 1)
         #expect(CaptureBrain.onDeviceText("Your code is 4821", characterLimit: 100, now: now, calendar: calendar).isEmpty)
 
         let mail = MailSummary(id: "m1", fromAddress: "no-reply@bank.example.com", subject: "Your one-time passcode",
