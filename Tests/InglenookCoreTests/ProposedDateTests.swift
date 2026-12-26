@@ -67,3 +67,14 @@ struct ProposedDateTests {
         #expect(ToolDescriptor.descriptor("reminders.create")?.arguments["due"]?.contains("yyyy-MM-dd") == true)
     }
 }
+
+extension ProposedDateTests {
+    @Test func aNewEventsCardSaysHowItRepeats() {
+        let weekly = ProposedAction(tool: "calendar.create", arguments: [
+            "title": "Swimming", "start": "2027-01-04T18:00", "repeats": "weekly"])
+        let card = WaitingCard.sentence(for: weekly, in: "Family", calendar: london) ?? ""
+        #expect(card.hasPrefix("Add event: Swimming, Mon 4 Jan, 18:00 to 19:00, in Family, repeating "))
+        let once = ProposedAction(tool: "calendar.create", arguments: ["title": "Swimming", "start": "2027-01-04T18:00"])
+        #expect(WaitingCard.sentence(for: once, in: nil, calendar: london)?.contains("repeating") == false)
+    }
+}

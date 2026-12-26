@@ -101,7 +101,11 @@ public enum WaitingCard {
         switch action.tool {
         case "calendar.create":
             let who = a["person"].map { " for \(ProposalSentence.clean($0))" } ?? ""
-            return "Add event: \(title), \(ProposedDate.span(start: a["start"], end: a["end"], calendar: calendar))\(who)\(place)"
+            var repeats = ""
+            if case .success(let wanted?) = EventRepeat.proposed(a, start: nil, updating: false), wanted.repeats {
+                repeats = ", repeating " + wanted.sentence(calendar: calendar)
+            }
+            return "Add event: \(title), \(ProposedDate.span(start: a["start"], end: a["end"], calendar: calendar))\(who)\(place)\(repeats)"
         case "reminders.create":
             let due = a["due"].flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
             let when = due.map { ", due \(ProposedDate.when($0, calendar: calendar))" } ?? ""

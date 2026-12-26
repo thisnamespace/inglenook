@@ -2311,7 +2311,7 @@ final class AppModel {
     func sentence(for action: ProposedAction) -> String {
         if let change = changeSentence(action) { return change }
         if let card = WaitingCard.sentence(for: action, in: sources.newItemCollection(action, personTags: vault.personTags)) {
-            return card + (Self.repeatWords(action.arguments).map { ", \($0)" } ?? "")
+            return card
         }
         var event: FamilyEvent?
         if action.tool == InviteFile.tool, vault.policy.allows(.read, on: .calendar), let id = action.arguments["eventID"] {
@@ -2358,7 +2358,7 @@ final class AppModel {
         case "calendar.update": return "Change an event: \(changes(a))"
         case "reminders.update": return "Change a reminder: \(changes(a))"
         case "calendar.create":
-            return (WaitingCard.sentence(for: action, in: nil) ?? "Add event") + (repeatWords(a).map { ", \($0)" } ?? "")
+            return WaitingCard.sentence(for: action, in: nil) ?? "Add event"
         case "calendar.delete": return "Delete an event"
         case "reminders.create": return WaitingCard.sentence(for: action, in: nil) ?? "Add reminder"
         case "reminders.complete": return "Tick off a reminder"
