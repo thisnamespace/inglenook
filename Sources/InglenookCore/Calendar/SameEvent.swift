@@ -170,7 +170,11 @@ public enum SameEvent {
 
     private static func day(_ date: Date, calendar: Calendar) -> Int64 {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
-        return Int64((parts.year ?? 0) * 10_000 + (parts.month ?? 0) * 100 + (parts.day ?? 0))
+        // In steps: as one sum, Swift 6.2 on Linux gave up type-checking it.
+        let year = parts.year ?? 0
+        let month = parts.month ?? 0
+        let day = parts.day ?? 0
+        return Int64(year * 10_000 + month * 100 + day)
     }
 
     private static func seconds(_ date: Date) -> Int64 { Int64(date.timeIntervalSinceReferenceDate.rounded()) }
