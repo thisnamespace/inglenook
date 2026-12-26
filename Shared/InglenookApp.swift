@@ -20,9 +20,6 @@ struct InglenookApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                // A switch that is on is the tint, not the system's green (docs/design/brand.md).
-                // Once here, so every screen and sheet below takes it.
-                .tint(Color.accentColor)
                 // A confirmed message, email or invite opens in iOS's own sheet, from any tab.
                 .outboundSheet()
                 .environment(model)
@@ -95,7 +92,6 @@ struct InglenookApp: App {
         // whenever the app is.
         Settings {
             RootView(unlocked: { SettingsView() })
-                .tint(Color.accentColor)
                 .environment(model)
                 .frame(minWidth: 560, minHeight: 600)
         }

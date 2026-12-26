@@ -14,7 +14,7 @@ Inglenook should feel as though the maker of the phone could have shipped it. Th
 4. **The arch.** The app icon, the lock screen, empty states and onboarding, and the speaking mark: the assistant's only face.
 5. **The voice.**
 
-Everything else is the platform's: backgrounds, navigation bars and their titles, tab bars and sidebars, lists, sheets, menus, buttons, switches, pickers, alerts, text fields, materials, transitions and haptics. Use each one as the system provides it, tinted and otherwise unstyled. When a new version of the system changes how they look, Inglenook changes with it and nothing needs redrawing.
+Everything else is the platform's: backgrounds, navigation bars and their titles, tab bars and sidebars, lists, sheets, menus, buttons, switches, pickers, alerts, text fields, materials, transitions and haptics. Use each one as the system provides it, tinted and otherwise unstyled. Switches keep the system's green, as in Apple's own apps (Michael, 26 Dec 2026). When a new version of the system changes how they look, Inglenook changes with it and nothing needs redrawing.
 
 - If the system has a control for the job, use it. Draw your own only for what it lacks: the Board's panels, a notice, the boundary badge, the To do circle, the speaking mark.
 - Never imitate a system material, blur, shadow or corner shape. Ask the system for it.
@@ -57,7 +57,7 @@ Four colours carry meaning. Everything else is plaster and ink.
 
 | It means | Tokens | Use it for |
 | --- | --- | --- |
-| Your decision | `tile`, `on-tile`, `tile-ink`, `tile-wash` | Confirm, a switch that is on, a ticked chore, the selected tab, "On this device" |
+| Your decision | `tile`, `on-tile`, `tile-ink`, `tile-wash` | Confirm, a ticked chore, the selected tab, "On this device" |
 | Waiting for you | `ember`, `on-ember`, `ember-ink`, `ember-wash` | The dot on a proposal, clashes, overdue, a nudge count |
 | Leaves this device | `brass`, `brass-ink`, `brass-wash` | A cloud brain, the connector, the Sent log, sharing |
 | Delete or denied | `danger`, `on-danger`, `danger-wash` | Delete, and anything the validator refused |
