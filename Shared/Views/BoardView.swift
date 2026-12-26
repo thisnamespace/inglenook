@@ -56,8 +56,10 @@ struct BoardView: View {
                     }
                     .toggleStyle(.button)
                 }
-                .onChange(of: keepAwake) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
-                .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+                // Held while the Board is on screen, and held again on coming back from another tab.
+                .onChange(of: keepAwake) { _, on in ScreenAwake.board(keepOn: on, onScreen: true) }
+                .onAppear { ScreenAwake.board(keepOn: keepAwake, onScreen: true) }
+                .onDisappear { ScreenAwake.board(keepOn: keepAwake, onScreen: false) }
                 #endif
                 .refreshable { await model.refresh() }
                 .sheet(item: $sharing) { DayShareSheet(person: $0.person) }

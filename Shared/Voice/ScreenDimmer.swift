@@ -1,7 +1,28 @@
 #if os(iOS)
+import InglenookCore
 import Observation
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
+
+/// Keeps the screen from sleeping while anything holds it (`AwakeHolds`): the Board's Keep screen
+/// on, a hands-free conversation, a Sit with me session. Each holds and lets go of its own, so one
+/// ending never lets the screen sleep under another.
+@MainActor
+enum ScreenAwake {
+    private static var holds = AwakeHolds()
+
+    static func hold(_ holder: AwakeHolds.Holder) { change { $0.hold(holder) } }
+
+    static func release(_ holder: AwakeHolds.Holder) { change { $0.release(holder) } }
+
+    /// The Board's hold: on while its Keep screen on is on and the Board is on screen.
+    static func board(keepOn: Bool, onScreen: Bool) { change { $0.board(keepOn: keepOn, onScreen: onScreen) } }
+
+    private static func change(_ edit: (inout AwakeHolds) -> Void) {
+        edit(&holds)
+        UIApplication.shared.isIdleTimerDisabled = holds.keepsAwake
+    }
+}
 
 /// Dims the screen after a short time without a touch, for whatever keeps the phone awake: a
 /// hands-free conversation, or a Sit with me session on screen. Each shows its own dark cover

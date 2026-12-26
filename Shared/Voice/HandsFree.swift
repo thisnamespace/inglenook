@@ -1,4 +1,5 @@
 #if os(iOS)
+import InglenookCore
 import Observation
 import SwiftUI
 import UIKit
@@ -87,7 +88,7 @@ final class HandsFreeCall {
     // MARK: The screen
 
     private func stayAwake() {
-        UIApplication.shared.isIdleTimerDisabled = true
+        ScreenAwake.hold(.call)
         UIDevice.current.isProximityMonitoringEnabled = true
         ScreenDimmer.shared.hold(.call)
         watchForStall()
@@ -98,8 +99,8 @@ final class HandsFreeCall {
         watchdog = nil
         ScreenDimmer.shared.release(.call)
         UIDevice.current.isProximityMonitoringEnabled = false
-        // A Sit with me session keeps the phone awake for itself.
-        if SitWithMeSession.shared.phase != .running { UIApplication.shared.isIdleTimerDisabled = false }
+        // Only this conversation's hold: a Sit with me session or the Board keeps its own.
+        ScreenAwake.release(.call)
     }
 
     /// Ends a conversation that has sat with nobody listening or speaking for `stallLimit`.
