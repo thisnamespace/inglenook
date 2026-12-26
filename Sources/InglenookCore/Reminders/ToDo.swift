@@ -2,7 +2,7 @@ import Foundation
 
 /// How often a reminder comes round again. A chore is a reminder that repeats.
 public enum ReminderRepeat: String, Codable, Sendable, CaseIterable {
-    case never, daily, weekly, fortnightly, monthly, yearly
+    case never, daily, weekly, fortnightly, monthly, quarterly, yearly
     /// A rule Inglenook doesn't offer itself, such as "the first Monday of the month". Kept as it is.
     case other
 
@@ -13,13 +13,14 @@ public enum ReminderRepeat: String, Codable, Sendable, CaseIterable {
         case .weekly: "Every week"
         case .fortnightly: "Every 2 weeks"
         case .monthly: "Every month"
+        case .quarterly: "Every 3 months"
         case .yearly: "Every year"
         case .other: "Repeats"
         }
     }
 
     /// The choices the form offers.
-    public static let choices: [ReminderRepeat] = [.never, .daily, .weekly, .fortnightly, .monthly, .yearly]
+    public static let choices: [ReminderRepeat] = [.never, .daily, .weekly, .fortnightly, .monthly, .quarterly, .yearly]
 }
 
 /// A reminder as Inglenook sees it, copied out of the device's Reminders for the moment it's
@@ -37,10 +38,14 @@ public struct FamilyReminder: Codable, Sendable, Hashable, Identifiable {
     public var repeats: ReminderRepeat
     public var isDone: Bool
     public var completed: Date?
+    /// The identifier the reminder has on every device that shares its list, where iOS gives one.
+    /// `id` is this device's own, and can change after a full sync.
+    public var externalID: String?
 
     public init(id: String, title: String, due: Date? = nil, dueHasTime: Bool = false, listID: String,
                 listTitle: String = "", person: String? = nil, repeats: ReminderRepeat = .never,
-                isDone: Bool = false, completed: Date? = nil) {
+                isDone: Bool = false, completed: Date? = nil, externalID: String? = nil) {
+        self.externalID = externalID
         self.id = id
         self.title = title
         self.due = due
@@ -53,7 +58,11 @@ public struct FamilyReminder: Codable, Sendable, Hashable, Identifiable {
         self.completed = completed
     }
 
-    public var isChore: Bool { repeats != .never }
+    /// What Inglenook's own note on this reminder is kept under (`DueExtras`).
+    public var noteKey: String { externalID ?? id }
+
+    /// Comes round again, and isn't a bill, a renewal or a loan: nobody earns a star for council tax.
+    public var isChore: Bool { repeats != .never && DueList.named(listTitle) == nil }
 }
 
 /// A reminder the user is adding or changing by hand. No AI is involved anywhere in this file.

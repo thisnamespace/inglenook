@@ -104,6 +104,11 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Settings, People, Chore stars: awards, goals and who collects them. Off by default, and no
     /// brain sees it. Travels to a new phone.
     public var stars: StarBook = .off
+    /// Bills and renewals: what Inglenook adds to a reminder in its due lists, such as the kind, the
+    /// price and the notice, by the reminder's identifier. Never its title or date, which stay in
+    /// Reminders. No brain sees it. Listed in What Inglenook knows, and deleted once the reminder
+    /// is gone (rule 6).
+    public var due: [String: DueExtras] = [:]
     /// Meals and groceries: recipes, the week's meals, the grocery list, the cupboard and the shop
     /// rules. Empty by default. Listed in Settings, Meals and What Inglenook knows (rule 6).
     public var meals: MealBook
@@ -192,7 +197,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
-        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners
+        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due
         case app, webSearch
     }
 
@@ -247,6 +252,8 @@ public struct Vault: Codable, Sendable, Equatable {
         weekCycle = (try? c.decodeIfPresent(WeekCycle.self, forKey: .weekCycle)) ?? .off
         stars = (try? c.decodeIfPresent(StarBook.self, forKey: .stars)) ?? .off
         meals = (try? c.decodeIfPresent(MealBook.self, forKey: .meals)) ?? .empty
+        // A note this build can't read is dropped, not the rest.
+        due = ((try? c.decodeIfPresent([String: Lenient<DueExtras>].self, forKey: .due)) ?? [:]).compactMapValues(\.value)
         keptPlace = try? c.decodeIfPresent(KeptPlace.self, forKey: .keptPlace)
         keptThread = try? c.decodeIfPresent(KeptThread.self, forKey: .keptThread)
         ledgerClearedAt = try? c.decodeIfPresent(Date.self, forKey: .ledgerClearedAt)

@@ -177,7 +177,7 @@ struct DueTests {
 
     @Test func remindersInTheFourListsBecomeItemsWithTheirNotes() {
         let items = DueRules.items(in: [
-            Self.reminder("mot", "MOT", list: "Renewals and subscriptions"), Self.reminder("books", "Library books", list: "Library"),
+            Self.reminder("mot", "MOT", list: "Bills and renewals"), Self.reminder("books", "Library books", list: "Library"),
             Self.reminder("drill", "Drill, lent to Tom", list: "Lent and borrowed"), Self.reminder("quote", "Plumber's quote", list: "Waiting on"),
             Self.reminder("milk", "Buy milk", list: "Shopping"), Self.reminder("old", "Old loan", list: "Library", done: true)
         ], extras: ["mot": DueExtras(kind: .mot)], created: ["drill": Self.day(-36)])

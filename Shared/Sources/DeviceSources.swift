@@ -636,6 +636,7 @@ final class DeviceSources {
         case .weekly: EKRecurrenceRule(recurrenceWith: .weekly, interval: 1, end: end)
         case .fortnightly: EKRecurrenceRule(recurrenceWith: .weekly, interval: 2, end: end)
         case .monthly: EKRecurrenceRule(recurrenceWith: .monthly, interval: 1, end: end)
+        case .quarterly: EKRecurrenceRule(recurrenceWith: .monthly, interval: 3, end: end)
         case .yearly: EKRecurrenceRule(recurrenceWith: .yearly, interval: 1, end: end)
         }
     }
@@ -683,6 +684,43 @@ final class DeviceSources {
     /// - Parameter original: the reminder as the form opened on it, so only what was changed there
     ///   is written. Nil compares with the reminder as it is now.
     func saveReminder(_ draft: ReminderDraft, from original: ReminderDraft? = nil, listID: String?, id: String? = nil) throws -> String {
+        _ = try writeReminder(draft, from: original, listID: listID, id: id)
+        return (id == nil ? "Added " : "Changed ") + draft.cleanTitle
+    }
+
+    /// Adds a bill or a renewal, or changes one, in its own list in Reminders, which is made the
+    /// first time. Returns what Inglenook's note on it is kept under.
+    func saveDueReminder(_ draft: ReminderDraft, from original: ReminderDraft?, in list: DueList, id: String?) throws -> String {
+        guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }
+        let listID = id == nil ? try dueListID(list) : nil
+        let saved = try writeReminder(draft, from: original, listID: listID, id: id)
+        return ReminderReader.reminder(from: saved, personTags: [:]).noteKey
+    }
+
+    /// The list with this name that can be written to, or a new one in the same account as the
+    /// device's usual list, so it syncs and can be shared as any list can.
+    private func dueListID(_ list: DueList) throws -> String {
+        if let found = store.calendars(for: .reminder).first(where: { DueList.named($0.title) == list && $0.allowsContentModifications }) {
+            return found.calendarIdentifier
+        }
+        guard let source = store.defaultCalendarForNewReminders()?.source else { throw DeviceSourceError.notFound }
+        let made = EKCalendar(for: .reminder, eventStore: store)
+        made.title = list.title
+        made.source = source
+        try store.saveCalendar(made, commit: true)
+        return made.calendarIdentifier
+    }
+
+    /// Which of these notes have no reminder left on this device. Empty when that can't be told:
+    /// Reminders can't be read, or none of the due lists is here, as after signing out of iCloud.
+    func goneReminders(_ keys: [String]) -> [String] {
+        guard remindersAllowed, store.calendars(for: .reminder).contains(where: { DueList.named($0.title) != nil }) else { return [] }
+        return keys.filter { key in
+            store.calendarItem(withIdentifier: key) == nil && store.calendarItems(withExternalIdentifier: key).isEmpty
+        }
+    }
+
+    private func writeReminder(_ draft: ReminderDraft, from original: ReminderDraft?, listID: String?, id: String?) throws -> EKReminder {
         guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }
         if let problem = draft.problems.first { throw DeviceSourceError.invalid(problem) }
 
@@ -721,7 +759,7 @@ final class DeviceSources {
             }
         }
         try store.save(reminder, commit: true)
-        return (id == nil ? "Added " : "Changed ") + draft.cleanTitle
+        return reminder
     }
 
     func setReminder(id: String, done: Bool) throws {

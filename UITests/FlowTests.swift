@@ -4,6 +4,28 @@ import XCTest
 /// projects. None of it needs a brain (AGENTS.md rule 12), so every flow runs as on a phone that
 /// can't run Apple's model. Each keeps a screenshot of every step in the test report.
 final class FlowTests: FlowTestCase {
+    /// Bills and renewals, from Today and from To do: by date, the next one first, a price that went
+    /// up, and a form that opens on one.
+    @MainActor
+    func testBillsAreListedByDate() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedBills"])
+        let coming = button(startingWith: "Council tax is due in 2 days")
+        XCTAssertTrue(find(coming, swipes: 10), "Today doesn't say Council tax is coming up.")
+        XCTAssertFalse(text(containing: "£182.50").exists, "Today shows an amount.")
+        snap("Coming up on Today")
+        open("To do")
+        let row = button(startingWith: "Bills and renewals")
+        XCTAssertTrue(find(row, swipes: 10), "To do has no way into Bills and renewals.")
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Bills and renewals"].waitForExistence(timeout: 5))
+        XCTAssertTrue(text(containing: "£182.50 a month").waitForExistence(timeout: 5))
+        snap("Bills and renewals")
+        XCTAssertTrue(find(text(containing: "Up from £9.99 a month")), "The price that went up isn't said.")
+        try auditElements(labelled: ["Council tax", "Film service", "MOT", "passport"], on: "Bills and renewals")
+        XCTAssertTrue(find(text(containing: "About £")), "The list doesn't say what it comes to.")
+        snap("What it comes to")
+    }
+
     /// A child's own screen, from the Board: today's chores, and stars traded for a reward the
     /// parents made, then put back with Undo. Face ID isn't asked for in test mode.
     @MainActor

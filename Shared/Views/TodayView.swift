@@ -549,6 +549,8 @@ struct TodayView: View {
 
         MealsTodaySection()
 
+        BillsTodaySection()
+
         if !model.extraSupport.asked {
             ExtraSupportQuestion()
         }

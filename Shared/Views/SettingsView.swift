@@ -1222,7 +1222,8 @@ struct BriefingSettingsView: View {
     private static let nudgeFacts = [
         "A clash that wasn't there before, chores past their date, or a birthday in the next 3 days with nothing else planned.",
         "Each comes once, at the morning notification time, and is worked out when you open Inglenook.",
-        "Time to leave comes 10 minutes before the leave-by time for an event with a place, and needs leave-by times on in Settings, Travel."
+        "Time to leave comes 10 minutes before the leave-by time for an event with a place, and needs leave-by times on in Settings, Travel.",
+        "Bills and renewals come when each one's notice starts, such as 3 days before a bill or 30 before an MOT. They never say an amount."
     ]
 
     /// How much a nudge says, which follows the briefing level.
@@ -1296,6 +1297,7 @@ struct KnowsView: View {
             CheckInsKnownSection()
             KnowsProfilesSections()
             EventOwnersKnownSection()
+            BillsKnownSection()
 
             // Where you were when Inglenook locked, waiting to be put back (Michael's decision, 23 Dec 2026).
             if let kept = model.vault.keptPlace {

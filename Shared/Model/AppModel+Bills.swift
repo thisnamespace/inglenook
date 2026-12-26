@@ -1,0 +1,75 @@
+import Foundation
+import InglenookCore
+
+/// Bills and renewals (Michael, 26 Dec 2026). Each one is a reminder in Apple's Reminders, read
+/// live. Its kind, price and notice are Inglenook's own note, in the vault. No brain, web search,
+/// widget or Mac app is given a price (rule 6, and `BillsBoard` for the widget).
+extension AppModel {
+    /// Every open reminder in the due lists, with Inglenook's note on it.
+    var dueItems: [DueItem] { DueRules.items(in: reminders, extras: vault.due) }
+
+    /// What is inside its notice now, for Today and the Board. The words carry no amount.
+    var billsComingUp: [DueLine] {
+        let open = ticks.listed(reminders, now: Date())
+        return DueRules.comingUp(Bills.only(DueRules.items(in: open, extras: vault.due)), now: Date(), calendar: .current)
+    }
+
+    /// "Council tax, Tomorrow", for the row on To do. Nil with nothing ahead.
+    var nextBillLine: String? {
+        guard let next = BillsPage.build(dueItems, now: Date(), calendar: .current).next, let due = next.due else { return nil }
+        return "\(next.title), \(Bills.when(due, now: Date(), calendar: .current))"
+    }
+
+    /// The person's own entry from the form, or one they ticked from a picture: a new reminder in
+    /// its list, or a change to the one it came from. Needs Reminders set to Read and write.
+    func saveBill(title: String, due: Date?, extras: DueExtras, changing existing: FamilyReminder? = nil) throws {
+        guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
+        var draft = ReminderDraft(title: title, due: due, dueHasTime: existing?.dueHasTime ?? false,
+                                  repeats: due == nil ? .never : DueRules.repeats(for: extras))
+        var original: ReminderDraft?
+        if let existing {
+            original = ReminderDraft(title: existing.title, due: existing.due, dueHasTime: existing.dueHasTime, repeats: existing.repeats)
+            // A repeat set in Reminders stays unless how often it is paid was changed here.
+            let before = vault.due[existing.noteKey] ?? vault.due[existing.id]
+            if due != nil, before?.kind == extras.kind, before?.price?.period == extras.price?.period { draft.repeats = existing.repeats }
+        }
+        var note = extras
+        note.service = note.kind == .subscription ? draft.cleanTitle : nil
+        let key = try sources.saveDueReminder(draft, from: original, in: .renewals, id: existing?.id)
+        update { vault in
+            if let existing { vault.due[existing.id] = nil }
+            vault.due[key] = note
+        }
+        Task { await refreshReminders() }
+    }
+
+    /// Undo of a delete: the reminder is back under a new identifier, and its note goes with it.
+    func attachBillNote(_ note: DueExtras, title: String, listID: String) {
+        guard let back = reminders.first(where: { $0.title == title && $0.listID == listID && vault.due[$0.noteKey] == nil }) else { return }
+        update { $0.due[back.noteKey] = note }
+    }
+
+    /// Drops the note of a reminder that has gone from Reminders: Inglenook keeps nothing about it.
+    func forgetGoneBills() {
+        guard state == .unlocked, !isUITest, !vault.due.isEmpty else { return }
+        let seen = Set(reminders.flatMap { [$0.id, $0.noteKey] })
+        // Only those not just read are looked for: ticked off before today, or gone.
+        let gone = sources.goneReminders(vault.due.keys.filter { !seen.contains($0) })
+        guard !gone.isEmpty else { return }
+        update { vault in gone.forEach { vault.due[$0] = nil } }
+    }
+
+    /// A trip in the next 18 months that ends too close to a passport's date, or after it. Read
+    /// from the calendar as the screen opens and kept nowhere.
+    func passportWarning(for item: DueItem) -> String? {
+        guard item.kind == .passport, let runsOut = item.due,
+              let end = Calendar.current.date(byAdding: .month, value: 18, to: Date()) else { return nil }
+        return PassportCheck.warning(runsOut: runsOut, events: events(from: Date(), to: end), now: Date(), calendar: .current)
+    }
+
+    func billNudges(level: BriefingLevel, now: Date) -> [Nudge] {
+        guard vault.nudges.bills, remindersOn else { return [] }
+        return BillNudges.build(dueItems, briefing: BriefingSettings(level: level, hour: vault.briefing.hour, minute: vault.briefing.minute),
+                                now: now, calendar: .current)
+    }
+}

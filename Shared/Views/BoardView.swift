@@ -207,6 +207,18 @@ struct BoardView: View {
         if !meals.isEmpty {
             BoardSection("Meals") { mealsCard(meals) }.id("meals")
         }
+        let due = model.billsComingUp
+        if !due.isEmpty {
+            BoardSection("Coming up") {
+                VStack(alignment: .leading, spacing: 12) {
+                    // No amounts: the Board is on show to anyone in the room.
+                    ForEach(due) { line in Text(line.text).font(.title3) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .boardCard()
+            }
+            .id("bills")
+        }
         if !day.people.isEmpty {
             BoardSection("People") {
                 VStack(alignment: .leading, spacing: 16) {

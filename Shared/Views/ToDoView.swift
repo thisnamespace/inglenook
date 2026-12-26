@@ -173,6 +173,15 @@ struct ToDoView: View {
                         }
                     }
 
+                    // Their own list, by date, with prices: below the to-dos, so the first of those stays at the top.
+                    if search.isEmpty {
+                        Section {
+                            NavigationLink { BillsView() } label: {
+                                ValueRow("Bills and renewals", value: model.nextBillLine ?? "None yet")
+                            }
+                        }
+                    }
+
                     if !model.canWriteReminders {
                         // Read only by choice says so. Otherwise the change is offered here.
                         Section {
@@ -359,7 +368,7 @@ struct ReminderRow: View {
         } else if showsList, !reminder.listTitle.isEmpty {
             parts.append(reminder.listTitle)
         }
-        if reminder.isChore { parts.append(reminder.repeats.label) }
+        if reminder.repeats != .never { parts.append(reminder.repeats.label) }
         return parts.joined(separator: " · ")
     }
 
@@ -479,7 +488,7 @@ struct ReminderRow: View {
 
     private var deleteMessage: String {
         var text = "It goes from \(reminder.listTitle.isEmpty ? "its list" : reminder.listTitle), on every device that shares it."
-        if reminder.isChore { text += " It repeats, and every repeat goes with it." }
+        if reminder.repeats != .never { text += " It repeats, and every repeat goes with it." }
         return text
     }
 

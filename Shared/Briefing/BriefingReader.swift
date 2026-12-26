@@ -116,7 +116,8 @@ enum ReminderReader {
             person: personTags[item.calendar.calendarIdentifier],
             repeats: repeatKind(of: item.recurrenceRules?.first),
             isDone: item.isCompleted,
-            completed: item.completionDate)
+            completed: item.completionDate,
+            externalID: item.calendarItemExternalIdentifier)
     }
 
     static func repeatKind(of rule: EKRecurrenceRule?) -> ReminderRepeat {
@@ -129,6 +130,7 @@ enum ReminderReader {
         case (.weekly, 1) where plain: return .weekly
         case (.weekly, 2) where plain: return .fortnightly
         case (.monthly, 1) where plain: return .monthly
+        case (.monthly, 3) where plain: return .quarterly
         case (.yearly, 1) where plain: return .yearly
         default: return .other
         }

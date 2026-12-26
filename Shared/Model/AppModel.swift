@@ -368,6 +368,8 @@ final class AppModel {
         let message: String
         let date: Date
         fileprivate let copy: DeviceSources.ReminderCopy
+        /// Inglenook's own note, when it was a bill or a renewal, so Undo brings its price back too.
+        fileprivate var billNote: DueExtras?
     }
 
     // MARK: Lock
@@ -1144,7 +1146,9 @@ final class AppModel {
         guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
         let copy = sources.copyOfReminder(id: reminder.id)
         try sources.deleteReminder(id: reminder.id)
-        deletedReminder = copy.map { DeletedReminder(message: "Deleted \(reminder.title)", date: Date(), copy: $0) }
+        let note = vault.due[reminder.noteKey] ?? vault.due[reminder.id]
+        deletedReminder = copy.map { DeletedReminder(message: "Deleted \(reminder.title)", date: Date(), copy: $0, billNote: note) }
+        if note != nil { update { $0.due[reminder.noteKey] = nil; $0.due[reminder.id] = nil } }
         Task { await refreshReminders() }
     }
 
@@ -1156,6 +1160,9 @@ final class AppModel {
         let message: String
         do {
             message = try sources.restoreReminder(deleted.copy)
+            await refreshReminders()
+            // It comes back as a new reminder, so Inglenook's own note on a bill moves to it.
+            if let note = deleted.billNote { attachBillNote(note, title: deleted.copy.title, listID: deleted.copy.listID) }
         } catch {
             message = error.localizedDescription
         }
@@ -1214,6 +1221,7 @@ final class AppModel {
         // Locked while reading: nothing read stays in memory.
         guard stillOpen(mark) else { return }
         reminders = read
+        forgetGoneBills()
         #if DEBUG
         if BoardSeed.isOn { reminders = BoardSeed.reminders() }
         #endif
@@ -1335,7 +1343,9 @@ final class AppModel {
             history: vault.nudgeHistory, calendar: .current)
         // Leave-by nudges are worked out afresh each time from the travel times, so none is kept in the history.
         let leaving = leaveByNudges(level: vault.lockScreenSettings.level, now: now)
-        let added = await NudgeScheduler.reschedule(plan.nudges + leaving, now: now)
+        // So are the bills', from Reminders as they are now.
+        let bills = billNudges(level: vault.lockScreenSettings.level, now: now)
+        let added = await NudgeScheduler.reschedule(plan.nudges + leaving + bills, now: now)
         var history = plan.history
         // A nudge iOS didn't take, such as with notifications off, isn't remembered as sent.
         history.scheduled = history.scheduled.filter { $0.value <= now || added.contains($0.key) }
