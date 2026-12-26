@@ -1395,15 +1395,33 @@ final class AppModel {
         calendarReads += 1
     }
 
-    private func context() async -> [ContextItem] {
+    /// What a brain may be shown for a question, and the days whose events it holds.
+    /// - Parameter question: the days it names ("last Tuesday", "on the 14th") are read live from the
+    ///   calendar, as Today reads a week it pages to, and held for this question only (rule 6).
+    private func context(for question: String = "") async -> (items: [ContextItem], seen: [DateInterval]) {
         var items: [ContextItem] = []
+        var seen: [DateInterval] = []
         // Not read is not free: a source iOS won't let Inglenook read is said first, so even a
         // small model's window keeps it, and no brain calls the week empty.
         if systemRefusesCalendars { items.append(UnreadableSource.contextItem(.calendar)) }
         if systemRefusesReminders { items.append(UnreadableSource.contextItem(.reminders)) }
         if vault.policy.grant(for: .calendar).access >= .read {
+            let calendar = Calendar.current
+            let today = calendar.startOfDay(for: Date())
+            let week = DateInterval(start: today, end: calendar.date(byAdding: .day, value: 7, to: today) ?? today)
+            let named = AskDates.ranges(in: question, now: Date(), calendar: calendar)
+            // The days the question names go first, so a small model's window keeps them.
+            var read: [FamilyEvent] = []
+            for range in named {
+                read += week.start <= range.start && range.end <= week.end
+                    ? events.filter { $0.end > range.start && $0.start < range.end }
+                    : events(from: range.start, to: range.end)
+            }
+            var ids = Set<String>()
+            let shown = (read + events).filter { ids.insert($0.id).inserted }
+            if !systemRefusesCalendars { seen = [week] + named }
             // A calendar the user marked as shared outside the family holds other people's words.
-            items += events.map { event in
+            items += shown.map { event in
                 var event = event
                 if vault.sharedWithOthers.contains(event.calendarID) { event.fromOthers = true }
                 return event.contextItem()
@@ -1426,7 +1444,7 @@ final class AppModel {
         if vault.policy.grant(for: .meals).access >= .read {
             items += MealBrief.items(vault.meals, profiles: vault.profiles, level: .full, now: Date(), calendar: .current)
         }
-        return items
+        return (items, seen)
     }
 
     // MARK: Brain
@@ -1618,7 +1636,7 @@ final class AppModel {
         let mark = openMark
         try await requireConsent(from: origin, settings: settings)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
-        let all = await context()
+        let (all, seen) = await context(for: question)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         // What this brain may see, asked of `AccessPolicy.cloudVisibility(for:yourKey:)` for the
         // brain actually used, never Standard (rule 8).
@@ -1641,7 +1659,7 @@ final class AppModel {
 
         let guided = kind.runsOnAppleModels
         let system = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current,
-                                          guided: guided)
+                                          guided: guided, seen: seen)
         // Apple's models take one prompt, so they get the earlier turns written into it.
         let user = PromptBuilder.user(question: question, context: visible,
                                       history: kind.runsOnAppleModels ? history : [])
@@ -1843,7 +1861,7 @@ final class AppModel {
     /// share into the Claude app. Nil before the first question.
     func handover() async -> Handover? {
         guard state == .unlocked, let question = exchanges.last(where: { !$0.pasted })?.question else { return nil }
-        return Handover.make(question: question, conversation: conversation, context: await context(), policy: vault.policy)
+        return Handover.make(question: question, conversation: conversation, context: await context(for: question).items, policy: vault.policy)
     }
 
     /// Called once the share sheet says it shared. The Sent log gets where it went and the sources, no contents.
