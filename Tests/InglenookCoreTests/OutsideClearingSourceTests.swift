@@ -1,0 +1,60 @@
+import Foundation
+import Testing
+@testable import InglenookCore
+
+/// The app's side of rule 10 when the level outside the lock drops, and on Erase. The app can't be
+/// built here, so these read its source, as `RepositoryRulesTests` does. What to clear is decided
+/// in core (`OutsideLevelChange`, tested in `OutsideLevelChangeTests`); these check the app asks it.
+@Suite("Clearing what shows outside the lock, in the app")
+struct OutsideClearingSourceTests {
+    static func source(_ path: String) throws -> String {
+        try String(contentsOf: RepositoryRulesTests.repo.appendingPathComponent(path), encoding: .utf8)
+    }
+
+    /// The body of a method indented four spaces, from its `func` line to its closing brace.
+    static func body(of signature: String, in source: String) -> String? {
+        guard let start = source.range(of: signature),
+              let end = source.range(of: "\n    }\n", range: start.upperBound..<source.endIndex) else { return nil }
+        return String(source[start.lowerBound..<end.upperBound])
+    }
+
+    static let model = "Shared/Model/AppModel.swift"
+
+    @Test func everyChangeToTheVaultLooksForTheLevelOutsideTheLock() throws {
+        let update = try #require(Self.body(of: "func update(_ change: (inout Vault) -> Void)", in: Self.source(Self.model)))
+        #expect(update.contains("lockScreenSettings.level"))
+        #expect(update.contains("OutsideLevelChange(from:"))
+        #expect(update.contains("outsideLevelChanged("))
+    }
+
+    @Test func aLevelChangeTakesDownAndRewordsEverySurface() throws {
+        let handler = try #require(Self.body(of: "func outsideLevelChanged(", in: Self.source(Self.model)))
+        for step in ["removeDeliveredNotifications", "change.delivered(toRemove:", "syncBriefing()", "syncCheckIns()",
+                     "TaskTimerScheduler.start(", "SitWithMeActivity.start("] {
+            #expect(handler.contains(step), "outsideLevelChanged no longer does \(step)")
+        }
+    }
+
+    /// If the Keychain refuses a new key, Erase locks at once, and the sync that would rewrite the
+    /// lock-screen file never runs. So the file goes before the lock, not in a task after it.
+    @Test func eraseClearsTheLockScreenFileBeforeItCanLock() throws {
+        let source = try Self.source(Self.model)
+        let erase = try #require(Self.body(of: "func eraseEverything()", in: source))
+        let cleared = try #require(erase.range(of: "clearOutsideNow()"))
+        let locks = try #require(erase.range(of: "lock()", options: .backwards))
+        #expect(cleared.upperBound < locks.lowerBound)
+        let again = try #require(Self.body(of: "func startAgain()", in: source))
+        #expect(again.contains("clearOutsideNow()"))
+        let now = try #require(Self.body(of: "private func clearOutsideNow()", in: source))
+        #expect(now.contains("LockScreenStore.save(.off)"))
+        #expect(now.contains("CheckInClipStore.eraseAll()"))
+        #expect(now.contains("reloadAllTimelines()"))
+    }
+
+    /// Delivered notifications are told apart by their identifiers, so the schedulers use core's.
+    @Test func theSchedulersUseCoresPrefixes() throws {
+        #expect(try Self.source("Shared/Model/BriefingScheduler.swift").contains("prefix = LockScreenItem.briefingPrefix"))
+        #expect(try Self.source("Shared/Model/NudgeScheduler.swift").contains("prefix = LockScreenItem.nudgePrefix"))
+        #expect(try Self.source("Shared/Model/CheckInScheduler.swift").contains("prefix = LockScreenItem.checkInPrefix"))
+    }
+}

@@ -406,6 +406,7 @@ final class AppModel {
     func update(_ change: (inout Vault) -> Void) {
         let people = Set(vault.profiles.people.map(\.id))
         let hiddenBefore = vault.hiddenCalendars.hidden
+        let outsideBefore = vault.lockScreenSettings.level
         change(&vault)
         // Someone whose profile was deleted comes off the meal plan too.
         for gone in people.subtracting(vault.profiles.people.map(\.id)) { vault.meals.forget(person: gone) }
@@ -415,6 +416,13 @@ final class AppModel {
         // The calendars hidden in Inglenook are copied outside the lock as identifiers, so the
         // widget, Siri and nudges leave them out too: written as soon as the choice changes (rule 10).
         if vault.hiddenCalendars.hidden != hiddenBefore { syncLockScreenFile() }
+        // The level outside the lock changed, in Settings, Briefing or by Calendars going off: what
+        // is already scheduled or showing is brought to the new level (rule 10).
+        let outsideAfter = vault.lockScreenSettings.level
+        if outsideAfter != outsideBefore {
+            let change = OutsideLevelChange(from: outsideBefore, to: outsideAfter)
+            Task { await outsideLevelChanged(change) }
+        }
         syncConnector()
     }
 
@@ -517,9 +525,7 @@ final class AppModel {
         oldKeychainKeys.deleteAll()
         CheckInLedgerStore.erase()
         eraseCaptureInbox()
-        #if os(iOS)
-        CheckInClipStore.eraseAll()
-        #endif
+        clearOutsideNow()
         await clearOutside()
         vaultCannotOpen = false
         state = .locked
@@ -568,9 +574,7 @@ final class AppModel {
         CheckInLedgerStore.erase()
         eraseCaptureInbox()
         SitWithMeSession.shared.cancel()
-        #if os(iOS)
-        CheckInClipStore.eraseAll()
-        #endif
+        clearOutsideNow()
         vault = .fresh
         events = []
         reminders = []
@@ -597,6 +601,17 @@ final class AppModel {
             await syncBriefing()
         }
         if !keyReplaced { lock() }
+    }
+
+    /// What sits outside the vault for the widget, Siri and check-ins' sounds, cleared at once rather
+    /// than in a task: if Erase has to lock because the Keychain refused a new key, the sync that
+    /// would rewrite the small file never runs, and its names and questions would stay (rule 10).
+    private func clearOutsideNow() {
+        LockScreenStore.save(.off)
+        #if os(iOS)
+        CheckInClipStore.eraseAll()
+        WidgetCenter.shared.reloadAllTimelines()
+        #endif
     }
 
     /// Everything Inglenook has asked iOS to show or still to show: the briefing, nudges, check-ins,
@@ -1100,6 +1115,32 @@ final class AppModel {
             level: outside.level, hour: outside.hour, minute: outside.minute, events: events, leaveBy: leaveByTimes,
             weekCycle: outside.weekCycle)
         await syncNudges()
+    }
+
+    /// After the level outside the lock changes, nothing already scheduled or showing may say more
+    /// than the new level allows (rule 10). `OutsideLevelChange` decides what comes down and what is
+    /// worded again; this does it.
+    func outsideLevelChanged(_ change: OutsideLevelChange) async {
+        guard state == .unlocked, !isUITest, !change.reword.isEmpty else { return }
+        // A notification already delivered can't be reworded, so one that says too much comes down.
+        let center = UNUserNotificationCenter.current()
+        let delivered = await center.deliveredNotifications().map(\.request.identifier)
+        center.removeDeliveredNotifications(withIdentifiers: change.delivered(toRemove: delivered))
+        // The briefing, nudges, the widget and the file Siri reads, at the new level.
+        await syncBriefing()
+        // Check-in asks, and their voice clips: a clip's file name follows its words, so one worded
+        // at the old level is deleted and made again.
+        await syncCheckIns()
+        // A Live Activity can't be reworded in place: it ends and starts again at the new level.
+        let level = vault.lockScreenSettings.level
+        if change.reword.contains(.taskTimer), let timer = vault.taskTimer {
+            await TaskTimerScheduler.start(timer, title: taskTimerReminder?.title, level: level)
+        }
+        let session = SitWithMeSession.shared
+        if change.reword.contains(.sitWithMe), session.phase == .running, let plan = session.plan,
+           let started = session.started, let ends = session.ends {
+            await SitWithMeActivity.start(task: plan.task, started: started, ends: ends, level: level)
+        }
     }
 
     // MARK: Nudges: a new clash, chores overdue, a birthday with nothing planned

@@ -6,7 +6,7 @@ import UserNotifications
 /// out on the device while Inglenook is open, for the next 7 mornings, and held by iOS until
 /// its time. A briefing can be stale if the calendar changed since Inglenook was last opened.
 enum BriefingScheduler {
-    static let prefix = "briefing-"
+    static let prefix = LockScreenItem.briefingPrefix
 
     static func requestPermission() async -> Bool {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false

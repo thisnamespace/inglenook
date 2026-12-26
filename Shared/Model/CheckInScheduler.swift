@@ -8,7 +8,7 @@ import UserNotifications
 /// to decide to ask again, and an answer cancels what is left of it.
 enum CheckInScheduler {
     /// Every ask's key already starts with this.
-    static let prefix = "checkin-"
+    static let prefix = LockScreenItem.checkInPrefix
     static let category = "inglenook.checkin"
     /// A routine's asks. Its Done ticks one step, which needs the vault, so it opens Inglenook.
     static let routineCategory = "inglenook.checkin.routine"
