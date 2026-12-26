@@ -1627,10 +1627,16 @@ final class AppModel {
         // a suggestion names its check-in that way.
         let named = visible.filter { question.contains($0.id) }
         if !named.isEmpty { visible = named + visible.filter { !question.contains($0.id) } }
-        // Apple's on-device model has a small context window, so it gets the nearest items first.
-        // How many depends on the phone: see OnDeviceBudget.
-        if kind == .onDevice { visible = Array(visible.prefix(OnDeviceBrain.contextItemLimit)) }
-        if kind == .privateCloud { visible = Array(visible.prefix(await PrivateCloudBrain.contextItemLimit())) }
+        // Apple's models take a set number of items: how many depends on the phone (OnDeviceBudget).
+        // They are shared fairly between sources, the nearest of each first, every allergy always
+        // goes, and long notes are cut (`ContextShare`).
+        let namedIDs = Set(named.map(\.id))
+        if kind == .onDevice {
+            visible = ContextShare.fit(visible, limit: OnDeviceBrain.contextItemLimit, keeping: namedIDs)
+        }
+        if kind == .privateCloud {
+            visible = ContextShare.fit(visible, limit: await PrivateCloudBrain.contextItemLimit(), keeping: namedIDs)
+        }
         guard stillOpen(mark) else { throw LockedMeanwhile() }
 
         let guided = kind.runsOnAppleModels
