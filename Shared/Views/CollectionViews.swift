@@ -94,7 +94,8 @@ struct CollectionView: View {
                 FooterText("The export holds what you marked bought, so don't send it to \(collection.owner).")
             }
         }
-        .navigationTitle(collection.name)
+        .lookPage()
+        .pushedTitle(collection.name)
         .onChange(of: photo) { _, item in
             guard let item else { return }
             photo = nil
@@ -304,6 +305,7 @@ private struct FoundItemsView: View {
                     FooterText("Check them against the shelf. The picture was read on this device and isn't kept.")
                 }
             }
+            .lookPage()
             .navigationTitle("On the shelf")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

@@ -34,6 +34,7 @@ struct ClashTimesView: View {
                 FooterText(footer)
             }
         }
+        .lookPage()
         .navigationTitle("Find a time")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

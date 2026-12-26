@@ -28,20 +28,21 @@ struct CloudConsentSheet: View {
                     }
                     Text(summary.namesLine)
                 } header: {
-                    Text("With each question")
+                    SectionHeader("With each question")
                 } footer: {
                     FooterText("Change what each brain sees in Settings, Connections. Each send is listed in Settings, Sent log, without the text.")
                 }
                 Section {
                     ForEach(summary.keeps, id: \.self) { Text($0) }
                 } header: {
-                    Text("What \(summary.recipient) keeps")
+                    SectionHeader("What \(summary.recipient) keeps")
                 } footer: {
                     FooterText(summary.brain == .ollama
                         ? "You can take this back in Settings, Brain."
                         : "These are \(summary.recipient)'s terms, not Inglenook's. You can take this back in Settings, Brain.")
                 }
             }
+            .lookPage()
             .navigationTitle("Send to \(summary.recipient)?")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

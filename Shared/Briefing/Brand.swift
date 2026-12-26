@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 /// The brand's colours (docs/design/brand.md), from the colour sets in each target's asset
@@ -8,10 +9,11 @@ import SwiftUI
 /// danger for delete or denied. Surfaces and text use the system's own colours.
 enum Brand {
     /// Your decision, as tinted text on plaster or `tileWash`. The tint itself is `Color.accentColor`.
-    static let tileInk = Color("TileInk")
-    static let tileWash = Color("TileWash")
+    /// A look with its own accent (Future) sets these; the others keep the tile.
+    static var tileInk: Color { BrandLook.shared.accentInk ?? Color("TileInk") }
+    static var tileWash: Color { BrandLook.shared.accentWash ?? Color("TileWash") }
     /// Text and icons on a tile fill, such as the label of a prominent button.
-    static let onTile = Color("OnTile")
+    static var onTile: Color { BrandLook.shared.onAccent ?? Color("OnTile") }
     /// Waiting for you: the dot on a proposal, a clash marker.
     static let ember = Color("Ember")
     /// Clash and overdue wording.
@@ -33,5 +35,46 @@ enum Brand {
     /// system's label colour. Slot 6 is also Everyone's.
     static func person(_ slot: Int) -> Color {
         Color("Person\(min(max(slot, 1), 6))")
+    }
+    /// The page behind the cards and rows: the platform's grouped background, as `brand.md` says
+    /// backgrounds are, unless a look other than Standard is chosen. Every page colour Inglenook
+    /// sets itself is this one, so a change to the page is a change here and nowhere else.
+    static var page: Color {
+        BrandLook.shared.page ?? systemPage
+    }
+
+    /// The platform's own page, whatever the look.
+    static var systemPage: Color {
+        #if os(iOS)
+        Color(uiColor: .systemGroupedBackground)
+        #else
+        Color(nsColor: .windowBackgroundColor)
+        #endif
+    }
+}
+
+/// The colours of the look chosen in Settings, Look, or nil for each the system draws. The app sets
+/// them as the vault opens; the widget and the share extension never do, so they keep the standard
+/// look. Kept free of InglenookCore, since the share extension compiles this file without it.
+/// Observable, so a view that read a colour is drawn again when the look changes.
+@Observable
+final class BrandLook: @unchecked Sendable {
+    static let shared = BrandLook()
+
+    /// Behind the rows and cards. Nil with Standard.
+    var page: Color?
+    /// The cards Inglenook draws. Nil with Standard.
+    var card: Color?
+    /// The tint and its partners, set only by a look with its own accent.
+    var accent: Color?
+    var accentInk: Color?
+    var onAccent: Color?
+    var accentWash: Color?
+    /// True when display titles are set in San Francisco's expanded width, not New York.
+    var expandedTitles = false
+
+    /// The font for a display title: New York, or the look's own.
+    func display(_ style: Font.TextStyle, weight: Font.Weight) -> Font {
+        expandedTitles ? .system(style, weight: weight).width(.expanded) : .system(style, design: .serif, weight: weight)
     }
 }

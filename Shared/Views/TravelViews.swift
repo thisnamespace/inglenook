@@ -164,6 +164,7 @@ struct TravelSettingsView: View {
             }
         }
         .navigationTitle("Travel")
+        .lookPage()
     }
 
     private func saveHome() {

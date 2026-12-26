@@ -610,9 +610,14 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(app.staticTexts["Found"].waitForExistence(timeout: 10), "Capture found no date in the pasted text.")
         let adds = app.buttons.matching(identifier: "Add event")
         let add = adds.element(boundBy: adds.count - 1)
-        XCTAssertTrue(text(containing: "Nothing is added until you tap Add").exists)
+        XCTAssertTrue(text(containing: "nothing is added until you save it").exists)
         snap("Capture found an event")
         add.tap()
+        // Add opens the form filled in, and saving it there is what adds it.
+        let form = app.navigationBars["New event"]
+        XCTAssertTrue(form.waitForExistence(timeout: 5), "Add didn't open the form.")
+        XCTAssertEqual(app.textFields["Title"].firstMatch.value as? String, title)
+        form.buttons["Add"].tap()
         XCTAssertTrue(text(containing: "Added").waitForExistence(timeout: 5), "Capture didn't say the event was added.")
         snap("Capture added it")
         app.buttons["Close"].firstMatch.tap()

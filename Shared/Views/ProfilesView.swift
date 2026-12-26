@@ -136,6 +136,12 @@ struct AddRow: View {
             }
             .focused($focused)
             .onSubmit(add)
+            // A field that wraps takes Return as a new line, so one typed at the end adds instead.
+            .onChange(of: text) { _, new in
+                guard wraps, new.last?.isNewline == true, !new.dropLast().contains(where: \.isNewline) else { return }
+                text = String(new.dropLast())
+                if !text.trimmingCharacters(in: .whitespaces).isEmpty { add() }
+            }
             if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 // The button is for when the keyboard covers the list, so it puts the keyboard
                 // away and what was added shows. Return keeps it, for adding several.
@@ -328,7 +334,7 @@ struct ProfileEditor: View {
                 Button("Delete profile", role: .destructive) { confirmDelete = true }
             }
         }
-        .navigationTitle(profile.name)
+        .pushedTitle(profile.name)
         .onAppear {
             name = profile.name
             notes = profile.notes
@@ -350,6 +356,7 @@ struct ProfileEditor: View {
                 ? "This is you on this device. Everything in it goes, including what Inglenook learned, and Inglenook starts a new, empty Me next time it opens. Calendars and person tags are not touched."
                 : "Everything in it goes, including what Inglenook learned. Calendars and person tags are not touched.")
         }
+        .lookPage()
     }
 
     private func tagSection(_ field: FamilyProfile.Field, in profile: FamilyProfile) -> some View {
@@ -664,6 +671,7 @@ struct FindTimeView: View {
             .sheet(item: $editor, onDismiss: { version += 1 }) { seed in
                 EventEditorView(seed: seed)
             }
+            .lookPage()
         }
     }
 

@@ -36,6 +36,7 @@ struct CleanForClaudeView: View {
                     Section { NoticeRow(error, kind: .problem) }
                 }
             }
+            .lookPage()
             .navigationTitle("Clean for Claude")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

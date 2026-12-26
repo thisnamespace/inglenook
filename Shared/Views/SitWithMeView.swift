@@ -42,6 +42,7 @@ struct SitWithMeView: View {
                         .font(.footnote)
                 }
             }
+            .lookPage()
             .navigationTitle("Sit with me")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -189,7 +190,7 @@ struct SitWithMeView: View {
                     VStack(spacing: 8) {
                         Text(plan.task).font(.headline)
                         Text(SitWithMe.leftLabel(started: started, minutes: plan.minutes, at: max(now, started)))
-                            .font(.system(.largeTitle, design: .serif, weight: .semibold))
+                            .font(BrandLook.shared.display(.largeTitle, weight: .semibold))
                             .monospacedDigit()
                             .contentTransition(.numericText())
                     }
@@ -435,7 +436,7 @@ struct SitWithMeCover: View {
                         Text(plan.task)
                             .font(.title3)
                         Text(SitWithMe.leftLabel(started: started, minutes: plan.minutes, at: max(now, started)))
-                            .font(.system(.largeTitle, design: .serif, weight: .semibold))
+                            .font(BrandLook.shared.display(.largeTitle, weight: .semibold))
                             .monospacedDigit()
                             .contentTransition(.numericText())
                     }

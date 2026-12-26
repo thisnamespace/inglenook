@@ -1,8 +1,8 @@
 import InglenookCore
 import SwiftUI
 
-/// One event, opened from its row to read: what it is and when, then what can be done with it,
-/// and Directions where it has a place, then whose, which calendar, where, and its notes. Nothing
+/// One event, opened from its row to read: what it is and when, whose and where, then a clash,
+/// then what can be done with it, then which calendar and its notes. Nothing
 /// here changes it. Edit, where Inglenook may change the event, opens the form. It shows the
 /// event as it was read from the calendar, and keeps no copy (rule 6).
 struct EventDetailView: View {
@@ -31,6 +31,8 @@ struct EventDetailView: View {
     var body: some View {
         NavigationStack {
             List {
+                // What it is, when, whose and where, in one card.
+                let choosesOwner = model.mayChooseOwner(of: event)
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(event.title).font(.title2.bold())
@@ -40,40 +42,23 @@ struct EventDetailView: View {
                     }
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .combine)
-                }
-
-                // What can be done, straight under what it is, so at the largest text sizes Edit
-                // is on the first screen and not below the clash and the notes. Rows, not buttons
-                // in the bar: the bar's glass fails the audit's contrast check.
-                Section {
-                    if let onEdit {
-                        Button("Edit") {
-                            onEdit()
-                            dismiss()
-                        }
-                        .accessibilityHint("Opens it to change")
+                    // Whose it is only says something once the family has people, as on the row.
+                    // Who it is for, chosen here when its calendar is no one's. Kept in the vault as
+                    // the event's id and the profile, listed in What Inglenook knows (rule 6).
+                    if choosesOwner {
+                        ownerPicker
+                    } else if !model.vault.people.isEmpty {
+                        ValueRow("Who", value: EventRowStyle.names(for: event))
                     }
-                    if onEdit == nil {
-                        if model.canWriteCalendar {
-                            // Calendars may be written, so it is this event's own calendar: a
-                            // subscribed or birthday one, which nothing in Inglenook changes.
-                            NoticeRow("Read only: its calendar can't be changed from this device.")
-                        } else {
-                            // Says Calendars are read only, with the change in place or one tap away.
-                            // A clash offers the change itself, as the form does, so Move can follow.
-                            AllowWritingRows(id: .calendar, always: clash != nil && onMove != nil)
-                        }
+                    if let place {
+                        Label(place, systemImage: "mappin.and.ellipse")
+                            .textSelection(.enabled)
+                            .accessibilityLabel("Where: \(place)")
                     }
                 }
 
-                // Directions, in a section of their own: off Today's rows, so a row is one tap.
-                // A maps app opens only on the tap of a way of travelling (rule 1).
-                if place != nil {
-                    Section {
-                        DirectionsMenu(event: event, fillsRow: true)
-                    }
-                }
-
+                // The clash, whole: the rows on Today and the Board shorten the other title, and
+                // here it is said in full.
                 if clash != nil || leaveBy != nil {
                     Section {
                         if let clash { NoticeRow(clash, kind: .warning) }
@@ -81,40 +66,49 @@ struct EventDetailView: View {
                     }
                 }
 
-                // What to do about a clash, in plain code (rule 12). Both open the form, and the
-                // change is the user's own Save. Read only is said once, under Edit above, with
-                // the switch; Move shows once the event can be changed.
-                if clash != nil, let onMove, onEdit != nil || !model.canWriteCalendar {
+                // What can be done, together in one card: Edit, Directions, and Find a time and Move
+                // on a clash. Rows, not buttons in the bar: the bar's glass fails the audit's
+                // contrast check. A maps app opens only on the tap of a way of travelling (rule 1).
+                // Find a time and Move are plain code (rule 12); both open the form, and the change
+                // is the user's own Save. Move shows once the event can be changed.
+                let fixesClash = clash != nil && onMove != nil && (onEdit != nil || !model.canWriteCalendar)
+                if onEdit != nil || place != nil || fixesClash {
                     Section {
-                        NavigationLink("Find a time") {
-                            ClashTimesView(event: event) { start in
-                                onMove(EditorSeed(moving: event, to: start))
+                        if let onEdit {
+                            Button("Edit") {
+                                onEdit()
                                 dismiss()
                             }
+                            .accessibilityHint("Opens it to change")
                         }
-                        .accessibilityHint("Lists free times of the same length")
-                        if onEdit != nil {
-                            Button("Move") {
-                                onMove(EditorSeed(moving: event))
-                                dismiss()
+                        if place != nil {
+                            DirectionsMenu(event: event, fillsRow: true)
+                        }
+                        if fixesClash, let onMove {
+                            NavigationLink("Find a time") {
+                                ClashTimesView(event: event) { start in
+                                    onMove(EditorSeed(moving: event, to: start))
+                                    dismiss()
+                                }
                             }
-                            .accessibilityHint("Opens it with its time ready to change")
+                            .accessibilityHint("Lists free times of the same length")
+                            if onEdit != nil {
+                                Button("Move") {
+                                    onMove(EditorSeed(moving: event))
+                                    dismiss()
+                                }
+                                .accessibilityHint("Opens it with its time ready to change")
+                            }
                         }
                     }
                 }
 
-                // Whose it is only says something once the family has people, as on the row. The
-                // same event in several calendars is shown once, and says which (`SameEvent`).
-                // Who it is for, chosen here when its calendar is no one's. Kept in the vault as the
-                // event's id and the profile, listed in What Inglenook knows (rule 6).
-                let choosesOwner = model.mayChooseOwner(of: event)
-                if choosesOwner || !model.vault.people.isEmpty || !event.calendarTitles.isEmpty {
+                // Which calendar, then the notes. The same event in several calendars is shown
+                // once, and says which (`SameEvent`). An event in a calendar nothing in Inglenook
+                // changes, a subscribed or birthday one, says so last, as the footer.
+                let readOnlyHere = onEdit == nil && model.canWriteCalendar
+                if !event.calendarTitles.isEmpty || copiesLine != nil || notes != nil || readOnlyHere {
                     Section {
-                        if choosesOwner {
-                            ownerPicker
-                        } else if !model.vault.people.isEmpty {
-                            ValueRow("Who", value: EventRowStyle.names(for: event))
-                        }
                         if event.calendarTitles.count > 1 {
                             ValueRow("In", value: EventRowStyle.list(event.calendarTitles))
                         } else if !event.calendarTitle.isEmpty {
@@ -123,25 +117,29 @@ struct EventDetailView: View {
                         if let copiesLine {
                             NoticeRow(copiesLine)
                         }
+                        if let notes {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Notes").font(.footnote).foregroundStyle(Brand.inkMuted)
+                                Text(notes).textSelection(.enabled)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    } footer: {
+                        if readOnlyHere {
+                            FooterText("Read only: its calendar can't be changed from this device.")
+                        }
                     }
                 }
 
-                if let place {
+                // Calendars are read only in Inglenook: says so, with the change in place or one
+                // tap away. A clash offers the change itself, as the form does, so Move can follow.
+                if onEdit == nil && !model.canWriteCalendar {
                     Section {
-                        Text(place).textSelection(.enabled)
-                    } header: {
-                        SectionHeader("Place")
-                    }
-                }
-
-                if let notes {
-                    Section {
-                        Text(notes).textSelection(.enabled)
-                    } header: {
-                        SectionHeader("Notes")
+                        AllowWritingRows(id: .calendar, always: clash != nil && onMove != nil)
                     }
                 }
             }
+            .lookPage()
             .confirmationDialog("Who is it for?", isPresented: $askingOwnerDays, titleVisibility: .visible) {
                 Button("Every day it repeats") { setOwner(wholeSeries: true) }
                 Button("Only this one") { setOwner(wholeSeries: false) }

@@ -7,6 +7,9 @@ import SwiftUI
 struct DaysOutView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Shown as a sheet, with its own bar and Done. Pushed, as Settings does, it has only Back.
+    let inSheet: Bool
     @State private var start: Date
     @State private var end: Date
     @State private var going: Set<UUID> = []
@@ -29,7 +32,8 @@ struct DaysOutView: View {
         let who: [UUID]
     }
 
-    init(now: Date = Date()) {
+    init(inSheet: Bool = false, now: Date = Date()) {
+        self.inSheet = inSheet
         // The next Saturday, ten till four, or today when it is a Saturday morning.
         let calendar = Calendar.current
         var day = calendar.startOfDay(for: now)
@@ -47,52 +51,65 @@ struct DaysOutView: View {
     private var people: [FamilyProfile] { model.vault.profiles.people }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                if people.isEmpty {
-                    Section {
-                        EmptyState(title: "Who is in the family?", systemImage: "person.2",
-                                   message: "Add profiles with what each person likes in Settings, People, and ideas are chosen to suit them.")
-                    }
-                } else {
-                    when
-                    who
-                    find
-                    results
-                    whatsOn
-                }
-                Section {
-                    NavigationLink { OutingHistoryView() } label: {
-                        ValueRow("Days out so far", value: "\(model.vault.outings.outings.count)")
-                    }
-                    NavigationLink("What have you noticed?") { NoticedView() }
-                } footer: {
-                    FooterText(model.vault.outings.mayAskWhatWasNoticed
-                               ? "Ideas get better as you say how each day went. It stays on this device, unless you tap Send in What have you noticed?, which never sends a name."
-                               : "Ideas get better as you say how each day went. It stays on this device, and no AI sees it.")
-                }
-            }
-            .navigationTitle("Days out")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
+        if inSheet {
+            NavigationStack { page }
+            #if os(macOS)
+            .frame(minWidth: 480, minHeight: 560)
             #endif
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
-            .resultBanner($notice)
-            .sheet(item: $adding) { adding in
-                EventEditorView(seed: adding.seed) { _ in added(adding) }
-            }
-            .onAppear(perform: pickWhoIsFree)
-            .onChange(of: start) { old, new in
-                // The end moves with the day, and stays after the start.
-                let length = max(end.timeIntervalSince(old), 60 * 60)
-                end = new.addingTimeInterval(length)
-                pickWhoIsFree()
-            }
-            .onChange(of: end) { _, _ in pickWhoIsFree() }
+        } else {
+            page
         }
-        #if os(macOS)
-        .frame(minWidth: 480, minHeight: 560)
+    }
+
+    private var page: some View {
+        Form {
+            if people.isEmpty {
+                Section {
+                    EmptyState(title: "Who is in the family?", systemImage: "person.2",
+                               message: "Add profiles with what each person likes in Settings, People, and ideas are chosen to suit them.")
+                }
+            } else {
+                // Off, the way to turn it on and what it sends come first, then the form.
+                if !model.daysOutOn { turnOn }
+                when
+                who
+                find
+                results
+                whatsOn
+            }
+            Section {
+                NavigationLink { OutingHistoryView() } label: {
+                    ValueRow("Days out so far", value: "\(model.vault.outings.outings.count)")
+                }
+                NavigationLink("What have you noticed?") { NoticedView() }
+            } footer: {
+                FooterText(model.vault.outings.mayAskWhatWasNoticed
+                           ? "Ideas get better as you say how each day went. It stays on this device, unless you tap Send in What have you noticed?, which never sends a name."
+                           : "Ideas get better as you say how each day went. It stays on this device, and no AI sees it.")
+            }
+        }
+        .lookPage()
+        .navigationTitle("Days out")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
         #endif
+        .toolbar {
+            if inSheet {
+                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        .resultBanner($notice)
+        .sheet(item: $adding) { adding in
+            EventEditorView(seed: adding.seed) { _ in added(adding) }
+        }
+        .onAppear(perform: pickWhoIsFree)
+        .onChange(of: start) { old, new in
+            // The end moves with the day, and stays after the start.
+            let length = max(end.timeIntervalSince(old), 60 * 60)
+            end = new.addingTimeInterval(length)
+            pickWhoIsFree()
+        }
+        .onChange(of: end) { _, _ in pickWhoIsFree() }
     }
 
     private var when: some View {
@@ -107,13 +124,23 @@ struct DaysOutView: View {
 
     private var who: some View {
         Section {
-            ForEach(people) { person in
-                Toggle(person.name, isOn: Binding(
-                    get: { going.contains(person.id) },
-                    set: { on in
-                        chosen = true
-                        if on { going.insert(person.id) } else { going.remove(person.id) }
-                    }))
+            // A row of discs to tap, with names under them. At accessibility sizes the discs would
+            // crowd out the names, so each person keeps a switch of their own.
+            if typeSize.isAccessibilitySize {
+                ForEach(people) { person in
+                    Toggle(person.name, isOn: goingBinding(person.id))
+                }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 16) {
+                        ForEach(people) { person in
+                            GoingDisc(name: person.name,
+                                      slot: EventRowStyle.colourSlot(for: person.name, among: model.vault.people),
+                                      going: goingBinding(person.id))
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
             }
         } header: {
             SectionHeader("Who is going")
@@ -122,18 +149,36 @@ struct DaysOutView: View {
         }
     }
 
-    @ViewBuilder private var find: some View {
+    private func goingBinding(_ id: UUID) -> Binding<Bool> {
+        Binding(
+            get: { going.contains(id) },
+            set: { on in
+                chosen = true
+                if on { going.insert(id) } else { going.remove(id) }
+            })
+    }
+
+    private static let whatItSends = "Asks Apple Maps for places near your area and how long each drive takes. Apple gets the area and words such as \u{201C}castle\u{201D}, never who is going. Each look-up is in the Sent log."
+
+    /// While Days out is off: the switch and what it sends, above the form.
+    private var turnOn: some View {
         Section {
-            if model.daysOutOn {
+            Button("Turn on Days out") { Task { await model.setGrant(Grant(access: .read), for: .daysOut) } }
+        } footer: {
+            FooterText(Self.whatItSends)
+        }
+    }
+
+    @ViewBuilder private var find: some View {
+        if model.daysOutOn {
+            Section {
                 Button(finding ? "Looking" : "Find ideas") { Task { await look() } }
                     .disabled(finding || going.isEmpty)
                 if finding { ProgressView().accessibilityLabel("Looking for ideas") }
-            } else {
-                Button("Turn on Days out") { Task { await model.setGrant(Grant(access: .read), for: .daysOut) } }
+                if let error { NoticeRow(error, kind: .problem) }
+            } footer: {
+                FooterText(Self.whatItSends)
             }
-            if let error { NoticeRow(error, kind: .problem) }
-        } footer: {
-            FooterText("Asks Apple Maps for places near your area and how long each drive takes. Apple gets the area and words such as \u{201C}castle\u{201D}, never who is going. Each look-up is in the Sent log.")
         }
     }
 
@@ -272,6 +317,42 @@ struct DaysOutView: View {
     }
 }
 
+/// One person in Who is going: their disc with their name under it, tapped to say whether they
+/// are going. A tick on the disc says so too, so the choice never rests on colour alone.
+private struct GoingDisc: View {
+    let name: String
+    let slot: Int
+    @Binding var going: Bool
+
+    var body: some View {
+        Button { going.toggle() } label: {
+            VStack(spacing: 6) {
+                PersonAvatar(person: name, slot: slot)
+                    .opacity(going ? 1 : 0.35)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: going ? "checkmark.circle.fill" : "circle")
+                            .font(.body)
+                            .foregroundStyle(going ? Color.accentColor : Brand.inkMuted)
+                            .background(Brand.page, in: Circle())
+                            .accessibilityHidden(true)
+                    }
+                Text(name)
+                    .font(.footnote)
+                    .foregroundStyle(going ? Color.primary : Brand.inkMuted)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(minWidth: 64)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name)
+        .accessibilityValue(going ? "Going" : "Not going")
+        .accessibilityAddTraits(going ? .isSelected : [])
+    }
+}
+
 // MARK: How was it?
 
 /// How each person liked a day out, and whether to go again. Used on Today and in the history.
@@ -384,8 +465,9 @@ struct OutingHistoryView: View {
                 }
             }
         }
-        .navigationTitle("Days out so far")
+        .pushedTitle("Days out so far")
         .sheet(item: $editing) { OutingForm(outing: $0) }
+        .lookPage()
     }
 
     /// "Saturday 1 May 2027. Alex: Loved it. Sam: Fine."
@@ -440,6 +522,7 @@ private struct OutingForm: View {
                     FooterText("Never shared with your family's phones, and left out of anything a cloud AI is told.")
                 }
             }
+            .lookPage()
             .onAppear { onlyMe = model.vault.onlyMe.isMarked(.outing, outing.id.uuidString) }
             .navigationTitle("Day out")
             #if os(iOS)

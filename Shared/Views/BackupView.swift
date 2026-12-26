@@ -100,12 +100,13 @@ struct BackupView: View {
                 FooterText("Restoring replaces what Inglenook has stored on this device with what the copy holds. This device's brain keys and logs stay as they are. iOS asks again for calendars, reminders and photos, because its permissions don't travel.")
             }
         }
-        .navigationTitle("Encrypted copy")
+        .pushedTitle("Encrypted copy")
         .confirmationDialog("Replace what Inglenook has stored on this device?", isPresented: $confirmRestore, titleVisibility: .visible) {
             Button("Restore", role: .destructive) { restore() }
         } message: {
             Text("Settings, people, skills, check-ins and what Inglenook knows are replaced by the copy's. Your calendars, reminders and photos are not touched.")
         }
+        .lookPage()
     }
 
     private func make() {

@@ -116,6 +116,7 @@ struct MealsSettingsView: View {
             }
         }
         .navigationTitle("Meals")
+        .lookPage()
     }
 }
 
@@ -168,6 +169,7 @@ struct RecipesView: View {
                 RecipeEditor(recipeID: nil, inSheet: true)
             }
         }
+        .lookPage()
     }
 }
 
@@ -298,6 +300,7 @@ struct RecipeEditor: View {
                 }
             }
         }
+        .lookPage()
         // The ingredients and steps boxes take Return as a new line, so scrolling puts the keyboard away.
         .scrollDismissesKeyboard(.immediately)
         .navigationTitle(recipeID == nil ? "New recipe" : "Recipe")

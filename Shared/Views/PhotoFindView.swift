@@ -53,6 +53,7 @@ struct PhotoFindView: View {
             if failure == nil, searching == nil, found?.isEmpty == false { moveBar }
         }
         .onDisappear { searching?.cancel() }
+        .lookPage()
     }
 
     // MARK: Searching
@@ -257,5 +258,6 @@ private struct FoundPhotoView: View {
             }
         }
         .navigationTitle("Photo")
+        .lookPage()
     }
 }

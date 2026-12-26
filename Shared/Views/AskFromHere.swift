@@ -123,8 +123,15 @@ private struct AsksFromHere: ViewModifier {
                     // Opaque. Each see-through way was tried on 25 Dec 2026, on an iPad mini: the
                     // field on glass, on the bar material, the bar material behind the whole bar,
                     // and no fill over the system's hard scroll edge. In each the audit sampled the
-                    // rows behind the field's words and failed their contrast.
+                    // rows behind the field's words and failed their contrast. On an iPhone or an
+                    // iPad it is the page's own colour, not white: a white band cut the rows in half
+                    // with a hard edge (design pass, 26 Dec 2026). The words stay `Color.primary`, on
+                    // the button's tinted fill over the page, in light and dark. The Mac is as it was.
+                    #if os(iOS)
+                    .background(Brand.page)
+                    #else
                     .background(.background)
+                    #endif
                 }
             }
             // At the accessibility sizes the full-width bar wrapped to four lines and, with the tab

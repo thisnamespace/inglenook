@@ -751,6 +751,7 @@ struct ReminderEditorView: View {
                 let now = kept
                 if started.map({ now.isWorthKeeping(started: $0) }) ?? true { place.form = .reminder(now) }
             }
+            .lookPage()
         }
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 420)

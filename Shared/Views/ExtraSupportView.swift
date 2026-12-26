@@ -29,7 +29,8 @@ struct ExtraSupportView: View {
                 }
             }
         }
-        .navigationTitle("Extra support")
+        .pushedTitle("Extra support")
+        .lookPage()
     }
 }
 

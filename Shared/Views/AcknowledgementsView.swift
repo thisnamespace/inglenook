@@ -19,6 +19,7 @@ struct AboutView: View {
             }
         }
         .navigationTitle("About")
+        .lookPage()
     }
 }
 
@@ -69,6 +70,7 @@ struct AcknowledgementsView: View {
             }
         }
         .navigationTitle("Acknowledgements")
+        .lookPage()
     }
 
     static let apacheLicence = """

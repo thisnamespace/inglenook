@@ -264,7 +264,7 @@ struct TodayView: View {
             .sheet(isPresented: $showingNow) { NowView() }
             .sheet(isPresented: $sharingDay) { DayShareSheet() }
             .sheet(isPresented: $sitting) { SitWithMeView() }
-            .sheet(isPresented: $findingDayOut) { DaysOutView() }
+            .sheet(isPresented: $findingDayOut) { DaysOutView(inSheet: true) }
             .sheet(isPresented: $findingTime, onDismiss: { Task { await model.refresh() } }) { FindTimeView() }
             // "Read this in Inglenook": Capture picks the item up. If Capture is off, it is dropped unread.
             .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
@@ -502,7 +502,7 @@ struct TodayView: View {
     }
 
     /// Today itself, in the order it is needed: what waits for you, the day's events, what is
-    /// still to do, meals, then support.
+    /// still to do, support, then Around the house.
     @ViewBuilder private var todaySections: some View {
         SetupSection()
 
@@ -526,7 +526,8 @@ struct TodayView: View {
                     }
                 }
             } header: {
-                WaitingForYouLabel()
+                // The colour of every other header (`SectionHeader`), not the system's paler grey.
+                WaitingForYouLabel().foregroundStyle(Brand.inkMuted)
             }
         }
 
@@ -542,7 +543,7 @@ struct TodayView: View {
         let elsewhere = WeekStrip.clashesElsewhere(
             model.clashes, shown: WeekStrip.events(model.events, on: selectedDay, calendar: .current))
         if calendarOn, !elsewhere.isEmpty {
-            Section("Clashes on other days") {
+            Section {
                 ForEach(elsewhere) { clash in
                     VStack(alignment: .leading, spacing: 4) {
                         Label {
@@ -554,6 +555,8 @@ struct TodayView: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
+            } header: {
+                SectionHeader("Clashes on other days")
             }
             .readingColumn(.first)
         }
@@ -561,7 +564,7 @@ struct TodayView: View {
         CheckInSection(open: $checkIn)
 
         if !toDoNow.isEmpty {
-            Section("To do") {
+            Section {
                 ForEach(toDoNow.prefix(maxToDo)) { reminder in
                     ReminderRow(reminder: reminder,
                                 onEdit: { editingReminder = ReminderSeed(existing: reminder) },
@@ -572,14 +575,14 @@ struct TodayView: View {
                         .foregroundStyle(Brand.inkMuted)
                         .contentTransition(.numericText())
                 }
+            } header: {
+                SectionHeader("To do")
             }
         }
 
         HowWasItSection()
 
         GiftPromptSection()
-
-        MealsTodaySection()
 
         BillsTodaySection()
 
@@ -617,6 +620,11 @@ struct TodayView: View {
             }
         }
 
+        // At the foot, in place of the Meals section: a way in to every family feature, each
+        // opened within Today (design pass, 26 Dec 2026). In a wide window it is in the second
+        // column, beside the day.
+        AroundTheHouseSection(openDaysOut: { findingDayOut = true })
+
         if !calendarOn, model.vault.whyOff(.calendar) == .chosen {
             // Off by choice: one line, which opens Calendars in Settings (`SwitchOnInPlace.swift`).
             Section {
@@ -633,12 +641,14 @@ struct TodayView: View {
         let _ = model.tickMoments
         let due = model.ticks.listed(WeekStrip.reminders(model.reminders, on: selectedDay, calendar: .current), now: Date())
         if !due.isEmpty {
-            Section("To do") {
+            Section {
                 ForEach(due) { reminder in
                     ReminderRow(reminder: reminder,
                                 onEdit: { editingReminder = ReminderSeed(existing: reminder) },
                                 onError: { showProblem($0) })
                 }
+            } header: {
+                SectionHeader("To do")
             }
         }
 
@@ -796,6 +806,7 @@ struct GoToDateSheet: View {
                     .accessibilityHint("Goes back to today")
                 }
             }
+            .lookPage()
             .navigationTitle("Go to date")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

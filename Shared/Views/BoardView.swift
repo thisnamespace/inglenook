@@ -86,14 +86,7 @@ struct BoardView: View {
         return VStack(alignment: .leading, spacing: 24) {
             header(now)
             if !showsWeek { weather(now) }
-            Picker("Show", selection: $showsWeek) {
-                Text("Day").tag(false)
-                Text("Week").tag(true)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: 320)
-            .accessibilityIdentifier("board.show")
+            showControl
             if showsWeek {
                 WeekBoardView(width: pageWidth, now: now)
             } else if twoColumns {
@@ -116,7 +109,7 @@ struct BoardView: View {
         VStack(alignment: .leading, spacing: 4) {
             // The brand's display serif: New York, the system's own.
             Text(now, format: .dateTime.weekday(.wide).day().month(.wide))
-                .font(.system(.largeTitle, design: .serif, weight: .semibold))
+                .font(BrandLook.shared.display(.largeTitle, weight: .semibold))
                 .accessibilityIdentifier("board.date")
             Text(now, format: .dateTime.hour().minute())
                 .font(.title2.monospacedDigit())
@@ -132,10 +125,55 @@ struct BoardView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Today's weather, under the date.
+    /// Day or Week. A segmented control stays small while the text round it grows, so at the
+    /// accessibility sizes it is two full-width buttons, the one on show ticked.
+    @ViewBuilder private var showControl: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(spacing: 8) {
+                showButton("Day", week: false)
+                showButton("Week", week: true)
+            }
+            .accessibilityIdentifier("board.show")
+        } else {
+            Picker("Show", selection: $showsWeek) {
+                Text("Day").tag(false)
+                Text("Week").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: 320)
+            .accessibilityIdentifier("board.show")
+        }
+    }
+
+    private func showButton(_ title: String, week: Bool) -> some View {
+        let shown = showsWeek == week
+        return Button {
+            showsWeek = week
+        } label: {
+            HStack {
+                Text(title)
+                Spacer(minLength: 8)
+                Image(systemName: "checkmark")
+                    .opacity(shown ? 1 : 0)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.bordered)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(shown ? .isSelected : [])
+    }
+
+    /// Today's weather, under the date. At the accessibility sizes the link goes under the
+    /// forecast, not beside it in two narrow columns.
     @ViewBuilder private func weather(_ now: Date) -> some View {
         if model.weather(on: now) != nil {
-            HStack(spacing: 16) {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 16))
+            layout {
                 WeatherLine(day: now).font(.title3)
                 AppleWeatherLink()
             }
@@ -331,6 +369,8 @@ private struct BoardEventWords {
             .words(range: false) { $0.formatted(.dateTime.hour().minute()) }
     }
     var clash: String? { EventRowStyle.clashLine(for: event, in: clashes) }
+    /// What the Board shows: each other title cut at its first comma or about 24 characters.
+    var shortClash: String? { EventRowStyle.shortClashLine(for: event, in: clashes) }
     var leave: String? { leaveBy[event.id].map { LeaveByPlanner.label($0, calendar: .current) } }
     var isOnNow: Bool { !event.isAllDay && event.start <= now && event.end > now }
 
@@ -359,7 +399,8 @@ private struct BoardEventNotes: View {
         if saysClash, let clash = words.clash {
             // Said in words; the colour and the symbol only support it.
             Label {
-                Text(clash)
+                // Short on the Board, whole for VoiceOver.
+                Text(words.shortClash ?? clash).accessibilityLabel(clash)
             } icon: {
                 Image(systemName: "exclamationmark.triangle.fill")
             }

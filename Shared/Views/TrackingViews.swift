@@ -48,6 +48,7 @@ struct TrackingSettingsView: View {
             }
         }
         .navigationTitle("Tracking")
+        .lookPage()
     }
 
     static func summary(_ tracking: PersonTracking) -> String {
@@ -109,8 +110,9 @@ struct PersonTrackingView: View {
                     }
                 }
             }
-            .navigationTitle(person.name)
+            .pushedTitle(person.name)
             .scrollDismissesKeyboard(.immediately)
+            .lookPage()
         }
     }
 
@@ -227,6 +229,7 @@ struct TrackingWeekView: View {
             }
         }
         .navigationTitle("Tracking")
+        .lookPage()
     }
 
     @ViewBuilder

@@ -40,12 +40,13 @@ extension AppModel {
         return trade
     }
 
-    /// "12 of 20: Cinema trip", "12", or nil when this person doesn't collect stars.
+    /// "17, 3 more for Cinema trip", "12", or nil when this person doesn't collect stars. What is
+    /// left comes first, as on the child's own screen.
     func starLine(for person: String?) -> String? {
         guard let person, vault.stars.collects(person) else { return nil }
         let book = vault.stars
-        if let goal = book.goal(for: person), let progress = book.progress(for: person) {
-            return "\(progress): \(goal.name)"
+        if let left = book.left(for: person) {
+            return "\(book.total(for: person)), \(left)"
         }
         return "\(book.total(for: person))"
     }

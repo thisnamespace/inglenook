@@ -22,6 +22,7 @@ struct SkillsView: View {
             section("Paused", skills(.paused))
         }
         .navigationTitle("Skills")
+        .lookPage()
     }
 
     @ViewBuilder

@@ -154,6 +154,8 @@ struct MealWeekView: View {
     /// How much room each evening of the week on show has, from the calendar. Read as the week is
     /// shown and kept nowhere.
     @State private var rooms: [String: EveningRoom] = [:]
+    /// "Earlier this week", closed until it is opened.
+    @State private var showsEarlier = false
     private let reopenDish: KeptDish?
 
     /// `resuming` is the place kept when Inglenook locked: the week, and the slot and dish open in it.
@@ -164,9 +166,16 @@ struct MealWeekView: View {
     }
 
     private var days: [String] { MealDay.week(of: Date(), offset: offset, calendar: .current) }
+    /// The week in the order it is shown: today on, the days gone, and next week's start.
+    private var order: WeekFromToday { WeekFromToday.of(Date(), offset: offset, calendar: .current) }
+    /// Every day on show, for the evenings read from the calendar.
+    private var shownDays: [String] { stamps(order.allDays) }
+
+    private func stamps(_ dates: [Date]) -> [String] { dates.map { MealDay.stamp($0, calendar: .current) } }
 
     var body: some View {
         let days = days
+        let order = self.order
         let book = model.meals
         let today = MealDay.stamp(Date(), calendar: .current)
         Form {
@@ -174,36 +183,52 @@ struct MealWeekView: View {
                 WeekStepper(title: weekTitle(days), offset: $offset)
             }
 
-            ForEach(days, id: \.self) { day in
-                let lines = book.lines(on: day, for: nil, people: model.mealPeople)
+            // This week starts with today (design pass, 26 Dec 2026, `WeekFromToday`): the days gone
+            // wait closed at the end, and with fewer than three days left next week's start follows.
+            // Any other week is whole.
+            ForEach(stamps(order.ahead), id: \.self) { day in
                 Section {
-                    if day >= today { EveningRow(day: day, worked: rooms[day]) }
-                    // Only the meals that are planned: an empty day is one row, not one for each slot.
-                    ForEach(MealSlot.allCases.filter { book.plan.meal(on: day, at: $0)?.dishes.isEmpty == false }, id: \.self) { slot in
-                        NavigationLink {
-                            MealSlotEditor(day: day, slot: slot)
-                        } label: {
-                            // Each line carries its own "Check for allergies" (step 7).
-                            MealSlotRow(slot: slot, lines: lines.filter { $0.slot == slot })
-                        }
-                        .accessibilityIdentifier("meal-\(day)-\(slot.rawValue)")
-                    }
-                    Menu {
-                        ForEach(MealSlot.allCases, id: \.self) { slot in
-                            Button(slot.label) { adding = NewDishPlace(day: day, slot: slot) }
-                        }
-                    } label: {
-                        // The whole row opens the menu, not only the words.
-                        Text("Add a meal")
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityIdentifier("meal-add-\(day)")
+                    dayRows(day, today: today)
                 } header: {
                     if day == today {
                         // Bold, so today stands out from the other days in the same colour.
                         SectionHeader("Today, \(Self.dayTitle(day))")
                             .fontWeight(.semibold)
+                    } else {
+                        SectionHeader(Self.dayTitle(day))
+                    }
+                }
+            }
+
+            if !order.earlier.isEmpty {
+                Section {
+                    // "Add a meal" on a day gone by is only in here.
+                    DisclosureGroup("Earlier this week", isExpanded: $showsEarlier) {
+                        ForEach(stamps(order.earlier), id: \.self) { day in
+                            Text(Self.dayTitle(day))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Brand.inkMuted)
+                                .accessibilityAddTraits(.isHeader)
+                            dayRows(day, today: today)
+                        }
+                    }
+                    .accessibilityIdentifier("meal-earlier")
+                }
+            }
+
+            let nextWeek = stamps(order.nextWeek)
+            ForEach(nextWeek, id: \.self) { day in
+                Section {
+                    dayRows(day, today: today)
+                } header: {
+                    if day == nextWeek.first {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Next week")
+                                .font(.headline)
+                                .foregroundStyle(Color.primary)
+                                .accessibilityAddTraits(.isHeader)
+                            SectionHeader(Self.dayTitle(day))
+                        }
                     } else {
                         SectionHeader(Self.dayTitle(day))
                     }
@@ -247,8 +272,8 @@ struct MealWeekView: View {
         }
         .navigationTitle("Meals")
         // Again for another week, and when the calendar changes.
-        .onChange(of: days, initial: true) { _, days in readEvenings(days) }
-        .onChange(of: model.events) { _, _ in readEvenings(self.days) }
+        .onChange(of: shownDays, initial: true) { _, days in readEvenings(days) }
+        .onChange(of: model.events) { _, _ in readEvenings(shownDays) }
         .toolbar {
             if offset != 0 {
                 ToolbarItem(placement: .primaryAction) {
@@ -271,14 +296,44 @@ struct MealWeekView: View {
         .keepsPlaceOnLock { place in
             if let first = self.days.first { place.mealWeek = MealWeekPlace(week: first) }
         }
+        .lookPage()
     }
 
     private func readEvenings(_ days: [String]) {
         let calendar = Calendar.current
         guard model.vault.policy.allows(.read, on: .calendar), !model.systemRefusesCalendars,
               let start = days.first.flatMap({ MealDay.date($0, calendar: calendar) }),
-              let end = calendar.date(byAdding: .day, value: 7, to: start) else { return rooms = [:] }
+              let last = days.last.flatMap({ MealDay.date($0, calendar: calendar) }),
+              let end = calendar.date(byAdding: .day, value: 1, to: last) else { return rooms = [:] }
         rooms = EveningRules.rooms(days: days, events: model.events(from: start, to: end), calendar: calendar)
+    }
+
+    /// A day's rows: the evening from today on, each meal planned, and Add a meal. Only the meals
+    /// that are planned: an empty day is one row, not one for each slot.
+    @ViewBuilder private func dayRows(_ day: String, today: String) -> some View {
+        let book = model.meals
+        let lines = book.lines(on: day, for: nil, people: model.mealPeople)
+        if day >= today { EveningRow(day: day, worked: rooms[day]) }
+        ForEach(MealSlot.allCases.filter { book.plan.meal(on: day, at: $0)?.dishes.isEmpty == false }, id: \.self) { slot in
+            NavigationLink {
+                MealSlotEditor(day: day, slot: slot)
+            } label: {
+                // Each line carries its own "Check for allergies" (step 7).
+                MealSlotRow(slot: slot, lines: lines.filter { $0.slot == slot })
+            }
+            .accessibilityIdentifier("meal-\(day)-\(slot.rawValue)")
+        }
+        Menu {
+            ForEach(MealSlot.allCases, id: \.self) { slot in
+                Button(slot.label) { adding = NewDishPlace(day: day, slot: slot) }
+            }
+        } label: {
+            // The whole row opens the menu, not only the words.
+            Text("Add a meal")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("meal-add-\(day)")
     }
 
     /// The words the question may carry: the family's own, and Inglenook's only where the brain
@@ -452,7 +507,7 @@ struct MealSlotEditor: View {
                 }
             }
         }
-        .navigationTitle("\(slot.label), \(MealWeekView.dayTitle(day))")
+        .pushedTitle("\(slot.label), \(MealWeekView.dayTitle(day))")
         .sheet(isPresented: $adding) {
             NavigationStack {
                 DishEditor(day: day, slot: slot, dishID: nil, inSheet: true)
@@ -464,6 +519,7 @@ struct MealSlotEditor: View {
         .keepsPlaceOnLock { place in
             place.mealWeek = MealWeekPlace(week: day, slot: KeptMealSlot(day: day, slot: slot))
         }
+        .lookPage()
     }
 }
 
@@ -594,6 +650,7 @@ struct DishEditor: View {
                 }
             }
         }
+        .lookPage()
         .navigationTitle(dishID == nil ? "New dish" : "Dish")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -765,6 +822,7 @@ struct SwapEditor: View {
                 TipText("One on each line, for one portion, such as \"2 veggie sausages\".")
             }
         }
+        .lookPage()
         .navigationTitle(swapID == nil ? "New swap" : "Swap")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

@@ -21,7 +21,7 @@ struct GiftsView: View {
         let book = model.vault.gifts
         List {
             Section {
-                AddRow("Such as Mum said she'd like a blue scarf", text: $sentence, addLabel: "Read the idea", wraps: true,
+                AddRow("Add an idea", text: $sentence, addLabel: "Read the idea", wraps: true,
                        fieldLabel: "A gift idea") {
                     let words = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !words.isEmpty else { return }
@@ -29,7 +29,8 @@ struct GiftsView: View {
                     sentence = ""
                 }
             } footer: {
-                FooterText("Only on this device and only for you. No AI sees them, and they're never shared with your family or shown outside the lock.")
+                // The example is here, not in the field, where the largest text cut it to "Such as Mu".
+                FooterText("Write it as you'd say it, such as \u{201C}Mum said she'd like a blue scarf\u{201D}. Only on this device and only for you. No AI sees them, and they're never shared with your family or shown outside the lock.")
             }
             Section {
                 ForEach(book.people.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }) { person in
@@ -55,6 +56,7 @@ struct GiftsView: View {
         }
         .navigationTitle("Gift ideas")
         .sheet(item: $draft) { GiftDraftView(draft: $0.draft) }
+        .lookPage()
     }
 
     private func summary(_ person: GiftPerson, _ book: GiftBook) -> String {
@@ -102,6 +104,7 @@ struct GiftDraftView: View {
                 }
                 if let problem { Section { NoticeRow(problem, kind: .problem) } }
             }
+            .lookPage()
             .navigationTitle("Gift idea")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -227,7 +230,7 @@ struct GiftPersonView: View {
                 Button("Delete \(person.name)'s gift ideas", role: .destructive) { confirmingDelete = true }
             }
         }
-        .navigationTitle(person.name)
+        .pushedTitle("Ideas for \(person.name)")
         .sheet(item: $adding) { GiftDraftView(draft: $0.draft) }
         .confirmationDialog(buying?.warning ?? "", isPresented: Binding(get: { buying != nil }, set: { if !$0 { buying = nil } }),
                             titleVisibility: .visible, presenting: buying) { buying in
@@ -241,25 +244,35 @@ struct GiftPersonView: View {
         } message: {
             Text("What you've bought and given goes too. Their profile in People isn't touched.")
         }
+        .lookPage()
     }
 
-    /// Plain code on this device: their ideas, gaps in their collections and what they like.
+    /// Plain code on this device: their ideas, gaps in their collections and what they like. The list
+    /// shows only once an amount is typed: before that it would repeat the ideas above.
     private func suggestions(_ person: GiftPerson) -> some View {
         let profile = person.profileID.flatMap(model.vault.profiles.profile)
         let gaps = (profile.map(model.collections) ?? []).flatMap { collection in
             collection.missing().map { GiftGap(what: $0.name, pricePence: $0.pricePence, collection: collection.name) }
         }
-        let found = GiftPlanner.suggest(for: person, in: model.vault.gifts, budgetPence: Bills.pence(from: budget), gaps: gaps,
+        let budgetPence = Bills.pence(from: budget)
+        let found = GiftPlanner.suggest(for: person, in: model.vault.gifts, budgetPence: budgetPence, gaps: gaps,
                                         profileLikes: (profile?.likes ?? []).map(\.text))
+        let typed = budgetPence != nil
         return Section {
-            TextField("Most you'd spend, such as 30", text: $budget)
+            TextField("Most you'd spend", text: $budget)
                 #if os(iOS)
                 .keyboardType(.decimalPad)
                 #endif
-            ForEach(found, id: \.self) { Text($0.line) }
-            if found.isEmpty { Text("Nothing to go on yet. Add an idea, or what they like on their page in People.").foregroundStyle(Brand.inkMuted) }
+            if typed {
+                ForEach(found, id: \.self) { Text($0.line) }
+                if found.isEmpty { Text("Nothing to go on yet. Add an idea, or what they like on their page in People.").foregroundStyle(Brand.inkMuted) }
+            }
         } header: {
             SectionHeader("What could I get?")
+        } footer: {
+            if !typed {
+                FooterText("Type an amount to see what fits it, from their ideas, their collections and what they like.")
+            }
         }
     }
 

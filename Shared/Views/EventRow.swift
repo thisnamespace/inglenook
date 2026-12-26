@@ -230,6 +230,9 @@ struct DayEventLine: View {
         return end.formatted(.dateTime.hour().minute())
     }
     private var clash: String? { EventRowStyle.clashLine(for: event, in: clashes ?? model.clashes) }
+    /// The clash as the row shows it, each other title cut at its first comma or about 24
+    /// characters. VoiceOver says `clash`, whole, and the opened event shows it whole.
+    private var shortClash: String? { EventRowStyle.shortClashLine(for: event, in: clashes ?? model.clashes) }
     private var leave: String? { model.leaveBy(for: event).map { LeaveByPlanner.label($0, calendar: .current) } }
     private var place: String? {
         guard showsPlace else { return nil }
@@ -293,7 +296,7 @@ struct DayEventLine: View {
             }
             if let clash {
                 // Said in words; the colour and the symbol only support it.
-                note(clash, symbol: "exclamationmark.triangle.fill")
+                note(shortClash ?? clash, symbol: "exclamationmark.triangle.fill")
                     .font(lineFont)
                     .foregroundStyle(Brand.emberInk)
             }

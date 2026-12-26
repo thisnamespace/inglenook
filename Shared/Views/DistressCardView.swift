@@ -57,6 +57,7 @@ struct DistressCardView: View {
                     }
                 }
             }
+            .lookPage()
             .navigationTitle(DistressCard.title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

@@ -115,6 +115,7 @@ struct HandoverPreview: View {
                 }
                 .presentationDetents([.medium, .large])
             }
+            .lookPage()
         }
     }
 }
@@ -182,6 +183,7 @@ struct PasteAnswerSheet: View {
                 }
             }
             .asksBeforeDiscarding(hasChanges, isAsking: $confirmingDiscard) { dismiss() }
+            .lookPage()
         }
     }
 }

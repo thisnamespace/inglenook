@@ -312,6 +312,7 @@ struct HowThisWorksLink: View {
                     Text(paragraph)
                 }
             }
+            .lookPage()
             .navigationTitle(title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -321,17 +322,14 @@ struct HowThisWorksLink: View {
 }
 
 /// The page and card colours of a grouped list, for a screen Inglenook lays out itself (the Board,
-/// Now), so it sits on the same ground as the lists beside it.
+/// Now), so it sits on the same ground as the lists beside it. Both follow the look chosen in
+/// Settings, Look, and are the system's own with Standard.
 enum Surface {
-    static var page: Color {
-        #if os(iOS)
-        Color(uiColor: .systemGroupedBackground)
-        #else
-        Color(nsColor: .windowBackgroundColor)
-        #endif
-    }
+    static var page: Color { Brand.page }
 
-    static var card: Color {
+    static var card: Color { BrandLook.shared.card ?? systemCard }
+
+    static var systemCard: Color {
         #if os(iOS)
         Color(uiColor: .secondarySystemGroupedBackground)
         #else
@@ -421,5 +419,34 @@ extension View {
     /// Shows `message` at the foot of the screen until it is dismissed or replaced.
     func resultBanner(_ message: Binding<String?>, problem: Bool = false, undo: (() -> Void)? = nil) -> some View {
         modifier(ResultBanner(message: message, problem: problem, undo: undo))
+    }
+}
+
+/// A pushed screen's title. A large title doesn't wrap, so at the accessibility text sizes one of
+/// more than about 12 letters was cut short ("Bills and ren"). There it goes inline, as
+/// `BrainKeyView` does, and stays large at every other size.
+struct PushedTitle: ViewModifier {
+    let title: Text
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle(title)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .automatic)
+            #endif
+    }
+}
+
+extension View {
+    /// `navigationTitle`, inline at the accessibility text sizes so a long title isn't cut.
+    func pushedTitle(_ title: LocalizedStringKey) -> some View {
+        modifier(PushedTitle(title: Text(title)))
+    }
+
+    /// For a title made of the family's own words, such as a name.
+    @_disfavoredOverload
+    func pushedTitle<S: StringProtocol>(_ title: S) -> some View {
+        modifier(PushedTitle(title: Text(title)))
     }
 }

@@ -201,12 +201,32 @@ public struct StarBook: Codable, Sendable, Equatable {
         return "\(min(total(for: person), goal.target)) of \(goal.target)"
     }
 
+    /// What is left before the goal, said first on a child's screen: "3 more for Cinema trip", or
+    /// "Enough for Cinema trip" once there are enough. Nil with no goal.
+    public func left(for person: String) -> String? {
+        guard let goal = goal(for: person) else { return nil }
+        let more = max(0, goal.target - total(for: person))
+        return more == 0 ? "Enough for \(goal.name)" : "\(more) more for \(goal.name)"
+    }
+
+    /// The page title of a child's own screen: "Pip's stars", "James's stars".
+    public static func title(for person: String) -> String {
+        "\(Possessive.of(person)) stars"
+    }
+
     // MARK: Rewards
 
     /// What this person may trade for, the fewest stars first.
     public func rewards(for person: String) -> [StarReward] {
         rewards.filter { $0.person == nil || $0.person == person }
             .sorted { ($0.stars, $0.name) < ($1.stars, $1.name) }
+    }
+
+    /// The child's screen's order: what they have enough for first, then the rest, each part the
+    /// fewest stars first.
+    public func rewardsAffordableFirst(for person: String) -> [StarReward] {
+        let all = rewards(for: person)
+        return all.filter { needed(for: $0, by: person) == 0 } + all.filter { needed(for: $0, by: person) > 0 }
     }
 
     /// Adds a reward, or changes the one with its id. A child saving for it goes on saving for it,
@@ -288,5 +308,15 @@ public struct StarBook: Codable, Sendable, Equatable {
         let parts = stamp.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
+    }
+}
+
+/// A name with its possessive, in British style: "Pip's", "James's". A name ending in s still takes
+/// 's, as the design notes ask. Blank stays blank.
+public enum Possessive {
+    public static func of(_ name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return trimmed }
+        return trimmed + "'s"
     }
 }

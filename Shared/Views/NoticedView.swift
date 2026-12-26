@@ -15,6 +15,7 @@ struct NoticedView: View {
 
     var body: some View {
         Form {
+            seenHere
             Section {
                 Toggle("Let \(brain.usesYourKey ? brain.noun : "a cloud AI") look for patterns", isOn: Binding(
                     get: { model.vault.outings.mayAskWhatWasNoticed },
@@ -22,6 +23,8 @@ struct NoticedView: View {
                         model.update { $0.outings.mayAskWhatWasNoticed = on }
                         prepare()
                     }))
+            } header: {
+                SectionHeader("Ask a cloud AI")
             } footer: {
                 FooterText("Only when you tap Send, and never by itself. Names, dates, places and notes are taken out. That lowers the risk and doesn't remove it: ages and tastes together can still point to a family.")
             }
@@ -68,8 +71,40 @@ struct NoticedView: View {
                 }
             }
         }
-        .navigationTitle("What have you noticed?")
+        .pushedTitle("What have you noticed?")
         .onAppear { if shown == nil { prepare() } }
+        .lookPage()
+    }
+
+    /// What plain code can already see on this device, before any AI is asked: how many days out,
+    /// and what each person loved. With none yet, the arch says patterns come later.
+    @ViewBuilder private var seenHere: some View {
+        let book = model.vault.outings
+        if book.outings.isEmpty {
+            Section {
+                EmptyState(title: "Nothing yet", systemImage: "figure.walk",
+                           message: "After a few days out, patterns show here.")
+            }
+        } else {
+            Section {
+                ValueRow("Days out so far", value: "\(book.outings.count)")
+                ForEach(model.vault.profiles.people) { person in
+                    let loved = book.lovedKinds(for: person.id)
+                    if !loved.isEmpty {
+                        ValueRow(person.name, value: Self.loved(loved))
+                    }
+                }
+            } header: {
+                SectionHeader("On this device")
+            } footer: {
+                FooterText("From how each person liked each day out. Worked out on this device, and no AI sees it.")
+            }
+        }
+    }
+
+    /// "Loved castles and farms".
+    private static func loved(_ kinds: [OutingKind]) -> String {
+        "Loved " + kinds.prefix(3).map(\.plural).formatted(.list(type: .and))
     }
 
     private func prepare() {

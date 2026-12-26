@@ -107,7 +107,7 @@ struct GroceryListView: View {
                 FooterText("Staples you always keep, such as salt and oil. The meals never put them on the list.")
             }
         }
-        .navigationTitle("Shopping list")
+        .pushedTitle("Shopping list")
         .scrollDismissesKeyboard(.immediately)
         // A tap for an item ticked off, not for one put back or cleared.
         .sensoryFeedback(trigger: list.bought.count) { before, after in after > before ? .success : nil }
@@ -116,6 +116,7 @@ struct GroceryListView: View {
         .task { await model.syncOutsideLists() }
         .refreshable { await model.syncOutsideLists() }
         .onChange(of: model.meals.list) { Task { await model.syncOutsideLists() } }
+        .lookPage()
     }
 
     private func add() {
@@ -301,7 +302,8 @@ struct GroceryBuildView: View {
                 }
             }
         }
-        .navigationTitle("From the meals")
+        .pushedTitle("From the meals")
+        .lookPage()
     }
 }
 
@@ -333,7 +335,8 @@ struct CupboardView: View {
                 TipText("Swipe a staple to remove it.")
             }
         }
-        .navigationTitle("In the cupboard")
+        .pushedTitle("In the cupboard")
+        .lookPage()
     }
 
     private func add() {
