@@ -39,7 +39,8 @@ struct MadeVoiceTests {
     @Test func madeVoicesAreKeptAndDeletingTheOneInUseGoesBack() throws {
         var settings = VoiceSettings(identifier: "system")
         let made = try #require(Self.voice([.init(.isabella, 6), .init(.emma, 4)], pace: 1.08))
-        #expect(settings.save(made))
+        let saved = settings.save(made)
+        #expect(saved)
         settings.speaksWith = made.id
         let kept = try JSONDecoder().decode(VoiceSettings.self, from: JSONEncoder().encode(settings))
         #expect(kept == settings && kept.madeVoice == made)
@@ -50,9 +51,12 @@ struct MadeVoiceTests {
 
     @Test func thereIsALimitAndChangingOneIsAlwaysAllowed() throws {
         var settings = VoiceSettings()
-        for _ in 0..<VoiceSettings.mostMade { #expect(settings.save(try #require(Self.voice([.init(.lily, 5)])))) }
-        #expect(!settings.save(try #require(Self.voice([.init(.lily, 5)]))))
-        #expect(settings.save(settings.made[0]))
+        for _ in 0..<VoiceSettings.mostMade { settings.save(try #require(Self.voice([.init(.lily, 5)]))) }
+        #expect(settings.made.count == VoiceSettings.mostMade)
+        let oneMore = settings.save(try #require(Self.voice([.init(.lily, 5)])))
+        #expect(!oneMore)
+        let changed = settings.save(settings.made[0])
+        #expect(changed)
     }
 
     @Test func theStartersAreAllUsableAndHoldNoCharacterOrPersonsName() {
