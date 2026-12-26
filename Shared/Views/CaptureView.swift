@@ -256,8 +256,8 @@ struct CaptureView: View {
     }
 
     private func readHandover(_ handover: CaptureHandover) async {
-        // Already screened when it was handed over or shared, so nothing more is left out here: a
-        // line kept by Read it anyway on the share sheet stays. What was left out is gone.
+        // Already screened when it was handed over or shared, so nothing more is left out here.
+        // What was left out is gone: the share sheet never seals a line with a code (answer 36).
         leftOut += handover.leftOut
         if let text = handover.text { read(text, screened: true) }
         // Pictures from the share extension: which of the drafts each one gave.

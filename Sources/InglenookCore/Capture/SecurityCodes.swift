@@ -3,8 +3,10 @@ import Foundation
 // Security codes are never kept (Michael's decisions of 26 Dec 2026). Before anything shared is
 // sealed to Capture's inbox, read from a chat or a screenshot, or read in an email, plain code looks
 // for one-time codes, sign-in and reset links and bank security messages. Only the line that holds
-// one is left out, and the rest is read; Capture says why, and offers "Read it anyway" where the
-// words are still on the sheet. Years, dates, times, phone numbers, prices, reference numbers and
+// one is left out, and the rest is read. Capture's sheet in the app says why, and offers "Read it
+// anyway", which reads the line from memory and keeps nothing. The share sheet offers nothing of the
+// kind: a line with a code is never sealed into Capture's inbox (Michael's answer 36, 26 Dec 2026),
+// so it says the line can be typed into Inglenook by hand instead. Years, dates, times, phone numbers, prices, reference numbers and
 // room numbers are not codes. Nothing about what a line said is logged: these functions return the
 // text that stays and how many lines went, and nothing else.
 //
@@ -85,7 +87,8 @@ public enum SecurityCodes {
         public var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
-    /// The button that reads the lines left out after all, where the words are still on the sheet.
+    /// The button on Capture's sheet in the app that reads the lines left out after all, from memory.
+    /// Never on the share sheet, where a line with a code would have to be sealed into the inbox.
     public static let readAnyway = "Read it anyway"
 
     /// Why some lines weren't read, for Capture and the share sheet.
@@ -93,6 +96,20 @@ public enum SecurityCodes {
         leftOut == 1
             ? "Inglenook left out 1 line that looks like a one-time code or a sign-in message, so it isn't read or kept."
             : "Inglenook left out \(leftOut) lines that look like one-time codes or sign-in messages, so they aren't read or kept."
+    }
+
+    /// What the share sheet says when it left lines out. There is no Read it anyway there: the line
+    /// is never sealed, so it can only be typed into Inglenook by hand.
+    /// - Parameter keptRest: the other lines were sealed for Inglenook.
+    public static func leftOutOfShare(_ leftOut: Int, keptRest: Bool) -> String {
+        let why = leftOut == 1
+            ? "Inglenook left out 1 line because it looks like a security code. Security codes are never kept or passed on."
+            : "Inglenook left out \(leftOut) lines because they look like security codes. Security codes are never kept or passed on."
+        let byHand = leftOut == 1
+            ? "If it isn't a code, type it into Inglenook by hand."
+            : "If they aren't codes, type them into Inglenook by hand."
+        let rest = keptRest ? "The rest is waiting for Inglenook." : "Nothing else was shared, so nothing is kept."
+        return "\(why) \(byHand) \(rest)"
     }
 
     /// Takes out each line that holds a code, a sign-in or reset link, or a bank security message.

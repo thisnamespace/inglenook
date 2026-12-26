@@ -186,7 +186,21 @@ struct SecurityCodesTests {
         #expect(SecurityCodes.readAnyway == "Read it anyway")
     }
 
-    @Test func nothingWithACodeIsSealedUnlessReadAnyway() throws {
+    /// Answer 36: the share sheet offers no Read it anyway, and says the line can be typed by hand.
+    @Test func theShareSheetSaysTypeItByHand() {
+        let one = SecurityCodes.leftOutOfShare(1, keptRest: true)
+        #expect(one.contains("1 line because it looks like a security code"))
+        #expect(one.contains("type it into Inglenook by hand"))
+        #expect(one.contains("The rest is waiting for Inglenook."))
+        #expect(!one.contains(SecurityCodes.readAnyway))
+        let two = SecurityCodes.leftOutOfShare(2, keptRest: false)
+        #expect(two.contains("2 lines because they look like security codes"))
+        #expect(two.contains("type them into Inglenook by hand"))
+        #expect(two.contains("nothing is kept"))
+        #expect(!two.contains("\u{2014}"))
+    }
+
+    @Test func nothingWithACodeIsEverSealed() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let folder = CaptureInboxFolder(root: root)
@@ -206,15 +220,21 @@ struct SecurityCodesTests {
         let linked = try CaptureInbox.Item.prepare(kind: .link, text: "Party on Saturday",
                                                     link: "https://example.com/login?token=abc", sharedAt: now).get()
         #expect(linked.link == nil && linked.text == "Party on Saturday")
-        // Read it anyway keeps every line.
-        let anyway = try CaptureInbox.Item.prepare(kind: .text, text: mixed, link: nil, sharedAt: now, readCodes: true).get()
-        #expect(anyway.text == mixed)
-        #expect(folder.put(anyway, now: now) == .securityCode)
-        #expect(folder.put(anyway, now: now, readCodes: true) == nil)
-        // An item made some other way is still checked where it is sealed.
+        // What the share sheet seals: the rest, never the line with the code (answer 36).
+        let rest = try CaptureInbox.Item.prepare(kind: .text, text: mixed, link: nil, sharedAt: now).get()
+        #expect(folder.put(rest, now: now) == nil)
+        // An item made some other way, with every line in it, is still refused where it is sealed.
+        let whole = CaptureInbox.Item(kind: .text, text: mixed, link: nil, sharedAt: now)
+        #expect(folder.put(whole, now: now) == .securityCode)
         let sneaked = CaptureInbox.Item(kind: .text, text: "Your OTP is 552211", link: nil, sharedAt: now)
         #expect(folder.put(sneaked, now: now) == .securityCode)
-        #expect(folder.drain(with: key, now: now).map(\.text) == [mixed])
+        let labelled = CaptureInbox.Item(kind: .text, text: "Your code:\n482913", link: nil, sharedAt: now)
+        #expect(folder.put(labelled, now: now) == .securityCode)
+        let signIn = CaptureInbox.Item(kind: .link, text: "Party", link: "https://example.com/login?token=abc", sharedAt: now)
+        #expect(folder.put(signIn, now: now) == .securityCode)
+        let opened = folder.drain(with: key, now: now).map(\.text)
+        #expect(opened == ["Party on Saturday 14 March at 2"])
+        #expect(!opened.joined().contains("4821"))
     }
 
     @Test func shortcutsReadersBrainsAndMailSkipCodes() throws {

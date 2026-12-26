@@ -95,13 +95,13 @@ public enum CaptureInbox {
 
         /// As `make`, saying why nothing is kept. Each line with a one-time code, a sign-in or reset
         /// link or a bank security message is left out, and a sign-in link shared on its own
-        /// (`SecurityCodes`); the rest is kept. Nothing about what went is logged.
-        /// - Parameter readCodes: the person tapped Read it anyway on the share sheet, so nothing is left out.
+        /// (`SecurityCodes`); the rest is kept. Nothing about what went is logged, and there is no
+        /// way to keep such a line: security codes are never sealed into the inbox (answer 36).
         public static func prepare(kind: Kind, text: String?, link: String?, sharedAt: Date,
-                                   pictures: [CapturePicture] = [], readCodes: Bool = false) -> Result<Item, Problem> {
+                                   pictures: [CapturePicture] = []) -> Result<Item, Problem> {
             let raw = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let screened = readCodes ? SecurityCodes.Screened(text: raw, leftOut: 0) : SecurityCodes.screen(raw)
-            let linkIsSignIn = !readCodes && (link.map { SecurityCodes.isSecurityLine($0) } ?? false)
+            let screened = SecurityCodes.screen(raw)
+            let linkIsSignIn = link.map { SecurityCodes.isSecurityLine($0) } ?? false
             let words = screened.isEmpty ? "" : screened.text
             let address = linkIsSignIn ? nil : link
             // A picture with a line left out wasn't shown in full, so it is never offered for deleting.
@@ -113,7 +113,7 @@ public enum CaptureInbox {
         }
 
         /// How many lines of a share `prepare` would leave out, a sign-in link counting as one, so the
-        /// share sheet can say why and offer Read it anyway.
+        /// share sheet can say why.
         public static func leftOut(text: String?, link: String?) -> Int {
             let raw = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             return SecurityCodes.screen(raw).leftOut + ((link.map { SecurityCodes.isSecurityLine($0) } ?? false) ? 1 : 0)
@@ -271,16 +271,16 @@ public struct CaptureInboxFolder: Sendable {
 
     /// Seals an item to the published key and writes it, after deleting expired files. Refuses when
     /// Capture is off or `maxItems` are waiting. The extension holds no private key, so it can't read
-    /// back what it wrote. Nil when it was kept, otherwise why not.
-    /// - Parameter readCodes: the person tapped Read it anyway, so a line with a code is sealed too.
-    public func put(_ item: CaptureInbox.Item?, now: Date, readCodes: Bool = false) -> CaptureInbox.Problem? {
+    /// back what it wrote. Nil when it was kept, otherwise why not. An item with a security code is
+    /// always refused: nothing can ask for one to be sealed (answer 36).
+    public func put(_ item: CaptureInbox.Item?, now: Date) -> CaptureInbox.Problem? {
         guard let key = publicKey() else { return .captureOff }
         deleteExpired(now: now)
         guard waiting().count < CaptureInbox.maxItems else { return .full }
         guard let item else { return .empty }
         // Checked again here, where everything is sealed, whoever made the item.
-        guard readCodes || (SecurityCodes.screen(item.text).leftOut == 0
-                            && !(item.link.map { SecurityCodes.isSecurityLine($0) } ?? false)) else { return .securityCode }
+        guard SecurityCodes.screen(item.text).leftOut == 0,
+              !(item.link.map { SecurityCodes.isSecurityLine($0) } ?? false) else { return .securityCode }
         do {
             let sealed = try CaptureInbox.seal(item, to: key)
             try FileManager.default.createDirectory(at: inboxURL, withIntermediateDirectories: true)

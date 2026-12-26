@@ -15,8 +15,7 @@ final class ShareViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        let host = UIHostingController(rootView: ShareRoot(state: state, done: { [weak self] in self?.finish() },
-                                                           readAnyway: { [weak self] in self?.readAnyway() }))
+        let host = UIHostingController(rootView: ShareRoot(state: state, done: { [weak self] in self?.finish() }))
         addChild(host)
         host.view.frame = view.bounds
         host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -25,9 +24,7 @@ final class ShareViewController: UIViewController {
 
         let items = extensionContext?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
         work = Task { @MainActor [state] in
-            let read = await ShareReader.keep(items)
-            state.pending = read.pending
-            state.outcome = read.outcome
+            state.outcome = await ShareReader.keep(items)
         }
     }
 
@@ -37,20 +34,8 @@ final class ShareViewController: UIViewController {
             work?.cancel()
             extensionContext?.cancelRequest(withError: CocoaError(.userCancelled))
         } else {
-            // Lines were left out and Done was tapped: the rest is sealed, without them.
-            if case .leftOut = state.outcome, let pending = state.pending {
-                state.pending = nil
-                _ = ShareReader.seal(pending, readCodes: false)
-            }
             extensionContext?.completeRequest(returningItems: nil)
         }
-    }
-
-    /// Read it anyway: every line is sealed, the ones that looked like a code too.
-    private func readAnyway() {
-        guard let pending = state.pending else { return }
-        state.pending = nil
-        state.outcome = ShareReader.seal(pending, readCodes: true)
     }
 }
 
@@ -58,17 +43,14 @@ final class ShareViewController: UIViewController {
 @Observable
 final class ShareState {
     var outcome: ShareOutcome = .reading
-    /// What was read, in memory only while the sheet asks about lines it left out.
-    var pending: ShareReader.Pending?
 }
 
 private struct ShareRoot: View {
     let state: ShareState
     let done: () -> Void
-    let readAnyway: () -> Void
 
     var body: some View {
-        ShareSheetView(outcome: state.outcome, done: done, readAnyway: state.pending == nil ? nil : readAnyway)
+        ShareSheetView(outcome: state.outcome, done: done)
     }
 }
 
@@ -78,48 +60,31 @@ enum ShareReader {
     static let maxPictures = 3
     static let longestSide = 2_000
 
-    /// What was read from a share, held in memory while the sheet asks about lines it left out.
-    struct Pending {
-        var kind: CaptureInbox.Item.Kind
-        var text: String
-        var link: String?
-        var pictures: [CapturePicture]
-        var sharedAt: Date
-    }
-
-    /// Reads the share and seals it, or, when some lines look like a one-time code or a sign-in
-    /// message, holds it in memory and says why, so the sheet can offer Read it anyway.
-    static func keep(_ items: [NSExtensionItem]) async -> (outcome: ShareOutcome, pending: Pending?) {
-        guard let root = CaptureInboxLocation.root else { return (.refused(CaptureInbox.Problem.notWritten.message), nil) }
-        let folder = CaptureInboxFolder(root: root)
-        // Refused before any reading when Capture is off or the inbox is full.
-        guard folder.publicKey() != nil else { return (.refused(CaptureInbox.Problem.captureOff.message), nil) }
-        folder.deleteExpired(now: Date())
-        guard folder.waiting().count < CaptureInbox.maxItems else { return (.refused(CaptureInbox.Problem.full.message), nil) }
-
-        let shared = await read(items)
-        guard !Task.isCancelled else { return (.reading, nil) }
-        let pending = Pending(kind: shared.kind, text: shared.text, link: shared.link, pictures: shared.pictures,
-                              sharedAt: Date())
-        let leftOut = CaptureInbox.Item.leftOut(text: shared.text, link: shared.link)
-        guard leftOut > 0 else { return (seal(pending, readCodes: false), nil) }
-        let rest = CaptureInbox.Item.make(kind: shared.kind, text: shared.text, link: shared.link, sharedAt: pending.sharedAt)
-        let then = rest == nil ? "Done keeps nothing." : "Done keeps the rest for Inglenook."
-        return (.leftOut(SecurityCodes.why(leftOut) + " " + then), pending)
-    }
-
-    /// Seals what was read into the inbox. `readCodes`: Read it anyway was tapped, so no line is left out.
-    static func seal(_ pending: Pending, readCodes: Bool) -> ShareOutcome {
+    /// Reads the share and seals it. A line that looks like a security code is never sealed, and
+    /// there is no Read it anyway here (answer 36): the rest is sealed without it, and the sheet
+    /// says why and that the line can be typed into Inglenook by hand.
+    static func keep(_ items: [NSExtensionItem]) async -> ShareOutcome {
         guard let root = CaptureInboxLocation.root else { return .refused(CaptureInbox.Problem.notWritten.message) }
         let folder = CaptureInboxFolder(root: root)
-        let item: CaptureInbox.Item
-        switch CaptureInbox.Item.prepare(kind: pending.kind, text: pending.text, link: pending.link, sharedAt: pending.sharedAt,
-                                         pictures: pending.pictures, readCodes: readCodes) {
-        case .success(let prepared): item = prepared
-        case .failure(let problem): return .refused(problem.message)
+        // Refused before any reading when Capture is off or the inbox is full.
+        guard folder.publicKey() != nil else { return .refused(CaptureInbox.Problem.captureOff.message) }
+        folder.deleteExpired(now: Date())
+        guard folder.waiting().count < CaptureInbox.maxItems else { return .refused(CaptureInbox.Problem.full.message) }
+
+        let shared = await read(items)
+        guard !Task.isCancelled else { return .reading }
+        let leftOut = CaptureInbox.Item.leftOut(text: shared.text, link: shared.link)
+        // `prepare` leaves out every line with a code, and `put` refuses an item that still has one.
+        switch CaptureInbox.Item.prepare(kind: shared.kind, text: shared.text, link: shared.link, sharedAt: Date(),
+                                         pictures: shared.pictures) {
+        case .success(let item):
+            if let problem = folder.put(item, now: Date()) { return .refused(problem.message) }
+            return leftOut > 0 ? .leftOut(SecurityCodes.leftOutOfShare(leftOut, keptRest: true)) : .kept
+        case .failure(.securityCode):
+            return .leftOut(SecurityCodes.leftOutOfShare(max(leftOut, 1), keptRest: false))
+        case .failure(let problem):
+            return .refused(problem.message)
         }
-        if let problem = folder.put(item, now: Date(), readCodes: readCodes) { return .refused(problem.message) }
-        return .kept
     }
 
     private struct Shared {
