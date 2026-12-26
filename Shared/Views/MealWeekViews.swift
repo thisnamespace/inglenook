@@ -240,6 +240,8 @@ struct MealWeekView: View {
                 .lookRows()
             }
 
+            AskToBuildSection(build: .mealWeek(days: days.filter { $0 >= today }), feature: .mealIdeas)
+
             // Only with Meals shared with brains in Connections, and a brain that runs here.
             if model.vault.policy.allows(.read, on: .meals), model.brainAvailable(for: .mealIdeas),
                let prompt = MealIdeas.prompt(days: days.filter { $0 >= today }, evenings: eveningsToSay) {

@@ -157,6 +157,7 @@ struct RecipesView: View {
     var body: some View {
         let recipes = model.meals.recipesByTitle
         Form {
+            AskToBuildSection(build: .recipe)
             Section {
                 Button("Add a recipe") { adding = true }
             }

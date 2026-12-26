@@ -89,6 +89,10 @@ struct GuidedAction {
     var repeats: String?
     @Guide(description: "For calendar.create and calendar.update only: the last day it repeats, as yyyy-MM-dd. Only with repeats.")
     var repeatsUntil: String?
+    @Guide(description: "For collections.build only: the things they want, one on each line")
+    var wants: String?
+    @Guide(description: "For collections.build only: the other things in the range, one on each line. Only ones you are sure exist.")
+    var needs: String?
 
     var proposed: ProposedAction {
         let values: [(String, String?)] = [
@@ -97,7 +101,8 @@ struct GuidedAction {
             ("reminderIDs", reminderIDs), ("listIDs", listIDs), ("text", text), ("query", query), ("photoIDs", photoIDs),
             ("to", to), ("subject", subject), ("body", body), ("name", name), ("checkInID", checkInID),
             ("firstAsk", firstAsk), ("lastAsk", lastAsk), ("gap", gap), ("field", field),
-            ("day", day), ("slot", slot), ("serves", serves), ("repeats", repeats), ("repeatsUntil", repeatsUntil)
+            ("day", day), ("slot", slot), ("serves", serves), ("repeats", repeats), ("repeatsUntil", repeatsUntil),
+            ("wants", wants), ("needs", needs)
         ]
         var arguments: [String: String] = [:]
         for (name, value) in values {
