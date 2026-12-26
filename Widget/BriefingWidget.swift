@@ -201,7 +201,7 @@ private extension View {
 }
 
 /// The weekday in small capitals over the day of the month, as in Apple's Calendar widget, with
-/// the day in the brand's serif numeral.
+/// the day in a large numeral.
 private struct DateBlock: View {
     let board: WidgetBoard
 
