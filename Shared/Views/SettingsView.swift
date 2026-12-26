@@ -370,6 +370,8 @@ struct BrainSettingsView: View {
                         ForEach(BrainKind.allCases, id: \.self) { Text($0.name).tag($0) }
                     }
                     .pickerStyle(.inline)
+                    // Its own label would be a row of its own; the header already says what it is.
+                    .labelsHidden()
                 } else {
                     Picker("Brain", selection: choice) {
                         ForEach(BrainKind.allCases, id: \.self) { Text($0.name).tag($0) }
