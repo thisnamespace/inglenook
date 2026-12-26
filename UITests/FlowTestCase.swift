@@ -123,6 +123,16 @@ class FlowTestCase: XCTestCase {
         top.press(forDuration: 0.1, thenDragTo: bottom)
     }
 
+    /// Swipes a row left until its action shows. The countdown on an event's row changes each minute, and
+    /// a row redrawn as it is swiped closes again: seen on 26 Dec 2026, as 14 minutes became 13.
+    @MainActor
+    func swipe(_ row: XCUIElement, toShow action: String) {
+        for _ in 0..<3 {
+            row.swipeLeft()
+            if app.buttons[action].firstMatch.waitForExistence(timeout: 2) { return }
+        }
+    }
+
     @MainActor
     func button(startingWith words: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch
@@ -145,13 +155,14 @@ class FlowTestCase: XCTestCase {
     @MainActor
     func eventRow(_ title: String) -> XCUIElement {
         // The title is the field after the time ("15:00 to 16:00, Piano, Robin, ..."), with
-        // "Tomorrow" first on tomorrow's. Not the clash line, which names the same events, and
+        // "Tomorrow" first on tomorrow's, and the day first under an answer ("Saturday, December 26,
+        // 10:00 PM to ...", or "Saturday 26 December" in the UK). Not the clash line, which names the same events, and
         // not another row whose clash list ("Clashes with Football, Piano and Swim") names it.
         let title = NSRegularExpression.escapedPattern(for: title)
         return app.descendants(matching: .any).matching(NSPredicate(
             format: "(elementType == %lu OR elementType == %lu) AND label MATCHES %@ AND NOT label CONTAINS ' overlaps '",
             XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.staticText.rawValue,
-            "(?s)^(Tomorrow, )?[^,]*, \(title)(,.*)?$")).firstMatch
+            "(?s)^(Tomorrow, |[A-Za-z]+day,? [^,]*, )?[^,]*, \(title)(,.*)?$")).firstMatch
     }
 
     /// Shows a day in Today's week strip: 0 is today, 1 tomorrow, up to 6. Today lists one day at a
