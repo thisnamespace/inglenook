@@ -421,11 +421,8 @@ struct BrainSettingsView: View {
             }
             .lookRows()
 
-            // What it gives and what it risks, before a key or an address is asked for.
-            Section {
-                ChoiceNoteText(line: brain.kind.benefitLine, note: brain.kind.note)
-            }
-            .lookRows()
+            // No card here of what the brain gives and risks: the two footers above say it, and the
+            // card repeated them (design pass, round 2). The walk-through still shows it.
 
             if !brain.kind.runsOnAppleModels {
                 Section {
