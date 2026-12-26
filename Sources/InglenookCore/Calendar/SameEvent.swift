@@ -224,6 +224,8 @@ public enum HolidayCalendars {
 
 /// The family's choice of calendars hidden in Inglenook. Kept in the vault and listed in Settings,
 /// Calendars, each with Show again (rule 6). Only calendar identifiers: never a title or an event.
+/// A display preference, not something learned, so it has no learning switch (confirmed by Michael,
+/// 26 Dec 2026). The same identifiers go in `LockScreenSettings` for the widget, Siri and nudges.
 public struct HiddenCalendars: Codable, Sendable, Hashable {
     /// Hidden calendar to the calendar kept in its place.
     public var hidden: [String: String]

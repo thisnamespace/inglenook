@@ -311,7 +311,8 @@ public struct Vault: Codable, Sendable, Equatable {
             personTags: personTags,
             remindersReadable: policy.grant(for: .reminders).access >= .read,
             clashNudges: nudges.newClash ? nudgeHistory.lockScreenCopy : nil,
-            weekCycle: weekCycle)
+            weekCycle: weekCycle,
+            hiddenCalendars: hiddenCalendars.hidden)
     }
 
     /// The hosts of every switched-on source and of every brain a feature uses.

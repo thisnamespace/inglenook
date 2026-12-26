@@ -405,12 +405,16 @@ final class AppModel {
 
     func update(_ change: (inout Vault) -> Void) {
         let people = Set(vault.profiles.people.map(\.id))
+        let hiddenBefore = vault.hiddenCalendars.hidden
         change(&vault)
         // Someone whose profile was deleted comes off the meal plan too.
         for gone in people.subtracting(vault.profiles.people.map(\.id)) { vault.meals.forget(person: gone) }
         // Your own profile deleted: no one is you until the next unlock marks a new "Me".
         if let owner = vault.profiles.owner, vault.profiles.profile(owner) == nil { vault.profiles.owner = nil }
         persist()
+        // The calendars hidden in Inglenook are copied outside the lock as identifiers, so the
+        // widget, Siri and nudges leave them out too: written as soon as the choice changes (rule 10).
+        if vault.hiddenCalendars.hidden != hiddenBefore { syncLockScreenFile() }
         syncConnector()
     }
 

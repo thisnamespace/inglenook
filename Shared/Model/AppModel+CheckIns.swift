@@ -317,6 +317,18 @@ extension AppModel {
         return outside
     }
 
+    /// Writes the small file outside the vault again, if what may sit there changed, and has the
+    /// widget read it. Nothing while locked: what goes there comes from the vault.
+    func syncLockScreenFile() {
+        guard state == .unlocked, !isUITest else { return }
+        let outside = lockScreenNow
+        guard outside != LockScreenStore.load() else { return }
+        LockScreenStore.save(outside)
+        #if os(iOS)
+        WidgetCenter.shared.reloadAllTimelines()
+        #endif
+    }
+
     /// Takes in Done pressed while locked, closes past days, takes in chores ticked in Reminders,
     /// and hands iOS the asks to come.
     func syncCheckIns() async {

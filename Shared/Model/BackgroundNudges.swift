@@ -37,7 +37,9 @@ enum BackgroundNudges {
         // The same 7 days the app reads, so both see the same clashes.
         let start = calendar.startOfDay(for: now)
         let end = calendar.date(byAdding: .day, value: 7, to: start) ?? start
-        let events = CalendarReader.events(store: EKEventStore(), from: start, to: end, personTags: settings.personTags)
+        // The calendars hidden in Inglenook are left out, as the app leaves them out.
+        let events = CalendarReader.events(store: EKEventStore(), from: start, to: end, personTags: settings.personTags,
+                                           hidden: settings.hidden)
         guard let plan = NudgeBuilder.background(now: now, lockScreen: settings, events: events, calendar: calendar) else { return }
 
         let added = await NudgeScheduler.add(plan.nudges, now: now, calendar: calendar)

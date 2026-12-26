@@ -62,11 +62,17 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// The next few days' meals, each person's under their name, so the widget can show them with
     /// the shared mark. Only at `.details`, since a meal's name is a title. Nil when none are planned.
     public var meals: LockScreenMeals?
+    /// The calendars hidden in Inglenook (`HiddenCalendars`), each with the calendar kept in its
+    /// place, so the widget, Siri and the background nudges leave them out as Today does. Calendar
+    /// identifiers only, never a name or an event (Michael's decision, 26 Dec 2026). Nil when none.
+    public var hiddenCalendars: [String: String]?
 
     public init(level: BriefingLevel = .off, hour: Int = 7, minute: Int = 0, personTags: [String: String] = [:],
                 remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil, checkIns: [LockScreenCheckIn]? = nil,
-                leaveBy: [String: Date]? = nil, weekCycle: WeekCycle? = nil, meals: LockScreenMeals? = nil) {
+                leaveBy: [String: Date]? = nil, weekCycle: WeekCycle? = nil, meals: LockScreenMeals? = nil,
+                hiddenCalendars: [String: String]? = nil) {
         self.meals = meals
+        self.hiddenCalendars = hiddenCalendars?.isEmpty == false ? hiddenCalendars : nil
         self.leaveBy = leaveBy
         self.weekCycle = weekCycle
         self.level = level
@@ -91,15 +97,20 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         leaveBy = try? c.decodeIfPresent([String: Date].self, forKey: .leaveBy)
         weekCycle = try? c.decodeIfPresent(WeekCycle.self, forKey: .weekCycle)
         meals = try? c.decodeIfPresent(LockScreenMeals.self, forKey: .meals)
+        hiddenCalendars = try? c.decodeIfPresent([String: String].self, forKey: .hiddenCalendars)
     }
 
     public static let off = LockScreenSettings()
+
+    /// The calendars to leave out when reading events while locked: the same choice the app reads
+    /// with, so the widget, Siri and nudges show what Today shows.
+    public var hidden: [String: String] { hiddenCalendars ?? [:] }
 
     /// Cuts the vault's settings down to what this level allows outside the lock.
     /// With Calendars switched off in Inglenook, the result is always off.
     public static func make(briefing: BriefingSettings, calendarReadable: Bool, personTags: [String: String],
                             remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil,
-                            weekCycle: WeekCycle = .off) -> LockScreenSettings {
+                            weekCycle: WeekCycle = .off, hiddenCalendars: [String: String] = [:]) -> LockScreenSettings {
         guard calendarReadable else { return .off }
         let tags: [String: String]
         switch briefing.level {
@@ -115,8 +126,10 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         }
         // A week's name is a title, so it goes outside the lock only at `.details`.
         let cycle = briefing.level == .details && weekCycle.on ? weekCycle : nil
+        // Calendar identifiers only, at either level: they say which calendars, never what is in them.
         return LockScreenSettings(level: briefing.level, hour: briefing.hour, minute: briefing.minute, personTags: tags,
-                                  remindersReadable: remindersReadable, clashNudges: clashNudges, weekCycle: cycle)
+                                  remindersReadable: remindersReadable, clashNudges: clashNudges, weekCycle: cycle,
+                                  hiddenCalendars: hiddenCalendars)
     }
 }
 
