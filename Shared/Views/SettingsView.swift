@@ -1389,12 +1389,15 @@ struct KnowsView: View {
         let memory = model.vault.policy.grant(for: .memory)
         Form {
             Section {
-                AddRow("Add a fact, such as who drives on Tuesdays", text: $newFact, addLabel: "Remember") {
+                // The example is in the footer: in the field it was cut short at the default size.
+                AddRow("Add a fact", text: $newFact, addLabel: "Remember") {
                     let text = newFact.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !text.isEmpty else { return }
                     model.update { $0.memory.append(MemoryItem(text: text, origin: .user)) }
                     newFact = ""
                 }
+            } footer: {
+                FooterText("Such as who drives on Tuesdays.")
             }
             .lookRows()
 

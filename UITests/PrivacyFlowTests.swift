@@ -73,7 +73,7 @@ final class PrivacyFlowTests: FlowTestCase {
         XCTAssertTrue(button(startingWith: "Connections").label.contains("1 on"))
         reach(app.buttons["What Inglenook knows"].firstMatch)
         let fact = "Robin drives on Tuesdays"
-        type(fact, into: app.textFields["Add a fact, such as who drives on Tuesdays"].firstMatch)
+        type(fact, into: app.textFields["Add a fact"].firstMatch)
         app.buttons["Remember"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts[fact].waitForExistence(timeout: 5))
         goBack()
