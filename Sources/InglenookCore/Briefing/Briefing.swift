@@ -69,11 +69,18 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// What is due next, for the bills widget: the days, and the titles only at `.details`. Never an
     /// amount (Michael's decision, 26 Dec 2026). Nil when nothing is due or Reminders are off.
     public var bills: [LockScreenBill]?
+    /// Who an event in no one's calendar is for, chosen under "Who is it for?" (`EventOwners`): the
+    /// event's key to the person, as `personTags` holds them. Real names at `.details`, the same
+    /// opaque numbers as `personTags` at `.summary`. Never a title or a time (Michael's yes to
+    /// question 18, 26 Dec 2026). Nil when none.
+    public var eventOwners: [String: String]?
 
     public init(level: BriefingLevel = .off, hour: Int = 7, minute: Int = 0, personTags: [String: String] = [:],
                 remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil, checkIns: [LockScreenCheckIn]? = nil,
                 leaveBy: [String: Date]? = nil, weekCycle: WeekCycle? = nil, meals: LockScreenMeals? = nil,
-                hiddenCalendars: [String: String]? = nil, bills: [LockScreenBill]? = nil) {
+                hiddenCalendars: [String: String]? = nil, bills: [LockScreenBill]? = nil,
+                eventOwners: [String: String]? = nil) {
+        self.eventOwners = eventOwners?.isEmpty == false ? eventOwners : nil
         self.bills = bills
         self.meals = meals
         self.hiddenCalendars = hiddenCalendars?.isEmpty == false ? hiddenCalendars : nil
@@ -103,6 +110,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         meals = try? c.decodeIfPresent(LockScreenMeals.self, forKey: .meals)
         hiddenCalendars = try? c.decodeIfPresent([String: String].self, forKey: .hiddenCalendars)
         bills = try? c.decodeIfPresent([LockScreenBill].self, forKey: .bills)
+        eventOwners = try? c.decodeIfPresent([String: String].self, forKey: .eventOwners)
     }
 
     public static let off = LockScreenSettings()
@@ -111,30 +119,43 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// with, so the widget, Siri and nudges show what Today shows.
     public var hidden: [String: String] { hiddenCalendars ?? [:] }
 
+    /// The events read while locked, each one in no one's calendar given to the person chosen for
+    /// it under "Who is it for?", as the app does with the vault's choices.
+    public func withOwners(_ events: [FamilyEvent]) -> [FamilyEvent] {
+        guard let owners = eventOwners, !owners.isEmpty else { return events }
+        return EventOwners.applied(to: events) { EventOwners.name(for: $0, in: owners) }
+    }
+
     /// Cuts the vault's settings down to what this level allows outside the lock.
     /// With Calendars switched off in Inglenook, the result is always off.
+    /// - Parameter eventOwners: `EventOwners.lockScreenNames`, kept under the same names or numbers
+    ///   as `personTags`, so a clash is still one person's at `.summary`.
     public static func make(briefing: BriefingSettings, calendarReadable: Bool, personTags: [String: String],
                             remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil,
-                            weekCycle: WeekCycle = .off, hiddenCalendars: [String: String] = [:]) -> LockScreenSettings {
+                            weekCycle: WeekCycle = .off, hiddenCalendars: [String: String] = [:],
+                            eventOwners: [String: String] = [:]) -> LockScreenSettings {
         guard calendarReadable else { return .off }
         let tags: [String: String]
+        let owners: [String: String]
         switch briefing.level {
         case .off:
             return .off
         case .summary:
-            let names = Array(Set(personTags.values)).sorted()
+            let names = Array(Set(personTags.values).union(eventOwners.values)).sorted()
             var numbers: [String: String] = [:]
             for (index, name) in names.enumerated() { numbers[name] = String(index + 1) }
             tags = personTags.mapValues { numbers[$0] ?? "0" }
+            owners = eventOwners.mapValues { numbers[$0] ?? "0" }
         case .details:
             tags = personTags
+            owners = eventOwners
         }
         // A week's name is a title, so it goes outside the lock only at `.details`.
         let cycle = briefing.level == .details && weekCycle.on ? weekCycle : nil
         // Calendar identifiers only, at either level: they say which calendars, never what is in them.
         return LockScreenSettings(level: briefing.level, hour: briefing.hour, minute: briefing.minute, personTags: tags,
                                   remindersReadable: remindersReadable, clashNudges: clashNudges, weekCycle: cycle,
-                                  hiddenCalendars: hiddenCalendars)
+                                  hiddenCalendars: hiddenCalendars, eventOwners: owners)
     }
 }
 
@@ -329,9 +350,10 @@ public enum BriefingBuilder {
         return (hour < 10 ? "0" : "") + String(hour) + ":" + (minute < 10 ? "0" : "") + String(minute)
     }
 
-    /// One line, capped, so a long or multi-line calendar title can't flood a notification.
+    /// One line, capped, so a long or multi-line calendar title can't flood a notification. What
+    /// never goes outside Inglenook is taken out first (`NeverOutside.title`): a security code, an amount.
     static func short(_ text: String) -> String {
-        let oneLine = text.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        let oneLine = NeverOutside.title(text).split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
         return oneLine.count > maxTitleLength ? String(oneLine.prefix(maxTitleLength - 1)) + "…" : oneLine
     }
 }

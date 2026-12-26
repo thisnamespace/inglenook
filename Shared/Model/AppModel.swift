@@ -1391,6 +1391,8 @@ final class AppModel {
         // The clashes now known go outside the vault too, so the background check doesn't repeat them.
         let outside = lockScreenNow
         if outside != LockScreenStore.load() { LockScreenStore.save(outside) }
+        // The briefing and nudges were just replaced, so the first notification's line goes on again.
+        await placeOutsideHint()
     }
 
     /// Takes in the nudges the background check scheduled while Inglenook was locked, before the

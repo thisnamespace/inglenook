@@ -1,5 +1,6 @@
 import InglenookCore
 import SwiftUI
+import UserNotifications
 #if os(macOS)
 import AppKit
 #else
@@ -1214,7 +1215,9 @@ struct BriefingSettingsView: View {
                     #endif
                 }
             } footer: {
-                FooterText(explanation(for: briefing.level))
+                FooterText(([explanation(for: briefing.level)]
+                            + (briefing.level == .off ? [] : [showPreviews?.line, ShowPreviews.widgetsLine].compactMap { $0 }))
+                           .joined(separator: " "))
             }
 
             Section {
@@ -1261,6 +1264,20 @@ struct BriefingSettingsView: View {
             }
         }
         .navigationTitle("Briefing")
+        // iOS's Show Previews for Inglenook, read each time the screen opens, since it is changed in
+        // the Settings app. Notifications follow it, so this screen says what it is set to.
+        .task { showPreviews = await Self.readShowPreviews() }
+    }
+
+    @State private var showPreviews: ShowPreviews?
+
+    private static func readShowPreviews() async -> ShowPreviews? {
+        switch await UNUserNotificationCenter.current().notificationSettings().showPreviewsSetting {
+        case .always: .always
+        case .whenAuthenticated: .whenUnlocked
+        case .never: .never
+        @unknown default: nil
+        }
     }
 
     /// What sets a nudge off and when it comes, in full, behind How nudges work.

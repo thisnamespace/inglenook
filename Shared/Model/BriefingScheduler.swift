@@ -50,6 +50,10 @@ enum BriefingScheduler {
             content.title = briefing.title
             content.body = briefing.body
             content.sound = .default
+            // Show Previews decides whether the words show before Face ID; when it hides them, iOS
+            // says the category's placeholder instead (`NotificationPreview`).
+            content.categoryIdentifier = NotificationPreview.briefing.category
+            content.threadIdentifier = NotificationPreview.briefing.thread
             let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
             let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
             try? await center.add(UNNotificationRequest(identifier: prefix + String(offset), content: content, trigger: trigger))

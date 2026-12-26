@@ -87,11 +87,11 @@ extension MealBook {
                 continue
             }
             for line in lines(on: day, for: nil, people: people) {
-                items.append(LockScreenMeal(day: day, slot: line.slot, title: line.title, shared: line.shared, with: line.with))
+                items.append(LockScreenMeal(day: day, slot: line.slot, title: NeverOutside.title(line.title), shared: line.shared, with: line.with))
             }
             for person in people {
                 for line in lines(on: day, for: person.id, people: people) {
-                    items.append(LockScreenMeal(day: day, slot: line.slot, person: person.name, title: line.title,
+                    items.append(LockScreenMeal(day: day, slot: line.slot, person: person.name, title: NeverOutside.title(line.title),
                                                 shared: line.shared, with: line.with))
                 }
             }
