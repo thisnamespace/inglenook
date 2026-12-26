@@ -58,8 +58,6 @@ extension AppModel {
         let name = PriceCheck.searcher(kind) ?? kind.name
         checkingPrices = true
         defer { checkingPrices = false }
-        var host = brain.hosts.first ?? kind.name
-        var bytes = 0
         do {
             let settings = brain
             try await requireConsent(from: nil, settings: settings)
@@ -70,14 +68,21 @@ extension AppModel {
                 let request = try PriceCheck.request(settings: settings, apiKey: vault.brainKey(for: kind),
                                                      policy: vault.policy, queries: queries, paused: paused)
                 try checkConsentStillCovers(settings)
-                host = request.url?.host ?? host
-                bytes = request.httpBody?.count ?? 0
-                let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard(sendingTo: settings))
-                bytes = 0
-                // In the Sent log first, even if Inglenook locked while it was answered.
-                recordSend(EgressRecord(host: sent.host, purpose: "Price check", sources: [.meals], bytesSent: sent.bytesSent))
+                // In the Sent log before it goes, then marked with how it ended, even if Inglenook
+                // locked meanwhile. Each web search the provider ran is kept on the line, word for word.
+                let line = beginSend(EgressRecord(host: request.url?.host ?? "", purpose: "Price check", sources: [.meals],
+                                                  bytesSent: request.httpBody?.count ?? 0))
+                let sent: GuardedHTTP.Result
+                do {
+                    sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard(sendingTo: settings))
+                } catch {
+                    finishSend(line, SendOutcome.of(error))
+                    throw error
+                }
+                let read = Result { try PriceCheck.reply(from: sent.data, kind: kind) }
+                finishSend(line, .answered, searches: try? read.get().searches)
                 guard state == .unlocked else { return "Locked before the prices came back." }
-                let reply = try PriceCheck.reply(from: sent.data, kind: kind)
+                let reply = try read.get()
                 text = reply.text
                 paused = reply.paused
                 if paused == nil { break }
@@ -88,10 +93,7 @@ extension AppModel {
         } catch is PriceCheck.Refusal {
             return priceCheckProblem ?? "Nothing was sent."
         } catch BrainError.provider(let status, _) {
-            // The request reached the provider, so it is in the Sent log even though it failed.
-            if bytes > 0 {
-                recordSend(EgressRecord(host: host, purpose: "Price check", sources: [.meals], bytesSent: bytes))
-            }
+            // The request reached the provider: its line in the Sent log says Refused.
             return status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, Brain."
                                                   : "\(name) answered with an error (\(status)). No prices were changed."
         } catch is NetworkGuardError {

@@ -51,9 +51,10 @@ extension AppModel {
         let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         travelProblem = nil
-        recordAppleMapsLookup(purpose: "Finding home")
+        let line = recordAppleMapsLookup(purpose: "Finding home")
         do {
             let point = try await travelTimes.point(for: trimmed, near: lastLocation)
+            finishSend(line, .answered)
             // Locked while Apple Maps answered: there is no vault to save it in. Type it again.
             guard state == .unlocked else { return }
             update {
@@ -63,6 +64,7 @@ extension AppModel {
             travelEstimates = [:]
             await syncTravelTimes()
         } catch {
+            finishSend(line, SendOutcome.of(error))
             travelProblem = error.localizedDescription
         }
     }
@@ -156,15 +158,17 @@ extension AppModel {
         for event in due {
             guard let destination = JourneyDestination(event: event), stillOpen(mark), travelOn else { break }
             // In the Sent log before Apple Maps is asked, so a lock while it answers can't leave it out.
-            recordAppleMapsLookup(purpose: "Travel time")
+            let line = recordAppleMapsLookup(purpose: "Travel time")
             do {
                 let seconds = try await travelTimes.seconds(from: origin, to: destination, by: settings.usualMode,
                                                             arriving: event.start)
+                finishSend(line, .answered)
                 // Locked while Apple Maps answered: no travel time stays in memory.
                 guard stillOpen(mark) else { return }
                 travelEstimates[event.id] = TravelEstimate(eventID: event.id, eventStart: event.start, mode: settings.usualMode,
                                                            from: origin, seconds: seconds, lookedUp: Date())
             } catch {
+                finishSend(line, SendOutcome.of(error))
                 // No time for this one; the next refresh tries again.
                 travelEstimates[event.id] = nil
             }
@@ -175,10 +179,11 @@ extension AppModel {
         travelEstimates = travelEstimates.filter { keep.contains($0.key) }
     }
 
-    /// One line in the Sent log per lookup: Apple Maps and the time, with no places.
-    private func recordAppleMapsLookup(purpose: String) {
-        recordSend(EgressRecord(host: ConnectorManifest.appleMapsDestination, purpose: purpose,
-                                sources: [.travel], bytesSent: 0))
+    /// One line in the Sent log per lookup: Apple Maps and the time, with no places. Written as
+    /// the lookup starts; its id is for `finishSend` once Apple Maps answers.
+    private func recordAppleMapsLookup(purpose: String) -> UUID {
+        beginSend(EgressRecord(host: ConnectorManifest.appleMapsDestination, purpose: purpose,
+                               sources: [.travel], bytesSent: 0))
     }
 
     /// Leave-by nudges, at the briefing level, with the others in `syncNudges`.

@@ -1449,11 +1449,15 @@ struct LedgerView: View {
         List {
             if ledger.isEmpty {
                 EmptyState(title: "Nothing sent", systemImage: "checkmark.shield",
-                           message: "Inglenook hasn't sent anything off this device.")
+                           message: model.vault.ledgerClearedAt == nil ? "Inglenook hasn't sent anything off this device."
+                               : SendLog.emptyText(clearedAt: model.vault.ledgerClearedAt))
             } else {
-                // The log in one sentence, worked out from the rows below.
+                // The log in one sentence, worked out from the rows below, and when it was last cleared.
                 Section {
                     Text(LedgerSummary.recent(ledger, now: Date()).text)
+                    if let cleared = SendLog.clearedText(model.vault.ledgerClearedAt) {
+                        Text(cleared).foregroundStyle(Brand.inkMuted)
+                    }
                 }
             }
             ForEach(LedgerSummary.byDay(ledger, calendar: .current)) { day in
@@ -1466,6 +1470,12 @@ struct LedgerView: View {
                             Text(record.sources.isEmpty ? "No sources shared" : "Shared: " + record.sources.map { ConnectorManifest.manifest(for: $0).name }.joined(separator: ", "))
                                 .font(.footnote)
                                 .foregroundStyle(Brand.inkMuted)
+                            // Written before it went, then how it ended.
+                            Text(SendLog.outcomeText(record)).font(.footnote)
+                            // A web search, word for word, kept for 30 days.
+                            ForEach(record.searches ?? [], id: \.self) { search in
+                                Text("Searched: \u{201C}\(search)\u{201D}").font(.footnote)
+                            }
                             Text(record.date, format: .dateTime).font(.footnote).foregroundStyle(Brand.inkMuted)
                         }
                         .accessibilityElement(children: .combine)
@@ -1483,7 +1493,7 @@ struct LedgerView: View {
         .confirmationDialog("Clear the Sent log?", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("Clear the log", role: .destructive) { model.update { $0.clearLedger() } }
         } message: {
-            Text("The record of what left this device is deleted and can't be brought back. Nothing else changes.")
+            Text("The record of what left this device is deleted and can't be brought back. The log then says the day it was cleared. Nothing else changes.")
         }
     }
 }

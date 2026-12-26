@@ -34,7 +34,8 @@ public struct NetworkGuard: Sendable, Equatable {
     }
 }
 
-/// One line in the Sent log: what left the device, when, and why. Bodies are never stored.
+/// One line in the Sent log: what left the device, when, and why. Bodies are never stored. A line
+/// is written as a send starts, then says how it ended (`SendOutcome`).
 public struct EgressRecord: Codable, Sendable, Hashable, Identifiable {
     public var id: UUID
     public var date: Date
@@ -42,13 +43,35 @@ public struct EgressRecord: Codable, Sendable, Hashable, Identifiable {
     public var purpose: String
     public var sources: [ConnectorID]
     public var bytesSent: Int
+    public var outcome: SendOutcome
+    /// For a send that searches the web: each search as the provider ran it, word for word. Kept
+    /// for `SendLog.searchTextDays`, then dropped, leaving the line.
+    public var searches: [String]?
 
-    public init(id: UUID = UUID(), date: Date = Date(), host: String, purpose: String, sources: [ConnectorID], bytesSent: Int) {
+    public init(id: UUID = UUID(), date: Date = Date(), host: String, purpose: String, sources: [ConnectorID], bytesSent: Int,
+                outcome: SendOutcome = .answered, searches: [String]? = nil) {
         self.id = id
         self.date = date
         self.host = host
         self.purpose = purpose
         self.sources = sources
         self.bytesSent = bytesSent
+        self.outcome = outcome
+        self.searches = searches
+    }
+
+    enum CodingKeys: String, CodingKey { case id, date, host, purpose, sources, bytesSent, outcome, searches }
+
+    /// A line written before sends had an outcome was written once the answer came, so it was answered.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        date = try c.decode(Date.self, forKey: .date)
+        host = try c.decode(String.self, forKey: .host)
+        purpose = try c.decode(String.self, forKey: .purpose)
+        sources = (try? c.decodeIfPresent([Lenient<ConnectorID>].self, forKey: .sources))?.compactMap(\.value) ?? []
+        bytesSent = try c.decodeIfPresent(Int.self, forKey: .bytesSent) ?? 0
+        outcome = (try? c.decodeIfPresent(SendOutcome.self, forKey: .outcome)) ?? .answered
+        searches = try? c.decodeIfPresent([String].self, forKey: .searches)
     }
 }

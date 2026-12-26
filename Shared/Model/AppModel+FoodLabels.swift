@@ -31,10 +31,21 @@ extension AppModel {
                               allergens: [.soya], traces: [.milk], seenAt: Date())
         } else {
             guard let request = FoodLabels.request(for: barcode) else { return (nil, "That barcode couldn't be looked up.") }
+            // In the Sent log before it goes, then marked with how it ended, even if Inglenook locked
+            // meanwhile. "No such product" (404) is an answer, not a refusal.
+            let line = beginSend(EgressRecord(host: request.url?.host ?? FoodLabels.host, purpose: "Barcode lookup",
+                                              sources: [.foodLabels], bytesSent: barcode.utf8.count))
             do {
-                let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
-                // In the Sent log first, even if Inglenook locked while it was answered.
-                recordSend(EgressRecord(host: sent.host, purpose: "Barcode lookup", sources: [.foodLabels], bytesSent: barcode.utf8.count))
+                let sent: GuardedHTTP.Result
+                do {
+                    sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
+                    finishSend(line, .answered)
+                } catch {
+                    var notFound = false
+                    if case .provider(404, _)? = error as? BrainError { notFound = true }
+                    finishSend(line, notFound ? .answered : SendOutcome.of(error))
+                    throw error
+                }
                 guard state == .unlocked else { return (nil, "Locked before the answer came back.") }
                 found = try FoodLabels.label(from: sent.data, barcode: barcode)
             } catch BrainError.provider(let status, _) where status == 404 {
