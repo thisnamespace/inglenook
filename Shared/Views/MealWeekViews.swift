@@ -86,7 +86,7 @@ private struct NewDishPlace: Identifiable {
 
 /// The week on show, with a step to the week before and the week after. The title goes above the
 /// arrows at the largest text sizes, where the three side by side would break it mid-word.
-private struct WeekStepper: View {
+struct WeekStepper: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var widthClass
     let title: String

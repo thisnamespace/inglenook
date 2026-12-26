@@ -4,6 +4,22 @@ import XCTest
 /// projects. None of it needs a brain (AGENTS.md rule 12), so every flow runs as on a phone that
 /// can't run Apple's model. Each keeps a screenshot of every step in the test report.
 final class FlowTests: FlowTestCase {
+    /// The Board's week: a summary, today marked, and the way to the week after.
+    @MainActor
+    func testTheBoardShowsAWeek() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedBills"])
+        open("Board")
+        let week = app.buttons["Week"].firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: 5), "The Board has no way to its week.")
+        week.tap()
+        XCTAssertTrue(app.staticTexts["This week"].waitForExistence(timeout: 5))
+        snap("The week")
+        app.buttons["Next week"].firstMatch.tap()
+        XCTAssertFalse(app.staticTexts["This week"].exists)
+        app.buttons["Day"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["On now"].waitForExistence(timeout: 5), "The Board didn't go back to the day.")
+    }
+
     /// What is taken out before a brain off the device is asked: the list in Settings, with a word
     /// of the family's own added to it, and contact details that can't be set to Keep.
     @MainActor

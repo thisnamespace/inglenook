@@ -3,6 +3,9 @@ import SwiftUI
 
 struct TodayView: View {
     @Environment(AppModel.self) private var model
+    /// The week of meals, and Bills and renewals, opened from the line at the top.
+    @State private var showingMeals = false
+    @State private var showingBills = false
     @State private var message: String?
     /// Whether `message` is a refusal or a failure, for the banner's symbol.
     @State private var messageIsProblem = false
@@ -169,6 +172,8 @@ struct TodayView: View {
                 case .tidy: TidyView()
                 }
             }
+            .navigationDestination(isPresented: $showingMeals) { MealWeekView() }
+            .navigationDestination(isPresented: $showingBills) { BillsView() }
             .asksFromHere()
             // Moves the now line and the countdowns along while Today is on screen.
             .task {
@@ -438,7 +443,12 @@ struct TodayView: View {
     @ViewBuilder private var summarySection: some View {
         let parts = TodaySummary.parts(day: selectedDay, now: now,
                                        events: calendarOn ? shownEvents : [], clashes: calendarOn ? shownClashes : [],
-                                       reminders: model.reminders, calendar: .current,
+                                       reminders: model.reminders,
+                                       needs: calendarOn ? EventNeeds.needs(on: selectedDay, events: shownEvents, facts: model.vault.memory,
+                                                                            people: model.vault.people, calendar: .current) : [],
+                                       dinner: model.meals.plan.meal(on: MealDay.stamp(selectedDay, calendar: .current), at: .dinner)?
+                                           .dishes.first?.title,
+                                       bills: model.billsComingUp, calendar: .current,
                                        time: { $0.formatted(date: .omitted, time: .shortened) })
         if !parts.isEmpty {
             // A header with no rows: a row has iOS's minimum row height, which pushed the first
@@ -470,6 +480,10 @@ struct TodayView: View {
             openTab(.toDo)
         case .due:
             scrollTarget = WeekStrip.reminders(model.reminders, on: selectedDay, calendar: .current).first?.id
+        case .meals:
+            showingMeals = true
+        case .bills:
+            showingBills = true
         }
     }
 
