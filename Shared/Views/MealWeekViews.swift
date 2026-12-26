@@ -24,7 +24,22 @@ struct MealLineLabel: View {
                     .font(.footnote)
                     .foregroundStyle(Brand.inkMuted)
             }
+            if line.checkAllergies { AllergyMark() }
         }
+    }
+}
+
+/// "Check for allergies", under a dish with an allergy warning or that couldn't be checked for
+/// one: on Today, the Board and the week. Words as well as the mark, so it doesn't rest on a
+/// symbol or a colour. VoiceOver hears it in the line's `spoken`.
+struct AllergyMark: View {
+    var body: some View {
+        Label {
+            Text("Check for allergies")
+        } icon: {
+            Image(systemName: "exclamationmark.triangle").foregroundStyle(Brand.emberInk)
+        }
+        .font(.footnote)
     }
 }
 
@@ -150,8 +165,6 @@ struct MealWeekView: View {
     var body: some View {
         let days = days
         let book = model.meals
-        // Dishes with an allergy warning, or that can't be checked for one (step 7).
-        let marked = MealCheck.seriousDishes(on: days, in: book, people: model.mealPeople)
         let today = MealDay.stamp(Date(), calendar: .current)
         Form {
             Section {
@@ -166,8 +179,8 @@ struct MealWeekView: View {
                         NavigationLink {
                             MealSlotEditor(day: day, slot: slot)
                         } label: {
-                            let lines = lines.filter { $0.slot == slot }
-                            MealSlotRow(slot: slot, lines: lines, flagged: lines.contains { marked.contains($0.dishID) })
+                            // Each line carries its own "Check for allergies" (step 7).
+                            MealSlotRow(slot: slot, lines: lines.filter { $0.slot == slot })
                         }
                         .accessibilityIdentifier("meal-\(day)-\(slot.rawValue)")
                     }
@@ -279,8 +292,6 @@ struct MealWeekView: View {
 private struct MealSlotRow: View {
     let slot: MealSlot
     let lines: [MealLine]
-    /// True when a dish here has an allergy warning, or couldn't be checked for one.
-    var flagged = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -290,19 +301,9 @@ private struct MealSlotRow: View {
             ForEach(lines) { line in
                 MealLineLabel(line: line)
             }
-            if flagged {
-                // Words as well as the mark, so it doesn't rest on a symbol or a colour.
-                Label {
-                    Text("Check for allergies")
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle").foregroundStyle(Brand.emberInk)
-                }
-                .font(.footnote)
-            }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel((lines.isEmpty ? slot.label : lines.map(\.spoken).joined(separator: ". "))
-            + (flagged ? ". Check for allergies" : ""))
+        .accessibilityLabel(lines.isEmpty ? slot.label : lines.map(\.spoken).joined(separator: ". "))
     }
 }
 

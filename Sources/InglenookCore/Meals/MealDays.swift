@@ -39,16 +39,30 @@ public struct MealLine: Sendable, Hashable, Identifiable {
     /// "With Sam and Robin", or "For Alex and Jo" when no one person's meals are being shown.
     public var with: String?
     public var dishID: UUID
+    /// True when someone eating it has an allergy and the check found something, or couldn't
+    /// check it: the "Check for allergies" mark on Today, the Board and the week.
+    public var checkAllergies: Bool
 
     public var id: UUID { dishID }
 
+    public init(slot: MealSlot, title: String, shared: Bool, with: String?, dishID: UUID, checkAllergies: Bool = false) {
+        self.slot = slot
+        self.title = title
+        self.shared = shared
+        self.with = with
+        self.dishID = dishID
+        self.checkAllergies = checkAllergies
+    }
+
     /// As VoiceOver reads the row: "Dinner: Cottage pie, shared with everyone".
     public var spoken: String {
-        let text = "\(slot.label): \(title)"
-        guard let with else { return text }
-        let lower = with.prefix(1).lowercased() + with.dropFirst()
-        // "With Sam" is one person's view, where sharing is the point; "For Sam and Robin" already says it.
-        return text + (with.hasPrefix("With") ? ", shared \(lower)" : ", \(lower)")
+        var text = "\(slot.label): \(title)"
+        if let with {
+            let lower = with.prefix(1).lowercased() + with.dropFirst()
+            // "With Sam" is one person's view, where sharing is the point; "For Sam and Robin" already says it.
+            text += with.hasPrefix("With") ? ", shared \(lower)" : ", \(lower)"
+        }
+        return checkAllergies ? text + ". Check for allergies" : text
     }
 }
 
@@ -74,7 +88,9 @@ extension MealBook {
                 // Everyone else in the family is at the table.
                 let all = everyone.count > 2 && others == everyone.subtracting([person])
                 let with = all ? "With everyone" : list(meal.sharedWith).map { "With \($0)" }
-                return MealLine(slot: meal.slot, title: meal.title, shared: meal.isShared, with: with, dishID: meal.dishID)
+                let flagged = plan.dish(meal.dishID).map { MealCheck.isSerious($0, in: self, people: people) } ?? false
+                return MealLine(slot: meal.slot, title: meal.title, shared: meal.isShared, with: with, dishID: meal.dishID,
+                                checkAllergies: flagged)
             }
         }
         return plan.meals(on: day).flatMap { meal in
@@ -82,7 +98,8 @@ extension MealBook {
                 let eaters = Set(dish.eaters)
                 let all = !everyone.isEmpty && eaters == everyone
                 let with = all && everyone.count > 1 ? "For everyone" : list(dish.eaters).map { "For \($0)" }
-                return MealLine(slot: meal.slot, title: dish.title, shared: dish.isShared, with: with, dishID: dish.id)
+                return MealLine(slot: meal.slot, title: dish.title, shared: dish.isShared, with: with, dishID: dish.id,
+                                checkAllergies: MealCheck.isSerious(dish, in: self, people: people))
             }
         }
     }

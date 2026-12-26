@@ -237,6 +237,7 @@ struct BoardView: View {
                     if let with = line.with {
                         Text(with).font(.body).foregroundStyle(Brand.inkMuted)
                     }
+                    if line.checkAllergies { AllergyMark() }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .ignore)

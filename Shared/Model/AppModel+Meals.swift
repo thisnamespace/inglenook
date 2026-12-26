@@ -77,10 +77,10 @@ extension AppModel {
         }
     }
 
-    /// What the allergy check found for a dish, to follow its sentence. Empty when nothing serious.
+    /// What the allergy check found for a dish, to follow its sentence. Empty only when no one
+    /// eating it has an allergy: otherwise it says what was found, or that nothing found isn't safe.
     private func mealWarning(_ dish: Dish) -> String {
-        let serious = MealCheck.warnings(for: dish, in: vault.meals, people: mealPeople).filter(\.isSerious)
-        return serious.isEmpty ? "" : ". Check for allergies: " + serious.map(\.text).joined(separator: " ")
+        MealCheck.summary(for: dish, in: vault.meals, people: mealPeople).map { ". " + $0 } ?? ""
     }
 
     /// Puts a proposed dish on the plan, or saves a proposed recipe.
