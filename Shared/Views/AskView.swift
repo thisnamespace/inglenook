@@ -220,6 +220,14 @@ struct ConversationThread: View {
                             ForEach(notSeen, id: \.self) { AskSourceOffRows(id: $0, underAnswer: true) }
                         }
                     }
+                    // On in Inglenook, but iOS has taken access away: the answer couldn't read them,
+                    // which never means the week is free.
+                    let refused = refusedBySystem(exchange)
+                    if !refused.isEmpty {
+                        Section {
+                            ForEach(refused, id: \.self) { SystemRefusedRows(id: $0, chooseAgain: false) }
+                        }
+                    }
                 }
 
                 #if os(iOS)
@@ -477,6 +485,20 @@ struct ConversationThread: View {
         let refused = Set(result.refusedSources.values)
         return AskSourcesOff.unseen(by: exchange.question, policy: model.vault.policy).filter { id in
             !refused.contains(id) && model.exchanges.last { turn in
+                !turn.pasted && turn.result != nil && AskSourcesOff.about(turn.question).contains(id)
+            }?.id == exchange.id
+        }
+    }
+
+    /// The sources an answered question was about that iOS won't let Inglenook read, said under the
+    /// latest answer about each, as `unseen` does for a source off by choice.
+    private func refusedBySystem(_ exchange: AppModel.Exchange) -> [ConnectorID] {
+        guard !exchange.pasted, exchange.result != nil else { return [] }
+        var refused: Set<ConnectorID> = []
+        if model.systemRefusesCalendars { refused.insert(.calendar) }
+        if model.systemRefusesReminders { refused.insert(.reminders) }
+        return AskSourcesOff.refusedBySystem(exchange.question, policy: model.vault.policy, refused: refused).filter { id in
+            model.exchanges.last { turn in
                 !turn.pasted && turn.result != nil && AskSourcesOff.about(turn.question).contains(id)
             }?.id == exchange.id
         }

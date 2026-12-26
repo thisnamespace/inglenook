@@ -1113,7 +1113,7 @@ final class AppModel {
         #endif
         await BriefingScheduler.reschedule(
             level: outside.level, hour: outside.hour, minute: outside.minute, events: events, leaveBy: leaveByTimes,
-            weekCycle: outside.weekCycle)
+            weekCycle: outside.weekCycle, calendarsReadable: !systemRefusesCalendars)
         await syncNudges()
     }
 
@@ -1243,6 +1243,10 @@ final class AppModel {
 
     private func context() async -> [ContextItem] {
         var items: [ContextItem] = []
+        // Not read is not free: a source iOS won't let Inglenook read is said first, so even a
+        // small model's window keeps it, and no brain calls the week empty.
+        if systemRefusesCalendars { items.append(UnreadableSource.contextItem(.calendar)) }
+        if systemRefusesReminders { items.append(UnreadableSource.contextItem(.reminders)) }
         if vault.policy.grant(for: .calendar).access >= .read {
             // A calendar the user marked as shared outside the family holds other people's words.
             items += events.map { event in
@@ -1537,7 +1541,8 @@ final class AppModel {
             ? vault.profiles.labels.restoringNames(in: words, people: vault.profiles.people)
             : words
         // A profile isn't an event or reminder to show under the answer, and its row would show the label.
-        result.mentions = reply.mentioned(in: visible.filter { $0.source != .profiles })
+        // Nor is the note that a source couldn't be read: Ask says that under the answer itself.
+        result.mentions = reply.mentioned(in: visible.filter { $0.source != .profiles && !UnreadableSource.isNote($0) })
 
         // Anything from a brain that was shown an email or another person's words waits for a tap.
         result.sawOthers = visible.contains(where: \.fromOthers)
@@ -2179,6 +2184,9 @@ final class AppModel {
         let policy = vault.policy
         var snapshot = ConnectorSnapshot(enabled: vault.localConnectorEnabled, policy: policy)
         guard snapshot.enabled else { return snapshot }
+        // Not read is not free: the connector says so rather than "No events".
+        if !sources.calendarAllowed { snapshot.unreadable.insert(.calendar) }
+        if !sources.remindersAllowed { snapshot.unreadable.insert(.reminders) }
         if policy.grant(for: .calendar).access >= .read {
             let start = Calendar.current.startOfDay(for: Date())
             let end = Calendar.current.date(byAdding: .day, value: days, to: start) ?? start

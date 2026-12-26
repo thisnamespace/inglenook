@@ -50,7 +50,8 @@ public enum ContextGate {
     static func filter(_ items: [ContextItem], policy: AccessPolicy, leavesDevice: Bool, yourKey: Bool) -> [ContextItem] {
         items.compactMap { item in
             guard policy.grant(for: item.source).access >= .read else { return nil }
-            guard leavesDevice else { return item }
+            // Only that a source couldn't be read: nothing of it, so every brain is told.
+            guard leavesDevice, !UnreadableSource.isNote(item) else { return item }
             switch policy.cloudVisibility(for: item.source, yourKey: yourKey) {
             case .none:
                 return nil
@@ -64,8 +65,10 @@ public enum ContextGate {
         }
     }
 
+    /// The sources whose items went, for the Sent log. A note that a source couldn't be read
+    /// carries nothing of it, so it doesn't count.
     public static func sources(of items: [ContextItem]) -> [ConnectorID] {
-        Array(Set(items.map(\.source))).sorted { $0.rawValue < $1.rawValue }
+        Array(Set(items.filter { !UnreadableSource.isNote($0) }.map(\.source))).sorted { $0.rawValue < $1.rawValue }
     }
 }
 

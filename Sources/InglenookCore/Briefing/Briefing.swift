@@ -157,8 +157,11 @@ public enum BriefingBuilder {
     /// The briefing for `day`, or nil when the level is off. Plain code, no AI.
     /// - Parameter leaveBy: leave-by times by event id, worked out by the app from Travel times.
     /// - Parameter weekCycle: adds "It's Week B" at `.details` while week names are on.
+    /// - Parameter calendarsReadable: false when iOS has taken calendar access away. The events are
+    ///   then empty because they weren't read, so the briefing says so and never "Nothing on".
     public static func build(for day: Date, events: [FamilyEvent], level: BriefingLevel, calendar: Calendar,
-                             leaveBy: [String: Date] = [:], weekCycle: WeekCycle? = nil) -> Briefing? {
+                             leaveBy: [String: Date] = [:], weekCycle: WeekCycle? = nil,
+                             calendarsReadable: Bool = true) -> Briefing? {
         guard level != .off else { return nil }
         let start = calendar.startOfDay(for: day)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return nil }
@@ -183,6 +186,7 @@ public enum BriefingBuilder {
             lines.append("It's \(name)")
         }
 
+        guard calendarsReadable else { return Briefing(title: title, lines: lines + [unreadableLine]) }
         guard !todays.isEmpty else { return Briefing(title: title, lines: lines + ["Nothing on."]) }
 
         switch level {
@@ -221,6 +225,9 @@ public enum BriefingBuilder {
         }
         return Briefing(title: title, lines: lines)
     }
+
+    /// Said in place of the day when the calendars couldn't be read. Not read is not free.
+    public static let unreadableLine = "Inglenook can't read your calendars, so it can't say what's on. Allow it in the Settings app."
 
     static func time(_ date: Date, _ calendar: Calendar) -> String {
         let parts = calendar.dateComponents([.hour, .minute], from: date)
