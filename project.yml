@@ -161,6 +161,8 @@ targets:
       - Sources/InglenookCore/Capture/CaptureInbox.swift
       # Drops security codes before anything is sealed, with Foundation only.
       - Sources/InglenookCore/Capture/SecurityCodes.swift
+      # The Shortcuts action's inbox is sealed to the same key and erased with it. Foundation and CryptoKit only.
+      - Sources/InglenookCore/Capture/QuietInbox.swift
       - Assets/Widget/Assets.xcassets
     entitlements:
       path: Platforms/iOS/InglenookShare.entitlements
