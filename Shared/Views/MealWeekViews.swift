@@ -35,7 +35,7 @@ struct MealLineLabel: View {
 struct AllergyMark: View {
     var body: some View {
         Label {
-            Text("Check for allergies")
+            Text("Check for allergies").fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: "exclamationmark.triangle").foregroundStyle(Brand.emberInk)
         }

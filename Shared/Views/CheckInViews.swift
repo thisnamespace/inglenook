@@ -389,10 +389,10 @@ struct CheckInEditor: View {
                 Section {
                     DatePicker("First ask", selection: $start, displayedComponents: .hourAndMinute)
                     DatePicker("Last ask", selection: $last, in: start..., displayedComponents: .hourAndMinute)
-                    Toggle("Start after the day's last event", isOn: $afterLastEvent)
+                    Toggle(isOn: $afterLastEvent) { Text("Start after the day's last event").fixedSize(horizontal: false, vertical: true) }
                     // Part of Extra support: absent while that feature is off, and what was saved is kept.
                     if model.extraSupport.has(.keepAsking) {
-                        Toggle("Keep asking until answered", isOn: $keepAsking)
+                        Toggle(isOn: $keepAsking) { Text("Keep asking until answered").fixedSize(horizontal: false, vertical: true) }
                     }
                     if keepAsking, model.extraSupport.has(.keepAsking) {
                         Stepper("Every \(gap) minutes", value: $gap, in: CheckInPlanner.shortestGap...120, step: 5)

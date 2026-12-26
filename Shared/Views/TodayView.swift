@@ -600,6 +600,7 @@ struct TodayView: View {
         if model.extraSupport.has(.sitWithMe)
             || (model.extraSupport.has(.roughDay) && !model.roughDayProposal(now: now).isEmpty) {
             Section {
+                // Their words are in ink: the tint on the system's grey fill fails the contrast audit.
                 // Two real buttons side by side, stacked at the largest text sizes, in place
                 // of two lines of tinted text in a card.
                 let layout = typeSize.isAccessibilitySize
@@ -608,13 +609,13 @@ struct TodayView: View {
                 layout {
                     if model.extraSupport.has(.sitWithMe) {
                         Button { sitting = true } label: {
-                            Text("Sit with me").frame(maxWidth: .infinity)
+                            Text("Sit with me").foregroundStyle(Color.primary).frame(maxWidth: .infinity)
                         }
                         .accessibilityHint("A timed session for one task, with Inglenook counting down beside you")
                     }
                     if model.extraSupport.has(.roughDay), !model.roughDayProposal(now: now).isEmpty {
                         Button { roughDay = model.roughDayProposal() } label: {
-                            Text("Rough day?").frame(maxWidth: .infinity)
+                            Text("Rough day?").foregroundStyle(Color.primary).frame(maxWidth: .infinity)
                         }
                         .accessibilityHint("Moves what can wait to tomorrow")
                     }

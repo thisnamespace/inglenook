@@ -137,6 +137,7 @@ struct ValueRow: View {
                 Text("\(Text(label))\n\(Text(value).foregroundStyle(Brand.inkMuted))")
                     // Read as it is side by side: "Name, value".
                     .accessibilityLabel("\(label), \(value)")
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 HStack(alignment: .firstTextBaseline) {
