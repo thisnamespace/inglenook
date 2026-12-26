@@ -1,6 +1,7 @@
 import Foundation
 import InglenookCore
 import Observation
+import UserNotifications
 #if os(macOS)
 import AppKit
 import InglenookSocket
@@ -305,6 +306,13 @@ final class AppModel {
     /// shown as a free day.
     private(set) var systemRefusesCalendars = false
     private(set) var systemRefusesReminders = false
+    /// Where the walk-through was when Inglenook locked, for it to open on again. In memory only.
+    var reopenSetUp: SetUpPlace?
+    /// True after Lock now, until Inglenook is left or Unlock is tapped, so the lock screen doesn't
+    /// ask for Face ID at once and open again.
+    var staysLocked = false
+    /// Goes up with each erase, so every window goes back to Today, where the welcome opens.
+    private(set) var erasures = 0
     /// The stars the last ticked chore earned, for To do's "+1 star" with Undo. Cleared after a moment.
     var lastStar: StarAward?
 
@@ -329,6 +337,7 @@ final class AppModel {
         guard !isUITest else { return }
         guard state != .unlocking else { return }
         state = .unlocking
+        staysLocked = false
         do {
             let key = try await keyVault.unlock(reason: "Unlock Inglenook")
             do {
@@ -455,6 +464,7 @@ final class AppModel {
     /// The app went to the background. With "At once", the key and all decrypted data leave
     /// memory now. With a grace they stay until its time is up; reading aloud stops either way.
     func leftForeground() {
+        staysLocked = false
         guard state == .unlocked else { return }
         if vault.app.lockAfter == .atOnce {
             lock()
@@ -481,6 +491,12 @@ final class AppModel {
         }
     }
 
+    /// Lock now, in Settings: locks, and stays locked until the person taps Unlock or comes back.
+    func lockNow() {
+        lock()
+        if state == .locked { staysLocked = true }
+    }
+
     /// The phone is locking while Inglenook is still running: Inglenook locks with it, whatever
     /// the grace.
     func deviceLocked() {
@@ -500,6 +516,7 @@ final class AppModel {
         #if os(iOS)
         CheckInClipStore.eraseAll()
         #endif
+        await clearOutside()
         vaultCannotOpen = false
         state = .locked
         await unlock()
@@ -565,10 +582,29 @@ final class AppModel {
         askDraft = ""
         reopenScreen = nil
         reopenSheet = nil
+        reopenSetUp = nil
         forgetTravel()
         persist()
-        Task { await syncBriefing() }
+        // Back to Today, where a fresh Inglenook opens on the welcome.
+        selectedTab = .today
+        erasures += 1
+        Task {
+            await clearOutside()
+            await syncBriefing()
+        }
         if !keyReplaced { lock() }
+    }
+
+    /// Everything Inglenook has asked iOS to show or still to show: the briefing, nudges, check-ins,
+    /// a timer's time's-up, and the Live Activities. Each may hold a title or a name, so none stays
+    /// after an erase.
+    private func clearOutside() async {
+        guard !isUITest else { return }
+        let center = UNUserNotificationCenter.current()
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+        await TaskTimerScheduler.stop()
+        await SitWithMeActivity.stop()
     }
 
     // MARK: Adding by hand, with no brain

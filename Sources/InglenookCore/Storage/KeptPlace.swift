@@ -16,7 +16,8 @@ import Crypto
 //
 // What is kept, screen by screen: Clean up's photo ids and ticks, never a picture; a question typed
 // in Ask and not yet sent; a form being filled in (an event, a reminder or chore, a recipe); and the
-// meal week being planned, with the dish or swap open. What was typed is the family's own words, so
+// meal week being planned, with the dish or swap open; and the set-up question on screen, with a name
+// typed and not yet added. What was typed is the family's own words, so
 // it is only ever in the vault (rule 10). The conversation in Ask is kept apart from this, for as
 // long as Settings says: see `KeptThread`.
 //
@@ -39,18 +40,21 @@ public struct KeptPlace: Codable, Sendable, Equatable {
     public var form: KeptForm?
     /// The meal week being planned, and the slot, dish or swap open in it.
     public var mealWeek: MealWeekPlace?
+    /// The question the first run's walk-through was on.
+    public var setUp: SetUpPlace?
 
     public init(savedAt: Date, cleanUp: CleanUpPlace? = nil, scanKey: Data? = nil, askDraft: String? = nil,
-                form: KeptForm? = nil, mealWeek: MealWeekPlace? = nil) {
+                form: KeptForm? = nil, mealWeek: MealWeekPlace? = nil, setUp: SetUpPlace? = nil) {
         self.savedAt = savedAt
         self.cleanUp = cleanUp
         self.scanKey = scanKey
         self.askDraft = askDraft
         self.form = form
         self.mealWeek = mealWeek
+        self.setUp = setUp
     }
 
-    enum CodingKeys: String, CodingKey { case savedAt, cleanUp, scanKey, askDraft, form, mealWeek }
+    enum CodingKeys: String, CodingKey { case savedAt, cleanUp, scanKey, askDraft, form, mealWeek, setUp }
 
     /// Each part on its own: one this build can't read, such as a form a later version added, is
     /// dropped and the rest kept. A place kept before a part existed opens without it.
@@ -62,6 +66,7 @@ public struct KeptPlace: Codable, Sendable, Equatable {
         askDraft = try? c.decodeIfPresent(String.self, forKey: .askDraft)
         form = try? c.decodeIfPresent(KeptForm.self, forKey: .form)
         mealWeek = try? c.decodeIfPresent(MealWeekPlace.self, forKey: .mealWeek)
+        setUp = try? c.decodeIfPresent(SetUpPlace.self, forKey: .setUp)
     }
 
     /// True once a day has passed, or when the date is well in the future, which only a wrong clock gives.
@@ -70,7 +75,7 @@ public struct KeptPlace: Codable, Sendable, Equatable {
         return age >= Self.lifetime || age < -60 * 60
     }
 
-    public var isEmpty: Bool { cleanUp == nil && askDraft == nil && form == nil && mealWeek == nil }
+    public var isEmpty: Bool { cleanUp == nil && askDraft == nil && form == nil && mealWeek == nil && setUp == nil }
 
     /// The place to keep as Inglenook locks again, with `waiting` still in the vault from before.
     /// Nothing new keeps what was waiting. A Clean up place still waiting for Photos is carried over
@@ -105,6 +110,7 @@ public struct KeptPlace: Codable, Sendable, Equatable {
         }
         if let form { lines.append(form.listing) }
         if let mealWeek { lines.append(mealWeek.listing) }
+        if let setUp { lines.append(setUp.listing) }
         return lines
     }
 
@@ -112,6 +118,27 @@ public struct KeptPlace: Codable, Sendable, Equatable {
     public var listing: String {
         let lines = listings
         return lines.isEmpty ? "Nothing" : lines.joined(separator: "\n")
+    }
+}
+
+/// The first run's walk-through: the question it was on, and a name typed and not yet added.
+public struct SetUpPlace: Codable, Sendable, Equatable {
+    public var step: OnboardingStep
+    public var typedName: String
+
+    public init(step: OnboardingStep, typedName: String) {
+        self.step = step
+        self.typedName = typedName
+    }
+
+    /// The welcome is where it opens anyway.
+    public var isWorthKeeping: Bool {
+        step != .welcome || !typedName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var listing: String {
+        let name = typedName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return "Set-up, at \u{201C}\(step.question)\u{201D}" + (name.isEmpty ? "" : ", with \(KeptText.quoted(name)) typed")
     }
 }
 

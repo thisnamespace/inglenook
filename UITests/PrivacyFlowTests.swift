@@ -84,6 +84,12 @@ final class PrivacyFlowTests: FlowTestCase {
         snap("Erase asks first")
         erase.tap()
 
+        // Back to the start: Today, with the welcome over it, as on a first run.
+        XCTAssertTrue(app.buttons["Get started"].firstMatch.waitForExistence(timeout: 5), "The welcome doesn't open after Erase.")
+        snap("The welcome after Erase")
+        app.buttons["Finish later"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Get started"].firstMatch.waitForNonExistence(timeout: 5))
+
         openSettings()
         XCTAssertTrue(find(button(startingWith: "Connections")))
         XCTAssertTrue(button(startingWith: "Connections").label.contains("All off"), "A source is still on after Erase.")

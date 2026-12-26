@@ -122,6 +122,19 @@ struct OnboardingView: View {
         // A calendar called after someone named a moment ago is suggested as theirs, once the
         // source may be read and its calendars are in.
         .task(id: suggestKey) { suggest() }
+        // On the first run, a lock part-way keeps the question and a name not yet added, and it
+        // opens on them again after Face ID.
+        .keepsPlaceOnLock { place in
+            guard !reviewing else { return }
+            let now = SetUpPlace(step: step, typedName: newName)
+            if now.isWorthKeeping { place.setUp = now }
+        }
+        .onChange(of: model.reopenSetUp, initial: true) { _, kept in
+            guard !reviewing, let kept else { return }
+            step = kept.step
+            newName = kept.typedName
+            model.reopenSetUp = nil
+        }
         #if DEBUG
         // UI test mode only: opens on the question a screenshot is wanted of, or on the answers.
         .onAppear {
@@ -303,6 +316,8 @@ struct OnboardingView: View {
                 ForEach(manifest.accessChoices, id: \.self) { level in
                     ChoiceRow(title: manifest.label(for: level),
                               line: OnboardingStep.choiceLine(level, reminders: id == .reminders, grant: grant),
+                              note: .access(level, reminders: id == .reminders, policy: model.vault.policy,
+                                            brains: model.vault.brainsInUse.map(\.kind)),
                               selected: ticked && grant.access == level) {
                         var next = grant
                         next.access = level
@@ -389,7 +404,8 @@ struct OnboardingView: View {
         let ticked = model.vault.showsChoice(for: .briefing)
         return Section {
             ForEach(BriefingLevel.allCases, id: \.self) { level in
-                ChoiceRow(title: level.label, line: OnboardingStep.briefingLine(level), selected: ticked && now.level == level) {
+                ChoiceRow(title: level.label, line: OnboardingStep.briefingLine(level), note: .briefing(level),
+                          selected: ticked && now.level == level) {
                     Task { await model.setBriefing(level: level, hour: now.hour, minute: now.minute) }
                 }
             }
@@ -425,6 +441,7 @@ struct OnboardingView: View {
             // One sentence that wraps, not a label and a value side by side: at the largest sizes
             // on an iPad the pair cut each other short.
             Text("Answers come from \(kind.noun).")
+            ChoiceNoteText(line: kind.benefitLine, note: kind.note)
             if !model.brainAvailable {
                 NoticeRow("This device can't run Apple's on-device brain. Inglenook still shows your day and adds things by hand.", kind: .note)
             }
@@ -444,7 +461,8 @@ struct OnboardingView: View {
         let ticked = model.vault.showsChoice(for: .lock)
         return Section {
             ForEach(LockDelay.allCases) { delay in
-                ChoiceRow(title: delay.label, line: OnboardingStep.lockLine(delay), selected: ticked && now == delay) {
+                ChoiceRow(title: delay.label, line: OnboardingStep.lockLine(delay), note: .lock(delay),
+                          selected: ticked && now == delay) {
                     model.update {
                         $0.app.lockAfter = delay
                         $0.app.markAnswered(.lock)
@@ -465,6 +483,13 @@ struct OnboardingView: View {
         let vault = model.vault
         return Group {
             firstEvent
+            Section {
+                ForEach(ChosenEffects.rows(in: vault)) { row in
+                    ValueRow(row.effect.label, value: row.value)
+                }
+            } header: {
+                SectionHeader("What your choices can do")
+            }
             Section {
                 DisclosureGroup("See what you chose", isExpanded: $showsChoices) {
                     ForEach(OnboardingStep.questions) { asked in
@@ -595,6 +620,8 @@ private struct QuestionHeader: View {
 struct ChoiceRow: View {
     let title: String
     let line: String
+    /// What it can do and what it risks, on the walk-through.
+    var note: ChoiceNote?
     var selected = false
     let choose: () -> Void
 
@@ -603,7 +630,9 @@ struct ChoiceRow: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).foregroundStyle(Color.primary)
-                    if !line.isEmpty {
+                    if let note {
+                        ChoiceNoteText(line: line, note: note)
+                    } else if !line.isEmpty {
                         Text(line).font(.footnote).foregroundStyle(Brand.inkMuted)
                     }
                 }
@@ -619,6 +648,29 @@ struct ChoiceRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// What a choice gives, then what it can do in words, such as "Only looks", and what it risks.
+struct ChoiceNoteText: View {
+    let line: String
+    let note: ChoiceNote
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(line).foregroundStyle(Brand.inkMuted)
+            // Full-strength ink and a heavier weight for the effect: never colour alone.
+            Group {
+                if note.effects.isEmpty {
+                    Text(note.risk)
+                } else {
+                    Text("\(Text(note.label).fontWeight(.semibold).foregroundStyle(Color.primary)) \(note.risk)")
+                }
+            }
+            .foregroundStyle(Brand.inkMuted)
+        }
+        .font(.footnote)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

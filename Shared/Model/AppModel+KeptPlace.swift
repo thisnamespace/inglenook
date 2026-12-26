@@ -47,6 +47,7 @@ extension AppModel {
     func packKeptPlace() -> KeptPlace? {
         reopenScreen = nil
         reopenSheet = nil
+        reopenSetUp = nil
         var place = KeptPlace(savedAt: Date())
         if let packed = cleanup.packForLock() {
             place.cleanUp = packed.place
@@ -81,6 +82,11 @@ extension AppModel {
             break
         }
         kept.form = nil
+        if let setUp = kept.setUp {
+            // The walk-through opens by itself over Today until it has been seen, and takes this.
+            if !vault.app.setupHidden, !vault.app.welcomeSeen { reopenSetUp = setUp }
+            kept.setUp = nil
+        }
         if let week = kept.mealWeek {
             reopenScreen = .mealWeek(week)
             kept.mealWeek = nil

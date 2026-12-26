@@ -276,6 +276,8 @@ struct MainTabs: View {
         // Test mode only: opens what a screenshot asked for (`AppModel+ShotsForTests.swift`).
         .task { await model.openForScreenshot() }
         #endif
+        // Everything was erased: every window goes back to Today, where the welcome opens.
+        .onChange(of: model.erasures) { selection.wrappedValue = .today }
         // After a lock, the event or reminder form you were filling in opens again (Michael's decision, 23 Dec 2026).
         .reopensKeptForm()
         .focusedSceneValue(\.selectedTab, selection)
@@ -353,7 +355,7 @@ struct LockView: View {
         // Face ID can't run while the app is in the background, which is where a lock on leaving
         // happens. So Inglenook asks once it is in front, at launch and on every return.
         .onChange(of: scenePhase, initial: true) { _, phase in
-            guard phase == .active, model.state == .locked else { return }
+            guard phase == .active, model.state == .locked, !model.staysLocked else { return }
             Task { await model.unlock() }
         }
     }
