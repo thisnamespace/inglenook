@@ -191,4 +191,18 @@ struct RepositoryRulesTests {
               let types = plist["NSPrivacyAccessedAPITypes"] as? [[String: Any]] else { return [] }
         return types.first { $0["NSPrivacyAccessedAPIType"] as? String == category }?["NSPrivacyAccessedAPITypeReasons"] as? [String] ?? []
     }
+
+    /// The app switcher's snapshot must show nothing private, even with a sheet open. A cover laid
+    /// over the root view sits under sheets, so the cover has a window of its own above alerts,
+    /// shown as the scene stops being active, and the app installs it. UI tests can't take that
+    /// snapshot, so this checks the code is there.
+    @Test func theAppSwitcherCoverIsAWindowAboveSheets() throws {
+        let files = try Self.swiftFiles(in: ["Shared"])
+        let cover = try #require(files.first { $0.path.hasSuffix("Shared/PrivacyCoverWindow.swift") }, "the cover's window has moved: name its new file here")
+        #expect(cover.source.contains("UIWindow.Level.alert + 1"))
+        #expect(cover.source.contains("UIScene.willDeactivateNotification"))
+        #expect(cover.source.contains("PrivacyCover()"))
+        let app = try #require(files.first { $0.path.hasSuffix("Shared/InglenookApp.swift") })
+        #expect(app.source.contains("PrivacyCoverWindows.shared.install"))
+    }
 }
