@@ -160,4 +160,35 @@ struct RepositoryRulesTests {
         }
         return repeated
     }
+
+    /// Apple's required-reason APIs: a target whose code reads file timestamps declares it in its
+    /// privacy manifest, with C617.1 (only files in its own container or app group). The app, the
+    /// widget and the share extension each link `CaptureInbox`, which ages its files that way.
+    @Test func everyTargetThatReadsFileTimestampsDeclaresIt() throws {
+        let timestampAPIs = ["attributesOfItem", ".modificationDate", "contentModificationDateKey",
+                             "creationDateKey", "fileModificationDate", "lstat(", "fstat("]
+        let targets: [(manifest: String, folders: [String])] = [
+            ("Shared/PrivacyInfo.xcprivacy", ["Shared", "Sources/InglenookCore"]),
+            ("Widget/PrivacyInfo.xcprivacy", ["Widget", "Shared/Briefing", "Sources/InglenookCore"]),
+            ("ShareExtension/PrivacyInfo.xcprivacy", ["ShareExtension", "Sources/InglenookCore/Capture"])
+        ]
+        for target in targets {
+            let files = try Self.swiftFiles(in: target.folders)
+            let reads = files.contains { file in timestampAPIs.contains { file.source.contains($0) } }
+            let url = Self.repo.appendingPathComponent(target.manifest)
+            let manifest = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+            #expect(!manifest.isEmpty, "\(target.manifest) is missing")
+            guard reads else { continue }
+            #expect(Self.declaredReasons(in: manifest, category: "NSPrivacyAccessedAPICategoryFileTimestamp") == ["C617.1"],
+                    "\(target.manifest) must declare file timestamps with C617.1")
+        }
+    }
+
+    /// The reason codes a privacy manifest gives for one category of API, read from the plist.
+    static func declaredReasons(in manifest: String, category: String) -> [String] {
+        guard let data = manifest.data(using: .utf8),
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let types = plist["NSPrivacyAccessedAPITypes"] as? [[String: Any]] else { return [] }
+        return types.first { $0["NSPrivacyAccessedAPIType"] as? String == category }?["NSPrivacyAccessedAPITypeReasons"] as? [String] ?? []
+    }
 }
