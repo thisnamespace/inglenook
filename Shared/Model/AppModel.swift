@@ -1,6 +1,7 @@
 import Foundation
 import InglenookCore
 import Observation
+import UserNotifications
 #if os(macOS)
 import AppKit
 import InglenookSocket
@@ -292,6 +293,26 @@ final class AppModel {
     /// The event just deleted from Today, held so the delete can be undone. In memory only, for
     /// `undoWindow`, and dropped on lock (rule 6).
     private(set) var deletedEvent: DeletedEvent?
+    /// The reminder just deleted by hand, held so the delete can be undone. In memory only, for
+    /// `undoWindow`, and dropped on lock (rule 6).
+    private(set) var deletedReminder: DeletedReminder?
+    /// Goes up each time the calendars are read again because something else changed them, so a
+    /// week paged to on Today is read again with them.
+    private(set) var calendarReads = 0
+    /// The wait before reading the calendars again, so a sync that changes many events reads them once.
+    @ObservationIgnored private var rereading: Task<Void, Never>?
+    /// True when a source is on in Inglenook and iOS won't let it be read, such as after the
+    /// permission is taken away in the Settings app. The tabs say so: an unread calendar is never
+    /// shown as a free day.
+    private(set) var systemRefusesCalendars = false
+    private(set) var systemRefusesReminders = false
+    /// Where the walk-through was when Inglenook locked, for it to open on again. In memory only.
+    var reopenSetUp: SetUpPlace?
+    /// True after Lock now, until Inglenook is left or Unlock is tapped, so the lock screen doesn't
+    /// ask for Face ID at once and open again.
+    var staysLocked = false
+    /// Goes up with each erase, so every window goes back to Today, where the welcome opens.
+    private(set) var erasures = 0
     /// The stars the last ticked chore earned, for To do's "+1 star" with Undo. Cleared after a moment.
     var lastStar: StarAward?
 
@@ -303,6 +324,12 @@ final class AppModel {
         fileprivate let copies: [DeviceSources.EventCopy]
     }
 
+    struct DeletedReminder {
+        let message: String
+        let date: Date
+        fileprivate let copy: DeviceSources.ReminderCopy
+    }
+
     // MARK: Lock
 
     func unlock() async {
@@ -310,6 +337,7 @@ final class AppModel {
         guard !isUITest else { return }
         guard state != .unlocking else { return }
         state = .unlocking
+        staysLocked = false
         do {
             let key = try await keyVault.unlock(reason: "Unlock Inglenook")
             do {
@@ -354,6 +382,7 @@ final class AppModel {
         AnswerSpeaker.shared.stop()
         leftForegroundAt = nil
         deletedEvent = nil
+        deletedReminder = nil
         saveProblem = nil
         key = nil
         vault = .fresh
@@ -435,6 +464,7 @@ final class AppModel {
     /// The app went to the background. With "At once", the key and all decrypted data leave
     /// memory now. With a grace they stay until its time is up; reading aloud stops either way.
     func leftForeground() {
+        staysLocked = false
         guard state == .unlocked else { return }
         if vault.app.lockAfter == .atOnce {
             lock()
@@ -461,6 +491,12 @@ final class AppModel {
         }
     }
 
+    /// Lock now, in Settings: locks, and stays locked until the person taps Unlock or comes back.
+    func lockNow() {
+        lock()
+        if state == .locked { staysLocked = true }
+    }
+
     /// The phone is locking while Inglenook is still running: Inglenook locks with it, whatever
     /// the grace.
     func deviceLocked() {
@@ -480,6 +516,7 @@ final class AppModel {
         #if os(iOS)
         CheckInClipStore.eraseAll()
         #endif
+        await clearOutside()
         vaultCannotOpen = false
         state = .locked
         await unlock()
@@ -535,6 +572,7 @@ final class AppModel {
         reminders = []
         // Nothing from before the erase is left in memory either.
         deletedEvent = nil
+        deletedReminder = nil
         pending = []
         outbound = nil
         finishOutbound()
@@ -544,10 +582,29 @@ final class AppModel {
         askDraft = ""
         reopenScreen = nil
         reopenSheet = nil
+        reopenSetUp = nil
         forgetTravel()
         persist()
-        Task { await syncBriefing() }
+        // Back to Today, where a fresh Inglenook opens on the welcome.
+        selectedTab = .today
+        erasures += 1
+        Task {
+            await clearOutside()
+            await syncBriefing()
+        }
         if !keyReplaced { lock() }
+    }
+
+    /// Everything Inglenook has asked iOS to show or still to show: the briefing, nudges, check-ins,
+    /// a timer's time's-up, and the Live Activities. Each may hold a title or a name, so none stays
+    /// after an erase.
+    private func clearOutside() async {
+        guard !isUITest else { return }
+        let center = UNUserNotificationCenter.current()
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+        await TaskTimerScheduler.stop()
+        await SitWithMeActivity.stop()
     }
 
     // MARK: Adding by hand, with no brain
@@ -624,23 +681,25 @@ final class AppModel {
 
     /// The user's own entry from the form: a new event, or a change to the one with `id`.
     /// It still needs Calendars set to read and write.
-    func addEvent(_ draft: EventDraft, calendarID: String?, id: String? = nil) throws -> String {
+    /// - Parameter original: the event as the form opened on it, so only what was changed is written.
+    func addEvent(_ draft: EventDraft, from original: EventDraft? = nil, calendarID: String?, id: String? = nil) throws -> String {
         guard canWriteCalendar else { throw DeviceSourceError.readOnly }
-        let message = try sources.saveEvent(draft, calendarID: calendarID, id: id)
+        let message = try sources.saveEvent(draft, from: original, calendarID: calendarID, id: id)
         Task { await refresh() }
         return message
     }
 
     /// A change from the form to an event and each of its copies in the other calendars Inglenook
     /// may change, after the person tapped Change all on the card. Each copy keeps its own calendar.
-    func changeEventCopies(_ draft: EventDraft, calendarID: String?, event: FamilyEvent) throws -> String {
+    /// Only what the form changed is written: a place that differs on another copy stays.
+    func changeEventCopies(_ draft: EventDraft, from original: EventDraft, calendarID: String?, event: FamilyEvent) throws -> String {
         guard canWriteCalendar else { throw DeviceSourceError.readOnly }
         // This day of each copy, each found by its own id and occurrence date. One that can't be
         // found is named and left, never taken as the first day of its series.
         var copies = event.changeableCopies
         if !copies.contains(where: { $0.id == event.id }) { copies.insert(CalendarCopy(of: event), at: 0) }
-        let outcome = try sources.saveEventCopies(draft, copies: copies, leadID: event.id, leadCalendarID: calendarID,
-                                                  title: event.title)
+        let outcome = try sources.saveEventCopies(draft, from: original, copies: copies, leadID: event.id,
+                                                  leadCalendarID: calendarID, title: event.title)
         Task { await refresh() }
         let sentence = outcome.sentence("Saved", title: draft.cleanTitle)
         // Any copy left alone keeps the form open, saying which and why.
@@ -882,9 +941,10 @@ final class AppModel {
 
     /// The user's own entry from the form: a new reminder, or a change to the one with `id`.
     /// It still needs Reminders set to read and write.
-    func saveReminder(_ draft: ReminderDraft, listID: String?, id: String? = nil) throws -> String {
+    /// - Parameter original: the reminder as the form opened on it, so only what was changed is written.
+    func saveReminder(_ draft: ReminderDraft, from original: ReminderDraft? = nil, listID: String?, id: String? = nil) throws -> String {
         guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
-        let message = try sources.saveReminder(draft, listID: listID, id: id)
+        let message = try sources.saveReminder(draft, from: original, listID: listID, id: id)
         Task { await refreshReminders() }
         return message
     }
@@ -896,11 +956,32 @@ final class AppModel {
         Task { await refreshReminders() }
     }
 
+    /// Deletes a reminder, after the person's own second tap. What it held stays in memory for Undo.
     func deleteReminder(_ reminder: FamilyReminder) throws {
         guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
+        let copy = sources.copyOfReminder(id: reminder.id)
         try sources.deleteReminder(id: reminder.id)
+        deletedReminder = copy.map { DeletedReminder(message: "Deleted \(reminder.title)", date: Date(), copy: $0) }
         Task { await refreshReminders() }
     }
+
+    /// Adds back the reminder just deleted, within `undoWindow`. The person's own tap, on their own delete.
+    func undoDeleteReminder(_ deleted: DeletedReminder) async -> String {
+        deletedReminder = nil
+        guard Date().timeIntervalSince(deleted.date) <= Self.undoWindow else { return "This can no longer be undone here." }
+        guard canWriteReminders else { return DeviceSourceError.remindersReadOnly.localizedDescription }
+        let message: String
+        do {
+            message = try sources.restoreReminder(deleted.copy)
+        } catch {
+            message = error.localizedDescription
+        }
+        await refreshReminders()
+        return message
+    }
+
+    /// Puts the line about a deleted reminder away, and what it held with it.
+    func dismissDeletedReminder() { deletedReminder = nil }
 
     func refreshReminders() async {
         await loadReminders()
@@ -912,6 +993,7 @@ final class AppModel {
         #if DEBUG
         if isUITest, Self.seedsToDo, state == .unlocked { return reminders = Self.seededReminders() }
         #endif
+        systemRefusesReminders = state == .unlocked && remindersOn && !isUITest && !sources.remindersAllowed
         guard state == .unlocked, remindersOn else {
             reminders = []
             return
@@ -1024,7 +1106,41 @@ final class AppModel {
 
     func refresh() async {
         guard state == .unlocked else { return }
-        if vault.policy.grant(for: .calendar).access >= .read {
+        readEvents()
+        await loadReminders()
+        await syncBriefing()
+        await syncCheckIns()
+        await syncTaskTimer()
+        await runDueSkills()
+        await syncTravelTimes()
+        await syncOutsideLists()
+        await checkPricesIfDue()
+    }
+
+    /// Something outside Inglenook changed the calendars or reminders: Apple's Calendar, or someone
+    /// the calendar is shared with. Waits a moment, as one sync says so many times, then reads them
+    /// again. Reads only: nothing here writes to a calendar, so it can't set itself off.
+    func calendarStoreChanged() {
+        guard state == .unlocked else { return }
+        rereading?.cancel()
+        rereading = Task {
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            // From here on a later change starts its own wait, and doesn't stop this one part-way.
+            rereading = nil
+            guard state == .unlocked else { return }
+            readEvents()
+            await loadReminders()
+            await syncBriefing()
+            await syncTaskTimer()
+        }
+    }
+
+    /// Reads the next seven days' events, live from the calendar.
+    private func readEvents() {
+        let on = vault.policy.grant(for: .calendar).access >= .read
+        systemRefusesCalendars = on && !isUITest && !sources.calendarAllowed
+        if on {
             chooseHolidayCalendars()
             let start = Calendar.current.startOfDay(for: Date())
             let end = Calendar.current.date(byAdding: .day, value: 7, to: start) ?? start
@@ -1038,14 +1154,7 @@ final class AppModel {
         #if DEBUG
         if BoardSeed.isOn { events = BoardSeed.events() }
         #endif
-        await loadReminders()
-        await syncBriefing()
-        await syncCheckIns()
-        await syncTaskTimer()
-        await runDueSkills()
-        await syncTravelTimes()
-        await syncOutsideLists()
-        await checkPricesIfDue()
+        calendarReads += 1
     }
 
     private func context() async -> [ContextItem] {

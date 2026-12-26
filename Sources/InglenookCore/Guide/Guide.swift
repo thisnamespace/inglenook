@@ -156,7 +156,7 @@ public enum SetupStep: String, Sendable, CaseIterable, Identifiable {
 /// order. A choice is written the way Settings writes it, as it is tapped, so every source still
 /// starts off and nothing is switched on that the person didn't choose (rules 1 and 3). Fixed
 /// text: nothing here is read from the family's data.
-public enum OnboardingStep: String, Sendable, CaseIterable, Identifiable {
+public enum OnboardingStep: String, Codable, Sendable, CaseIterable, Identifiable {
     case welcome
     case people
     case calendars

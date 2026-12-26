@@ -310,10 +310,16 @@ private struct MealSlotRow: View {
 /// the ingredient names against each eater's profile, so it always says to read the label too.
 struct MealWarningsSection: View {
     let warnings: [MealWarning]
+    /// True when someone eating it has an allergy. Then the section always shows, and says so when
+    /// nothing was found: saying nothing would read as an all-clear.
+    var allergyMatters = false
 
     var body: some View {
-        if !warnings.isEmpty {
+        if !warnings.isEmpty || allergyMatters {
             Section {
+                if allergyMatters, !warnings.contains(where: \.isSerious) {
+                    NoticeRow(MealCheck.nothingFound, kind: .note)
+                }
                 ForEach(warnings) { warning in
                     NoticeRow(warning.text, kind: warning.isSerious ? .warning : .note)
                 }
@@ -376,7 +382,8 @@ struct MealSlotEditor: View {
                 TipText("One dish for a meal everyone shares. Add another when someone is having something different.")
             }
 
-            MealWarningsSection(warnings: dishes.flatMap { MealCheck.warnings(for: $0, in: model.meals, people: model.mealPeople) })
+            MealWarningsSection(warnings: dishes.flatMap { MealCheck.warnings(for: $0, in: model.meals, people: model.mealPeople) },
+                                allergyMatters: MealCheck.allergyMatters(for: dishes, people: model.mealPeople))
 
             if !twice.isEmpty {
                 Section {
@@ -512,7 +519,8 @@ struct DishEditor: View {
             }
 
             // Checked as it is edited, so a swap or a change of eaters shows at once.
-            MealWarningsSection(warnings: MealCheck.warnings(for: checked, in: model.meals, people: people))
+            MealWarningsSection(warnings: MealCheck.warnings(for: checked, in: model.meals, people: people),
+                                allergyMatters: MealCheck.allergyMatters(for: [checked], people: people))
 
             if saved != nil {
                 Section {

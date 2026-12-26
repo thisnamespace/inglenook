@@ -275,7 +275,7 @@ struct SettingsView: View {
                         ForEach(LockDelay.allCases) { Text($0.label).tag($0) }
                     }
                     .id(SettingsScreen.device.row)
-                    Button("Lock now") { model.lock() }
+                    Button("Lock now") { model.lockNow() }
                 } header: {
                     SectionHeader("This device")
                 } footer: {
@@ -381,6 +381,11 @@ struct BrainSettingsView: View {
                 SectionHeader("Standard brain")
             } footer: {
                 FooterText(footer(for: brain.kind) + " Used by every feature that hasn't a brain of its own below.")
+            }
+
+            // What it gives and what it risks, before a key or an address is asked for.
+            Section {
+                ChoiceNoteText(line: brain.kind.benefitLine, note: brain.kind.note)
             }
 
             if !brain.kind.runsOnAppleModels {

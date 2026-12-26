@@ -47,9 +47,12 @@ private struct SwitchOnChoices: View {
 struct SystemRefusedRows: View {
     @Environment(\.openURL) private var openURL
     let id: ConnectorID
+    /// True after a choice was refused, so it has to be made again. False where the source is on
+    /// in Inglenook and the permission has since been taken away.
+    var chooseAgain = true
 
     var body: some View {
-        NoticeRow("This device isn't letting Inglenook read your \(id == .reminders ? "reminders" : "calendars"). Allow it in the Settings app, then choose again.",
+        NoticeRow("This device isn't letting Inglenook read your \(id == .reminders ? "reminders" : "calendars"). Allow it in the Settings app\(chooseAgain ? ", then choose again" : " to see them here").",
                   kind: .problem)
         #if os(iOS)
         // A link the user taps: it opens Inglenook's page in the Settings app and sends nothing (rule 1).

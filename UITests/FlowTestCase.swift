@@ -369,6 +369,10 @@ class FlowTestCase: XCTestCase {
         // Swipe on the title: the tick is too small to drag the row by.
         row.swipeLeft()
         app.buttons["Delete"].firstMatch.tap()
+        // Deleting asks first, as it does for an event.
+        let confirm = app.buttons["Delete reminder"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Deleting \(title) did not ask first.", file: file, line: line)
+        confirm.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mark \(title) as")).firstMatch
             .waitForNonExistence(timeout: 5), "\(title) is still on To do after Delete.", file: file, line: line)
     }

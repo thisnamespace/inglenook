@@ -300,9 +300,7 @@ final class DeviceSources {
             reminder.calendar = store.defaultCalendarForNewReminders()
         }
         if let due = Self.date(arguments["due"]) {
-            let fields: Set<Calendar.Component> = arguments["allDay"] == "true"
-                ? [.year, .month, .day] : [.year, .month, .day, .hour, .minute]
-            reminder.dueDateComponents = Calendar.current.dateComponents(fields, from: due)
+            Self.setDue(due, hasTime: arguments["allDay"] != "true", on: reminder)
         }
         try store.save(reminder, commit: true)
         return ("Added reminder: \(title)", reminder.calendarItemIdentifier)
@@ -328,8 +326,7 @@ final class DeviceSources {
         if !title.isEmpty { reminder.title = title }
         if let due {
             let dayOnly = reminder.dueDateComponents.map { $0.hour == nil } ?? false
-            let fields: Set<Calendar.Component> = dayOnly ? [.year, .month, .day] : [.year, .month, .day, .hour, .minute]
-            reminder.dueDateComponents = Calendar.current.dateComponents(fields, from: due)
+            Self.setDue(due, hasTime: !dayOnly, on: reminder)
         }
         try store.save(reminder, commit: true)
         return "Changed \(was)"
@@ -372,26 +369,31 @@ final class DeviceSources {
 
     /// A new event, or a change to the one with `id`. A change to a repeating event changes only
     /// that one occurrence, and only in a calendar that can be changed.
-    func saveEvent(_ draft: EventDraft, calendarID: String?, id: String? = nil) throws -> String {
+    /// - Parameter original: the event as the form opened on it, so only what was changed there is
+    ///   written. Nil, for a form put back after a lock, compares with the event as it is now.
+    func saveEvent(_ draft: EventDraft, from original: EventDraft? = nil, calendarID: String?, id: String? = nil) throws -> String {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
         if let problem = draft.problems.first { throw DeviceSourceError.invalid(problem) }
-        return try save(draft, calendarID: calendarID, into: id.map { try occurrence($0) })
+        return try save(draft, from: original, calendarID: calendarID, into: id.map { try occurrence($0) })
     }
 
     /// Change all copies, from the form: this day of each copy, each found on its own by its own
     /// identifier and occurrence date. A copy that can't be found is named and left; the rest change.
-    /// - Parameter leadCalendarID: the calendar picked in the form, for the copy the form opened.
-    func saveEventCopies(_ draft: EventDraft, copies: [CalendarCopy], leadID: String, leadCalendarID: String?,
-                         title: String) throws -> CopiesOutcome {
+    /// Only what the form changed is written, so a place or a title that differs on another copy stays.
+    /// - Parameters:
+    ///   - original: the event as the form opened on it.
+    ///   - leadCalendarID: the calendar picked in the form, for the copy the form opened.
+    func saveEventCopies(_ draft: EventDraft, from original: EventDraft, copies: [CalendarCopy], leadID: String,
+                         leadCalendarID: String?, title: String) throws -> CopiesOutcome {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
         if let problem = draft.problems.first { throw DeviceSourceError.invalid(problem) }
         return OccurrenceCopies.each(copies, title: title, in: EventKitOccurrences(store: store)) { copy, event in
-            _ = try save(draft, calendarID: copy.id == leadID ? leadCalendarID : copy.calendarID, into: event)
+            _ = try save(draft, from: original, calendarID: copy.id == leadID ? leadCalendarID : copy.calendarID, into: event)
         }
     }
 
     /// Saves a new event, or a change to `existing`: one occurrence, already found.
-    private func save(_ draft: EventDraft, calendarID: String?, into existing: EKEvent?) throws -> String {
+    private func save(_ draft: EventDraft, from original: EventDraft?, calendarID: String?, into existing: EKEvent?) throws -> String {
         let chosen = calendarID.flatMap { store.calendar(withIdentifier: $0) }
         // A change with no calendar picked stays where it is.
         guard let calendar = (chosen?.allowsContentModifications == true ? chosen : nil)
@@ -409,20 +411,33 @@ final class DeviceSources {
                 throw DeviceSourceError.invalid("\(existing.title ?? "This event") repeats, and Inglenook changes one day at a time, so it can't move this day to another calendar. Nothing was changed.")
             }
             event = existing
+            // Only the fields changed on the form. The rest stays as the calendar has it now.
+            let edit = EventEdit(draft, from: original ?? Self.draft(of: existing))
+            if let title = edit.title { event.title = title }
+            if let times = edit.times { Self.set(times, on: event) }
+            if let place = edit.location { event.location = place.isEmpty ? nil : place }
         } else {
             event = EKEvent(eventStore: store)
+            event.title = draft.cleanTitle
+            Self.set(EventEdit.Times(start: draft.start, end: draft.end, isAllDay: draft.isAllDay), on: event)
+            let place = draft.location?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !place.isEmpty { event.location = place }
         }
-        event.title = draft.cleanTitle
-        event.isAllDay = draft.isAllDay
-        event.startDate = draft.start
-        event.endDate = draft.isAllDay ? max(draft.end, draft.start) : max(draft.end, draft.start.addingTimeInterval(60))
         if event.calendar?.calendarIdentifier != calendar.calendarIdentifier { event.calendar = calendar }
-        if let location = draft.location {
-            let place = location.trimmingCharacters(in: .whitespacesAndNewlines)
-            if place != (event.location ?? "") { event.location = place.isEmpty ? nil : place }
-        }
         try store.save(event, span: .thisEvent, commit: true)
         return existing == nil ? "Added \(draft.cleanTitle) to \(calendar.title)" : "Saved \(draft.cleanTitle)"
+    }
+
+    private static func set(_ times: EventEdit.Times, on event: EKEvent) {
+        event.isAllDay = times.isAllDay
+        event.startDate = times.start
+        event.endDate = times.end
+    }
+
+    /// An event as the form would open on it.
+    private static func draft(of event: EKEvent) -> EventDraft {
+        EventDraft(title: event.title ?? "Untitled", start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
+                   location: event.location ?? "")
     }
 
     /// The calendars whose events Inglenook may change or delete.
@@ -438,15 +453,40 @@ final class DeviceSources {
         return await ReminderReader.current(store: store, personTags: personTags, now: now)
     }
 
-    private static func rule(for kind: ReminderRepeat) -> EKRecurrenceRule? {
+    /// - Parameter end: when the repeats stop, carried over from the rule this one replaces.
+    private static func rule(for kind: ReminderRepeat, end: EKRecurrenceEnd? = nil) -> EKRecurrenceRule? {
         switch kind {
         case .never, .other: nil
-        case .daily: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil)
-        case .weekly: EKRecurrenceRule(recurrenceWith: .weekly, interval: 1, end: nil)
-        case .fortnightly: EKRecurrenceRule(recurrenceWith: .weekly, interval: 2, end: nil)
-        case .monthly: EKRecurrenceRule(recurrenceWith: .monthly, interval: 1, end: nil)
-        case .yearly: EKRecurrenceRule(recurrenceWith: .yearly, interval: 1, end: nil)
+        case .daily: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: end)
+        case .weekly: EKRecurrenceRule(recurrenceWith: .weekly, interval: 1, end: end)
+        case .fortnightly: EKRecurrenceRule(recurrenceWith: .weekly, interval: 2, end: end)
+        case .monthly: EKRecurrenceRule(recurrenceWith: .monthly, interval: 1, end: end)
+        case .yearly: EKRecurrenceRule(recurrenceWith: .yearly, interval: 1, end: end)
         }
+    }
+
+    /// The due time of a reminder that has one, or nil when it is due on a day or not at all.
+    private static func dueTime(of reminder: EKReminder) -> Date? {
+        guard let parts = reminder.dueDateComponents, parts.hour != nil else { return nil }
+        return Calendar.current.date(from: parts)
+    }
+
+    /// Sets when a reminder is due, and moves its alarm with it: a due time alone doesn't ring
+    /// (`ReminderAlarms`). An early alarm or one for a place, set in Apple's Reminders, is kept.
+    private static func setDue(_ due: Date?, hasTime: Bool, on reminder: EKReminder) {
+        let old = dueTime(of: reminder)
+        let fields: Set<Calendar.Component> = hasTime ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day]
+        reminder.dueDateComponents = due.map { Calendar.current.dateComponents(fields, from: $0) }
+        let alarms = reminder.alarms ?? []
+        let plan = ReminderAlarms.plan(
+            alarms.map { alarm in
+                if alarm.structuredLocation != nil { return ReminderAlarms.Alarm() }
+                if let date = alarm.absoluteDate { return ReminderAlarms.Alarm(date: date) }
+                return ReminderAlarms.Alarm(offset: alarm.relativeOffset)
+            },
+            from: old, to: dueTime(of: reminder))
+        for index in plan.remove { reminder.removeAlarm(alarms[index]) }
+        if let time = plan.add { reminder.addAlarm(EKAlarm(absoluteDate: time)) }
     }
 
     func writableReminderLists() -> [CalendarInfo] {
@@ -465,7 +505,9 @@ final class DeviceSources {
     }
 
     /// Adds a reminder, or changes the one with `id`.
-    func saveReminder(_ draft: ReminderDraft, listID: String?, id: String? = nil) throws -> String {
+    /// - Parameter original: the reminder as the form opened on it, so only what was changed there
+    ///   is written. Nil compares with the reminder as it is now.
+    func saveReminder(_ draft: ReminderDraft, from original: ReminderDraft? = nil, listID: String?, id: String? = nil) throws -> String {
         guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }
         if let problem = draft.problems.first { throw DeviceSourceError.invalid(problem) }
 
@@ -478,22 +520,30 @@ final class DeviceSources {
         }
         let chosen = listID.flatMap { store.calendar(withIdentifier: $0) }
         if let list = chosen, list.allowsContentModifications {
-            reminder.calendar = list
+            if reminder.calendar?.calendarIdentifier != list.calendarIdentifier { reminder.calendar = list }
         } else if reminder.calendar == nil {
             guard let list = store.defaultCalendarForNewReminders() else { throw DeviceSourceError.notFound }
             reminder.calendar = list
         }
 
-        reminder.title = draft.cleanTitle
-        if let due = draft.due {
-            let fields: Set<Calendar.Component> = draft.dueHasTime ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day]
-            reminder.dueDateComponents = Calendar.current.dateComponents(fields, from: due)
-        } else {
-            reminder.dueDateComponents = nil
-        }
-        // A rule Inglenook can't describe is kept unless the user picked a different one.
-        if draft.repeats != .other {
+        if id == nil {
+            reminder.title = draft.cleanTitle
+            Self.setDue(draft.due, hasTime: draft.dueHasTime, on: reminder)
             reminder.recurrenceRules = Self.rule(for: draft.repeats).map { [$0] }
+        } else {
+            // Only the fields changed on the form. A new title leaves the repeats and their end as they are.
+            let edit = ReminderEdit(draft, from: original ?? ReminderDraft(of: ReminderReader.reminder(from: reminder, personTags: [:])))
+            if let title = edit.title { reminder.title = title }
+            if let due = edit.due { Self.setDue(due.date, hasTime: due.hasTime, on: reminder) }
+            let rule = reminder.recurrenceRules?.first
+            if let repeats = edit.repeats {
+                reminder.recurrenceRules = Self.rule(for: repeats, end: rule?.recurrenceEnd).map { [$0] }
+            } else if edit.movesDay, let rule {
+                // "Every week" on a Monday, moved to a Tuesday, is every Tuesday from then. A rule
+                // Inglenook can't describe is kept as it is.
+                let kind = ReminderReader.repeatKind(of: rule)
+                if let moved = Self.rule(for: kind, end: rule.recurrenceEnd) { reminder.recurrenceRules = [moved] }
+            }
         }
         try store.save(reminder, commit: true)
         return (id == nil ? "Added " : "Changed ") + draft.cleanTitle
@@ -510,6 +560,60 @@ final class DeviceSources {
         guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }
         guard let reminder = store.calendarItem(withIdentifier: id) as? EKReminder else { throw DeviceSourceError.notFound }
         try store.remove(reminder, commit: true)
+    }
+
+    /// What a reminder held when it was deleted by hand, so Undo can add it back. Held in memory by
+    /// the model for a few minutes and never stored (rule 6).
+    struct ReminderCopy {
+        let title: String
+        let listID: String
+        let due: DateComponents?
+        let start: DateComponents?
+        let notes: String?
+        let location: String?
+        let url: URL?
+        let timeZone: TimeZone?
+        let priority: Int
+        let alarms: [EKAlarm]
+        let rules: [EKRecurrenceRule]
+        let completed: Date?
+    }
+
+    func copyOfReminder(id: String) -> ReminderCopy? {
+        guard remindersAllowed, let reminder = store.calendarItem(withIdentifier: id) as? EKReminder,
+              let list = reminder.calendar else { return nil }
+        return ReminderCopy(
+            title: reminder.title ?? "Untitled", listID: list.calendarIdentifier,
+            due: reminder.dueDateComponents, start: reminder.startDateComponents,
+            notes: reminder.notes, location: reminder.location, url: reminder.url, timeZone: reminder.timeZone,
+            priority: reminder.priority,
+            alarms: (reminder.alarms ?? []).compactMap { $0.copy() as? EKAlarm },
+            rules: (reminder.recurrenceRules ?? []).compactMap { $0.copy() as? EKRecurrenceRule },
+            completed: reminder.isCompleted ? reminder.completionDate : nil)
+    }
+
+    /// Undo for a delete by hand: adds the reminder back to the list it was in, with its repeats.
+    /// Tags, pictures and subtasks don't come back: iOS lets no app read them.
+    func restoreReminder(_ copy: ReminderCopy) throws -> String {
+        guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }
+        guard let list = store.calendar(withIdentifier: copy.listID), list.allowsContentModifications else {
+            throw DeviceSourceError.invalid("The list it was in can no longer be changed, so Inglenook couldn't add \(copy.title) back.")
+        }
+        let reminder = EKReminder(eventStore: store)
+        reminder.calendar = list
+        reminder.title = copy.title
+        reminder.startDateComponents = copy.start
+        reminder.dueDateComponents = copy.due
+        reminder.notes = copy.notes
+        reminder.location = copy.location
+        reminder.url = copy.url
+        reminder.timeZone = copy.timeZone
+        reminder.priority = copy.priority
+        for alarm in copy.alarms { reminder.addAlarm(alarm) }
+        reminder.recurrenceRules = copy.rules.isEmpty ? nil : copy.rules
+        if let completed = copy.completed { reminder.completionDate = completed }
+        try store.save(reminder, commit: true)
+        return "Added \(copy.title) back to \(list.title)."
     }
 
     // MARK: A Reminders list kept in step with the shopping list (ListBridge, docs/plans/meals.md section 7)

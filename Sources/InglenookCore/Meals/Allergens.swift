@@ -94,17 +94,21 @@ public enum Allergen: String, Codable, Sendable, CaseIterable, Hashable {
     private static let sure: [String: [Allergen]] = table([
         (.cereals, ["wheat", "flour", "bread", "breadcrumb", "pasta", "spaghetti", "penne", "macaroni", "lasagne", "noodle",
                     "couscous", "barley", "rye", "oat", "semolina", "bulgur", "spelt", "cracker", "biscuit", "croissant",
-                    "bagel", "pitta", "naan", "tortilla", "wrap", "crumpet", "baguette", "roll", "bun", "pastry", "loaf"]),
+                    "bagel", "pitta", "naan", "tortilla", "wrap", "crumpet", "baguette", "roll", "bun", "pastry", "loaf",
+                    "porridge", "oatmeal", "oatcake", "ciabatta", "focaccia", "sourdough", "chapati", "crouton", "seitan",
+                    "panko", "udon", "ramen", "tagliatelle", "fusilli", "linguine", "fettuccine", "ravioli", "tortellini",
+                    "farfalle", "rigatoni", "orzo"]),
         (.crustaceans, ["prawn", "shrimp", "crab", "lobster", "langoustine", "crayfish", "scampi"]),
-        (.eggs, ["egg", "mayonnaise", "meringue"]),
+        (.eggs, ["egg", "mayonnaise", "meringue", "omelette", "frittata"]),
         (.fish, ["fish", "salmon", "cod", "haddock", "tuna", "mackerel", "sardine", "anchovy", "trout", "bass", "plaice",
                  "pollock", "kipper", "herring"]),
         (.peanuts, ["peanut", "groundnut"]),
         (.soya, ["soya", "soy", "tofu", "edamame", "miso", "tempeh"]),
         (.milk, ["milk", "butter", "cheese", "cheddar", "mozzarella", "parmesan", "feta", "halloumi", "paneer", "cream",
-                 "yoghurt", "yogurt", "custard", "ghee", "mascarpone", "ricotta", "brie", "stilton", "fraiche"]),
+                 "yoghurt", "yogurt", "custard", "ghee", "mascarpone", "ricotta", "brie", "stilton", "fraiche",
+                 "buttermilk", "camembert", "gouda", "gruyere", "emmental", "whey", "kefir"]),
         (.treeNuts, ["almond", "hazelnut", "walnut", "cashew", "pecan", "pistachio", "macadamia", "brazil", "chestnut", "nut",
-                     "marzipan", "praline"]),
+                     "marzipan", "praline", "frangipane"]),
         (.celery, ["celery", "celeriac"]),
         (.mustard, ["mustard"]),
         (.sesame, ["sesame", "tahini", "hummus", "houmous"]),
@@ -116,7 +120,8 @@ public enum Allergen: String, Codable, Sendable, CaseIterable, Hashable {
     /// Made foods that usually have an allergen in them.
     private static let likely: [String: [Allergen]] = table([
         (.cereals, ["sausage", "burger", "meatball", "gravy", "stuffing", "pizza", "cake", "scone", "muffin", "pie",
-                    "crumble", "beer", "cereal", "granola", "muesli", "nugget", "finger"]),
+                    "crumble", "beer", "cereal", "granola", "muesli", "nugget", "finger", "gnocchi", "malt"]),
+        (.peanuts, ["satay"]),
         (.eggs, ["cake", "muffin", "pancake", "quiche", "brioche"]),
         (.milk, ["chocolate", "pesto", "cake", "scone", "pizza", "quiche", "korma"]),
         (.treeNuts, ["pesto", "korma", "granola", "muesli", "nougat"]),
@@ -232,6 +237,17 @@ public struct MealWarning: Sendable, Hashable, Identifiable {
 /// Checks a dish against the profiles of the people eating it.
 public enum MealCheck {
     public static let caution = "A help, not a promise. Names can't say what is in a packet, so read the label."
+
+    /// Said for a dish an allergic person is eating when the check found nothing, so silence is
+    /// never taken as an all-clear.
+    public static let nothingFound = "Nothing was found in the ingredient names, which isn't the same as safe. This check misses some foods, so read the label."
+
+    /// Whether someone eating one of these has an allergy on their profile.
+    public static func allergyMatters(for dishes: [Dish], people: [FamilyProfile]) -> Bool {
+        people.contains { person in
+            person.allergies.contains { !$0.text.isEmpty } && dishes.contains { $0.eaters.contains(person.id) }
+        }
+    }
 
     /// What each eater will have, with their swap applied. Nil when there is no recipe to read.
     static func ingredients(for person: UUID, at dish: Dish, in book: MealBook) -> [Ingredient]? {
