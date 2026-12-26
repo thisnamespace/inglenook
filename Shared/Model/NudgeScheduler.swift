@@ -5,7 +5,7 @@ import UserNotifications
 /// Schedules nudges as local notifications, as `BriefingScheduler` does for the morning
 /// briefing. No push server: `NudgeBuilder` works them out on the device while Inglenook is
 /// unlocked, and iOS holds them until the morning notification time, or a minute or two for a
-/// new clash that starts before then.
+/// new clash that starts before then (held to 07:00 if found overnight, unless it starts before 08:00).
 enum NudgeScheduler {
     static let prefix = LockScreenItem.nudgePrefix
 

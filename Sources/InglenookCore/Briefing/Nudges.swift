@@ -140,8 +140,8 @@ public struct NudgePlan: Sendable, Equatable {
 }
 
 /// Decides which nudges are due and words them. Plain code, no AI. Every nudge arrives at the
-/// morning notification time, except a new clash that starts before then, which arrives at once.
-/// None is sent with the briefing level off.
+/// morning notification time, except a new clash that starts before then, which arrives at once,
+/// or at 07:00 if it was found overnight (see `quietUntil`). None is sent with the briefing level off.
 public enum NudgeBuilder {
     /// How far ahead a birthday counts: the morning it arrives and this many days after.
     public static let birthdayDaysAhead = 3
@@ -150,6 +150,11 @@ public enum NudgeBuilder {
     public static let maxChoreLines = 3
     /// Sent keys older than this are forgotten. Every key includes a date, so it can't come round again.
     public static let keepDays = 35
+    /// Overnight, from 22:00 to 07:00, a new clash that would be nudged at once waits until 07:00,
+    /// unless its event starts before 08:00 (Michael's decision, 26 Dec 2026).
+    public static let quietFromHour = 22
+    public static let quietUntilHour = 7
+    public static let urgentBeforeHour = 8
 
     public static func plan(now: Date, settings: NudgeSettings, briefing: BriefingSettings,
                             events: [FamilyEvent], reminders: [FamilyReminder], birthdayCalendarIDs: Set<String> = [],
@@ -178,8 +183,13 @@ public enum NudgeBuilder {
                         && sent[item.key] == nil
                         && item.clash.second.start > soon
                 }
+                let quiet = quietUntil(now: now, calendar: calendar)
                 for item in due.prefix(maxClashNudges) {
-                    let when = item.clash.second.start > fire ? fire : soon
+                    var when = item.clash.second.start > fire ? fire : soon
+                    if when == soon, let quiet, let urgent = calendar.date(bySettingHour: urgentBeforeHour, minute: 0, second: 0, of: quiet),
+                       item.clash.second.start >= urgent {
+                        when = quiet
+                    }
                     nudges.append(clashNudge(item.clash, key: item.key, fire: when, level: briefing.level, calendar: calendar))
                 }
             }
@@ -221,6 +231,13 @@ public enum NudgeBuilder {
     static func soonFire(after now: Date, calendar: Calendar) -> Date {
         let next = calendar.dateInterval(of: .minute, for: now)?.end ?? now
         return next.addingTimeInterval(60)
+    }
+
+    /// 07:00 next, when `now` is in the quiet hours (22:00 up to 07:00); nil outside them.
+    static func quietUntil(now: Date, calendar: Calendar) -> Date? {
+        let hour = calendar.component(.hour, from: now)
+        guard hour >= quietFromHour || hour < quietUntilHour else { return nil }
+        return nextMorning(after: now, hour: quietUntilHour, minute: 0, calendar: calendar)
     }
 
     /// Today at the briefing time if that's still ahead, otherwise tomorrow.

@@ -186,6 +186,70 @@ struct NudgeTests {
         #expect(second.nudges.isEmpty)
     }
 
+    // MARK: Overnight clashes (Michael's decision, 26 Dec 2026)
+
+    /// A pair of clashing events, the first at `start` (UTC), the second half an hour later.
+    func pair(_ start: String) -> [FamilyEvent] {
+        let first = date(start)
+        func iso(_ date: Date) -> String { ISO8601DateFormatter().string(from: date) }
+        return [
+            event("n1-\(start)", "Swimming", iso(first), iso(first.addingTimeInterval(3_600)), person: "Ella"),
+            event("n2-\(start)", "Piano", iso(first.addingTimeInterval(1_800)), iso(first.addingTimeInterval(5_400)), person: "Ella")
+        ]
+    }
+
+    func clashRun(_ at: String, _ events: [FamilyEvent], _ history: NudgeHistory, hour: Int = 9, minute: Int = 30) -> NudgePlan {
+        NudgeBuilder.plan(now: date(at), settings: NudgeSettings(newClash: true),
+                          briefing: BriefingSettings(level: .details, hour: hour, minute: minute),
+                          events: events, reminders: [], history: history, calendar: utc)
+    }
+
+    /// When a clash between `events` found at `found` is nudged, with the briefing at `hour`:`minute`.
+    func clashFire(found: String, events: [FamilyEvent], hour: Int = 9, minute: Int = 30) throws -> Date {
+        let earlier = ISO8601DateFormatter().string(from: date(found).addingTimeInterval(-600))
+        let learnt = clashRun(earlier, [events[0]], .empty, hour: hour, minute: minute)
+        let result = clashRun(found, events, learnt.history, hour: hour, minute: minute)
+        return try #require(result.nudges.first).fire
+    }
+
+    /// Found at 01:00, its second event at 06:30: before 08:00, so straight away.
+    @Test func anOvernightClashBeforeEightIsNudgedStraightAway() throws {
+        #expect(try clashFire(found: "2026-12-11T01:00:00Z", events: pair("2026-12-11T06:00:00Z")) == date("2026-12-11T01:02:00Z"))
+    }
+
+    /// Found at 01:00, its second event at 09:00 and the briefing at 09:30: held until 07:00.
+    @Test func anOvernightClashFromEightWaitsUntilSeven() throws {
+        #expect(try clashFire(found: "2026-12-11T01:00:00Z", events: pair("2026-12-11T08:30:00Z")) == date("2026-12-11T07:00:00Z"))
+        // With the briefing at 07:00 it is the morning time anyway.
+        #expect(try clashFire(found: "2026-12-11T01:00:00Z", events: pair("2026-12-11T08:30:00Z"), hour: 7, minute: 0)
+                == date("2026-12-11T07:00:00Z"))
+        // Exactly 08:00 is not before 08:00.
+        #expect(try clashFire(found: "2026-12-11T01:00:00Z", events: pair("2026-12-11T07:30:00Z")) == date("2026-12-11T07:00:00Z"))
+        // Found at 22:00 the night before, it waits for the next 07:00 too.
+        #expect(try clashFire(found: "2026-12-10T22:00:00Z", events: pair("2026-12-11T08:30:00Z")) == date("2026-12-11T07:00:00Z"))
+    }
+
+    /// At 21:59 the quiet hours haven't started: straight away, though it fires after 22:00.
+    @Test func aClashFoundAtNineFiftyNineIsNudgedStraightAway() throws {
+        #expect(try clashFire(found: "2026-12-10T21:59:00Z", events: pair("2026-12-11T08:30:00Z")) == date("2026-12-10T22:01:00Z"))
+    }
+
+    /// At 07:00 exactly the quiet hours are over: straight away.
+    @Test func aClashFoundAtSevenIsNudgedStraightAway() throws {
+        #expect(try clashFire(found: "2026-12-11T07:00:00Z", events: pair("2026-12-11T08:30:00Z")) == date("2026-12-11T07:02:00Z"))
+    }
+
+    /// Planned again before 07:00 it keeps its time, and once 07:00 has come it isn't sent twice.
+    @Test func aHeldClashIsSentOnce() {
+        let events = pair("2026-12-11T08:30:00Z")
+        let learnt = clashRun("2026-12-11T00:50:00Z", [events[0]], .empty)
+        let held = clashRun("2026-12-11T01:00:00Z", events, learnt.history)
+        #expect(held.nudges.map(\.fire) == [date("2026-12-11T07:00:00Z")])
+        let again = clashRun("2026-12-11T03:00:00Z", events, held.history)
+        #expect(again.nudges.map(\.fire) == [date("2026-12-11T07:00:00Z")])
+        #expect(clashRun("2026-12-11T07:00:00Z", events, again.history).nudges.isEmpty)
+    }
+
     @Test func clashAtCountsOnlyHasNoTitlesOrNames() throws {
         let first = plan(NudgeSettings(newClash: true), level: .summary, events: [clashing[0]])
         let second = plan(NudgeSettings(newClash: true), level: .summary, events: clashing, history: first.history)
