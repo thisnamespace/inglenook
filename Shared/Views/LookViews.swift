@@ -227,7 +227,12 @@ struct LookSettingsView: View {
     }
 
     private func hear(_ voice: SpokenVoice) {
-        AnswerSpeaker.shared.speak(VoiceSettingsSection.sample, voice: voice)
+        // A made voice is heard in its own way of speaking, as it reads answers.
+        if case .made(let made, let fallback) = voice {
+            AnswerSpeaker.shared.hear(VoiceSettingsSection.sample, by: made, fallback: fallback)
+        } else {
+            AnswerSpeaker.shared.speak(VoiceSettingsSection.sample, voice: voice)
+        }
     }
 }
 
