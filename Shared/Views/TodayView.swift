@@ -502,7 +502,7 @@ struct TodayView: View {
     }
 
     /// Today itself, in the order it is needed: what waits for you, the day's events, what is
-    /// still to do, meals, then support.
+    /// still to do, support, then Around the house.
     @ViewBuilder private var todaySections: some View {
         SetupSection()
 
@@ -584,8 +584,6 @@ struct TodayView: View {
 
         GiftPromptSection()
 
-        MealsTodaySection()
-
         BillsTodaySection()
 
         if !model.extraSupport.asked {
@@ -621,6 +619,11 @@ struct TodayView: View {
                 .listRowInsets(EdgeInsets())
             }
         }
+
+        // At the foot, in place of the Meals section: a way in to every family feature, each
+        // opened within Today (design pass, 26 Dec 2026). In a wide window it is in the second
+        // column, beside the day.
+        AroundTheHouseSection(openDaysOut: { findingDayOut = true })
 
         if !calendarOn, model.vault.whyOff(.calendar) == .chosen {
             // Off by choice: one line, which opens Calendars in Settings (`SwitchOnInPlace.swift`).
