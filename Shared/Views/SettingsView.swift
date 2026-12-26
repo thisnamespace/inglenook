@@ -348,6 +348,7 @@ struct SettingsView: View {
 
 struct BrainSettingsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var checking = false
     @State private var checkResult: String?
     @State private var checkWorked = false
@@ -358,11 +359,21 @@ struct BrainSettingsView: View {
         let brain = model.vault.brain
         Form {
             Section {
-                Picker("Brain", selection: Binding(
+                let choice = Binding(
                     get: { brain.kind },
                     set: { kind in model.setStandardBrain { $0 = BrainSettings(kind: kind, ollamaHost: $0.ollamaHost) } }
-                )) {
-                    ForEach(BrainKind.allCases, id: \.self) { Text($0.name).tag($0) }
+                )
+                // At the accessibility sizes a menu's value is one line, and cut "Apple's on-device
+                // brain" to "Apple…brain". There the brains are rows, which wrap.
+                if textSize.isAccessibilitySize {
+                    Picker("Brain", selection: choice) {
+                        ForEach(BrainKind.allCases, id: \.self) { Text($0.name).tag($0) }
+                    }
+                    .pickerStyle(.inline)
+                } else {
+                    Picker("Brain", selection: choice) {
+                        ForEach(BrainKind.allCases, id: \.self) { Text($0.name).tag($0) }
+                    }
                 }
             } header: {
                 SectionHeader("Standard brain")

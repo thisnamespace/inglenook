@@ -1477,9 +1477,13 @@ final class AccessibilityAuditTests: XCTestCase {
         open("Settings", in: app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Brain'")).firstMatch, in: app)
         settle(app)
+        // At this size the brains are rows that wrap: a menu cut the name to "Apple…brain".
+        XCTAssertTrue(app.buttons["Apple's on-device brain"].firstMatch.waitForExistence(timeout: 5),
+                      "The Standard brain is not offered as rows at an accessibility size.")
         try auditAtLargeText(app, "Brain", into: &findings)
 
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'ChatGPT (OpenAI)'")).firstMatch, in: app)
+        // Under Other keys, not the Standard brain's row of the same name.
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'ChatGPT (OpenAI),'")).firstMatch, in: app)
         settle(app)
         let field = app.secureTextFields["API key"].firstMatch
         tapWhenVisible(field, in: app)
