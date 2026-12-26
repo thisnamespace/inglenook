@@ -273,3 +273,97 @@ struct PrivacyLinesTests {
         }
     }
 }
+
+/// Settings' lines about a source's access and cloud setting, and about names, each checked against
+/// what Inglenook does in that state.
+@Suite("Settings' privacy lines say what is so")
+struct SettingsPrivacyLinesTests {
+    private func policy(_ connector: ConnectorID, access: AccessLevel, sees: CloudVisibility = .full) -> AccessPolicy {
+        var policy = AccessPolicy()
+        policy.set(Grant(access: access, cloudVisibility: sees), for: connector)
+        return policy
+    }
+
+    private static let proposers: [Proposer] = [.onDeviceBrain, .cloudBrain, .skill, .macApp]
+
+    /// Memory, Meals, Profiles and Check-ins are Inglenook's own: Off hides them from every brain,
+    /// Apple's on-device one too, and stops every brain adding to them. It deletes nothing, so the
+    /// line must not say Inglenook stops reading them.
+    @Test func offOnInglenooksOwnSourcesSaysItOnlyHidesThem() {
+        for id in PrivacyLines.offOnlyHidesFromBrains {
+            let manifest = ConnectorManifest.manifest(for: id)
+            let line = PrivacyLines.accessFooter(for: manifest)
+            #expect(line.hasPrefix("Off hides"), "\(id)")
+            #expect(line.contains("every brain, Apple's on-device brain too"), "\(id)")
+            #expect(line.contains("still kept") || line.contains("still keeps them"), "\(id)")
+            #expect(!line.contains("doesn't read it"), "\(id)")
+
+            let off = policy(id, access: .off)
+            let item = ContextItem(id: "x1", source: id, title: "Invented")
+            for kind in BrainKind.allCases {
+                #expect(ContextGate.filter([item], policy: off, brain: kind).isEmpty, "\(id) reaches \(kind) while off")
+            }
+            for tool in ToolDescriptor.all where tool.connector == id {
+                for proposer in Self.proposers {
+                    let decision = ActionValidator.decide(ProposedAction(tool: tool.id, arguments: [:]), policy: off, from: proposer)
+                    guard case .denied = decision else {
+                        Issue.record("\(tool.id) isn't refused for \(proposer) with \(id) off")
+                        continue
+                    }
+                }
+            }
+        }
+    }
+
+    /// Every other source that reads something: Off means it isn't read, and no brain gets it.
+    @Test func offOnAnyOtherSourceSaysItIsNotRead() {
+        for manifest in ConnectorManifest.all where manifest.status == .ready && !manifest.actsOnly
+            && !PrivacyLines.offOnlyHidesFromBrains.contains(manifest.id) {
+            #expect(PrivacyLines.accessFooter(for: manifest) == "Off means Inglenook doesn't read it at all.", "\(manifest.id)")
+            let item = ContextItem(id: "x1", source: manifest.id, title: "Invented")
+            for kind in BrainKind.allCases {
+                #expect(ContextGate.filter([item], policy: policy(manifest.id, access: .off), brain: kind).isEmpty)
+            }
+        }
+        for manifest in ConnectorManifest.all where manifest.status != .ready {
+            #expect(PrivacyLines.accessFooter(for: manifest).contains("planned"))
+        }
+    }
+
+    /// "Applies to every brain that leaves the device" only where every such brain gets the same,
+    /// and the list names each one. Otherwise the line says only an own key gets that much.
+    @Test func theCloudSettingSaysWhichBrainsItCovers() {
+        let named = ["Claude", "ChatGPT", "Gemini", "Private Cloud Compute", "Ollama", "the Claude app", "AI apps on the Mac"]
+        for manifest in ConnectorManifest.all where !manifest.actsOnly && manifest.ownKeyMaxCloudVisibility > .none {
+            for visibility in manifest.cloudVisibilityChoices {
+                let grant = policy(manifest.id, access: .read, sees: visibility)
+                let same = grant.cloudVisibility(for: manifest.id, yourKey: true) == grant.cloudVisibility(for: manifest.id, yourKey: false)
+                let lines = PrivacyLines.cloudPicker(for: manifest, visibility: visibility)
+                #expect(lines.footer.contains("every brain that leaves the device") == same, "\(manifest.id) at \(visibility)")
+                #expect(lines.footer.contains("only to Claude, ChatGPT or Gemini on your own key") == !same)
+                let all = lines.paragraphs.joined(separator: " ")
+                for name in named { #expect(all.contains(name), "\(manifest.id) leaves out \(name)") }
+            }
+        }
+    }
+
+    /// The consent sheet and Settings, Brain say names go only when they do.
+    @Test func theNamesLineMatchesWhatIsSent() {
+        for kind in BrainKind.allCases where kind.leavesDevice {
+            for access in [AccessLevel.off, .read] {
+                for sees in CloudVisibility.allCases {
+                    let grant = policy(.profiles, access: access, sees: sees)
+                    guard let summary = ConsentBook.summary(policy: grant, settings: BrainSettings(kind: kind)) else {
+                        Issue.record("no summary for \(kind)")
+                        continue
+                    }
+                    let swapped = NameMask.namesAreSwapped(for: kind, policy: grant)
+                    #expect(summary.sendsNames == !swapped)
+                    #expect(summary.namesLine.contains("names of your family") == !swapped)
+                    #expect(summary.withEveryQuestion.contains("family names and") == !swapped)
+                    #expect(summary.withEveryQuestion.contains("as a label") == swapped)
+                }
+            }
+        }
+    }
+}

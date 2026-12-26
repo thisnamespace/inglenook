@@ -456,7 +456,7 @@ struct BrainSettingsView: View {
                 } header: {
                     SectionHeader("What \(summary.recipient) gets")
                 } footer: {
-                    FooterText("Your question, family names and today's date go too. Change what it sees in Settings, Connections.")
+                    FooterText(summary.withEveryQuestion)
                 }
             }
 
@@ -757,15 +757,13 @@ struct ConnectorView: View {
                 .tint(Brand.inkMuted)
                 .disabled(!ready)
             } footer: {
-                FooterText(!ready ? "This source is planned for a later version."
-                           : manifest.actsOnly ? "On lets the brain propose this. Each one waits for your Confirm, and nothing goes until you tap Send."
-                           : "Off means Inglenook doesn't read it at all.")
+                FooterText(PrivacyLines.accessFooter(for: manifest))
             }
 
             // A source that only acts reads nothing, so there's nothing for a cloud brain to see, and
             // Travel times shows a brain nothing at all.
             if !manifest.actsOnly && manifest.ownKeyMaxCloudVisibility > .none {
-                let ownKeyOnly = manifest.onlyForYourKey(grant.cloudVisibility)
+                let lines = PrivacyLines.cloudPicker(for: manifest, visibility: grant.cloudVisibility)
                 Section {
                     Picker("A cloud brain may see", selection: Binding(
                         get: { grant.cloudVisibility },
@@ -778,16 +776,9 @@ struct ConnectorView: View {
                     }
                     .tint(Brand.inkMuted)
                     .disabled(!ready || grant.access == .off)
-                    HowThisWorksLink("Which brains this covers", paragraphs: ownKeyOnly
-                        ? ["\(manifest.label(for: grant.cloudVisibility)) goes only to Claude, ChatGPT or Gemini on your own key, because you chose that account.",
-                           "Private Cloud Compute, Ollama, the Claude app and AI apps on the Mac still get \(manifest.label(for: manifest.maxCloudVisibility).lowercased()).",
-                           "Apple's on-device brain sees what Inglenook can read."]
-                        : ["Applies to every brain that leaves the device: Claude, ChatGPT, Gemini, Private Cloud Compute and Ollama.",
-                           "Apple's on-device brain sees what Inglenook can read, because it never leaves the device."])
+                    HowThisWorksLink("Which brains this covers", paragraphs: lines.paragraphs)
                 } footer: {
-                    FooterText(ownKeyOnly
-                               ? "\(manifest.label(for: grant.cloudVisibility)) goes only to Claude, ChatGPT or Gemini on your own key."
-                               : "Applies to every brain that leaves the device.")
+                    FooterText(lines.footer)
                 }
             }
 

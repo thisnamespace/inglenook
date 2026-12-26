@@ -35,6 +35,23 @@ public struct ConsentSummary: Sendable, Equatable {
     /// Every source at more than Nothing, in the Connections screen's order. Empty means only
     /// what you type goes.
     public let shares: [Share]
+
+    /// True when family names go as they are: only with Profiles shown at Everything, which only a
+    /// brain on the user's own key can be. Otherwise each name goes as a label (`NameMask`).
+    public var sendsNames: Bool { shares.contains { $0.source == .profiles && $0.visibility == .full } }
+
+    /// The consent sheet's line under "With each question".
+    public var namesLine: String {
+        sendsNames ? "The names of your family and today's date"
+                   : "Today's date, and your family as labels such as Child B, never their names"
+    }
+
+    /// Settings, Brain, under what this brain gets.
+    public var withEveryQuestion: String {
+        sendsNames
+            ? "Your question, family names and today's date go too. Change what it sees in Settings, Connections."
+            : "Your question and today's date go too, with each family name as a label such as Child B. Answers show the names on this device. Change what it sees in Settings, Connections."
+    }
     /// What the recipient says it keeps, from docs/privacy-tiers.md.
     public let keeps: [String]
 }

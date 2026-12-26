@@ -1529,8 +1529,10 @@ final class AppModel {
         let waiting = pending.map {
             KeptPending(id: $0.id, action: $0.action, summary: $0.summary, from: $0.from, proposer: $0.proposer, by: $0.by)
         }
+        // Kept with labels such as "Child B" in place of names, and the names put back on restore.
         let thread = KeptThread(touchedAt: threadTouchedAt ?? now, conversation: conversation, exchanges: answered,
                                 sawOthers: threadSawOthers, pending: waiting)
+            .labelled(with: NameMask(profiles: vault.profiles, people: vault.people))
         guard !thread.isEmpty else { return nil }
         // Changes waiting with no conversation are timed from when they were first kept.
         if threadTouchedAt == nil { threadTouchedAt = thread.touchedAt }
@@ -1541,7 +1543,7 @@ final class AppModel {
     /// it is, so the next lock finds it there. A change whose source has been switched off since is
     /// dropped; the rest are checked again on Confirm, as always (rule 4).
     func restoreKeptThread(now: Date = Date()) {
-        guard let kept = vault.keptThread else { return }
+        guard let kept = vault.keptThread?.named() else { return }
         guard !kept.isExpired(keep: vault.app.keepConversations, now: now) else {
             update { $0.keptThread = nil }
             return
@@ -1634,14 +1636,23 @@ final class AppModel {
         guard stillOpen(mark) else { throw LockedMeanwhile() }
 
         let guided = kind.runsOnAppleModels
-        let system = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current,
+        var system = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current,
                                           guided: guided)
         // Apple's models take one prompt, so they get the earlier turns written into it.
-        let user = PromptBuilder.user(question: question, context: visible,
+        var user = PromptBuilder.user(question: question, context: visible,
                                       history: kind.runsOnAppleModels ? history : [])
+        // A brain off the device is sent labels such as "Child B" in place of family names, unless
+        // Profiles is at Everything on the user's own key (rule 8). The names are put back below.
+        let mask = NameMask.forBrain(kind, policy: vault.policy, profiles: vault.profiles, people: vault.people)
+        var sentHistory = history
+        if let mask {
+            system = mask.masking(system)
+            user = mask.masking(user)
+            sentHistory = mask.masking(history)
+        }
 
         var result = AskResult(reply: "")
-        let reply: BrainReply
+        var reply: BrainReply
         let purpose = skill.map { "Skill: " + $0.draft.name } ?? feature.purpose
         if kind == .onDevice {
             guard OnDeviceBrain.isAvailable else { throw BrainError.unreadableResponse(OnDeviceBrain.unavailableReason) }
@@ -1660,7 +1671,7 @@ final class AppModel {
         } else {
             let request = try BrainRequest.make(
                 settings: settings, apiKey: vault.brainKey(for: kind), system: system, user: user,
-                history: history)
+                history: sentHistory)
             try checkConsentStillCovers(settings)
             let networkGuard = vault.networkGuard(sendingTo: settings)
             let sources = ContextGate.sources(of: visible)
@@ -1695,6 +1706,7 @@ final class AppModel {
         // Locked while the brain answered: nothing it proposed is queued or run, and nothing of its
         // answer stays in memory. The send is in the Sent log above, or from the next unlock.
         guard stillOpen(mark) else { throw LockedMeanwhile() }
+        reply = reply.unmasking(mask)
 
         // Words only: no ids or JSON copied from the context. The items it names show beneath it.
         let words = reply.readable(shown: visible)
