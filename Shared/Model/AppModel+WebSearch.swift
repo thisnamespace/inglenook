@@ -281,7 +281,7 @@ extension AppModel {
     /// Shows the words on the turn and reads them out when you spoke, or asked for answers aloud.
     private func tell(_ words: String, to id: Exchange.ID, web: WebTurn?, spoken: Bool, sentTo: String? = nil) {
         answer(id, reply: words, web: web, sentTo: sentTo)
-        if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice.identifier) }
+        if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice) }
     }
 
     // MARK: Switching it on

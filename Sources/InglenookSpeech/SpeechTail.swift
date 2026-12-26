@@ -103,7 +103,7 @@ public enum SpeechTail {
     }
 
     /// Two second-order low-pass filters in a row (24 dB an octave), the Audio EQ Cookbook's.
-    static func lowPass(_ samples: inout [Float], cutoff: Double, sampleRate: Double) {
+    public static func lowPass(_ samples: inout [Float], cutoff: Double, sampleRate: Double) {
         let omega = 2 * Double.pi * cutoff / sampleRate
         let alpha = sin(omega) / (2 * 0.7071)
         let a0 = 1 + alpha

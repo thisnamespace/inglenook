@@ -1557,7 +1557,7 @@ final class AppModel {
            let words = OwnAnswers.answer(text, gifts: vault.gifts, collections: vault.collections, profiles: vault.profiles,
                                          aloud: spoken || vault.readAnswersAloud) {
             answer(exchange.id, reply: words, web: nil)
-            if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice.identifier) }
+            if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice) }
             return
         }
         // A question for the web, or an answer to "Shall I search the web?", goes to web search
@@ -1582,7 +1582,7 @@ final class AppModel {
             // An empty reply is spoken as "No answer.", so a hands-free conversation still hears it end and
             // listens again. A change waiting for a tap is said too (`SpokenAnswer`).
             if spoken || vault.readAnswersAloud {
-                AnswerSpeaker.shared.speak(SpokenAnswer.words(result.reply, waiting: result.proposed.count), voice: vault.voice.identifier)
+                AnswerSpeaker.shared.speak(SpokenAnswer.words(result.reply, waiting: result.proposed.count), voice: vault.voice)
             }
         } catch {
             guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
@@ -1592,7 +1592,7 @@ final class AppModel {
             exchanges[index].triedHost = mark.host
             // Never switched without asking: the other brains set up are offered, one tap each.
             exchanges[index].alternatives = alternatives(after: error, tried: settings)
-            if spoken { AnswerSpeaker.shared.speak("That didn't work. \(reason)", voice: vault.voice.identifier) }
+            if spoken { AnswerSpeaker.shared.speak("That didn't work. \(reason)", voice: vault.voice) }
         }
     }
 

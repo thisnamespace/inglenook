@@ -41,9 +41,19 @@ targets:
   Inglenook:
     type: application
     platform: iOS
-    sources: [Shared, Assets/iOS/Assets.xcassets, Assets/AppIcon.icon]
+    sources:
+      - Shared
+      - Assets/iOS/Assets.xcassets
+      - Assets/AppIcon.icon
+      # The speech model, voices and dictionaries, copied as they are. scripts/fetch-voice-model.sh
+      # fills the folder; without it only VoiceModel/.keep is copied and Apple's voice speaks.
+      - path: VoiceModel
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: InglenookCore
+      - package: InglenookCore
+        product: InglenookSpeech
       - target: InglenookWidget
       - target: InglenookShare
     entitlements:
@@ -198,11 +208,21 @@ targets:
   InglenookMac:
     type: application
     platform: macOS
-    sources: [Shared, Assets/macOS/Assets.xcassets, Assets/AppIcon.icon]
+    sources:
+      - Shared
+      - Assets/macOS/Assets.xcassets
+      - Assets/AppIcon.icon
+      # The speech model, voices and dictionaries, copied as they are. scripts/fetch-voice-model.sh
+      # fills the folder; without it only VoiceModel/.keep is copied and Apple's voice speaks.
+      - path: VoiceModel
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: InglenookCore
       - package: InglenookCore
         product: InglenookSocket
+      - package: InglenookCore
+        product: InglenookSpeech
     entitlements:
       path: Platforms/macOS/InglenookMac.entitlements
       properties:

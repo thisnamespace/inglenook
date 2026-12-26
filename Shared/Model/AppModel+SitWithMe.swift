@@ -9,7 +9,7 @@ extension AppModel {
         // Read before the wait: a lock meanwhile would leave an empty vault, and the level off.
         let level = vault.lockScreenSettings.level
         // UI tests don't speak: the simulator's voice would hold the test up.
-        await SitWithMeSession.shared.start(plan, voice: vault.voice.identifier, speak: !isUITest)
+        await SitWithMeSession.shared.start(plan, voice: vault.voice, speak: !isUITest)
         // The countdown on the Lock Screen, worded at the briefing level (rule 10).
         let session = SitWithMeSession.shared
         if let started = session.started, let ends = session.ends {
@@ -57,7 +57,7 @@ extension AppModel {
             guard state == .unlocked,
                   session.answer(id, question: question, with: result, brain: settings.kind, policy: policy) else { return }
             if session.phase == .running, plan.level.speaks, !isUITest {
-                AnswerSpeaker.shared.speak(SpokenAnswer.words(result.reply, waiting: result.proposed.count), voice: vault.voice.identifier)
+                AnswerSpeaker.shared.speak(SpokenAnswer.words(result.reply, waiting: result.proposed.count), voice: vault.voice)
             }
         } catch {
             let reason = error is ConsentError ? error.localizedDescription : BrainRouting.reason(error, brain: settings)

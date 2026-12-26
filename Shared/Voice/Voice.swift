@@ -6,16 +6,16 @@ import Observation
 import Speech
 #endif
 
-/// Reads answers aloud with the best voice installed on the device, or the one chosen in Settings.
-/// Nothing is sent anywhere: the system's synthesiser makes the audio on the device.
+/// Apple's voices: the best installed on the device, or the one chosen in Settings. The fallback for
+/// a made voice, and still a choice. Nothing is sent anywhere: the system's synthesiser makes the audio
+/// on the device. `AnswerSpeaker` chooses between this and `KokoroSpeechEngine`.
 ///
 /// Each sentence is made into audio with `AVSpeechSynthesizer.write(_:toBufferCallback:)` and played
 /// through an `AVAudioEngine`, so the speaking mark can follow the loudness of what is actually playing,
 /// and so a short pause can sit between sentences. If the engine can't start, or the synthesiser gives
 /// no audio, the answer is spoken by the synthesiser directly and the mark follows the word timings.
 @MainActor
-final class AnswerSpeaker: NSObject, AVSpeechSynthesizerDelegate {
-    static let shared = AnswerSpeaker()
+final class AppleSpeechEngine: NSObject, SpeechEngine, AVSpeechSynthesizerDelegate {
     private let synthesizer = AVSpeechSynthesizer()
     private let playback = SpeechPlayback()
     /// Goes up with every answer and every stop, so late callbacks from an earlier answer do nothing.
@@ -26,10 +26,8 @@ final class AnswerSpeaker: NSObject, AVSpeechSynthesizerDelegate {
     private var lastDirect: ObjectIdentifier?
     private var speakingDirectly = false
 
-    /// Called when an answer has been read out in full, so a hands-free conversation can listen again.
-    var onFinish: (() -> Void)? {
-        didSet { VoicePresence.shared.handsFree = onFinish != nil }
-    }
+    /// Called once the answer has been read out in full.
+    private var done: (@MainActor (Bool) -> Void)?
 
     /// A little under the system's default, which hurries through times and names.
     static let rate = AVSpeechUtteranceDefaultSpeechRate * 0.94
@@ -42,12 +40,20 @@ final class AnswerSpeaker: NSObject, AVSpeechSynthesizerDelegate {
         }
     }
 
-    /// - Parameter identifier: the voice saved in the vault, or nil for the best one installed.
-    func speak(_ text: String, voice identifier: String? = nil) {
+    /// A made voice is spoken by the Apple voice saved beside it, or the best one for its accent.
+    func speak(_ text: String, voice spoken: SpokenVoice, done: @escaping @MainActor (Bool) -> Void) {
         stop()
         let sentences = SpeechPacing.sentences(in: text)
-        guard !sentences.isEmpty else { return }
-        let voice = VoiceLibrary.voice(saved: identifier)
+        guard !sentences.isEmpty else {
+            done(true)
+            return
+        }
+        self.done = done
+        let voice: AVSpeechSynthesisVoice? = switch spoken {
+        case .system(let identifier): VoiceLibrary.voice(saved: identifier)
+        case .made(let made, let fallback):
+            fallback == nil ? VoiceLibrary.voice(saved: nil, language: made.accent.language) : VoiceLibrary.voice(saved: fallback)
+        }
         VoicePresence.shared.startedSpeaking()
         #if os(iOS)
         // The audio session switches off the main thread; the answer starts once it has.
@@ -63,6 +69,7 @@ final class AnswerSpeaker: NSObject, AVSpeechSynthesizerDelegate {
 
     func stop() {
         generation += 1
+        done = nil
         playedAudio = false
         speakingDirectly = false
         lastDirect = nil
@@ -129,12 +136,13 @@ final class AnswerSpeaker: NSObject, AVSpeechSynthesizerDelegate {
 
     private func finished(_ generation: Int) {
         guard generation == self.generation else { return }
+        let done = done
         stop()
         #if os(iOS)
         // Lets music or a podcast that was ducked come back up.
         AudioSessionSwitch.deactivate()
         #endif
-        onFinish?()
+        done?(true)
     }
 
     // MARK: Directly, if the engine can't be used
@@ -324,7 +332,8 @@ enum VoiceLibrary {
         VoiceRanking.ranked(installed(), language: language)
     }
 
-    static func voice(saved identifier: String?) -> AVSpeechSynthesisVoice? {
+    static func voice(saved identifier: String?, language: String? = nil) -> AVSpeechSynthesisVoice? {
+        let language = language ?? Self.language
         if let choice = VoiceRanking.choose(saved: identifier, from: installed(), language: language),
            let voice = AVSpeechSynthesisVoice(identifier: choice.id) {
             return voice
