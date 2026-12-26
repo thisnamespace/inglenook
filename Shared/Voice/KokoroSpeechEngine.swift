@@ -299,8 +299,14 @@ final class KokoroSpeechEngine: SpeechEngine {
             return
         }
         let loading = Task.detached(priority: .userInitiated) { () -> KokoroModel? in
-            guard let model = try? KokoroModel(files: files),
-                  let style = model.styles[.emma] else { return nil }
+            let model: KokoroModel
+            do { model = try KokoroModel(files: files) } catch {
+                #if DEBUG
+                print("[voice] the model didn't load: \(error)")
+                #endif
+                return nil
+            }
+            guard let style = model.styles[.emma] else { return nil }
             let tokens = model.vocabulary.tokens(for: "həlˈQ.")
             let started = Date()
             guard let warm = try? model.render(tokens: tokens, style: style, speed: 1), !warm.isEmpty else { return nil }
@@ -310,6 +316,12 @@ final class KokoroSpeechEngine: SpeechEngine {
             let again = Date()
             _ = try? model.render(tokens: tokens, style: style, speed: 1)
             let second = Date().timeIntervalSince(again)
+            #if DEBUG
+            print("[voice] warm-up: \(String(format: "%.2f", took)) s then \(String(format: "%.2f", second)) s for \(String(format: "%.2f", seconds)) s of sound")
+            // "-InglenookVoiceAnySpeed", debug only: a simulator has no Neural Engine, so it fails the
+            // speed check; this lets the model speak there anyway, to hear it.
+            if ProcessInfo.processInfo.arguments.contains("-InglenookVoiceAnySpeed") { return model }
+            #endif
             return min(took, second) <= seconds * Self.slowestPerSecond ? model : nil
         }
         state = .loading(loading)
@@ -342,6 +354,9 @@ final class KokoroSpeechEngine: SpeechEngine {
         }
         generation += 1
         let generation = generation
+        #if DEBUG
+        let asked = Date()
+        #endif
         speaking = Task { [weak self] in
             guard let self else { return }
             guard let model = await self.model(), let style = voice.style(from: model.styles),
@@ -382,6 +397,9 @@ final class KokoroSpeechEngine: SpeechEngine {
                     self.finish(spoke: played, done: done)
                     return
                 }
+                #if DEBUG
+                if !played { print("[voice] first sound scheduled \(String(format: "%.2f", Date().timeIntervalSince(asked))) s after Speak, \(parts.count) parts") }
+                #endif
                 played = true
             }
         }

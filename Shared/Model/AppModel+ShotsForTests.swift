@@ -19,6 +19,16 @@ extension AppModel {
     func openForScreenshot() async {
         guard isUITest else { return }
         let arguments = ProcessInfo.processInfo.arguments
+        // "-InglenookSpeakSample": "Crisp and cheerful" says one sentence, and the console says how long
+        // the first sound took. For checking the bundled voice on a simulator or a phone.
+        if arguments.contains("-InglenookSpeakSample"), let crisp = MadeVoice.starters.first(where: { $0.name == "Crisp and cheerful" }) {
+            AnswerSpeaker.shared.prepare()
+            try? await Task.sleep(for: .seconds(8))
+            print("[voice] model in app: \(KokoroSpeechEngine.isInApp)")
+            AnswerSpeaker.shared.onFinish = { print("[voice] finished") }
+            AnswerSpeaker.shared.speak("Good morning! Now then, swimming is at half past four, and Pip needs her kit.",
+                                       voice: .made(crisp, fallback: nil))
+        }
         // A sheet opened as the tabs appear is sometimes dropped.
         try? await Task.sleep(for: .seconds(0.7))
         if let flag = arguments.firstIndex(of: "-InglenookComeBack"), flag + 1 < arguments.count {
