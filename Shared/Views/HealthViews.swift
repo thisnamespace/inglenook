@@ -47,6 +47,7 @@ struct HealthWeekSection: View {
                                ? "I ate this writes the meal's figures to Apple Health, marked as Inglenook's. If your diet app logs the same meal, Health will hold it twice."
                                : "Copy puts the meal's figures on the clipboard as text, to paste into a diet app.")
                 }
+                .lookRows()
             }
 
             if access > .off, !figures.isEmpty {
@@ -74,6 +75,7 @@ struct HealthWeekSection: View {
                     for day in past { found[day] = await model.healthEaten(on: day) }
                     eaten = found
                 }
+                .lookRows()
             }
         }
     }
@@ -132,5 +134,6 @@ struct HealthSourceSection: View {
         } footer: {
             FooterText("Read only shows what you ate beside what you planned. No brain sees any of it.")
         }
+        .lookRows()
     }
 }

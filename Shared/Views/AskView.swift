@@ -110,6 +110,7 @@ struct AskPage: View {
             } footer: {
                 FooterText("This phone can't run Apple's on-device brain, so Inglenook reads the date and time itself and shows you the event to check before it's added. Another brain can answer questions.")
             }
+            .lookRows()
         }
         .lookPage()
     }
@@ -196,12 +197,14 @@ struct ConversationThread: View {
                     } footer: {
                         if off.isEmpty { FooterText(footer.text) }
                     }
+                    .lookRows()
                     ForEach(off, id: \.self) { id in
                         Section {
                             AskSourceOffRows(id: id)
                         } footer: {
                             if id == off.last { FooterText(footer.text) }
                         }
+                        .lookRows()
                     }
                 }
 
@@ -211,12 +214,14 @@ struct ConversationThread: View {
                         turn(exchange)
                     }
                     .id(exchange.id)
+                    .lookRows()
                     // What goes with the answer, as rows of their own under it: what it did, the
                     // facts it is about, and each change it proposed, waiting for Confirm or Skip.
                     if hasRows(under: exchange) {
                         Section {
                             rows(under: exchange)
                         }
+                        .lookRows()
                     }
                     // An answer about the week while calendars or reminders are off: Inglenook says
                     // what the answer couldn't see, and offers the switch, under it.
@@ -225,6 +230,7 @@ struct ConversationThread: View {
                         Section {
                             ForEach(notSeen, id: \.self) { AskSourceOffRows(id: $0, underAnswer: true) }
                         }
+                        .lookRows()
                     }
                     // On in Inglenook, but iOS has taken access away: the answer couldn't read them,
                     // which never means the week is free.
@@ -233,6 +239,7 @@ struct ConversationThread: View {
                         Section {
                             ForEach(refused, id: \.self) { SystemRefusedRows(id: $0, chooseAgain: false) }
                         }
+                        .lookRows()
                     }
                 }
 
@@ -254,6 +261,7 @@ struct ConversationThread: View {
                     } header: {
                         SectionHeader("Waiting for you")
                     }
+                    .lookRows()
                 }
 
                 if !model.exchanges.isEmpty {
@@ -262,12 +270,14 @@ struct ConversationThread: View {
                     } footer: {
                         FooterText(footer.text)
                     }
+                    .lookRows()
                     // The send the footer speaks of, one tap away. Under the footer, so it is in
                     // view at the end of the thread at the largest text sizes too.
                     if footer.listedInSentLog {
                         Section {
                             NavigationLink("Sent log") { LedgerView() }
                         }
+                        .lookRows()
                     }
                     // The end of the thread, to scroll to. A row of its own, under the footer: a
                     // section with no rows gave the list nothing to find, so a thread put back
@@ -279,6 +289,7 @@ struct ConversationThread: View {
                             .accessibilityHidden(true)
                             .id("end")
                     }
+                    .lookRows()
                 }
             }
             .lookPage()

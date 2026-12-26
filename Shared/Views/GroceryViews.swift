@@ -54,12 +54,14 @@ struct GroceryListView: View {
                        buttonLabel: "Add to the list", text: $newItem, add: add)
                 NavigationLink("Add what the meals need") { GroceryBuildView() }
             }
+            .lookRows()
 
             if list.items.isEmpty {
                 Section {
                     EmptyState(title: "Nothing on the list", systemImage: "cart",
                                message: "Type an item above, or add what this week's meals need.")
                 }
+                .lookRows()
             }
 
             // Only when a sync went wrong: the list carries on with its own copy.
@@ -69,6 +71,7 @@ struct GroceryListView: View {
                 Section {
                     ForEach(problems, id: \.self) { NoticeRow($0, kind: .warning) }
                 }
+                .lookRows()
             }
 
             ShopListsSection()
@@ -81,6 +84,7 @@ struct GroceryListView: View {
                 } header: {
                     SectionHeader(group.aisle.label)
                 }
+                .lookRows()
             }
 
             let bought = list.bought
@@ -95,6 +99,7 @@ struct GroceryListView: View {
                 } header: {
                     SectionHeader("Bought")
                 }
+                .lookRows()
             }
 
             Section {
@@ -106,6 +111,7 @@ struct GroceryListView: View {
             } footer: {
                 FooterText("Staples you always keep, such as salt and oil. The meals never put them on the list.")
             }
+            .lookRows()
         }
         .pushedTitle("Shopping list")
         .scrollDismissesKeyboard(.immediately)
@@ -235,11 +241,13 @@ struct GroceryBuildView: View {
                     }
                 }
             }
+            .lookRows()
 
             if diff.isEmpty {
                 Section {
                     NoticeRow(proposal.needs.toBuy.isEmpty ? "No meals from recipes on those days" : "The list already has everything those meals need")
                 }
+                .lookRows()
             }
 
             if !diff.add.isEmpty {
@@ -250,6 +258,7 @@ struct GroceryBuildView: View {
                 } header: {
                     SectionHeader("To add")
                 }
+                .lookRows()
             }
             if !diff.change.isEmpty {
                 Section {
@@ -259,6 +268,7 @@ struct GroceryBuildView: View {
                 } header: {
                     SectionHeader("To change")
                 }
+                .lookRows()
             }
             if !diff.remove.isEmpty {
                 Section {
@@ -270,6 +280,7 @@ struct GroceryBuildView: View {
                 } footer: {
                     FooterText("No longer needed by the meals on those days. Anything you added yourself stays.")
                 }
+                .lookRows()
             }
 
             if !proposal.needs.inCupboard.isEmpty {
@@ -280,6 +291,7 @@ struct GroceryBuildView: View {
                 } header: {
                     SectionHeader("Already in the cupboard")
                 }
+                .lookRows()
             }
             if !proposal.needs.notCounted.isEmpty {
                 Section {
@@ -289,6 +301,7 @@ struct GroceryBuildView: View {
                 } footer: {
                     FooterText("These meals' recipes have been deleted, so there is nothing to buy for them.")
                 }
+                .lookRows()
             }
 
             if !diff.isEmpty {
@@ -300,6 +313,7 @@ struct GroceryBuildView: View {
                 } footer: {
                     FooterText("Nothing changes until you tap.")
                 }
+                .lookRows()
             }
         }
         .pushedTitle("From the meals")
@@ -319,6 +333,7 @@ struct CupboardView: View {
                 InlineAddRow(prompt: "Add a staple, such as olive oil", fieldLabel: "Staple to add",
                        buttonLabel: "Add to the cupboard", text: $newItem, add: add)
             }
+            .lookRows()
             Section {
                 if cupboard.isEmpty {
                     Text("Nothing yet")
@@ -334,6 +349,7 @@ struct CupboardView: View {
             } footer: {
                 TipText("Swipe a staple to remove it.")
             }
+            .lookRows()
         }
         .pushedTitle("In the cupboard")
         .lookPage()
@@ -367,6 +383,7 @@ struct PortionsSection: View {
             } footer: {
                 TipText("How much of a recipe's adult portion each person eats. It sets how much the meals put on the list.")
             }
+            .lookRows()
         }
     }
 }

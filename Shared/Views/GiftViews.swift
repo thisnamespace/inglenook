@@ -32,6 +32,7 @@ struct GiftsView: View {
                 // The example is here, not in the field, where the largest text cut it to "Such as Mu".
                 FooterText("Write it as you'd say it, such as \u{201C}Mum said she'd like a blue scarf\u{201D}. Only on this device and only for you. No AI sees them, and they're never shared with your family or shown outside the lock.")
             }
+            .lookRows()
             Section {
                 ForEach(book.people.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }) { person in
                     NavigationLink { GiftPersonView(personID: person.id) } label: {
@@ -46,12 +47,14 @@ struct GiftsView: View {
             } header: {
                 SectionHeader("Who for")
             }
+            .lookRows()
             if !book.ideas.isEmpty {
                 Section {
                     ShareLink("Export as a spreadsheet", item: book.exportCSV())
                 } footer: {
                     FooterText("Holds every idea, and what you have bought. It goes wherever you send it.")
                 }
+                .lookRows()
             }
         }
         .navigationTitle("Gift ideas")
@@ -91,6 +94,7 @@ struct GiftDraftView: View {
                     } header: {
                         SectionHeader("Which one do you mean?")
                     }
+                    .lookRows()
                 }
                 Section {
                     TextField("Who it's for", text: $who)
@@ -102,7 +106,9 @@ struct GiftDraftView: View {
                         #endif
                     if priceIsWrong { NoticeRow("Type an amount such as 24.99.", kind: .warning) }
                 }
-                if let problem { Section { NoticeRow(problem, kind: .problem) } }
+                .lookRows()
+                if let problem { Section { NoticeRow(problem, kind: .problem) }
+                .lookRows() }
             }
             .lookPage()
             .navigationTitle("Gift idea")
@@ -204,6 +210,7 @@ struct GiftPersonView: View {
             } header: {
                 SectionHeader("Ideas")
             }
+            .lookRows()
             suggestions(person)
             if !done.isEmpty {
                 Section {
@@ -224,11 +231,13 @@ struct GiftPersonView: View {
                 } footer: {
                     FooterText("Kept so nothing is bought twice.")
                 }
+                .lookRows()
             }
             birthday(person)
             Section {
                 Button("Delete \(person.name)'s gift ideas", role: .destructive) { confirmingDelete = true }
             }
+            .lookRows()
         }
         .pushedTitle("Ideas for \(person.name)")
         .sheet(item: $adding) { GiftDraftView(draft: $0.draft) }
@@ -274,6 +283,7 @@ struct GiftPersonView: View {
                 FooterText("Type an amount to see what fits it, from their ideas, their collections and what they like.")
             }
         }
+        .lookRows()
     }
 
     private func words(_ idea: GiftIdea) -> some View {
@@ -314,6 +324,7 @@ struct GiftPersonView: View {
         } footer: {
             FooterText("Today reminds you, only inside Inglenook, 3 weeks before a birthday and from the middle of November for Christmas. Birthdays in your calendar count too.")
         }
+        .lookRows()
     }
 
     private func set(_ person: GiftPerson, day: Int, month: Int?) {
@@ -362,6 +373,7 @@ struct GiftPromptSection: View {
             } header: {
                 SectionHeader("Only you see this")
             }
+            .lookRows()
         }
     }
 }

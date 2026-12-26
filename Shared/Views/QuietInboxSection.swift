@@ -28,6 +28,7 @@ struct QuietInboxSection: View {
             // As it appears, the saved choice isn't a change.
             if new != model.quietInbox?.limits() { model.setQuietLimits(new) }
         }
+        .lookRows()
     }
 
     private static let steps = [

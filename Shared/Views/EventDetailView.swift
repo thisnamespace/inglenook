@@ -56,6 +56,7 @@ struct EventDetailView: View {
                             .accessibilityLabel("Where: \(place)")
                     }
                 }
+                .lookRows()
 
                 // The clash, whole: the rows on Today and the Board shorten the other title, and
                 // here it is said in full.
@@ -64,6 +65,7 @@ struct EventDetailView: View {
                         if let clash { NoticeRow(clash, kind: .warning) }
                         if let leaveBy { NoticeRow(leaveBy) }
                     }
+                    .lookRows()
                 }
 
                 // What can be done, together in one card: Edit, Directions, and Find a time and Move
@@ -101,6 +103,7 @@ struct EventDetailView: View {
                             }
                         }
                     }
+                    .lookRows()
                 }
 
                 // Which calendar, then the notes. The same event in several calendars is shown
@@ -129,6 +132,7 @@ struct EventDetailView: View {
                             FooterText("Read only: its calendar can't be changed from this device.")
                         }
                     }
+                    .lookRows()
                 }
 
                 // Calendars are read only in Inglenook: says so, with the change in place or one
@@ -137,6 +141,7 @@ struct EventDetailView: View {
                     Section {
                         AllowWritingRows(id: .calendar, always: clash != nil && onMove != nil)
                     }
+                    .lookRows()
                 }
             }
             .lookPage()

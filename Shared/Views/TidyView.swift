@@ -69,6 +69,7 @@ struct TidyView: View {
         } footer: {
             if let before { FooterText("Before: " + summary(before)) }
         }
+        .lookRows()
 
         if findings.isEmpty {
             EmptyState(title: "Nothing to tidy", systemImage: "checkmark.circle",
@@ -88,6 +89,7 @@ struct TidyView: View {
             } footer: {
                 FooterText("The same title at the same times. Repeating events, and events in read only, subscribed or birthday calendars, are left alone.")
             }
+            .lookRows()
         }
 
         if !findings.staleCalendars.isEmpty {
@@ -103,6 +105,7 @@ struct TidyView: View {
             } footer: {
                 FooterText("Nothing in them from a year ago to a year ahead. Your default calendar and each account's last calendar stay. If iOS won't remove a subscribed calendar, Inglenook shows you where to do it.")
             }
+            .lookRows()
         }
 
         if !findings.oldReminders.isEmpty {
@@ -117,6 +120,7 @@ struct TidyView: View {
             } footer: {
                 FooterText("Repeating reminders and read only lists are left alone. A shared list changes for everyone in it.")
             }
+            .lookRows()
         }
 
         if !findings.emptyLists.isEmpty {
@@ -130,12 +134,14 @@ struct TidyView: View {
             } footer: {
                 FooterText("No reminders in them, open or ticked off. Your default list and each account's last list stay. A shared list goes for everyone in it.")
             }
+            .lookRows()
         }
 
         if !canWrite(.calendar) || !canWrite(.reminders) {
             Section {
                 NoticeRow("To delete, set Calendars or Reminders to Read and write in Settings, Connections.", kind: .warning)
             }
+            .lookRows()
         }
     }
 

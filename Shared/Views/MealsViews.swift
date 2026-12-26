@@ -22,6 +22,7 @@ struct MealsSettingsView: View {
             } footer: {
                 TipText("Who is eating what, for every meal of the week.")
             }
+            .lookRows()
 
             Section {
                 NavigationLink {
@@ -39,6 +40,7 @@ struct MealsSettingsView: View {
             } footer: {
                 TipText("One list for what the meals need and anything you add.")
             }
+            .lookRows()
 
             Section {
                 NavigationLink {
@@ -49,6 +51,7 @@ struct MealsSettingsView: View {
             } footer: {
                 FooterText("What the family cooks, kept in Inglenook's vault.")
             }
+            .lookRows()
 
             Section {
                 NavigationLink {
@@ -61,6 +64,7 @@ struct MealsSettingsView: View {
             } footer: {
                 FooterText("Off for everyone until switched on.")
             }
+            .lookRows()
 
             Section {
                 NavigationLink {
@@ -73,6 +77,7 @@ struct MealsSettingsView: View {
             } footer: {
                 FooterText("Off until switched on, then looks a packet up by its barcode at Open Food Facts.")
             }
+            .lookRows()
 
             Section {
                 NavigationLink {
@@ -84,6 +89,7 @@ struct MealsSettingsView: View {
             } footer: {
                 TipText("Where you shop, so the list splits into one for each shop.")
             }
+            .lookRows()
 
             PortionsSection()
 
@@ -100,6 +106,7 @@ struct MealsSettingsView: View {
                 } footer: {
                     TipText("Whose meals Today shows.")
                 }
+                .lookRows()
             }
 
             // The longer account of each row, with every privacy fact in full.
@@ -114,6 +121,7 @@ struct MealsSettingsView: View {
                     "Today shows: this person's meals, with a mark beside the ones they share. Everyone's shows every dish.",
                 ])
             }
+            .lookRows()
         }
         .navigationTitle("Meals")
         .lookPage()
@@ -139,11 +147,13 @@ struct RecipesView: View {
             Section {
                 Button("Add a recipe") { adding = true }
             }
+            .lookRows()
             if recipes.isEmpty {
                 Section {
                     EmptyState(title: "No recipes yet", systemImage: "book",
                                message: "Add what the family cooks. A meal planned from a recipe puts its ingredients on the shopping list.")
                 }
+                .lookRows()
             } else {
                 Section {
                     ForEach(recipes) { recipe in
@@ -161,6 +171,7 @@ struct RecipesView: View {
                 } footer: {
                     TipText("Tap a recipe to change or delete it.")
                 }
+                .lookRows()
             }
         }
         .navigationTitle("Recipes")
@@ -237,6 +248,7 @@ struct RecipeEditor: View {
                 Section {
                     NoticeRow(error, kind: .problem)
                 }
+                .lookRows()
             }
 
             Section {
@@ -250,6 +262,7 @@ struct RecipeEditor: View {
             } footer: {
                 TipText("Serves is in adult portions. A child's portion counts as half.")
             }
+            .lookRows()
 
             Section {
                 TextEditor(text: $ingredients)
@@ -260,6 +273,7 @@ struct RecipeEditor: View {
             } footer: {
                 TipText("One on each line, such as \"400 g mince\" or \"2 onions, chopped\". You can paste a whole list.")
             }
+            .lookRows()
 
             if !read.isEmpty {
                 Section {
@@ -271,6 +285,7 @@ struct RecipeEditor: View {
                 } footer: {
                     TipText("How Inglenook read each line. Change a line above if one is wrong.")
                 }
+                .lookRows()
             }
 
             Section {
@@ -282,6 +297,7 @@ struct RecipeEditor: View {
             } footer: {
                 TipText("One step on each line. Leave it empty if you know the recipe.")
             }
+            .lookRows()
 
             Section {
                 TextField("Tags, such as quick, vegetarian", text: $tags)
@@ -291,6 +307,7 @@ struct RecipeEditor: View {
                     FooterText("\(saved.source.label). \(saved.createdAt.formatted(date: .long, time: .omitted)).")
                 }
             }
+            .lookRows()
 
             if saved != nil {
                 Section {
@@ -298,6 +315,7 @@ struct RecipeEditor: View {
                 } footer: {
                     FooterText("Meals planned from it stay on the plan, with nothing to buy.")
                 }
+                .lookRows()
             }
         }
         .lookPage()

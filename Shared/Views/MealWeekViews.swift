@@ -74,6 +74,7 @@ struct MealsTodaySection: View {
         } header: {
             SectionHeader("Meals")
         }
+        .lookRows()
     }
 }
 
@@ -182,6 +183,7 @@ struct MealWeekView: View {
             Section {
                 WeekStepper(title: weekTitle(days), offset: $offset)
             }
+            .lookRows()
 
             // This week starts with today (design pass, 26 Dec 2026, `WeekFromToday`): the days gone
             // wait closed at the end, and with fewer than three days left next week's start follows.
@@ -198,6 +200,7 @@ struct MealWeekView: View {
                         SectionHeader(Self.dayTitle(day))
                     }
                 }
+                .lookRows()
             }
 
             if !order.earlier.isEmpty {
@@ -214,6 +217,7 @@ struct MealWeekView: View {
                     }
                     .accessibilityIdentifier("meal-earlier")
                 }
+                .lookRows()
             }
 
             let nextWeek = stamps(order.nextWeek)
@@ -233,6 +237,7 @@ struct MealWeekView: View {
                         SectionHeader(Self.dayTitle(day))
                     }
                 }
+                .lookRows()
             }
 
             // Only with Meals shared with brains in Connections, and a brain that runs here.
@@ -247,6 +252,7 @@ struct MealWeekView: View {
                         + (eveningsToSay.isEmpty ? "" : "It is told only whether each evening is busy or free, never what is on. ")
                         + "Each one waits for your Confirm.")
                 }
+                .lookRows()
             }
 
             Section {
@@ -256,6 +262,7 @@ struct MealWeekView: View {
                     NavigationLink("Tracking for this week") { TrackingWeekView(days: days) }
                 }
             }
+            .lookRows()
 
             Section {
                 Button("Repeat the week before") {
@@ -269,6 +276,7 @@ struct MealWeekView: View {
             } footer: {
                 TipText("Copies the week before onto this one, day for day.")
             }
+            .lookRows()
         }
         .navigationTitle("Meals")
         // Again for another week, and when the calendar changes.
@@ -444,6 +452,7 @@ struct MealWarningsSection: View {
             } footer: {
                 FooterText(MealCheck.caution)
             }
+            .lookRows()
         }
     }
 }
@@ -497,6 +506,7 @@ struct MealSlotEditor: View {
             } footer: {
                 TipText("One dish for a meal everyone shares. Add another when someone is having something different.")
             }
+            .lookRows()
 
             MealWarningsSection(warnings: dishes.flatMap { MealCheck.warnings(for: $0, in: model.meals, people: model.mealPeople) },
                                 allergyMatters: MealCheck.allergyMatters(for: dishes, people: model.mealPeople))
@@ -505,6 +515,7 @@ struct MealSlotEditor: View {
                 Section {
                     NoticeRow("\(twice.formatted(.list(type: .and))) \(twice.count == 1 ? "is" : "are") down for more than one dish here.", kind: .warning)
                 }
+                .lookRows()
             }
         }
         .pushedTitle("\(slot.label), \(MealWeekView.dayTitle(day))")
@@ -575,6 +586,7 @@ struct DishEditor: View {
                     ? "A note buys nothing. Add recipes in Settings, Meals, Recipes to have their ingredients put on the list."
                     : "A dish from a recipe puts its ingredients on the list. A note, such as Takeaway, buys nothing.")
             }
+            .lookRows()
 
             Section {
                 if people.isEmpty {
@@ -599,6 +611,7 @@ struct DishEditor: View {
                     ? "Add the family in Settings, People to say who is eating. Until then a recipe is bought as it stands."
                     : "Leave someone off when they're out. A child counts as half a portion.")
             }
+            .lookRows()
 
             if !earlier.isEmpty || draft.leftoverOf != nil {
                 Section {
@@ -611,6 +624,7 @@ struct DishEditor: View {
                 } footer: {
                     TipText("Leftovers buy nothing of their own. The earlier dish is cooked bigger to cover them.")
                 }
+                .lookRows()
             }
 
             Section {
@@ -636,6 +650,7 @@ struct DishEditor: View {
             } footer: {
                 TipText("For someone having a different version, such as veggie sausages with the same mash.")
             }
+            .lookRows()
 
             // Checked as it is edited, so a swap or a change of eaters shows at once.
             MealWarningsSection(warnings: MealCheck.warnings(for: checked, in: model.meals, people: people),
@@ -648,6 +663,7 @@ struct DishEditor: View {
                         dismiss()
                     }
                 }
+                .lookRows()
             }
         }
         .lookPage()
@@ -791,6 +807,7 @@ struct SwapEditor: View {
                 TextField("What they have, such as Veggie sausages and mash", text: $title)
                     .accessibilityLabel("What they have instead")
             }
+            .lookRows()
 
             Section {
                 ForEach(people) { person in
@@ -804,6 +821,7 @@ struct SwapEditor: View {
             } header: {
                 SectionHeader("Who has the swap")
             }
+            .lookRows()
 
             Section {
                 TextField("Leaves out, such as sausages", text: $without)
@@ -811,6 +829,7 @@ struct SwapEditor: View {
             } footer: {
                 TipText("Ingredients of the recipe they don't have, separated by commas, so less is bought.")
             }
+            .lookRows()
 
             Section {
                 TextEditor(text: $with)
@@ -821,6 +840,7 @@ struct SwapEditor: View {
             } footer: {
                 TipText("One on each line, for one portion, such as \"2 veggie sausages\".")
             }
+            .lookRows()
         }
         .lookPage()
         .navigationTitle(swapID == nil ? "New swap" : "Swap")

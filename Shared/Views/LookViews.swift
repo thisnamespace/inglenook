@@ -8,7 +8,9 @@ import AppKit
 
 // Looks (design pass group 7): Standard, Warm and Future. Standard sets no colour at all, so the
 // system draws every page. The others set a page colour behind every Form and List through one
-// modifier, `lookPage()`, and `LookTests` finds any Form or List without it.
+// modifier, `lookPage()`, and their card colour behind every Section's rows through another,
+// `lookRows()`. `LookTests` finds any Form or List without the first and any Section without the
+// second.
 
 extension Color {
     /// A look's colour, light or dark with the system's appearance.
@@ -45,7 +47,7 @@ extension BrandLook {
 }
 
 /// The page behind a Form or List. With Standard it sets nothing; with another look it hides the
-/// system's page and puts the look's behind it. Rows keep the system's own colour.
+/// system's page and puts the look's behind it. Rows take the look's card through `lookRows()`.
 private struct LookPage: ViewModifier {
     func body(content: Content) -> some View {
         let setsPage = BrandLook.shared.page != nil
@@ -56,6 +58,18 @@ private struct LookPage: ViewModifier {
                     Brand.page.ignoresSafeArea()
                 }
             }
+    }
+}
+
+/// The rows of a Section. With Standard it sets nothing, so the system draws them; with another
+/// look they take the look's card colour, so they sit on its page as the Board's cards do.
+private struct LookRows: ViewModifier {
+    func body(content: Content) -> some View {
+        if let card = BrandLook.shared.card {
+            content.listRowBackground(card)
+        } else {
+            content
+        }
     }
 }
 
@@ -77,6 +91,11 @@ extension View {
     /// Put on every Form and List, at the end of its modifiers.
     func lookPage() -> some View {
         modifier(LookPage())
+    }
+
+    /// Put on every Section, at the end of its modifiers.
+    func lookRows() -> some View {
+        modifier(LookRows())
     }
 
     /// Once, at the root of the app, inside the model's environment.
@@ -112,6 +131,7 @@ struct LookSettingsView: View {
                         FooterText(Self.footer)
                     }
                 }
+                    .lookRows()
             }
         }
         .navigationTitle("Look")

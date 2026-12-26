@@ -20,6 +20,7 @@ struct TaskTimerSection: View {
             } header: {
                 SectionHeader("Timer")
             }
+            .lookRows()
         }
     }
 }

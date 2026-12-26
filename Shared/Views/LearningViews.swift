@@ -51,6 +51,7 @@ struct CheckInNoticed: View {
                 } footer: {
                     FooterText(footer(offer: suggestion != nil, canAsk: canAsk))
                 }
+                .lookRows()
             }
         }
     }
@@ -95,6 +96,7 @@ struct CheckInTrialSection: View {
                     ? "Both weeks are counted the same way, from this check-in's history."
                     : "When the 7 days are up, Inglenook shows the counts before and after, and you choose."))
             }
+            .lookRows()
         }
     }
 }
@@ -137,6 +139,7 @@ struct CheckInDayEditor: View {
                 } footer: {
                     FooterText(CheckInText.provenance(entry))
                 }
+                .lookRows()
                 if model.extraSupport.has(.learning) {
                     Section {
                         TextField("Note, such as what got in the way", text: $note, axis: .vertical)
@@ -147,17 +150,20 @@ struct CheckInDayEditor: View {
                     } footer: {
                         FooterText("Your own words, kept in the vault and listed in Settings, What Inglenook knows. A brain sees notes only if you set Check-ins to Everything in Settings, Connections.")
                     }
+                    .lookRows()
                 }
                 if !isToday {
                     Section {
                         DatePicker("Done at", selection: $time, displayedComponents: .hourAndMinute)
                         Button("I did this") { correct(doneAt: onTheDay(time)) }
                     }
+                    .lookRows()
                     Section {
                         Button("I missed this") { correct(doneAt: nil) }
                     } footer: {
                         FooterText("Shows as Added later.")
                     }
+                    .lookRows()
                     Section {
                         Button("Delete this day", role: .destructive) {
                             model.clearDay(checkIn, day: entry.day)
@@ -166,6 +172,7 @@ struct CheckInDayEditor: View {
                     } footer: {
                         FooterText("Deletes its time, asks, note and planned length. Every due day keeps one line, so it stays as Not marked.")
                     }
+                    .lookRows()
                 }
             }
             .lookPage()
@@ -231,6 +238,7 @@ struct CheckInsKnownSection: View {
             } footer: {
                 FooterText("Each day a check-in was due: what was answered and when, and any note or planned length. Tap one to see, change or delete them.")
             }
+            .lookRows()
         }
     }
 
@@ -267,6 +275,7 @@ struct CheckInKnownView: View {
                         } footer: {
                             FooterText("Counted from the days below each time they are shown, and never stored. Deleting days changes them. Learning from check-ins set to Off stops the counting.")
                         }
+                        .lookRows()
                     }
                 }
                 // Shown whenever one is running, so a trial can always be undone, even with learning switched off.
@@ -300,6 +309,7 @@ struct CheckInKnownView: View {
                 } footer: {
                     FooterText("Tap a day to add a note, correct it or delete it. A deleted day stays as Not marked, since every due day has one line. Today's answer is taken back with Undo on Today.")
                 }
+                .lookRows()
 
                 if days.contains(where: { $0.day < CheckInPlanner.stamp(Date(), .current) }) {
                     Section {
@@ -307,6 +317,7 @@ struct CheckInKnownView: View {
                     } footer: {
                         FooterText("Deletes every past day of this check-in, with its notes. Its history starts again today.")
                     }
+                    .lookRows()
                 }
             }
             .pushedTitle(model.checkInTitle(checkIn))

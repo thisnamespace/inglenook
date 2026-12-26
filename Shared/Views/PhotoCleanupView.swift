@@ -78,6 +78,7 @@ struct PhotoCleanupView: View {
             } header: {
                 header("Screenshots older than 30 days: \(findings.oldScreenshots.count)", ids: findings.oldScreenshots.map(\.id))
             }
+            .lookRows()
         }
 
         if !findings.bursts.isEmpty {
@@ -90,6 +91,7 @@ struct PhotoCleanupView: View {
             } footer: {
                 FooterText("Select all, then untick the shots you want to keep. One from each burst always stays, and so do favourites.")
             }
+            .lookRows()
         }
 
         lookSections()
@@ -98,6 +100,7 @@ struct PhotoCleanupView: View {
             if !canMove { NoticeRow("Set Photos to Read and write to move photos.", kind: .warning) }
             Text(notes(findings)).font(.footnote).foregroundStyle(Brand.inkMuted)
         }
+        .lookRows()
 
         if !findings.isEmpty || looks?.findings.isEmpty == false {
             PhotoShareSection(ids: chosen)
@@ -118,6 +121,7 @@ struct PhotoCleanupView: View {
                 } footer: {
                     FooterText("Taken within 10 minutes and look the same.")
                 }
+                .lookRows()
             }
             if !found.blurry.isEmpty {
                 Section {
@@ -127,11 +131,13 @@ struct PhotoCleanupView: View {
                 } footer: {
                     FooterText("At least one photo from each moment always stays.")
                 }
+                .lookRows()
             }
         } else if let looksFailure {
             Section {
                 NoticeRow("Couldn't look for near-duplicates and blurry shots. \(looksFailure)", kind: .problem)
             }
+            .lookRows()
         } else {
             Section {
                 if looked.total > 0 {
@@ -147,6 +153,7 @@ struct PhotoCleanupView: View {
                     }
                 }
             }
+            .lookRows()
         }
     }
 

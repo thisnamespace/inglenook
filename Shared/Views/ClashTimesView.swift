@@ -33,6 +33,7 @@ struct ClashTimesView: View {
             } footer: {
                 FooterText(footer)
             }
+            .lookRows()
         }
         .lookPage()
         .navigationTitle("Find a time")

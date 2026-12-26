@@ -14,6 +14,7 @@ struct OutsideListsView: View {
             Section {
                 Text("Keep the shopping list in step with a list you can add to by voice. Nothing is read or written until you pick a list.")
             }
+            .lookRows()
             RemindersListSection()
             HomeAssistantListSection()
         }
@@ -78,6 +79,7 @@ private struct RemindersListSection: View {
                 : "Say \"Siri, add milk to the \(entry?.name ?? "Groceries") list\". It appears here the next time Inglenook is open. Its items stay off To do.")
         }
         .task { lists = model.sources.writableReminderLists() }
+        .lookRows()
     }
 }
 
@@ -179,6 +181,7 @@ private struct HomeAssistantListSection: View {
         } message: {
             Text("Inglenook forgets the token and stops reading the list. Items on both lists stay where they are.")
         }
+        .lookRows()
     }
 
     private func connect() {

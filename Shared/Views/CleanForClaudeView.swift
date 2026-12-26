@@ -34,6 +34,7 @@ struct CleanForClaudeView: View {
                 }
                 if let error {
                     Section { NoticeRow(error, kind: .problem) }
+                    .lookRows()
                 }
             }
             .lookPage()
@@ -81,6 +82,7 @@ struct CleanForClaudeView: View {
         } footer: {
             FooterText("Paste a message, an email or notes. Inglenook swaps names, contact details and the like for labels on this device. Nothing is sent, and the text isn't kept.")
         }
+        .lookRows()
     }
 
     @ViewBuilder private func cleaned(_ result: Result) -> some View {
@@ -91,6 +93,7 @@ struct CleanForClaudeView: View {
         } footer: {
             FooterText("Read it before you share it. Inglenook can miss a detail it doesn't know. Settings, Brain, What is taken out holds the list, with room for words of your own.")
         }
+        .lookRows()
         let swaps = shown(result.clean)
         if !swaps.isEmpty || result.leftOut > 0 {
             Section {
@@ -99,6 +102,7 @@ struct CleanForClaudeView: View {
             } header: {
                 SectionHeader("What was swapped")
             }
+            .lookRows()
         }
         Section {
             Button("Copy the cleaned text") {
@@ -117,6 +121,7 @@ struct CleanForClaudeView: View {
         } footer: {
             FooterText("The Sent log notes that it was copied or shared, never the text.")
         }
+        .lookRows()
         Section {
             PasteButton(payloadType: String.self) { strings in
                 Task { @MainActor in answer = model.restoredFromClaude(strings.joined(separator: "\n"), result.clean) }
@@ -130,6 +135,7 @@ struct CleanForClaudeView: View {
         } footer: {
             FooterText("Paste it here to have the names and details put back, on this device. The labels are forgotten when this closes or Inglenook locks.")
         }
+        .lookRows()
     }
 
     /// The labels that are in the cleaned text, in the order they come.

@@ -68,6 +68,7 @@ struct DaysOutView: View {
                     EmptyState(title: "Who is in the family?", systemImage: "person.2",
                                message: "Add profiles with what each person likes in Settings, People, and ideas are chosen to suit them.")
                 }
+                .lookRows()
             } else {
                 // Off, the way to turn it on and what it sends come first, then the form.
                 if !model.daysOutOn { turnOn }
@@ -87,6 +88,7 @@ struct DaysOutView: View {
                            ? "Ideas get better as you say how each day went. It stays on this device, unless you tap Send in What have you noticed?, which never sends a name."
                            : "Ideas get better as you say how each day went. It stays on this device, and no AI sees it.")
             }
+            .lookRows()
         }
         .lookPage()
         .navigationTitle("Days out")
@@ -120,6 +122,7 @@ struct DaysOutView: View {
         } header: {
             SectionHeader("When")
         }
+        .lookRows()
     }
 
     private var who: some View {
@@ -147,6 +150,7 @@ struct DaysOutView: View {
         } footer: {
             FooterText("Starts with who looks free in the calendar. Only the people going count: what someone at home doesn't like won't rule a place out.")
         }
+        .lookRows()
     }
 
     private func goingBinding(_ id: UUID) -> Binding<Bool> {
@@ -167,6 +171,7 @@ struct DaysOutView: View {
         } footer: {
             FooterText(Self.whatItSends)
         }
+        .lookRows()
     }
 
     @ViewBuilder private var find: some View {
@@ -179,6 +184,7 @@ struct DaysOutView: View {
             } footer: {
                 FooterText(Self.whatItSends)
             }
+            .lookRows()
         }
     }
 
@@ -206,6 +212,7 @@ struct DaysOutView: View {
                            ? "Puts a search in Ask for you to send. To search near you, choose what it may say in Settings, Connections, Web search, Near me."
                            : "Puts a search in Ask for you to send. It never says who is going.")
             }
+            .lookRows()
         }
     }
 
@@ -220,9 +227,11 @@ struct DaysOutView: View {
         if let ideas, let plan {
             if ideas.isEmpty {
                 Section { NoticeRow("Nothing fits that time and distance. Try a longer day, or change how far you'll travel in Settings, People.") }
+                .lookRows()
             }
             ForEach(ideas) { idea in
                 Section { card(idea, plan) }
+                .lookRows()
             }
         }
     }
@@ -395,6 +404,7 @@ struct HowWasItSection: View {
             } footer: {
                 FooterText("Children can be answered for. It makes the next ideas better, stays on this device, and can be changed under Days out.")
             }
+            .lookRows()
         } else if let offer = model.likeToOffer {
             Section {
                 Text("Add \u{201C}\(offer.kind.plural)\u{201D} to \(offer.person.name)'s likes?")
@@ -403,6 +413,7 @@ struct HowWasItSection: View {
             } header: {
                 SectionHeader("From your days out")
             }
+            .lookRows()
         }
     }
 
@@ -450,6 +461,7 @@ struct OutingHistoryView: View {
                                      who: model.vault.profiles.people.map(\.id), asked: true)
                 }
             }
+            .lookRows()
             if !book.passes.isEmpty {
                 Section {
                     ForEach(book.passes.reversed()) { ValueRow($0.place.name, value: $0.reason.label) }
@@ -463,6 +475,7 @@ struct OutingHistoryView: View {
                 } footer: {
                     FooterText("Delete one and it can be suggested again.")
                 }
+                .lookRows()
             }
         }
         .pushedTitle("Days out so far")
@@ -505,6 +518,7 @@ private struct OutingForm: View {
                     }
                     DatePicker("Day", selection: $day, displayedComponents: .date)
                 }
+                .lookRows()
                 Section {
                     ForEach(model.vault.profiles.people) { person in
                         Toggle(person.name, isOn: Binding(
@@ -517,10 +531,13 @@ private struct OutingForm: View {
                 } header: {
                     SectionHeader("Who went")
                 }
+                .lookRows()
                 Section { OutingRatings(outing: $outing) } header: { SectionHeader("How was it?") }
+                .lookRows()
                 Section { Toggle("Only me", isOn: $onlyMe) } footer: {
                     FooterText("Never shared with your family's phones, and left out of anything a cloud AI is told.")
                 }
+                .lookRows()
             }
             .lookPage()
             .onAppear { onlyMe = model.vault.onlyMe.isMarked(.outing, outing.id.uuidString) }
@@ -570,6 +587,7 @@ struct PersonOutingsSection: View {
                            ? "What ideas for days out learn from. A cloud AI sees only kinds of place and ratings, with no names, when you tap Send in What have you noticed?"
                            : "What ideas for days out learn from. No AI sees these.")
             }
+            .lookRows()
         }
     }
 }

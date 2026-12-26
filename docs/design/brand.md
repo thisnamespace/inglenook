@@ -82,7 +82,7 @@ Settings, Look offers three looks (Michael, 26 Dec 2026). A look is data, not co
 | **Future** | #E8EEFB, #070B18 | #FFFFFF, #141C32 | #1F4FC0, #7FA7FF | San Francisco, expanded width | Robot |
 
 - **Standard sets no colour at all.** The system draws every page, so a later iOS keeps it right. Everything else in this document describes Standard.
-- Warm and Future put their page behind every Form and List through one modifier, `lookPage()`, and colour the cards Inglenook draws. A test finds any Form or List without it. List rows keep the system's row colour.
+- Warm and Future put their page behind every Form and List through one modifier, `lookPage()`, their card colour behind every Section's rows through another, `lookRows()`, and colour the cards Inglenook draws. A test finds any Form or List without the first and any Section without the second. Standard sets neither, so the system draws its own rows.
 - The accent is the only meaning colour a look may change. Future's comes with its own ink (#1A43A6, #A3C0FF), text on it (#FFFFFF, #06132E) and wash (#D9E3FA, #1A2A55). The other three meanings, and the clash marker, keep their hue in every look.
 - Every text pair passes 4.5:1 and every control 3:1, in light, dark and Increase Contrast, checked by a core test over the looks' data (`LookTests`).
 - Choosing a look that suggests a voice asks once: "Use its voice too?", with Look and voice, or Just the look. Any look works with any voice, and nothing changes the voice without that tap.

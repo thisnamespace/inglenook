@@ -201,6 +201,7 @@ struct EventEditorView: View {
                     Section {
                         AllowWritingRows(id: .calendar, always: true)
                     }
+                    .lookRows()
                 }
 
                 // Moving an event that clashes: the time first, where the change is.
@@ -210,6 +211,7 @@ struct EventEditorView: View {
                     } footer: {
                         FooterText("Nothing changes until you tap Save.")
                     }
+                    .lookRows()
                 }
 
                 Section {
@@ -218,6 +220,7 @@ struct EventEditorView: View {
                     TextField("Location", text: $location)
                     if !timeFirst { timeRows }
                 }
+                .lookRows()
 
                 EventRepeatAlertRows(start: start, isAllDay: isAllDay, repeatRule: $repeatRule, alerts: $alerts)
 
@@ -228,6 +231,7 @@ struct EventEditorView: View {
                     } header: {
                         SectionHeader("Notes")
                     }
+                    .lookRows()
                 }
 
                 if !calendars.isEmpty {
@@ -247,6 +251,7 @@ struct EventEditorView: View {
                             FooterText(FormWhoMatcher.note(for: unmatchedWho, reminder: false, stayingIn: current.title))
                         }
                     }
+                    .lookRows()
                 }
 
                 if !calendars.isEmpty {
@@ -269,10 +274,12 @@ struct EventEditorView: View {
                             FooterText("This event repeats. Save and Delete ask whether it's only this one, or this and later ones.")
                         }
                     }
+                    .lookRows()
                 }
 
                 if let error {
                     Section { Label(error, systemImage: "exclamationmark.octagon") }
+                    .lookRows()
                 }
             }
             .navigationTitle(existingID == nil ? "New event" : "Event")
@@ -458,6 +465,7 @@ struct EventRepeatAlertRows: View {
                     FooterText("It repeats in a way set in Calendar. Inglenook keeps it as it is.")
                 }
             }
+            .lookRows()
         }
     }
 

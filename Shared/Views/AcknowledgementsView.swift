@@ -17,6 +17,7 @@ struct AboutView: View {
             } footer: {
                 FooterText("Inglenook has no server. Nothing you keep in it is sent to us.")
             }
+            .lookRows()
         }
         .navigationTitle("About")
         .lookPage()
@@ -62,12 +63,14 @@ struct AcknowledgementsView: View {
             } footer: {
                 FooterText("The model in Inglenook was converted to Core ML and compressed from the original Kokoro-82M weights. The dictionaries are as published; some sounds are changed for a voice's accent as it speaks. All are used under the licence below. The voice runs on this device: nothing it says is sent anywhere.")
             }
+            .lookRows()
             Section {
                 Text(Self.apacheLicence)
                     .font(.footnote)
             } header: {
                 SectionHeader("Apache License 2.0")
             }
+            .lookRows()
         }
         .navigationTitle("Acknowledgements")
         .lookPage()

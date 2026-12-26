@@ -16,6 +16,7 @@ struct ExtraSupportView: View {
                 FooterText("Extra help with remembering and starting things. Designed with ADHD in mind, and free. "
                     + "Inglenook never asks about a diagnosis and keeps none: it only remembers which of these are switched on, in the vault on this device.")
             }
+            .lookRows()
 
             if model.extraSupport.isOn {
                 ForEach(ExtraSupportFeature.allCases) { feature in
@@ -26,6 +27,7 @@ struct ExtraSupportView: View {
                     } footer: {
                         FooterText(feature.detail)
                     }
+                    .lookRows()
                 }
             }
         }
@@ -46,5 +48,6 @@ struct ExtraSupportQuestion: View {
         } footer: {
             FooterText("Extra support is designed with ADHD in mind. You can change this in Settings, Extra support.")
         }
+        .lookRows()
     }
 }

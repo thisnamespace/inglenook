@@ -25,6 +25,7 @@ struct RoughDaySheet: View {
                             }
                         }
                     }
+                    .lookRows()
                 } else {
                     content
                 }
@@ -33,6 +34,7 @@ struct RoughDaySheet: View {
                     Button(DistressCard.linkTitle) { distressCard = DistressCardRequest() }
                         .font(.footnote)
                 }
+                .lookRows()
             }
             .lookPage()
             .navigationTitle("Rough day")
@@ -58,6 +60,7 @@ struct RoughDaySheet: View {
         Section {
             Text("Keep what matters today. Everything ticked moves to tomorrow.")
         }
+        .lookRows()
         if !proposal.moves.isEmpty {
             Section {
                 ForEach(proposal.moves) { move in
@@ -78,6 +81,7 @@ struct RoughDaySheet: View {
                 }
             }
             .disabled(!model.canWriteReminders)
+            .lookRows()
         }
         if !proposal.skips.isEmpty {
             Section {
@@ -87,6 +91,7 @@ struct RoughDaySheet: View {
             } header: {
                 SectionHeader("Check-ins to skip today")
             }
+            .lookRows()
         }
         if !proposal.kept.isEmpty {
             Section {
@@ -96,6 +101,7 @@ struct RoughDaySheet: View {
             } footer: {
                 FooterText("Medication check-ins always stay. Repeating chores stay too: they come round again.")
             }
+            .lookRows()
         }
     }
 

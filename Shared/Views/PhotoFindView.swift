@@ -38,6 +38,7 @@ struct PhotoFindView: View {
             } footer: {
                 FooterText("Dates, screenshots, selfies and favourites are found across your photos. Things in photos, like a dog or a beach, and words in them are looked for on this device, over the dates you type or else the range above. Inglenook doesn't recognise faces or look up places.")
             }
+            .lookRows()
 
             if let failure {
                 EmptyState(title: "Couldn't look through your photos", systemImage: "photo.on.rectangle", message: failure)
@@ -76,6 +77,7 @@ struct PhotoFindView: View {
         } footer: {
             FooterText("This runs on this device while Find is open.")
         }
+        .lookRows()
     }
 
     private func start() {
@@ -161,6 +163,7 @@ struct PhotoFindView: View {
                 }
             }
         }
+        .lookRows()
     }
 
     private var moveBar: some View {
@@ -245,6 +248,7 @@ private struct FoundPhotoView: View {
                 ValueRow("Taken", value: PhotoFindView.dateText(photo))
                 if !photo.labelText.isEmpty { ValueRow("Found as", value: photo.labelText) }
             }
+            .lookRows()
             Section {
                 Toggle("Selected", isOn: Binding(
                     get: { chosen.contains(photo.id) },
@@ -256,6 +260,7 @@ private struct FoundPhotoView: View {
             } footer: {
                 FooterText("Near means within a kilometre of where this photo was taken. The place stays on this device and is never shown or sent.")
             }
+            .lookRows()
         }
         .navigationTitle("Photo")
         .lookPage()

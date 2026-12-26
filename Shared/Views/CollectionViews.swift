@@ -31,6 +31,7 @@ struct PersonCollectionsSection: View {
         } footer: {
             FooterText("What \(profile.name) has, wants and still needs. No AI sees it.")
         }
+        .lookRows()
     }
 }
 
@@ -83,6 +84,7 @@ struct CollectionView: View {
             } footer: {
                 FooterText("You can also ask what's missing under £25.")
             }
+            .lookRows()
             group("Wanted", collection.items.filter { $0.state == .want }, collection)
             group("Still needed", collection.items.filter { $0.state == .missing }, collection)
             group("Has", collection.items.filter { $0.state == .have }, collection)
@@ -93,6 +95,7 @@ struct CollectionView: View {
             } footer: {
                 FooterText("The export holds what you marked bought, so don't send it to \(collection.owner).")
             }
+            .lookRows()
         }
         .lookPage()
         .pushedTitle(collection.name)
@@ -159,6 +162,7 @@ struct CollectionView: View {
             } header: {
                 SectionHeader(title)
             }
+            .lookRows()
         }
     }
 
@@ -187,6 +191,7 @@ struct CollectionView: View {
         } footer: {
             FooterText("Pictures and catalogues are read on this device and not kept. A photo is matched against the list, so make the checklist first.")
         }
+        .lookRows()
     }
 
     // MARK: Doing
@@ -304,6 +309,7 @@ private struct FoundItemsView: View {
                 } footer: {
                     FooterText("Check them against the shelf. The picture was read on this device and isn't kept.")
                 }
+                .lookRows()
             }
             .lookPage()
             .navigationTitle("On the shelf")

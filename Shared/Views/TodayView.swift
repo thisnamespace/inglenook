@@ -136,6 +136,7 @@ struct TodayView: View {
                             .listRowBackground(Color.clear)
                     }
                     .readingColumn(.first)
+                    .lookRows()
                 }
 
                 summarySection
@@ -414,6 +415,7 @@ struct TodayView: View {
                         }
                     }
                 }
+                .lookRows()
             }
         } label: {
             Label("More", systemImage: "ellipsis.circle")
@@ -479,6 +481,7 @@ struct TodayView: View {
             #endif
             // Over the day it sums up, in a wide window's first column.
             .readingColumn(.first)
+            .lookRows()
         }
     }
 
@@ -512,6 +515,7 @@ struct TodayView: View {
             Section {
                 SourceOffRows(id: .calendar, brief: true)
             }
+            .lookRows()
         }
 
         TaskTimerSection(onError: { showProblem($0) })
@@ -529,6 +533,7 @@ struct TodayView: View {
                 // The colour of every other header (`SectionHeader`), not the system's paler grey.
                 WaitingForYouLabel().foregroundStyle(Brand.inkMuted)
             }
+            .lookRows()
         }
 
         SkillResultsSection()
@@ -559,6 +564,7 @@ struct TodayView: View {
                 SectionHeader("Clashes on other days")
             }
             .readingColumn(.first)
+            .lookRows()
         }
 
         CheckInSection(open: $checkIn)
@@ -578,6 +584,7 @@ struct TodayView: View {
             } header: {
                 SectionHeader("To do")
             }
+            .lookRows()
         }
 
         HowWasItSection()
@@ -618,6 +625,7 @@ struct TodayView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
             }
+            .lookRows()
         }
 
         // At the foot, in place of the Meals section: a way in to every family feature, each
@@ -630,6 +638,7 @@ struct TodayView: View {
             Section {
                 SourceOffRows(id: .calendar, brief: true)
             }
+            .lookRows()
         }
     }
 
@@ -650,6 +659,7 @@ struct TodayView: View {
             } header: {
                 SectionHeader("To do")
             }
+            .lookRows()
         }
 
         MealsTodaySection(day: selectedDay)
@@ -728,6 +738,7 @@ struct TodayView: View {
             }
             if let nowAt, nowAt == list.count, !list.isEmpty { NowLine(now: now) }
         }
+        .lookRows()
     }
 
     private func nothingOn(_ day: Date, _ relative: WeekStrip.Relative) -> String {
@@ -797,6 +808,7 @@ struct GoToDateSheet: View {
                         .datePickerStyle(.graphical)
                         .accessibilityIdentifier("goToDate.picker")
                 }
+                .lookRows()
                 Section {
                     Button("Today") {
                         onPick(Date())
@@ -805,6 +817,7 @@ struct GoToDateSheet: View {
                     .accessibilityIdentifier("goToDate.today")
                     .accessibilityHint("Goes back to today")
                 }
+                .lookRows()
             }
             .lookPage()
             .navigationTitle("Go to date")

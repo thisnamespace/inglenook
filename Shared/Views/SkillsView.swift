@@ -41,6 +41,7 @@ struct SkillsView: View {
             } header: {
                 SectionHeader(title)
             }
+            .lookRows()
         }
     }
 }
@@ -234,6 +235,7 @@ struct SkillResultsSection: View {
                     }
                 }
             }
+            .lookRows()
         }
     }
 }

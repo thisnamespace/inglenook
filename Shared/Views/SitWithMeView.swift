@@ -41,6 +41,7 @@ struct SitWithMeView: View {
                     Button(DistressCard.linkTitle) { distressCard = DistressCardRequest() }
                         .font(.footnote)
                 }
+                .lookRows()
             }
             .lookPage()
             .navigationTitle("Sit with me")
@@ -124,6 +125,7 @@ struct SitWithMeView: View {
         } footer: {
             TipText("Inglenook counts down beside you, and asks whether it is done at the end.")
         }
+        .lookRows()
 
         // Learning what works: what this task has taken before, from five sessions up.
         if model.extraSupport.has(.learning), let fact = SitPatterns.fact(for: task, in: model.vault.sitSessions) {
@@ -142,6 +144,7 @@ struct SitWithMeView: View {
             } footer: {
                 FooterText("Counted on this device from your past sessions.")
             }
+            .lookRows()
         }
 
         Section {
@@ -156,6 +159,7 @@ struct SitWithMeView: View {
         } footer: {
             FooterText(levelFooter)
         }
+        .lookRows()
     }
 
     /// Pinned under the set-up form: the system's glass, since it floats over the list.
@@ -229,6 +233,7 @@ struct SitWithMeView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             }
+            .lookRows()
             if plan.level.talksToBrain { talk }
         }
     }
@@ -289,6 +294,7 @@ struct SitWithMeView: View {
                 ? whereItGoes + " Nothing said here is kept."
                 : "\u{201C}I'm stuck\u{201D} needs a brain, chosen in Settings, Brain. The countdown and the spoken lines carry on without one.")
         }
+        .lookRows()
     }
 
     /// The brain's answer, which brain gave it and where it went, and what it did or proposed.
@@ -352,11 +358,13 @@ struct SitWithMeView: View {
         } footer: {
             FooterText("Inglenook keeps the task, the time it took and your note, in the vault on this device. Nothing else from the session is kept.")
         }
+        .lookRows()
         Section {
             Button("Yes, done") { Task { await model.concludeSitting(done: true, note: note) } }
             Button("Not finished") { Task { await model.concludeSitting(done: false, note: note) } }
             Button("Don't keep this", role: .destructive) { session.cancel() }
         }
+        .lookRows()
     }
 
     // MARK: Kept
@@ -382,6 +390,7 @@ struct SitWithMeView: View {
         } footer: {
             FooterText("Swipe to delete one.")
         }
+        .lookRows()
     }
 }
 

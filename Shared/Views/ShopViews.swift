@@ -41,6 +41,7 @@ struct ShopsSettingsView: View {
             } footer: {
                 FooterText("Inglenook can open a search for an item at most of these. The Co-op and shops you add yourself have none, and M&S opens Ocado, which sells its food.")
             }
+            .lookRows()
 
             if !rules.shops.isEmpty {
                 Section {
@@ -54,6 +55,7 @@ struct ShopsSettingsView: View {
                 } footer: {
                     FooterText("The most particular rule wins: an item you moved, then name brands, then its aisle, then everything else. Cheapest needs prices. Until some have been checked it uses the first of your shops.")
                 }
+                .lookRows()
             }
 
             if rules.shops.filter({ !$0.isCustom }).count > 1 {
@@ -74,6 +76,7 @@ struct ShopsSettingsView: View {
                 } footer: {
                     TipText("Made when you choose a shop for one item. Swipe to remove one.")
                 }
+                .lookRows()
             }
 
             let prices = model.meals.prices
@@ -94,6 +97,7 @@ struct ShopsSettingsView: View {
                 } footer: {
                     FooterText("Kept on your devices for a week, then dropped. Swipe to forget one.")
                 }
+                .lookRows()
             }
         }
         .navigationTitle("Shops")
@@ -175,6 +179,7 @@ private struct PriceCheckSettingsSection: View {
         } footer: {
             FooterText("A check sends the names of the items on a Cheapest rule, and of your shops, to \(who). Nothing else goes.")
         }
+        .lookRows()
     }
 }
 
@@ -214,6 +219,7 @@ struct ShopListsSection: View {
                     FooterText("Each item is on one shop's list, by the rules in Settings, Meals, Shops.\(lists.contains { $0.roughTotalPence != nil } ? " Totals add up only the items with a price seen, and every price is about." : "")")
                 }
             }
+            .lookRows()
         }
     }
 }
@@ -235,11 +241,13 @@ struct ShopListView: View {
                 } footer: {
                     FooterText("A rough total. Loyalty prices and multibuys aren't seen, and items with no price aren't counted.")
                 }
+                .lookRows()
             }
             if items.isEmpty {
                 Section {
                     Text("Nothing on this list").foregroundStyle(Brand.inkMuted)
                 }
+                .lookRows()
             }
             ForEach(Aisle.allCases, id: \.self) { aisle in
                 let inAisle = open.filter { $0.aisle == aisle }
@@ -249,6 +257,7 @@ struct ShopListView: View {
                             ShopItemRow(item: item)
                         }
                     }
+                    .lookRows()
                 }
             }
             let bought = items.filter(\.ticked)
@@ -258,6 +267,7 @@ struct ShopListView: View {
                         ShopItemRow(item: item)
                     }
                 }
+                .lookRows()
             }
         }
         .pushedTitle(shop?.name ?? "No shop yet")
@@ -316,6 +326,7 @@ struct GroceryItemView: View {
                         model.setMeals { $0.list.tick(item.id, !item.ticked) }
                     }
                 }
+                .lookRows()
 
                 if let shop = placement.shop, let url = GroceryLink.url(for: item.name, at: shop) {
                     Section {
@@ -323,6 +334,7 @@ struct GroceryItemView: View {
                     } footer: {
                         FooterText("Opens \(GroceryLink.searchName(for: shop))'s own search for \"\(item.name)\". Only the item's name goes, and only when you tap.")
                     }
+                    .lookRows()
                 }
 
                 if !book.shops.shops.isEmpty {
@@ -349,6 +361,7 @@ struct GroceryItemView: View {
                     } footer: {
                         TipText("Choosing a shop here is remembered for this item from now on.")
                     }
+                    .lookRows()
                 }
 
                 Section {
@@ -364,6 +377,7 @@ struct GroceryItemView: View {
                 } footer: {
                     FooterText("A product's label gives its allergens, figures and brand, from Open Food Facts.")
                 }
+                .lookRows()
 
                 Section {
                     TextField("Brand, if it matters", text: $brand)
@@ -372,6 +386,7 @@ struct GroceryItemView: View {
                 } footer: {
                     TipText("An item with a brand follows your rule for name brands.")
                 }
+                .lookRows()
 
                 Section {
                     Button("Remove from the list", role: .destructive) {
@@ -379,10 +394,12 @@ struct GroceryItemView: View {
                         dismiss()
                     }
                 }
+                .lookRows()
             } else {
                 Section {
                     NoticeRow("This item is no longer on the list")
                 }
+                .lookRows()
             }
         }
         .navigationTitle("Item")

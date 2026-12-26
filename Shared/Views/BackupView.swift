@@ -48,6 +48,7 @@ struct BackupView: View {
             } footer: {
                 FooterText(EncryptedCopyReminder.vaultBackupLine)
             }
+            .lookRows()
             Section {
                 SecureField("Passphrase", text: $passphrase)
                     .plainInput()
@@ -81,6 +82,7 @@ struct BackupView: View {
             } footer: {
                 FooterText("Sealed with your passphrase and saved where you choose. Inglenook keeps no copy of the file or the passphrase, and sends it nowhere.")
             }
+            .lookRows()
 
             Section {
                 Button(chosen == nil ? "Choose a copy" : "Choose a different copy") { choosing = true }
@@ -99,6 +101,7 @@ struct BackupView: View {
             } footer: {
                 FooterText("Restoring replaces what Inglenook has stored on this device with what the copy holds. This device's brain keys and logs stay as they are. iOS asks again for calendars, reminders and photos, because its permissions don't travel.")
             }
+            .lookRows()
         }
         .pushedTitle("Encrypted copy")
         .confirmationDialog("Replace what Inglenook has stored on this device?", isPresented: $confirmRestore, titleVisibility: .visible) {

@@ -118,6 +118,7 @@ struct WebSearchSettingsView: View {
                 } footer: {
                     FooterText("Searches go to \(WebSearch.provider(settings.kind) ?? settings.kind.name), charged to your own key. Switching off sends nothing more; the Sent log keeps what went for 30 days.")
                 }
+                .lookRows()
                 nearbySection(settings)
                 capsSection(settings, kind: settings.kind, saved: true)
             } else if !WebSearch.supports(ask) {
@@ -126,11 +127,13 @@ struct WebSearchSettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     if on { Button("Switch off web search", role: .destructive) { model.switchOffWebSearch() } }
                 }
+                .lookRows()
             } else {
                 if let again = WebSearch.askAgainReason(settings, ask: ask) {
                     Section {
                         Text(again).fixedSize(horizontal: false, vertical: true)
                     }
+                    .lookRows()
                 }
                 Section {
                     ForEach(WebSearch.switchOnFacts(ask), id: \.self) { fact in
@@ -139,6 +142,7 @@ struct WebSearchSettingsView: View {
                 } header: {
                     SectionHeader("What is sent, and to whom")
                 }
+                .lookRows()
                 capsSection(settings, kind: ask, saved: false)
                 Section {
                     Button(WebSearch.switchOnTitle(ask)) {
@@ -151,6 +155,7 @@ struct WebSearchSettingsView: View {
                                ? "Add your \(WebSearch.searcher(ask) ?? ask.name) key in Settings, Brain first."
                                : "Off until you tap this. You can switch it off here at any time.")
                 }
+                .lookRows()
             }
         }
         .navigationTitle("Web search")
@@ -189,6 +194,7 @@ struct WebSearchSettingsView: View {
         } footer: {
             FooterText("Never your address, your full postcode or your exact location. Apple Maps works out the town from a point rounded to about a kilometre, and the search gets only the words you choose here. A search about a health need says your town at most.")
         }
+        .lookRows()
     }
 
     private func forgetArea() {
@@ -238,5 +244,6 @@ struct WebSearchSettingsView: View {
                                           perDay: saved ? settings.perDay : perDay)
             FooterText(shown.capsText)
         }
+        .lookRows()
     }
 }

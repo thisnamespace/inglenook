@@ -42,10 +42,12 @@ struct TrackingSettingsView: View {
             } footer: {
                 FooterText("Nothing is tracked until someone switches it on for themselves. Each person picks what they want, and sees only their own. A child can have Variety and Good sources, which count meals: a child's calories are never counted or shown.")
             }
+            .lookRows()
 
             Section {
                 FooterText(FoodTables.credit + " Everything is worked out on this device. A guide, not advice.")
             }
+            .lookRows()
         }
         .navigationTitle("Tracking")
         .lookPage()
@@ -75,6 +77,7 @@ struct PersonTrackingView: View {
                 } footer: {
                     FooterText("Variety counts the food groups and the different fruit and veg across the week. Good sources counts the meals with a good source of the things you choose. Neither shows a figure about \(isChild ? person.name : "you").")
                 }
+                .lookRows()
 
                 if tracking.picks.contains(.goodSources) {
                     Section("Good sources of") {
@@ -88,12 +91,14 @@ struct PersonTrackingView: View {
                                 }))
                         }
                     }
+                    .lookRows()
                 }
 
                 if isChild {
                     Section {
                         FooterText("Calories, weight and other figures are never counted or shown for a child, and no target can be set.")
                     }
+                    .lookRows()
                 } else {
                     Section {
                         ForEach(TrackPick.allCases.filter { !$0.isCountsOnly }, id: \.self) { item in
@@ -104,6 +109,7 @@ struct PersonTrackingView: View {
                     } footer: {
                         FooterText("From the meals planned for you, at your own portion size. Shown only to you.")
                     }
+                    .lookRows()
 
                     ForEach(tracking.figures, id: \.self) { item in
                         TargetSection(person: person, pick: item)
@@ -175,6 +181,7 @@ private struct TargetSection: View {
                 amount = saved == saved.rounded() ? String(Int(saved)) : String(saved)
             }
         }
+        .lookRows()
     }
 }
 
@@ -220,6 +227,7 @@ struct TrackingWeekView: View {
                 } footer: {
                     FooterText(Self.footer(week))
                 }
+                .lookRows()
             }
 
             HealthWeekSection(days: days)
@@ -227,6 +235,7 @@ struct TrackingWeekView: View {
             Section {
                 FooterText(FoodTables.credit + " A guide, not advice: foods are matched by name, and cooking changes what is in them.")
             }
+            .lookRows()
         }
         .navigationTitle("Tracking")
         .lookPage()
