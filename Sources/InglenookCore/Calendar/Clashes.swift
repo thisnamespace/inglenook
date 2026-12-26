@@ -26,6 +26,14 @@ public struct FamilyEvent: Codable, Sendable, Hashable, Identifiable {
     /// Every calendar the same event is in, this one first, once `SameEvent.merge` has shown it as
     /// one. Empty for an event read on its own. Read live and never written anywhere (rule 6).
     public var copies: [CalendarCopy] = []
+    /// The event was cancelled (EventKit's `.canceled` status). Read live, never written anywhere.
+    public var cancelled: Bool = false
+    /// The person whose device this is declined the invitation. Read live, never written anywhere.
+    public var declined: Bool = false
+
+    /// Whether it takes up the time: a cancelled event, or one this device's owner declined, leaves
+    /// it free, so it is never a clash and never busy for Find a time.
+    public var takesTime: Bool { !cancelled && !declined }
 
     enum CodingKeys: String, CodingKey {
         case id, title, start, end, isAllDay, calendarID, calendarTitle, location, notes, person, fromOthers
@@ -105,11 +113,12 @@ public struct Clash: Sendable, Hashable, Identifiable {
 
 public enum ClashDetector {
     /// Pairs of timed events for the same person that overlap. All-day events and
-    /// events with no person tag are left out: they rarely mean someone is double booked.
+    /// events with no person tag are left out: they rarely mean someone is double booked. So are
+    /// cancelled events and those declined: nobody is going.
     /// An event that is for two people counts for each. An event and its own copy in another
     /// calendar never clash, even where they weren't shown as one first.
     public static func clashes(in events: [FamilyEvent]) -> [Clash] {
-        let timed = events.filter { !$0.isAllDay && !$0.people.isEmpty && $0.end > $0.start }
+        let timed = events.filter { !$0.isAllDay && $0.takesTime && !$0.people.isEmpty && $0.end > $0.start }
         var byPerson: [String: [FamilyEvent]] = [:]
         for event in timed {
             for person in event.people { byPerson[person, default: []].append(event) }

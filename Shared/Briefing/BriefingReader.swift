@@ -25,7 +25,7 @@ enum CalendarReader {
     /// Events as plain values, each on its own: not yet shown once.
     static func read(_ found: [EKEvent], personTags: [String: String]) -> [FamilyEvent] {
         found.map { event in
-            FamilyEvent(
+            var item = FamilyEvent(
                 id: reference(of: event),
                 title: event.title ?? "Untitled",
                 start: event.startDate,
@@ -39,6 +39,10 @@ enum CalendarReader {
                 fromOthers: isFromOthers(event),
                 place: place(of: event),
                 calendarMayChange: mayChange(event.calendar))
+            // Nobody is going: never a clash, never busy.
+            item.cancelled = event.status == .canceled
+            item.declined = event.attendees?.first(where: \.isCurrentUser)?.participantStatus == .declined
+            return item
         }
     }
 

@@ -33,7 +33,7 @@ public enum FindATime {
     /// shared or untagged calendar, so it counts for everyone. All-day events, such as birthdays
     /// and bank holidays, don't count. An empty `people` means the whole family.
     public static func blocks(_ event: FamilyEvent, people: Set<String>) -> Bool {
-        guard !event.isAllDay, event.end > event.start else { return false }
+        guard !event.isAllDay, event.takesTime, event.end > event.start else { return false }
         guard !event.people.isEmpty, !people.isEmpty else { return true }
         return !people.isDisjoint(with: event.people)
     }

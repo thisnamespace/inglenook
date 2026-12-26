@@ -178,6 +178,9 @@ public enum SameEvent {
         event.person = ordered.lazy.compactMap(\.person).first(where: { !$0.isEmpty })
         // Someone else's words on any copy count for the event, so a brain's change waits (rule 4).
         event.fromOthers = members.contains(where: \.fromOthers)
+        // Free only if every copy says so: one person's decline doesn't free another's copy.
+        event.cancelled = members.allSatisfy(\.cancelled)
+        event.declined = members.allSatisfy(\.declined)
         return event
     }
 
