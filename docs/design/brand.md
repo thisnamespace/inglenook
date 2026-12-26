@@ -14,7 +14,7 @@ Inglenook should feel as though the maker of the phone could have shipped it. Th
 4. **The arch.** The app icon, the lock screen, empty states and onboarding, and the speaking mark: the assistant's only face.
 5. **The voice.**
 
-Everything else is the platform's: backgrounds, navigation bars and their titles, tab bars and sidebars, lists, sheets, menus, buttons, switches, pickers, alerts, text fields, materials, transitions and haptics. Use each one as the system provides it, tinted and otherwise unstyled. Switches keep the system's green, as in Apple's own apps (Michael, 26 Dec 2026). When a new version of the system changes how they look, Inglenook changes with it and nothing needs redrawing.
+Everything else is the platform's: backgrounds, navigation bars and their titles, tab bars and sidebars, lists, sheets, menus, buttons, switches, pickers, alerts, text fields, materials, transitions and haptics. Use each one as the system provides it, tinted and otherwise unstyled. The Warm and Future looks change only the page, the cards and, in Future, the tint (see Looks). Switches keep the system's green, as in Apple's own apps (Michael, 26 Dec 2026). When a new version of the system changes how they look, Inglenook changes with it and nothing needs redrawing.
 
 - If the system has a control for the job, use it. Draw your own only for what it lacks: the Board's panels, a notice, the boundary badge, the To do circle, the speaking mark.
 - Never imitate a system material, blur, shadow or corner shape. Ask the system for it.
@@ -69,12 +69,29 @@ Four colours carry meaning. Everything else is plaster and ink.
 - Never let colour carry meaning alone. `ember` and `brass` are close in lightness in the light theme, and `ember` and `danger` in the dark theme, so each always sits beside its word or symbol.
 - Show one prominent, tile-filled button on a screen at most.
 - Give each family member one of `person-1` to `person-6` in the order they were added, unless iOS supplies a colour for their calendar. Text on a person colour is `ink`.
-- Do not tint whole screens, and do not use gradients.
+- In the standard look, do not tint whole screens. In no look use gradients. The other looks are the one place a page takes a colour of Inglenook's own (see Looks).
+
+## Looks
+
+Settings, Look offers three looks (Michael, 26 Dec 2026). A look is data, not code (`Look` in InglenookCore): a name, page, card and accent colours for light and dark, how the display titles are set, and the voice it suggests. The choice is this device's own, kept in the vault with the app's settings. The widget and the share extension keep the standard look.
+
+| Look | Page, light and dark | Card | Accent | Display titles | Voice it suggests |
+| --- | --- | --- | --- | --- | --- |
+| **Standard** (default) | the system's | the system's | `tile` | New York | none |
+| **Warm** | #F7F1E7, #16120E | #FFFEFC, #26201B | `tile` | New York | Crisp and cheerful |
+| **Future** | #E8EEFB, #070B18 | #FFFFFF, #141C32 | #1F4FC0, #7FA7FF | San Francisco, expanded width | Robot |
+
+- **Standard sets no colour at all.** The system draws every page, so a later iOS keeps it right. Everything else in this document describes Standard.
+- Warm and Future put their page behind every Form and List through one modifier, `lookPage()`, and colour the cards Inglenook draws. A test finds any Form or List without it. List rows keep the system's row colour.
+- The accent is the only meaning colour a look may change. Future's comes with its own ink (#1A43A6, #A3C0FF), text on it (#FFFFFF, #06132E) and wash (#D9E3FA, #1A2A55). The other three meanings, and the clash marker, keep their hue in every look.
+- Every text pair passes 4.5:1 and every control 3:1, in light, dark and Increase Contrast, checked by a core test over the looks' data (`LookTests`).
+- Choosing a look that suggests a voice asks once: "Use its voice too?", with Look and voice, or Just the look. Any look works with any voice, and nothing changes the voice without that tap.
+- The words are the same in every look. Increase Contrast and Reduce Transparency still win: a look adds no transparency, and muted text becomes `ink` with Increase Contrast on.
 
 ## Type
 
 - Use the **sans** family, the platform's own, for nearly everything: SF Pro on Apple platforms, Roboto on Android. Screen titles (`large-title`) are drawn by the navigation bar in this face. Leave them alone.
-- Use the **serif** family for `display`, `numeral` and `title-1` only: the date on the Board, the day number in the widget, the briefing headline, the name, and the time on Now and Sit with me. On Apple platforms this is New York, the system's own serif, so it still reads as native. Source Serif 4 stands in on the web and on Android.
+- Use the **serif** family for `display`, `numeral` and `title-1` only (in the Future look, San Francisco in its expanded width takes its place): the date on the Board, the day number in the widget, the briefing headline, the name, and the time on Now and Sit with me. On Apple platforms this is New York, the system's own serif, so it still reads as native. Source Serif 4 stands in on the web and on Android.
 - Use `code` for keys, model names and hosts.
 - The sizes are the iOS text styles at the default Dynamic Type size, and every one of them scales. Never fix a size, and let titles wrap rather than truncate.
 - Set times and counts in tabular figures.
@@ -115,6 +132,6 @@ Four colours carry meaning. Everything else is plaster and ink.
 - **Mac.** A Mac app, not a stretched iPad app: a sidebar and toolbar, every action in the menu bar with a shortcut, right-click menus, a Settings window, and windows that remember their size.
 - **Android.** Material 3 components throughout: its navigation bar or rail, its sheets and pickers, the predictive back gesture, and content drawn edge to edge. The four meanings map to Material's colour roles.
 - **Widgets.** The system's container, margins and corners. Check the tinted and clear styles.
-- Light and dark follow the system setting. There is no theme switch in the app.
+- Light and dark follow the system setting. There is no light or dark switch in the app; Settings, Look offers looks, each in light and dark.
 - Check every screen with the largest accessibility text size, Increase Contrast and VoiceOver. Apple's accessibility audit must pass on every tab.
 - Everything important works with no AI chosen. Never design a screen whose only content is an answer from a brain.
