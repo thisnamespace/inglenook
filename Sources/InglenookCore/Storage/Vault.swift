@@ -136,6 +136,8 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Gift ideas, yours alone: never shared with family joining or shown to a brain, and nothing of
     /// them outside the lock (`GiftBook`).
     public var gifts: GiftBook = .empty
+    /// What each person has and wants (`CollectionBook`). "Bought" marks are yours alone.
+    public var collections: CollectionBook = .empty
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -207,7 +209,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
         case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, shield, outings
-        case app, webSearch, gifts
+        case app, webSearch, collections, gifts
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -273,6 +275,7 @@ public struct Vault: Codable, Sendable, Equatable {
         eventOwners = (try? c.decodeIfPresent(EventOwners.self, forKey: .eventOwners)) ?? .none
         webSearch = (try? c.decodeIfPresent(WebSearchSettings.self, forKey: .webSearch)) ?? .off
         gifts = (try? c.decodeIfPresent(GiftBook.self, forKey: .gifts)) ?? .empty
+        collections = (try? c.decodeIfPresent(CollectionBook.self, forKey: .collections)) ?? .empty
         // A vault saved before there was an owner: whoever Settings, Meals said this device was
         // becomes the owner, so Apple Health stays with the same person.
         let ownerSaved = (try? c.nestedContainer(keyedBy: ProfileBook.CodingKeys.self, forKey: .profiles))?.contains(.owner) ?? false

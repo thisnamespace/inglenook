@@ -20,6 +20,8 @@ public enum FamilyRules {
         case personalMemory, calendarContents, reminderContents, mail, photos
         case privateKey, accessPolicy, brainKey, skill
         case giftIdeas
+        /// What you bought for someone's collection.
+        case collectionBought
     }
 
     /// Who wants to share it.
@@ -47,6 +49,9 @@ public enum FamilyRules {
         case .giftIdeas:
             // A gift is a surprise, so gift ideas are yours alone (Michael's decision of 26 Dec 2026).
             return .refused("Gift ideas are yours alone. They're never shared with your family.")
+        case .collectionBought:
+            // A present is a surprise (Michael's decision of 26 Dec 2026).
+            return .refused("What you've bought is yours alone. It's never shared with your family.")
         case .member, .personTag, .choreAssignee, .sharedFact, .request:
             // Sharing leaves the house, so it always takes the user's tap (rule 4).
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")
