@@ -144,6 +144,8 @@ Inglenook's own data sits behind Face ID. A notification, a widget and Siri all 
 
 A task timer and a Sit with me session each show a countdown on the Lock Screen and in the Dynamic Island while they run (iPhone and iPad). At Titles, times and names the countdown is labelled with the to-do or the task; below that it says only "Timer". It has no buttons, and it goes when the timer or the session ends.
 
+Lowering the level, or switching Calendars off, takes effect on what is already there too. Notifications already delivered that say more than the new level allows are removed, those still to come are worded again, spoken clips are made again or deleted, and a running countdown starts again with the new label. Erase everything removes all of it.
+
 The notifications are local. Inglenook works them out for the next 7 mornings each time you open it, so a briefing can be out of date if the calendar changed since. The widget reads the calendar live and hides its events and counts when the phone is locked. It shows today's date and all-day events, then the rest of today, or tomorrow once today's events are over. At Titles, times and names it also reads each calendar's colour to draw the bar beside an event, and marks clashing events. At Counts only it shows the number of events, the next start time and the number of clashes.
 
 At Titles, times and names each widget can show everyone or one person: long-press it, choose Edit widget, then Whose day. Stack a few, each set to someone, to swipe from one person's day to the next. iOS keeps each widget's choice as a hash, not the name. At Counts only every widget shows everyone.
