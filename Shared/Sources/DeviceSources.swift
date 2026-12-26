@@ -191,18 +191,36 @@ final class DeviceSources {
 
     /// A change to an event that a brain proposed and the person confirmed: a new title, a new time,
     /// or both. Only this occurrence of a repeating event, and only in a calendar that can be
-    /// changed. A new start with no new end keeps the event as long as it was.
+    /// changed. A new start with no new end keeps the event as long as it was. Only what the brain
+    /// changed is written.
     func updateEvent(_ arguments: [String: String]) throws -> String {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
         guard let id = arguments["eventID"], !id.isEmpty else { throw DeviceSourceError.badArgument("event") }
+        let change = try Self.proposedChange(arguments)
         let event = try occurrence(id)
-        guard event.calendar.allowsContentModifications else {
-            throw DeviceSourceError.invalid("That event is in a calendar that can't be changed.")
+        let was = event.title ?? "the event"
+        try apply(change, to: event)
+        return "Changed \(was)"
+    }
+
+    /// The same change, confirmed with "Change all N copies" on its card: this day of each copy,
+    /// each found on its own by its own identifier and occurrence date. A copy that can't be found,
+    /// or is in a calendar that can't be changed, is named and left; the rest change.
+    /// - Parameter title: the event's title as the card showed it, to name a copy that is gone.
+    func updateEventCopies(_ arguments: [String: String], copies: [CalendarCopy], title: String) throws -> CopiesOutcome {
+        guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
+        let change = try Self.proposedChange(arguments)
+        return OccurrenceCopies.each(copies, title: title, in: EventKitOccurrences(store: store)) { _, event in
+            try apply(change, to: event)
         }
+    }
+
+    /// The title and times a brain's change gives. A time that was given and can't be read is
+    /// refused, not skipped, and a change with nothing in it is refused.
+    private static func proposedChange(_ arguments: [String: String]) throws -> (title: String?, start: Date?, end: Date?) {
         let title = arguments["title"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let start = Self.date(arguments["start"])
-        let end = Self.date(arguments["end"])
-        // A time that was given and can't be read is refused, not skipped.
+        let start = date(arguments["start"])
+        let end = date(arguments["end"])
         if start == nil, !(arguments["start"] ?? "").trimmingCharacters(in: .whitespaces).isEmpty {
             throw DeviceSourceError.badArgument("start time")
         }
@@ -210,15 +228,25 @@ final class DeviceSources {
             throw DeviceSourceError.badArgument("end time")
         }
         guard !title.isEmpty || start != nil || end != nil else { throw DeviceSourceError.badArgument("change") }
-        let was = event.title ?? "the event"
-        if !title.isEmpty { event.title = title }
-        let times = OccurrenceChange.times(start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
-                                           newStart: start, newEnd: end)
-        event.startDate = times.start
-        event.endDate = times.end
+        return (title.isEmpty ? nil : title, start, end)
+    }
+
+    /// Writes a brain's change to one occurrence, already found: only the fields it changes.
+    private func apply(_ change: (title: String?, start: Date?, end: Date?), to event: EKEvent) throws {
+        guard event.calendar.allowsContentModifications else {
+            throw DeviceSourceError.invalid("That event is in a calendar that can't be changed.")
+        }
+        let start: Date = event.startDate, end: Date = event.endDate
+        let edit = EventEdit.proposed(title: change.title, start: change.start, end: change.end,
+                                      to: (title: event.title ?? "", start: start, end: end, isAllDay: event.isAllDay))
+        guard !edit.isEmpty else { return }
+        if let title = edit.title { event.title = title }
+        if let times = edit.times {
+            event.startDate = times.start
+            event.endDate = times.end
+        }
         // This day only: the rest of the series keeps its time and title.
         try store.save(event, span: .thisEvent, commit: true)
-        return "Changed \(was)"
     }
 
     func deleteEvent(_ arguments: [String: String]) throws -> String {
