@@ -60,10 +60,14 @@ public enum ProposedCopies {
 }
 
 extension EventEdit {
-    public init(title: String? = nil, times: Times? = nil, location: String? = nil) {
+    public init(title: String? = nil, times: Times? = nil, location: String? = nil, repeats: EventRepeat? = nil,
+                alerts: [EventAlert]? = nil, notes: String? = nil) {
         self.title = title
         self.times = times
         self.location = location
+        self.repeats = repeats
+        self.alerts = alerts
+        self.notes = notes
     }
 
     /// What a brain's `calendar.update` changes on one copy, as that copy is now: a new title if it

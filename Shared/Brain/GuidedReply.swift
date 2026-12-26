@@ -85,6 +85,10 @@ struct GuidedAction {
     var slot: String?
     @Guide(description: "For meals.saveRecipe only: how many it serves, as a number")
     var serves: String?
+    @Guide(description: "For calendar.create and calendar.update only: daily, weekly, fortnightly, monthly or yearly, or never on a change. Leave empty for a one-off.")
+    var repeats: String?
+    @Guide(description: "For calendar.create and calendar.update only: the last day it repeats, as yyyy-MM-dd. Only with repeats.")
+    var repeatsUntil: String?
 
     var proposed: ProposedAction {
         let values: [(String, String?)] = [
@@ -93,7 +97,7 @@ struct GuidedAction {
             ("reminderIDs", reminderIDs), ("listIDs", listIDs), ("text", text), ("query", query), ("photoIDs", photoIDs),
             ("to", to), ("subject", subject), ("body", body), ("name", name), ("checkInID", checkInID),
             ("firstAsk", firstAsk), ("lastAsk", lastAsk), ("gap", gap), ("field", field),
-            ("day", day), ("slot", slot), ("serves", serves)
+            ("day", day), ("slot", slot), ("serves", serves), ("repeats", repeats), ("repeatsUntil", repeatsUntil)
         ]
         var arguments: [String: String] = [:]
         for (name, value) in values {

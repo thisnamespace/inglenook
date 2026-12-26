@@ -45,14 +45,18 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
         ToolDescriptor(id: "calendar.create", connector: .calendar, effect: .write,
                        summary: "Add an event",
                        arguments: ["title": "text", "start": "ISO 8601 date and time", "end": "ISO 8601 date and time",
-                                   "person": "optional family member's name"]),
+                                   "person": "optional family member's name",
+                                   EventRepeat.argument: "optional: daily, weekly, fortnightly, monthly or yearly; nothing else",
+                                   EventRepeat.untilArgument: "optional: the last day it repeats, as yyyy-MM-dd; only with repeats"]),
         // Changing what is already there (Michael, 24 Dec 2026): a new title, a new time, or both. It
         // writes over what was there and an event's guests may be told, so it always waits for a tap.
         ToolDescriptor(id: "calendar.update", connector: .calendar, effect: .write,
-                       summary: "Change an event's title or time",
+                       summary: "Change an event's title, time or repeat",
                        arguments: ["eventID": "id from the context, copied whole with its date", "title": "optional new title",
                                    "start": "optional new ISO 8601 date and time",
-                                   "end": "optional new ISO 8601 date and time"],
+                                   "end": "optional new ISO 8601 date and time",
+                                   EventRepeat.argument: "optional: daily, weekly, fortnightly, monthly, yearly, or never to stop it repeating",
+                                   EventRepeat.untilArgument: "optional: the last day it repeats, as yyyy-MM-dd; only with repeats"],
                        alwaysConfirm: true),
         ToolDescriptor(id: "calendar.delete", connector: .calendar, effect: .write,
                        summary: "Delete an event", arguments: ["eventID": "id from the context, copied whole with its date"],
@@ -300,7 +304,7 @@ public enum ActionValidator {
 /// Every argument name an action takes. Apple's models propose actions through a guided type with
 /// one field per name (`GuidedAction` in the app), so a test keeps this list in step with the tools.
 public enum GuidedActionFields {
-    public static let names = ["title", "start", "end", "person", "eventID", "eventIDs", "calendarIDs", "due", "list", "reminderID", "reminderIDs", "listIDs", "text", "query", "photoIDs", "to", "subject", "body", "name", "checkInID", "firstAsk", "lastAsk", "gap", "field", "day", "slot", "serves"]
+    public static let names = ["title", "start", "end", "person", "eventID", "eventIDs", "calendarIDs", "due", "list", "reminderID", "reminderIDs", "listIDs", "text", "query", "photoIDs", "to", "subject", "body", "name", "checkInID", "firstAsk", "lastAsk", "gap", "field", "day", "slot", "serves", "repeats", "repeatsUntil"]
 }
 
 /// Small models sometimes propose adding what they were just shown. A proposal to add an event or

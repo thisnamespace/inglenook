@@ -159,12 +159,18 @@ final class DeviceSources {
 
     // MARK: Actions. Only called after ActionValidator and, where set, the user's Confirm tap.
 
-    /// Returns what was done and the new event's id, so "Allow and tell me" can undo it.
-    func createEvent(_ arguments: [String: String], personTags: [String: String]) throws -> (message: String, id: String?) {
+    /// Returns what was done, the new event's id and whether it repeats, so "Allow and tell me" can
+    /// undo it. A repeat Inglenook doesn't offer is refused, never guessed (`EventRepeat.proposed`).
+    func createEvent(_ arguments: [String: String], personTags: [String: String]) throws -> (message: String, id: String?, repeats: Bool) {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
         guard let title = arguments["title"], !title.isEmpty else { throw DeviceSourceError.badArgument("title") }
         guard let start = Self.date(arguments["start"]) else { throw DeviceSourceError.badArgument("start time") }
         let end = Self.date(arguments["end"]) ?? start.addingTimeInterval(3600)
+        let repeats: EventRepeat?
+        switch EventRepeat.proposed(arguments, start: start, updating: false) {
+        case .success(let wanted): repeats = wanted
+        case .failure(let refusal): throw DeviceSourceError.invalid(refusal.message)
+        }
 
         let event = EKEvent(eventStore: store)
         event.title = title
@@ -175,8 +181,21 @@ final class DeviceSources {
         if let notes = arguments["notes"], !notes.isEmpty { event.notes = notes }
         event.calendar = calendar(forPerson: arguments["person"], personTags: personTags, type: .event)
             ?? store.defaultCalendarForNewEvents
+        if let repeats, repeats.repeats { Self.setRepeat(repeats, on: event) }
         try store.save(event, span: .thisEvent, commit: true)
-        return ("Added \(title) to \(event.calendar.title)", CalendarReader.reference(of: event))
+        let how = repeats.map { $0.repeats ? ", repeating \($0.sentence())" : "" } ?? ""
+        return ("Added \(title) to \(event.calendar.title)\(how)", CalendarReader.reference(of: event), repeats?.repeats ?? false)
+    }
+
+    /// Undoes a repeating event Inglenook added a moment ago: every day of it. `id` is its first
+    /// day, so this and later ones is all of it. One whose first day has since been changed on its
+    /// own is left alone.
+    func removeSeries(id: String) throws {
+        let event = try occurrence(id)
+        guard event.hasRecurrenceRules, !event.isDetached else {
+            throw DeviceSourceError.invalid("\(event.title ?? "That event") has been changed since, so Inglenook left it alone. Change it in Calendar.")
+        }
+        try store.remove(event, span: .futureEvents, commit: true)
     }
 
     /// Undoes an event Inglenook added a moment ago. It was added as a one-off, so one that has
@@ -190,7 +209,8 @@ final class DeviceSources {
     }
 
     /// A change to an event that a brain proposed and the person confirmed: a new title, a new time,
-    /// or both. Only this occurrence of a repeating event, and only in a calendar that can be
+    /// a new repeat, or some of these. This occurrence of a repeating event, or this and later ones
+    /// as the person tapped (`EventSpan`, set by the app), and only in a calendar that can be
     /// changed. A new start with no new end keeps the event as long as it was. Only what the brain
     /// changed is written.
     func updateEvent(_ arguments: [String: String]) throws -> String {
@@ -199,8 +219,9 @@ final class DeviceSources {
         let change = try Self.proposedChange(arguments)
         let event = try occurrence(id)
         let was = event.title ?? "the event"
-        try apply(change, to: event)
-        return "Changed \(was)"
+        let span = EventSpan(arguments: arguments)
+        try apply(change, to: event, span: span)
+        return span == .futureEvents ? "Changed \(was), this and later ones" : "Changed \(was)"
     }
 
     /// The same change, confirmed with "Change all N copies" on its card: this day of each copy,
@@ -210,14 +231,23 @@ final class DeviceSources {
     func updateEventCopies(_ arguments: [String: String], copies: [CalendarCopy], title: String) throws -> CopiesOutcome {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
         let change = try Self.proposedChange(arguments)
+        // Each copy's own day: "Change all copies" is never offered for this and later ones.
         return OccurrenceCopies.each(copies, title: title, in: EventKitOccurrences(store: store)) { _, event in
-            try apply(change, to: event)
+            try apply(change, to: event, span: .thisEvent)
         }
+    }
+
+    /// What a brain's change holds. A repeat is nil when it asked for none.
+    private struct Change {
+        var title: String?
+        var start: Date?
+        var end: Date?
+        var repeats: EventRepeat?
     }
 
     /// The title and times a brain's change gives. A time that was given and can't be read is
     /// refused, not skipped, and a change with nothing in it is refused.
-    private static func proposedChange(_ arguments: [String: String]) throws -> (title: String?, start: Date?, end: Date?) {
+    private static func proposedChange(_ arguments: [String: String]) throws -> Change {
         let title = arguments["title"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let start = date(arguments["start"])
         let end = date(arguments["end"])
@@ -227,26 +257,85 @@ final class DeviceSources {
         if end == nil, !(arguments["end"] ?? "").trimmingCharacters(in: .whitespaces).isEmpty {
             throw DeviceSourceError.badArgument("end time")
         }
-        guard !title.isEmpty || start != nil || end != nil else { throw DeviceSourceError.badArgument("change") }
-        return (title.isEmpty ? nil : title, start, end)
+        // A repeat Inglenook doesn't offer is refused with its reason, never guessed.
+        let repeats: EventRepeat?
+        switch EventRepeat.proposed(arguments, start: start, updating: true) {
+        case .success(let wanted): repeats = wanted
+        case .failure(let refusal): throw DeviceSourceError.invalid(refusal.message)
+        }
+        guard !title.isEmpty || start != nil || end != nil || repeats != nil else { throw DeviceSourceError.badArgument("change") }
+        return Change(title: title.isEmpty ? nil : title, start: start, end: end, repeats: repeats)
     }
 
     /// Writes a brain's change to one occurrence, already found: only the fields it changes.
-    private func apply(_ change: (title: String?, start: Date?, end: Date?), to event: EKEvent) throws {
+    private func apply(_ change: Change, to event: EKEvent, span: EventSpan) throws {
         guard event.calendar.allowsContentModifications else {
             throw DeviceSourceError.invalid("That event is in a calendar that can't be changed.")
         }
         let start: Date = event.startDate, end: Date = event.endDate
-        let edit = EventEdit.proposed(title: change.title, start: change.start, end: change.end,
+        var edit = EventEdit.proposed(title: change.title, start: change.start, end: change.end,
                                       to: (title: event.title ?? "", start: start, end: end, isAllDay: event.isAllDay))
+        if let wanted = change.repeats, wanted != Self.repeatRule(of: event) { edit.repeats = wanted }
         guard !edit.isEmpty else { return }
+        try check(edit, span: span, on: event)
         if let title = edit.title { event.title = title }
         if let times = edit.times {
             event.startDate = times.start
             event.endDate = times.end
         }
-        // This day only: the rest of the series keeps its time and title.
-        try store.save(event, span: .thisEvent, commit: true)
+        if let repeats = edit.repeats { Self.setRepeat(repeats, on: event) }
+        // This day only, unless the person tapped this and later ones.
+        try store.save(event, span: Self.span(span), commit: true)
+    }
+
+    /// Refuses a change iOS can't make as asked: a new repeat on one day of a series, or one that
+    /// ends before the event starts.
+    private func check(_ edit: EventEdit, span: EventSpan, on event: EKEvent) throws {
+        let repeats = event.hasRecurrenceRules || event.isDetached
+        if let refusal = EventSpan.refusal(span: span, repeats: repeats, changesRepeat: edit.repeats != nil,
+                                           title: event.title ?? "This event") {
+            throw DeviceSourceError.invalid(refusal)
+        }
+        let start: Date = edit.times?.start ?? event.startDate
+        if let until = edit.repeats?.until, until < Calendar.current.startOfDay(for: start) {
+            throw DeviceSourceError.invalid("It would stop repeating before it starts, so nothing was changed.")
+        }
+    }
+
+    private static func span(_ span: EventSpan) -> EKSpan {
+        span == .futureEvents ? .futureEvents : .thisEvent
+    }
+
+    /// How an event repeats, as the form shows it. A rule Inglenook doesn't offer, or one that stops
+    /// after a number of times, is `.other`, kept and never rewritten.
+    static func repeatRule(of event: EKEvent) -> EventRepeat {
+        guard let rule = event.recurrenceRules?.first else { return .never }
+        if (rule.recurrenceEnd?.occurrenceCount ?? 0) > 0 || (event.recurrenceRules?.count ?? 0) > 1 { return EventRepeat(.other) }
+        return EventRepeat(ReminderReader.repeatKind(of: rule), until: rule.recurrenceEnd?.endDate)
+    }
+
+    /// Sets the rule; `.never` takes it away. `.other` is never written.
+    private static func setRepeat(_ repeats: EventRepeat, on event: EKEvent) {
+        guard repeats.kind != .other else { return }
+        let end = repeats.endMoment().map { EKRecurrenceEnd(end: $0) }
+        event.recurrenceRules = rule(for: repeats.kind, end: end).map { [$0] }
+    }
+
+    /// An event's alarms as `EventAlert.plan` reads them.
+    private static func alarmFacts(_ event: EKEvent) -> [ReminderAlarms.Alarm] {
+        (event.alarms ?? []).map { alarm in
+            if alarm.structuredLocation != nil { return ReminderAlarms.Alarm() }
+            if let date = alarm.absoluteDate { return ReminderAlarms.Alarm(date: date) }
+            return ReminderAlarms.Alarm(offset: alarm.relativeOffset)
+        }
+    }
+
+    /// Gives the event these alerts, and keeps any at a set time or for a place.
+    private static func setAlerts(_ alerts: [EventAlert], on event: EKEvent) {
+        let alarms = event.alarms ?? []
+        let plan = EventAlert.plan(alarmFacts(event), to: alerts)
+        for index in plan.remove.sorted(by: >) { event.removeAlarm(alarms[index]) }
+        for alert in plan.add { event.addAlarm(EKAlarm(relativeOffset: alert.offset)) }
     }
 
     func deleteEvent(_ arguments: [String: String]) throws -> String {
@@ -254,9 +343,10 @@ final class DeviceSources {
         guard let id = arguments["eventID"], !id.isEmpty else { throw DeviceSourceError.badArgument("event") }
         let event = try occurrence(id)
         let title = event.title ?? "the event"
-        // This day only. A repeating event keeps every other day.
-        try store.remove(event, span: .thisEvent, commit: true)
-        return "Deleted \(title)"
+        // This day only, unless the person tapped this and later ones: earlier days are always kept.
+        let span = EventSpan(arguments: arguments)
+        try store.remove(event, span: Self.span(span), commit: true)
+        return span == .futureEvents ? "Deleted \(title), this and later ones" : "Deleted \(title)"
     }
 
     /// What an event held when it was deleted from Today, so Undo can add it back. Held in memory
@@ -389,6 +479,32 @@ final class DeviceSources {
         return event.hasRecurrenceRules || event.isDetached
     }
 
+    /// How an event repeats, its alerts and its notes, for the form, read as it opens. Nothing is kept.
+    func eventExtras(id: String) -> (repeats: EventRepeat, alerts: [EventAlert], notes: String)? {
+        guard let event = try? occurrence(id) else { return nil }
+        return (Self.repeatRule(of: event), EventAlert.reading(Self.alarmFacts(event)), event.notes ?? "")
+    }
+
+    /// Whether the event a kept choice names is no longer in the calendar. False when it can't
+    /// tell, such as with Calendars not allowed, so nothing is deleted on a guess.
+    func eventIsGone(_ ref: EventOccurrenceRef) -> Bool {
+        guard calendarAllowed else { return false }
+        guard store.event(withIdentifier: ref.identifier) != nil else { return true }
+        guard ref.day != nil else { return false }
+        if case .failure(let refusal) = OccurrenceResolver.resolve(ref, in: EventKitOccurrences(store: store)),
+           refusal.reason == .gone {
+            return true
+        }
+        return false
+    }
+
+    /// The title of the event a kept choice names, read live for What Inglenook knows.
+    func eventTitle(of ref: EventOccurrenceRef) -> String? {
+        guard calendarAllowed else { return nil }
+        guard ref.day != nil else { return store.event(withIdentifier: ref.identifier).map { $0.title ?? "Untitled" } }
+        return eventTitle(id: ref.token)
+    }
+
     /// The calendar tagged for this person, or the device's default.
     func eventCalendarID(forPerson person: String?, personTags: [String: String]) -> String? {
         calendar(forPerson: person, personTags: personTags, type: .event)?.calendarIdentifier
@@ -399,10 +515,12 @@ final class DeviceSources {
     /// that one occurrence, and only in a calendar that can be changed.
     /// - Parameter original: the event as the form opened on it, so only what was changed there is
     ///   written. Nil, for a form put back after a lock, compares with the event as it is now.
-    func saveEvent(_ draft: EventDraft, from original: EventDraft? = nil, calendarID: String?, id: String? = nil) throws -> String {
+    /// - Parameter span: for a repeating event, this one or this and later ones, as the person chose.
+    func saveEvent(_ draft: EventDraft, from original: EventDraft? = nil, calendarID: String?, id: String? = nil,
+                   span: EventSpan = .thisEvent) throws -> String {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
         if let problem = draft.problems.first { throw DeviceSourceError.invalid(problem) }
-        return try save(draft, from: original, calendarID: calendarID, into: id.map { try occurrence($0) })
+        return try save(draft, from: original, calendarID: calendarID, into: id.map { try occurrence($0) }, span: span)
     }
 
     /// Change all copies, from the form: this day of each copy, each found on its own by its own
@@ -416,12 +534,14 @@ final class DeviceSources {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
         if let problem = draft.problems.first { throw DeviceSourceError.invalid(problem) }
         return OccurrenceCopies.each(copies, title: title, in: EventKitOccurrences(store: store)) { copy, event in
-            _ = try save(draft, from: original, calendarID: copy.id == leadID ? leadCalendarID : copy.calendarID, into: event)
+            _ = try save(draft, from: original, calendarID: copy.id == leadID ? leadCalendarID : copy.calendarID, into: event,
+                         span: .thisEvent)
         }
     }
 
     /// Saves a new event, or a change to `existing`: one occurrence, already found.
-    private func save(_ draft: EventDraft, from original: EventDraft?, calendarID: String?, into existing: EKEvent?) throws -> String {
+    private func save(_ draft: EventDraft, from original: EventDraft?, calendarID: String?, into existing: EKEvent?,
+                      span: EventSpan) throws -> String {
         let chosen = calendarID.flatMap { store.calendar(withIdentifier: $0) }
         // A change with no calendar picked stays where it is.
         guard let calendar = (chosen?.allowsContentModifications == true ? chosen : nil)
@@ -433,26 +553,35 @@ final class DeviceSources {
             guard existing.calendar.allowsContentModifications else {
                 throw DeviceSourceError.invalid("That event is in a calendar that can't be changed.")
             }
-            // One day of a series can't go to another calendar on its own: iOS would move them all.
+            // A series can't go to another calendar from here: iOS would move every day of it.
             if existing.hasRecurrenceRules || existing.isDetached,
                existing.calendar.calendarIdentifier != calendar.calendarIdentifier {
-                throw DeviceSourceError.invalid("\(existing.title ?? "This event") repeats, and Inglenook changes one day at a time, so it can't move this day to another calendar. Nothing was changed.")
+                throw DeviceSourceError.invalid("\(existing.title ?? "This event") repeats, so Inglenook can't move it to another calendar. Move it in Calendar. Nothing was changed.")
             }
             event = existing
             // Only the fields changed on the form. The rest stays as the calendar has it now.
             let edit = EventEdit(draft, from: original ?? Self.draft(of: existing))
+            try check(edit, span: span, on: existing)
             if let title = edit.title { event.title = title }
             if let times = edit.times { Self.set(times, on: event) }
             if let place = edit.location { event.location = place.isEmpty ? nil : place }
+            if let notes = edit.notes { event.notes = notes.isEmpty ? nil : notes }
+            if let alerts = edit.alerts { Self.setAlerts(alerts, on: event) }
+            if let repeats = edit.repeats { Self.setRepeat(repeats, on: event) }
         } else {
             event = EKEvent(eventStore: store)
             event.title = draft.cleanTitle
             Self.set(EventEdit.Times(start: draft.start, end: draft.end, isAllDay: draft.isAllDay), on: event)
             let place = draft.location?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             if !place.isEmpty { event.location = place }
+            let notes = draft.notes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !notes.isEmpty { event.notes = notes }
+            // The alerts chosen on the form.
+            if let alerts = draft.alerts { Self.setAlerts(alerts, on: event) }
+            if let repeats = draft.repeats, repeats.repeats { Self.setRepeat(repeats, on: event) }
         }
         if event.calendar?.calendarIdentifier != calendar.calendarIdentifier { event.calendar = calendar }
-        try store.save(event, span: .thisEvent, commit: true)
+        try store.save(event, span: existing == nil ? .thisEvent : Self.span(span), commit: true)
         return existing == nil ? "Added \(draft.cleanTitle) to \(calendar.title)" : "Saved \(draft.cleanTitle)"
     }
 
@@ -465,7 +594,8 @@ final class DeviceSources {
     /// An event as the form would open on it.
     private static func draft(of event: EKEvent) -> EventDraft {
         EventDraft(title: event.title ?? "Untitled", start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
-                   location: event.location ?? "")
+                   location: event.location ?? "", repeats: repeatRule(of: event),
+                   alerts: EventAlert.reading(alarmFacts(event)), notes: event.notes ?? "")
     }
 
     /// The calendars whose events Inglenook may change or delete.

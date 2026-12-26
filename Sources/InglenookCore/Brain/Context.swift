@@ -376,6 +376,10 @@ public enum PromptBuilder {
         let shortcutLine = tools.contains { $0.id == ShortcutLink.tool }
             ? "\nShortcuts you may name in shortcuts.run: " + (policy.allowedShortcuts.isEmpty ? "none yet" : policy.allowedShortcuts.joined(separator: ", "))
             : ""
+        // How an event repeats, for every brain that may add or change one: five words and nothing else.
+        let repeatLine = tools.contains { $0.id == "calendar.create" || $0.id == "calendar.update" }
+            ? "\n" + EventRepeat.rules
+            : ""
 
         let formatter = ISO8601DateFormatter()
         formatter.timeZone = timeZone
@@ -387,7 +391,7 @@ public enum PromptBuilder {
         Use British English. Be brief. Only use facts from the context; if something is missing, say so.
 
         Actions you may propose. The family confirms them before anything changes:
-        \(toolLines)\(shortcutLine)
+        \(toolLines)\(shortcutLine)\(repeatLine)
 
         You may also propose a skill: a routine Inglenook runs on a schedule, such as checking next week for clashes
         every Sunday. A skill is an instruction to you plus the actions it may use. The family approves it first.

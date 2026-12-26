@@ -37,9 +37,17 @@ public struct KeptEvent: Codable, Sendable, Equatable {
     /// The family member whose calendar it goes on.
     public var person: String?
     public var calendarID: String
+    /// How it repeats, as set on the form. Nil in a form kept before the form had it, and while the
+    /// form was still reading an event's own: the calendar's is then left as it is.
+    public var repeats: EventRepeat?
+    /// Its alerts as set on the form. Nil, as for `repeats`, leaves the calendar's.
+    public var alerts: [EventAlert]?
+    /// The notes as typed. Nil, as for `repeats`, leaves the calendar's.
+    public var notes: String?
 
     public init(existingID: String?, title: String, location: String, isAllDay: Bool, start: Date, end: Date,
-                person: String?, calendarID: String) {
+                person: String?, calendarID: String, repeats: EventRepeat? = nil, alerts: [EventAlert]? = nil,
+                notes: String? = nil) {
         self.existingID = existingID
         self.title = title
         self.location = location
@@ -48,6 +56,15 @@ public struct KeptEvent: Codable, Sendable, Equatable {
         self.end = end
         self.person = person
         self.calendarID = calendarID
+        self.repeats = repeats
+        self.alerts = alerts
+        self.notes = notes
+    }
+
+    /// The form as a draft, to save. Who it is for comes from the calendar picked, not from here.
+    public var draft: EventDraft {
+        EventDraft(title: title, start: start, end: end, isAllDay: isAllDay, person: person, location: location,
+                   repeats: repeats, alerts: alerts, notes: notes)
     }
 
     /// A new event is kept as it is. A change to one already in the calendar is kept only once

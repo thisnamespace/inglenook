@@ -103,7 +103,8 @@ public struct MCPHandler: Sendable {
         tool("inglenook_profiles", "Family members as labels such as Child B, 9, with ages, likes, dislikes, food, allergies, access needs and memberships, and the family's home area, travel and budget for days out. No names.", [:]),
         tool("inglenook_propose_action",
              "Propose a change. Nothing happens until the family confirms it in Inglenook. Actions: " +
-             ToolDescriptor.all.map { "\($0.id) (\($0.arguments.keys.sorted().joined(separator: ", ")))" }.joined(separator: "; "),
+             ToolDescriptor.all.map { "\($0.id) (\($0.arguments.keys.sorted().joined(separator: ", ")))" }.joined(separator: "; ")
+             + ". " + EventRepeat.rules.split(whereSeparator: \.isNewline).joined(separator: " "),
              ["tool": ["type": "string", "enum": ToolDescriptor.all.map(\.id)],
               "arguments": ["type": "object", "additionalProperties": ["type": "string"]]],
              required: ["tool", "arguments"])
