@@ -17,7 +17,9 @@ public struct NetworkGuard: Sendable, Equatable {
     /// With a brain for each feature, each brain in use declares its hosts.
     public init(policy: AccessPolicy, brains: [BrainSettings], homeAssistantHost: String = "") {
         var hosts = Set<String>()
-        for id in policy.enabledConnectors {
+        // Web search has its own guard, for the one company it was agreed to (`Vault.webSearchGuard`):
+        // its row names all three brains' hosts, and switching it on must not open the other two.
+        for id in policy.enabledConnectors where id != .webSearch {
             let manifest = ConnectorManifest.manifest(for: id)
             hosts.formUnion(manifest.hosts)
             if manifest.userSuppliedHost, id == .homeAssistant, let host = HostName.host(of: homeAssistantHost) {

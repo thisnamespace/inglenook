@@ -28,6 +28,9 @@ struct NetworkGuardTests {
         let guardian = NetworkGuard(policy: policy, brain: .onDevice, homeAssistantHost: "homeassistant.local:8123")
         var expected = Set(ConnectorManifest.manifest(for: id).hosts)
         if id == .homeAssistant { expected.insert("homeassistant.local") }
+        // Web search opens none of its hosts here: a search has its own guard, for the one company
+        // agreed to (`Vault.webSearchGuard`).
+        if id == .webSearch { expected = [] }
         #expect(guardian.allowedHosts == expected)
     }
 

@@ -134,6 +134,24 @@ struct WebSearchRequestTests {
         #expect(vault.webSearchGuard.allowedHosts.isEmpty)
     }
 
+    /// Only the company agreed to (Michael, 26 Dec 2026): web search switched on never lets the
+    /// app's own guard reach the other two companies' hosts.
+    @Test func switchingWebSearchOnOpensNoOtherCompany() {
+        var vault = Vault()
+        vault.brain = .onDevice
+        vault.policy.set(Grant(access: .read), for: .webSearch)
+        vault.webSearch.kind = .claude
+        vault.webSearch.agreedAt = ShieldFamily.now
+        #expect(vault.webSearchOn)
+        for host in WebSearch.hosts {
+            #expect(!vault.networkGuard.allowedHosts.contains(host), "\(host)")
+        }
+        // A search with Claude reaches only Claude's host.
+        #expect(vault.webSearchGuard(searchingWith: .claude).allowedHosts == ["api.anthropic.com"])
+        #expect(vault.webSearchGuard(searchingWith: .openAI).allowedHosts.isEmpty)
+        #expect(vault.webSearchGuard(searchingWith: .gemini).allowedHosts.isEmpty)
+    }
+
     @Test func webSearchStartsOffAndNamesItsThreeHosts() throws {
         let manifest = try #require(ConnectorManifest.all.first { $0.id == .webSearch })
         #expect(manifest.hosts == ["api.anthropic.com", "api.openai.com", "generativelanguage.googleapis.com"])
