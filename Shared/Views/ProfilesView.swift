@@ -310,6 +310,8 @@ struct ProfileEditor: View {
 
             PersonOutingsSection(person: profileID)
 
+            PersonCollectionsSection(profile: profile)
+
             Section {
                 TextField("Such as gets tired after 2 hours", text: $notes, axis: .vertical)
                     .onChange(of: notes) { _, value in

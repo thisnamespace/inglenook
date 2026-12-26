@@ -1,0 +1,327 @@
+import InglenookCore
+import PhotosUI
+import SwiftUI
+import UniformTypeIdentifiers
+
+// Collections (Michael, 25 Dec 2026): what someone has, wants and still needs, on their page in People.
+// Added by barcode, by words or from a photo of a shelf, read on this device and confirmed; the picture
+// is never kept. "Bought" is yours alone and never on a screen meant for them.
+
+/// On a person's page: their collections, and a way to start one.
+struct PersonCollectionsSection: View {
+    @Environment(AppModel.self) private var model
+    let profile: FamilyProfile
+    @State private var newName = ""
+
+    var body: some View {
+        Section {
+            ForEach(model.collections(for: profile)) { collection in
+                NavigationLink { CollectionView(collectionID: collection.id) } label: {
+                    ValueRow(collection.name, value: "\(collection.items.filter { $0.state == .have }.count) of \(collection.items.count)")
+                }
+            }
+            AddRow("Such as Lego or stickers", text: $newName, addLabel: "Add the collection", fieldLabel: "A new collection") {
+                let collection = ItemCollection(name: newName, owner: profile.name, profileID: profile.id)
+                guard !collection.name.isEmpty else { return }
+                model.update { vault in _ = vault.collections.add(collection, profiles: vault.profiles) }
+                newName = ""
+            }
+        } header: {
+            SectionHeader("Collections")
+        } footer: {
+            FooterText("What \(profile.name) has, wants and still needs. No AI sees it.")
+        }
+    }
+}
+
+/// One collection: what is wanted, still needed and had, with "has she got this?" at the top.
+struct CollectionView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let collectionID: ItemCollection.ID
+    @State private var asked = ""
+    @State private var answer: String?
+    @State private var newItem = ""
+    @State private var photo: PhotosPickerItem?
+    @State private var importing = false
+    @State private var reading = false
+    @State private var found: Found?
+    @State private var error: String?
+    @State private var confirmingDelete = false
+    #if os(iOS)
+    @State private var scanning: Scan?
+    private enum Scan: String, Identifiable { case has, add; var id: String { rawValue } }
+    #endif
+
+    /// What a shelf photo showed, to confirm.
+    struct Found: Identifiable {
+        let id = UUID()
+        let drafts: [CollectionDraft]
+    }
+
+    private var collection: ItemCollection? { model.vault.collections.collections.first { $0.id == collectionID } }
+
+    var body: some View {
+        if let collection {
+            list(collection)
+        } else {
+            Text("This collection has been deleted.").navigationTitle("Collection")
+        }
+    }
+
+    private func list(_ collection: ItemCollection) -> some View {
+        List {
+            Section {
+                AddRow("Has \(collection.owner) got this?", text: $asked, addLabel: "Look it up", fieldLabel: "A name or a code to look up") {
+                    ask(asked, collection)
+                    asked = ""
+                }
+                #if os(iOS)
+                if BarcodeScanner.canScan { Button("Scan it in the shop", systemImage: "barcode.viewfinder") { scanning = .has } }
+                #endif
+                if let answer { NoticeRow(answer) }
+            } footer: {
+                FooterText("You can also ask what's missing under £25.")
+            }
+            group("Wanted", collection.items.filter { $0.state == .want }, collection)
+            group("Still needed", collection.items.filter { $0.state == .missing }, collection)
+            group("Has", collection.items.filter { $0.state == .have }, collection)
+            adding(collection)
+            Section {
+                ShareLink("Export as a spreadsheet", item: CollectionBook(collections: [collection]).exportCSV())
+                Button("Delete this collection", role: .destructive) { confirmingDelete = true }
+            } footer: {
+                FooterText("The export holds what you marked bought, so don't send it to \(collection.owner).")
+            }
+        }
+        .navigationTitle(collection.name)
+        .onChange(of: photo) { _, item in
+            guard let item else { return }
+            photo = nil
+            Task { await readShelf(item, collection) }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf]) { result in
+            Task { await readCatalogue(result, collection) }
+        }
+        .sheet(item: $found) { FoundItemsView(drafts: $0.drafts, collectionID: collectionID) }
+        #if os(iOS)
+        .sheet(item: $scanning) { scan in
+            NavigationStack {
+                BarcodeScanner { code in
+                    scanning = nil
+                    if scan == .has { ask(code, collection) } else { addScanned(code, collection) }
+                }
+                .ignoresSafeArea()
+                .navigationTitle("Scan a barcode")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { scanning = nil } } }
+            }
+        }
+        #endif
+        .confirmationDialog("Delete \(collection.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                model.update { $0.collections.delete(collectionID) }
+                dismiss()
+            }
+        } message: {
+            Text("Everything in it goes. This can't be undone.")
+        }
+    }
+
+    @ViewBuilder private func group(_ title: String, _ items: [CollectionItem], _ collection: ItemCollection) -> some View {
+        if !items.isEmpty {
+            Section {
+                ForEach(items) { item in
+                    Menu {
+                        Button("Has it") { set(.have, item) }
+                        Button("Wants it") { set(.want, item) }
+                        Button("Still needs it") { set(.missing, item) }
+                        if item.state != .have {
+                            Button(item.bought == nil ? "I've bought it, just for me to see" : "I haven't bought it") { toggleBought(item) }
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.name).foregroundStyle(Color.primary)
+                            let detail = detail(item)
+                            if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Brand.inkMuted) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .accessibilityElement(children: .combine)
+                    }
+                    .accessibilityHint("Changes whether they have it")
+                }
+                .onDelete { offsets in
+                    let ids = offsets.map { items[$0].id }
+                    model.update { vault in ids.forEach { vault.collections.deleteItem($0, from: collectionID) } }
+                }
+            } header: {
+                SectionHeader(title)
+            }
+        }
+    }
+
+    private func detail(_ item: CollectionItem) -> String {
+        [item.code?.value, item.pricePence.map(GiftPrice.text), item.bought == nil ? nil : "Bought by you"].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    private func adding(_ collection: ItemCollection) -> some View {
+        Section {
+            AddRow("Add something they have", text: $newItem, addLabel: "Add it", fieldLabel: "Something they have") {
+                add(name: newItem, state: .have, collection)
+                newItem = ""
+            }
+            #if os(iOS)
+            if BarcodeScanner.canScan { Button("Scan what they have", systemImage: "barcode.viewfinder") { scanning = .add } }
+            #endif
+            PhotosPicker(selection: $photo, matching: .images) {
+                Label(reading ? "Reading" : "Read a photo of the shelf", systemImage: "text.viewfinder")
+            }
+            .disabled(reading || collection.items.isEmpty)
+            Button("Make a checklist from a catalogue", systemImage: "doc.text") { importing = true }
+                .disabled(reading)
+            if let error { NoticeRow(error, kind: .warning) }
+        } header: {
+            SectionHeader("Add")
+        } footer: {
+            FooterText("Pictures and catalogues are read on this device and not kept. A photo is matched against the list, so make the checklist first.")
+        }
+    }
+
+    // MARK: Doing
+
+    private func ask(_ words: String, _ collection: ItemCollection) {
+        let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty else { return }
+        let book = CollectionBook(collections: [collection])
+        // "What's missing under £25?" is a question about the list, not a thing on it.
+        if let budget = CollectionAnswers.budget(in: words) {
+            answer = CollectionAnswers.missing(owner: collection.owner, under: budget, in: book)
+        } else {
+            answer = CollectionAnswers.has(words, owner: collection.owner, in: book)
+        }
+    }
+
+    private func set(_ state: CollectionItem.State, _ item: CollectionItem) {
+        change(item) { $0.state = state; if state == .have { $0.bought = nil } }
+    }
+
+    private func toggleBought(_ item: CollectionItem) {
+        change(item) { $0.bought = $0.bought == nil ? BoughtMark(on: Date()) : nil }
+    }
+
+    private func change(_ item: CollectionItem, _ edit: (inout CollectionItem) -> Void) {
+        guard var changed = collection, let index = changed.items.firstIndex(where: { $0.id == item.id }) else { return }
+        edit(&changed.items[index])
+        model.update { $0.collections.update(changed) }
+    }
+
+    /// Something typed: the item it already is, or a new one.
+    private func add(name: String, state: CollectionItem.State, _ collection: ItemCollection) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        if let known = collection.item(matching: name) { return set(state, known) }
+        var changed = collection
+        guard changed.items.count < ItemCollection.maxItems else { return error = "This collection is full." }
+        changed.items.append(CollectionItem(name: name, state: state))
+        model.update { $0.collections.update(changed) }
+    }
+
+    private func addScanned(_ code: String, _ collection: ItemCollection) {
+        if let known = collection.item(matching: code) {
+            set(.have, known)
+            answer = "Marked \(known.name) as one \(collection.owner) has."
+        } else {
+            var changed = collection
+            // The barcode says which product, not its name, so the name is asked for by leaving it to change.
+            changed.items.append(CollectionItem(name: "Barcode \(code)", code: ProductCode(code), state: .have))
+            model.update { $0.collections.update(changed) }
+            answer = "Added it by its barcode. It isn't on the checklist, so Inglenook doesn't know its name."
+        }
+    }
+
+    private func readShelf(_ item: PhotosPickerItem, _ collection: ItemCollection) async {
+        reading = true
+        error = nil
+        defer { reading = false }
+        do {
+            guard let data = try await item.loadTransferable(type: Data.self) else { throw CaptureImageText.Failure.noText }
+            guard data.count <= CaptureHandover.maxFileBytes else { return error = CaptureHandover.Problem.tooLarge.message }
+            let lines = try await CaptureImageText.text(in: data).split(whereSeparator: \.isNewline).map(String.init)
+            let drafts = CollectionReading.shelf(lines, owner: collection.owner, in: CollectionBook(collections: [collection]))
+            if drafts.isEmpty {
+                error = "Nothing in that picture is on this list."
+            } else {
+                found = Found(drafts: drafts)
+            }
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func readCatalogue(_ result: Result<URL, Error>, _ collection: ItemCollection) async {
+        reading = true
+        error = nil
+        defer { reading = false }
+        do {
+            let url = try result.get()
+            let opened = url.startAccessingSecurityScopedResource()
+            defer { if opened { url.stopAccessingSecurityScopedResource() } }
+            let data = try Data(contentsOf: url)
+            guard data.count <= CaptureHandover.maxFileBytes else { return error = CaptureHandover.Problem.tooLarge.message }
+            let entries = Catalogue.entries(in: try await CapturePDFText.text(in: data))
+            guard !entries.isEmpty else { return error = "Inglenook found no names with product codes in that catalogue." }
+            var changed = collection
+            for entry in entries where changed.items.count < ItemCollection.maxItems && changed.item(matching: entry.code.value) == nil {
+                changed.items.append(CollectionItem(name: entry.name, code: entry.code, pricePence: entry.pricePence))
+            }
+            changed.catalogue = url.lastPathComponent
+            model.update { $0.collections.update(changed) }
+            answer = "Read \(entries.count) things from the catalogue."
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+/// What a photo of a shelf showed that is on the list: each to confirm, all on to start with.
+private struct FoundItemsView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let drafts: [CollectionDraft]
+    let collectionID: ItemCollection.ID
+    @State private var left: Set<Int> = []
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    ForEach(Array(drafts.enumerated()), id: \.offset) { index, draft in
+                        Toggle(draft.name, isOn: Binding(get: { !left.contains(index) },
+                                                         set: { on in if on { left.remove(index) } else { left.insert(index) } }))
+                    }
+                } footer: {
+                    FooterText("Check them against the shelf. The picture was read on this device and isn't kept.")
+                }
+            }
+            .navigationTitle("On the shelf")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("They have \(drafts.count - left.count)") {
+                        let chosen = drafts.enumerated().filter { !left.contains($0.offset) }.map(\.element)
+                        model.update { vault in chosen.forEach { vault.collections.apply($0) } }
+                        dismiss()
+                    }
+                    .disabled(left.count == drafts.count)
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 400, minHeight: 360)
+        #endif
+    }
+}

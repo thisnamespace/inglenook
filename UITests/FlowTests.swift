@@ -24,6 +24,33 @@ final class FlowTests: FlowTestCase {
         snap("Days out")
     }
 
+    /// A gift idea in a sentence, checked, kept and marked bought.
+    @MainActor
+    func testAGiftIdeaIsKeptAndBought() throws {
+        try launch(arguments: ["-InglenookSeedBoard"])
+        app.buttons["More"].firstMatch.tap()
+        let entry = app.buttons["Gift ideas"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "Today's More menu has no Gift ideas.")
+        entry.tap()
+        XCTAssertTrue(app.navigationBars["Gift ideas"].waitForExistence(timeout: 5))
+        let field = app.descendants(matching: .any)["A gift idea"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Priya would like a blue scarf")
+        app.buttons["Read the idea"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Gift idea"].waitForExistence(timeout: 5))
+        snap("Gift idea to check")
+        app.navigationBars["Gift idea"].buttons["Add"].tap()
+        let person = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Priya")).firstMatch
+        XCTAssertTrue(person.waitForExistence(timeout: 5), "The idea has nobody to be for.")
+        person.tap()
+        let bought = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "I've bought")).firstMatch
+        XCTAssertTrue(bought.waitForExistence(timeout: 5))
+        bought.tap()
+        XCTAssertTrue(app.staticTexts["Bought and given"].waitForExistence(timeout: 5))
+        snap("Gift bought")
+    }
+
     /// The Board's week: a summary, today marked, and the way to the week after.
     @MainActor
     func testTheBoardShowsAWeek() throws {

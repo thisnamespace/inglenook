@@ -1141,6 +1141,11 @@ struct PeopleView: View {
 
             Section {
                 NavigationLink {
+                    GiftsView()
+                } label: {
+                    ValueRow("Gift ideas, only for you", value: "\(model.vault.gifts.ideas.count)")
+                }
+                NavigationLink {
                     StarsSettingsView()
                 } label: {
                     ValueRow("Chore stars", value: model.vault.stars.on ? "On" : "Off")
@@ -1325,6 +1330,21 @@ struct KnowsView: View {
             KnowsProfilesSections()
             EventOwnersKnownSection()
             BillsKnownSection()
+
+            if model.vault.gifts != .empty || model.vault.collections != .empty {
+                Section {
+                    NavigationLink { GiftsView() } label: { ValueRow("Gift ideas", value: "\(model.vault.gifts.ideas.count)") }
+                    ForEach(model.vault.collections.collections) { collection in
+                        NavigationLink { CollectionView(collectionID: collection.id) } label: {
+                            ValueRow("\(collection.owner): \(collection.name)", value: "\(collection.items.count)")
+                        }
+                    }
+                } header: {
+                    SectionHeader("Gifts and collections")
+                } footer: {
+                    FooterText("What you typed, scanned or read from a catalogue. No AI sees these, and what you've bought is yours alone.")
+                }
+            }
 
             if model.vault.outings != .empty {
                 Section {

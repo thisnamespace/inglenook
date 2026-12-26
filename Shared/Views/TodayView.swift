@@ -20,6 +20,7 @@ struct TodayView: View {
     @State private var sitting = false
     @State private var findingTime = false
     @State private var findingDayOut = false
+    @State private var showingGifts = false
     @State private var sharingDay = false
     /// Set after each Confirm: success when it ran, a warning when it was refused or failed.
     @State private var confirmFeedback: ConfirmFeedback?
@@ -175,6 +176,7 @@ struct TodayView: View {
             }
             .navigationDestination(isPresented: $showingMeals) { MealWeekView() }
             .navigationDestination(isPresented: $showingBills) { BillsView() }
+            .navigationDestination(isPresented: $showingGifts) { GiftsView() }
             .asksFromHere()
             // Moves the now line and the countdowns along while Today is on screen.
             .task {
@@ -349,12 +351,11 @@ struct TodayView: View {
             }
         }
         // The rest in one menu, as in Apple's apps, so the bar keeps to what's used most.
-        if model.captureOn || calendarOn || !tools.isEmpty {
-            ToolbarItem(placement: .primaryAction) {
-                moreMenu
-            }
-            .keptInBar(first: false)
+        // Always there: gift ideas need no source.
+        ToolbarItem(placement: .primaryAction) {
+            moreMenu
         }
+        .keptInBar(first: false)
         if calendarOn {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -396,6 +397,11 @@ struct TodayView: View {
                 } label: {
                     Label("Capture", systemImage: "text.viewfinder")
                 }
+            }
+            Button {
+                showingGifts = true
+            } label: {
+                Label("Gift ideas", systemImage: "gift")
             }
             // Clean up, Find and Tidy are things to do, so they are here and not in Settings.
             if !tools.isEmpty {
@@ -570,6 +576,8 @@ struct TodayView: View {
         }
 
         HowWasItSection()
+
+        GiftPromptSection()
 
         MealsTodaySection()
 
