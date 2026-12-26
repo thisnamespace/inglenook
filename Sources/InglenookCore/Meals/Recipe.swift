@@ -119,12 +119,15 @@ public enum RecipeSource: String, Codable, Sendable, CaseIterable, Hashable {
     case capture
     /// Proposed by a brain and saved on a tap.
     case brain
+    /// Shared by another adult in the family.
+    case family
 
     public var label: String {
         switch self {
         case .you: "Added by you"
         case .capture: "From something you shared"
         case .brain: "Suggested by a brain"
+        case .family: "Shared by your family"
         }
     }
 }

@@ -27,8 +27,20 @@ public struct FamilySharingChoices: Codable, Sendable, Hashable {
     /// Children's collections shared with the family, by collection id. None to start with.
     public var collections: Set<UUID>
 
-    public init(collections: Set<UUID> = []) {
+    /// One week of meals and one recipe book with the family. Off to start with.
+    public var meals: Bool
+
+    public init(collections: Set<UUID> = [], meals: Bool = false) {
         self.collections = collections
+        self.meals = meals
+    }
+
+    enum CodingKeys: String, CodingKey { case collections, meals }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        collections = try c.decodeIfPresent(Set<UUID>.self, forKey: .collections) ?? []
+        meals = try c.decodeIfPresent(Bool.self, forKey: .meals) ?? false
     }
 
     public static let none = FamilySharingChoices()
@@ -74,12 +86,36 @@ public enum FamilyShareGate {
             guard byID[tag.memberID] != nil else { return .refused("They're not in the family.") }
         case .eventOwner(let owner):
             guard byID[owner.memberID] != nil else { return .refused("They're not in the family.") }
+        case .recipe(let recipe):
+            guard choices.meals else { return .refused(mealsOff) }
+            return aboutSomeonesHealth([recipe.title] + recipe.tags + recipe.ingredients.compactMap(\.note), members: members)
+        case .meal(let meal):
+            guard choices.meals else { return .refused(mealsOff) }
+            return aboutSomeonesHealth(meal.dishes.flatMap { [$0.title] + $0.swaps.map(\.title) }, members: members)
+        case .eatsElsewhere(let entry):
+            guard choices.meals else { return .refused(mealsOff) }
+            guard byID[entry.memberID] != nil else { return .refused("They're not in the family.") }
+            return aboutSomeonesHealth([entry.place], members: members)
         case .fact(let fact):
             // Plain code catches the common words; `factNote` says the rest is for the user to keep back.
             if fact.text.range(of: "allerg", options: [.caseInsensitive, .diacriticInsensitive]) != nil {
                 return FamilyRules.mayShare(.allergies, by: .user)
             }
             if SearchShield.hasPersonalHealth(fact.text) { return FamilyRules.mayShare(.health, by: .user) }
+        }
+        return .allowed
+    }
+
+    static let mealsOff = "Sharing is off for meals. Switch it on in Family first."
+
+    /// "Dairy-free pancakes" is a recipe and is shared. "Pip's allergy pancakes" is about a person, so it isn't.
+    static func aboutSomeonesHealth(_ texts: [String], members: [FamilyMember]) -> FamilyRuleDecision {
+        for text in texts {
+            if text.range(of: "allerg", options: [.caseInsensitive, .diacriticInsensitive]) != nil,
+               members.contains(where: { text.range(of: $0.name, options: [.caseInsensitive, .diacriticInsensitive]) != nil }) {
+                return FamilyRules.mayShare(.allergies, by: .user)
+            }
+            if SearchShield.hasPersonalHealth(text) { return FamilyRules.mayShare(.health, by: .user) }
         }
         return .allowed
     }

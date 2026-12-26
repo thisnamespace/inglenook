@@ -413,6 +413,8 @@ public enum FamilyItemKind: String, Codable, Sendable, CaseIterable {
     // Added 26 Dec 2026 with Michael's yes: the answer to a request, children's stars, a child's
     // collection and who an event is for.
     case answer, star, collection, eventOwner
+    // Added 26 Dec 2026 with Michael's yes: shared meals and recipes, and who eats elsewhere.
+    case recipe, meal, eatsElsewhere
 }
 
 /// One shared item. Each is stored as its own record, so two phones editing different
@@ -427,6 +429,9 @@ public enum FamilyItem: Sendable, Hashable {
     case star(SharedStarAward)
     case collection(SharedCollection)
     case eventOwner(SharedEventOwner)
+    case recipe(SharedRecipe)
+    case meal(SharedMeal)
+    case eatsElsewhere(SharedEatsElsewhere)
 
     public var kind: FamilyItemKind {
         switch self {
@@ -439,6 +444,9 @@ public enum FamilyItem: Sendable, Hashable {
         case .star: .star
         case .collection: .collection
         case .eventOwner: .eventOwner
+        case .recipe: .recipe
+        case .meal: .meal
+        case .eatsElsewhere: .eatsElsewhere
         }
     }
 
@@ -460,6 +468,10 @@ public enum FamilyItem: Sendable, Hashable {
         case .star(let star): "star." + Self.hashed(star.choreExternalID + "|" + star.day)
         case .collection(let collection): "collection.\(collection.id.uuidString)"
         case .eventOwner(let owner): "owner." + Self.hashed(owner.eventExternalID + "|" + (owner.day ?? ""))
+        case .recipe(let recipe): "recipe.\(recipe.id.uuidString)"
+        // The day and the slot, so both parents planning one dinner edit one record.
+        case .meal(let meal): "meal." + Self.hashed(SharedMeal.nameKey(day: meal.day, slot: meal.slot))
+        case .eatsElsewhere(let entry): "elsewhere.\(entry.id.uuidString)"
         }
     }
 
@@ -474,6 +486,9 @@ public enum FamilyItem: Sendable, Hashable {
         case .star(let star): try star.validate()
         case .collection(let collection): try collection.validate()
         case .eventOwner(let owner): try owner.validate()
+        case .recipe(let recipe): try recipe.validate()
+        case .meal(let meal): try meal.validate()
+        case .eatsElsewhere(let entry): try entry.validate()
         }
     }
 }
@@ -572,6 +587,9 @@ public struct FamilyRecord: Sendable, Hashable {
         let star: SharedStarAward?
         let collection: SharedCollection?
         let eventOwner: SharedEventOwner?
+        let recipe: SharedRecipe?
+        let meal: SharedMeal?
+        let eatsElsewhere: SharedEatsElsewhere?
         let author: UUID?
         let at: Date?
         let revivedFrom: UInt64?
@@ -594,6 +612,9 @@ public struct FamilyRecord: Sendable, Hashable {
             if case .star(let value) = record.item { star = value } else { star = nil }
             if case .collection(let value) = record.item { collection = value } else { collection = nil }
             if case .eventOwner(let value) = record.item { eventOwner = value } else { eventOwner = nil }
+            if case .recipe(let value) = record.item { recipe = value } else { recipe = nil }
+            if case .meal(let value) = record.item { meal = value } else { meal = nil }
+            if case .eatsElsewhere(let value) = record.item { eatsElsewhere = value } else { eatsElsewhere = nil }
         }
 
         func record(kind: FamilyItemKind) throws -> FamilyRecord {
@@ -607,6 +628,9 @@ public struct FamilyRecord: Sendable, Hashable {
             case .star: star.map(FamilyItem.star)
             case .collection: collection.map(FamilyItem.collection)
             case .eventOwner: eventOwner.map(FamilyItem.eventOwner)
+            case .recipe: recipe.map(FamilyItem.recipe)
+            case .meal: meal.map(FamilyItem.meal)
+            case .eatsElsewhere: eatsElsewhere.map(FamilyItem.eatsElsewhere)
             }
             guard let item else { throw FamilyModelError.invalid("No \(kind.rawValue) in the record") }
             return FamilyRecord(item: item, counter: counter, deviceID: device, deleted: deleted,
