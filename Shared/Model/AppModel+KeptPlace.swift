@@ -54,7 +54,13 @@ extension AppModel {
             place.scanKey = packed.scanKey
         }
         placeKeeper.pack(into: &place)
-        if !askDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { place.askDraft = askDraft }
+        // With nothing typed, a question of your own sent and not yet answered is kept instead, so
+        // leaving mid-answer doesn't lose it. One handed over by Siri or a Shortcut is not.
+        let unanswered = exchanges.last.flatMap { turn in
+            turn.result == nil && turn.error == nil && !turn.pasted && !turn.handedOver && turn.feature == .ask
+                ? turn.question : nil
+        }
+        place.askDraft = KeptPlace.askDraft(typed: askDraft, unanswered: unanswered)
         askDraft = ""
         return place.keeping(vault.keptPlace, now: place.savedAt)
     }

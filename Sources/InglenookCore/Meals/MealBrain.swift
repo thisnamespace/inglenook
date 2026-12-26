@@ -58,11 +58,15 @@ public enum MealBrief {
 public enum MealProposal {
     public static let planTool = "meals.plan"
     public static let recipeTool = "meals.saveRecipe"
+    /// Adds to Inglenook's own shopping list. It only adds: taking something off is the family's own tap.
+    public static let shopTool = "meals.shop"
+    /// The most things one proposal may add to the shopping list.
+    public static let maxShoppingItems = 20
     /// A brain may plan this far ahead, and no further back than yesterday.
     public static let maxDaysAhead = 60
 
     public enum Problem: Error, Equatable, Sendable {
-        case badDay, badSlot, noTitle, noPerson(String), noIngredients, book(String)
+        case badDay, badSlot, noTitle, noPerson(String), noIngredients, book(String), noShopping
 
         /// What went wrong, to follow "The brain": "named a day Inglenook can't plan".
         public var reason: String {
@@ -73,8 +77,27 @@ public enum MealProposal {
             case .noPerson(let who): "named someone without a profile: \(ProposalSentence.clean(who))"
             case .noIngredients: "sent a recipe with no ingredients Inglenook could read"
             case .book(let why): "sent a recipe that can't be saved. \(why)"
+            case .noShopping: "left out what to add to the shopping list"
             }
         }
+    }
+
+    /// Reads a `meals.shop` proposal: the things to add, one or several separated by commas or
+    /// lines, each cut to a line of the list. At most `maxShoppingItems`; repeats are left out.
+    public static func shopping(from arguments: [String: String]) throws -> [String] {
+        var seen = Set<String>()
+        let names = (arguments["text"] ?? "")
+            .split(whereSeparator: { $0 == "," || $0 == ";" || $0.isNewline })
+            .map { String(MealText.oneLine(String($0)).prefix(GroceryItem.maxNameLength)) }
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && seen.insert(GroceryBuilder.key(for: $0)).inserted }
+        guard !names.isEmpty else { throw Problem.noShopping }
+        return Array(names.prefix(maxShoppingItems))
+    }
+
+    /// The card for a `meals.shop` proposal: "Add to the shopping list: milk, eggs and bread".
+    public static func shoppingSentence(_ names: [String]) -> String {
+        "Add to the shopping list: " + Recipients.list(names.map(ProposalSentence.clean))
     }
 
     /// A dish to put on the plan.
@@ -162,5 +185,19 @@ public enum MealIdeas {
         return "Suggest a dinner for each day from \(first) to \(last) that has none planned, "
             + "using recipes from the book where they fit and varying them through the week. "
             + "Propose each as a \(MealProposal.planTool) action for me to confirm, and say in one short line why it suits us."
+    }
+}
+
+/// What Ask says once a brain's things are on the shopping list.
+public enum ShoppingWords {
+    /// "Added 3 things to the shopping list. Milk was on it already."
+    public static func done(added: Int, already: [String]) -> String {
+        var words = added == 0 ? "Nothing new for the shopping list."
+            : "Added \(added == 1 ? "1 thing" : "\(added) things") to the shopping list."
+        if !already.isEmpty {
+            let names = Recipients.list(already.map(ProposalSentence.clean))
+            words += " \(names) \(already.count == 1 ? "was" : "were") on it already."
+        }
+        return words
     }
 }

@@ -50,3 +50,61 @@ public enum OnDeviceBudget {
         return min(120, max(20, scaled))
     }
 }
+
+/// Shares the few items a small window holds fairly between sources, so a busy calendar can't push
+/// every reminder, fact and profile out of it. Used for Apple's two models, which take a set number
+/// of items (`OnDeviceBudget`).
+public enum ContextShare {
+    /// The longest an item's notes may run in a small window. Past it they are cut, with an ellipsis.
+    public static let detailLimit = 160
+    /// The longest a title may run, except a profile that holds an allergy, which is kept whole.
+    public static let titleLimit = 120
+
+    /// At most `limit` items, in the order they came in. Kept whatever the limit:
+    /// - a note that a source couldn't be read, so no brain calls the week empty;
+    /// - an item the question names by id, such as a check-in to suggest a change to;
+    /// - every profile that names an allergy: a suggestion that ignores one is worse than none.
+    /// The rest are shared out a source at a time, each source's own first, until the limit is reached.
+    public static func fit(_ items: [ContextItem], limit: Int, keeping named: Set<String> = []) -> [ContextItem] {
+        var chosen = Set<Int>()
+        for (index, item) in items.enumerated() where mustKeep(item, named: named) { chosen.insert(index) }
+        var queues: [ConnectorID: [Int]] = [:]
+        var order: [ConnectorID] = []
+        for (index, item) in items.enumerated() where !chosen.contains(index) {
+            if queues[item.source] == nil { order.append(item.source) }
+            queues[item.source, default: []].append(index)
+        }
+        var room = limit - chosen.count
+        while room > 0, !order.isEmpty {
+            for source in order where room > 0 {
+                guard var queue = queues[source], !queue.isEmpty else { continue }
+                chosen.insert(queue.removeFirst())
+                queues[source] = queue
+                room -= 1
+            }
+            order.removeAll { queues[$0]?.isEmpty ?? true }
+        }
+        return items.enumerated().filter { chosen.contains($0.offset) }.map { trimmed($0.element) }
+    }
+
+    static func mustKeep(_ item: ContextItem, named: Set<String>) -> Bool {
+        UnreadableSource.isNote(item) || named.contains(item.id) || holdsAllergy(item)
+    }
+
+    static func holdsAllergy(_ item: ContextItem) -> Bool {
+        item.source == .profiles && item.title.contains(FamilyProfile.Field.allergies.name + ":")
+    }
+
+    /// Long notes and titles cut short. A profile with an allergy keeps its whole title.
+    static func trimmed(_ item: ContextItem) -> ContextItem {
+        var item = item
+        if let detail = item.detail { item.detail = cut(detail, to: detailLimit) }
+        if !holdsAllergy(item) { item.title = cut(item.title, to: titleLimit) }
+        return item
+    }
+
+    static func cut(_ text: String, to limit: Int) -> String {
+        guard text.count > limit else { return text }
+        return String(text.prefix(limit - 1)).trimmingCharacters(in: .whitespaces) + "\u{2026}"
+    }
+}

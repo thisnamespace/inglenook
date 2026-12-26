@@ -45,6 +45,8 @@ final class AppModel {
         case removeProfileTag(profile: UUID, field: FamilyProfile.Field, tag: UUID)
         case removeDish(id: UUID)
         case deleteRecipe(id: UUID)
+        /// Lines a brain added to the shopping list, taken back unless ticked off since.
+        case removeGroceryItems(ids: [UUID])
     }
 
     /// A change made under "Allow and tell me", shown in Ask with an Undo button.
@@ -1395,15 +1397,33 @@ final class AppModel {
         calendarReads += 1
     }
 
-    private func context() async -> [ContextItem] {
+    /// What a brain may be shown for a question, and the days whose events it holds.
+    /// - Parameter question: the days it names ("last Tuesday", "on the 14th") are read live from the
+    ///   calendar, as Today reads a week it pages to, and held for this question only (rule 6).
+    private func context(for question: String = "") async -> (items: [ContextItem], seen: [DateInterval]) {
         var items: [ContextItem] = []
+        var seen: [DateInterval] = []
         // Not read is not free: a source iOS won't let Inglenook read is said first, so even a
         // small model's window keeps it, and no brain calls the week empty.
         if systemRefusesCalendars { items.append(UnreadableSource.contextItem(.calendar)) }
         if systemRefusesReminders { items.append(UnreadableSource.contextItem(.reminders)) }
         if vault.policy.grant(for: .calendar).access >= .read {
+            let calendar = Calendar.current
+            let today = calendar.startOfDay(for: Date())
+            let week = DateInterval(start: today, end: calendar.date(byAdding: .day, value: 7, to: today) ?? today)
+            let named = AskDates.ranges(in: question, now: Date(), calendar: calendar)
+            // The days the question names go first, so a small model's window keeps them.
+            var read: [FamilyEvent] = []
+            for range in named {
+                read += week.start <= range.start && range.end <= week.end
+                    ? events.filter { $0.end > range.start && $0.start < range.end }
+                    : events(from: range.start, to: range.end)
+            }
+            var ids = Set<String>()
+            let shown = (read + events).filter { ids.insert($0.id).inserted }
+            if !systemRefusesCalendars { seen = [week] + named }
             // A calendar the user marked as shared outside the family holds other people's words.
-            items += events.map { event in
+            items += shown.map { event in
                 var event = event
                 if vault.sharedWithOthers.contains(event.calendarID) { event.fromOthers = true }
                 return event.contextItem()
@@ -1426,7 +1446,7 @@ final class AppModel {
         if vault.policy.grant(for: .meals).access >= .read {
             items += MealBrief.items(vault.meals, profiles: vault.profiles, level: .full, now: Date(), calendar: .current)
         }
-        return items
+        return (items, seen)
     }
 
     // MARK: Brain
@@ -1467,8 +1487,11 @@ final class AppModel {
             exchanges[index].result = result
             conversation.record(question: text, reply: result.reply, brain: settings.kind, policy: policy)
             threadTouchedAt = Date()
-            // An empty reply is spoken as "No answer.", so a hands-free conversation still hears it end and listens again.
-            if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(result.reply.isEmpty ? "No answer." : result.reply, voice: vault.voice.identifier) }
+            // An empty reply is spoken as "No answer.", so a hands-free conversation still hears it end and
+            // listens again. A change waiting for a tap is said too (`SpokenAnswer`).
+            if spoken || vault.readAnswersAloud {
+                AnswerSpeaker.shared.speak(SpokenAnswer.words(result.reply, waiting: result.proposed.count), voice: vault.voice.identifier)
+            }
         } catch {
             guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             let reason = error is ConsentError ? error.localizedDescription : BrainRouting.reason(error, brain: settings)
@@ -1618,7 +1641,7 @@ final class AppModel {
         let mark = openMark
         try await requireConsent(from: origin, settings: settings)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
-        let all = await context()
+        let (all, seen) = await context(for: question)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         // What this brain may see, asked of `AccessPolicy.cloudVisibility(for:yourKey:)` for the
         // brain actually used, never Standard (rule 8).
@@ -1627,21 +1650,29 @@ final class AppModel {
         // a suggestion names its check-in that way.
         let named = visible.filter { question.contains($0.id) }
         if !named.isEmpty { visible = named + visible.filter { !question.contains($0.id) } }
-        // Apple's on-device model has a small context window, so it gets the nearest items first.
-        // How many depends on the phone: see OnDeviceBudget.
-        if kind == .onDevice { visible = Array(visible.prefix(OnDeviceBrain.contextItemLimit)) }
-        if kind == .privateCloud { visible = Array(visible.prefix(await PrivateCloudBrain.contextItemLimit())) }
+        // Apple's models take a set number of items: how many depends on the phone (OnDeviceBudget).
+        // They are shared fairly between sources, the nearest of each first, every allergy always
+        // goes, and long notes are cut (`ContextShare`).
+        let namedIDs = Set(named.map(\.id))
+        if kind == .onDevice {
+            visible = ContextShare.fit(visible, limit: OnDeviceBrain.contextItemLimit, keeping: namedIDs)
+        }
+        if kind == .privateCloud {
+            visible = ContextShare.fit(visible, limit: await PrivateCloudBrain.contextItemLimit(), keeping: namedIDs)
+        }
         guard stillOpen(mark) else { throw LockedMeanwhile() }
 
         let guided = kind.runsOnAppleModels
         let system = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current,
-                                          guided: guided)
+                                          guided: guided, seen: seen)
         // Apple's models take one prompt, so they get the earlier turns written into it.
         let user = PromptBuilder.user(question: question, context: visible,
                                       history: kind.runsOnAppleModels ? history : [])
 
         var result = AskResult(reply: "")
         let reply: BrainReply
+        // The provider stopped the answer for want of room: it says so (`CutOffReply`).
+        var cutOff = false
         let purpose = skill.map { "Skill: " + $0.draft.name } ?? feature.purpose
         if kind == .onDevice {
             guard OnDeviceBrain.isAvailable else { throw BrainError.unreadableResponse(OnDeviceBrain.unavailableReason) }
@@ -1689,6 +1720,7 @@ final class AppModel {
                 recordSend(record, plainPurpose: feature.purpose)
                 result.sentTo = sent.host
                 reply = BrainReply.parse(try BrainRequest.text(from: sent.data, kind: kind))
+                cutOff = BrainRequest.wasCutOff(sent.data, kind: kind)
             }
             result.sentSources = sources
         }
@@ -1702,6 +1734,7 @@ final class AppModel {
         result.reply = visible.contains(where: { $0.source == .profiles })
             ? vault.profiles.labels.restoringNames(in: words, people: vault.profiles.people)
             : words
+        if cutOff { result.reply = CutOffReply.words(result.reply) }
         // A profile isn't an event or reminder to show under the answer, and its row would show the label.
         // Nor is the note that a source couldn't be read: Ask says that under the answer itself.
         result.mentions = reply.mentioned(in: visible.filter { $0.source != .profiles && !UnreadableSource.isNote($0) })
@@ -1718,14 +1751,31 @@ final class AppModel {
                                       earlierTurnsSawOthers: mustConfirm || earlierSawOthers)
             .map(\.keepingDeclaredArguments)
             .map(vault.profiles.resolvingLabels(in:))
+        // Nothing proposed is dropped without a word: a change that couldn't be read, or that the
+        // family already has, says so under the answer.
+        if let note = ProposalNotes.unread(reply.unreadActions) { result.refused.append(note) }
         let reminderTitles = visible.filter { $0.source == .reminders }.map(\.title)
-        var actions = RepeatedProposals.dropping(tagged, events: events, reminderTitles: reminderTitles, calendar: .current)
+        let sorted = RepeatedProposals.sorting(tagged, events: events, reminderTitles: reminderTitles, calendar: .current)
+        result.refused += sorted.already
+        var actions = sorted.kept
         if let skill {
             // A skill may only use the actions it was approved with, and its writes always wait for you.
+            for action in actions where !skill.draft.tools.contains(action.tool) {
+                result.refused.append(ProposalNotes.notInSkill(action, skill: skill.draft.name))
+            }
             actions = actions.filter { skill.draft.tools.contains($0.tool) }
         }
         let proposer: Proposer = skill != nil ? .skill : settings.proposer
-        for action in actions {
+        // "No, make it 6pm": a change the previous answer proposed and still waiting is replaced by
+        // the corrected one rather than left beside it (`WaitingReplacement`). Ask's own thread only.
+        var replacing: [UUID: PendingAction.ID] = [:]
+        if skill == nil, ownThreadSawOthers == nil, !history.isEmpty,
+           let earlier = exchanges.last(where: { $0.result != nil })?.result?.proposed {
+            let waiting = earlier.compactMap { id in pending.first { $0.id == id }.map { (id: $0.id, action: $0.action) } }
+            replacing = WaitingReplacement.pairs(actions, waiting: waiting)
+        }
+        // The cards under the answer in date order, oldest first.
+        for action in ProposedDate.sorted(actions) {
             // Each action may wait on the one before it.
             guard stillOpen(mark) else { throw LockedMeanwhile() }
             switch ActionValidator.decide(action, policy: vault.policy, from: proposer) {
@@ -1734,6 +1784,7 @@ final class AppModel {
             case .runAndTell:
                 do {
                     let outcome = try await perform(action, from: proposer, by: kind.name)
+                    if let old = replacing[action.id] { pending.removeAll { $0.id == old } }
                     let record = ActionRecord(tool: action.tool, by: kind.name)
                     update { $0.record(record) }
                     result.doneForYou.append(DoneForYou(summary: outcome.message, undo: outcome.undo, record: record.id))
@@ -1746,6 +1797,7 @@ final class AppModel {
                     let waiting = PendingAction(action: action, summary: summary,
                                                 from: skill.map { "Skill: " + $0.draft.name }, proposer: proposer,
                                                 by: kind.name)
+                    if let old = replacing[action.id] { pending.removeAll { $0.id == old } }
                     pending.append(waiting)
                     result.proposed.append(waiting.id)
                 case .failure(let refusal):
@@ -1760,6 +1812,7 @@ final class AppModel {
         var proposed = 0
         update { proposed = SkillBook.propose(reply.skills, into: &$0.skills) }
         result.proposedSkills = proposed
+        if let note = ProposalNotes.skillsNotKept(reply.skills.count - proposed) { result.refused.append(note) }
         return result
     }
 
@@ -1824,7 +1877,7 @@ final class AppModel {
     /// share into the Claude app. Nil before the first question.
     func handover() async -> Handover? {
         guard state == .unlocked, let question = exchanges.last(where: { !$0.pasted })?.question else { return nil }
-        return Handover.make(question: question, conversation: conversation, context: await context(), policy: vault.policy)
+        return Handover.make(question: question, conversation: conversation, context: await context(for: question).items, policy: vault.policy)
     }
 
     /// Called once the share sheet says it shared. The Sent log gets where it went and the sources, no contents.
@@ -1920,7 +1973,7 @@ final class AppModel {
                 return .failure(PastedRefusal("\(who) named a part of a profile Inglenook doesn't have"))
             }
             return .success(sentence(for: action))
-        case MealProposal.planTool, MealProposal.recipeTool:
+        case MealProposal.planTool, MealProposal.recipeTool, MealProposal.shopTool:
             return mealProposal(action, askedBy: who)
         case "calendar.create", "calendar.update":
             // A repeat Inglenook doesn't offer is refused here, with its reason, never guessed.
@@ -1951,7 +2004,7 @@ final class AppModel {
         var result = AskResult(reply: vault.policy.allows(.read, on: .profiles)
             ? vault.profiles.labels.restoringNames(in: answer.reply, people: vault.profiles.people)
             : answer.reply)
-        for action in answer.actions.map(\.keepingDeclaredArguments).map(vault.profiles.resolvingLabels(in:)) {
+        for action in ProposedDate.sorted(answer.actions.map(\.keepingDeclaredArguments).map(vault.profiles.resolvingLabels(in:))) {
             if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .pastedAnswer) {
                 result.refuse(reason, changeIn: RefusedChangeWords.source(refusing: action, policy: vault.policy))
                 continue
@@ -2033,6 +2086,7 @@ final class AppModel {
             case .removeProfileTag(let profile, let field, let tag): update { $0.profiles.removeTag(tag, from: field, for: profile) }
             case .removeDish(let id): setMeals { $0.plan.remove(dish: id) }
             case .deleteRecipe(let id): deleteRecipe(id)
+            case .removeGroceryItems(let ids): setMeals { $0.list.removeUnticked(ids) }
             }
         } catch {
             return error.localizedDescription
@@ -2095,7 +2149,7 @@ final class AppModel {
             let added = try addToProfile(action, from: proposer, by: by)
             message = added.message
             undo = added.undo
-        case MealProposal.planTool, MealProposal.recipeTool:
+        case MealProposal.planTool, MealProposal.recipeTool, MealProposal.shopTool:
             let made = try performMeal(action, by: by)
             message = made.message
             undo = made.undo
@@ -2253,8 +2307,12 @@ final class AppModel {
     }
 
     /// The sentence on a proposal. An invite names its event, read live from Calendars (rule 6).
+    /// A new event or reminder shows its day, start, end and the calendar or list it would go in.
     func sentence(for action: ProposedAction) -> String {
         if let change = changeSentence(action) { return change }
+        if let card = WaitingCard.sentence(for: action, in: sources.newItemCollection(action, personTags: vault.personTags)) {
+            return card
+        }
         var event: FamilyEvent?
         if action.tool == InviteFile.tool, vault.policy.allows(.read, on: .calendar), let id = action.arguments["eventID"] {
             event = events.first { $0.id == id } ?? (try? sources.event(id: id, personTags: vault.personTags))
@@ -2286,9 +2344,9 @@ final class AppModel {
     private static func changes(_ a: [String: String]) -> String {
         var parts: [String] = []
         if let title = a["title"], !title.isEmpty { parts.append("title to \u{201C}\(clean(title))\u{201D}") }
-        if let start = a["start"], !start.isEmpty { parts.append("start to \(clean(start))") }
-        if let end = a["end"], !end.isEmpty { parts.append("end to \(clean(end))") }
-        if let due = a["due"], !due.isEmpty { parts.append("due to \(clean(due))") }
+        if let start = a["start"], !start.isEmpty { parts.append("start to \(when(start))") }
+        if let end = a["end"], !end.isEmpty { parts.append("end to \(when(end))") }
+        if let due = a["due"], !due.isEmpty { parts.append("due to \(when(due))") }
         if let repeats = repeatWords(a) { parts.append(repeats) }
         return parts.isEmpty ? "nothing" : parts.joined(separator: ", ")
     }
@@ -2300,10 +2358,9 @@ final class AppModel {
         case "calendar.update": return "Change an event: \(changes(a))"
         case "reminders.update": return "Change a reminder: \(changes(a))"
         case "calendar.create":
-            return "Add event: \(clean(a["title"])), \(when(a["start"]))" + (a["person"].map { " for \(clean($0))" } ?? "")
-                + (repeatWords(a).map { ", \($0)" } ?? "")
+            return WaitingCard.sentence(for: action, in: nil) ?? "Add event"
         case "calendar.delete": return "Delete an event"
-        case "reminders.create": return "Add reminder: \(clean(a["title"]))"
+        case "reminders.create": return WaitingCard.sentence(for: action, in: nil) ?? "Add reminder"
         case "reminders.complete": return "Tick off a reminder"
         case "memory.save": return "Remember: \(a["text"] ?? "?")"
         case ProfileBook.addTool:
@@ -2312,6 +2369,8 @@ final class AppModel {
         case MealProposal.planTool:
             return "Plan \(clean(a["slot"])) on \(clean(a["day"])): \(clean(a["title"]))" + (a["person"].map { ", for \(clean($0))" } ?? "")
         case MealProposal.recipeTool: return "Save recipe: \(clean(a["title"]))"
+        case MealProposal.shopTool:
+            return (try? MealProposal.shopping(from: a)).map(MealProposal.shoppingSentence) ?? "Add to the shopping list"
         case "photos.find": return "Find photos: \(a["query"] ?? "?")"
         case "photos.delete": return PhotoCleanupRules.moveLabel(photoIDs(a).count)
         case "calendar.deleteMany": return "Delete " + TidyRules.count(TidyRules.ids(a["eventIDs"]).count, "event", "events")
@@ -2333,10 +2392,7 @@ final class AppModel {
     /// A proposal's start as people read it, "Thu 24 Dec, 22:00", in place of the form a brain
     /// writes it in. A date with no time shows the day only, and one that can't be read is shown as written.
     static func when(_ start: String?) -> String {
-        guard let start, let date = DeviceSources.date(start) else { return clean(start) }
-        let day = date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        let hasTime = start.contains("T") || start.contains(":")
-        return hasTime ? "\(day), \(date.formatted(.dateTime.hour().minute()))" : day
+        ProposedDate.when(start)
     }
 
     /// A value a brain or an AI app wrote, on one line and cut short, so it can't pass itself

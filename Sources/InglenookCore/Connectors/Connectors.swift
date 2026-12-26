@@ -176,7 +176,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         ConnectorManifest(
             id: .meals, name: "Meals",
             reads: "The meals planned for the next two weeks and who each is for, and your recipes. Never what anyone tracks, the shopping list, your shops or prices",
-            writes: "Puts a dish on the plan, or saves a recipe, when you say yes. Each recipe a brain suggests is marked as its own in Settings, Meals, Recipes",
+            writes: "Puts a dish on the plan, saves a recipe, or adds to the shopping list, when you say yes. Each recipe a brain suggests is marked as its own in Settings, Meals, Recipes",
             // Kept in the vault, so no host. A cloud brain gets at most titles, with people as labels
             // such as "Child B"; ingredients go only to a brain on the user's own key, if they choose
             // Everything. Off until switched on: meals work with no brain (rule 12).

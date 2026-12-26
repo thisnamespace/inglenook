@@ -82,6 +82,9 @@ public struct BrainReply: Codable, Sendable, Equatable {
     /// Ids of the context items the reply talks about. Inglenook shows those items under the
     /// answer from its own data; see `mentioned(in:)`.
     public var mentions: [String]
+    /// How many proposed changes were in the answer but couldn't be read, such as one with no tool.
+    /// Never sent or kept: Ask says so under the answer (`ProposalNotes.unread`).
+    public var unreadActions = 0
 
     public init(reply: String, actions: [ProposedAction] = [], skills: [SkillDraft] = [], memories: [String] = [],
                 mentions: [String] = []) {
@@ -98,7 +101,18 @@ public struct BrainReply: Codable, Sendable, Equatable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         reply = try c.decodeIfPresent(String.self, forKey: .reply) ?? ""
-        actions = (try? c.decodeIfPresent([Lossy<ProposedAction>].self, forKey: .actions))??.compactMap(\.value) ?? []
+        if let lossyActions = (try? c.decodeIfPresent([Lossy<ProposedAction>].self, forKey: .actions)) ?? nil {
+            actions = lossyActions.compactMap(\.value)
+            unreadActions = lossyActions.count - actions.count
+        } else if c.contains(.actions), !((try? c.decodeNil(forKey: .actions)) ?? true) {
+            // One action written on its own rather than in a list is still read; anything else there
+            // is a change that couldn't be read, and is counted so Ask can say so.
+            let single = try? c.decode(Lossy<ProposedAction>.self, forKey: .actions)
+            actions = single?.value.map { [$0] } ?? []
+            unreadActions = actions.isEmpty ? 1 : 0
+        } else {
+            actions = []
+        }
         skills = (try? c.decodeIfPresent([Lossy<SkillDraft>].self, forKey: .skills))??.compactMap(\.value) ?? []
         memories = (try? c.decodeIfPresent([Lossy<String>].self, forKey: .memories))??.compactMap(\.value) ?? []
         mentions = (try? c.decodeIfPresent([Lossy<String>].self, forKey: .mentions))??.compactMap(\.value) ?? []
@@ -363,8 +377,10 @@ public enum PromptBuilder {
     /// The brain's standing instructions. It is only told about actions the user's grants allow.
     /// - Parameter guided: Apple's models fill `BrainReply`'s shape through guided generation, so
     ///   they are told what to put in each part rather than to write JSON.
+    /// - Parameter seen: the days whose calendar events are in the context, read live for this
+    ///   question (`AskDates`). Empty when the calendar isn't read.
     public static func system(policy: AccessPolicy, people: [String], now: Date, timeZone: TimeZone,
-                              guided: Bool = false) -> String {
+                              guided: Bool = false, seen: [DateInterval] = []) -> String {
         let tools = ToolDescriptor.all.filter { policy.allows($0.effect, on: $0.connector) }
         let toolLines = tools.isEmpty
             ? "You may not take any actions. Answer in words only."
@@ -387,7 +403,8 @@ public enum PromptBuilder {
 
         return """
         You are Inglenook, a family assistant. You help one family keep on top of calendars, reminders and chores.
-        Now: \(formatter.string(from: now)) (\(timeZone.identifier)). Family members: \(family).
+        Now: \(formatter.string(from: now)) (\(timeZone.identifier)). \(dayLine(now: now, timeZone: timeZone, seen: seen))
+        Family members: \(family).
         Use British English. Be brief. Only use facts from the context; if something is missing, say so.
 
         Actions you may propose. The family confirms them before anything changes:
@@ -400,6 +417,25 @@ public enum PromptBuilder {
 
         \(guided ? guidedFormat : jsonFormat)
         """
+    }
+
+    /// "Today is Saturday 26 December 2026." and which days' events the context holds, so a brain
+    /// never takes a day it wasn't shown for an empty one.
+    static func dayLine(now: Date, timeZone: TimeZone, seen: [DateInterval]) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = timeZone
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.dateFormat = "EEEE d MMMM yyyy"
+        var line = "Today is \(formatter.string(from: now))."
+        let ranges = AskDates.merged(seen).map { AskDates.words($0, now: now, calendar: calendar) }
+        guard !ranges.isEmpty else { return line }
+        let list = ranges.count > 1 ? ranges.dropLast().joined(separator: ", ") + " and " + ranges[ranges.count - 1] : ranges[0]
+        line += " The calendar events in the context are for \(list). Events on any other day aren't in the context: "
+            + "if asked about one, say you can't see that day rather than call it free."
+        return line
     }
 
     /// Profiles may reach the brain as labels such as "Child B". It is told to keep to them, so the

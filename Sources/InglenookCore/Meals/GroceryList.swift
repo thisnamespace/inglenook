@@ -159,6 +159,8 @@ public enum GroceryReason: Codable, Sendable, Hashable {
     case added(by: String?)
     /// It came in from an outside list, such as one a voice assistant adds to.
     case outside(list: String)
+    /// A brain proposed it in Ask, and the family confirmed it or chose to allow it.
+    case ask
 
     /// "Tuesday's dinner" is made by the app, which knows the calendar; this is the plain form.
     public var text: String {
@@ -166,6 +168,7 @@ public enum GroceryReason: Codable, Sendable, Hashable {
         case .meal(_, let slot, let dish): "For \(dish) (\(slot.label.lowercased()))"
         case .added(let person): person.map { "Added by \($0)" } ?? "Added by hand"
         case .outside(let list): "Added from \(list)"
+        case .ask: "Added from Ask"
         }
     }
 }
@@ -268,6 +271,25 @@ public struct GroceryList: Codable, Sendable, Hashable {
         }
         items.append(item)
         return item
+    }
+
+    /// Adds several things, as `add` adds one. Says which went on as new lines, to take back with
+    /// Undo, and which were on the list already.
+    public mutating func add(_ names: [String], reason: GroceryReason, at now: Date = Date()) -> (added: [UUID], already: [String]) {
+        var added: [UUID] = []
+        var already: [String] = []
+        for name in names {
+            let before = items.count
+            guard let item = add(name, reason: reason, at: now) else { continue }
+            if items.count > before { added.append(item.id) } else { already.append(item.name) }
+        }
+        return (added, already)
+    }
+
+    /// Takes back lines added a moment ago, by Undo. One ticked off since is left: it was bought.
+    public mutating func removeUnticked(_ ids: [UUID]) {
+        let removing = Set(ids)
+        items.removeAll { removing.contains($0.id) && !$0.ticked }
     }
 
     public mutating func tick(_ id: UUID, _ ticked: Bool = true) {

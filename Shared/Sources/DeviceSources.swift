@@ -124,6 +124,26 @@ final class DeviceSources {
         return reminder.title ?? "Untitled"
     }
 
+    /// The calendar or list a new event or reminder would go in, for its card under "Waiting for
+    /// you", chosen as `createEvent` and `createReminder` choose it. Nil for anything else.
+    func newItemCollection(_ action: ProposedAction, personTags: [String: String]) -> String? {
+        switch action.tool {
+        case "calendar.create":
+            guard calendarAllowed else { return nil }
+            return (calendar(forPerson: action.arguments["person"], personTags: personTags, type: .event)
+                ?? store.defaultCalendarForNewEvents)?.title
+        case "reminders.create":
+            guard remindersAllowed else { return nil }
+            if let name = action.arguments["list"],
+               let list = store.calendars(for: .reminder).first(where: { $0.title.caseInsensitiveCompare(name) == .orderedSame }) {
+                return list.title
+            }
+            return store.defaultCalendarForNewReminders()?.title
+        default:
+            return nil
+        }
+    }
+
     /// A calendar's or a reminder list's title.
     func collectionTitle(id: String, list: Bool) -> String? {
         guard list ? remindersAllowed : calendarAllowed, let calendar = store.calendar(withIdentifier: id),
@@ -137,18 +157,15 @@ final class DeviceSources {
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
         return await withCheckedContinuation { continuation in
             store.fetchReminders(matching: predicate) { reminders in
-                let formatter = DateFormatter()
-                formatter.locale = Locale(identifier: "en_GB")
-                formatter.dateFormat = "EEE d MMM HH:mm"
                 let items = (reminders ?? []).prefix(100).map { reminder -> ContextItem in
-                    let due = reminder.dueDateComponents.flatMap { Calendar.current.date(from: $0) }
                     var detail = "list: \(reminder.calendar.title)"
                     if let person = personTags[reminder.calendar.calendarIdentifier] { detail += "; for \(person)" }
                     return ContextItem(
                         id: reminder.calendarItemIdentifier,
                         source: .reminders,
                         title: reminder.title ?? "Untitled",
-                        when: due.map { "due " + formatter.string(from: $0) },
+                        // A day with no time reads as that, not as due at midnight.
+                        when: ReminderDue.words(reminder.dueDateComponents, calendar: .current),
                         detail: detail,
                         fromOthers: sharedWithOthers.contains(reminder.calendar.calendarIdentifier))
                 }
@@ -174,8 +191,8 @@ final class DeviceSources {
 
         let event = EKEvent(eventStore: store)
         event.title = title
-        // From a capture: a day with no time, and a link that was never fetched.
-        event.isAllDay = arguments["allDay"] == "true"
+        // A day with no time, from a capture or a brain that wrote the start as a date alone.
+        event.isAllDay = arguments["allDay"] == "true" || ProposedDate.isDayOnly(arguments["start"])
         event.startDate = start
         event.endDate = event.isAllDay ? max(end, start) : max(end, start.addingTimeInterval(60))
         if let notes = arguments["notes"], !notes.isEmpty { event.notes = notes }
@@ -418,7 +435,7 @@ final class DeviceSources {
             reminder.calendar = store.defaultCalendarForNewReminders()
         }
         if let due = Self.date(arguments["due"]) {
-            Self.setDue(due, hasTime: arguments["allDay"] != "true", on: reminder)
+            Self.setDue(due, hasTime: arguments["allDay"] != "true" && !ProposedDate.isDayOnly(arguments["due"]), on: reminder)
         }
         try store.save(reminder, commit: true)
         return ("Added reminder: \(title)", reminder.calendarItemIdentifier)
@@ -444,7 +461,7 @@ final class DeviceSources {
         if !title.isEmpty { reminder.title = title }
         if let due {
             let dayOnly = reminder.dueDateComponents.map { $0.hour == nil } ?? false
-            Self.setDue(due, hasTime: !dayOnly, on: reminder)
+            Self.setDue(due, hasTime: ProposedDate.dueHasTime(arguments["due"], wasDayOnly: dayOnly), on: reminder)
         }
         try store.save(reminder, commit: true)
         return "Changed \(was)"
@@ -811,19 +828,10 @@ final class DeviceSources {
         return store.calendars(for: type).first { ids.contains($0.calendarIdentifier) && $0.allowsContentModifications }
     }
 
-    /// Accepts "2026-12-09T17:00:00Z", "2026-12-09T17:00:00+00:00" or "2026-12-09T17:00" in local time.
+    /// Accepts "2026-12-09T17:00:00Z", "2026-12-09T17:00:00+00:00", "2026-12-09T17:00" in local
+    /// time, or a date alone (`ProposedDate.parse`).
     static func date(_ text: String?) -> Date? {
-        guard let text = text?.trimmingCharacters(in: .whitespaces), !text.isEmpty else { return nil }
-        let full = ISO8601DateFormatter()
-        if let date = full.date(from: text) { return date }
-        let local = DateFormatter()
-        local.locale = Locale(identifier: "en_US_POSIX")
-        local.timeZone = .current
-        for format in ["yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd HH:mm", "yyyy-MM-dd"] {
-            local.dateFormat = format
-            if let date = local.date(from: text) { return date }
-        }
-        return nil
+        ProposedDate.parse(text)
     }
 }
 

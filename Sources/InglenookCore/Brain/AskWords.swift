@@ -154,3 +154,18 @@ public enum RefusedChangeWords {
         return nil
     }
 }
+
+/// An answer as it is read out, by hands-free or with Read answers aloud on. A change waiting for
+/// a tap is said too, so someone listening, not looking, knows the screen is waiting for them.
+public enum SpokenAnswer {
+    /// - Parameter waiting: how many changes this answer proposed that wait for Confirm.
+    public static func words(_ reply: String, waiting: Int) -> String {
+        // An empty reply is spoken, so a hands-free conversation still hears it end and listens again.
+        let said = reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "No answer." : reply
+        switch waiting {
+        case ..<1: return said
+        case 1: return said + " One change is waiting for your tap on the screen."
+        default: return said + " \(waiting) changes are waiting for your tap on the screen."
+        }
+    }
+}

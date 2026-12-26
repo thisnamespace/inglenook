@@ -77,6 +77,16 @@ public struct KeptPlace: Codable, Sendable, Equatable {
 
     public var isEmpty: Bool { cleanUp == nil && askDraft == nil && form == nil && mealWeek == nil && setUp == nil }
 
+    /// The question to keep for Ask as Inglenook locks: what is typed in the field, or, with nothing
+    /// typed, a question sent whose answer hadn't come, so leaving mid-answer doesn't lose it. The
+    /// thread keeps only answered turns (`KeptThread`), so it is never kept twice.
+    public static func askDraft(typed: String, unanswered: String?) -> String? {
+        for text in [typed, unanswered ?? ""] where !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return text
+        }
+        return nil
+    }
+
     /// The place to keep as Inglenook locks again, with `waiting` still in the vault from before.
     /// Nothing new keeps what was waiting. A Clean up place still waiting for Photos is carried over
     /// when there is no newer one, and the older date kept, so no part is kept for more than a day.
