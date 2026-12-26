@@ -242,3 +242,54 @@ struct KeptPlaceTests {
         #expect(!String(decoding: sealed, as: UTF8.self).contains("blurry"))
     }
 }
+
+/// Capture's drafts across a lock (Michael's decision, 26 Dec 2026). The letter is invented.
+@Suite("Kept capture")
+struct KeptCaptureTests {
+    static let saved = Date(timeIntervalSince1970: 1_798_000_000)
+
+    static let drafts = [
+        CaptureDraft(kind: .event, title: "Sports day", start: saved, end: saved, isAllDay: true, person: "Ella",
+                     line: "Sports day on Wednesday 9 June", link: "https://example.com/sports"),
+        CaptureDraft(kind: .reminder, title: "Return the forms", start: saved, end: saved, isAllDay: true,
+                     line: "Return the forms by 5 March")
+    ]
+
+    @Test func keptInTheVaultAndReadBack() throws {
+        var vault = Vault()
+        let capture = try #require(KeptCapture.keeping(Self.drafts, formDraftID: Self.drafts[0].id))
+        vault.keptPlace = KeptPlace(savedAt: Self.saved, capture: capture)
+        let back = try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault))
+        #expect(back.keptPlace?.capture == capture)
+        #expect(back.keptPlace?.capture?.formDraftID == Self.drafts[0].id)
+        #expect(back.keptPlace?.isEmpty == false)
+    }
+
+    @Test func nothingToKeepIsNil() {
+        #expect(KeptCapture.keeping([]) == nil)
+        // A form id that isn't on the list is dropped.
+        #expect(KeptCapture.keeping(Self.drafts, formDraftID: "gone")?.formDraftID == nil)
+    }
+
+    @Test func aDraftFromALineWithACodeIsNeverKept() {
+        let code = CaptureDraft(kind: .event, title: "Parcel", start: Self.saved, end: Self.saved, isAllDay: true,
+                                line: "Your code for Saturday 14 March is 4821")
+        #expect(KeptCapture.keeping([code]) == nil)
+        #expect(KeptCapture.keeping(Self.drafts + [code])?.drafts == Self.drafts)
+    }
+
+    @Test func listedInWhatInglenookKnows() {
+        let place = KeptPlace(savedAt: Self.saved, capture: KeptCapture(drafts: Self.drafts))
+        #expect(place.listing == "Capture, 2 things found and not added yet: \u{201C}Sports day\u{201D} and 1 more")
+        #expect(KeptCapture(drafts: [Self.drafts[1]]).listing
+                == "Capture, 1 thing found and not added yet: \u{201C}Return the forms\u{201D}")
+    }
+
+    @Test func aDraftOpensTheFormFilledIn() {
+        let form = Self.drafts[0].eventDraft
+        #expect(form.title == "Sports day")
+        #expect(form.isAllDay)
+        #expect(form.person == "Ella")
+        #expect(form.notes == "https://example.com/sports")
+    }
+}

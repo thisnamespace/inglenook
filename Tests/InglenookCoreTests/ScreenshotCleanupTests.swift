@@ -17,22 +17,22 @@ struct ScreenshotCleanupTests {
 
     @Test func onlyAtReadAndWrite() {
         let origin = CaptureOrigin(pictures: [CapturePicture(of: Self.shot)], draftIDs: ["a"])
-        #expect(ScreenshotCleanup.ready([origin], waiting: [], policy: Self.policy(.read)).isEmpty)
-        #expect(ScreenshotCleanup.ready([origin], waiting: [], policy: Self.policy(.off)).isEmpty)
-        #expect(ScreenshotCleanup.ready([origin], waiting: [], policy: Self.policy(.readWrite)) == [origin])
+        #expect(ScreenshotCleanup.ready([origin], waiting: [], shown: ["a", "b"], policy: Self.policy(.read)).isEmpty)
+        #expect(ScreenshotCleanup.ready([origin], waiting: [], shown: ["a", "b"], policy: Self.policy(.off)).isEmpty)
+        #expect(ScreenshotCleanup.ready([origin], waiting: [], shown: ["a", "b"], policy: Self.policy(.readWrite)) == [origin])
     }
 
     @Test func onlyOnceEverythingFoundIsAddedOrSkipped() {
         let origin = CaptureOrigin(pictures: [CapturePicture(of: Self.shot)], draftIDs: ["a", "b"])
         let policy = Self.policy(.readWrite)
-        #expect(ScreenshotCleanup.ready([origin], waiting: ["b"], policy: policy).isEmpty)
-        #expect(ScreenshotCleanup.ready([origin], waiting: ["z"], policy: policy) == [origin])
+        #expect(ScreenshotCleanup.ready([origin], waiting: ["b"], shown: ["a", "b"], policy: policy).isEmpty)
+        #expect(ScreenshotCleanup.ready([origin], waiting: ["z"], shown: ["a", "b"], policy: policy) == [origin])
     }
 
     @Test func neverOneThatFoundNothingOrWasntRead() {
         let policy = Self.policy(.readWrite)
         let foundNothing = CaptureOrigin(pictures: [CapturePicture(of: Self.shot)], draftIDs: [])
-        #expect(ScreenshotCleanup.ready([foundNothing], waiting: [], policy: policy).isEmpty)
+        #expect(ScreenshotCleanup.ready([foundNothing], waiting: [], shown: ["a", "b"], policy: policy).isEmpty)
         // A picture whose text couldn't be read keeps no fingerprint, so it can't be offered.
         let unread = CaptureInbox.Item.make(kind: .image, text: "  ", link: nil, sharedAt: Date(),
                                             pictures: [CapturePicture(of: Self.shot)])
@@ -41,7 +41,31 @@ struct ScreenshotCleanupTests {
                                           pictures: [CapturePicture(of: Self.shot)])
         #expect(read?.pictures.count == 1)
         let noPictures = CaptureOrigin(draftIDs: ["a"])
-        #expect(ScreenshotCleanup.ready([noPictures], waiting: [], policy: policy).isEmpty)
+        #expect(ScreenshotCleanup.ready([noPictures], waiting: [], shown: ["a", "b"], policy: policy).isEmpty)
+    }
+
+    @Test func onlyWhenEverythingFoundWasShown() {
+        let policy = Self.policy(.readWrite)
+        let origin = CaptureOrigin(pictures: [CapturePicture(of: Self.shot)], draftIDs: ["a", "b"])
+        // "b" was found but never reached the sheet.
+        #expect(ScreenshotCleanup.ready([origin], waiting: [], shown: ["a"], policy: policy).isEmpty)
+        #expect(ScreenshotCleanup.ready([origin], waiting: [], shown: ["a", "b"], policy: policy) == [origin])
+        // Read only in part.
+        var partly = origin
+        partly.complete = false
+        #expect(ScreenshotCleanup.ready([partly], waiting: [], shown: ["a", "b"], policy: policy).isEmpty)
+    }
+
+    @Test func aPictureReadOnlyInPartIsNotReadInFull() {
+        #expect(ScreenshotCleanup.readInFull("Sports day 9 June", found: 1))
+        #expect(!ScreenshotCleanup.readInFull("Sports day 9 June\nYour code is 482913", found: 1))
+        #expect(ScreenshotCleanup.readInFull("Sports day 9 June\nYour code is 482913", found: 1, readCodes: true))
+        #expect(!ScreenshotCleanup.readInFull("Sports day 9 June", found: CaptureReader.maxDrafts))
+        #expect(!ScreenshotCleanup.readInFull(String(repeating: "a", count: CaptureReader.maxCharacters + 1), found: 0))
+        // A share with a line left out keeps no fingerprint, so its picture is never offered.
+        let item = CaptureInbox.Item.make(kind: .image, text: "Sports day 9 June\nYour code is 482913", link: nil,
+                                          sharedAt: Date(), pictures: [CapturePicture(of: Self.shot)])
+        #expect(item?.pictures.isEmpty == true)
     }
 
     @Test func onlyWhenCertainlyTheSamePicture() {

@@ -1,8 +1,9 @@
 import Foundation
 
-/// An event or reminder found in something you captured. Held in memory only, until you add or skip it (rule 6).
-public struct CaptureDraft: Sendable, Equatable, Identifiable {
-    public enum Kind: String, Sendable { case event, reminder }
+/// An event or reminder found in something you captured. Held in memory until you add or skip it,
+/// and in the vault across a lock (`KeptCapture`, rule 6).
+public struct CaptureDraft: Codable, Sendable, Equatable, Identifiable {
+    public enum Kind: String, Codable, Sendable { case event, reminder }
 
     public var kind: Kind
     public var title: String
@@ -22,6 +23,26 @@ public struct CaptureDraft: Sendable, Equatable, Identifiable {
     public var readBy: String?
 
     public var id: String { "\(kind.rawValue)|\(title.lowercased())|\(start.timeIntervalSince1970)" }
+
+    public init(kind: Kind, title: String, start: Date, end: Date, isAllDay: Bool, person: String? = nil, line: String,
+                link: String? = nil, weekdayDiffers: Bool = false, readBy: String? = nil) {
+        self.kind = kind
+        self.title = title
+        self.start = start
+        self.end = end
+        self.isAllDay = isAllDay
+        self.person = person
+        self.line = line
+        self.link = link
+        self.weekdayDiffers = weekdayDiffers
+        self.readBy = readBy
+    }
+
+    /// The event form's draft, for Add: the form opens filled in, and nothing is added until Save.
+    public var eventDraft: EventDraft {
+        EventDraft(title: title, start: start, end: isAllDay ? end : max(end, start.addingTimeInterval(60)),
+                   isAllDay: isAllDay, person: person, location: "", notes: link ?? "")
+    }
 
     /// What Inglenook is asked to do if you tap Add. It still passes `ActionValidator` as `.capture`.
     public var action: ProposedAction {

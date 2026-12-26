@@ -104,7 +104,9 @@ public enum CaptureInbox {
             let linkIsSignIn = !readCodes && (link.map { SecurityCodes.isSecurityLine($0) } ?? false)
             let words = screened.isEmpty ? "" : screened.text
             let address = linkIsSignIn ? nil : link
-            guard let item = trimmed(kind: kind, text: words, link: address, sharedAt: sharedAt, pictures: pictures) else {
+            // A picture with a line left out wasn't shown in full, so it is never offered for deleting.
+            let fingerprints = screened.leftOut > 0 ? [] : pictures
+            guard let item = trimmed(kind: kind, text: words, link: address, sharedAt: sharedAt, pictures: fingerprints) else {
                 return .failure(screened.leftOut > 0 || linkIsSignIn ? .securityCode : .empty)
             }
             return .success(item)

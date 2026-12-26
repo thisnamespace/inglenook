@@ -7,6 +7,9 @@ import Foundation
 // - only when it is certainly the same picture: Photos' own id from the photo picker, or a file in
 //   Photos whose bytes are exactly the shared picture's (`CapturePicture`), and no other file like it;
 // - never for a picture that wasn't read, or that found nothing, or with a draft still waiting;
+// - only when everything found in it was shown (Michael, 26 Dec 2026): never when a line was left
+//   out as a security code, the text was cut, the drafts reached their limit, Apple's model couldn't
+//   finish reading it, or a draft found in it never reached the sheet;
 // - several at once in one offer, and always with the user's tap (rule 4: a delete waits for a tap).
 
 /// Where some of a capture's drafts came from: one shared item, or one picked photo.
@@ -18,24 +21,47 @@ public struct CaptureOrigin: Identifiable, Hashable, Sendable {
     public var assetIDs: [String]
     /// The id of every draft found in it.
     public var draftIDs: Set<String>
+    /// False when something in it may not have been shown: a line left out as a security code, text
+    /// cut at `CaptureReader.maxCharacters`, drafts cut at `CaptureReader.maxDrafts`, or Apple's
+    /// model failing part-way.
+    public var complete: Bool
 
-    public init(id: UUID = UUID(), pictures: [CapturePicture] = [], assetIDs: [String] = [], draftIDs: Set<String>) {
+    public init(id: UUID = UUID(), pictures: [CapturePicture] = [], assetIDs: [String] = [], draftIDs: Set<String>,
+                complete: Bool = true) {
         self.id = id
         self.pictures = pictures
         self.assetIDs = assetIDs
         self.draftIDs = draftIDs
+        self.complete = complete
     }
 
     public var hasPictures: Bool { !pictures.isEmpty || !assetIDs.isEmpty }
 }
 
 public enum ScreenshotCleanup {
-    /// The origins whose pictures may be offered now: Photos is at Read and write, they were read
-    /// and found something, and none of their drafts is still waiting for Add or Skip.
-    /// - Parameter waiting: the ids of drafts still on the sheet.
-    public static func ready(_ origins: [CaptureOrigin], waiting: Set<String>, policy: AccessPolicy) -> [CaptureOrigin] {
+    /// The origins whose pictures may be offered now: Photos is at Read and write, they were read in
+    /// full and found something, everything found was shown, and none of their drafts is still
+    /// waiting for Add or Skip.
+    /// - Parameters:
+    ///   - waiting: the ids of drafts still on the sheet.
+    ///   - shown: the ids of every draft that has been on the sheet.
+    public static func ready(_ origins: [CaptureOrigin], waiting: Set<String>, shown: Set<String>,
+                             policy: AccessPolicy) -> [CaptureOrigin] {
         guard policy.allows(.write, on: .photos) else { return [] }
-        return origins.filter { $0.hasPictures && !$0.draftIDs.isEmpty && $0.draftIDs.isDisjoint(with: waiting) }
+        return origins.filter {
+            $0.hasPictures && $0.complete && !$0.draftIDs.isEmpty && $0.draftIDs.isSubset(of: shown)
+                && $0.draftIDs.isDisjoint(with: waiting)
+        }
+    }
+
+    /// True when reading `text` could have shown everything in it: the text wasn't cut, the drafts
+    /// didn't reach their limit, and no line was left out as a security code.
+    /// - Parameters:
+    ///   - found: how many drafts plain code found in it.
+    ///   - readCodes: Read it anyway was tapped, so no line was left out.
+    public static func readInFull(_ text: String, found: Int, readCodes: Bool = false) -> Bool {
+        text.count <= CaptureReader.maxCharacters && found < CaptureReader.maxDrafts
+            && (readCodes || SecurityCodes.screen(text).leftOut == 0)
     }
 
     /// The Photos ids certainly the same as the shared pictures. A picture matches only when exactly
