@@ -996,6 +996,25 @@ struct AllergenTests {
         #expect(warnings.allSatisfy { $0.person == sam && $0.isSerious })
     }
 
+    @Test func findingNothingIsNeverCalledSafe() {
+        #expect(MealCheck.nothingFound.contains("isn't the same as safe"))
+        #expect(MealCheck.nothingFound.contains("read the label"))
+        let dish = Dish(title: "Baked potatoes", eaters: [alex, sam])
+        let allergic = person(sam, "Sam", allergies: ["nuts"])
+        #expect(MealCheck.allergyMatters(for: [dish], people: [person(alex, "Alex"), allergic]))
+        // Not at this meal, or no allergy on a profile: nothing to say.
+        #expect(!MealCheck.allergyMatters(for: [Dish(title: "Baked potatoes", eaters: [alex])], people: [allergic]))
+        #expect(!MealCheck.allergyMatters(for: [dish], people: [person(alex, "Alex"), person(sam, "Sam")]))
+    }
+
+    @Test func moreEverydayFoodsAreKnown() {
+        #expect(Allergen.found(in: "porridge oats")[.cereals] == .contains)
+        #expect(Allergen.found(in: "porridge")[.cereals] == .contains)
+        #expect(Allergen.found(in: "tagliatelle")[.cereals] == .contains)
+        #expect(Allergen.found(in: "buttermilk")[.milk] == .contains)
+        #expect(Allergen.found(in: "satay sauce")[.peanuts] == .often)
+    }
+
     @Test func aSwapThatLeavesTheFoodOutClearsTheWarning() throws {
         var book = MealBook()
         let mash = recipe("Sausages and mash", "8 sausages", "1 kg potatoes", "50 g butter")
