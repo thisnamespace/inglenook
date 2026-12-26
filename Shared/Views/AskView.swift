@@ -155,6 +155,11 @@ struct ConversationThread: View {
         model.exchanges.last.map { $0.result == nil && $0.error == nil } ?? false
     }
 
+    /// The last turn and where it stands, so VoiceOver hears it change.
+    private var lastTurn: TurnAnnouncement.Mark? {
+        model.exchanges.last.map { .init(id: $0.id, answered: $0.result != nil, failed: $0.error != nil) }
+    }
+
     #if os(iOS)
     /// Whether to offer the hand-over to the Claude app, and pasting its answer back. Only when
     /// Ask's brain is one that leaves the device, so the family has already chosen to share with a
@@ -391,6 +396,13 @@ struct ConversationThread: View {
             }
             .onChange(of: thinking) { _, _ in
                 withAnimation { scrollToNewest(proxy) }
+            }
+            // VoiceOver hears a question go, and its answer or its failure come back, in a few
+            // plain words. The answer itself is the next thing to read on screen.
+            .onChange(of: lastTurn) { before, after in
+                if let words = TurnAnnouncement.words(from: before, to: after) {
+                    AccessibilityNotification.Announcement(words).post()
+                }
             }
             // An answer's Confirm and Skip arrive a moment after the answer, and a question handed
             // over from another screen is answered before Ask is in front. Either way the end of

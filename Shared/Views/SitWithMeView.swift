@@ -22,6 +22,11 @@ struct SitWithMeView: View {
 
     private var session: SitWithMeSession { .shared }
 
+    /// The last turn and where it stands, so VoiceOver hears it change.
+    private var lastTurn: TurnAnnouncement.Mark? {
+        session.exchanges.last.map { .init(id: $0.id, answered: $0.result != nil, failed: $0.error != nil) }
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -67,6 +72,12 @@ struct SitWithMeView: View {
         // Held words stay in memory only, and not past a lock.
         .onChange(of: model.state) { _, state in
             if state != .unlocked { distressCard = nil }
+        }
+        // VoiceOver hears something said go, and the answer or its failure come back, as in Ask.
+        .onChange(of: lastTurn) { before, after in
+            if let words = TurnAnnouncement.words(from: before, to: after) {
+                AccessibilityNotification.Announcement(words).post()
+            }
         }
         #if os(iOS)
         // While the countdown shows, the screen dims after a short time without a touch, as in a
