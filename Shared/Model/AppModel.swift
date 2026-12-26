@@ -141,6 +141,7 @@ final class AppModel {
     var weatherDays: [WeatherDay] = []
     var weatherProblem: String?
     @ObservationIgnored var weatherAsked: Date?
+    /// The home area as Apple Maps found it, for the weather and days out. In memory only.
     @ObservationIgnored var weatherAreaFound: (name: String, point: GeoPoint)?
     /// Where this device was at the last travel lookup. In memory only.
     var lastLocation: GeoPoint?
@@ -458,6 +459,7 @@ final class AppModel {
         SitWithMeSession.shared.forgetConversation()
         forgetTravel()
         forgetWeather()
+        weatherAreaFound = nil
         lockWatch.locked()
         state = .locked
         syncConnector()
@@ -679,6 +681,7 @@ final class AppModel {
         reopenSetUp = nil
         forgetTravel()
         forgetWeather()
+        weatherAreaFound = nil
         saveNow()
         // Back to Today, where a fresh Inglenook opens on the welcome.
         selectedTab = .today
@@ -1195,20 +1198,31 @@ final class AppModel {
         let message: String
         let date: Date
         let removed: ProfileBook.Removed
+        /// The days out as they were, with that person's ratings in them.
+        let outings: OutingBook
     }
 
     /// Deletes a profile, after the person's own second tap. What it held stays in memory for Undo.
     func deleteProfile(_ id: FamilyProfile.ID) {
         var removed: ProfileBook.Removed?
-        update { removed = $0.profiles.remove(id) }
-        deletedProfile = removed.map { DeletedProfile(message: "Deleted \($0.profile.name)'s profile", date: Date(), removed: $0) }
+        let outings = vault.outings
+        update {
+            removed = $0.profiles.remove(id)
+            $0.outings.forget(id)
+        }
+        deletedProfile = removed.map {
+            DeletedProfile(message: "Deleted \($0.profile.name)'s profile", date: Date(), removed: $0, outings: outings)
+        }
     }
 
     /// Puts back the profile just deleted, within `undoWindow`.
     func undoDeleteProfile(_ deleted: DeletedProfile) {
         deletedProfile = nil
         guard Date().timeIntervalSince(deleted.date) <= Self.undoWindow else { return }
-        update { $0.profiles.restore(deleted.removed) }
+        update {
+            $0.profiles.restore(deleted.removed)
+            $0.outings = deleted.outings
+        }
     }
 
     /// Puts the line about a deleted profile away, and what it held with it.

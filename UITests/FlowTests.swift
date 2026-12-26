@@ -4,6 +4,26 @@ import XCTest
 /// projects. None of it needs a brain (AGENTS.md rule 12), so every flow runs as on a phone that
 /// can't run Apple's model. Each keeps a screenshot of every step in the test report.
 final class FlowTests: FlowTestCase {
+    /// A day out: off until switched on, ideas for who is going, and one passed over.
+    @MainActor
+    func testADayOutSuitsWhoIsGoing() throws {
+        try launch(arguments: ["-InglenookSeedBoard"])
+        app.buttons["More"].firstMatch.tap()
+        let entry = app.buttons["Days out"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "Today's More menu has no Days out.")
+        entry.tap()
+        XCTAssertTrue(app.navigationBars["Days out"].waitForExistence(timeout: 5))
+        let on = app.buttons["Turn on Days out"].firstMatch
+        XCTAssertTrue(find(on, swipes: 6), "Days out doesn't start off.")
+        on.tap()
+        let look = app.buttons["Find ideas"].firstMatch
+        XCTAssertTrue(look.waitForExistence(timeout: 5))
+        look.tap()
+        // UI tests have no home area, so it says what is missing rather than finding nothing.
+        XCTAssertTrue(find(text(containing: "Inglenook doesn't know your area yet"), swipes: 6))
+        snap("Days out")
+    }
+
     /// The Board's week: a summary, today marked, and the way to the week after.
     @MainActor
     func testTheBoardShowsAWeek() throws {

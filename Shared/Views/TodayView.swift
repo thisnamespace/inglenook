@@ -19,6 +19,7 @@ struct TodayView: View {
     @State private var showingNow = false
     @State private var sitting = false
     @State private var findingTime = false
+    @State private var findingDayOut = false
     @State private var sharingDay = false
     /// Set after each Confirm: success when it ran, a warning when it was refused or failed.
     @State private var confirmFeedback: ConfirmFeedback?
@@ -261,6 +262,7 @@ struct TodayView: View {
             .sheet(isPresented: $showingNow) { NowView() }
             .sheet(isPresented: $sharingDay) { DayShareSheet() }
             .sheet(isPresented: $sitting) { SitWithMeView() }
+            .sheet(isPresented: $findingDayOut) { DaysOutView() }
             .sheet(isPresented: $findingTime, onDismiss: { Task { await model.refresh() } }) { FindTimeView() }
             // "Read this in Inglenook": Capture picks the item up. If Capture is off, it is dropped unread.
             .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
@@ -376,6 +378,12 @@ struct TodayView: View {
                     Label("Find a time", systemImage: "calendar.badge.clock")
                 }
                 .accessibilityHint("Finds when everyone is free")
+                Button {
+                    findingDayOut = true
+                } label: {
+                    Label("Days out", systemImage: "figure.walk")
+                }
+                .accessibilityHint("Ideas that suit who is going, with drive times")
                 Button {
                     sharingDay = true
                 } label: {
@@ -560,6 +568,8 @@ struct TodayView: View {
                 }
             }
         }
+
+        HowWasItSection()
 
         MealsTodaySection()
 

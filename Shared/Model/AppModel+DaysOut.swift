@@ -1,0 +1,106 @@
+import Foundation
+import InglenookCore
+
+/// Days out that learn (Michael, 26 Dec 2026). Places and drive times come from Apple Maps, off until
+/// switched on. The choosing is plain code on this device, from the family's own ratings, and no brain
+/// is shown any of it.
+extension AppModel {
+    var daysOutOn: Bool { vault.policy.allows(.read, on: .daysOut) }
+
+    /// Searches and drive times asked of Apple Maps for one "Find ideas", at most.
+    static let mostDrives = 10
+
+    enum PlaceProblem: LocalizedError {
+        case noArea
+        case notFound(String)
+
+        var errorDescription: String? {
+            switch self {
+            case .noArea: "Inglenook doesn't know your area yet. Add a home area in Settings, People."
+            case .notFound(let area): "Apple Maps couldn't find \(area)."
+            }
+        }
+    }
+
+    /// Home if it is saved in Settings, Travel, or the home area in People, found once with Apple Maps
+    /// and held in memory.
+    func familyPoint(for source: ConnectorID, purpose: String) async throws -> GeoPoint {
+        if let home = vault.travel.home { return home.point }
+        let area = vault.profiles.homeArea.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !area.isEmpty else { throw PlaceProblem.noArea }
+        if let known = weatherAreaFound, known.name == area { return known.point }
+        let line = beginSend(EgressRecord(host: ConnectorManifest.appleMapsDestination, purpose: purpose, sources: [source], bytesSent: 0))
+        do {
+            let point = try await travelTimes.point(for: area, near: nil)
+            finishSend(line, .answered)
+            if state == .unlocked { weatherAreaFound = (area, point) }
+            return point
+        } catch {
+            finishSend(line, SendOutcome.of(error))
+            throw PlaceProblem.notFound(area)
+        }
+    }
+
+    /// Ideas for exactly the people going, each with its drive.
+    func findDaysOut(_ plan: OutingPlan) async throws -> [OutingIdea] {
+        guard daysOutOn else { return [] }
+        let mark = openMark
+        let area = try await familyPoint(for: .daysOut, purpose: "Finding your area for days out")
+        guard stillOpen(mark) else { return [] }
+        // A kind at a time, the likeliest for this group first.
+        var found: [[OutingPlace]] = []
+        var failure: Error?
+        for kind in OutingScorer.kinds(for: plan, book: vault.outings, calendar: .current) {
+            let line = beginSend(EgressRecord(host: ConnectorManifest.appleMapsDestination, purpose: "Looking for a day out",
+                                              sources: [.daysOut], bytesSent: 0))
+            do {
+                found.append(try await OutingSearch.places(kind, near: area, metres: plan.travel.searchMetres, isUITest: isUITest))
+                finishSend(line, .answered)
+            } catch {
+                // None of a kind is an error to MapKit. The other kinds are still looked for.
+                finishSend(line, SendOutcome.of(error))
+                failure = error
+            }
+            guard stillOpen(mark) else { return [] }
+        }
+        // The first of each kind, then the second of each, so one kind doesn't take every drive time.
+        let longest = found.map(\.count).max() ?? 0
+        let order = (0..<longest).flatMap { index in found.compactMap { $0.indices.contains(index) ? $0[index] : nil } }
+        if order.isEmpty, let failure { throw failure }
+        var driven: [(place: OutingPlace, driveMinutes: Int)] = []
+        for place in order.prefix(Self.mostDrives) {
+            guard let destination = JourneyDestination(name: place.name, point: place.point) else { continue }
+            let line = beginSend(EgressRecord(host: ConnectorManifest.appleMapsDestination, purpose: "How long the drive takes",
+                                              sources: [.daysOut], bytesSent: 0))
+            do {
+                let seconds = try await travelTimes.seconds(from: area, to: destination, by: .driving, arriving: plan.start)
+                finishSend(line, .answered)
+                driven.append((place, max(1, Int((seconds / 60).rounded(.up)))))
+            } catch {
+                finishSend(line, SendOutcome.of(error))
+            }
+            guard stillOpen(mark) else { return [] }
+        }
+        return OutingScorer.ideas(driven, plan: plan, book: vault.outings, calendar: .current)
+    }
+
+    /// The day out to ask "How was it?" about, on Today.
+    func outingToAsk(now: Date = Date()) -> Outing? { vault.outings.toAsk(now: now, calendar: .current) }
+
+    /// A like worth offering, while learning from days out isn't Off.
+    var likeToOffer: (person: FamilyProfile, kind: OutingKind)? {
+        guard vault.policy.learning.mode(for: .daysOut) != .off else { return nil }
+        return vault.outings.likeToOffer(profiles: vault.profiles.people)
+    }
+
+    /// Adds a kind of place to someone's likes, after their tap, with where it came from.
+    func acceptLike(_ kind: OutingKind, for person: FamilyProfile.ID) {
+        var book = vault.profiles
+        // A full list, or one already there, is left as it is, and it isn't offered again.
+        _ = try? book.addTag(kind.plural, to: .likes, for: person, source: .daysOut)
+        update {
+            $0.profiles = book
+            $0.outings.declineLike(kind, for: person)
+        }
+    }
+}

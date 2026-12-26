@@ -26,7 +26,13 @@ extension AppModel {
         guard !isUITest, WeatherRules.isDue(last: weatherAsked, now: now) else { return }
         weatherAsked = now
         let mark = openMark
-        guard let point = await weatherPoint() else { return }
+        let point: GeoPoint
+        do {
+            point = try await familyPoint(for: .weather, purpose: "Finding your area for the weather")
+        } catch {
+            if stillOpen(mark) { weatherProblem = error.localizedDescription }
+            return
+        }
         guard stillOpen(mark) else { return }
         let area = WeatherRules.area(point)
         let line = beginSend(EgressRecord(host: ConnectorManifest.appleWeatherDestination, purpose: "The week's weather",
@@ -49,34 +55,10 @@ extension AppModel {
         }
     }
 
-    /// Home if it is saved in Settings, Travel, or the home area in People, found once with Apple Maps.
-    private func weatherPoint() async -> GeoPoint? {
-        if let home = vault.travel.home { return home.point }
-        let area = vault.profiles.homeArea.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !area.isEmpty else {
-            weatherProblem = "Inglenook doesn't know your area yet. Add a home area in Settings, People."
-            return nil
-        }
-        if let known = weatherAreaFound, known.name == area { return known.point }
-        let line = beginSend(EgressRecord(host: ConnectorManifest.appleMapsDestination, purpose: "Finding your area for the weather",
-                                          sources: [.weather], bytesSent: 0))
-        do {
-            let point = try await travelTimes.point(for: area, near: nil)
-            finishSend(line, .answered)
-            weatherAreaFound = (area, point)
-            return point
-        } catch {
-            finishSend(line, SendOutcome.of(error))
-            weatherProblem = "Apple Maps couldn't find \(area)."
-            return nil
-        }
-    }
-
     /// Drops the forecast and the area, for lock, for erase and when it is switched off.
     func forgetWeather() {
         weatherDays = []
         weatherAsked = nil
         weatherProblem = nil
-        weatherAreaFound = nil
     }
 }

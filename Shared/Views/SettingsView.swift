@@ -82,7 +82,7 @@ struct ConnectionsView: View {
         switch manifest.id {
         case .calendar, .reminders, .photos, .health, .messages, .mail, .invites, .shortcuts: return .apple
         // Apple Maps gets the start and end of each journey.
-        case .travel, .weather: return .beyond
+        case .travel, .weather, .daysOut: return .beyond
         default: return .own
         }
     }
@@ -104,6 +104,7 @@ struct ConnectionsView: View {
         case .profiles: "person.crop.circle"
         case .travel: "car"
         case .weather: "cloud.sun"
+        case .daysOut: "figure.walk"
         case .meals: "fork.knife"
         case .health: "heart"
         case .foodLabels: "barcode"
@@ -1324,6 +1325,16 @@ struct KnowsView: View {
             KnowsProfilesSections()
             EventOwnersKnownSection()
             BillsKnownSection()
+
+            if model.vault.outings != .empty {
+                Section {
+                    NavigationLink { OutingHistoryView() } label: {
+                        ValueRow("Days out", value: "\(model.vault.outings.outings.count)")
+                    }
+                } footer: {
+                    FooterText("Where you went, who went and how each person liked it, and ideas you passed over. No AI sees these.")
+                }
+            }
 
             // Where you were when Inglenook locked, waiting to be put back (Michael's decision, 23 Dec 2026).
             if let kept = model.vault.keptPlace {
