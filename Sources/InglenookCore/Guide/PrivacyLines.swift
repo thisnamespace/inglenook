@@ -104,6 +104,54 @@ public enum PrivacyLines {
         return "\(itself ?? "Nothing by itself"). \(brainsGet)"
     }
 
+    // MARK: Inglenook may (a source's access picker)
+
+    /// Sources Inglenook keeps itself, in the vault. Off on one of these only hides it from every
+    /// brain and stops a brain adding to it: the family still sees and uses it in Inglenook.
+    public static let offOnlyHidesFromBrains: [ConnectorID] = [.memory, .meals, .profiles, .checkIns]
+
+    /// Under "Inglenook may" on a source's screen: what Off does there. True whatever is chosen,
+    /// because it says what Off means rather than what is set.
+    public static func accessFooter(for manifest: ConnectorManifest) -> String {
+        if manifest.status != .ready { return "This source is planned for a later version." }
+        if manifest.actsOnly {
+            return "On lets the brain propose this. Each one waits for your Confirm, and nothing goes until you tap Send."
+        }
+        switch manifest.id {
+        case .memory:
+            return "Off hides your facts from every brain, Apple's on-device brain too, and no brain can add one. Inglenook still keeps them, and you can see, change and delete them in What Inglenook knows."
+        case .meals:
+            return "Off hides your meals and recipes from every brain, Apple's on-device brain too, so no brain offers meal ideas or adds to them. The plan, recipes and shopping list still work, and are still kept."
+        case .profiles:
+            return "Off hides the profiles from every brain, Apple's on-device brain too, and no brain can add to them. Inglenook still keeps them, and you can see, change and delete them in Settings, People."
+        case .checkIns:
+            return "Off hides your check-ins from every brain, Apple's on-device brain too, and no brain can propose a change to them. Your check-ins still ask, and their history is still kept."
+        default:
+            return "Off means Inglenook doesn't read it at all."
+        }
+    }
+
+    // MARK: A cloud brain may see (a source's picker)
+
+    /// Every brain off the device that a source's cloud setting covers, by name.
+    static let everyBrainOffTheDevice =
+        "Claude, ChatGPT, Gemini, Private Cloud Compute, Ollama, the Claude app and AI apps on the Mac"
+
+    /// Under "A cloud brain may see", and behind "Which brains this covers".
+    public static func cloudPicker(for manifest: ConnectorManifest,
+                                   visibility: CloudVisibility) -> (footer: String, paragraphs: [String]) {
+        let onDevice = "Apple's on-device brain sees what Inglenook can read, because it never leaves the device."
+        guard manifest.onlyForYourKey(visibility) else {
+            return ("Applies to every brain that leaves the device.",
+                    ["Applies to every brain that leaves the device: \(everyBrainOffTheDevice).", onDevice])
+        }
+        let chosen = manifest.label(for: visibility)
+        return ("\(chosen) goes only to Claude, ChatGPT or Gemini on your own key.",
+                ["\(chosen) goes only to Claude, ChatGPT or Gemini on your own key, because you chose that account.",
+                 "Private Cloud Compute, Ollama, the Claude app and AI apps on the Mac still get \(manifest.label(for: manifest.maxCloudVisibility).lowercased()).",
+                 onDevice])
+    }
+
     // MARK: Outside the lock
 
     /// What the briefing level Off leaves showing while Inglenook is locked (rule 10, and the

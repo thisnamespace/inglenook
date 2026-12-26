@@ -180,17 +180,22 @@ public struct KeptThread: Codable, Sendable, Equatable {
     /// what it proposes after a lock still waits for a tap (rule 4).
     public var sawOthers: Bool
     public var pending: [KeptPending]
+    /// Set once the thread is kept with labels such as "Child B" in place of names
+    /// (`labelled(with:)`): each label with the name to put back on this device. Nil for a thread
+    /// kept with the names as they were.
+    public var names: [String: String]?
 
     public init(touchedAt: Date, conversation: Conversation = Conversation(), exchanges: [KeptExchange] = [],
-                sawOthers: Bool = false, pending: [KeptPending] = []) {
+                sawOthers: Bool = false, pending: [KeptPending] = [], names: [String: String]? = nil) {
         self.touchedAt = touchedAt
         self.conversation = conversation
         self.exchanges = exchanges
         self.sawOthers = sawOthers
         self.pending = pending
+        self.names = names
     }
 
-    enum CodingKeys: String, CodingKey { case touchedAt, conversation, exchanges, sawOthers, pending }
+    enum CodingKeys: String, CodingKey { case touchedAt, conversation, exchanges, sawOthers, pending, names }
 
     /// Each part on its own, and each turn and change on its own: one this build can't read, such as
     /// a change from a proposer a later version added, is dropped and the rest kept. A thread whose
@@ -203,6 +208,48 @@ public struct KeptThread: Codable, Sendable, Equatable {
         exchanges = ((try? c.decodeIfPresent([Lenient<KeptExchange>].self, forKey: .exchanges)) ?? []).compactMap(\.value)
         sawOthers = (try? c.decodeIfPresent(Bool.self, forKey: .sawOthers)) ?? true
         pending = ((try? c.decodeIfPresent([Lenient<KeptPending>].self, forKey: .pending)) ?? []).compactMap(\.value)
+        names = try? c.decodeIfPresent([String: String].self, forKey: .names)
+    }
+
+    // MARK: Labels in place of names
+
+    /// The thread as it is kept: every family name in the turns, the answers and the changes
+    /// waiting, as its label, so the conversation that may be sent again holds labels only. The
+    /// labels and their names go with it, to be put back by `named()`.
+    public func labelled(with mask: NameMask) -> KeptThread {
+        guard names == nil, !mask.isEmpty else { return self }
+        var copy = self
+        copy.swapText(mask.masking, action: mask.masking)
+        copy.names = mask.labels
+        return copy
+    }
+
+    /// The thread as it is shown: each label as the name it stood for when it was kept.
+    public func named() -> KeptThread {
+        guard let names else { return self }
+        let mask = NameMask(labels: names)
+        var copy = self
+        copy.swapText(mask.unmasking, action: mask.unmasking)
+        copy.names = nil
+        return copy
+    }
+
+    private mutating func swapText(_ text: (String) -> String, action: (ProposedAction) -> ProposedAction) {
+        conversation = conversation.mappingText(text)
+        exchanges = exchanges.map { turn in
+            var turn = turn
+            turn.question = text(turn.question)
+            turn.reply = text(turn.reply)
+            turn.done = turn.done.map(text)
+            turn.refused = turn.refused.map(text)
+            return turn
+        }
+        pending = pending.map { waiting in
+            var waiting = waiting
+            waiting.summary = text(waiting.summary)
+            waiting.action = action(waiting.action)
+            return waiting
+        }
     }
 
     public var isEmpty: Bool { conversation.isEmpty && exchanges.isEmpty && pending.isEmpty }

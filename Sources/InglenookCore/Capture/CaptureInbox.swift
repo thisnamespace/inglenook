@@ -262,6 +262,8 @@ public struct CaptureInboxFolder: Sendable {
         excludeFromBackup(url)
     }
 
+    /// Its own copy of `BackupExclusion.exclude`: the share extension is built from this file
+    /// alone, not the whole of InglenookCore.
     static func excludeFromBackup(_ url: URL) {
         #if canImport(Darwin)
         var values = URLResourceValues()

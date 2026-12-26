@@ -95,4 +95,135 @@ struct RepositoryRulesTests {
             #expect(hasRow, "README.md has no row that starts with \(manifest.name)")
         }
     }
+
+    /// The README once collected repeated rows and bullets: a union merge kept both sides of a line
+    /// two branches had changed. No table row may share its first cell with another row of the same
+    /// table, and no bullet or numbered step may start with the same eight words as another.
+    /// Code blocks are left out.
+    @Test func theReadmeRepeatsNoRowOrBullet() throws {
+        let readme = try String(contentsOf: Self.repo.appendingPathComponent("README.md"), encoding: .utf8)
+        #expect(Self.repeatedLines(in: readme).isEmpty, "README.md repeats: \(Self.repeatedLines(in: readme))")
+    }
+
+    /// The check above, on invented text, so a check that finds nothing can't pass by mistake.
+    @Test func aRepeatedRowOrBulletIsFound() {
+        let text = """
+        | Source | Reads |
+        | --- | --- |
+        | Calendars | Events |
+        | Calendars | Events, and more |
+
+        | Level | Shows |
+        | --- | --- |
+        | Off | Nothing |
+
+        - Opens on a walk-through the first time: the promise in three lines.
+        - Opens on a walk-through the first time: the promise in three lines, then a question.
+        - Locks behind Face ID.
+
+        ```sh
+        - not a bullet
+        - not a bullet
+        ```
+        """
+        #expect(Self.repeatedLines(in: text) == [
+            "| Calendars | Events, and more |",
+            "- Opens on a walk-through the first time: the promise in three lines, then a question."
+        ])
+        #expect(Self.repeatedLines(in: "| A | B |\n| --- | --- |\n| Off | x |\n\n| C | D |\n| --- | --- |\n| Off | y |").isEmpty,
+                "the same first cell in two tables is fine")
+    }
+
+    /// Every row or bullet that repeats an earlier one, in order.
+    static func repeatedLines(in text: String) -> [String] {
+        var repeated: [String] = []
+        var inCode = false
+        var rowsInTable = Set<String>()
+        var bullets = Set<String>()
+        for line in text.components(separatedBy: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("```") { inCode.toggle(); continue }
+            if inCode { continue }
+            guard trimmed.hasPrefix("|") else {
+                rowsInTable = []
+                let words = trimmed.split(separator: " ")
+                guard let first = words.first,
+                      first == "-" || first == "*" || (first.hasSuffix(".") && Int(first.dropLast()) != nil) else { continue }
+                let key = words.dropFirst().prefix(8).joined(separator: " ").lowercased()
+                if !bullets.insert(key).inserted { repeated.append(line) }
+                continue
+            }
+            let firstCell = trimmed.split(separator: "|", omittingEmptySubsequences: false).dropFirst().first
+                .map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+            if firstCell.allSatisfy({ $0 == "-" || $0 == ":" }) { continue }
+            if !rowsInTable.insert(firstCell.lowercased()).inserted { repeated.append(line) }
+        }
+        return repeated
+    }
+
+    /// Apple's required-reason APIs: a target whose code reads file timestamps declares it in its
+    /// privacy manifest, with C617.1 (only files in its own container or app group). The app, the
+    /// widget and the share extension each link `CaptureInbox`, which ages its files that way.
+    @Test func everyTargetThatReadsFileTimestampsDeclaresIt() throws {
+        let timestampAPIs = ["attributesOfItem", ".modificationDate", "contentModificationDateKey",
+                             "creationDateKey", "fileModificationDate", "lstat(", "fstat("]
+        let targets: [(manifest: String, folders: [String])] = [
+            ("Shared/PrivacyInfo.xcprivacy", ["Shared", "Sources/InglenookCore"]),
+            ("Widget/PrivacyInfo.xcprivacy", ["Widget", "Shared/Briefing", "Sources/InglenookCore"]),
+            ("ShareExtension/PrivacyInfo.xcprivacy", ["ShareExtension", "Sources/InglenookCore/Capture"])
+        ]
+        for target in targets {
+            let files = try Self.swiftFiles(in: target.folders)
+            let reads = files.contains { file in timestampAPIs.contains { file.source.contains($0) } }
+            let url = Self.repo.appendingPathComponent(target.manifest)
+            let manifest = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+            #expect(!manifest.isEmpty, "\(target.manifest) is missing")
+            guard reads else { continue }
+            #expect(Self.declaredReasons(in: manifest, category: "NSPrivacyAccessedAPICategoryFileTimestamp") == ["C617.1"],
+                    "\(target.manifest) must declare file timestamps with C617.1")
+        }
+    }
+
+    /// The reason codes a privacy manifest gives for one category of API, read from the plist.
+    static func declaredReasons(in manifest: String, category: String) -> [String] {
+        guard let data = manifest.data(using: .utf8),
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let types = plist["NSPrivacyAccessedAPITypes"] as? [[String: Any]] else { return [] }
+        return types.first { $0["NSPrivacyAccessedAPIType"] as? String == category }?["NSPrivacyAccessedAPITypeReasons"] as? [String] ?? []
+    }
+
+    /// The app switcher's snapshot must show nothing private, even with a sheet open. A cover laid
+    /// over the root view sits under sheets, so the cover has a window of its own above alerts,
+    /// shown as the scene stops being active, and the app installs it. UI tests can't take that
+    /// snapshot, so this checks the code is there.
+    @Test func theAppSwitcherCoverIsAWindowAboveSheets() throws {
+        let files = try Self.swiftFiles(in: ["Shared"])
+        let cover = try #require(files.first { $0.path.hasSuffix("Shared/PrivacyCoverWindow.swift") }, "the cover's window has moved: name its new file here")
+        #expect(cover.source.contains("UIWindow.Level.alert + 1"))
+        #expect(cover.source.contains("UIScene.willDeactivateNotification"))
+        #expect(cover.source.contains("PrivacyCover()"))
+        let app = try #require(files.first { $0.path.hasSuffix("Shared/InglenookApp.swift") })
+        #expect(app.source.contains("PrivacyCoverWindows.shared.install"))
+    }
+
+    /// Nothing Inglenook writes goes into a backup: the vault, and the files outside it (rule 10's
+    /// four, and any other). A file that writes to disk marks what it writes, unless it writes only
+    /// into the temporary folder, which iOS never backs up.
+    @Test func everyFileWrittenIsKeptOutOfBackups() throws {
+        let writes = [".write(to:", "AVAudioFile(forWriting:", "FileHandle(forWritingTo", "createFile(atPath"]
+        let marks = ["BackupExclusion.exclude", "isExcludedFromBackup", "excludeFromBackup"]
+        // Each writes only into `FileManager.default.temporaryDirectory`.
+        let temporaryOnly = ["Shared/Sources/PhotoSharing.swift", "Shared/Model/AppModel.swift"]
+        let files = try Self.swiftFiles(in: Self.appFolders)
+        var writers = 0
+        for file in files where writes.contains(where: file.source.contains) {
+            writers += 1
+            if temporaryOnly.contains(where: file.path.hasSuffix) {
+                #expect(file.source.contains("temporaryDirectory"), "\(file.path) no longer writes to the temporary folder")
+                continue
+            }
+            #expect(marks.contains(where: file.source.contains), "\(file.path) writes a file without keeping it out of backups")
+        }
+        #expect(writers >= 5)
+    }
 }

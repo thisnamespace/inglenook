@@ -62,4 +62,12 @@ public struct Conversation: Codable, Sendable, Equatable {
     public mutating func clear() {
         self = Conversation()
     }
+
+    /// The same turns, each one's words changed by `transform`, still with the brain and access
+    /// they belong to. `KeptThread` uses it to keep labels in place of names.
+    public func mappingText(_ transform: (String) -> String) -> Conversation {
+        var copy = self
+        copy.turns = turns.map { ConversationTurn(role: $0.role, text: transform($0.text)) }
+        return copy
+    }
 }

@@ -30,11 +30,15 @@ struct InglenookApp: App {
                     Task { await model.refresh() }
                 }
                 #if os(iOS)
-                // Hides content from the app switcher snapshot.
+                // Hides content from the app switcher snapshot. The overlay covers the screen
+                // underneath; the cover's own window is above any sheet that is open.
                 .overlay {
                     if scenePhase != .active && model.state == .unlocked {
                         PrivacyCover()
                     }
+                }
+                .onAppear {
+                    PrivacyCoverWindows.shared.install { [model] in model.state == .unlocked }
                 }
                 // The phone is locking with Inglenook still running: it locks too, whatever grace
                 // is set in Settings. A suspended app isn't told, so the grace's own time is the

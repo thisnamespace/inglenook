@@ -400,7 +400,7 @@ final class AppModel {
             guard stillOpen(mark) else { return }
             // The conversation in Ask and the changes waiting for a tap, if their time isn't up.
             restoreKeptThread()
-            logUnloggedHandovers()
+            logUnloggedSends()
             syncConnector()
             await refresh()
         } catch {
@@ -635,7 +635,7 @@ final class AppModel {
         outbound = nil
         finishOutbound()
         undone = []
-        unloggedHandovers = []
+        unloggedSends = UnloggedSends()
         clearThread()
         askDraft = ""
         reopenScreen = nil
@@ -900,8 +900,11 @@ final class AppModel {
         let purpose = settings.kind == .ollama ? "Checked the connection" : "Checked the key"
         do {
             let request = try BrainKeyCheck.request(settings: settings, apiKey: typed.isEmpty ? brainKey(for: settings.kind) : typed)
-            let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard(sendingTo: settings))
-            recordSend(EgressRecord(host: sent.host, purpose: purpose, sources: [], bytesSent: sent.bytesSent))
+            let networkGuard = vault.networkGuard(sendingTo: settings)
+            let sent = try await logged(EgressRecord(host: request.url?.host ?? "", purpose: purpose, sources: [],
+                                                     bytesSent: request.httpBody?.count ?? 0)) {
+                try await GuardedHTTP.send(request, networkGuard: networkGuard)
+            }
             let models = BrainKeyCheck.models(in: sent.data, kind: settings.kind)
             // Kept for each feature's model choice, only when the key checked is the one saved.
             if state == .unlocked, typed.isEmpty || typed == brainKey(for: settings.kind) {
@@ -909,10 +912,7 @@ final class AppModel {
             }
             return (BrainKeyCheck.worked(settings.kind, models: models.count), models)
         } catch {
-            // A refusal still means the request reached the provider, so it is logged too.
-            if let refused = error as? BrainError, case .provider = refused, let host = settings.hosts.first {
-                recordSend(EgressRecord(host: host, purpose: purpose, sources: [], bytesSent: 0))
-            }
+            // A refusal still reached the provider: its line in the Sent log says Refused.
             return (BrainKeyCheck.problem(error, kind: settings.kind), [])
         }
     }
@@ -1027,28 +1027,25 @@ final class AppModel {
         try await requireConsent(from: .capture, settings: settings)
         let now = Date()
         let reply: String
-        let record: EgressRecord
         if settings.kind == .privateCloud {
             guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
             let system = CaptureBrain.system(people: share.people, now: now, timeZone: .current)
             let user = CaptureBrain.user(share.text)
             try checkConsentStillCovers(settings)
-            reply = try await PrivateCloudBrain.respond(system: system, user: user)
-            record = EgressRecord(host: BrainKind.privateCloudDestination, purpose: BrainFeature.capture.purpose,
-                                  sources: share.sources, bytesSent: (system + user).utf8.count)
+            reply = try await logged(EgressRecord(host: BrainKind.privateCloudDestination, purpose: BrainFeature.capture.purpose,
+                                                  sources: share.sources, bytesSent: (system + user).utf8.count)) {
+                try await PrivateCloudBrain.respond(system: system, user: user)
+            }
         } else {
             let request = try CaptureBrain.request(share, settings: settings, apiKey: vault.brainKey(for: settings.kind),
                                                    now: now, timeZone: .current)
             try checkConsentStillCovers(settings)
-            let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard(sendingTo: settings))
+            let networkGuard = vault.networkGuard(sendingTo: settings)
+            let sent = try await logged(EgressRecord(host: request.url?.host ?? "", purpose: BrainFeature.capture.purpose,
+                                                     sources: share.sources, bytesSent: request.httpBody?.count ?? 0)) {
+                try await GuardedHTTP.send(request, networkGuard: networkGuard)
+            }
             reply = try BrainRequest.text(from: sent.data, kind: settings.kind)
-            record = EgressRecord(host: sent.host, purpose: BrainFeature.capture.purpose, sources: share.sources,
-                                  bytesSent: sent.bytesSent)
-        }
-        if state == .unlocked {
-            update { $0.record(record) }
-        } else {
-            unloggedHandovers.append(record)
         }
         return CaptureBrain.parse(reply, people: vault.people, now: now, calendar: .current, readBy: settings.kind.name)
     }
@@ -1552,8 +1549,10 @@ final class AppModel {
         let waiting = pending.map {
             KeptPending(id: $0.id, action: $0.action, summary: $0.summary, from: $0.from, proposer: $0.proposer, by: $0.by)
         }
+        // Kept with labels such as "Child B" in place of names, and the names put back on restore.
         let thread = KeptThread(touchedAt: threadTouchedAt ?? now, conversation: conversation, exchanges: answered,
                                 sawOthers: threadSawOthers, pending: waiting)
+            .labelled(with: NameMask(profiles: vault.profiles, people: vault.people))
         guard !thread.isEmpty else { return nil }
         // Changes waiting with no conversation are timed from when they were first kept.
         if threadTouchedAt == nil { threadTouchedAt = thread.touchedAt }
@@ -1564,7 +1563,7 @@ final class AppModel {
     /// it is, so the next lock finds it there. A change whose source has been switched off since is
     /// dropped; the rest are checked again on Confirm, as always (rule 4).
     func restoreKeptThread(now: Date = Date()) {
-        guard let kept = vault.keptThread else { return }
+        guard let kept = vault.keptThread?.named() else { return }
         guard !kept.isExpired(keep: vault.app.keepConversations, now: now) else {
             update { $0.keptThread = nil }
             return
@@ -1663,14 +1662,20 @@ final class AppModel {
         guard stillOpen(mark) else { throw LockedMeanwhile() }
 
         let guided = kind.runsOnAppleModels
-        let system = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current,
-                                          guided: guided, seen: seen)
+        let instructions = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current,
+                                                guided: guided, seen: seen)
         // Apple's models take one prompt, so they get the earlier turns written into it.
-        let user = PromptBuilder.user(question: question, context: visible,
-                                      history: kind.runsOnAppleModels ? history : [])
+        let asked = PromptBuilder.user(question: question, context: visible,
+                                       history: kind.runsOnAppleModels ? history : [])
+        // A brain off the device is sent labels such as "Child B" in place of family names, unless
+        // Profiles is at Everything on the user's own key (rule 8). The names are put back below.
+        let mask = NameMask.forBrain(kind, policy: vault.policy, profiles: vault.profiles, people: vault.people)
+        let system = mask?.masking(instructions) ?? instructions
+        let user = mask?.masking(asked) ?? asked
+        let sentHistory = mask?.masking(history) ?? history
 
         var result = AskResult(reply: "")
-        let reply: BrainReply
+        var reply: BrainReply
         // The provider stopped the answer for want of room: it says so (`CutOffReply`).
         var cutOff = false
         let purpose = skill.map { "Skill: " + $0.draft.name } ?? feature.purpose
@@ -1681,17 +1686,18 @@ final class AppModel {
             guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
             try checkConsentStillCovers(settings)
             sendMark?.host = BrainKind.privateCloudDestination
-            reply = try await PrivateCloudBrain.reply(system: system, user: user)
-            // Logged after Apple answers, like an HTTP send that succeeded. No contents, only the sources.
+            // In the Sent log as it goes, then marked with how it ended. No contents, only the sources.
             let record = EgressRecord(host: BrainKind.privateCloudDestination, purpose: purpose,
                                       sources: ContextGate.sources(of: visible), bytesSent: (system + user).utf8.count)
-            recordSend(record, plainPurpose: feature.purpose)
+            reply = try await logged(record, plainPurpose: feature.purpose) {
+                try await PrivateCloudBrain.reply(system: system, user: user)
+            }
             result.sentTo = BrainKind.privateCloudDestination
             result.sentSources = ContextGate.sources(of: visible)
         } else {
             let request = try BrainRequest.make(
                 settings: settings, apiKey: vault.brainKey(for: kind), system: system, user: user,
-                history: history)
+                history: sentHistory)
             try checkConsentStillCovers(settings)
             let networkGuard = vault.networkGuard(sendingTo: settings)
             let sources = ContextGate.sources(of: visible)
@@ -1704,20 +1710,12 @@ final class AppModel {
                 // The guard refuses before anything goes, so the mark is set only once it has passed.
                 if let url = request.url, (try? networkGuard.check(url)) != nil { sendMark?.host = url.host }
                 // The guard allows this brain's host only, so the send can't reach another feature's brain.
-                let sent: GuardedHTTP.Result
-                do {
-                    sent = try await GuardedHTTP.send(request, networkGuard: networkGuard)
-                } catch {
-                    // A refusal still means the request reached the provider, so it is in the Sent
-                    // log too (rule 1), as a refused key check is.
-                    if let refused = error as? BrainError, case .provider = refused, let host = request.url?.host {
-                        recordSend(EgressRecord(host: host, purpose: purpose, sources: sources,
-                                                bytesSent: request.httpBody?.count ?? 0), plainPurpose: feature.purpose)
-                    }
-                    throw error
+                // In the Sent log before it goes, then marked answered, refused, failed or timed out (rule 1).
+                let record = EgressRecord(host: request.url?.host ?? "", purpose: purpose, sources: sources,
+                                          bytesSent: request.httpBody?.count ?? 0)
+                let sent = try await logged(record, plainPurpose: feature.purpose) {
+                    try await GuardedHTTP.send(request, networkGuard: networkGuard)
                 }
-                let record = EgressRecord(host: sent.host, purpose: purpose, sources: sources, bytesSent: sent.bytesSent)
-                recordSend(record, plainPurpose: feature.purpose)
                 result.sentTo = sent.host
                 reply = BrainReply.parse(try BrainRequest.text(from: sent.data, kind: kind))
                 cutOff = BrainRequest.wasCutOff(sent.data, kind: kind)
@@ -1727,6 +1725,7 @@ final class AppModel {
         // Locked while the brain answered: nothing it proposed is queued or run, and nothing of its
         // answer stays in memory. The send is in the Sent log above, or from the next unlock.
         guard stillOpen(mark) else { throw LockedMeanwhile() }
+        reply = reply.unmasking(mask)
 
         // Words only: no ids or JSON copied from the context. The items it names show beneath it.
         let words = reply.readable(shown: visible)
@@ -1884,16 +1883,12 @@ final class AppModel {
     /// If Inglenook locked while the share sheet was open, the line waits in memory until the next unlock.
     func recordHandover(_ handover: Handover, to destination: String) {
         let record = EgressRecord(host: destination, purpose: "Continue in Claude", sources: handover.sources,
-                                  bytesSent: handover.text.utf8.count)
-        guard state == .unlocked else {
-            unloggedHandovers.append(record)
-            return
-        }
-        update { $0.record(record) }
+                                  bytesSent: handover.text.utf8.count, outcome: .handedOver)
+        recordSend(record)
     }
 
-    /// Sent log lines for hand-overs and capture sends that finished while Inglenook was locked. No contents.
-    @ObservationIgnored private var unloggedHandovers: [EgressRecord] = []
+    /// Sent log lines, and how sends ended, that came while Inglenook was locked. No contents.
+    @ObservationIgnored private var unloggedSends = UnloggedSends()
 
     /// The Sent log line for a send that has finished. One that finished after Inglenook locked waits
     /// in memory with the hand-overs', with no contents, and is written at the next unlock (rule 1).
@@ -1901,19 +1896,53 @@ final class AppModel {
     ///   the family's, such as a skill.
     func recordSend(_ record: EgressRecord, plainPurpose: String? = nil) {
         guard state == .unlocked else {
-            var record = record
-            if let plainPurpose { record.purpose = plainPurpose }
-            unloggedHandovers.append(record)
+            unloggedSends.add(record, plainPurpose: plainPurpose)
             return
         }
         update { $0.record(record) }
     }
 
-    private func logUnloggedHandovers() {
-        guard state == .unlocked, !unloggedHandovers.isEmpty else { return }
-        let records = unloggedHandovers
-        unloggedHandovers = []
-        update { vault in records.forEach { vault.record($0) } }
+    /// Writes a send's line before it goes, marked as sending. Returns its id, for `finishSend`.
+    @discardableResult
+    func beginSend(_ record: EgressRecord, plainPurpose: String? = nil) -> UUID {
+        var record = record
+        record.outcome = .sending
+        recordSend(record, plainPurpose: plainPurpose)
+        return record.id
+    }
+
+    /// How a send ended: answered, refused, failed or timed out. Nil when the network guard stopped
+    /// it, so nothing went and its line is taken out. Locked by then: held in memory, with no
+    /// contents and no search words, until the next unlock.
+    func finishSend(_ id: UUID, _ outcome: SendOutcome?, bytesSent: Int? = nil, searches: [String]? = nil) {
+        guard state == .unlocked else {
+            unloggedSends.finish(id, outcome: outcome, bytesSent: bytesSent)
+            return
+        }
+        update { $0.finishSend(id, outcome: outcome, bytesSent: bytesSent, searches: searches) }
+    }
+
+    /// Runs one send with its line in the Sent log written first and how it ended written after.
+    func logged<T>(_ record: EgressRecord, plainPurpose: String? = nil,
+                   _ send: () async throws -> T) async throws -> T {
+        let id = beginSend(record, plainPurpose: plainPurpose)
+        do {
+            let result = try await send()
+            finishSend(id, .answered)
+            return result
+        } catch {
+            finishSend(id, SendOutcome.of(error))
+            throw error
+        }
+    }
+
+    private func logUnloggedSends() {
+        guard state == .unlocked else { return }
+        update { $0.dropOldSearchText() }
+        guard !unloggedSends.isEmpty else { return }
+        var held = unloggedSends
+        unloggedSends = UnloggedSends()
+        update { held.write(into: &$0) }
     }
 
     /// Who a pasted change is about, checked against what Inglenook has read. A pasted answer can say
@@ -2519,7 +2548,8 @@ final class AppModel {
 
     func recordConnector(tool: String, sources: [ConnectorID]) {
         guard !sources.isEmpty else { return }
-        let record = EgressRecord(host: "AI app on this Mac", purpose: "Connector: \(tool)", sources: sources, bytesSent: 0)
+        let record = EgressRecord(host: "AI app on this Mac", purpose: "Connector: \(tool)", sources: sources, bytesSent: 0,
+                                  outcome: .handedOver)
         change { $0.record(record) }
     }
 

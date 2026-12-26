@@ -27,10 +27,15 @@ enum CheckInClipStore {
             try? files.removeItem(at: folder.appendingPathComponent(name))
         }
         var have = Set(existing)
+        // Clips made before they were marked are marked now.
+        for name in have { BackupExclusion.exclude(folder.appendingPathComponent(name)) }
         for clip in wanted where !have.contains(clip.file) {
             try? files.createDirectory(at: folder, withIntermediateDirectories: true)
             let url = folder.appendingPathComponent(clip.file)
             if await render(clip.text, voice: voice, to: url) {
+                // Library/Sounds is backed up unless a file says otherwise. A clip is for this
+                // phone's notifications only.
+                BackupExclusion.exclude(url)
                 have.insert(clip.file)
             } else {
                 try? files.removeItem(at: url)

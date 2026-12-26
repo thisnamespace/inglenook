@@ -33,6 +33,8 @@ enum CheckInLedgerStore {
         do {
             try handle.seekToEnd()
             try handle.write(contentsOf: data)
+            // A file written before files were marked is marked now.
+            BackupExclusion.exclude(url)
             return true
         } catch {
             return false
@@ -83,6 +85,8 @@ enum CheckInLedgerStore {
             #else
             try data.write(to: url, options: [.atomic])
             #endif
+            // In no backup, like `lockscreen.json`.
+            BackupExclusion.exclude(url)
             return true
         } catch {
             return false

@@ -1,4 +1,3 @@
-# Every branch adds its own rows and bullets to the README. Keep both sides' lines when branches
-# merge, in place of a conflict. A line both sides changed is kept twice, so read the README's
-# diff after a merge.
-README.md merge=union
+# README.md is merged like any other file. A union merge kept both sides of a line two branches
+# had changed, so the README collected repeated rows and bullets. `RepositoryRulesTests` fails on
+# a repeated row or bullet, so resolve a README conflict by hand.

@@ -256,6 +256,8 @@ public enum PriceCheck {
         public var text: String
         /// Set when the search stopped part-way and can be carried on: the reply's content, to send back.
         public var paused: [[String: Any]]?
+        /// Each web search the provider ran, word for word, for the Sent log.
+        public var searches: [String] = []
     }
 
     /// The words of the reply from this brain's provider, with searches and citations left out.
@@ -269,7 +271,12 @@ public enum PriceCheck {
             guard let output = json["output"] as? [[String: Any]] else { throw BrainError.unreadableResponse("no output") }
             let parts = output.filter { $0["type"] as? String == "message" }.flatMap { $0["content"] as? [[String: Any]] ?? [] }
             let text = parts.compactMap { $0["type"] as? String == "output_text" ? $0["text"] as? String : nil }
-            return Reply(text: text.joined(separator: "\n"))
+            // Each web_search_call says what it searched for in its action.
+            let searches = output.filter { $0["type"] as? String == "web_search_call" }.flatMap { call -> [String] in
+                let action = call["action"] as? [String: Any] ?? [:]
+                return [action["query"] as? String].compactMap { $0 } + (action["queries"] as? [String] ?? [])
+            }
+            return Reply(text: text.joined(separator: "\n"), searches: unique(searches))
 
         case .gemini:
             guard let candidates = json["candidates"] as? [[String: Any]] else { throw BrainError.unreadableResponse("no candidates") }
@@ -277,13 +284,27 @@ public enum PriceCheck {
             let parts = content?["parts"] as? [[String: Any]] ?? []
             // A thought summary isn't the answer.
             let text = parts.compactMap { $0["thought"] as? Bool == true ? nil : $0["text"] as? String }
-            return Reply(text: text.joined(separator: "\n"))
+            let grounding = candidates.first?["groundingMetadata"] as? [String: Any]
+            return Reply(text: text.joined(separator: "\n"), searches: unique(grounding?["webSearchQueries"] as? [String] ?? []))
 
         default:
             guard let blocks = json["content"] as? [[String: Any]] else { throw BrainError.unreadableResponse("no content") }
             let text = blocks.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined(separator: "\n")
-            return Reply(text: text, paused: json["stop_reason"] as? String == "pause_turn" ? blocks : nil)
+            // A server_tool_use block for web_search holds the query Claude ran.
+            let searches = blocks.compactMap { block -> String? in
+                guard block["type"] as? String == "server_tool_use", block["name"] as? String == "web_search" else { return nil }
+                return (block["input"] as? [String: Any])?["query"] as? String
+            }
+            return Reply(text: text, paused: json["stop_reason"] as? String == "pause_turn" ? blocks : nil,
+                         searches: unique(searches))
         }
+    }
+
+    /// Each search once, in the order run, trimmed and on one line.
+    static func unique(_ searches: [String]) -> [String] {
+        var seen = Set<String>()
+        return searches.map { $0.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
     }
 
     /// Reads the PRICE lines. A line is kept only if it names an item and a shop that were asked

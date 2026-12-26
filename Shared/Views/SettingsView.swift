@@ -266,7 +266,10 @@ struct SettingsView: View {
                     NavigationLink {
                         BackupView()
                     } label: {
-                        SettingsRow("Encrypted copy", systemImage: "lock.doc", tint: Brand.brass)
+                        SettingsRow("Encrypted copy",
+                                    value: EncryptedCopyReminder.rowValue(last: model.vault.lastEncryptedCopyAt,
+                                                                          due: model.encryptedCopyDue),
+                                    systemImage: "lock.doc", tint: Brand.brass)
                     }
                     #endif
                     Picker("Lock when you leave", selection: Binding(
@@ -456,7 +459,7 @@ struct BrainSettingsView: View {
                 } header: {
                     SectionHeader("What \(summary.recipient) gets")
                 } footer: {
-                    FooterText("Your question, family names and today's date go too. Change what it sees in Settings, Connections.")
+                    FooterText(summary.withEveryQuestion)
                 }
             }
 
@@ -757,15 +760,13 @@ struct ConnectorView: View {
                 .tint(Brand.inkMuted)
                 .disabled(!ready)
             } footer: {
-                FooterText(!ready ? "This source is planned for a later version."
-                           : manifest.actsOnly ? "On lets the brain propose this. Each one waits for your Confirm, and nothing goes until you tap Send."
-                           : "Off means Inglenook doesn't read it at all.")
+                FooterText(PrivacyLines.accessFooter(for: manifest))
             }
 
             // A source that only acts reads nothing, so there's nothing for a cloud brain to see, and
             // Travel times shows a brain nothing at all.
             if !manifest.actsOnly && manifest.ownKeyMaxCloudVisibility > .none {
-                let ownKeyOnly = manifest.onlyForYourKey(grant.cloudVisibility)
+                let lines = PrivacyLines.cloudPicker(for: manifest, visibility: grant.cloudVisibility)
                 Section {
                     Picker("A cloud brain may see", selection: Binding(
                         get: { grant.cloudVisibility },
@@ -778,16 +779,9 @@ struct ConnectorView: View {
                     }
                     .tint(Brand.inkMuted)
                     .disabled(!ready || grant.access == .off)
-                    HowThisWorksLink("Which brains this covers", paragraphs: ownKeyOnly
-                        ? ["\(manifest.label(for: grant.cloudVisibility)) goes only to Claude, ChatGPT or Gemini on your own key, because you chose that account.",
-                           "Private Cloud Compute, Ollama, the Claude app and AI apps on the Mac still get \(manifest.label(for: manifest.maxCloudVisibility).lowercased()).",
-                           "Apple's on-device brain sees what Inglenook can read."]
-                        : ["Applies to every brain that leaves the device: Claude, ChatGPT, Gemini, Private Cloud Compute and Ollama.",
-                           "Apple's on-device brain sees what Inglenook can read, because it never leaves the device."])
+                    HowThisWorksLink("Which brains this covers", paragraphs: lines.paragraphs)
                 } footer: {
-                    FooterText(ownKeyOnly
-                               ? "\(manifest.label(for: grant.cloudVisibility)) goes only to Claude, ChatGPT or Gemini on your own key."
-                               : "Applies to every brain that leaves the device.")
+                    FooterText(lines.footer)
                 }
             }
 
@@ -1312,7 +1306,8 @@ struct KnowsView: View {
             if let thread = model.vault.keptThread {
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
-                        ForEach(thread.listings, id: \.self) { Text($0) }
+                        // Kept with labels in place of names; shown with the names.
+                        ForEach(thread.named().listings, id: \.self) { Text($0) }
                         Text("Last used \(thread.touchedAt.formatted(Date.FormatStyle(date: .abbreviated).hour().minute()))")
                             .font(.footnote)
                             .foregroundStyle(Brand.inkMuted)
@@ -1458,11 +1453,15 @@ struct LedgerView: View {
         List {
             if ledger.isEmpty {
                 EmptyState(title: "Nothing sent", systemImage: "checkmark.shield",
-                           message: "Inglenook hasn't sent anything off this device.")
+                           message: model.vault.ledgerClearedAt == nil ? "Inglenook hasn't sent anything off this device."
+                               : SendLog.emptyText(clearedAt: model.vault.ledgerClearedAt))
             } else {
-                // The log in one sentence, worked out from the rows below.
+                // The log in one sentence, worked out from the rows below, and when it was last cleared.
                 Section {
                     Text(LedgerSummary.recent(ledger, now: Date()).text)
+                    if let cleared = SendLog.clearedText(model.vault.ledgerClearedAt) {
+                        Text(cleared).foregroundStyle(Brand.inkMuted)
+                    }
                 }
             }
             ForEach(LedgerSummary.byDay(ledger, calendar: .current)) { day in
@@ -1475,6 +1474,12 @@ struct LedgerView: View {
                             Text(record.sources.isEmpty ? "No sources shared" : "Shared: " + record.sources.map { ConnectorManifest.manifest(for: $0).name }.joined(separator: ", "))
                                 .font(.footnote)
                                 .foregroundStyle(Brand.inkMuted)
+                            // Written before it went, then how it ended.
+                            Text(SendLog.outcomeText(record)).font(.footnote)
+                            // A web search, word for word, kept for 30 days.
+                            ForEach(record.searches ?? [], id: \.self) { search in
+                                Text("Searched: \u{201C}\(search)\u{201D}").font(.footnote)
+                            }
                             Text(record.date, format: .dateTime).font(.footnote).foregroundStyle(Brand.inkMuted)
                         }
                         .accessibilityElement(children: .combine)
@@ -1492,7 +1497,7 @@ struct LedgerView: View {
         .confirmationDialog("Clear the Sent log?", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("Clear the log", role: .destructive) { model.update { $0.clearLedger() } }
         } message: {
-            Text("The record of what left this device is deleted and can't be brought back. Nothing else changes.")
+            Text("The record of what left this device is deleted and can't be brought back. The log then says the day it was cleared. Nothing else changes.")
         }
     }
 }

@@ -123,8 +123,15 @@ extension AppModel {
     func homeAssistantLists() async throws -> [HomeAssistantList] {
         guard !isUITest else { return [] }
         var sent = 0
-        defer { recordHomeAssistant("Asked Home Assistant for its to-do lists", bytes: sent) }
-        let data = try await homeAssistant(HomeAssistantToDo.statesPath, body: nil, sent: &sent)
+        let line = beginHomeAssistant("Asked Home Assistant for its to-do lists")
+        let data: Data
+        do {
+            data = try await homeAssistant(HomeAssistantToDo.statesPath, body: nil, sent: &sent)
+            finishHomeAssistant(line, .answered, bytes: sent)
+        } catch {
+            finishHomeAssistant(line, SendOutcome.of(error), bytes: sent)
+            throw error
+        }
         return try HomeAssistantToDo.lists(fromStates: data)
     }
 
@@ -145,10 +152,16 @@ extension AppModel {
         return result.data
     }
 
-    /// Lists what went to Home Assistant in the Sent log: the address, why, and how much.
-    private func recordHomeAssistant(_ purpose: String, bytes: Int) {
-        guard state == .unlocked, let host = HostName.host(of: vault.homeAssistantHost) else { return }
-        update { $0.record(EgressRecord(host: host, purpose: purpose, sources: [.homeAssistant], bytesSent: bytes)) }
+    /// Lists what goes to Home Assistant in the Sent log before it goes: the address and why. Its
+    /// id is for `finishHomeAssistant`, which adds how much went and how it ended.
+    private func beginHomeAssistant(_ purpose: String) -> UUID? {
+        guard let host = HostName.host(of: vault.homeAssistantHost) else { return nil }
+        return beginSend(EgressRecord(host: host, purpose: purpose, sources: [.homeAssistant], bytesSent: 0))
+    }
+
+    private func finishHomeAssistant(_ line: UUID?, _ outcome: SendOutcome?, bytes: Int) {
+        guard let line else { return }
+        finishSend(line, outcome, bytesSent: bytes)
     }
 
     private static func homeAssistantProblem(_ error: Error) -> String {
@@ -169,13 +182,17 @@ extension AppModel {
             return
         }
         var sent = 0
-        var changed = false
-        defer {
-            recordHomeAssistant(changed ? "Kept the shopping list in step with \(entry.name)" : "Checked \(entry.name) for new items", bytes: sent)
-        }
+        let check = beginHomeAssistant("Checked \(entry.name) for new items")
         let open: [OutsideItem]
         do {
-            let reply = try await homeAssistant(HomeAssistantToDo.getItemsPath, body: HomeAssistantToDo.getItemsBody(entity: entry.listID), sent: &sent)
+            let reply: Data
+            do {
+                reply = try await homeAssistant(HomeAssistantToDo.getItemsPath, body: HomeAssistantToDo.getItemsBody(entity: entry.listID), sent: &sent)
+                finishHomeAssistant(check, .answered, bytes: sent)
+            } catch {
+                finishHomeAssistant(check, SendOutcome.of(error), bytes: sent)
+                throw error
+            }
             open = try HomeAssistantToDo.items(fromReply: reply, entity: entry.listID)
         } catch {
             // Nothing is changed on either side: Inglenook carries on with its own copy.
@@ -189,7 +206,10 @@ extension AppModel {
             outsideListNotes[key] = "In step with \(current.name) at \(Date().formatted(.dateTime.hour().minute()))."
             return
         }
-        changed = true
+        // The changes are a second line, before they go: they write to the user's list.
+        sent = 0
+        let tried = plan.completeOutside.count + plan.addOutside.count
+        let write = tried == 0 ? nil : beginHomeAssistant("Kept the shopping list in step with \(entry.name)")
         var failed = 0
         for id in plan.completeOutside {
             do {
@@ -210,6 +230,7 @@ extension AppModel {
            let after = try? HomeAssistantToDo.items(fromReply: reply, entity: entry.listID) {
             added = HomeAssistantToDo.ids(forAdded: lines, before: open, after: after)
         }
+        finishHomeAssistant(write, failed == tried ? .failed : .answered, bytes: sent)
         guard state == .unlocked else { return }
         // Inglenook's side is always carried out, so something said to Alexa is never lost to a failed write.
         setMeals { book in

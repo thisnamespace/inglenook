@@ -32,6 +32,12 @@ public struct Vault: Codable, Sendable, Equatable {
     public var skills: [Skill]
     public var memory: [MemoryItem]
     public private(set) var ledger: [EgressRecord]
+    /// When the Sent log was last cleared, so it can say "Cleared on 20 December 2026". It belongs to
+    /// this device, like the log.
+    public private(set) var ledgerClearedAt: Date?
+    /// When an encrypted copy was last saved from this device, for Settings to show and to suggest
+    /// another now and then. It belongs to this device: a copy doesn't carry it.
+    public var lastEncryptedCopyAt: Date?
     /// Changes made without asking, newest first. No titles or names (rule 6).
     public private(set) var actionLog: [ActionRecord]
     /// Mac only: lets AI apps on this Mac, such as Claude Desktop, use Inglenook as a connector.
@@ -180,7 +186,7 @@ public struct Vault: Codable, Sendable, Equatable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case version, policy, brain, brainChoices, brainModels, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
+        case version, policy, brain, brainChoices, brainModels, homeAssistantHost, personTags, skills, memory, ledger, ledgerClearedAt, lastEncryptedCopyAt, localConnectorEnabled, briefing
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
@@ -241,6 +247,8 @@ public struct Vault: Codable, Sendable, Equatable {
         meals = (try? c.decodeIfPresent(MealBook.self, forKey: .meals)) ?? .empty
         keptPlace = try? c.decodeIfPresent(KeptPlace.self, forKey: .keptPlace)
         keptThread = try? c.decodeIfPresent(KeptThread.self, forKey: .keptThread)
+        ledgerClearedAt = try? c.decodeIfPresent(Date.self, forKey: .ledgerClearedAt)
+        lastEncryptedCopyAt = try? c.decodeIfPresent(Date.self, forKey: .lastEncryptedCopyAt)
         hiddenCalendars = (try? c.decodeIfPresent(HiddenCalendars.self, forKey: .hiddenCalendars)) ?? .none
         eventOwners = (try? c.decodeIfPresent(EventOwners.self, forKey: .eventOwners)) ?? .none
         // A vault saved before there was an owner: whoever Settings, Meals said this device was
@@ -336,7 +344,34 @@ public struct Vault: Codable, Sendable, Equatable {
         if ledger.count > Vault.maxLedgerRecords { ledger.removeLast(ledger.count - Vault.maxLedgerRecords) }
     }
 
-    public mutating func clearLedger() { ledger.removeAll() }
+    public mutating func clearLedger(at date: Date = Date()) {
+        ledger.removeAll()
+        ledgerClearedAt = date
+    }
+
+    /// How a send that was logged as it went ended. Nil outcome: the network guard stopped it, so
+    /// nothing left the device and its line goes. A line already gone, cleared or pushed out, is left so.
+    public mutating func finishSend(_ id: UUID, outcome: SendOutcome?, bytesSent: Int? = nil, searches: [String]? = nil) {
+        guard let index = ledger.firstIndex(where: { $0.id == id }) else { return }
+        guard let outcome else {
+            ledger.remove(at: index)
+            return
+        }
+        ledger[index].outcome = outcome
+        if let bytesSent { ledger[index].bytesSent = bytesSent }
+        if let searches, !searches.isEmpty {
+            let kept = ledger[index].searches ?? []
+            ledger[index].searches = kept + searches.filter { !kept.contains($0) }
+        }
+    }
+
+    /// Drops the words of each web search once they have been kept `SendLog.searchTextDays`. The line stays.
+    public mutating func dropOldSearchText(now: Date = Date()) {
+        let cutoff = now.addingTimeInterval(-Double(SendLog.searchTextDays) * 86_400)
+        for index in ledger.indices where ledger[index].searches != nil && ledger[index].date < cutoff {
+            ledger[index].searches = nil
+        }
+    }
 
     public mutating func record(_ action: ActionRecord) {
         actionLog.insert(action, at: 0)
@@ -363,6 +398,8 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.brainKeys = [:]
         copy.homeAssistantToken = ""
         copy.ledger = []
+        copy.ledgerClearedAt = nil
+        copy.lastEncryptedCopyAt = nil
         copy.actionLog = []
         copy.cloudConsents = []
         copy.captureInboxKey = nil
@@ -380,6 +417,8 @@ public struct Vault: Codable, Sendable, Equatable {
         next.brainKeys = brainKeys
         next.homeAssistantToken = homeAssistantToken
         next.ledger = ledger
+        next.ledgerClearedAt = ledgerClearedAt
+        next.lastEncryptedCopyAt = lastEncryptedCopyAt
         next.actionLog = actionLog
         next.cloudConsents = cloudConsents
         next.captureInboxKey = captureInboxKey

@@ -26,7 +26,7 @@ struct CloudConsentSheet: View {
                             ValueRow(share.name, value: ConnectorManifest.manifest(for: share.source).label(for: share.visibility))
                         }
                     }
-                    Text("The names of your family and today's date")
+                    Text(summary.namesLine)
                 } header: {
                     Text("With each question")
                 } footer: {
