@@ -299,6 +299,38 @@ struct WebSearchReplyTests {
         #expect(fields == ["shop", "what", "price", "url", "seenAt", "pageAge"])
     }
 
+    /// A short answer with its source, not only shops and prices (Michael, 26 Dec 2026).
+    @Test func aShortAnswerComesWithItsSource() throws {
+        let text = #"{"content":[{"type":"web_search_tool_result","tool_use_id":"s","content":[{"type":"web_search_result","url":"https://www.example-leisure.co.uk/opening-times","title":"Opening times","encrypted_content":"x"}]},{"type":"text","text":"ANSWER|The pool is open 7am to 9pm on Saturdays.|https://www.example-leisure.co.uk/opening-times\nRESULT|Example Leisure|none|https://www.example-leisure.co.uk/opening-times|Opening times"}],"usage":{"server_tool_use":{"web_search_requests":1}}}"#
+        let reply = try WebSearch.reply(from: Data(text.utf8), kind: .claude)
+        let answer = try #require(WebSearch.answer(from: reply, seenAt: ShieldFamily.now))
+        #expect(answer.text == "The pool is open 7am to 9pm on Saturdays.")
+        #expect(answer.site == "example-leisure.co.uk")
+        // The ANSWER line is never read as a result.
+        let results = WebSearch.results(from: reply, seenAt: ShieldFamily.now)
+        #expect(results.map(\.shop) == ["Example Leisure"])
+        #expect(WebSearch.spoken(results, answer: answer)
+                == "The pool is open 7am to 9pm on Saturdays. That's from example-leisure.co.uk. I found one result. Example Leisure, no price shown. The links are on screen.")
+        #expect(WebSearch.spoken([], answer: answer) == "The pool is open 7am to 9pm on Saturdays. That's from example-leisure.co.uk.")
+        #expect(WebSearch.spoken(results, answer: nil) == WebSearch.spoken(results))
+    }
+
+    @Test func anAnswerFromAPageTheSearchNeverFoundIsDropped() throws {
+        let text = #"{"content":[{"type":"web_search_tool_result","tool_use_id":"s","content":[{"type":"web_search_result","url":"https://www.example-leisure.co.uk/opening-times","title":"Opening times","encrypted_content":"x"}]},{"type":"text","text":"ANSWER|Open all night.|https://made-up.example.org/times\nANSWER|No link at all|"}]}"#
+        let reply = try WebSearch.reply(from: Data(text.utf8), kind: .claude)
+        #expect(WebSearch.answer(from: reply, seenAt: ShieldFamily.now) == nil)
+        // And only the first sentence or two: a long answer is cut.
+        let long = String(repeating: "word ", count: 200)
+        let longReply = WebSearch.Reply(text: "ANSWER|\(long)|https://www.example-leisure.co.uk/opening-times", citations: [],
+                                        pages: ["https://www.example-leisure.co.uk/opening-times": nil], searches: 1)
+        #expect((WebSearch.answer(from: longReply, seenAt: ShieldFamily.now)?.text.count ?? 0) <= WebSearch.maxAnswerCharacters)
+    }
+
+    @Test func theInstructionsAskForAShortAnswerWithItsPage() {
+        #expect(WebSearch.system.contains("ANSWER|the short answer|the page's full URL"))
+        #expect(WebSearch.system.contains("RESULT|shop or site name"))
+    }
+
     @Test func countsTheSearchesThatRan() throws {
         #expect(try WebSearch.reply(from: Data(Self.reply.utf8), kind: .claude).searches == 2)
     }

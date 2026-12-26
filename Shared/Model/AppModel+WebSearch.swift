@@ -30,6 +30,8 @@ struct WebTurn {
     var stage: Stage
     /// What was sent, after the shield. Nil when nothing was.
     var sent: CleanSearch?
+    /// A short answer with the page it came from, when a page answered the search.
+    var answer: WebAnswer?
 
     /// True while the turn waits for a tap or a spoken answer.
     var waits: Bool {
@@ -183,8 +185,8 @@ extension AppModel {
                 WebResult(shop: "John Lewis", what: "Kids' wellies", price: nil,
                           url: "https://www.johnlewis.com/kids-wellies/p0000002", seenAt: now)
             ]
-            finish(search, results: results, searches: 1, host: WebSearch.host(kind) ?? name, bytes: search.text.utf8.count,
-                   in: id, query: query, spoken: spoken)
+            finish(search, results: results, answer: nil, searches: 1, host: WebSearch.host(kind) ?? name,
+                   bytes: search.text.utf8.count, in: id, query: query, spoken: spoken)
             return
         }
         var host = WebSearch.host(kind) ?? name
@@ -214,7 +216,9 @@ extension AppModel {
                 if paused == nil { break }
             }
             let results = reply.map { WebSearch.results(from: $0, seenAt: now) } ?? []
-            finish(search, results: results, searches: searches, host: host, bytes: nil, in: id, query: query, spoken: spoken)
+            let answer = reply.flatMap { WebSearch.answer(from: $0, seenAt: now) }
+            finish(search, results: results, answer: answer, searches: searches, host: host, bytes: nil, in: id,
+                   query: query, spoken: spoken)
         } catch let refusal as WebSearch.Refusal {
             countSearches(searches)
             tell(refusal == .noSearchesLeft ? (webSearchProblem ?? "That's today's web searches used.")
@@ -239,8 +243,8 @@ extension AppModel {
         }
     }
 
-    private func finish(_ search: CleanSearch, results: [WebResult], searches: Int, host: String, bytes: Int?,
-                        in id: Exchange.ID, query: String, spoken: Bool) {
+    private func finish(_ search: CleanSearch, results: [WebResult], answer: WebAnswer?, searches: Int, host: String,
+                        bytes: Int?, in id: Exchange.ID, query: String, spoken: Bool) {
         if let bytes {
             // The UI-test stand-in logs the line a real search would, in its throwaway vault.
             update { $0.record(EgressRecord(host: host, purpose: WebSearch.purpose, sources: [.webSearch], bytesSent: bytes,
@@ -248,8 +252,8 @@ extension AppModel {
         }
         countSearches(searches)
         lastCleanSearch = search
-        tell(WebSearch.spoken(results), to: id, web: WebTurn(query: query, stage: .found(results), sent: search),
-            spoken: spoken, sentTo: host)
+        tell(WebSearch.spoken(results, answer: answer), to: id,
+             web: WebTurn(query: query, stage: .found(results), sent: search, answer: answer), spoken: spoken, sentTo: host)
     }
 
     private func countSearches(_ searches: Int) {

@@ -16,6 +16,7 @@ struct WebTurnRows: View {
     var body: some View {
         switch turn.stage {
         case .found(let results):
+            if let answer = turn.answer { WebAnswerRow(answer: answer) }
             ForEach(results) { WebResultRow(result: $0) }
             if let sent = turn.sent {
                 // Exactly what went, so nobody has to ask.
@@ -40,6 +41,29 @@ struct WebTurnRows: View {
             .disabled(disabled)
         Button(no) { Task { await model.answerWebTurn(exchange.id, .no) } }
             .disabled(disabled)
+    }
+}
+
+/// The short answer, with the page it came from and when it was seen. A page's words, read by the
+/// search's brain: shown, never acted on (rule 4).
+struct WebAnswerRow: View {
+    let answer: WebAnswer
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(answer.text)
+            Text("From \(answer.site), seen \(answer.seenAt.formatted(date: .abbreviated, time: .shortened))")
+                .font(.footnote)
+                .foregroundStyle(Brand.inkMuted)
+            if let url = URL(string: answer.url), url.scheme?.lowercased() == "https" {
+                Link(destination: url) {
+                    Label("Open \(answer.site)", systemImage: "safari")
+                }
+                .accessibilityHint("Opens the page in your browser")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
