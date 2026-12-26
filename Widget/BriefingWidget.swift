@@ -6,6 +6,22 @@ import WidgetKit
 // The widget can't open Inglenook's encrypted vault. It reads the calendar live, and shows only
 // what the user allowed outside the lock in Settings, Briefing: nothing, counts, or details.
 //
+// Before the phone knows its owner (Michael's decision, 26 Dec 2026). iOS's Show Previews covers
+// notifications, not widgets, so here is exactly what iOS does with this widget, to check on a phone:
+// - Everything that says what's on (titles, names, counts, check-ins, meals, bills) is marked
+//   `.privacySensitive()`. The date and the words "Coming up" are not.
+// - On the Lock Screen and in StandBy, iOS redacts the marked parts, drawing grey shapes, while the
+//   phone is locked, only if the owner has switched off Lock Screen Widgets under Allow Access When
+//   Locked in Settings, Face ID & Passcode. Once Face ID or the passcode unlocks, the words show,
+//   even before the Lock Screen is swiped away. With that switch on (iOS's default) the marked parts
+//   show on a locked phone at whatever level Settings, Briefing allows.
+// - On the Home Screen and in Today View the phone is already unlocked, so nothing is redacted.
+// - Not used: the Data Protection entitlement (`NSFileProtectionComplete`) would hide the whole
+//   widget behind a placeholder until unlock, whatever iOS's switch says, but it hides the counts as
+//   well and takes the widget off the Mac. That needs Michael's yes.
+// - Siri reads the briefing only once the phone is unlocked (`TodayBriefingIntent` and
+//   `LeftToDoIntent` require authentication).
+//
 // The layout follows Apple's Calendar widget: the date and all-day events on the left, and on
 // the right the rest of today, or tomorrow once today is over. `WidgetBoardBuilder` in
 // InglenookCore decides what goes where, so that part is tested without a device.

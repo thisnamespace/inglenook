@@ -63,12 +63,17 @@ struct BillsWidgetView: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Brand.tileInk)
                 .widgetAccentable()
-            if let board = entry.board, let next = board.lines.first {
-                content(next, rest: Array(board.lines.dropFirst()))
-            } else {
-                Text(entry.board?.count ?? entry.message)
-                    .font(entry.board == nil ? .footnote : .headline)
+            Group {
+                if let board = entry.board, let next = board.lines.first {
+                    content(next, rest: Array(board.lines.dropFirst()))
+                } else {
+                    Text(entry.board?.count ?? entry.message)
+                        .font(entry.board == nil ? .footnote : .headline)
+                }
             }
+            // As on the briefing widget: hidden on a locked Lock Screen or in StandBy when iOS is set
+            // to hide widgets' private parts (`BriefingWidget.swift` says exactly when).
+            .privacySensitive()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
