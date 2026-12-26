@@ -1,0 +1,1 @@
+# Kept so project.yml always finds this folder. scripts/fetch-voice-model.sh fills it; git ignores the rest.

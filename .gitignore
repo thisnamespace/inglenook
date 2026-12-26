@@ -21,3 +21,7 @@ docs/page.md
 !.claude/skills/
 !.claude/agents/
 !.claude/rules/
+
+# The speech model, its voices and dictionaries: fetched by scripts/fetch-voice-model.sh, never committed.
+/VoiceModel/*
+!/VoiceModel/.keep
