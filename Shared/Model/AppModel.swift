@@ -1718,10 +1718,18 @@ final class AppModel {
                                       earlierTurnsSawOthers: mustConfirm || earlierSawOthers)
             .map(\.keepingDeclaredArguments)
             .map(vault.profiles.resolvingLabels(in:))
+        // Nothing proposed is dropped without a word: a change that couldn't be read, or that the
+        // family already has, says so under the answer.
+        if let note = ProposalNotes.unread(reply.unreadActions) { result.refused.append(note) }
         let reminderTitles = visible.filter { $0.source == .reminders }.map(\.title)
-        var actions = RepeatedProposals.dropping(tagged, events: events, reminderTitles: reminderTitles, calendar: .current)
+        let sorted = RepeatedProposals.sorting(tagged, events: events, reminderTitles: reminderTitles, calendar: .current)
+        result.refused += sorted.already
+        var actions = sorted.kept
         if let skill {
             // A skill may only use the actions it was approved with, and its writes always wait for you.
+            for action in actions where !skill.draft.tools.contains(action.tool) {
+                result.refused.append(ProposalNotes.notInSkill(action, skill: skill.draft.name))
+            }
             actions = actions.filter { skill.draft.tools.contains($0.tool) }
         }
         let proposer: Proposer = skill != nil ? .skill : settings.proposer
@@ -1760,6 +1768,7 @@ final class AppModel {
         var proposed = 0
         update { proposed = SkillBook.propose(reply.skills, into: &$0.skills) }
         result.proposedSkills = proposed
+        if let note = ProposalNotes.skillsNotKept(reply.skills.count - proposed) { result.refused.append(note) }
         return result
     }
 

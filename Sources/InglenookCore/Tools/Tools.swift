@@ -193,7 +193,8 @@ public struct ProposedAction: Codable, Sendable, Hashable, Identifiable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = UUID()
         tool = try container.decode(String.self, forKey: .tool)
-        arguments = try container.decodeIfPresent([String: String].self, forKey: .arguments) ?? [:]
+        arguments = try container.decodeIfPresent([String: ArgumentValue].self, forKey: .arguments)?
+            .compactMapValues(\.text) ?? [:]
         // A brain can only set this, never clear it: `MailRule.actions` marks the reply after it is parsed.
         fromMail = try container.decodeIfPresent(Bool.self, forKey: .fromMail) ?? false
     }
@@ -203,6 +204,38 @@ public struct ProposedAction: Codable, Sendable, Hashable, Identifiable {
         try container.encode(tool, forKey: .tool)
         try container.encode(arguments, forKey: .arguments)
         if fromMail { try container.encode(true, forKey: .fromMail) }
+    }
+}
+
+/// One argument as a brain wrote it. Brains are told every argument is text, but some send a number
+/// ("serves": 4, "hour": 18), a true or false, or a list of ids. Each is read as the text it stands
+/// for, so the action isn't lost for the way it was written. A null, or anything nested deeper, is
+/// left out, and the action's own checks then say what is missing.
+struct ArgumentValue: Decodable {
+    let text: String?
+
+    init(from decoder: Decoder) throws {
+        let single = try decoder.singleValueContainer()
+        if single.decodeNil() {
+            text = nil
+        } else if let value = try? single.decode(String.self) {
+            text = value
+        } else if let value = try? single.decode(Bool.self) {
+            text = value ? "true" : "false"
+        } else if let value = try? single.decode(Double.self) {
+            text = ArgumentValue.number(value)
+        } else if let values = try? single.decode([ArgumentValue].self) {
+            let parts = values.compactMap(\.text)
+            text = parts.isEmpty ? nil : parts.joined(separator: ", ")
+        } else {
+            text = nil
+        }
+    }
+
+    /// 4 as "4", not "4.0"; 2.5 as "2.5".
+    static func number(_ value: Double) -> String {
+        if value.rounded() == value, abs(value) < 1e15 { return String(Int(value)) }
+        return String(value)
     }
 }
 
@@ -308,8 +341,23 @@ public enum GuidedActionFields {
 }
 
 /// Small models sometimes propose adding what they were just shown. A proposal to add an event or
-/// reminder the family already has is dropped before it reaches the family.
+/// reminder the family already has is dropped before it reaches the family, and Ask says so.
 public enum RepeatedProposals {
+    /// The proposals to go on, and a sentence for each one dropped, to show under the answer: a
+    /// proposed change is never dropped without a word.
+    public static func sorting(_ actions: [ProposedAction], events: [FamilyEvent], reminderTitles: [String],
+                               calendar: Calendar) -> (kept: [ProposedAction], already: [String]) {
+        let kept = dropping(actions, events: events, reminderTitles: reminderTitles, calendar: calendar)
+        let keptIDs = Set(kept.map(\.id))
+        let already = actions.filter { !keptIDs.contains($0.id) }.map { action -> String in
+            let title = ProposalSentence.clean(action.arguments["title"] ?? "")
+            return action.tool == "reminders.create"
+                ? "\(title) is already a reminder, so it wasn't added again"
+                : "\(title) is already on the calendar that day, so it wasn't added again"
+        }
+        return (kept, already)
+    }
+
     /// - Parameters:
     ///   - events: the events Inglenook has read. An event repeats one with the same title on the same day.
     ///   - reminderTitles: open reminders. A reminder repeats one with the same title.

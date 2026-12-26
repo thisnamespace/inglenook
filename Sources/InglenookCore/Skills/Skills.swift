@@ -34,6 +34,17 @@ public struct SkillSchedule: Codable, Sendable, Hashable {
 
     public static let manual = SkillSchedule(kind: .manual)
 
+    /// A whole number written as a number or as text, such as 18, 18.0 or "18". Anything else is nil.
+    private static func number(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) -> Int? {
+        if let value = try? c.decodeIfPresent(Int.self, forKey: key) { return value }
+        if let value = try? c.decodeIfPresent(Double.self, forKey: key), value.rounded() == value,
+           abs(value) < 1_000_000 { return Int(value) }
+        if let text = try? c.decodeIfPresent(String.self, forKey: key) {
+            return Int(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        return nil
+    }
+
     enum CodingKeys: String, CodingKey { case kind, weekday, hour, minute, unsupportedKind }
 
     /// Lenient, so a schedule a brain got wrong still arrives as a skill that waits for a day or a
@@ -50,9 +61,10 @@ public struct SkillSchedule: Codable, Sendable, Hashable {
             kind = .manual
             unsupportedKind = raw.isEmpty ? "none" : String(raw.prefix(40))
         }
-        weekday = try? c.decodeIfPresent(Int.self, forKey: .weekday)
-        hour = try? c.decodeIfPresent(Int.self, forKey: .hour)
-        minute = try? c.decodeIfPresent(Int.self, forKey: .minute)
+        // A brain may write 18 or "18" for an hour: both are read.
+        weekday = Self.number(c, .weekday)
+        hour = Self.number(c, .hour)
+        minute = Self.number(c, .minute)
     }
 
     public func encode(to encoder: Encoder) throws {

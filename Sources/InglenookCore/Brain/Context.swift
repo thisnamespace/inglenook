@@ -82,6 +82,9 @@ public struct BrainReply: Codable, Sendable, Equatable {
     /// Ids of the context items the reply talks about. Inglenook shows those items under the
     /// answer from its own data; see `mentioned(in:)`.
     public var mentions: [String]
+    /// How many proposed changes were in the answer but couldn't be read, such as one with no tool.
+    /// Never sent or kept: Ask says so under the answer (`ProposalNotes.unread`).
+    public var unreadActions = 0
 
     public init(reply: String, actions: [ProposedAction] = [], skills: [SkillDraft] = [], memories: [String] = [],
                 mentions: [String] = []) {
@@ -98,7 +101,18 @@ public struct BrainReply: Codable, Sendable, Equatable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         reply = try c.decodeIfPresent(String.self, forKey: .reply) ?? ""
-        actions = (try? c.decodeIfPresent([Lossy<ProposedAction>].self, forKey: .actions))??.compactMap(\.value) ?? []
+        if let lossyActions = (try? c.decodeIfPresent([Lossy<ProposedAction>].self, forKey: .actions)) ?? nil {
+            actions = lossyActions.compactMap(\.value)
+            unreadActions = lossyActions.count - actions.count
+        } else if c.contains(.actions), !((try? c.decodeNil(forKey: .actions)) ?? true) {
+            // One action written on its own rather than in a list is still read; anything else there
+            // is a change that couldn't be read, and is counted so Ask can say so.
+            let single = try? c.decode(Lossy<ProposedAction>.self, forKey: .actions)
+            actions = single?.value.map { [$0] } ?? []
+            unreadActions = actions.isEmpty ? 1 : 0
+        } else {
+            actions = []
+        }
         skills = (try? c.decodeIfPresent([Lossy<SkillDraft>].self, forKey: .skills))??.compactMap(\.value) ?? []
         memories = (try? c.decodeIfPresent([Lossy<String>].self, forKey: .memories))??.compactMap(\.value) ?? []
         mentions = (try? c.decodeIfPresent([Lossy<String>].self, forKey: .mentions))??.compactMap(\.value) ?? []
