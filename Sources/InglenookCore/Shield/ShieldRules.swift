@@ -17,7 +17,8 @@ public enum ShieldTreatment: String, Codable, Sendable, CaseIterable, Identifiab
     public var label: String {
         switch self {
         case .remove: "Always remove"
-        case .label: "Replace with a label"
+        // One word, so the row keeps its name and choice on one line (design pass, round 2).
+        case .label: "Label"
         case .keep: "Keep"
         }
     }

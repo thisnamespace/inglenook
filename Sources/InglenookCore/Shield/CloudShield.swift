@@ -513,7 +513,8 @@ extension ShieldDetail {
         case .phone: "Phone numbers"
         case .email: "Email addresses"
         case .birthDate: "Dates of birth"
-        case .accountNumber: "Account and card numbers"
+        // Cards are named in the footer under the list, so the row stays on one line.
+        case .accountNumber: "Account numbers"
         case .school: "Schools"
         case .club: "Clubs"
         case .medicalPlace: "Hospitals and surgeries"

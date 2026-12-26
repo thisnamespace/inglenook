@@ -36,7 +36,7 @@ struct ShieldRulesView: View {
             } header: {
                 SectionHeader("Always taken out")
             } footer: {
-                FooterText("With a label, a brain sees \u{201C}[phone number 1]\u{201D} and the answer has the number put back on this device. Security codes are never sent.")
+                FooterText("With a label, a brain sees \u{201C}[phone number 1]\u{201D} and the answer has the number put back on this device. Account numbers include card numbers. Security codes are never sent.")
             }
             .lookRows()
 
