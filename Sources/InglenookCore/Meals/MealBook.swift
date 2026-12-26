@@ -30,6 +30,9 @@ public struct MealBook: Codable, Sendable, Equatable {
     public var eaten: [UUID]
     /// Product labels looked up by barcode, from Open Food Facts. Each is kept so it is asked for once.
     public var labels: [FoodLabel]
+    /// How busy the family said an evening is, by day, where they changed Inglenook's own word for
+    /// it. Dropped two weeks after the day.
+    public var evenings: [String: EveningRoom] = [:]
 
     public static let empty = MealBook()
 
@@ -54,7 +57,7 @@ public struct MealBook: Codable, Sendable, Equatable {
         self.thisPerson = thisPerson
     }
 
-    enum CodingKeys: String, CodingKey { case recipes, plan, list, cupboard, shops, portions, thisPerson, outsideLists, tracking, prices, priceChecks, eaten, labels }
+    enum CodingKeys: String, CodingKey { case recipes, plan, list, cupboard, shops, portions, thisPerson, outsideLists, tracking, prices, priceChecks, eaten, labels, evenings }
 
     /// Each part is read on its own, and each recipe on its own, so one thing a newer build wrote
     /// that this one can't read doesn't lose the rest of the book.
@@ -73,6 +76,7 @@ public struct MealBook: Codable, Sendable, Equatable {
         priceChecks = (try? c.decodeIfPresent(PriceCheckSettings.self, forKey: .priceChecks)) ?? PriceCheckSettings()
         eaten = (try? c.decodeIfPresent([UUID].self, forKey: .eaten)) ?? []
         labels = (try? c.decodeIfPresent([Lenient<FoodLabel>].self, forKey: .labels))?.compactMap(\.value) ?? []
+        evenings = ((try? c.decodeIfPresent([String: Lenient<EveningRoom>].self, forKey: .evenings)) ?? [:]).compactMapValues(\.value)
     }
 
     public var isEmpty: Bool { self == .empty }
