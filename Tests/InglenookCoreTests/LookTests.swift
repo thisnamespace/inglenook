@@ -369,3 +369,16 @@ enum SwiftScan {
     private static func isIdentifierStart(_ c: Character) -> Bool { c.isLetter || c == "_" }
     private static func isIdentifierPart(_ c: Character) -> Bool { c.isLetter || c.isNumber || c == "_" }
 }
+
+/// Light, dark or as the device is set.
+@Suite("Light or dark") struct LookAppearanceTests {
+    @Test func itStartsAutomaticIsKeptAndAnUnknownOneIsAutomatic() throws {
+        #expect(AppSettings.standard.appearance == .automatic)
+        var settings = AppSettings()
+        settings.look = .warm
+        settings.appearance = .dark
+        let read = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+        #expect(read.appearance == .dark && read.look == .warm)
+        #expect(try JSONDecoder().decode(AppSettings.self, from: Data(#"{"appearance":"sepia"}"#.utf8)).appearance == .automatic)
+    }
+}

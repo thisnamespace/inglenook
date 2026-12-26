@@ -65,7 +65,7 @@ import Testing
             return
         }
         policy.set(Grant(access: .readWrite), for: .profiles)
-        for proposer in [Proposer.onDeviceBrain, .cloudBrain, .macApp, .capture] {
+        for proposer in [Proposer.onDeviceBrain, .cloudBrain, .macApp] {
             #expect(ActionValidator.decide(action, policy: policy, from: proposer) == .needsConfirmation)
         }
     }

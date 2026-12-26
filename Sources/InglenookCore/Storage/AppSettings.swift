@@ -68,6 +68,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     /// How Inglenook looks on this device (`Look`). Standard sets no colour of its own. A name, and
     /// nothing about the family.
     public var look: Look = .standard
+    /// Light, dark or as the device is set.
+    public var appearance: LookAppearance = .automatic
 
     public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false,
                 keepConversations: ConversationKeep = .standard, welcomeSeen: Bool = false,
@@ -81,7 +83,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     public static let standard = AppSettings()
 
-    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered, outsideHintAt, look }
+    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered, outsideHintAt, look, appearance }
 
     /// A choice this build can't read, from a newer one, falls back to the stricter one: locking at
     /// once, and keeping no conversation. A vault saved before conversations could be kept has no
@@ -102,5 +104,6 @@ public struct AppSettings: Codable, Sendable, Equatable {
         outsideHintAt = try? c.decodeIfPresent(Date.self, forKey: .outsideHintAt)
         // A look this build doesn't have is the standard one.
         look = (try? c.decodeIfPresent(Look.self, forKey: .look)) ?? .standard
+        appearance = (try? c.decodeIfPresent(LookAppearance.self, forKey: .appearance)) ?? .automatic
     }
 }

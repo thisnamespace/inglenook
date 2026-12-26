@@ -27,7 +27,8 @@ struct AskBrainMenu: View {
         let kinds = BrainRouting.configured(in: vault).filter { model.canRun($0) || $0 == current.kind }
         let name = BrainRouting.label(current, in: vault)
         Menu {
-            Section("Who answers") {
+            Group {
+                Text("Who answers")
                 ForEach(kinds, id: \.self) { kind in
                     let models = BrainRouting.models(for: kind, in: vault)
                     if models.count > 1 {
@@ -42,7 +43,9 @@ struct AskBrainMenu: View {
                 }
                 Button("Add or change a brain", systemImage: "gearshape") { opened = .brains }
             }
-            Section("Looking things up") {
+            Divider()
+            Group {
+                Text("Looking things up")
                 Button { opened = .web } label: {
                     Label(webWords, systemImage: "globe")
                 }

@@ -1,3 +1,4 @@
+import AVFoundation
 import InglenookCore
 import SwiftUI
 #if os(iOS)
@@ -78,9 +79,19 @@ private struct LookRows: ViewModifier {
 private struct LookRoot: ViewModifier {
     @Environment(AppModel.self) private var model
 
+    /// Nil follows the device.
+    private var scheme: ColorScheme? {
+        switch model.vault.app.appearance {
+        case .automatic: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+
     func body(content: Content) -> some View {
         content
             .tint(BrandLook.shared.accent)
+            .preferredColorScheme(scheme)
             .onChange(of: model.vault.app.look, initial: true) { _, look in
                 BrandLook.shared.apply(look)
             }
@@ -113,8 +124,30 @@ struct LookSettingsView: View {
 
     private var chosen: Look { model.vault.app.look }
 
+    /// The voice that reads now, whichever kind it is.
+    private var voiceName: String {
+        let voice = model.vault.voice
+        if let made = voice.madeVoice { return made.name }
+        return voice.identifier.flatMap(AVSpeechSynthesisVoice.init(identifier:))?.name ?? "Standard"
+    }
+
     var body: some View {
         List {
+            Section {
+                Picker("Light or dark", selection: Binding(
+                    get: { model.vault.app.appearance },
+                    set: { new in model.update { $0.app.appearance = new } })) {
+                    ForEach(LookAppearance.allCases) { Text($0.name).tag($0) }
+                }
+                NavigationLink {
+                    VoiceSettingsView()
+                } label: {
+                    ValueRow("Voice", value: voiceName)
+                }
+            } footer: {
+                FooterText("Automatic follows this device. Any voice works with any look: one of Inglenook's, one you make, or one of Apple's.")
+            }
+            .lookRows()
             ForEach(Look.allCases) { look in
                 Section {
                     Button {
@@ -150,7 +183,7 @@ struct LookSettingsView: View {
                     useVoice(man)
                 }
             }
-            Button("Just the look") { use(look) }
+            Button("Just the look, and keep my voice") { use(look) }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("Any look works with any voice, and you can change it in Settings, Voice.")

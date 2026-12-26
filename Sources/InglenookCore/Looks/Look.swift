@@ -148,6 +148,21 @@ public struct LookVoices: Sendable, Hashable {
 }
 
 /// A look: how Inglenook sits on the system, chosen in Settings, Look.
+/// Light, dark or as the device is set (Michael, 26 Dec 2026). Any look works with any of them.
+public enum LookAppearance: String, Codable, Sendable, CaseIterable, Identifiable {
+    case automatic, light, dark
+
+    public var id: String { rawValue }
+
+    public var name: String {
+        switch self {
+        case .automatic: "Automatic"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+}
+
 public enum Look: String, Codable, Sendable, CaseIterable, Identifiable {
     case standard, warm, future
 
