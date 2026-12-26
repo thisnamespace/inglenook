@@ -144,6 +144,9 @@ final class AppModel {
     /// The home area as Apple Maps found it, for the weather and days out. In memory only.
     @ObservationIgnored var weatherAreaFound: (name: String, point: GeoPoint)?
     /// The town a search "near me" may name, for 10 minutes. In memory only.
+    /// What the Save for Inglenook action couldn't keep, said once in Capture, and what is still sealed.
+    var quietMissed = 0
+    var quietWaiting = 0
     @ObservationIgnored var searchAreaFound: (source: SearchAreaSource, area: SearchArea, at: Date)?
     /// Where this device was at the last travel lookup. In memory only.
     var lastLocation: GeoPoint?

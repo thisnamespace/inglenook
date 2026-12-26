@@ -208,16 +208,27 @@ public struct QuietInboxFolder: Sendable {
 
     // MARK: The app's side, after Face ID
 
-    /// Reads and deletes every item, opens those in date, and returns them with how many were
-    /// missed. The missed count goes back to nought.
-    public func drain(with privateKey: Curve25519.KeyAgreement.PrivateKey, now: Date) -> (items: [CaptureInbox.Item], missed: Int) {
+    /// Reads and deletes the items waiting, oldest first, opens those in date, and returns them with
+    /// how many were missed. The missed count goes back to nought.
+    /// - Parameter mostCharacters: as much as Capture reads at once. What doesn't fit stays sealed
+    ///   where it is, for the next time (`waiting()`), so nothing is cut off. At least one is read.
+    public func drain(with privateKey: Curve25519.KeyAgreement.PrivateKey, now: Date,
+                      mostCharacters: Int = .max) -> (items: [CaptureInbox.Item], missed: Int) {
         let limits = limits()
         var items: [CaptureInbox.Item] = []
-        for file in waiting() {
+        var characters = 0
+        for file in waiting().sorted(by: { $0.created < $1.created }) {
             let data = isExpired(file.created, now: now, limits: limits) ? nil : try? Data(contentsOf: file.url)
-            try? FileManager.default.removeItem(at: file.url)
             guard let data, let item = try? CaptureInbox.open(data, with: privateKey),
-                  !isExpired(item.sharedAt, now: now, limits: limits) else { continue }
+                  !isExpired(item.sharedAt, now: now, limits: limits) else {
+                try? FileManager.default.removeItem(at: file.url)
+                continue
+            }
+            // With the blank line between two, as `CaptureInbox.handoverText` writes them.
+            let length = item.text.count + (item.link?.count ?? 0) + 3
+            if !items.isEmpty, characters + length > mostCharacters { break }
+            try? FileManager.default.removeItem(at: file.url)
+            characters += length
             items.append(item)
         }
         let missed = missed()

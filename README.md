@@ -55,6 +55,9 @@ Renamed from Homebase on 10 Dec 2026, because Homebase is also a UK DIY chain. T
 - Cleans text for Claude: paste a message or an email, or share a picture or a PDF to Capture, and Inglenook swaps the same details for labels and shows you the result to copy or share yourself. Paste Claude's answer back to have the details put back. Nothing of it is kept.
 - Works with your own server: Ollama and Home Assistant at an address at home, or over your own Tailscale network by its 100. address or its .ts.net name over https. Settings, Brain says where each brain's words go.
 - Suggests days out that suit exactly who is going, from Today's More menu: up to five places from Apple Maps, each with the drive there and back, how long is left there, why it suits those people and what to check first. Someone who isn't going never rules a place out. That evening or after, Today asks once how each person liked it, and the next ideas go by the answers: places and kinds people loved come up more, what someone didn't like less, nowhere too soon, each person gets a turn, and there is always somewhere new. The choosing is plain code on your device.
+- Saves text, a link or the words in a picture from a shortcut that runs by itself, with Save for Inglenook: sealed, without opening
+  the app, and read when you next unlock it.
+- Answers "What can I get Mum under £30?" and "Has Isla got the orchid?" in Ask by plain code, with no brain.
 - Marks a calendar, a list or a day out Only me, for presents: it stays on your own Today and off the Board, the widget, the Lock
   Screen and Siri, and no AI off the device sees it. Inglenook can make a calendar called Private for it, on your tap.
 - Keeps gift ideas for anyone, only for you: type "Mum said she'd like a blue scarf", check it, and mark it bought or given.

@@ -102,3 +102,25 @@ struct QuietInboxTests {
         }
     }
 }
+
+@Suite("Quiet inbox: more than Capture reads at once")
+struct QuietInboxRoomTests {
+    @Test func whatDoesNotFitStaysSealedForNextTime() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let key = CaptureInbox.newPrivateKey()
+        try CaptureInboxFolder(root: root).publish(key.publicKey)
+        let inbox = QuietInboxFolder(root: root)
+        let now = Date()
+        for number in 1...3 {
+            #expect(inbox.put(text: "Swimming on Friday, note \(number). " + String(repeating: "Bring a towel. ", count: 20), now: now) == nil)
+        }
+        let first = inbox.drain(with: key, now: now, mostCharacters: 400)
+        #expect(first.items.count == 1)
+        #expect(inbox.waiting().count == 2)
+        // Even with no room, one is read, so it never sticks.
+        #expect(inbox.drain(with: key, now: now, mostCharacters: 0).items.count == 1)
+        #expect(inbox.drain(with: key, now: now).items.count == 1)
+        #expect(inbox.waiting().isEmpty)
+    }
+}

@@ -110,6 +110,15 @@ struct CaptureView: View {
                     FooterText("Or drop a picture, text or a link here. Nothing read is kept. Links are never opened: a link goes in the event's notes.")
                 }
 
+                if let missed = QuietInbox.missedLine(model.quietMissed) { Section { NoticeRow(missed, kind: .warning) } }
+                if model.quietWaiting > 0 {
+                    Section {
+                        Button(model.quietWaiting == 1 ? "Read 1 more" : "Read \(model.quietWaiting) more") { model.syncCaptureInbox() }
+                    } footer: {
+                        FooterText("Saved by a shortcut, and still sealed. Inglenook reads as many as fit at once.")
+                    }
+                }
+
                 if reading {
                     Section { ProgressView("Reading") }
                 }
@@ -177,6 +186,8 @@ struct CaptureView: View {
                 return !items.isEmpty
             }
             // From "Read this in Inglenook", once unlocked.
+            // Said once.
+            .onDisappear { model.quietMissed = 0 }
             .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
                 guard pending, let handover = IntentInbox.shared.pendingCapture else { return }
                 IntentInbox.shared.pendingCapture = nil
