@@ -40,7 +40,7 @@ public enum WeatherRules {
 
     /// The place a look-up is for: the family's area, to about a kilometre, never the house.
     public static func area(_ point: GeoPoint) -> GeoPoint {
-        GeoPoint(latitude: (point.latitude * 100).rounded() / 100, longitude: (point.longitude * 100).rounded() / 100)
+        GeoPoint(latitude: (point.latitude * 100).rounded() / 100, longitude: (point.longitude * 100).rounded() / 100) ?? point
     }
 
     public static func isDue(last: Date?, now: Date) -> Bool {
