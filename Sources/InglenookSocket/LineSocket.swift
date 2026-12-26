@@ -227,6 +227,9 @@ public final class LineSocketServer: @unchecked Sendable {
         let reader = LineReader(fd: client)
         let handler = self.handler
         while isRunning, let line = reader.next() {
+            // Stopped while waiting for this line, as when Inglenook locks: close without answering,
+            // so the helper asks again on a new connection rather than getting an old one's answer.
+            guard isRunning else { return }
             if line.trimmingCharacters(in: .whitespaces).isEmpty { continue }
             let reply = ReplyBox()
             Task {
@@ -236,6 +239,56 @@ public final class LineSocketServer: @unchecked Sendable {
             reply.done.wait()
             if let text = reply.value, !LineSocket.writeLine(client, text) { return }
         }
+    }
+}
+
+/// The helper's link to the app: a line out, and its reply back. It connects when first needed,
+/// and again whenever the app's socket has closed, as it does each time Inglenook locks, so an AI
+/// app carries on once Inglenook is unlocked again without being restarted.
+public final class LineRelay {
+    public enum Outcome: Equatable {
+        /// The app's answer.
+        case reply(String)
+        /// Sent, with no answer wanted.
+        case sent
+        /// Nothing is listening: the app is closed or locked, or its connector is off.
+        case unavailable
+    }
+
+    public let path: String
+    private var fd: Int32 = -1
+    private var reader: LineReader?
+
+    public init(path: String) {
+        self.path = path
+    }
+
+    deinit { disconnect() }
+
+    /// Sends one line, and with `wantsReply` waits for the app's answer. A connection the app has
+    /// closed is replaced once, so the first request after an unlock reaches the app.
+    public func send(_ line: String, wantsReply: Bool) -> Outcome {
+        for _ in 0..<2 {
+            if fd < 0 {
+                guard let connected = try? LineSocket.connect(path: path) else { return .unavailable }
+                fd = connected
+                reader = LineReader(fd: connected)
+            }
+            if LineSocket.writeLine(fd, line) {
+                guard wantsReply else { return .sent }
+                if let reply = reader?.next() { return .reply(reply) }
+            }
+            // The app closed this connection without answering: try once on a new one.
+            disconnect()
+        }
+        return .unavailable
+    }
+
+    public func disconnect() {
+        guard fd >= 0 else { return }
+        close(fd)
+        fd = -1
+        reader = nil
     }
 }
 

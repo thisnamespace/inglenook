@@ -151,6 +151,50 @@ struct SocketTests {
         #expect(permissions == 0o600)
     }
 
+    /// Inglenook stops listening when it locks. A connection opened before is closed without an
+    /// answer, so the helper asks again rather than taking a locked one's.
+    @Test func aStoppedServerClosesWithoutAnswering() throws {
+        let path = "/tmp/hb-test-\(UInt32.random(in: 0...UInt32.max)).sock"
+        let server = LineSocketServer(path: path) { line in "echo:" + line }
+        try server.start()
+        let fd = try LineSocket.connect(path: path)
+        defer { close(fd) }
+        let reader = LineReader(fd: fd)
+        #expect(LineSocket.writeLine(fd, "before"))
+        #expect(reader.next() == "echo:before")
+        server.stop()
+        _ = LineSocket.writeLine(fd, "after")
+        #expect(reader.next() == nil)
+    }
+
+    /// Lock, then unlock: the helper reaches the app again without the AI app restarting it.
+    @Test func theRelayReconnectsAfterALock() throws {
+        let path = "/tmp/hb-test-\(UInt32.random(in: 0...UInt32.max)).sock"
+        let relay = LineRelay(path: path)
+        #expect(relay.send("hello", wantsReply: true) == .unavailable)
+
+        let first = LineSocketServer(path: path) { line in "first:" + line }
+        try first.start()
+        #expect(relay.send("one", wantsReply: true) == .reply("first:one"))
+        #expect(relay.send("note", wantsReply: false) == .sent)
+
+        first.stop()
+        #expect(relay.send("two", wantsReply: true) == .unavailable)
+
+        let second = LineSocketServer(path: path) { line in "second:" + line }
+        try second.start()
+        defer { second.stop() }
+        #expect(relay.send("three", wantsReply: true) == .reply("second:three"))
+    }
+
+    /// A request is answered; a notification or a client's response isn't, so the helper doesn't wait.
+    @Test func onlyRequestsAndUnreadableLinesWantAnAnswer() {
+        #expect(MCPHandler.expectsReply(#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#))
+        #expect(!MCPHandler.expectsReply(#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#))
+        #expect(!MCPHandler.expectsReply(#"{"jsonrpc":"2.0","id":4,"result":{}}"#))
+        #expect(MCPHandler.expectsReply("not json"))
+    }
+
     @Test func connectingWithNothingListeningFails() {
         #expect(throws: LineSocketError.self) {
             try LineSocket.connect(path: "/tmp/hb-nothing-here.sock")

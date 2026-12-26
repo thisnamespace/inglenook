@@ -51,6 +51,14 @@ public struct MCPHandler: Sendable {
         self.version = version
     }
 
+    /// Whether `handle` answers this line: a request, or a line it can't read. A notification or
+    /// a client's response gets no reply, so the helper doesn't wait for one.
+    public static func expectsReply(_ line: String) -> Bool {
+        guard let data = line.data(using: .utf8),
+              let message = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return true }
+        return message["method"] is String && message["id"] != nil
+    }
+
     /// Handles one line. Returns the reply line, or nil for notifications.
     public func handle(_ line: String) async -> String? {
         guard let data = line.data(using: .utf8),
