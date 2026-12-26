@@ -8,7 +8,7 @@ public struct SpokenPart: Equatable, Sendable {
     public var text: String
     public var sounds: String
     public var tokens: [Int]
-    /// For a greeting: the ids of it said before `PhrasePlan.carrier`, to be cut in the quiet gap
+    /// For a greeting: the ids of it said before `PhrasePlan.carrier` ("please"), to be cut in the quiet gap
     /// before that word (`SpeechTail.cutAtGap`). `tokens` is the greeting alone, for when there is no gap.
     public var carried: [Int]?
     public var pause: Double
@@ -45,8 +45,8 @@ public enum SpokenPlan {
                 let tokens = vocabulary.tokens(for: said)
                 guard tokens.count > 2 else { continue }
                 var carried: [Int]?
-                if piece.ending == .greeting {
-                    let withCarrier = vocabulary.tokens(for: sounds(PhrasePlan.carried(piece.text)))
+                if piece.ending == .greeting, let carriedText = PhrasePlan.carried(piece.text) {
+                    let withCarrier = vocabulary.tokens(for: sounds(carriedText))
                     if withCarrier.count > tokens.count, withCarrier.count <= limit { carried = withCarrier }
                 }
                 parts.append(SpokenPart(text: piece.text, sounds: said, tokens: fitted(tokens), carried: carried,

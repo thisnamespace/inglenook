@@ -1,7 +1,8 @@
 import Foundation
 
-/// The Robot voice's sound (design pass, group 7, step 6): the model speaks with a flattened voice
-/// (`MadeVoice.Kind.robot`), then this, in plain signal code on the device. Two short feedback
+/// The Robot voice's sound (design pass, group 7, step 6). Unused for now: Michael heard it and wanted
+/// it off (26 Dec 2026, 19:35 UTC), so nothing that speaks calls it. It is kept, with its tests, for
+/// when Future's voices are picked again. Two short feedback
 /// delays give it a metal body, a quiet 62 Hz ring sits under the words, and a slow chorus around
 /// 12 ms widens it. It is a machine of our own, never named or shaped after a film's.
 public enum RobotEffect {

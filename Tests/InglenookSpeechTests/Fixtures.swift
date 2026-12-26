@@ -14,7 +14,7 @@ enum Fixtures {
      "B": "bˈiː", "C": "sˈiː", "P": "pˈiː", "M": "ˈɛm", "A": "ˈA",
      "it": "ɪt", "not": "nˈɒt", "do": "dˈuː", "will": "wɪl", "rain": "ɹˈAn", "but": "bˌʌt",
      "bring": "bɹˈɪŋ", "coat": "kˈQt", "cannot": "kˈanɒt", "come": "kˈʌm", "you": "juː", "are": "ɑː",
-     "car": "kˈɑː", "hard": "hˈɑːd", "after": "ˈɑːftə", "and": "and", "Tom": "tˈɒm"}
+     "car": "kˈɑː", "hard": "hˈɑːd", "after": "ˈɑːftə", "and": "and", "please": "plˈiːz", "hey": "hˈA"}
     """#
     static let americanJSON = #"""
     {"half": "hˈæf", "past": "pˈæst", "water": "wˈɔɾəɹ", "tomato": "təmˈAɾO", "schedule": "skˈɛʤˌul",

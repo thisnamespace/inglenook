@@ -5,9 +5,9 @@ import Foundation
 // "Make a voice" has no recording step, and a voice made there is never a copy of a real person's: that
 // is Apple's Personal Voice, which asks that person to record it themselves.
 //
-// The one exception is a private voice (`Kind.family`, and the row `Kind.robot` uses when it has one):
-// a style row made on a Mac, outside the app, from a recording a person made for it and agreed to be a
-// voice in Inglenook. It is for one family's devices only, so it is never in the repository and never
+// The one exception is a private voice (`Kind.family` and `Kind.familyMale`, "Family voice 1" and
+// "Family voice 2"): a style row made on a Mac, outside the app, from a recording a person made for it
+// and agreed to be a voice in Inglenook. It is for one family's devices only, so it is never in the repository and never
 // ships: it sits in the git-ignored `VoiceModel/private/`, only a debug build reads it, and
 // `scripts/private-voices.sh` stops a TestFlight or App Store build while it is there. Deleting the file
 // and building again takes it back, and a voice whose file is gone speaks as Crisp and cheerful.
@@ -50,20 +50,26 @@ public struct MadeVoice: Codable, Sendable, Hashable, Identifiable {
     public enum Kind: String, Codable, Sendable, CaseIterable {
         /// Its mix, and nothing else.
         case mix
-        /// A machine of our own (design pass, group 7): its mix's tone with a flat stock prosody, then
-        /// `RobotEffect`. With `VoiceModel/private/robot.json` in a debug build, that row instead.
+        /// The Robot, taken out for now (Michael, 26 Dec 2026, 19:35 UTC). Kept so a voice saved as one
+        /// still loads: it speaks as Crisp and cheerful.
         case robot
-        /// The private voice in `VoiceModel/private/family.json`, in a debug build only. See the top of this file.
+        /// The private voice in `VoiceModel/private/family.json`, "Family voice 1", in a debug build only.
+        /// See the top of this file.
         case family
+        /// The second private voice, `VoiceModel/private/family-male.json`, "Family voice 2". The same rules.
+        case familyMale
 
         /// The file in `VoiceModel/private/` this kind may use, without ".json".
         public var privateFile: String? {
             switch self {
-            case .mix: nil
-            case .robot: "robot"
+            case .mix, .robot: nil
             case .family: "family"
+            case .familyMale: "family-male"
             }
         }
+
+        /// True for a voice that speaks only with its own row from `VoiceModel/private/`.
+        public var isPrivate: Bool { privateFile != nil }
     }
 
     public static let mostParts = 3
@@ -121,16 +127,15 @@ public struct MadeVoice: Codable, Sendable, Hashable, Identifiable {
     }
 
     /// The numbers the speech model is given for this voice. Nil when a voice is missing, the sizes
-    /// differ, or it is the family voice and its row isn't here (see `speaking(with:)`).
+    /// differ, it is a private voice whose row isn't here, or it is a Robot (see `speaking(with:)`).
     /// - Parameter privateRows: the rows found in `VoiceModel/private/`, by kind. Empty in a release build.
     public func style(from styles: [BuiltInVoice: [Float]], privateRows: [Kind: [Float]] = [:]) -> [Float]? {
-        if kind != .mix, let row = privateRows[kind], !row.isEmpty { return row }
         switch kind {
-        case .family: return nil
+        case .family, .familyMale:
+            guard let row = privateRows[kind], !row.isEmpty else { return nil }
+            return row
+        case .robot: return nil
         case .mix: return Self.mix(shares, of: styles)
-        case .robot:
-            guard let tone = Self.mix(shares, of: styles) else { return nil }
-            return Self.flattened(tone, styles: styles)
         }
     }
 
@@ -145,43 +150,71 @@ public struct MadeVoice: Codable, Sendable, Hashable, Identifiable {
         return mixed
     }
 
-    /// The flat stock voice a Robot takes its prosody from: two thirds Emma, one third Nicole.
-    public static let flatProsody: [(voice: BuiltInVoice, share: Double)] = [(.emma, 2.0 / 3), (.nicole, 1.0 / 3)]
-
-    /// A style row with its tone kept and its prosody flattened. Kokoro's row is 256 numbers: the first
-    /// half shapes the tone and the last half the prosody, so the last half comes from `flatProsody`.
-    public static func flattened(_ tone: [Float], styles: [BuiltInVoice: [Float]]) -> [Float]? {
-        guard let flat = mix(flatProsody, of: styles), flat.count == tone.count, tone.count > 1 else { return nil }
-        let half = tone.count / 2
-        return Array(tone[..<half]) + Array(flat[half...])
-    }
-
-    /// The voice that speaks in its place when its private row isn't in this build: the family voice
-    /// whose file was deleted speaks as Crisp and cheerful. A Robot always has its own mix to fall back on.
+    /// The voice that speaks in its place: a private voice whose file isn't in this build (deleted, or
+    /// a release build) speaks as Crisp and cheerful, and so does a Robot, which is out for now.
     /// - Parameter found: the kinds whose rows are in `VoiceModel/private/` in this build.
     public func speaking(with found: Set<Kind>) -> MadeVoice {
-        guard kind == .family, !found.contains(.family) else { return self }
-        return Self.crispAndCheerful
+        switch kind {
+        case .mix: self
+        case .robot: Self.crispAndCheerful
+        case .family, .familyMale: found.contains(kind) ? self : Self.crispAndCheerful
+        }
     }
 
-    /// Somewhere to start, each to change. Michael's picks come first.
+    /// The starters' names, so code that suggests a voice (`VoicePair`) names one that is there.
+    public enum Starter {
+        public static let emma = "Emma"
+        public static let heart = "Heart"
+        public static let crispAndCheerful = "Crisp and cheerful"
+        public static let warmAndSoft = "Warm and soft"
+        public static let calmAndDeep = "Calm and deep"
+        public static let clearAndBright = "Clear and bright"
+        public static let steadyAndLow = "Steady and low"
+        public static let george = "George"
+        public static let familyVoice1 = "Family voice 1"
+        public static let familyVoice2 = "Family voice 2"
+    }
+
+    /// Somewhere to start, each to change. Michael's picks come first, then a woman's and a man's voice
+    /// for the looks (`VoicePair`). The Robot is left out until Michael picks Future's voices for good.
     public static let starters: [MadeVoice] = [
-        MadeVoice(name: "Emma", parts: [Part(.emma, 10)]),
-        MadeVoice(name: "Heart", parts: [Part(.heart, 10)]),
+        MadeVoice(name: Starter.emma, parts: [Part(.emma, 10)]),
+        MadeVoice(name: Starter.heart, parts: [Part(.heart, 10)]),
         crispAndCheerful,
-        MadeVoice(name: "Warm and soft", parts: [Part(.emma, 6), Part(.nicole, 3), Part(.heart, 1)], accent: .british),
-        MadeVoice(name: "Calm and deep", parts: [Part(.george, 4), Part(.michael, 4), Part(.fable, 2)], accent: .british),
-        // Looks, Future, suggests it by this name (design pass, group 7).
-        MadeVoice(name: robotName, parts: [Part(.emma, 5), Part(.george, 5)], accent: .british, kind: .robot)
+        MadeVoice(name: Starter.warmAndSoft, parts: [Part(.emma, 6), Part(.nicole, 3), Part(.heart, 1)], accent: .british),
+        // A British man's mix, a little slower than the rest.
+        MadeVoice(name: Starter.calmAndDeep, parts: [Part(.george, 6), Part(.fable, 4)], accent: .british, pace: 0.95),
+        // Future's two, until Michael says otherwise (design pass, round 2, item 3).
+        MadeVoice(name: Starter.clearAndBright, parts: [Part(.sarah, 5), Part(.emma, 5)], accent: .british),
+        MadeVoice(name: Starter.steadyAndLow, parts: [Part(.george, 5), Part(.michael, 5)], accent: .british),
+        MadeVoice(name: Starter.george, parts: [Part(.george, 10)])
     ].compactMap { $0 }
 
     /// Settled with Michael, 26 Dec 2026 at 17:31 UTC: Isabella 6 and Emma 5, at pace 1.0.
-    public static let crispAndCheerful = MadeVoice(name: "Crisp and cheerful", parts: [Part(.isabella, 6), Part(.emma, 5)],
+    public static let crispAndCheerful = MadeVoice(name: Starter.crispAndCheerful, parts: [Part(.isabella, 6), Part(.emma, 5)],
                                                    accent: .british)!
-
-    public static let robotName = "Robot"
 
     /// Offered beside the starters only when its file is in a debug build. Its mix is never used: it
     /// speaks with its own row, or as Crisp and cheerful without it.
-    public static let family = MadeVoice(name: "Family voice", parts: [Part(.emma, 10)], accent: .british, kind: .family)!
+    public static let family = MadeVoice(name: Starter.familyVoice1, parts: [Part(.emma, 10)], accent: .british, kind: .family)!
+    /// The second private voice, a man's. The same rules as `family`.
+    public static let familyMale = MadeVoice(name: Starter.familyVoice2, parts: [Part(.george, 10)], accent: .british,
+                                             kind: .familyMale)!
+
+    /// The starters, then each private voice whose file is in this build.
+    /// - Parameter found: the kinds whose rows are in `VoiceModel/private/`. Empty in a release build.
+    public static func offered(found: Set<Kind>) -> [MadeVoice] {
+        starters + [family, familyMale].filter { found.contains($0.kind) }
+    }
+
+    /// The voice Inglenook starts with when nothing is chosen (design pass, round 2, item 2): Heart for
+    /// American English, and Emma for British English and every other language. Where the model can't
+    /// run, Apple's best voice on the device reads instead.
+    /// - Parameter language: a BCP 47 code such as "en-GB".
+    public static func startingVoice(forLanguage language: String) -> MadeVoice {
+        let pieces = language.replacingOccurrences(of: "_", with: "-").lowercased().split(separator: "-")
+        let american = pieces.first == "en" && pieces.dropFirst().contains("us")
+        let name = american ? Starter.heart : Starter.emma
+        return starters.first { $0.name == name } ?? crispAndCheerful
+    }
 }

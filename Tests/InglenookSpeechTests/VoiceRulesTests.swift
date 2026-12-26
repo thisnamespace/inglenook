@@ -1,4 +1,5 @@
 import Foundation
+import InglenookCore
 import Testing
 
 /// The voice is made on the device from files in the app, and nothing it says leaves it (rules 1, 2 and 5).
@@ -47,9 +48,12 @@ import Testing
         }
         // The lists made with espeak-ng are never fetched (answer 56).
         #expect(!script.contains("silver.json "))
-        // The Robot needs George for its mix and Nicole for its flat prosody.
-        for voice in ["voices/bm_george.json", "voices/af_nicole.json", "voices/bf_emma.json"] {
-            #expect(script.split(separator: "\n").contains { $0.hasSuffix(" " + voice) && $0.split(separator: " ")[0].count == 64 })
+        // Every voice a starter uses, and so every voice a look suggests, is fetched with a pinned checksum.
+        let used = Set(MadeVoice.offered(found: [.family, .familyMale]).flatMap { $0.parts.map(\.voice) })
+        #expect(used.isSuperset(of: [.sarah, .michael, .george, .fable, .emma, .isabella, .heart]))
+        for voice in used {
+            #expect(script.split(separator: "\n").contains { $0.hasSuffix(" voices/\(voice.rawValue).json") && $0.split(separator: " ")[0].count == 64 },
+                    "\(voice.rawValue) isn't fetched")
         }
     }
 }
@@ -99,6 +103,26 @@ import Testing
         let after = try #require(lines.firstIndex { $0.contains("private-voices.sh check \"$OUT/Inglenook.xcarchive\"") })
         let export = try #require(lines.firstIndex { $0.contains("xcodebuild -exportArchive") })
         #expect(before < archive && archive < after && after < export)
+    }
+
+    /// Both private voices' files stop a release build, as any file there does.
+    @Test func bothFamilyVoicesStopARelease() throws {
+        for name in ["family.json", "family-male.json"] {
+            let place = FileManager.default.temporaryDirectory.appendingPathComponent("private-voices-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: place) }
+            let folder = place.appendingPathComponent("VoiceModel/private")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            // An invented row, never a real one.
+            try Data(#"{"embedding": [0.5, -0.25]}"#.utf8).write(to: folder.appendingPathComponent(name))
+            #expect(try Self.run(["check", place.path]) == 1, "\(name)")
+        }
+    }
+
+    /// The Robot is out for now (26 Dec 2026, 19:35 UTC): nothing that speaks uses its effect.
+    @Test func theRobotEffectIsNotInTheSpeakingPath() throws {
+        for file in try VoiceRulesTests.source("Shared") {
+            #expect(!file.text.contains("RobotEffect"), "\(file.path) uses the Robot's effect")
+        }
     }
 
     @Test func privateVoicesAreIgnoredByGit() throws {

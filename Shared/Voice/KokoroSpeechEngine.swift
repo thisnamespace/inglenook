@@ -343,8 +343,27 @@ final class KokoroSpeechEngine: SpeechEngine {
     /// Whether the model is in this build of the app at all.
     static var isInApp: Bool { KokoroFiles() != nil }
 
-    /// Whether the family voice's file is in this build. Never in a release build.
-    static var hasFamilyVoice: Bool { KokoroFiles()?.privateRow(.family) != nil }
+    /// The private voices whose files are in this build ("Family voice 1" and "Family voice 2").
+    /// Always empty in a release build.
+    static var privateVoicesFound: Set<MadeVoice.Kind> {
+        guard let files = KokoroFiles() else { return [] }
+        return Set(MadeVoice.Kind.allCases.filter { files.privateRow($0) != nil })
+    }
+
+    /// The voices Settings and Make a voice offer: the starters, then each private voice in this build.
+    static var offeredVoices: [MadeVoice] { MadeVoice.offered(found: privateVoicesFound) }
+
+    /// Whether the model can speak on this device: in the app, with memory enough, and not found too
+    /// slow. Before the first answer it is a guess; `runs()` knows.
+    var mightRun: Bool {
+        if case .unavailable = state { return false }
+        return Self.isInApp && ProcessInfo.processInfo.physicalMemory >= Self.leastMemory
+    }
+
+    /// Loads the model if need be, and answers whether it speaks on this device.
+    func runs() async -> Bool {
+        await model() != nil
+    }
 
     /// Loads the model in the background, once, and times one short phrase to see this device is quick enough.
     func prepare() {
@@ -414,7 +433,7 @@ final class KokoroSpeechEngine: SpeechEngine {
         #endif
         speaking = Task { [weak self] in
             guard let self else { return }
-            // A family voice whose file is gone speaks as Crisp and cheerful.
+            // A private voice whose file is gone, or a Robot, speaks as Crisp and cheerful.
             guard let model = await self.model() else {
                 if generation == self.generation { done(false) }
                 return
@@ -425,7 +444,6 @@ final class KokoroSpeechEngine: SpeechEngine {
                 if generation == self.generation { done(false) }
                 return
             }
-            let robot = voice.kind == .robot
             let styleRules = SpeakingStyle.of(voice)
             let pace = voice.pace
             let parts = await Task.detached(priority: .userInitiated) {
@@ -448,9 +466,7 @@ final class KokoroSpeechEngine: SpeechEngine {
                     guard var samples = model.say(part, style: style, speed: pace) else { return nil }
                     SpeechTail.finish(&samples, sampleRate: KokoroModel.sampleRate, ending: part.ending)
                     let quiet = SpeechTail.silenceToAdd(after: samples, pause: part.pause, sampleRate: KokoroModel.sampleRate)
-                    let phrase = samples + [Float](repeating: 0, count: quiet)
-                    // The Robot's machine, over the pause too, so its echoes ring out into it.
-                    return robot ? RobotEffect.apply(phrase, sampleRate: KokoroModel.sampleRate) : phrase
+                    return samples + [Float](repeating: 0, count: quiet)
                 }.value
                 guard generation == self.generation, !Task.isCancelled else { return }
                 guard let rendered, !rendered.isEmpty, self.player.schedule(rendered, last: index == parts.count - 1, finished: { [weak self] in

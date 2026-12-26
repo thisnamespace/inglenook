@@ -15,6 +15,14 @@ public struct VoiceSettings: Codable, Sendable, Equatable {
     /// The made voice that speaks, if it is still here.
     public var madeVoice: MadeVoice? { made.first { $0.id == speaksWith } }
 
+    /// The voice the speech model reads with (design pass, round 2, item 2): the made voice chosen, or
+    /// with nothing chosen at all, Emma or Heart (`MadeVoice.startingVoice(forLanguage:)`). Nil when
+    /// one of Apple's voices was chosen, which stays. Where the model can't run, Apple's voice reads.
+    public func readingVoice(language: String) -> MadeVoice? {
+        if let madeVoice { return madeVoice }
+        return identifier == nil ? MadeVoice.startingVoice(forLanguage: language) : nil
+    }
+
     /// Adds a made voice or changes the one with its id. False when there are too many.
     @discardableResult
     public mutating func save(_ voice: MadeVoice) -> Bool {
