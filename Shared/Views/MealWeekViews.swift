@@ -322,6 +322,12 @@ struct MealWeekView: View {
         let book = model.meals
         let lines = book.lines(on: day, for: nil, people: model.mealPeople)
         if day >= today { EveningRow(day: day, worked: rooms[day]) }
+        ForEach(book.elsewhereLines(on: day, people: model.mealPeople, calendar: .current)) { line in
+            Text(line.text)
+                .font(.subheadline)
+                .foregroundStyle(Brand.inkMuted)
+                .accessibilityIdentifier("meal-elsewhere-\(day)-\(line.slot.rawValue)")
+        }
         ForEach(MealSlot.allCases.filter { book.plan.meal(on: day, at: $0)?.dishes.isEmpty == false }, id: \.self) { slot in
             NavigationLink {
                 MealSlotEditor(day: day, slot: slot)
@@ -609,7 +615,7 @@ struct DishEditor: View {
             } footer: {
                 FooterText(people.isEmpty
                     ? "Add the family in Settings, People to say who is eating. Until then a recipe is bought as it stands."
-                    : "Leave someone off when they're out. A child counts as half a portion.")
+                    : "Leave someone off when they're out. For the same days each week, such as nursery, use Eats elsewhere in Settings, Meals. A child counts as half a portion.")
             }
             .lookRows()
 
@@ -741,8 +747,8 @@ struct DishEditor: View {
             draft = saved
         } else {
             // A new dish starts with everyone who isn't already eating something else here.
-            let taken = model.meals.plan.meal(on: day, at: slot)?.eaters ?? []
-            draft.eaters = model.mealPeople.map(\.id).filter { !taken.contains($0) }
+            // Someone who usually has this meal somewhere else, such as nursery, starts off it.
+            draft.eaters = model.meals.usualEaters(on: day, at: slot, people: model.mealPeople.map(\.id), calendar: .current)
         }
         original = draft
         // A form kept across a lock carries on as it was left, and counts as changed.

@@ -33,6 +33,10 @@ public struct MealBook: Codable, Sendable, Equatable {
     /// How busy the family said an evening is, by day, where they changed Inglenook's own word for
     /// it. Dropped two weeks after the day.
     public var evenings: [String: EveningRoom] = [:]
+    /// Who eats somewhere else, on which days and meals. Change one with `setElsewhere`.
+    public internal(set) var eatsElsewhere: [EatsElsewhere] = []
+
+    public mutating func removeElsewhere(_ id: EatsElsewhere.ID) { eatsElsewhere.removeAll { $0.id == id } }
 
     public static let empty = MealBook()
 
@@ -57,7 +61,7 @@ public struct MealBook: Codable, Sendable, Equatable {
         self.thisPerson = thisPerson
     }
 
-    enum CodingKeys: String, CodingKey { case recipes, plan, list, cupboard, shops, portions, thisPerson, outsideLists, tracking, prices, priceChecks, eaten, labels, evenings }
+    enum CodingKeys: String, CodingKey { case recipes, plan, list, cupboard, shops, portions, thisPerson, outsideLists, tracking, prices, priceChecks, eaten, labels, evenings, eatsElsewhere }
 
     /// Each part is read on its own, and each recipe on its own, so one thing a newer build wrote
     /// that this one can't read doesn't lose the rest of the book.
@@ -77,6 +81,7 @@ public struct MealBook: Codable, Sendable, Equatable {
         eaten = (try? c.decodeIfPresent([UUID].self, forKey: .eaten)) ?? []
         labels = (try? c.decodeIfPresent([Lenient<FoodLabel>].self, forKey: .labels))?.compactMap(\.value) ?? []
         evenings = ((try? c.decodeIfPresent([String: Lenient<EveningRoom>].self, forKey: .evenings)) ?? [:]).compactMapValues(\.value)
+        eatsElsewhere = (try? c.decodeIfPresent([Lenient<EatsElsewhere>].self, forKey: .eatsElsewhere))?.compactMap(\.value) ?? []
     }
 
     public var isEmpty: Bool { self == .empty }
