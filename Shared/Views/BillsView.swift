@@ -200,10 +200,10 @@ private struct BillRow: View {
             // A row that can't be changed is plain words, never a greyed-out button: it is there to be read.
             if model.canWriteReminders {
                 Button(action: open) { words }.buttonStyle(.plain)
+                    .accessibilityHint("Opens it to change")
             } else {
                 words
             }
-            .accessibilityHint("Opens it to change")
         }
         .swipeActions(allowsFullSwipe: false) {
             if model.canWriteReminders, reminder != nil {
