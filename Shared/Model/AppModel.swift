@@ -137,6 +137,11 @@ final class AppModel {
     /// How long each journey takes, from Apple Maps, by event id. In memory only, cleared on lock:
     /// never written to the vault (rule 6).
     var travelEstimates: [String: TravelEstimate] = [:]
+    /// The forecast, in memory only (`AppModel+Weather.swift`), and why there is none.
+    var weatherDays: [WeatherDay] = []
+    var weatherProblem: String?
+    @ObservationIgnored var weatherAsked: Date?
+    @ObservationIgnored var weatherAreaFound: (name: String, point: GeoPoint)?
     /// Where this device was at the last travel lookup. In memory only.
     var lastLocation: GeoPoint?
     /// Why there are no leave-by times, for Settings, Travel.
@@ -452,6 +457,7 @@ final class AppModel {
         // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
         SitWithMeSession.shared.forgetConversation()
         forgetTravel()
+        forgetWeather()
         lockWatch.locked()
         state = .locked
         syncConnector()
@@ -672,6 +678,7 @@ final class AppModel {
         reopenCapture = nil
         reopenSetUp = nil
         forgetTravel()
+        forgetWeather()
         saveNow()
         // Back to Today, where a fresh Inglenook opens on the welcome.
         selectedTab = .today
@@ -1396,6 +1403,8 @@ final class AppModel {
         await syncOutsideLists()
         guard stillOpen(mark) else { return }
         await checkPricesIfDue()
+        guard stillOpen(mark) else { return }
+        await syncWeather()
     }
 
     /// Something outside Inglenook changed the calendars or reminders: Apple's Calendar, or someone

@@ -26,6 +26,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     /// Web search through the brain chosen for Ask, when it is Claude, ChatGPT or Gemini on the
     /// user's own key, with the privacy shield (25 Dec 2026).
     case webSearch
+    /// Apple Weather for the family's area, for the week, the Board and Today (26 Dec 2026).
+    case weather
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -211,8 +213,19 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             // (rule 1 names Apple Maps, 13 Dec 2026). Apple gets the start and end of each journey.
             // Each lookup goes in the Sent log as "Apple Maps", with the time and no places. No brain
             // sees anything of it.
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+        ConnectorManifest(
+            id: .weather, name: "Weather",
+            reads: "The week's forecast for your area: home if you save it in Settings, Travel, or the home area in Settings, People",
+            writes: "Nothing. The forecast is kept in memory only, while Inglenook is open",
+            // WeatherKit makes the request itself, as MapKit does, so there is no host for NetworkGuard
+            // (rule 1 names Apple Weather). Apple gets the area, to about a kilometre. Each look-up goes
+            // in the Sent log as "Apple Weather". No brain sees anything of it.
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read)
     ]
+
+    /// Where a weather look-up goes, as the Sent log names it.
+    public static let appleWeatherDestination = "Apple Weather"
 
     /// Where a travel time lookup goes, as the Sent log names it.
     public static let appleMapsDestination = "Apple Maps"

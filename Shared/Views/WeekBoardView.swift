@@ -41,6 +41,7 @@ struct WeekBoardView: View {
             } else {
                 ForEach(week.days) { WeekDaySection(day: $0, now: now, clashes: clashes) }
             }
+            if week.days.contains(where: { model.weather(on: $0.date) != nil }) { AppleWeatherLink() }
         }
         .onChange(of: days, initial: true) { _, days in read(days) }
         // Again when the calendar changes, and when it is switched on.
@@ -82,6 +83,7 @@ private struct WeekColumn: View {
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isHeader)
             .accessibilityLabel((day.isToday ? "Today, " : "") + day.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+            WeatherLine(day: day.date).font(.caption)
             ForEach(day.events) { WeekEventCard(event: $0, day: day.date, clashes: clashes) }
             WeekExtras(day: day, font: .caption)
         }
@@ -135,6 +137,7 @@ private struct WeekDaySection: View {
     var body: some View {
         BoardSection((day.isToday ? "Today, " : "") + day.date.formatted(.dateTime.weekday(.wide).day().month(.wide))) {
             VStack(alignment: .leading, spacing: 12) {
+                WeatherLine(day: day.date).font(.subheadline)
                 if day.isEmpty { Text("Nothing on").foregroundStyle(Brand.inkMuted) }
                 ForEach(day.events) { event in
                     if event.id != day.events.first?.id { Divider() }
@@ -144,6 +147,38 @@ private struct WeekDaySection: View {
                 WeekExtras(day: day, font: .subheadline)
             }
             .boardCard()
+        }
+    }
+}
+
+/// A day's weather: the symbol, the high and rain where it is likely. Nothing where there is none.
+struct WeatherLine: View {
+    @Environment(AppModel.self) private var model
+    let day: Date
+
+    var body: some View {
+        if let weather = model.weather(on: day) {
+            Label {
+                Text(weather.short)
+            } icon: {
+                Image(systemName: weather.symbol).foregroundStyle(Brand.inkMuted)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isStaticText)
+            .accessibilityLabel(weather.spoken)
+        }
+    }
+}
+
+/// Apple's mark and its link to where the forecast comes from, which WeatherKit asks for wherever
+/// the weather shows. A link the user taps (rule 1).
+struct AppleWeatherLink: View {
+    var body: some View {
+        if let url = URL(string: "https://weatherkit.apple.com/legal-attribution.html") {
+            Link("\u{F8FF} Weather", destination: url)
+                .font(.footnote)
+                .frame(minHeight: 44)
+                .accessibilityLabel("Apple Weather, where the forecast comes from")
         }
     }
 }

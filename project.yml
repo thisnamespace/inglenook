@@ -52,6 +52,9 @@ targets:
         com.apple.developer.default-data-protection: NSFileProtectionComplete
         # Apple Health's nutrition figures, read and written on the device (meals plan, step 11b).
         com.apple.developer.healthkit: true
+        # Apple Weather, off until switched on in Connections. Needs WeatherKit switched on for the app id
+        # in Apple's developer site, under Capabilities and under App Services.
+        com.apple.developer.weatherkit: true
         # Shared with the widget and the share extension: holds only what rule 10 allows outside the
         # vault, which includes Capture's sealed inbox.
         com.apple.security.application-groups: [group.com.thisnamespace.inglenook]
@@ -207,6 +210,9 @@ targets:
         com.apple.security.personal-information.photos-library: true
         # Leave-by times from where the Mac is, only if Travel times is on and no home is saved (2.11).
         com.apple.security.personal-information.location: true
+        # Apple Weather, off until switched on in Connections. Needs WeatherKit switched on for the app id
+        # in Apple's developer site, under Capabilities and under App Services.
+        com.apple.developer.weatherkit: true
         # Enhanced Security, version 2: a hardened heap, read-only dyld state and the platform
         # restrictions. Memory tagging (A19 and M5 chips on) runs in soft mode: a memory bug
         # writes a crash report instead of stopping the app, until those reports are read.

@@ -82,7 +82,7 @@ struct ConnectionsView: View {
         switch manifest.id {
         case .calendar, .reminders, .photos, .health, .messages, .mail, .invites, .shortcuts: return .apple
         // Apple Maps gets the start and end of each journey.
-        case .travel: return .beyond
+        case .travel, .weather: return .beyond
         default: return .own
         }
     }
@@ -103,6 +103,7 @@ struct ConnectionsView: View {
         case .checkIns: "checkmark.bubble"
         case .profiles: "person.crop.circle"
         case .travel: "car"
+        case .weather: "cloud.sun"
         case .meals: "fork.knife"
         case .health: "heart"
         case .foodLabels: "barcode"
@@ -886,6 +887,16 @@ struct ConnectorView: View {
                 } footer: {
                     FooterText("No brain sees anything of it. Directions works without it: it only hands a place to the maps app you tap.")
                 }
+            }
+
+            if manifest.id == .weather {
+                Section {
+                    if let problem = model.weatherProblem { NoticeRow(problem, kind: .warning) }
+                    AppleWeatherLink()
+                } footer: {
+                    FooterText("Shows on the Board, its week and Today. Apple gets your area, to about a kilometre, once an hour at most while Inglenook is open.")
+                }
+                .task(id: grant.access) { await model.syncWeather() }
             }
 
             if manifest.id == .capture {

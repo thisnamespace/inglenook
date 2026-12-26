@@ -83,6 +83,7 @@ struct BoardView: View {
         let meals = model.meals.lines(on: MealDay.stamp(now, calendar: .current), for: nil, people: model.mealPeople)
         return VStack(alignment: .leading, spacing: 24) {
             header(now)
+            if !showsWeek { weather(now) }
             Picker("Show", selection: $showsWeek) {
                 Text("Day").tag(false)
                 Text("Week").tag(true)
@@ -127,6 +128,16 @@ struct BoardView: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// Today's weather, under the date.
+    @ViewBuilder private func weather(_ now: Date) -> some View {
+        if model.weather(on: now) != nil {
+            HStack(spacing: 16) {
+                WeatherLine(day: now).font(.title3)
+                AppleWeatherLink()
+            }
+        }
     }
 
     // MARK: The day
