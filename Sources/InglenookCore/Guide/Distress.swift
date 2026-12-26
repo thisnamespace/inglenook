@@ -4,7 +4,7 @@ import Foundation
 /// asked of a brain, in Ask, Sit with me and "Sort into tasks". Plain code on the device: nothing is
 /// kept, sent or logged, and nothing about it goes to the brain. Conservative on purpose: only
 /// phrases that are hard to read any other way, so "this week is killing me" shows nothing.
-/// The list was checked by Michael (26 Dec 2026); add to it only with his yes.
+/// Written 26 Dec 2026 for Michael to review: change it only with his yes.
 public enum DistressCheck {
     /// Each phrase is matched as whole words, after `normalise`: lower case, apostrophes dropped
     /// ("don't" is "dont"), and anything else that isn't a letter or digit read as a space.
