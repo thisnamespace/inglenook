@@ -15,7 +15,7 @@ public final class CoalescedSave {
     private var pending: Task<Void, Never>?
     private var action: (@MainActor () -> Void)?
 
-    public init(delay: Duration = .seconds(1)) {
+    nonisolated public init(delay: Duration = .seconds(1)) {
         self.delay = delay
     }
 

@@ -502,7 +502,7 @@ final class AppModel {
 
     /// Saves come together: the vault is sealed and written whole, and a text field bound to it
     /// would otherwise write it for every letter typed. See `CoalescedSave`.
-    @ObservationIgnored private let saves = CoalescedSave(delay: .seconds(1))
+    private let saves = CoalescedSave(delay: .seconds(1))
 
     /// Saves the vault within a second, once for all the changes made in that time. Locking,
     /// leaving for the background and erasing call `saveNow()` instead, so nothing is lost.
