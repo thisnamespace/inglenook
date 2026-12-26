@@ -95,4 +95,69 @@ struct RepositoryRulesTests {
             #expect(hasRow, "README.md has no row that starts with \(manifest.name)")
         }
     }
+
+    /// The README once collected repeated rows and bullets: a union merge kept both sides of a line
+    /// two branches had changed. No table row may share its first cell with another row of the same
+    /// table, and no bullet or numbered step may start with the same eight words as another.
+    /// Code blocks are left out.
+    @Test func theReadmeRepeatsNoRowOrBullet() throws {
+        let readme = try String(contentsOf: Self.repo.appendingPathComponent("README.md"), encoding: .utf8)
+        #expect(Self.repeatedLines(in: readme).isEmpty, "README.md repeats: \(Self.repeatedLines(in: readme))")
+    }
+
+    /// The check above, on invented text, so a check that finds nothing can't pass by mistake.
+    @Test func aRepeatedRowOrBulletIsFound() {
+        let text = """
+        | Source | Reads |
+        | --- | --- |
+        | Calendars | Events |
+        | Calendars | Events, and more |
+
+        | Level | Shows |
+        | --- | --- |
+        | Off | Nothing |
+
+        - Opens on a walk-through the first time: the promise in three lines.
+        - Opens on a walk-through the first time: the promise in three lines, then a question.
+        - Locks behind Face ID.
+
+        ```sh
+        - not a bullet
+        - not a bullet
+        ```
+        """
+        #expect(Self.repeatedLines(in: text) == [
+            "| Calendars | Events, and more |",
+            "- Opens on a walk-through the first time: the promise in three lines, then a question."
+        ])
+        #expect(Self.repeatedLines(in: "| A | B |\n| --- | --- |\n| Off | x |\n\n| C | D |\n| --- | --- |\n| Off | y |").isEmpty,
+                "the same first cell in two tables is fine")
+    }
+
+    /// Every row or bullet that repeats an earlier one, in order.
+    static func repeatedLines(in text: String) -> [String] {
+        var repeated: [String] = []
+        var inCode = false
+        var rowsInTable = Set<String>()
+        var bullets = Set<String>()
+        for line in text.components(separatedBy: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("```") { inCode.toggle(); continue }
+            if inCode { continue }
+            guard trimmed.hasPrefix("|") else {
+                rowsInTable = []
+                let words = trimmed.split(separator: " ")
+                guard let first = words.first,
+                      first == "-" || first == "*" || (first.hasSuffix(".") && Int(first.dropLast()) != nil) else { continue }
+                let key = words.dropFirst().prefix(8).joined(separator: " ").lowercased()
+                if !bullets.insert(key).inserted { repeated.append(line) }
+                continue
+            }
+            let firstCell = trimmed.split(separator: "|", omittingEmptySubsequences: false).dropFirst().first
+                .map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+            if firstCell.allSatisfy({ $0 == "-" || $0 == ":" }) { continue }
+            if !rowsInTable.insert(firstCell.lowercased()).inserted { repeated.append(line) }
+        }
+        return repeated
+    }
 }
