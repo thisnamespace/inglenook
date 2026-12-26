@@ -40,7 +40,7 @@ public enum EveningRules {
                 .map { (start: max($0.start, opens), end: min($0.end, closes)) }
                 .sorted { $0.start < $1.start }
             rooms[day] = spans.isEmpty ? .free
-                : minutes(spans) >= busyMinutes || Set(spans.map(\.start)).count > 1 ? .busy : .some
+                : minutes(spans) >= busyMinutes || Set(spans.map { $0.start }).count > 1 ? .busy : .some
         }
         return rooms
     }
