@@ -34,6 +34,7 @@ struct RoughDaySheet: View {
                         .font(.footnote)
                 }
             }
+            .lookPage()
             .navigationTitle("Rough day")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

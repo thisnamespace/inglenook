@@ -109,7 +109,7 @@ struct BoardView: View {
         VStack(alignment: .leading, spacing: 4) {
             // The brand's display serif: New York, the system's own.
             Text(now, format: .dateTime.weekday(.wide).day().month(.wide))
-                .font(.system(.largeTitle, design: .serif, weight: .semibold))
+                .font(BrandLook.shared.display(.largeTitle, weight: .semibold))
                 .accessibilityIdentifier("board.date")
             Text(now, format: .dateTime.hour().minute())
                 .font(.title2.monospacedDigit())

@@ -86,6 +86,7 @@ struct ReadingList<Content: View>: View {
             } else {
                 List { content }
                     .contentMargins(.horizontal, margin, for: .scrollContent)
+                    .lookPage()
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -108,6 +109,7 @@ struct ReadingList<Content: View>: View {
                 }
             }
         }
+        .lookPage()
     }
 
     /// The space each side of one list's rows that keeps them to the reading width, and never

@@ -67,6 +67,7 @@ struct DayShareSheet: View {
                     FooterText("Nothing goes until you tap Share and pick an app.")
                 }
             }
+            .lookPage()
             .navigationTitle("Share the day")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

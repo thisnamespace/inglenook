@@ -20,6 +20,8 @@ struct InglenookApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                // The look chosen in Settings, Look. Standard sets nothing.
+                .lookRoot()
                 // A confirmed message, email or invite opens in iOS's own sheet, from any tab.
                 .outboundSheet()
                 .environment(model)
@@ -92,6 +94,7 @@ struct InglenookApp: App {
         // whenever the app is.
         Settings {
             RootView(unlocked: { SettingsView() })
+                .lookRoot()
                 .environment(model)
                 .frame(minWidth: 560, minHeight: 600)
         }
@@ -211,7 +214,7 @@ struct PrivacyCover: View {
             VStack(spacing: 16) {
                 StillMark()
                 Text("Inglenook")
-                    .font(.system(.title, design: .serif, weight: .semibold))
+                    .font(BrandLook.shared.display(.title, weight: .semibold))
             }
         }
         .ignoresSafeArea()
@@ -414,7 +417,7 @@ struct LockView: View {
             StillMark()
             // The brand's serif: the lock screen is one of the places the name is set in it.
             Text("Inglenook is locked")
-                .font(.system(.title, design: .serif, weight: .semibold))
+                .font(BrandLook.shared.display(.title, weight: .semibold))
                 .multilineTextAlignment(.center)
             Text("Your family's data is encrypted on this device. Unlock with Face ID, Touch ID or your passcode.")
                 .foregroundStyle(Brand.inkMuted)

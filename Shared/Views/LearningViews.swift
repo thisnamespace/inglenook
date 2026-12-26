@@ -168,6 +168,7 @@ struct CheckInDayEditor: View {
                     }
                 }
             }
+            .lookPage()
             .navigationTitle(CheckInText.day(entry.day))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -315,6 +316,7 @@ struct CheckInKnownView: View {
             .confirmationDialog("Delete all history for this check-in?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Delete all history", role: .destructive) { Task { await model.clearHistory(checkIn) } }
             }
+            .lookPage()
         }
     }
 

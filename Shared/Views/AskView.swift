@@ -111,6 +111,7 @@ struct AskPage: View {
                 FooterText("This phone can't run Apple's on-device brain, so Inglenook reads the date and time itself and shows you the event to check before it's added. Another brain can answer questions.")
             }
         }
+        .lookPage()
     }
 
     private func quickAdd(_ phrase: String) {
@@ -280,6 +281,7 @@ struct ConversationThread: View {
                     }
                 }
             }
+            .lookPage()
             #if os(iOS)
             // A turn's bubbles and the rows under them sit close, as one exchange.
             .listSectionSpacing(12)

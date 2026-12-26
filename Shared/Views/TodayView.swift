@@ -806,6 +806,7 @@ struct GoToDateSheet: View {
                     .accessibilityHint("Goes back to today")
                 }
             }
+            .lookPage()
             .navigationTitle("Go to date")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

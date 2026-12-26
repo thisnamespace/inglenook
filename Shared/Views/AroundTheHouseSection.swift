@@ -88,6 +88,7 @@ struct AroundTheHouseMoreView: View {
                 FooterText("Each shows on Today once it is on or has something in it. Settings has them too.")
             }
         }
+        .lookPage()
         .navigationTitle("Around the house")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -141,6 +142,7 @@ struct AllCollectionsView: View {
             }
         }
         .navigationTitle("Collections")
+        .lookPage()
     }
 }
 

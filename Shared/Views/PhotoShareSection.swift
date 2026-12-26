@@ -149,6 +149,7 @@ private struct AlbumPicker: View {
                 }
                 if let failure { Section { NoticeRow(failure, kind: .problem) } }
             }
+            .lookPage()
             .navigationTitle(ids.count == 1 ? "Put 1 photo in an album" : "Put \(ids.count) photos in an album")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

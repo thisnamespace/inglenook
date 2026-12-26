@@ -94,6 +94,7 @@ struct BillsView: View {
         } message: {
             Text(error ?? "")
         }
+        .lookPage()
     }
 
     @ViewBuilder private func sums(_ items: [DueItem]) -> some View {
@@ -352,6 +353,7 @@ struct BillForm: View {
                     Section { NoticeRow(error, kind: .problem) }
                 }
             }
+            .lookPage()
             .navigationTitle(subject.item == nil ? "New bill or renewal" : "Bill or renewal")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -442,6 +444,7 @@ private struct FoundBillsView: View {
                     Section { NoticeRow(error, kind: .problem) }
                 }
             }
+            .lookPage()
             .navigationTitle("Found in the picture")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

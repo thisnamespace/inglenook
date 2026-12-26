@@ -158,6 +158,7 @@ struct WebSearchSettingsView: View {
             perQuestion = settings.perQuestion
             perDay = settings.perDay
         }
+        .lookPage()
     }
 
     /// What "near me" may say. Nothing until chosen, and it can show the exact words first.

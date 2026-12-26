@@ -356,6 +356,7 @@ struct ProfileEditor: View {
                 ? "This is you on this device. Everything in it goes, including what Inglenook learned, and Inglenook starts a new, empty Me next time it opens. Calendars and person tags are not touched."
                 : "Everything in it goes, including what Inglenook learned. Calendars and person tags are not touched.")
         }
+        .lookPage()
     }
 
     private func tagSection(_ field: FamilyProfile.Field, in profile: FamilyProfile) -> some View {
@@ -670,6 +671,7 @@ struct FindTimeView: View {
             .sheet(item: $editor, onDismiss: { version += 1 }) { seed in
                 EventEditorView(seed: seed)
             }
+            .lookPage()
         }
     }
 

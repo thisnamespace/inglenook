@@ -88,6 +88,7 @@ struct DaysOutView: View {
                            : "Ideas get better as you say how each day went. It stays on this device, and no AI sees it.")
             }
         }
+        .lookPage()
         .navigationTitle("Days out")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -466,6 +467,7 @@ struct OutingHistoryView: View {
         }
         .pushedTitle("Days out so far")
         .sheet(item: $editing) { OutingForm(outing: $0) }
+        .lookPage()
     }
 
     /// "Saturday 1 May 2027. Alex: Loved it. Sam: Fine."
@@ -520,6 +522,7 @@ private struct OutingForm: View {
                     FooterText("Never shared with your family's phones, and left out of anything a cloud AI is told.")
                 }
             }
+            .lookPage()
             .onAppear { onlyMe = model.vault.onlyMe.isMarked(.outing, outing.id.uuidString) }
             .navigationTitle("Day out")
             #if os(iOS)

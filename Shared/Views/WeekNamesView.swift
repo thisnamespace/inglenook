@@ -77,6 +77,7 @@ struct WeekNamesView: View {
             }
         }
         .navigationTitle("Week names")
+        .lookPage()
     }
 
     private func rename(at index: Int, to text: String) {

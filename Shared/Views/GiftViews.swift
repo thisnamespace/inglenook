@@ -56,6 +56,7 @@ struct GiftsView: View {
         }
         .navigationTitle("Gift ideas")
         .sheet(item: $draft) { GiftDraftView(draft: $0.draft) }
+        .lookPage()
     }
 
     private func summary(_ person: GiftPerson, _ book: GiftBook) -> String {
@@ -103,6 +104,7 @@ struct GiftDraftView: View {
                 }
                 if let problem { Section { NoticeRow(problem, kind: .problem) } }
             }
+            .lookPage()
             .navigationTitle("Gift idea")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -242,6 +244,7 @@ struct GiftPersonView: View {
         } message: {
             Text("What you've bought and given goes too. Their profile in People isn't touched.")
         }
+        .lookPage()
     }
 
     /// Plain code on this device: their ideas, gaps in their collections and what they like. The list

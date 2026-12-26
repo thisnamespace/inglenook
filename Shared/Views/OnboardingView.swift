@@ -70,6 +70,7 @@ struct OnboardingView: View {
                     // A new list for each question, so it opens at the top, on the choices, and
                     // not where the last one was scrolled to.
                     .id(step)
+                    .lookPage()
                 }
             }
             // The progress is in the bar at the largest sizes, where iOS keeps it small.
@@ -600,7 +601,7 @@ private struct QuestionHeader: View {
             }
             // Onboarding is one of the places the serif appears (docs/design/brand.md).
             Text(question)
-                .font(.system(.title, design: .serif, weight: .semibold))
+                .font(BrandLook.shared.display(.title, weight: .semibold))
                 // A long question wraps: the row was measured for fewer lines and cut it short.
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
@@ -717,7 +718,7 @@ private struct WelcomeIntro<Start: View>: View {
                         .padding(.top, 24)
                     VStack(spacing: 8) {
                         Text(OnboardingStep.welcome.question)
-                            .font(.system(.largeTitle, design: .serif, weight: .semibold))
+                            .font(BrandLook.shared.display(.largeTitle, weight: .semibold))
                             .multilineTextAlignment(.center)
                             .accessibilityAddTraits(.isHeader)
                         Text(OnboardingStep.welcome.detail)
@@ -765,6 +766,7 @@ private struct WelcomeIntro<Start: View>: View {
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height.rounded() } action: { _, height in
             if abs(height - contentHeight) >= 2 { contentHeight = height }
         }
+        .lookPage()
     }
 }
 

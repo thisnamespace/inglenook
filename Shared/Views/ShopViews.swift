@@ -97,6 +97,7 @@ struct ShopsSettingsView: View {
             }
         }
         .navigationTitle("Shops")
+        .lookPage()
     }
 
     private func rulePicker(_ label: String, subject: ShopRule.Subject, value: String = "", none: String, rules: ShopRules,
@@ -260,6 +261,7 @@ struct ShopListView: View {
             }
         }
         .pushedTitle(shop?.name ?? "No shop yet")
+        .lookPage()
     }
 }
 
@@ -390,6 +392,7 @@ struct GroceryItemView: View {
             brand = book.list.items.first { $0.id == itemID }?.brand ?? ""
         }
         .onDisappear { saveBrand() }
+        .lookPage()
     }
 
     private func saveBrand() {

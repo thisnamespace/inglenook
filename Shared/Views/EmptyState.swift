@@ -312,6 +312,7 @@ struct HowThisWorksLink: View {
                     Text(paragraph)
                 }
             }
+            .lookPage()
             .navigationTitle(title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -321,11 +322,14 @@ struct HowThisWorksLink: View {
 }
 
 /// The page and card colours of a grouped list, for a screen Inglenook lays out itself (the Board,
-/// Now), so it sits on the same ground as the lists beside it.
+/// Now), so it sits on the same ground as the lists beside it. Both follow the look chosen in
+/// Settings, Look, and are the system's own with Standard.
 enum Surface {
     static var page: Color { Brand.page }
 
-    static var card: Color {
+    static var card: Color { BrandLook.shared.card ?? systemCard }
+
+    static var systemCard: Color {
         #if os(iOS)
         Color(uiColor: .secondarySystemGroupedBackground)
         #else

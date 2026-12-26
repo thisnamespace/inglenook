@@ -34,7 +34,7 @@ struct NowView: View {
                 VStack(spacing: 36) {
                     // The serif, as on the Board's date (docs/design/brand.md).
                     Text(now.formatted(.dateTime.hour().minute()))
-                        .font(.system(.largeTitle, design: .serif, weight: .semibold))
+                        .font(BrandLook.shared.display(.largeTitle, weight: .semibold))
                         .monospacedDigit()
                         .contentTransition(.numericText())
                         .accessibilityLabel("Now, \(now.formatted(.dateTime.hour().minute()))")

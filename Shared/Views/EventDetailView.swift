@@ -139,6 +139,7 @@ struct EventDetailView: View {
                     }
                 }
             }
+            .lookPage()
             .confirmationDialog("Who is it for?", isPresented: $askingOwnerDays, titleVisibility: .visible) {
                 Button("Every day it repeats") { setOwner(wholeSeries: true) }
                 Button("Only this one") { setOwner(wholeSeries: false) }

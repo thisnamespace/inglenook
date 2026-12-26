@@ -42,6 +42,7 @@ struct CloudConsentSheet: View {
                         : "These are \(summary.recipient)'s terms, not Inglenook's. You can take this back in Settings, Brain.")
                 }
             }
+            .lookPage()
             .navigationTitle("Send to \(summary.recipient)?")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

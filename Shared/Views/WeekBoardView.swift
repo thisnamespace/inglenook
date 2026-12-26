@@ -156,7 +156,7 @@ private struct WeekColumn: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(day.isToday ? Brand.tileInk : Brand.inkMuted)
                 Text(day.date, format: .dateTime.day())
-                    .font(.system(.title2, design: .serif, weight: day.isToday ? .bold : .semibold))
+                    .font(BrandLook.shared.display(.title2, weight: day.isToday ? .bold : .semibold))
                     .foregroundStyle(past ? Brand.inkMuted : Color.primary)
                 // In words as well as weight, so today doesn't rest on how bold a number is.
                 if day.isToday { Text("Today").font(.caption.weight(.semibold)).foregroundStyle(Brand.tileInk) }

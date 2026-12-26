@@ -89,6 +89,7 @@ struct FoodLabelsView: View {
                 FooterText(FoodLabels.credit)
             }
         }
+        .lookPage()
         .navigationTitle("Food labels")
         #if os(iOS)
         .sheet(isPresented: $scanning) {
@@ -200,6 +201,7 @@ struct FoodLabelView: View {
         .onDisappear {
             if loaded, let label = model.meals.label(barcode: barcode) { save(label) }
         }
+        .lookPage()
     }
 
     /// Each figure the packet gave, in the order a label prints them.

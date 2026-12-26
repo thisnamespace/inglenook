@@ -30,6 +30,7 @@ struct OnlyMeView: View {
             }
         }
         .navigationTitle("Only me")
+        .lookPage()
     }
 
     @ViewBuilder private func choices(list: Bool) -> some View {

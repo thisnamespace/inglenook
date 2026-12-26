@@ -57,6 +57,7 @@ struct TidyView: View {
         } message: { batch in
             Text(warning(batch))
         }
+        .lookPage()
     }
 
     @ViewBuilder

@@ -115,9 +115,12 @@ struct LookTests {
     /// Standard sets nothing and the other looks set their page in one place.
     @Test func everyFormAndListTakesTheLook() throws {
         let files = try RepositoryRulesTests.swiftFiles(in: ["Shared"])
+        // The share extension's sheet keeps the standard look, as the widget does: it is built
+        // without InglenookCore and never reads the vault's choice.
+        let standardOnly = ["Shared/Capture/ShareSheetView.swift"]
         // Owned by the helper making the Robot voice on 26 Dec 2026, so not changed with the rest.
         // Take each off this list as `.lookPage()` is added to it.
-        let waiting = ["Shared/Views/MakeVoiceView.swift", "Shared/Views/VoiceSettingsSection.swift"]
+        let waiting = ["Shared/Views/MakeVoiceView.swift", "Shared/Views/VoiceSettingsSection.swift"] + standardOnly
         var found = 0
         var missing: [String] = []
         for file in files where !waiting.contains(where: { file.path.hasSuffix($0) }) {
@@ -142,6 +145,7 @@ struct LookTests {
             }
             .navigationTitle("Look")
             .toolbar { Button("Done") { } }
+            .alert("Stop?", isPresented: $asking) { Button("Stop") { } } message: { Text("Sure?") }
             .lookPage()
         }
         var other: some View { List(items) { Text($0) }.listStyle(.plain) }
@@ -149,7 +153,7 @@ struct LookTests {
         """#
         let found = SwiftScan.containers(in: source)
         #expect(found.map(\.kind) == ["Form", "List"])
-        #expect(found.first?.modifiers == ["navigationTitle", "toolbar", "lookPage"])
+        #expect(found.first?.modifiers == ["navigationTitle", "toolbar", "alert", "lookPage"])
         #expect(found.first?.line == 3)
         #expect(found.last?.modifiers == ["listStyle"])
     }
@@ -218,7 +222,16 @@ enum SwiftScan {
             i = end
             while true {
                 let j = skipSpace(chars, i, newlines: false)
-                guard j < chars.count, chars[j] == "(" || chars[j] == "{", let close = matching(chars, j) else { break }
+                if j < chars.count, chars[j] == "(" || chars[j] == "{", let close = matching(chars, j) {
+                    i = close
+                    continue
+                }
+                // A labelled trailing closure: `} message: {`.
+                var k = j
+                while k < chars.count, isIdentifierPart(chars[k]) { k += 1 }
+                guard k > j, k < chars.count, chars[k] == ":" else { break }
+                let b = skipSpace(chars, k + 1, newlines: false)
+                guard b < chars.count, chars[b] == "{", let close = matching(chars, b) else { break }
                 i = close
             }
         }

@@ -73,6 +73,7 @@ struct NoticedView: View {
         }
         .pushedTitle("What have you noticed?")
         .onAppear { if shown == nil { prepare() } }
+        .lookPage()
     }
 
     /// What plain code can already see on this device, before any AI is asked: how many days out,

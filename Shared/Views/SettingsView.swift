@@ -67,6 +67,7 @@ struct ConnectionsView: View {
             }
         }
         .navigationTitle("Connections")
+        .lookPage()
     }
 
     /// Off, Read, or Read and write. A planned source says nothing: its section does.
@@ -260,6 +261,12 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    // This device's own look: Standard is Apple's, and sets no colour.
+                    NavigationLink {
+                        LookSettingsView()
+                    } label: {
+                        SettingsRow("Look", value: model.vault.app.look.name, systemImage: "paintpalette", tint: .gray)
+                    }
                     NavigationLink {
                         VoiceSettingsView()
                     } label: {
@@ -300,6 +307,7 @@ struct SettingsView: View {
                     FooterText("Asks first. Your calendars and reminders are not touched.")
                 }
             }
+            .lookPage()
             // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
             .reopensKeptPlace(.settings)
             #if DEBUG
@@ -512,6 +520,7 @@ struct BrainSettingsView: View {
             checkResult = nil
             offered = []
         }
+        .lookPage()
     }
 
     /// Checks the connection to Ollama, and fills the model list from the answer.
@@ -636,6 +645,7 @@ struct FeatureBrainView: View {
             }
         }
         .pushedTitle(feature.name)
+        .lookPage()
     }
 
     private var footer: String {
@@ -759,6 +769,7 @@ struct BrainKeyView: View {
             }
             BrainKeySection(kind: kind)
         }
+        .lookPage()
         .navigationTitle(kind.name)
         #if os(iOS)
         .navigationBarTitleDisplayMode(textSize.isAccessibilitySize ? .inline : .automatic)
@@ -961,6 +972,7 @@ struct ConnectorView: View {
 
         }
         .pushedTitle(manifest.name)
+        .lookPage()
     }
 
     /// One line of What it does: a small muted label over its sentence, both from the leading edge.
@@ -1124,6 +1136,7 @@ struct SharedWithOthersView: View {
             }
         }
         .pushedTitle("Shared outside the family")
+        .lookPage()
     }
 }
 
@@ -1180,6 +1193,7 @@ struct PeopleView: View {
         .navigationTitle("People")
         // Names feed the briefing, so bring the widget and notifications up to date.
         .onDisappear { Task { await model.refresh() } }
+        .lookPage()
     }
 }
 
@@ -1278,6 +1292,7 @@ struct BriefingSettingsView: View {
         // iOS's Show Previews for Inglenook, read each time the screen opens, since it is changed in
         // the Settings app. Notifications follow it, so this screen says what it is set to.
         .task { showPreviews = await Self.readShowPreviews() }
+        .lookPage()
     }
 
     @State private var showPreviews: ShowPreviews?
@@ -1475,6 +1490,7 @@ struct KnowsView: View {
             }
         }
         .pushedTitle("What Inglenook knows")
+        .lookPage()
     }
 }
 
@@ -1541,6 +1557,7 @@ struct FactEditor: View {
                 }
             }
         }
+        .lookPage()
         .navigationTitle("Fact")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -1629,6 +1646,7 @@ struct LedgerView: View {
         } message: {
             Text("The record of what left this device is deleted and can't be brought back. The log then says the day it was cleared. Nothing else changes.")
         }
+        .lookPage()
     }
 }
 
@@ -1669,6 +1687,7 @@ struct ConnectorHelpView: View {
         }
         .formStyle(.grouped)
         .pushedTitle("Connect Claude Desktop")
+        .lookPage()
     }
 }
 #endif
@@ -1710,5 +1729,6 @@ struct ActionLogView: View {
         } message: {
             Text("The record of changes made without asking is deleted and can't be brought back. The changes themselves stay.")
         }
+        .lookPage()
     }
 }

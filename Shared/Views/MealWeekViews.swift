@@ -296,6 +296,7 @@ struct MealWeekView: View {
         .keepsPlaceOnLock { place in
             if let first = self.days.first { place.mealWeek = MealWeekPlace(week: first) }
         }
+        .lookPage()
     }
 
     private func readEvenings(_ days: [String]) {
@@ -518,6 +519,7 @@ struct MealSlotEditor: View {
         .keepsPlaceOnLock { place in
             place.mealWeek = MealWeekPlace(week: day, slot: KeptMealSlot(day: day, slot: slot))
         }
+        .lookPage()
     }
 }
 
@@ -648,6 +650,7 @@ struct DishEditor: View {
                 }
             }
         }
+        .lookPage()
         .navigationTitle(dishID == nil ? "New dish" : "Dish")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -819,6 +822,7 @@ struct SwapEditor: View {
                 TipText("One on each line, for one portion, such as \"2 veggie sausages\".")
             }
         }
+        .lookPage()
         .navigationTitle(swapID == nil ? "New swap" : "Swap")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

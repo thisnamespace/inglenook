@@ -216,6 +216,7 @@ struct CaptureView: View {
                 place.capture = KeptCapture.keeping(drafts, formDraftID: form?.draftID)
             }
             .onAppear { reopenForm() }
+            .lookPage()
         }
         // Add's form, over the sheet. Saving it is the tap a capture always waits for (rule 4).
         .sheet(item: $form) { open in

@@ -116,6 +116,7 @@ struct GroceryListView: View {
         .task { await model.syncOutsideLists() }
         .refreshable { await model.syncOutsideLists() }
         .onChange(of: model.meals.list) { Task { await model.syncOutsideLists() } }
+        .lookPage()
     }
 
     private func add() {
@@ -302,6 +303,7 @@ struct GroceryBuildView: View {
             }
         }
         .pushedTitle("From the meals")
+        .lookPage()
     }
 }
 
@@ -334,6 +336,7 @@ struct CupboardView: View {
             }
         }
         .pushedTitle("In the cupboard")
+        .lookPage()
     }
 
     private func add() {

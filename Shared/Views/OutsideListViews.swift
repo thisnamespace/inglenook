@@ -19,6 +19,7 @@ struct OutsideListsView: View {
         }
         .scrollDismissesKeyboard(.immediately)
         .pushedTitle("Add by voice")
+        .lookPage()
     }
 }
 

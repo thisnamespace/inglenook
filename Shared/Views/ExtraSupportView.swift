@@ -30,6 +30,7 @@ struct ExtraSupportView: View {
             }
         }
         .pushedTitle("Extra support")
+        .lookPage()
     }
 }
 

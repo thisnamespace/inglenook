@@ -187,6 +187,7 @@ struct CheckInSheet: View {
                     }
                 }
             }
+            .lookPage()
             .navigationTitle("Check-in")
             // Ask for a suggestion in History hands the question to Ask: close so Ask shows.
             .onChange(of: IntentInbox.shared.pendingAsk) { _, ask in
@@ -273,6 +274,7 @@ struct CheckInsSettingsView: View {
             }
         }
         .sheet(item: $editing) { checkIn in CheckInEditor(checkIn: checkIn) }
+        .lookPage()
     }
 }
 
@@ -449,6 +451,7 @@ struct CheckInEditor: View {
                     FooterText(lockScreenNote)
                 }
             }
+            .lookPage()
             .navigationTitle(isNew ? "New check-in" : "Check-in")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -589,6 +592,7 @@ struct CheckInHistoryView: View {
         .sheet(item: Binding(get: { correcting.map(DayToCorrect.init) }, set: { correcting = $0?.entry })) { item in
             CheckInDayEditor(checkIn: checkIn, entry: item.entry)
         }
+        .lookPage()
     }
 
     private struct DayToCorrect: Identifiable {

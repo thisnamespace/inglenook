@@ -92,5 +92,6 @@ struct ShieldRulesView: View {
             }
         }
         .pushedTitle("What is taken out")
+        .lookPage()
     }
 }

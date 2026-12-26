@@ -74,6 +74,7 @@ struct CaptureAskSheet: View {
                     }
                 }
             }
+            .lookPage()
             .navigationTitle("Ask \(brain.kind.noun)")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

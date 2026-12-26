@@ -106,6 +106,7 @@ struct BackupView: View {
         } message: {
             Text("Settings, people, skills, check-ins and what Inglenook knows are replaced by the copy's. Your calendars, reminders and photos are not touched.")
         }
+        .lookPage()
     }
 
     private func make() {

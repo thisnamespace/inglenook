@@ -125,6 +125,7 @@ struct StarsSettingsView: View {
         }
         .navigationTitle("Chore stars")
         .sheet(item: $editing) { RewardForm(subject: $0) }
+        .lookPage()
     }
 
     /// What stars can be traded for. You name each one and set its stars; Inglenook suggests none.
@@ -216,6 +217,7 @@ struct RewardForm: View {
                     }
                 }
             }
+            .lookPage()
             .navigationTitle(subject.reward == nil ? "New reward" : "Reward")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -311,6 +313,7 @@ struct ChildChoresView: View {
         } message: { reward in
             Text("A grown-up agrees with Face ID or the passcode. \(person) keeps \(StarWords.count(book.total(for: person) - reward.stars)).")
         }
+        .lookPage()
     }
 
     /// The prize at the top: the child's own colour behind the star, the count beside it, and what
@@ -561,6 +564,7 @@ struct StarsHistoryView: View {
         } message: {
             Text("Every star and everything traded is cleared. Rewards and who collects stay.")
         }
+        .lookPage()
     }
 
     /// The chore's title, read live from Reminders. An award keeps only the id (rule 6).
