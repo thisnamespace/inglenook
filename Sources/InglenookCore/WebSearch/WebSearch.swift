@@ -31,6 +31,9 @@ public struct WebSearchSettings: Codable, Sendable, Hashable {
     /// Searches run on `day`.
     public var day: String
     public var searchesToday: Int
+    /// What a search "near me" may say about where you are, and what that is worked out from.
+    public var nearby: SearchAreaLevel = .nothing
+    public var nearbyFrom: SearchAreaSource = .home
 
     public init(kind: BrainKind = .claude, perQuestion: Int = 3, perDay: Int = 20, agreedAt: Date? = nil, day: String = "",
                 searchesToday: Int = 0) {
@@ -44,7 +47,7 @@ public struct WebSearchSettings: Codable, Sendable, Hashable {
 
     public static let off = WebSearchSettings()
 
-    enum CodingKeys: String, CodingKey { case kind, perQuestion, perDay, agreedAt, day, searchesToday }
+    enum CodingKeys: String, CodingKey { case kind, perQuestion, perDay, agreedAt, day, searchesToday, nearby, nearbyFrom }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -57,6 +60,9 @@ public struct WebSearchSettings: Codable, Sendable, Hashable {
         agreedAt = kind == nil ? nil : try c.decodeIfPresent(Date.self, forKey: .agreedAt)
         day = try c.decodeIfPresent(String.self, forKey: .day) ?? ""
         searchesToday = max(try c.decodeIfPresent(Int.self, forKey: .searchesToday) ?? 0, 0)
+        // A level from a newer build says nothing, rather than guessing at more.
+        nearby = ((try? c.decodeIfPresent(SearchAreaLevel.self, forKey: .nearby)) ?? nil) ?? .nothing
+        nearbyFrom = ((try? c.decodeIfPresent(SearchAreaSource.self, forKey: .nearbyFrom)) ?? nil) ?? .home
     }
 
     /// "2026-12-25", the day searches are counted for.

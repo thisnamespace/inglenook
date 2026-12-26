@@ -17,6 +17,7 @@ struct DaysOutView: View {
     @State private var plan: OutingPlan?
     @State private var finding = false
     @State private var error: String?
+    @Environment(\.openTab) private var openTab
     @State private var adding: Adding?
     @State private var notice: String?
 
@@ -58,6 +59,7 @@ struct DaysOutView: View {
                     who
                     find
                     results
+                    whatsOn
                 }
                 Section {
                     NavigationLink { OutingHistoryView() } label: {
@@ -130,6 +132,40 @@ struct DaysOutView: View {
         } footer: {
             FooterText("Asks Apple Maps for places near your area and how long each drive takes. Apple gets the area and words such as \u{201C}castle\u{201D}, never who is going. Each look-up is in the Sent log.")
         }
+    }
+
+    /// Memberships and likes of whoever is going, each a search typed into Ask to read and send. It
+    /// goes through web search's shield like any other, and names nobody.
+    @ViewBuilder private var whatsOn: some View {
+        let interests = interests
+        if !interests.isEmpty {
+            Section {
+                if model.vault.webSearchOn {
+                    ForEach(interests, id: \.self) { interest in
+                        Button("\(interest) events") {
+                            model.askDraft = SearchArea.whatsOn(interest, day: start)
+                            dismiss()
+                            openTab(.ask)
+                        }
+                    }
+                } else {
+                    Text("Needs web search, in Settings, Connections.")
+                }
+            } header: {
+                SectionHeader("What's on")
+            } footer: {
+                FooterText(model.vault.webSearch.nearby == .nothing
+                           ? "Puts a search in Ask for you to send. To search near you, choose what it may say in Settings, Connections, Web search, Near me."
+                           : "Puts a search in Ask for you to send. It never says who is going.")
+            }
+        }
+    }
+
+    /// Up to 8, memberships first, each once.
+    private var interests: [String] {
+        let who = people.filter { going.contains($0.id) }
+        var seen: Set<String> = []
+        return Array((who.flatMap(\.memberships) + who.flatMap(\.likes)).map(\.text).filter { seen.insert($0.lowercased()).inserted }.prefix(8))
     }
 
     @ViewBuilder private var results: some View {

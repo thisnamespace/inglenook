@@ -143,6 +143,8 @@ final class AppModel {
     @ObservationIgnored var weatherAsked: Date?
     /// The home area as Apple Maps found it, for the weather and days out. In memory only.
     @ObservationIgnored var weatherAreaFound: (name: String, point: GeoPoint)?
+    /// The town a search "near me" may name, for 10 minutes. In memory only.
+    @ObservationIgnored var searchAreaFound: (source: SearchAreaSource, area: SearchArea, at: Date)?
     /// Where this device was at the last travel lookup. In memory only.
     var lastLocation: GeoPoint?
     /// Why there are no leave-by times, for Settings, Travel.
@@ -460,6 +462,7 @@ final class AppModel {
         forgetTravel()
         forgetWeather()
         weatherAreaFound = nil
+        searchAreaFound = nil
         lockWatch.locked()
         state = .locked
         syncConnector()
@@ -682,6 +685,7 @@ final class AppModel {
         forgetTravel()
         forgetWeather()
         weatherAreaFound = nil
+        searchAreaFound = nil
         saveNow()
         // Back to Today, where a fresh Inglenook opens on the welcome.
         selectedTab = .today

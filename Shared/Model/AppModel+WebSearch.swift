@@ -93,7 +93,7 @@ extension AppModel {
             }
         case .followUp(let words):
             guard let last = lastCleanSearch else { return false }
-            await search(WebSearchIntent.followUpQuery(words, lastSearch: last.text), in: id, spoken: spoken)
+            await search(WebSearchIntent.followUpQuery(words, lastSearch: SearchArea.withoutArea(last)), in: id, spoken: spoken)
         }
         return true
     }
@@ -158,7 +158,7 @@ extension AppModel {
             return
         }
 
-        let search: CleanSearch
+        var search: CleanSearch
         if let cleaned {
             search = cleaned
         } else {
@@ -173,6 +173,18 @@ extension AppModel {
                 return
             }
         }
+
+        // Only after the shield has passed it, and only the town or start of the postcode chosen.
+        let mark = openMark
+        do {
+            search = try await withArea(search, asked: query)
+        } catch {
+            guard stillOpen(mark) else { return }
+            tell("\(error.localizedDescription) Nothing was sent to \(WebSearch.searcher(kind) ?? kind.name). Name a town in your question instead.",
+                 to: id, web: WebTurn(query: query, stage: .settled), spoken: spoken)
+            return
+        }
+        guard stillOpen(mark) else { return }
 
         let brainSettings = kind == ask.kind ? ask : BrainSettings(kind: kind)
         let name = WebSearch.searcher(kind) ?? kind.name
