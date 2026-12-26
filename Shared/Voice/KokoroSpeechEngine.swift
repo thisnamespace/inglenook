@@ -36,6 +36,25 @@ struct KokoroFiles {
     var guessDecoder: URL { folder.appendingPathComponent("G2PDecoder.mlmodelc", isDirectory: true) }
     var guessVocabulary: URL { folder.appendingPathComponent("g2p_vocab.json") }
     func voice(_ voice: BuiltInVoice) -> URL { folder.appendingPathComponent("voices/\(voice.rawValue).json") }
+
+    /// A private voice's row (see the top of MadeVoice.swift): read only in a debug build, so a release
+    /// build never offers one even if a file slipped in. `scripts/private-voices.sh` stops that too.
+    func privateRow(_ kind: MadeVoice.Kind) -> URL? {
+        #if DEBUG
+        guard let name = kind.privateFile else { return nil }
+        let url = folder.appendingPathComponent("private/\(name).json")
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+        #else
+        return nil
+        #endif
+    }
+
+    /// A `{"embedding": [256 numbers]}` file, as `voices/bf_emma.json` is.
+    static func row(at url: URL) throws -> [Float] {
+        let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+        guard let numbers = object?["embedding"] as? [Double], numbers.count == 256 else { throw KokoroError.noVoice }
+        return numbers.map(Float.init)
+    }
 }
 
 enum KokoroError: Error {
@@ -67,14 +86,47 @@ final class KokoroModel: @unchecked Sendable {
         let american = try Pronunciations(json: Data(contentsOf: files.american))
         phonemizer = Phonemizer(british: british, american: american, guesser: WordGuessModel(files: files))
         var styles: [BuiltInVoice: [Float]] = [:]
-        for voice in BuiltInVoice.allCases {
-            let data = try Data(contentsOf: files.voice(voice))
-            let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-            guard let numbers = object?["embedding"] as? [Double], numbers.count == 256 else { throw KokoroError.noVoice }
-            styles[voice] = numbers.map(Float.init)
-        }
+        for voice in BuiltInVoice.allCases { styles[voice] = try KokoroFiles.row(at: files.voice(voice)) }
         self.styles = styles
+        // A private row that won't read is left out, and its voice falls back as if it weren't there.
+        var privateRows: [MadeVoice.Kind: [Float]] = [:]
+        for kind in MadeVoice.Kind.allCases {
+            if let url = files.privateRow(kind), let row = try? KokoroFiles.row(at: url) { privateRows[kind] = row }
+        }
+        self.privateRows = privateRows
     }
+
+    /// The private voices' rows in this build, by kind. Always empty in a release build.
+    let privateRows: [MadeVoice.Kind: [Float]]
+
+    /// One part of an answer. A greeting is said as if a word follows and cut in the quiet gap before
+    /// that word, so it is said whole with no whispered end (`SpokenPart.carried`); without a gap it
+    /// is said alone. A few greetings are kept in memory, never on disk, so they aren't made each time.
+    func say(_ part: SpokenPart, style: [Float], speed: Double) -> [Float]? {
+        guard let carried = part.carried else { return try? render(tokens: part.tokens, style: style, speed: speed) }
+        let key = GreetingKey(tokens: carried, style: style, speed: speed)
+        if let kept = greetingsLock.withLock({ greetings[key] }) { return kept }
+        guard let said = try? render(tokens: carried, style: style, speed: speed) else { return nil }
+        guard let cut = SpeechTail.cutAtGap(said, sampleRate: Self.sampleRate) else {
+            return try? render(tokens: part.tokens, style: style, speed: speed)
+        }
+        let greeting = Array(said[..<cut])
+        greetingsLock.withLock {
+            if greetings.count >= Self.mostGreetings { greetings.removeAll() }
+            greetings[key] = greeting
+        }
+        return greeting
+    }
+
+    private struct GreetingKey: Hashable {
+        let tokens: [Int]
+        let style: [Float]
+        let speed: Double
+    }
+
+    private static let mostGreetings = 16
+    private var greetings: [GreetingKey: [Float]] = [:]
+    private let greetingsLock = NSLock()
 
     /// The most ids a pass may take at this pace, boundaries included.
     static func limit(pace: Double) -> Int {
@@ -291,6 +343,9 @@ final class KokoroSpeechEngine: SpeechEngine {
     /// Whether the model is in this build of the app at all.
     static var isInApp: Bool { KokoroFiles() != nil }
 
+    /// Whether the family voice's file is in this build. Never in a release build.
+    static var hasFamilyVoice: Bool { KokoroFiles()?.privateRow(.family) != nil }
+
     /// Loads the model in the background, once, and times one short phrase to see this device is quick enough.
     func prepare() {
         guard case .idle = state else { return }
@@ -348,7 +403,7 @@ final class KokoroSpeechEngine: SpeechEngine {
 
     func speak(_ text: String, voice spoken: SpokenVoice, done: @escaping @MainActor (Bool) -> Void) {
         stop()
-        guard case .made(let voice, _) = spoken else {
+        guard case .made(let chosen, _) = spoken else {
             done(false)
             return
         }
@@ -359,11 +414,18 @@ final class KokoroSpeechEngine: SpeechEngine {
         #endif
         speaking = Task { [weak self] in
             guard let self else { return }
-            guard let model = await self.model(), let style = voice.style(from: model.styles),
+            // A family voice whose file is gone speaks as Crisp and cheerful.
+            guard let model = await self.model() else {
+                if generation == self.generation { done(false) }
+                return
+            }
+            let voice = chosen.speaking(with: Set(model.privateRows.keys))
+            guard let style = voice.style(from: model.styles, privateRows: model.privateRows),
                   generation == self.generation else {
                 if generation == self.generation { done(false) }
                 return
             }
+            let robot = voice.kind == .robot
             let styleRules = SpeakingStyle.of(voice)
             let pace = voice.pace
             let parts = await Task.detached(priority: .userInitiated) {
@@ -383,10 +445,12 @@ final class KokoroSpeechEngine: SpeechEngine {
             var played = false
             for (index, part) in parts.enumerated() {
                 let rendered = await Task.detached(priority: .userInitiated) { () -> [Float]? in
-                    guard var samples = try? model.render(tokens: part.tokens, style: style, speed: pace) else { return nil }
+                    guard var samples = model.say(part, style: style, speed: pace) else { return nil }
                     SpeechTail.finish(&samples, sampleRate: KokoroModel.sampleRate, ending: part.ending)
                     let quiet = SpeechTail.silenceToAdd(after: samples, pause: part.pause, sampleRate: KokoroModel.sampleRate)
-                    return samples + [Float](repeating: 0, count: quiet)
+                    let phrase = samples + [Float](repeating: 0, count: quiet)
+                    // The Robot's machine, over the pause too, so its echoes ring out into it.
+                    return robot ? RobotEffect.apply(phrase, sampleRate: KokoroModel.sampleRate) : phrase
                 }.value
                 guard generation == self.generation, !Task.isCancelled else { return }
                 guard let rendered, !rendered.isEmpty, self.player.schedule(rendered, last: index == parts.count - 1, finished: { [weak self] in

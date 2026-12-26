@@ -60,7 +60,55 @@ struct MadeVoiceTests {
     }
 
     @Test func theStartersAreAllUsableAndHoldNoCharacterOrPersonsName() {
-        #expect(MadeVoice.starters.count == 5)
+        #expect(MadeVoice.starters.count == 6)
         #expect(MadeVoice.starters.allSatisfy { !$0.name.localizedCaseInsensitiveContains("poppins") })
+        // The family voice is never a starter: it is offered only when its file is in a debug build.
+        #expect(!MadeVoice.starters.contains { $0.kind == .family })
+    }
+
+    // Invented rows of four numbers stand in for the model's 256: the first half tone, the last prosody.
+    static let styles: [BuiltInVoice: [Float]] = [.emma: [1, 0, 3, 0], .george: [3, 2, 0, 0], .nicole: [0, 0, 0, 3],
+                                                  .isabella: [0, 6, 0, 0]]
+
+    @Test func theRobotIsOurOwnMixWithAFlatProsody() throws {
+        let robot = try #require(MadeVoice.starters.first { $0.name == "Robot" })
+        #expect(robot.kind == .robot)
+        #expect(robot.parts == [.init(.emma, 5), .init(.george, 5)])
+        let row = try #require(robot.style(from: Self.styles))
+        // Tone from Emma and George half and half; prosody two thirds Emma, one third Nicole.
+        let expected: [Float] = [2, 1, 2, 1]
+        #expect(zip(row, expected).allSatisfy { abs($0 - $1) < 1e-5 }, "\(row)")
+        // Nicole is needed even though she isn't in the mix.
+        #expect(robot.style(from: Self.styles.filter { $0.key != .nicole }) == nil)
+    }
+
+    @Test func aPrivateRowIsUsedWhenItIsThere() throws {
+        let robot = try #require(MadeVoice.starters.first { $0.name == "Robot" })
+        #expect(robot.style(from: Self.styles, privateRows: [.robot: [9, 8, 7, 6]]) == [9, 8, 7, 6])
+        // A plain mix never takes a private row.
+        let emma = try #require(MadeVoice.starters.first { $0.name == "Emma" })
+        #expect(emma.style(from: Self.styles, privateRows: [.robot: [9, 8, 7, 6], .family: [5, 5, 5, 5]]) == [1, 0, 3, 0])
+        #expect(MadeVoice.family.style(from: Self.styles, privateRows: [.family: [5, 4, 3, 2]]) == [5, 4, 3, 2])
+    }
+
+    @Test func aFamilyVoiceWhoseFileIsGoneSpeaksAsCrispAndCheerful() throws {
+        #expect(MadeVoice.family.style(from: Self.styles) == nil)
+        let gone = MadeVoice.family.speaking(with: [])
+        #expect(gone.name == "Crisp and cheerful")
+        #expect(gone.parts == [.init(.isabella, 6), .init(.emma, 5)] && gone.pace == 1)
+        #expect(MadeVoice.family.speaking(with: [.family]) == MadeVoice.family)
+        // A Robot without its file keeps its own mix.
+        let robot = try #require(MadeVoice.starters.first { $0.kind == .robot })
+        #expect(robot.speaking(with: []) == robot)
+    }
+
+    @Test func theKindIsKeptAndAnOlderOrNewerOneIsAMix() throws {
+        let robot = try #require(MadeVoice(name: "Beep", parts: [.init(.george, 5)], kind: .robot))
+        #expect(try JSONDecoder().decode(MadeVoice.self, from: JSONEncoder().encode(robot)).kind == .robot)
+        let id = UUID().uuidString
+        let older = Data(#"{"id":"\#(id)","name":"Mine","parts":[{"voice":"bf_emma","amount":5}]}"#.utf8)
+        #expect(try JSONDecoder().decode(MadeVoice.self, from: older).kind == .mix)
+        let newer = Data(#"{"id":"\#(id)","name":"Mine","parts":[{"voice":"bf_emma","amount":5}],"kind":"zz_new"}"#.utf8)
+        #expect(try JSONDecoder().decode(MadeVoice.self, from: newer).kind == .mix)
     }
 }

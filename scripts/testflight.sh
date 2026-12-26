@@ -14,6 +14,9 @@ cd "$(dirname "$0")/.."
 UPLOAD=1
 [ "${1:-}" = "--no-upload" ] && UPLOAD=0
 
+# A private voice is for one family's devices only, never a TestFlight or App Store build.
+scripts/private-voices.sh check
+
 TEAM="$(sed -n 's/^DEVELOPMENT_TEAM *= *\([A-Z0-9]*\).*/\1/p' Config/Local.xcconfig 2>/dev/null | head -1)"
 if [ -z "$TEAM" ]; then
   echo "No team in Config/Local.xcconfig. Choose your team in Xcode, then run scripts/setup-mac.sh." >&2
@@ -37,6 +40,12 @@ xcodebuild archive \
   -allowProvisioningUpdates \
   CURRENT_PROJECT_VERSION="$BUILD" \
   -quiet
+
+# And in what was archived, in case Xcode left an old copy in a build folder.
+if ! scripts/private-voices.sh check "$OUT/Inglenook.xcarchive"; then
+  rm -rf "$OUT"
+  exit 1
+fi
 
 DESTINATION=upload
 [ "$UPLOAD" = 0 ] && DESTINATION=export

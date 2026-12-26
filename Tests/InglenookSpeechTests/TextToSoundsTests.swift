@@ -159,7 +159,9 @@ import Testing
     @Test func theStarterSpeaksByItsRules() throws {
         let crisp = try #require(MadeVoice.starters.first { $0.name == SpeakingStyle.crispAndCheerfulName })
         #expect(SpeakingStyle.of(crisp) == .crispAndCheerful)
-        #expect(crisp.pace == 1.06)
+        // Settled with Michael at 17:31 UTC, 26 Dec 2026: Isabella 6 and Emma 5, at pace 1.0.
+        #expect(crisp.pace == 1)
+        #expect(crisp.parts == [MadeVoice.Part(.isabella, 6), MadeVoice.Part(.emma, 5)])
         let emma = try #require(MadeVoice.starters.first { $0.name == "Emma" })
         #expect(SpeakingStyle.of(emma) == .british)
         let heart = try #require(MadeVoice.starters.first { $0.name == "Heart" })

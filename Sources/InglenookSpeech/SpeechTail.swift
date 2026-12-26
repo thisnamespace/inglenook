@@ -1,15 +1,13 @@
 import Foundation
 
-/// The end of each phrase, made clean (Michael, 26 Dec 2026). He heard a stray "t" at the end of
-/// phrases, and the spectrum showed two causes: a phrase cut off before it had faded, and a hiss of
-/// about 0.2 s the model adds after a last n, ng, v, m or vowel. So a phrase is let fade, never cut;
-/// after those sounds everything above about 2 kHz goes once the voice stops; and a real final t
-/// or d is softened a little.
+/// The end of each phrase (Michael, 26 Dec 2026, settled at 17:31 UTC). Said alone, a short phrase
+/// such as "Good morning!" ends with a whispered last syllable and a hiss he heard as a stray "t", and
+/// filtering that hiss away cut the word to "Good morn". So nothing is filtered or faded: a greeting
+/// is said as if a word follows ("Good morning, Tom."), and only what comes before the quiet gap is
+/// kept, so the word is whole and the gap is clean. A real final t or d is softened a little.
 public enum SpeechTail {
     /// How a phrase's last sound ends, from its last sound in misaki's symbols.
     public enum Ending: Equatable, Sendable {
-        /// n, ng, v, m or a vowel: the model's hiss follows these.
-        case soft
         /// A real t or d.
         case stop
         case other
@@ -17,18 +15,13 @@ public enum SpeechTail {
 
     public static func ending(of sounds: String) -> Ending {
         guard let last = sounds.last(where: { $0.isLetter || "ŋɑɐɒɔəɛɜɪʊʌæðθʃʒʤʧɹɡᵊᵻ".contains($0) }) else { return .other }
-        if "nŋvm".contains(last) { return .soft }
-        if "AIOQWYaeiouæɑɐɒɔəɛɜɪʊʌᵊᵻ".contains(last) { return .soft }
-        if "td".contains(last) { return .stop }
-        return .other
+        return "td".contains(last) ? .stop : .other
     }
 
-    /// Above this, the end of a "soft" phrase is filtered away.
-    public static let softCutoff = 2000.0
-    /// How long the fade after the last audible sound lasts.
-    public static let fade = 0.08
     /// Below this loudness (root mean square over 20 ms) the voice is no longer heard.
     public static let quiet: Float = 0.012
+    /// The shortest quiet that counts as a gap between words, not a stop inside one.
+    public static let shortestGap = 0.06
 
     /// The sample after the last one heard: the end of the last 20 ms stretch louder than `quiet`.
     public static func audibleEnd(_ samples: [Float], sampleRate: Double) -> Int {
@@ -36,48 +29,48 @@ public enum SpeechTail {
         var end = samples.count
         while end > 0 {
             let start = max(0, end - window)
-            var sum: Float = 0
-            for index in start..<end { sum += samples[index] * samples[index] }
-            if (sum / Float(end - start)).squareRoot() > quiet { return end }
+            if rms(samples[start..<end]) > quiet { return end }
             end = start
         }
         return 0
     }
 
-    /// Cleans the end of a phrase in place. Its length doesn't change: what is past the fade is quiet.
+    /// Where to cut a phrase said with a word after it: in the last quiet gap with voice after it,
+    /// 10 ms in and on a zero crossing, so the cut can't click. Nil when the model ran the words
+    /// together and there is no gap.
+    public static func cutAtGap(_ samples: [Float], sampleRate: Double) -> Int? {
+        let window = max(1, Int(0.01 * sampleRate))
+        let windows = samples.count / window
+        guard windows > 2 else { return nil }
+        let loud = (0..<windows).map { rms(samples[($0 * window)..<(($0 + 1) * window)]) > quiet }
+        guard let firstLoud = loud.firstIndex(of: true), let lastLoud = loud.lastIndex(of: true) else { return nil }
+        let needed = max(1, Int((shortestGap * sampleRate / Double(window)).rounded(.up)))
+        // From the end back: the last run of quiet windows between voice and voice that is long enough.
+        var index = lastLoud
+        while index > firstLoud {
+            if loud[index] {
+                index -= 1
+                continue
+            }
+            var start = index
+            while start > firstLoud, !loud[start - 1] { start -= 1 }
+            if index - start + 1 >= needed {
+                let into = start * window + window
+                let limit = min(samples.count - 1, (index + 1) * window)
+                var cut = into
+                while cut < limit, !(samples[cut - 1] <= 0 && samples[cut] > 0) { cut += 1 }
+                return cut < limit ? cut : into
+            }
+            index = start - 1
+        }
+        return nil
+    }
+
+    /// Cleans the end of a phrase in place. Its length doesn't change, and nothing is faded or
+    /// filtered: only a real final t or d is softened.
     public static func finish(_ samples: inout [Float], sampleRate: Double, ending: Ending) {
-        guard !samples.isEmpty else { return }
-        var heard = audibleEnd(samples, sampleRate: sampleRate)
-        if ending == .soft {
-            // The voice, not the hiss: where the sound below the cutoff stops being heard.
-            var voice = samples
-            lowPass(&voice, cutoff: softCutoff, sampleRate: sampleRate)
-            heard = min(heard, audibleEnd(voice, sampleRate: sampleRate))
-        }
-        if ending == .stop { soften(&samples, before: heard, sampleRate: sampleRate) }
-        if ending == .soft {
-            // From a little before the voice stops, so the filter is settled and the join can't click.
-            let lead = Int(0.01 * sampleRate)
-            let from = max(0, heard - lead)
-            var tail = Array(samples[from...])
-            lowPass(&tail, cutoff: softCutoff, sampleRate: sampleRate)
-            for (offset, filtered) in tail.enumerated() {
-                let index = from + offset
-                let mix = offset >= lead ? Float(1) : Float(offset) / Float(max(1, lead))
-                samples[index] = samples[index] * (1 - mix) + filtered * mix
-            }
-        }
-        // The fade starts where the voice stops being heard, so no part of the word is cut.
-        let fadeLength = Int(fade * sampleRate)
-        for index in heard..<samples.count {
-            let step = index - heard
-            if step >= fadeLength {
-                samples[index] = 0
-            } else {
-                let gain = 0.5 * (1 + cos(Double.pi * Double(step) / Double(fadeLength)))
-                samples[index] *= Float(gain)
-            }
-        }
+        guard !samples.isEmpty, ending == .stop else { return }
+        soften(&samples, before: audibleEnd(samples, sampleRate: sampleRate), sampleRate: sampleRate)
     }
 
     /// Quiet to add after a phrase so the pause, counted from where the voice stops being heard, is
@@ -85,6 +78,13 @@ public enum SpeechTail {
     public static func silenceToAdd(after samples: [Float], pause: Double, sampleRate: Double) -> Int {
         let quietAlready = samples.count - audibleEnd(samples, sampleRate: sampleRate)
         return max(0, Int(pause * sampleRate) - quietAlready)
+    }
+
+    static func rms(_ samples: ArraySlice<Float>) -> Float {
+        guard !samples.isEmpty else { return 0 }
+        var sum: Float = 0
+        for value in samples { sum += value * value }
+        return (sum / Float(samples.count)).squareRoot()
     }
 
     /// A real final t or d, a little softer: its burst lowered by about 4 dB above 5 kHz in the last 60 ms.

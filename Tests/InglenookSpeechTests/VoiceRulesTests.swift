@@ -47,5 +47,63 @@ import Testing
         }
         // The lists made with espeak-ng are never fetched (answer 56).
         #expect(!script.contains("silver.json "))
+        // The Robot needs George for its mix and Nicole for its flat prosody.
+        for voice in ["voices/bm_george.json", "voices/af_nicole.json", "voices/bf_emma.json"] {
+            #expect(script.split(separator: "\n").contains { $0.hasSuffix(" " + voice) && $0.split(separator: " ")[0].count == 64 })
+        }
+    }
+}
+
+/// A private voice is for one family's devices only, and never goes in a TestFlight or App Store build.
+@Suite struct PrivateVoiceTests {
+    static let script = VoiceRulesTests.repo.appendingPathComponent("scripts/private-voices.sh").path
+
+    /// Runs the script, and answers its exit status.
+    static func run(_ arguments: [String]) throws -> Int32 {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = [script] + arguments
+        process.standardError = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        return process.terminationStatus
+    }
+
+    @Test func theCheckRefusesWhileAPrivateVoiceIsThere() throws {
+        let place = FileManager.default.temporaryDirectory.appendingPathComponent("private-voices-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: place) }
+        let folder = place.appendingPathComponent("VoiceModel/private")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // An empty folder, and the model's own voices beside it, pass.
+        try FileManager.default.createDirectory(at: place.appendingPathComponent("VoiceModel/voices"), withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: place.appendingPathComponent("VoiceModel/voices/bf_emma.json"))
+        #expect(try Self.run(["check", place.path]) == 0)
+        // Any file at all in it, with an invented row, fails.
+        try Data(#"{"embedding": [0.1, 0.2]}"#.utf8).write(to: folder.appendingPathComponent("someone.json"))
+        #expect(try Self.run(["check", place.path]) == 1)
+        // Inside a built app too.
+        let app = place.appendingPathComponent("Build.xcarchive/Products/Inglenook.app/VoiceModel/private")
+        try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+        try Data().write(to: app.appendingPathComponent("x.json"))
+        #expect(try Self.run(["check", place.appendingPathComponent("Build.xcarchive").path]) == 1)
+        #expect(try Self.run(["check", place.appendingPathComponent("nowhere").path]) == 0)
+        #expect(try Self.run(["what"]) == 2)
+    }
+
+    @Test func theReleaseScriptChecksBeforeAndAfterItArchives() throws {
+        let release = try String(contentsOf: VoiceRulesTests.repo.appendingPathComponent("scripts/testflight.sh"), encoding: .utf8)
+        let lines = release.split(separator: "\n").map(String.init)
+        let archive = try #require(lines.firstIndex { $0.contains("xcodebuild archive") })
+        let before = try #require(lines.firstIndex { $0.hasPrefix("scripts/private-voices.sh check") })
+        let after = try #require(lines.firstIndex { $0.contains("private-voices.sh check \"$OUT/Inglenook.xcarchive\"") })
+        let export = try #require(lines.firstIndex { $0.contains("xcodebuild -exportArchive") })
+        #expect(before < archive && archive < after && after < export)
+    }
+
+    @Test func privateVoicesAreIgnoredByGit() throws {
+        let ignore = try String(contentsOf: VoiceRulesTests.repo.appendingPathComponent(".gitignore"), encoding: .utf8)
+        #expect(ignore.split(separator: "\n").contains("/VoiceModel/*"))
+        #expect(!ignore.contains("!/VoiceModel/private"))
     }
 }

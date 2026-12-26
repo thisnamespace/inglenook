@@ -4,7 +4,7 @@ import InglenookCore
 /// A piece of an answer spoken in one pass of the model, and the quiet after it.
 public struct Phrase: Equatable, Sendable {
     public enum Ending: Equatable, Sendable {
-        case greeting, opener, comma, sentence, end
+        case greeting, comma, sentence, end
     }
 
     public var text: String
@@ -19,47 +19,50 @@ public struct Phrase: Equatable, Sendable {
     }
 }
 
-/// Splits an answer where a person would pause, and nowhere else (Michael, 26 Dec 2026). Left to itself
-/// the model runs "Good morning! Now then" together, and one pass a sentence with no pauses sounded
-/// flat. So a whole sentence goes at a time, a greeting and an opener such as "Now then" go on their
-/// own, and a sentence is cut further only where the model can't take it in one pass. Commas inside
-/// a sentence are left to the model.
+/// Splits an answer where a person would pause, and nowhere else (Michael, 26 Dec 2026; the pacing
+/// settled at 17:30 UTC). A whole sentence goes to the model at a time, commas included, and is cut
+/// further only where the model can't take it in one pass. A greeting stands alone, with a short
+/// quiet after it. An opener that leads into something ("Now then", "Right", "Oh, and") is said in
+/// one breath with what follows, so it is never split off.
 public enum PhrasePlan {
-    public static let afterGreeting = 0.36
-    public static let afterOpener = 0.24
+    public static let afterGreeting = 0.25
+    /// Only between the pieces of a sentence too long for one pass.
     public static let atComma = 0.11
-    public static let betweenSentences = 0.43
+    public static let betweenSentences = 0.4
     /// Kokoro's own limit for one pass, boundaries included.
     public static let modelLimit = 510
 
     public static func pause(after ending: Phrase.Ending) -> Double {
         switch ending {
         case .greeting: afterGreeting
-        case .opener: afterOpener
         case .comma: atComma
         case .sentence: betweenSentences
         case .end: 0
         }
     }
 
+    /// The word a greeting is said before, so it is said whole, as if the sentence went on, and is
+    /// then cut off in the quiet gap (`SpeechTail.cutAtGap`). It starts with a t, which leaves a
+    /// real gap before it.
+    public static let carrier = "Tom"
+
+    /// "Good morning!" as the model is given it: "Good morning, Tom."
+    public static func carried(_ greeting: String) -> String {
+        var trimmed = Substring(greeting.trimmingCharacters(in: .whitespaces))
+        while let last = trimmed.last, !last.isLetter, !last.isNumber { trimmed = trimmed.dropLast() }
+        return "\(trimmed), \(carrier)."
+    }
+
     private static let greetings = ["good morning", "good afternoon", "good evening", "good night", "morning",
                                     "afternoon", "evening", "hello there", "hi there", "hello", "hiya", "hi", "hey"]
-    private static let openers = ["now then", "right then", "right", "now", "well", "so", "okay", "ok", "all right",
-                                  "alright", "first", "first of all", "also", "anyway", "oh", "ah", "lovely", "great"]
-    /// Openers that go on their own even with no comma after them.
-    private static let openersAlone = ["now then", "right then"]
 
     /// The phrases of an answer, in order. The last has no pause.
     public static func phrases(in text: String) -> [Phrase] {
         var result: [Phrase] = []
         for (index, sentence) in SpeechPacing.sentences(in: text).enumerated() {
             var rest = sentence.text
-            if index == 0, let (greeting, after) = split(rest, at: greetings, allowName: true) {
+            if index == 0, let (greeting, after) = splitGreeting(rest) {
                 result.append(Phrase(text: greeting, ending: .greeting))
-                rest = after
-            }
-            if let (opener, after) = split(rest, at: openers, allowName: false) {
-                result.append(Phrase(text: opener, ending: .opener))
                 rest = after
             }
             if rest.contains(where: { $0.isLetter || $0.isNumber }) {
@@ -70,38 +73,34 @@ public enum PhrasePlan {
             }
         }
         if let last = result.indices.last {
-            result[last].ending = .end
+            // A greeting stays a greeting, so it is still said before the carrier and cut in the gap.
+            if result[last].ending != .greeting { result[last].ending = .end }
             result[last].pause = 0
         }
         return result
     }
 
-    /// Splits off a greeting or opener at the start, with what follows it, if a mark ends it (or, for
-    /// a greeting, the sentence carries on with a name and a mark: "Good morning, Sam!").
-    private static func split(_ text: String, at starts: [String], allowName: Bool) -> (String, String)? {
+    /// Splits off a greeting at the start, with what follows it, if a mark ends it or the sentence
+    /// carries on with a name and a mark: "Good morning, Sam!".
+    private static func splitGreeting(_ text: String) -> (String, String)? {
         let lower = text.lowercased()
-        for start in starts.sorted(by: { $0.count > $1.count }) where lower.hasPrefix(start) {
+        for start in greetings.sorted(by: { $0.count > $1.count }) where lower.hasPrefix(start) {
             var end = text.index(text.startIndex, offsetBy: start.count)
             let afterStart = text[end...]
             guard afterStart.first.map({ !$0.isLetter && !$0.isNumber }) ?? true else { continue }
             // A name after a greeting: "Hello Sam," or "Good morning, Sam!".
-            if allowName {
-                let trimmed = afterStart.drop { $0 == " " || $0 == "," }
-                let name = trimmed.prefix { $0.isLetter }
-                if let first = name.first, first.isUppercase, name.count > 1,
-                   let mark = trimmed.dropFirst(name.count).first, ",!.".contains(mark) {
-                    end = trimmed.index(trimmed.startIndex, offsetBy: name.count)
-                }
+            let trimmed = afterStart.drop { $0 == " " || $0 == "," }
+            let name = trimmed.prefix { $0.isLetter }
+            if let first = name.first, first.isUppercase, name.count > 1,
+               let mark = trimmed.dropFirst(name.count).first, ",!.".contains(mark) {
+                end = trimmed.index(trimmed.startIndex, offsetBy: name.count)
             }
             let markIndex = text[end...].firstIndex { $0 != " " }
-            let hasMark = markIndex.map { ",!.;:—".contains(text[$0]) } ?? false
-            guard hasMark || openersAlone.contains(start) else { continue }
-            if let markIndex, hasMark { end = text.index(after: markIndex) }
+            guard let markIndex, ",!.;:—".contains(text[markIndex]) else { continue }
+            end = text.index(after: markIndex)
             let head = String(text[..<end]).trimmingCharacters(in: .whitespaces)
             let tail = String(text[end...]).trimmingCharacters(in: .whitespaces)
-            guard tail.contains(where: { $0.isLetter || $0.isNumber }) else {
-                return allowName ? (head, tail) : nil
-            }
+            guard tail.contains(where: { $0.isLetter || $0.isNumber }) else { return (head, tail) }
             return (head, tail.prefix(1).uppercased() + tail.dropFirst())
         }
         return nil

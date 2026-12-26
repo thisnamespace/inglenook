@@ -50,7 +50,10 @@ struct MadeVoicesSection: View {
     }
 
     private var footer: String {
-        let kept = "A made voice is a mix of the voices that come with Inglenook, made and spoken on this device. Nothing is recorded, and nothing it says leaves the device. Made voices are kept in the vault; swipe one to delete it."
+        var kept = "A made voice is a mix of the voices that come with Inglenook, made and spoken on this device. Nothing is recorded, and nothing it says leaves the device. Made voices are kept in the vault; swipe one to delete it."
+        if KokoroSpeechEngine.hasFamilyVoice {
+            kept += " Family voice was made outside Inglenook, with the agreement of the person it came from, and is only in this copy."
+        }
         guard KokoroSpeechEngine.isInApp else {
             return kept + " This copy of Inglenook was built without the voice model, so a voice on this device reads instead."
         }
@@ -71,10 +74,14 @@ struct MakeVoiceView: View {
     @State private var accent: VoiceAccent
     @State private var pace: Double
     @State private var pitch: Double
+    @State private var kind: MadeVoice.Kind
     @State private var starter: String
     @State private var confirmDelete = false
 
     static let sample = "Good morning! Now then, swimming is at half past five on Tuesday, and Ella's party is on Saturday afternoon."
+
+    /// The starters, and the family voice when its file is in this build (a debug build only).
+    static let starters = MadeVoice.starters + (KokoroSpeechEngine.hasFamilyVoice ? [MadeVoice.family] : [])
 
     init(editing voice: MadeVoice?) {
         editing = voice
@@ -85,13 +92,14 @@ struct MakeVoiceView: View {
         _accent = State(initialValue: start.accent)
         _pace = State(initialValue: start.pace)
         _pitch = State(initialValue: start.pitch)
+        _kind = State(initialValue: start.kind)
         _starter = State(initialValue: voice == nil ? start.name : "")
     }
 
     /// The voice as it stands, with a placeholder name until one is typed.
     private var draft: MadeVoice? {
         MadeVoice(id: id, name: name.isEmpty ? (starter.isEmpty ? "My voice" : starter) : name, parts: parts,
-                  accent: accent, pace: pace, pitch: pitch)
+                  accent: accent, pace: pace, pitch: pitch, kind: kind)
     }
 
     var body: some View {
@@ -99,7 +107,7 @@ struct MakeVoiceView: View {
             if editing == nil {
                 Section {
                     Picker("Start from", selection: $starter) {
-                        ForEach(MadeVoice.starters) { Text($0.name).tag($0.name) }
+                        ForEach(Self.starters) { Text($0.name).tag($0.name) }
                     }
                     .onChange(of: starter) { _, chosen in start(from: chosen) }
                 } footer: {
@@ -107,30 +115,14 @@ struct MakeVoiceView: View {
                 }
             }
 
-            Section {
-                ForEach($parts) { $part in
-                    VStack(alignment: .leading, spacing: 8) {
-                        Picker("Voice", selection: $part.voice) {
-                            ForEach(choices(for: part)) { voice in
-                                Text("\(voice.name), \(voice.accent.label)").tag(voice)
-                            }
-                        }
-                        Stepper(value: $part.amount, in: 1...10) {
-                            Text("How much: \(part.amount) of 10, \(share(of: part)) of the mix")
-                        }
-                    }
+            if kind == .family {
+                Section {
+                    Text("Family voice is its own voice, not a mix. It is in this copy of Inglenook only, and if it is taken out, Crisp and cheerful speaks instead.")
+                } header: {
+                    SectionHeader("Voice")
                 }
-                .onDelete { offsets in
-                    guard parts.count - offsets.count >= 1 else { return }
-                    parts.remove(atOffsets: offsets)
-                }
-                if parts.count < MadeVoice.mostParts, let next = BuiltInVoice.allCases.first(where: { voice in !parts.contains { $0.voice == voice } }) {
-                    Button("Add a voice") { parts.append(MadeVoice.Part(next, 5)) }
-                }
-            } header: {
-                SectionHeader("Voices in the mix")
-            } footer: {
-                FooterText("Up to \(MadeVoice.mostParts) voices. Swipe one to take it out of the mix.")
+            } else {
+                mixSection
             }
 
             Section {
@@ -198,6 +190,40 @@ struct MakeVoiceView: View {
         }
     }
 
+    private var mixSection: some View {
+        Section {
+            ForEach($parts) { $part in
+                VStack(alignment: .leading, spacing: 8) {
+                    Picker("Voice", selection: $part.voice) {
+                        ForEach(choices(for: part)) { voice in
+                            Text("\(voice.name), \(voice.accent.label)").tag(voice)
+                        }
+                    }
+                    Stepper(value: $part.amount, in: 1...10) {
+                        Text("How much: \(part.amount) of 10, \(share(of: part)) of the mix")
+                    }
+                }
+            }
+            .onDelete { offsets in
+                guard parts.count - offsets.count >= 1 else { return }
+                parts.remove(atOffsets: offsets)
+            }
+            if parts.count < MadeVoice.mostParts, let next = BuiltInVoice.allCases.first(where: { voice in !parts.contains { $0.voice == voice } }) {
+                Button("Add a voice") { parts.append(MadeVoice.Part(next, 5)) }
+            }
+        } header: {
+            SectionHeader("Voices in the mix")
+        } footer: {
+            FooterText(mixFooter)
+        }
+    }
+
+    private var mixFooter: String {
+        let limit = "Up to \(MadeVoice.mostParts) voices. Swipe one to take it out of the mix."
+        guard kind == .robot else { return limit }
+        return limit + " A robot keeps the tone of its mix, speaks it flatly, and is made to sound like a machine on this device."
+    }
+
     /// The built-in voices this row may be: its own, and any not already in the mix.
     private func choices(for part: MadeVoice.Part) -> [BuiltInVoice] {
         BuiltInVoice.allCases.filter { voice in voice == part.voice || !parts.contains { $0.voice == voice } }
@@ -209,7 +235,8 @@ struct MakeVoiceView: View {
     }
 
     private func start(from starterName: String) {
-        guard let starter = MadeVoice.starters.first(where: { $0.name == starterName }) else { return }
+        guard let starter = Self.starters.first(where: { $0.name == starterName }) else { return }
+        kind = starter.kind
         parts = starter.parts
         accent = starter.accent
         pace = starter.pace
@@ -227,11 +254,17 @@ struct MakeVoiceView: View {
         dismiss()
     }
 
-    /// "Isabella 55%, Emma 45%. British, pace 1.06."
+    /// "Isabella 55%, Emma 45%. British, pace 1.10."
     static func summary(of voice: MadeVoice) -> String {
         let mix = voice.shares.map { "\($0.voice.name) \($0.share.formatted(.percent.precision(.fractionLength(0))))" }
             .joined(separator: ", ")
-        var line = "\(mix). \(voice.accent.label)"
+        var line = switch voice.kind {
+        case .mix: "\(mix). \(voice.accent.label)"
+        case .robot: "A robot from \(mix). \(voice.accent.label)"
+        case .family: KokoroSpeechEngine.hasFamilyVoice
+            ? "Its own voice, in this copy only. \(voice.accent.label)"
+            : "Not in this copy: Crisp and cheerful speaks instead"
+        }
         if voice.pace != 1 { line += ", pace \(voice.pace.formatted(.number.precision(.fractionLength(2))))" }
         if voice.pitch != 1 { line += ", pitch \(voice.pitch.formatted(.number.precision(.fractionLength(2))))" }
         return line + "."
