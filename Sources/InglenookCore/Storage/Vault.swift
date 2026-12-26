@@ -104,6 +104,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Settings, People, Chore stars: awards, goals and who collects them. Off by default, and no
     /// brain sees it. Travels to a new phone.
     public var stars: StarBook = .off
+    /// Settings, Brain, What is taken out: what the shield does with each kind of detail and with the
+    /// family's own words before anything goes to a brain off the device (`CloudShield`).
+    public var shield: ShieldRules = .standard
     /// Bills and renewals: what Inglenook adds to a reminder in its due lists, such as the kind, the
     /// price and the notice, by the reminder's identifier. Never its title or date, which stay in
     /// Reminders. No brain sees it. Listed in What Inglenook knows, and deleted once the reminder
@@ -197,7 +200,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
-        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due
+        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, shield
         case app, webSearch
     }
 
@@ -252,6 +255,7 @@ public struct Vault: Codable, Sendable, Equatable {
         weekCycle = (try? c.decodeIfPresent(WeekCycle.self, forKey: .weekCycle)) ?? .off
         stars = (try? c.decodeIfPresent(StarBook.self, forKey: .stars)) ?? .off
         meals = (try? c.decodeIfPresent(MealBook.self, forKey: .meals)) ?? .empty
+        shield = (try? c.decodeIfPresent(ShieldRules.self, forKey: .shield)) ?? .standard
         // A note this build can't read is dropped, not the rest.
         due = ((try? c.decodeIfPresent([String: Lenient<DueExtras>].self, forKey: .due)) ?? [:]).compactMapValues(\.value)
         keptPlace = try? c.decodeIfPresent(KeptPlace.self, forKey: .keptPlace)
