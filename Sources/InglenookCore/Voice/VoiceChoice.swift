@@ -6,6 +6,32 @@ public struct VoiceSettings: Codable, Sendable, Equatable {
     public var identifier: String?
     /// Where the speaking mark rests. Top trailing until the user drags it.
     public var markCorner: MarkCorner
+    /// Voices made here (`MadeVoice`), at most `mostMade`, and the one that speaks. With none chosen, or
+    /// where the speech model can't run, `identifier` decides as before.
+    public var made: [MadeVoice] = []
+    public var speaksWith: MadeVoice.ID?
+    public static let mostMade = 20
+
+    /// The made voice that speaks, if it is still here.
+    public var madeVoice: MadeVoice? { made.first { $0.id == speaksWith } }
+
+    /// Adds a made voice or changes the one with its id. False when there are too many.
+    @discardableResult
+    public mutating func save(_ voice: MadeVoice) -> Bool {
+        if let index = made.firstIndex(where: { $0.id == voice.id }) {
+            made[index] = voice
+            return true
+        }
+        guard made.count < Self.mostMade else { return false }
+        made.append(voice)
+        return true
+    }
+
+    /// Deleting the one that speaks goes back to the voice chosen before.
+    public mutating func deleteMade(_ id: MadeVoice.ID) {
+        made.removeAll { $0.id == id }
+        if speaksWith == id { speaksWith = nil }
+    }
 
     public init(identifier: String? = nil, markCorner: MarkCorner = .topTrailing) {
         self.identifier = identifier
@@ -15,13 +41,15 @@ public struct VoiceSettings: Codable, Sendable, Equatable {
     public static let automatic = VoiceSettings()
 
     enum CodingKeys: String, CodingKey {
-        case identifier, markCorner
+        case identifier, markCorner, made, speaksWith
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         identifier = try c.decodeIfPresent(String.self, forKey: .identifier)
         markCorner = (try? c.decodeIfPresent(MarkCorner.self, forKey: .markCorner)) ?? .topTrailing
+        made = ((try? c.decodeIfPresent([Lenient<MadeVoice>].self, forKey: .made)) ?? []).compactMap(\.value)
+        speaksWith = (try? c.decodeIfPresent(MadeVoice.ID.self, forKey: .speaksWith)) ?? nil
     }
 }
 
