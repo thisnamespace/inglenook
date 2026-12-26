@@ -46,9 +46,11 @@ struct EditorSeed: Identifiable {
         }
     }
 
+    /// The event as the form opens on it. Its repeat and alerts aren't on a `FamilyEvent`: the form
+    /// reads them as it opens (`AppModel.eventExtras`), and until then leaves them as they are.
     static func draft(of event: FamilyEvent) -> EventDraft {
         EventDraft(title: event.title, start: event.start, end: event.end, isAllDay: event.isAllDay, person: event.person,
-                   location: event.location ?? "")
+                   location: event.location ?? "", notes: event.notes ?? "")
     }
 }
 
@@ -66,6 +68,13 @@ struct EventEditorView: View {
     @State private var start: Date
     @State private var end: Date
     @State private var location: String
+    /// How it repeats. Nil until an event's own is read as the form opens: Save then leaves it.
+    @State private var repeatRule: EventRepeat?
+    /// Its alerts, at most two. Nil, as for `repeatRule`, until they are read.
+    @State private var alerts: [EventAlert]?
+    @State private var notes: String
+    /// False for a form kept before it had notes, until the event's own are read: Save leaves them.
+    @State private var notesKnown: Bool
     @State private var calendarID = ""
     /// A person chosen under Who who has no calendar of their own here, so the calendar stayed as it
     /// was. Only on screen: otherwise Who is read from whose the calendar is, and nothing is kept.
@@ -80,8 +89,11 @@ struct EventEditorView: View {
     /// Told when the event starts, once it is saved, so Today can show that day.
     private var onSaved: ((Date) -> Void)?
     /// The form as it opened, so a lock keeps a change to an event only once there is one. Nil for
-    /// a form put back after a lock, which was worth keeping then and still is.
-    private let started: KeptEvent?
+    /// a form put back after a lock, which was worth keeping then and still is. State, so the
+    /// repeat and alerts read as it opens become part of it.
+    @State private var started: KeptEvent?
+    /// For a repeating event: Save asks whether the change is for this one or this and later ones.
+    @State private var askingSeries = false
     /// Opened to move a clashing event: Starts and Ends come first.
     private let timeFirst: Bool
     /// The event being changed, when it is in several calendars Inglenook may change: Save then
@@ -92,9 +104,13 @@ struct EventEditorView: View {
 
     init(seed: EditorSeed, onDelete: (() -> Void)? = nil, onSaved: ((Date) -> Void)? = nil) {
         func kept(_ draft: EventDraft) -> KeptEvent {
-            KeptEvent(existingID: seed.existing?.id, title: draft.title, location: draft.location ?? "",
-                      isAllDay: draft.isAllDay, start: draft.start, end: draft.end, person: draft.person,
-                      calendarID: seed.existing?.calendarID ?? "")
+            // A new event starts as a one-off with no alerts. One being changed reads its own as the form opens.
+            let new = seed.existing == nil
+            return KeptEvent(existingID: seed.existing?.id, title: draft.title, location: draft.location ?? "",
+                             isAllDay: draft.isAllDay, start: draft.start, end: draft.end, person: draft.person,
+                             calendarID: seed.existing?.calendarID ?? "",
+                             repeats: draft.repeats ?? (new ? .never : nil), alerts: draft.alerts ?? (new ? [] : nil),
+                             notes: draft.notes ?? "")
         }
         let opened = kept(seed.draft)
         // A move from Find a time opens with a new time, so it starts from the event as the
@@ -117,7 +133,11 @@ struct EventEditorView: View {
         self.timeFirst = timeFirst
         person = kept.person
         existingID = kept.existingID
-        self.started = started
+        _started = State(initialValue: started)
+        _repeatRule = State(initialValue: kept.repeats)
+        _alerts = State(initialValue: kept.alerts)
+        _notes = State(initialValue: kept.notes ?? "")
+        _notesKnown = State(initialValue: kept.notes != nil)
         _calendarID = State(initialValue: kept.calendarID)
         _title = State(initialValue: kept.title)
         _isAllDay = State(initialValue: kept.isAllDay)
@@ -133,21 +153,29 @@ struct EventEditorView: View {
     }
 
     private var draft: EventDraft {
-        EventDraft(title: title, start: start, end: end, isAllDay: isAllDay, person: person, location: location)
+        kept.draft
     }
 
     /// The event as the calendar had it when the form opened, so Save writes only what was changed.
     /// Nil for a new event, and for a form put back after a lock.
     private var original: EventDraft? {
         guard existingID != nil, let started else { return nil }
-        return EventDraft(title: started.title, start: started.start, end: started.end, isAllDay: started.isAllDay,
-                          person: started.person, location: started.location)
+        return started.draft
     }
 
     /// The form as it stands, for keeping across a lock.
     private var kept: KeptEvent {
         KeptEvent(existingID: existingID, title: title, location: location, isAllDay: isAllDay, start: start, end: end,
-                  person: person, calendarID: calendarID)
+                  person: person, calendarID: calendarID, repeats: repeatRule, alerts: alerts, notes: notesKnown ? notes : nil)
+    }
+
+    /// What Save may offer: only this one, this and later ones, or both (`EventSpan`).
+    private var spans: [EventSpan] {
+        guard existingID != nil else { return [.thisEvent] }
+        // A form put back after a lock compares with the event as the calendar has it now.
+        let changesRepeat = original.map { EventEdit(draft, from: $0).repeats != nil }
+            ?? (repeatRule != nil && existingID.flatMap { model.eventExtras(id: $0)?.repeats } != repeatRule)
+        return EventSpan.choices(repeats: repeats, changesRepeat: changesRepeat)
     }
 
     var body: some View {
@@ -175,6 +203,17 @@ struct EventEditorView: View {
                         .focused($titleFocused)
                     TextField("Location", text: $location)
                     if !timeFirst { timeRows }
+                }
+
+                EventRepeatAlertRows(start: start, isAllDay: isAllDay, repeatRule: $repeatRule, alerts: $alerts)
+
+                if notesKnown {
+                    Section {
+                        TextField("Notes", text: $notes, axis: .vertical)
+                            .lineLimit(3...10)
+                    } header: {
+                        SectionHeader("Notes")
+                    }
                 }
 
                 if !calendars.isEmpty {
@@ -209,7 +248,7 @@ struct EventEditorView: View {
                         }
                     } footer: {
                         if repeats {
-                            FooterText("This event repeats. Only this one is changed or deleted.")
+                            FooterText("This event repeats. Save and Delete ask whether it's only this one, or this and later ones.")
                         }
                     }
                 }
@@ -225,10 +264,20 @@ struct EventEditorView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(existingID == nil ? "Add" : "Save") {
-                        if withCopies != nil { askingCopies = true } else { save() }
+                        if spans.contains(.futureEvents) { askingSeries = true } else { saveThisOne() }
                     }
                     .disabled(!model.canWriteCalendar || !draft.problems.isEmpty || unchanged)
                 }
+            }
+            // A repeating event: this one, or this and later ones. Undo isn't offered for either: a
+            // form's Save has none.
+            .confirmationDialog("Change a repeating event?", isPresented: $askingSeries, titleVisibility: .visible) {
+                if spans.contains(.thisEvent) {
+                    Button(EventSpan.thisEvent.title(deleting: false)) { saveThisOne() }
+                }
+                Button(EventSpan.futureEvents.title(deleting: false)) { save(span: .futureEvents) }
+            } message: {
+                Text(EventSpan.question(deleting: false, changesRepeat: !spans.contains(.thisEvent)))
             }
             // The same event in several calendars: one card, and the change waits for its tap.
             .confirmationDialog("Change every copy?", isPresented: $askingCopies, titleVisibility: .visible,
@@ -251,7 +300,16 @@ struct EventEditorView: View {
                 if !calendars.isEmpty, !calendars.contains(where: { $0.id == calendarID }) {
                     calendarID = matcher.calendar(for: wanted, current: calendarID) ?? calendars[0].id
                 }
-                if let existingID { repeats = model.eventRepeats(id: existingID) }
+                if let existingID {
+                    repeats = model.eventRepeats(id: existingID)
+                    // The event's own repeat and alerts, read now. The form as it opened takes them
+                    // too, so they alone are no change to save or to keep across a lock.
+                    if repeatRule == nil || alerts == nil || !notesKnown, let extras = model.eventExtras(id: existingID) {
+                        if repeatRule == nil { repeatRule = extras.repeats; started?.repeats = extras.repeats }
+                        if alerts == nil { alerts = extras.alerts; started?.alerts = extras.alerts }
+                        if !notesKnown { notes = extras.notes; notesKnown = true; started?.notes = extras.notes }
+                    }
+                }
                 // A new event for someone with no calendar of their own: Who still says whose it is.
                 if existingID == nil, person != nil, !calendars.isEmpty, matcher.who(forCalendar: calendarID) != wanted {
                     unmatchedWho = wanted
@@ -260,6 +318,11 @@ struct EventEditorView: View {
             // Moving the start keeps the event's length.
             .onChange(of: start) { old, new in
                 end = new.addingTimeInterval(max(end.timeIntervalSince(old), 0))
+            }
+            // An alert for a timed event means something else on an all-day one: only those that
+            // are choices for both stay.
+            .onChange(of: isAllDay) { _, allDay in
+                alerts = alerts?.filter { EventAlert.choices(isAllDay: allDay).contains($0) }
             }
             // A lock keeps the form as it is, to open again after Face ID (Michael's decision, 23 Dec 2026).
             .keepsPlaceOnLock { place in
@@ -315,13 +378,88 @@ struct EventEditorView: View {
         }
     }
 
-    private func save() {
+    /// Only this one: asks about copies first when the event is in several calendars.
+    private func saveThisOne() {
+        if withCopies != nil { askingCopies = true } else { save() }
+    }
+
+    private func save(span: EventSpan = .thisEvent) {
         do {
-            _ = try model.addEvent(draft, from: original, calendarID: calendarID.isEmpty ? nil : calendarID, id: existingID)
+            _ = try model.addEvent(draft, from: original, calendarID: calendarID.isEmpty ? nil : calendarID, id: existingID,
+                                   span: span)
             onSaved?(draft.start)
             dismiss()
         } catch {
             self.error = error.localizedDescription
+        }
+    }
+}
+
+/// Repeat and Alert on the event form. Repeat offers the chore form's choices; a rule set in
+/// Calendar that Inglenook doesn't offer shows as "Repeats" and is kept. Alerts are at most two,
+/// as Calendar has. Hidden until an event's own are read as the form opens.
+struct EventRepeatAlertRows: View {
+    let start: Date
+    let isAllDay: Bool
+    @Binding var repeatRule: EventRepeat?
+    @Binding var alerts: [EventAlert]?
+
+    var body: some View {
+        if let rule = repeatRule, let chosen = alerts {
+            Section {
+                Picker("Repeat", selection: Binding(
+                    get: { rule.kind },
+                    set: { repeatRule = EventRepeat($0, until: rule.until) })) {
+                    ForEach(ReminderRepeat.choices, id: \.self) { Text($0.label).tag($0) }
+                    if rule.kind == .other { Text(ReminderRepeat.other.label).tag(ReminderRepeat.other) }
+                }
+                if rule.repeats, rule.kind != .other {
+                    Toggle("End repeat", isOn: Binding(
+                        get: { rule.until != nil },
+                        set: { on in
+                            let day = Calendar.current.date(byAdding: .month, value: 1, to: start) ?? start
+                            repeatRule = EventRepeat(rule.kind, until: on ? day : nil)
+                        }))
+                    if let until = rule.until {
+                        DatePicker("Last day", selection: Binding(
+                            get: { until },
+                            set: { repeatRule = EventRepeat(rule.kind, until: $0) }),
+                                   in: Calendar.current.startOfDay(for: start)..., displayedComponents: [.date])
+                    }
+                }
+                alertPicker("Alert", index: 0, in: chosen)
+                if !chosen.isEmpty {
+                    alertPicker("Second alert", index: 1, in: chosen)
+                }
+            } footer: {
+                if rule.kind == .other {
+                    FooterText("It repeats in a way set in Calendar. Inglenook keeps it as it is.")
+                }
+            }
+        }
+    }
+
+    /// One alert, or None. An alert set in Calendar that isn't a choice here is still offered, so
+    /// it shows as it is and stays unless changed.
+    private func alertPicker(_ label: String, index: Int, in chosen: [EventAlert]) -> some View {
+        let current = index < chosen.count ? chosen[index] : nil
+        var options = EventAlert.choices(isAllDay: isAllDay)
+        if let current, !options.contains(current) { options.append(current) }
+        return Picker(label, selection: Binding<EventAlert?>(
+            get: { current },
+            set: { picked in
+                var next = chosen
+                if let picked {
+                    if index < next.count { next[index] = picked } else { next.append(picked) }
+                } else if index < next.count {
+                    next.remove(at: index)
+                }
+                var seen: [EventAlert] = []
+                for alert in next where !seen.contains(alert) { seen.append(alert) }
+                alerts = Array(seen.prefix(EventAlert.most))
+            })) {
+            Text("None").tag(EventAlert?.none)
+            ForEach(options, id: \.self) { Text($0.label(isAllDay: isAllDay)).tag(EventAlert?.some($0)) }
         }
     }
 }

@@ -20,7 +20,7 @@ struct ChangeToolsTests {
         let event = try #require(ToolDescriptor.descriptor("calendar.update"))
         #expect(event.connector == .calendar)
         #expect(event.effect == .write)
-        #expect(Set(event.arguments.keys) == ["eventID", "title", "start", "end"])
+        #expect(Set(event.arguments.keys) == ["eventID", "title", "start", "end", "repeats", "repeatsUntil"])
         let reminder = try #require(ToolDescriptor.descriptor("reminders.update"))
         #expect(reminder.connector == .reminders)
         #expect(reminder.effect == .write)

@@ -51,6 +51,14 @@ public struct MCPHandler: Sendable {
         self.version = version
     }
 
+    /// Whether `handle` answers this line: a request, or a line it can't read. A notification or
+    /// a client's response gets no reply, so the helper doesn't wait for one.
+    public static func expectsReply(_ line: String) -> Bool {
+        guard let data = line.data(using: .utf8),
+              let message = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return true }
+        return message["method"] is String && message["id"] != nil
+    }
+
     /// Handles one line. Returns the reply line, or nil for notifications.
     public func handle(_ line: String) async -> String? {
         guard let data = line.data(using: .utf8),
@@ -103,7 +111,8 @@ public struct MCPHandler: Sendable {
         tool("inglenook_profiles", "Family members as labels such as Child B, 9, with ages, likes, dislikes, food, allergies, access needs and memberships, and the family's home area, travel and budget for days out. No names.", [:]),
         tool("inglenook_propose_action",
              "Propose a change. Nothing happens until the family confirms it in Inglenook. Actions: " +
-             ToolDescriptor.all.map { "\($0.id) (\($0.arguments.keys.sorted().joined(separator: ", ")))" }.joined(separator: "; "),
+             ToolDescriptor.all.map { "\($0.id) (\($0.arguments.keys.sorted().joined(separator: ", ")))" }.joined(separator: "; ")
+             + ". " + EventRepeat.rules.split(whereSeparator: \.isNewline).joined(separator: " "),
              ["tool": ["type": "string", "enum": ToolDescriptor.all.map(\.id)],
               "arguments": ["type": "object", "additionalProperties": ["type": "string"]]],
              required: ["tool", "arguments"])

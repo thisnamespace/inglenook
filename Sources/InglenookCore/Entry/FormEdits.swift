@@ -25,6 +25,14 @@ public struct EventEdit: Sendable, Equatable {
     public var times: Times?
     /// Empty clears the place.
     public var location: String?
+    /// A new repeat, `.never` to stop it repeating. Never `.other`: a rule Inglenook doesn't offer
+    /// can be kept, but not picked. On a repeating event it can only be saved for this and later
+    /// ones (`EventSpan`).
+    public var repeats: EventRepeat?
+    /// The alerts it should have now. Only alerts set from the start are changed (`EventAlert.plan`).
+    public var alerts: [EventAlert]?
+    /// Empty clears the notes.
+    public var notes: String?
 
     /// - Parameter original: the event as the form opened on it.
     public init(_ draft: EventDraft, from original: EventDraft) {
@@ -35,9 +43,21 @@ public struct EventEdit: Sendable, Equatable {
         times = sameTimes ? nil : Times(start: draft.start, end: draft.end, isAllDay: draft.isAllDay)
         let place = draft.location.map(Self.trimmed)
         location = place == Self.trimmed(original.location ?? "") ? nil : place
+        // A repeat, alerts or notes the form didn't know (nil) are left as the calendar has them.
+        if let wanted = draft.repeats, wanted.kind != .other, wanted != original.repeats {
+            repeats = wanted
+        } else {
+            repeats = nil
+        }
+        // Alerts are compared as a set: the same two in the other order are no change.
+        alerts = draft.alerts.map(Set.init) == original.alerts.map(Set.init) ? nil : draft.alerts
+        let words = draft.notes.map(Self.trimmed)
+        notes = words == nil || words == Self.trimmed(original.notes ?? "") ? nil : words
     }
 
-    public var isEmpty: Bool { title == nil && times == nil && location == nil }
+    public var isEmpty: Bool {
+        title == nil && times == nil && location == nil && repeats == nil && alerts == nil && notes == nil
+    }
 
     private static func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 }

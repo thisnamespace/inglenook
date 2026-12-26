@@ -16,6 +16,10 @@ struct EventDetailView: View {
     var clashes: [Clash]?
     /// Opens the form at a new time once this sheet has closed, for Find a time and Move on a clash.
     var onMove: ((EditorSeed) -> Void)?
+    /// A person picked under "Who is it for?" for a repeating event, while the card asks whether
+    /// it is every day of it or only this one.
+    @State private var pickedOwner: FamilyProfile.ID?
+    @State private var askingOwnerDays = false
 
     private var clash: String? { EventRowStyle.clashLine(for: event, in: clashes ?? model.clashes) }
     private var leaveBy: String? { model.leaveBy(for: event).map { LeaveByPlanner.label($0, calendar: .current) } }
@@ -101,9 +105,14 @@ struct EventDetailView: View {
 
                 // Whose it is only says something once the family has people, as on the row. The
                 // same event in several calendars is shown once, and says which (`SameEvent`).
-                if !model.vault.people.isEmpty || !event.calendarTitles.isEmpty {
+                // Who it is for, chosen here when its calendar is no one's. Kept in the vault as the
+                // event's id and the profile, listed in What Inglenook knows (rule 6).
+                let choosesOwner = model.mayChooseOwner(of: event)
+                if choosesOwner || !model.vault.people.isEmpty || !event.calendarTitles.isEmpty {
                     Section {
-                        if !model.vault.people.isEmpty {
+                        if choosesOwner {
+                            ownerPicker
+                        } else if !model.vault.people.isEmpty {
                             ValueRow("Who", value: EventRowStyle.names(for: event))
                         }
                         if event.calendarTitles.count > 1 {
@@ -132,6 +141,12 @@ struct EventDetailView: View {
                         SectionHeader("Notes")
                     }
                 }
+            }
+            .confirmationDialog("Who is it for?", isPresented: $askingOwnerDays, titleVisibility: .visible) {
+                Button("Every day it repeats") { setOwner(wholeSeries: true) }
+                Button("Only this one") { setOwner(wholeSeries: false) }
+            } message: {
+                Text("This event repeats.")
             }
             .navigationTitle("Event")
             #if os(iOS)
@@ -171,6 +186,32 @@ struct EventDetailView: View {
         }
         return ["\(event.start.formatted(day)), \(event.start.formatted(time))",
                 "to \(event.end.formatted(day)), \(event.end.formatted(time))"]
+    }
+
+    /// "Who is it for?": no one in particular, or one of the family's profiles. A repeating event
+    /// asks whether it is every day of it or only this one.
+    private var ownerPicker: some View {
+        Picker("Who is it for?", selection: Binding<FamilyProfile.ID?>(
+            get: { model.eventOwner(of: event)?.id },
+            set: { picked in
+                if picked != nil, model.eventRepeats(id: event.id) {
+                    pickedOwner = picked
+                    askingOwnerDays = true
+                } else {
+                    model.setEventOwner(picked, for: event, wholeSeries: true)
+                }
+            })) {
+            Text(EventRowStyle.everyone).tag(FamilyProfile.ID?.none)
+            ForEach(model.vault.profiles.people) { profile in
+                Text(profile.name).tag(FamilyProfile.ID?.some(profile.id))
+            }
+        }
+    }
+
+    private func setOwner(wholeSeries: Bool) {
+        guard let pickedOwner else { return }
+        model.setEventOwner(pickedOwner, for: event, wholeSeries: wholeSeries)
+        self.pickedOwner = nil
     }
 
     private func trimmed(_ text: String?) -> String? {

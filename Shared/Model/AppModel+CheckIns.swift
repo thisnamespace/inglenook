@@ -55,7 +55,7 @@ extension AppModel {
     }
 
     func saveCheckIn(_ checkIn: CheckIn) async {
-        if !isUITest { _ = await BriefingScheduler.requestPermission() }
+        // Saved before iOS asks about notifications, so a lock while its sheet is up loses nothing.
         update { vault in
             if let index = vault.checkIns.firstIndex(where: { $0.id == checkIn.id }) {
                 vault.checkIns[index] = checkIn
@@ -63,6 +63,9 @@ extension AppModel {
                 vault.checkIns.append(checkIn)
             }
         }
+        let mark = openMark
+        if !isUITest { _ = await BriefingScheduler.requestPermission() }
+        guard stillOpen(mark) else { return }
         await syncCheckIns()
     }
 
@@ -359,6 +362,7 @@ extension AppModel {
     /// and hands iOS the asks to come.
     func syncCheckIns() async {
         guard state == .unlocked else { return }
+        let mark = openMark
         let now = Date(), calendar = Calendar.current
         var log = vault.checkInLog
         // The ledger first, so a day ticked from the lock screen isn't closed as Not marked.
@@ -387,11 +391,15 @@ extension AppModel {
         #if os(iOS)
         let clips = CheckInPlanner.clips(checkIns: checkIns, level: vault.lockScreenSettings.level, titles: titles)
         let made = await CheckInClipStore.sync(clips, voice: VoiceLibrary.voice(saved: vault.voice.identifier))
+        guard stillOpen(mark) else { return }
         for clip in clips where made.contains(clip.file) {
             sounds[CheckInScheduler.soundKey(clip.checkInID, clip.step)] = clip.file
         }
         #endif
         let pending = await CheckInScheduler.reschedule(asks, routines: routines, sounds: sounds, calendar: calendar, now: now)
+        // Locked meanwhile: the vault in memory is empty, and the file written from it would empty
+        // the widget. The next unlock writes it again.
+        guard stillOpen(mark) else { return }
         // The widget and Siri see the same list: what is still waiting, and nothing once answered.
         let outside = lockScreenNow
         if outside != LockScreenStore.load() {

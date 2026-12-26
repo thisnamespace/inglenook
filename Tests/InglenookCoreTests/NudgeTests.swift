@@ -146,6 +146,46 @@ struct NudgeTests {
         #expect(back.nudges.isEmpty)
     }
 
+    /// Tonight's clashing events, added after the last refresh at 20:00 and before the next morning.
+    var tonight: [FamilyEvent] {
+        [
+            event("t1", "Swimming", "2026-12-10T21:00:00Z", "2026-12-10T22:00:00Z", person: "Ella"),
+            event("t2", "Piano", "2026-12-10T21:30:00Z", "2026-12-10T22:30:00Z", person: "Ella")
+        ]
+    }
+
+    /// A new clash later today can't wait for the morning: it is nudged now, not dropped.
+    @Test func aClashBeforeTheMorningIsNudgedNow() throws {
+        let first = plan(NudgeSettings(newClash: true), events: [tonight[0]])
+        let added = now.addingTimeInterval(30)
+        let second = plan(NudgeSettings(newClash: true), events: tonight, history: first.history, at: added)
+        let nudge = try #require(second.nudges.first)
+        // The minute after next, so a notification set to the minute surely fires.
+        #expect(nudge.fire == date("2026-12-10T20:02:00Z"))
+        #expect(nudge.fire < tonight[1].start)
+        #expect(second.history.scheduled[nudge.key] == nudge.fire)
+        // Once sent, never again.
+        let third = plan(NudgeSettings(newClash: true), events: tonight, history: second.history, at: date("2026-12-10T20:10:00Z"))
+        #expect(third.nudges.isEmpty)
+    }
+
+    /// The background check, which knows only the lock-screen file, nudges it now too.
+    @Test func theBackgroundNudgesAClashBeforeTheMorningNow() throws {
+        let first = plan(NudgeSettings(newClash: true), events: [tonight[0]])
+        let file = LockScreenSettings(level: .summary, hour: 7, minute: 0, clashNudges: first.history.lockScreenCopy)
+        let result = try #require(NudgeBuilder.background(now: now, lockScreen: file, events: tonight, calendar: utc))
+        let nudge = try #require(result.nudges.first)
+        #expect(nudge.fire == date("2026-12-10T20:02:00Z"))
+        #expect(nudge.body == "A new clash on Thursday 10 December, at 21:30.")
+    }
+
+    /// One that has already started, or starts before a nudge could arrive, is past nudging.
+    @Test func aClashAlreadyUnderwayIsNotNudged() {
+        let first = plan(NudgeSettings(newClash: true), events: [tonight[0]])
+        let second = plan(NudgeSettings(newClash: true), events: tonight, history: first.history, at: date("2026-12-10T21:29:30Z"))
+        #expect(second.nudges.isEmpty)
+    }
+
     @Test func clashAtCountsOnlyHasNoTitlesOrNames() throws {
         let first = plan(NudgeSettings(newClash: true), level: .summary, events: [clashing[0]])
         let second = plan(NudgeSettings(newClash: true), level: .summary, events: clashing, history: first.history)

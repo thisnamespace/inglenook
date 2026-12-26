@@ -247,6 +247,66 @@ public enum SkillBook {
     }
 }
 
+/// What a skill said the last time it ran on its schedule, or why it couldn't, for Today. Held in
+/// memory only and gone when Inglenook locks: an answer can quote a calendar or a reminder, and the
+/// vault keeps no copy of a source's contents (rule 6).
+public struct SkillRunResult: Sendable, Equatable, Identifiable {
+    public var skillID: Skill.ID
+    public var name: String
+    public var ran: Date
+    /// The brain's answer, or a line saying it had none.
+    public var answer: String?
+    /// Why it couldn't run, such as no brain set up or the brain out of reach.
+    public var problem: String?
+    /// Where the question went, such as "Claude", for the boundary badge. Nil on this device.
+    public var sentTo: String?
+
+    public var id: Skill.ID { skillID }
+    public var failed: Bool { problem != nil }
+
+    public init(skillID: Skill.ID, name: String, ran: Date, answer: String? = nil, problem: String? = nil, sentTo: String? = nil) {
+        self.skillID = skillID
+        self.name = name
+        self.ran = ran
+        self.answer = answer
+        self.problem = problem
+        self.sentTo = sentTo
+    }
+
+    /// An answer. One with no words still says what happened, so a run is never shown as nothing.
+    public static func answered(_ skill: Skill, reply: String, proposed: Int, sentTo: String?, at ran: Date) -> SkillRunResult {
+        let words = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+        let answer = !words.isEmpty ? words
+            : proposed > 0 ? "Its changes are waiting for you." : "It ran, and had nothing to say."
+        return SkillRunResult(skillID: skill.id, name: skill.draft.name, ran: ran, answer: answer, sentTo: sentTo)
+    }
+
+    public static func failed(_ skill: Skill, problem: String, at ran: Date) -> SkillRunResult {
+        let words = problem.trimmingCharacters(in: .whitespacesAndNewlines)
+        return SkillRunResult(skillID: skill.id, name: skill.draft.name, ran: ran,
+                              problem: words.isEmpty ? "It couldn't run." : words)
+    }
+}
+
+public enum SkillRuns {
+    /// Today shows this many at most, the newest first.
+    public static let maxShown = 5
+
+    /// Keeps the newest result for each skill.
+    public static func record(_ result: SkillRunResult, in results: inout [SkillRunResult]) {
+        results.removeAll { $0.skillID == result.skillID }
+        results.append(result)
+    }
+
+    /// What Today shows: only for skills still there and still running, the newest first.
+    public static func shown(_ results: [SkillRunResult], skills: [Skill]) -> [SkillRunResult] {
+        let running = Set(skills.filter { $0.status == .approved }.map(\.id))
+        return Array(results.filter { running.contains($0.skillID) }
+            .sorted { ($0.ran, $0.skillID.uuidString) > ($1.ran, $1.skillID.uuidString) }
+            .prefix(maxShown))
+    }
+}
+
 /// A fact Inglenook keeps, such as "Dad drives on Tuesdays". Listed in Settings, What Inglenook
 /// knows, with where it came from, to edit or delete (rule 6).
 public struct MemoryItem: Codable, Sendable, Hashable, Identifiable {

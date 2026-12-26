@@ -12,9 +12,19 @@ public struct EventDraft: Sendable, Equatable {
     public var person: String?
     /// Where it is, typed by hand. Nil leaves an existing event's place as it is.
     public var location: String?
+    /// How it repeats. Nil leaves an existing event's repeat as it is, and adds a one-off.
+    public var repeats: EventRepeat?
+    /// Its alerts, at most two. Nil leaves an existing event's alerts as they are.
+    public var alerts: [EventAlert]?
+    /// Its notes, typed by hand. Nil leaves an existing event's notes as they are.
+    public var notes: String?
 
-    public init(title: String, start: Date, end: Date, isAllDay: Bool = false, person: String? = nil, location: String? = nil) {
+    public init(title: String, start: Date, end: Date, isAllDay: Bool = false, person: String? = nil, location: String? = nil,
+                repeats: EventRepeat? = nil, alerts: [EventAlert]? = nil, notes: String? = nil) {
         self.location = location
+        self.repeats = repeats
+        self.alerts = alerts.map { Array($0.prefix(EventAlert.most)) }
+        self.notes = notes
         self.title = title
         self.start = start
         self.end = end
@@ -34,6 +44,9 @@ public struct EventDraft: Sendable, Equatable {
         var problems: [String] = []
         if cleanTitle.isEmpty { problems.append("Give the event a title.") }
         if end < start { problems.append("It ends before it starts.") }
+        if let repeats, let until = repeats.until, repeats.repeats, until < Calendar.current.startOfDay(for: start) {
+            problems.append("It stops repeating before it starts.")
+        }
         return problems
     }
 }

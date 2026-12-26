@@ -33,8 +33,9 @@ extension AppModel {
             guard let request = FoodLabels.request(for: barcode) else { return (nil, "That barcode couldn't be looked up.") }
             do {
                 let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
+                // In the Sent log first, even if Inglenook locked while it was answered.
+                recordSend(EgressRecord(host: sent.host, purpose: "Barcode lookup", sources: [.foodLabels], bytesSent: barcode.utf8.count))
                 guard state == .unlocked else { return (nil, "Locked before the answer came back.") }
-                update { $0.record(EgressRecord(host: sent.host, purpose: "Barcode lookup", sources: [.foodLabels], bytesSent: barcode.utf8.count)) }
                 found = try FoodLabels.label(from: sent.data, barcode: barcode)
             } catch BrainError.provider(let status, _) where status == 404 {
                 found = nil

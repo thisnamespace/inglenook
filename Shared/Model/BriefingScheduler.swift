@@ -3,8 +3,9 @@ import InglenookCore
 import UserNotifications
 
 /// Schedules the morning briefing as local notifications. No push server: each one is worked
-/// out on the device while Inglenook is open, for the next 7 mornings, and held by iOS until
-/// its time. A briefing can be stale if the calendar changed since Inglenook was last opened.
+/// out on the device while Inglenook is open, and again by the background check while it is closed
+/// (`BackgroundNudges`), for the next 7 mornings, and held by iOS until its time. A morning made
+/// from what was read long before says when it was read, never "Nothing on".
 enum BriefingScheduler {
     static let prefix = LockScreenItem.briefingPrefix
 
@@ -22,8 +23,12 @@ enum BriefingScheduler {
     /// - Parameter weekCycle: the copy that may go outside the lock, nil below Titles, times and names.
     /// - Parameter calendarsReadable: false when iOS has taken calendar access away, so each
     ///   morning says it can't read them rather than "Nothing on".
+    /// - Parameter chores: the reminders read now, for the chores due each day; nil with Reminders off.
+    /// - Parameter meals: the meals that may sit outside the lock, for each evening's meal.
+    /// Each morning made from what was read `now` says when that was, if it is long before it shows.
     static func reschedule(level: BriefingLevel, hour: Int, minute: Int, events: [FamilyEvent], leaveBy: [String: Date] = [:],
-                           weekCycle: WeekCycle? = nil, calendarsReadable: Bool = true, now: Date = Date(),
+                           weekCycle: WeekCycle? = nil, calendarsReadable: Bool = true, chores: [FamilyReminder]? = nil,
+                           remindersReadable: Bool = true, meals: LockScreenMeals? = nil, now: Date = Date(),
                            calendar: Calendar = .current) async {
         await cancelAll()
         guard level != .off else { return }
@@ -38,7 +43,9 @@ enum BriefingScheduler {
                   fire > now,
                   let briefing = BriefingBuilder.build(for: day, events: events, level: level, calendar: calendar,
                                                         leaveBy: leaveBy, weekCycle: weekCycle,
-                                                        calendarsReadable: calendarsReadable) else { continue }
+                                                        calendarsReadable: calendarsReadable, chores: chores,
+                                                        remindersReadable: remindersReadable, meals: meals,
+                                                        readAt: now, shownAt: fire) else { continue }
             let content = UNMutableNotificationContent()
             content.title = briefing.title
             content.body = briefing.body

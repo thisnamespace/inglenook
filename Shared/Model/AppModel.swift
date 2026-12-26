@@ -37,6 +37,8 @@ final class AppModel {
     /// How to take back a change made without asking. Held in memory only, for `undoWindow`.
     enum UndoStep {
         case removeEvent(id: String)
+        /// Every day of a repeating event Inglenook added, by its first day.
+        case removeSeries(id: String)
         case removeReminder(id: String)
         case reopenReminder(id: String)
         case forgetMemory(id: UUID)
@@ -191,6 +193,11 @@ final class AppModel {
         }
     }
 
+    /// Inglenook locked while work waited, so it stopped rather than read or write an emptied vault.
+    struct LockedMeanwhile: LocalizedError {
+        var errorDescription: String? { "Inglenook locked before this finished. Try again now it's unlocked." }
+    }
+
     private var key: Data?
     private let store = VaultStore()
     private let keyVault = KeyVault()
@@ -327,6 +334,21 @@ final class AppModel {
     private(set) var erasures = 0
     /// The stars the last ticked chore earned, for To do's "+1 star" with Undo. Cleared after a moment.
     var lastStar: StarAward?
+    /// What each scheduled skill said when it last ran, or why it couldn't, for Today. In memory
+    /// only, since an answer can quote a source, and dropped on lock (rule 6).
+    private(set) var skillResults: [SkillRunResult] = []
+    /// Counts each lock, so work that waits can tell whether Inglenook locked meanwhile (`LockWatch`).
+    @ObservationIgnored private var lockWatch = LockWatch()
+
+    /// Taken before work's first wait, and checked with `stillOpen(_:)` after every wait before
+    /// reading or writing the vault, the small file outside it, or what was read from a source.
+    var openMark: LockWatch.Mark { lockWatch.mark }
+
+    /// False once Inglenook has locked since `mark`, even if it has been unlocked again: the vault
+    /// in memory is then empty or loaded afresh, and what was worked out before must not be written.
+    func stillOpen(_ mark: LockWatch.Mark) -> Bool {
+        lockWatch.stillOpen(since: mark, unlocked: state == .unlocked)
+    }
 
     struct DeletedEvent {
         /// What Today said when it went, so Undo is offered beside that message only.
@@ -371,7 +393,9 @@ final class AppModel {
             // Opens what the share extension sealed, deletes it, and hands it to Capture.
             syncCaptureInbox()
             // Where you were when it locked: put back, then deleted from the vault.
+            let mark = openMark
             await restoreKeptPlace()
+            guard stillOpen(mark) else { return }
             // The conversation in Ask and the changes waiting for a tap, if their time isn't up.
             restoreKeptThread()
             logUnloggedHandovers()
@@ -410,10 +434,12 @@ final class AppModel {
         outbound = nil
         finishOutbound()
         undone = []
+        skillResults = []
         clearThread()
         // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
         SitWithMeSession.shared.forgetConversation()
         forgetTravel()
+        lockWatch.locked()
         state = .locked
         syncConnector()
     }
@@ -545,11 +571,13 @@ final class AppModel {
         clearOutsideNow()
         await clearOutside()
         vaultCannotOpen = false
+        lockWatch.locked()
         state = .locked
         await unlock()
     }
 
     func setGrant(_ grant: Grant, for id: ConnectorID) async {
+        let mark = openMark
         let asked = grant.access
         var grant = grant
         if grant.access > .off, [.calendar, .reminders].contains(id) {
@@ -562,6 +590,8 @@ final class AppModel {
             healthNote = await openHealth(writing: grant.access == .readWrite)
             if healthNote != nil { grant = .off }
         }
+        // Locked while iOS asked: the choice is made again after unlocking.
+        guard stillOpen(mark) else { return }
         update {
             $0.policy.set(grant, for: id)
             // The person's own choice answers the walk-through's question, so no tab asks it again.
@@ -719,9 +749,11 @@ final class AppModel {
     /// The user's own entry from the form: a new event, or a change to the one with `id`.
     /// It still needs Calendars set to read and write.
     /// - Parameter original: the event as the form opened on it, so only what was changed is written.
-    func addEvent(_ draft: EventDraft, from original: EventDraft? = nil, calendarID: String?, id: String? = nil) throws -> String {
+    /// - Parameter span: for a repeating event, this one or this and later ones, as the person chose.
+    func addEvent(_ draft: EventDraft, from original: EventDraft? = nil, calendarID: String?, id: String? = nil,
+                  span: EventSpan = .thisEvent) throws -> String {
         guard canWriteCalendar else { throw DeviceSourceError.readOnly }
-        let message = try sources.saveEvent(draft, from: original, calendarID: calendarID, id: id)
+        let message = try sources.saveEvent(draft, from: original, calendarID: calendarID, id: id, span: span)
         Task { await refresh() }
         return message
     }
@@ -756,25 +788,29 @@ final class AppModel {
     /// - Parameter allCopies: also deletes the event's copies in the other calendars Inglenook may
     ///   change, each its own `calendar.delete` (`SameEvent`). Copies in read-only, subscribed or
     ///   birthday calendars are left.
-    func deleteEvent(_ event: FamilyEvent, allCopies: Bool = false) async -> String {
+    /// - Parameter span: for a repeating event, this one or this and later ones. This and later
+    ///   ones is not offered Undo: iOS lets no app put the later days back into the series.
+    func deleteEvent(_ event: FamilyEvent, allCopies: Bool = false, span: EventSpan = .thisEvent) async -> String {
         let targets = allCopies && !event.changeableCopies.isEmpty ? event.changeableCopies : [CalendarCopy(of: event)]
-        let actions = targets.map { ProposedAction(tool: "calendar.delete", arguments: ["eventID": $0.id]) }
+        let actions = targets.map { span.applied(to: ProposedAction(tool: "calendar.delete", arguments: ["eventID": $0.id])) }
         for action in actions {
             if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .onDeviceBrain) { return reason }
         }
-        return await deleteCopies(Array(zip(targets, actions)), title: event.title).message
+        return await deleteCopies(Array(zip(targets, actions)), title: event.title, undoable: span == .thisEvent).message
     }
 
     /// Deletes each copy, each its own `calendar.delete` already checked by `ActionValidator`.
     /// Apple's Calendar has no bin, so what each copy held is kept in memory for Undo. Each copy is
     /// found by its own id and occurrence date; one that can't be found is named and left.
-    private func deleteCopies(_ targets: [(CalendarCopy, ProposedAction)], title: String) async -> (message: String, refused: Bool) {
+    private func deleteCopies(_ targets: [(CalendarCopy, ProposedAction)], title: String,
+                              undoable: Bool = true) async -> (message: String, refused: Bool) {
+        let mark = openMark
         var copies: [DeviceSources.EventCopy] = []
         var outcome = CopiesOutcome()
         var message = ""
         for (target, action) in targets {
             do {
-                let copy = sources.copyOfEvent(id: target.id)
+                let copy = undoable ? sources.copyOfEvent(id: target.id) : nil
                 message = try await perform(action).message
                 if let copy { copies.append(copy) }
                 outcome.done.append(target)
@@ -787,7 +823,8 @@ final class AppModel {
         } else if let refusal = outcome.refused.first {
             message = refusal.message
         }
-        if !copies.isEmpty { deletedEvent = DeletedEvent(message: message, date: Date(), copies: copies) }
+        // Locked meanwhile: the copies kept for Undo don't stay in memory.
+        if !copies.isEmpty, stillOpen(mark) { deletedEvent = DeletedEvent(message: message, date: Date(), copies: copies) }
         await refresh()
         return (message, !outcome.refused.isEmpty)
     }
@@ -862,9 +899,7 @@ final class AppModel {
         do {
             let request = try BrainKeyCheck.request(settings: settings, apiKey: typed.isEmpty ? brainKey(for: settings.kind) : typed)
             let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard(sendingTo: settings))
-            if state == .unlocked {
-                update { $0.record(EgressRecord(host: sent.host, purpose: purpose, sources: [], bytesSent: sent.bytesSent)) }
-            }
+            recordSend(EgressRecord(host: sent.host, purpose: purpose, sources: [], bytesSent: sent.bytesSent))
             let models = BrainKeyCheck.models(in: sent.data, kind: settings.kind)
             // Kept for each feature's model choice, only when the key checked is the one saved.
             if state == .unlocked, typed.isEmpty || typed == brainKey(for: settings.kind) {
@@ -873,9 +908,8 @@ final class AppModel {
             return (BrainKeyCheck.worked(settings.kind, models: models.count), models)
         } catch {
             // A refusal still means the request reached the provider, so it is logged too.
-            if let refused = error as? BrainError, case .provider = refused, state == .unlocked,
-               let host = settings.hosts.first {
-                update { $0.record(EgressRecord(host: host, purpose: purpose, sources: [], bytesSent: 0)) }
+            if let refused = error as? BrainError, case .provider = refused, let host = settings.hosts.first {
+                recordSend(EgressRecord(host: host, purpose: purpose, sources: [], bytesSent: 0))
             }
             return (BrainKeyCheck.problem(error, kind: settings.kind), [])
         }
@@ -896,7 +930,7 @@ final class AppModel {
         #if DEBUG
         if isUITest, TodaySeed.isOn { return TodaySeed.events(now: Date()) }
         #endif
-        return sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
+        return withOwners(sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden))
     }
 
     /// Whether an event is one of a series, asked of the calendar as the form or the delete opens.
@@ -905,6 +939,17 @@ final class AppModel {
         if isUITest, TodaySeed.isOn { return TodaySeed.repeats(id) }
         #endif
         return sources.eventRepeats(id: id)
+    }
+
+    /// How an event repeats, its alerts and its notes, read live as the form opens. Nil when it
+    /// can't be read.
+    func eventExtras(id: String) -> (repeats: EventRepeat, alerts: [EventAlert], notes: String)? {
+        #if DEBUG
+        if isUITest, TodaySeed.isOn {
+            return (TodaySeed.repeats(id) ? EventRepeat(.weekly) : .never, [], events.first { $0.id == id }?.notes ?? "")
+        }
+        #endif
+        return sources.eventExtras(id: id)
     }
 
     /// The calendars the event form may save to.
@@ -1119,8 +1164,11 @@ final class AppModel {
     func dismissDeletedProfile() { deletedProfile = nil }
 
     func refreshReminders() async {
+        let mark = openMark
         await loadReminders()
+        guard stillOpen(mark) else { return }
         await syncNudges()
+        guard stillOpen(mark) else { return }
         await syncTaskTimer()
     }
 
@@ -1135,7 +1183,11 @@ final class AppModel {
         }
         // A Reminders list kept in step with the shopping list is shopping, not chores: it stays off To do.
         let shopping = vault.meals.outsideList(.reminders).flatMap { $0.access == .off ? nil : $0.listID }
-        reminders = await sources.reminders(personTags: vault.personTags).filter { $0.listID != shopping }
+        let mark = openMark
+        let read = await sources.reminders(personTags: vault.personTags).filter { $0.listID != shopping }
+        // Locked while reading: nothing read stays in memory.
+        guard stillOpen(mark) else { return }
+        reminders = read
         #if DEBUG
         if BoardSeed.isOn { reminders = BoardSeed.reminders() }
         #endif
@@ -1165,12 +1217,14 @@ final class AppModel {
     }
 
     func setBriefing(level: BriefingLevel, hour: Int, minute: Int) async {
+        let mark = openMark
         if level != .off, !isUITest {
             // Without notification permission the widget and Siri still work.
             notificationsDenied = !(await BriefingScheduler.requestPermission())
         } else {
             notificationsDenied = false
         }
+        guard stillOpen(mark) else { return }
         update {
             $0.briefing = BriefingSettings(level: level, hour: hour, minute: minute)
             $0.app.markAnswered(.briefing)
@@ -1182,6 +1236,7 @@ final class AppModel {
     /// the widget, and the next 7 mornings' notifications. With the briefing off, all three are cleared.
     func syncBriefing() async {
         guard state == .unlocked, !isUITest else { return }
+        let mark = openMark
         absorbBackgroundNudges()
         let outside = lockScreenNow
         LockScreenStore.save(outside)
@@ -1190,7 +1245,9 @@ final class AppModel {
         #endif
         await BriefingScheduler.reschedule(
             level: outside.level, hour: outside.hour, minute: outside.minute, events: events, leaveBy: leaveByTimes,
-            weekCycle: outside.weekCycle, calendarsReadable: !systemRefusesCalendars)
+            weekCycle: outside.weekCycle, calendarsReadable: !systemRefusesCalendars,
+            chores: remindersOn ? reminders : nil, remindersReadable: !systemRefusesReminders, meals: outside.meals)
+        guard stillOpen(mark) else { return }
         await syncNudges()
     }
 
@@ -1199,15 +1256,19 @@ final class AppModel {
     /// worded again; this does it.
     func outsideLevelChanged(_ change: OutsideLevelChange) async {
         guard state == .unlocked, !isUITest, !change.reword.isEmpty else { return }
+        let mark = openMark
         // A notification already delivered can't be reworded, so one that says too much comes down.
         let center = UNUserNotificationCenter.current()
         let delivered = await center.deliveredNotifications().map(\.request.identifier)
         center.removeDeliveredNotifications(withIdentifiers: change.delivered(toRemove: delivered))
+        guard stillOpen(mark) else { return }
         // The briefing, nudges, the widget and the file Siri reads, at the new level.
         await syncBriefing()
+        guard stillOpen(mark) else { return }
         // Check-in asks, and their voice clips: a clip's file name follows its words, so one worded
         // at the old level is deleted and made again.
         await syncCheckIns()
+        guard stillOpen(mark) else { return }
         // A Live Activity can't be reworded in place: it ends and starts again at the new level.
         let level = vault.lockScreenSettings.level
         if change.reword.contains(.taskTimer), let timer = vault.taskTimer {
@@ -1223,9 +1284,11 @@ final class AppModel {
     // MARK: Nudges: a new clash, chores overdue, a birthday with nothing planned
 
     func setNudge(_ kind: NudgeKind, on: Bool) async {
+        let mark = openMark
         if on, vault.briefing.level != .off, !isUITest {
             notificationsDenied = !(await BriefingScheduler.requestPermission())
         }
+        guard stillOpen(mark) else { return }
         update { $0.nudges.set(kind, on) }
         await syncNudges()
     }
@@ -1235,6 +1298,7 @@ final class AppModel {
     /// outside the lock: with the briefing off, or Calendars off, no nudge is sent.
     private func syncNudges() async {
         guard state == .unlocked, !isUITest else { return }
+        let mark = openMark
         absorbBackgroundNudges()
         let now = Date()
         let plan = NudgeBuilder.plan(
@@ -1249,7 +1313,8 @@ final class AppModel {
         var history = plan.history
         // A nudge iOS didn't take, such as with notifications off, isn't remembered as sent.
         history.scheduled = history.scheduled.filter { $0.value <= now || added.contains($0.key) }
-        guard state == .unlocked else { return }
+        // Locked meanwhile: an empty vault would write the briefing off, and empty the widget.
+        guard stillOpen(mark) else { return }
         if history != vault.nudgeHistory { update { $0.nudgeHistory = history } }
         // The clashes now known go outside the vault too, so the background check doesn't repeat them.
         let outside = lockScreenNow
@@ -1267,14 +1332,22 @@ final class AppModel {
 
     func refresh() async {
         guard state == .unlocked else { return }
+        let mark = openMark
         readEvents()
         await loadReminders()
+        guard stillOpen(mark) else { return }
         await syncBriefing()
+        guard stillOpen(mark) else { return }
         await syncCheckIns()
+        guard stillOpen(mark) else { return }
         await syncTaskTimer()
+        guard stillOpen(mark) else { return }
         await runDueSkills()
+        guard stillOpen(mark) else { return }
         await syncTravelTimes()
+        guard stillOpen(mark) else { return }
         await syncOutsideLists()
+        guard stillOpen(mark) else { return }
         await checkPricesIfDue()
     }
 
@@ -1290,9 +1363,12 @@ final class AppModel {
             // From here on a later change starts its own wait, and doesn't stop this one part-way.
             rereading = nil
             guard state == .unlocked else { return }
+            let mark = openMark
             readEvents()
             await loadReminders()
+            guard stillOpen(mark) else { return }
             await syncBriefing()
+            guard stillOpen(mark) else { return }
             await syncTaskTimer()
         }
     }
@@ -1303,9 +1379,10 @@ final class AppModel {
         systemRefusesCalendars = on && !isUITest && !sources.calendarAllowed
         if on {
             chooseHolidayCalendars()
+            pruneEventOwners()
             let start = Calendar.current.startOfDay(for: Date())
             let end = Calendar.current.date(byAdding: .day, value: 7, to: start) ?? start
-            events = sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
+            events = withOwners(sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden))
             #if DEBUG
             if isUITest, TodaySeed.isOn { events = TodaySeed.events(now: Date()) }
             #endif
@@ -1538,8 +1615,11 @@ final class AppModel {
         let settings = brain ?? self.brain(for: feature)
         let kind = settings.kind
         try checkReady(settings)
+        let mark = openMark
         try await requireConsent(from: origin, settings: settings)
+        guard stillOpen(mark) else { throw LockedMeanwhile() }
         let all = await context()
+        guard stillOpen(mark) else { throw LockedMeanwhile() }
         // What this brain may see, asked of `AccessPolicy.cloudVisibility(for:yourKey:)` for the
         // brain actually used, never Standard (rule 8).
         var visible = ContextGate.filter(all, policy: vault.policy, brain: kind)
@@ -1551,6 +1631,7 @@ final class AppModel {
         // How many depends on the phone: see OnDeviceBudget.
         if kind == .onDevice { visible = Array(visible.prefix(OnDeviceBrain.contextItemLimit)) }
         if kind == .privateCloud { visible = Array(visible.prefix(await PrivateCloudBrain.contextItemLimit())) }
+        guard stillOpen(mark) else { throw LockedMeanwhile() }
 
         let guided = kind.runsOnAppleModels
         let system = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current,
@@ -1573,7 +1654,7 @@ final class AppModel {
             // Logged after Apple answers, like an HTTP send that succeeded. No contents, only the sources.
             let record = EgressRecord(host: BrainKind.privateCloudDestination, purpose: purpose,
                                       sources: ContextGate.sources(of: visible), bytesSent: (system + user).utf8.count)
-            update { $0.record(record) }
+            recordSend(record, plainPurpose: feature.purpose)
             result.sentTo = BrainKind.privateCloudDestination
             result.sentSources = ContextGate.sources(of: visible)
         } else {
@@ -1584,7 +1665,8 @@ final class AppModel {
             let networkGuard = vault.networkGuard(sendingTo: settings)
             let sources = ContextGate.sources(of: visible)
             if let scripted = try scriptedCloudReply(to: request, prompt: user, networkGuard: networkGuard) {
-                update { $0.record(EgressRecord(host: scripted.host, purpose: purpose, sources: sources, bytesSent: scripted.bytesSent)) }
+                recordSend(EgressRecord(host: scripted.host, purpose: purpose, sources: sources, bytesSent: scripted.bytesSent),
+                           plainPurpose: feature.purpose)
                 result.sentTo = scripted.host
                 reply = scripted.reply
             } else {
@@ -1598,18 +1680,21 @@ final class AppModel {
                     // A refusal still means the request reached the provider, so it is in the Sent
                     // log too (rule 1), as a refused key check is.
                     if let refused = error as? BrainError, case .provider = refused, let host = request.url?.host {
-                        update { $0.record(EgressRecord(host: host, purpose: purpose, sources: sources,
-                                                         bytesSent: request.httpBody?.count ?? 0)) }
+                        recordSend(EgressRecord(host: host, purpose: purpose, sources: sources,
+                                                bytesSent: request.httpBody?.count ?? 0), plainPurpose: feature.purpose)
                     }
                     throw error
                 }
                 let record = EgressRecord(host: sent.host, purpose: purpose, sources: sources, bytesSent: sent.bytesSent)
-                update { $0.record(record) }
+                recordSend(record, plainPurpose: feature.purpose)
                 result.sentTo = sent.host
                 reply = BrainReply.parse(try BrainRequest.text(from: sent.data, kind: kind))
             }
             result.sentSources = sources
         }
+        // Locked while the brain answered: nothing it proposed is queued or run, and nothing of its
+        // answer stays in memory. The send is in the Sent log above, or from the next unlock.
+        guard stillOpen(mark) else { throw LockedMeanwhile() }
 
         // Words only: no ids or JSON copied from the context. The items it names show beneath it.
         let words = reply.readable(shown: visible)
@@ -1641,6 +1726,8 @@ final class AppModel {
         }
         let proposer: Proposer = skill != nil ? .skill : settings.proposer
         for action in actions {
+            // Each action may wait on the one before it.
+            guard stillOpen(mark) else { throw LockedMeanwhile() }
             switch ActionValidator.decide(action, policy: vault.policy, from: proposer) {
             case .run where skill == nil:
                 do { result.done.append(try await perform(action, from: proposer, by: kind.name).message) } catch { result.refused.append(error.localizedDescription) }
@@ -1669,6 +1756,7 @@ final class AppModel {
             }
         }
 
+        guard stillOpen(mark) else { throw LockedMeanwhile() }
         var proposed = 0
         update { proposed = SkillBook.propose(reply.skills, into: &$0.skills) }
         result.proposedSkills = proposed
@@ -1754,6 +1842,20 @@ final class AppModel {
     /// Sent log lines for hand-overs and capture sends that finished while Inglenook was locked. No contents.
     @ObservationIgnored private var unloggedHandovers: [EgressRecord] = []
 
+    /// The Sent log line for a send that has finished. One that finished after Inglenook locked waits
+    /// in memory with the hand-overs', with no contents, and is written at the next unlock (rule 1).
+    /// - Parameter plainPurpose: said in its place while locked, when the purpose names something of
+    ///   the family's, such as a skill.
+    func recordSend(_ record: EgressRecord, plainPurpose: String? = nil) {
+        guard state == .unlocked else {
+            var record = record
+            if let plainPurpose { record.purpose = plainPurpose }
+            unloggedHandovers.append(record)
+            return
+        }
+        update { $0.record(record) }
+    }
+
     private func logUnloggedHandovers() {
         guard state == .unlocked, !unloggedHandovers.isEmpty else { return }
         let records = unloggedHandovers
@@ -1820,6 +1922,13 @@ final class AppModel {
             return .success(sentence(for: action))
         case MealProposal.planTool, MealProposal.recipeTool:
             return mealProposal(action, askedBy: who)
+        case "calendar.create", "calendar.update":
+            // A repeat Inglenook doesn't offer is refused here, with its reason, never guessed.
+            let start = DeviceSources.date(a["start"])
+            if case .failure(let refusal) = EventRepeat.proposed(a, start: start, updating: action.tool == "calendar.update") {
+                return .failure(PastedRefusal(refusal.message))
+            }
+            return .success(sentence(for: action))
         default:
             return .success(sentence(for: action))
         }
@@ -1861,13 +1970,30 @@ final class AppModel {
 
     /// Runs a confirmed action. Says what happened, and whether it was refused or failed, so Today
     /// can give the warning haptic instead of the success one.
-    func confirm(_ item: PendingAction) async -> (message: String, refused: Bool) {
+    /// - Parameter span: the button tapped on a change or delete of a repeating event. Nil takes
+    ///   the first the card offers (`EventSpan.choices`): only this one, or this and later ones for
+    ///   a change to how it repeats. Whatever a brain sent is replaced by the tap.
+    func confirm(_ item: PendingAction, span: EventSpan? = nil) async -> (message: String, refused: Bool) {
         pending.removeAll { $0.id == item.id }
+        var action = item.action
+        let choices = spans(for: item)
+        if let chosen = span ?? choices.first {
+            guard choices.contains(chosen) else { return ("That can't be done for this event, so nothing was changed.", true) }
+            action = chosen.applied(to: action)
+        }
         // Check again: the grant may have changed since the brain asked.
-        if case .denied(let reason) = ActionValidator.decide(item.action, policy: vault.policy, from: item.proposer) {
+        if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: item.proposer) {
             return (reason, true)
         }
-        do { return (try await perform(item.action, from: item.proposer, by: item.by).message, false) } catch { return (error.localizedDescription, true) }
+        do { return (try await perform(action, from: item.proposer, by: item.by).message, false) } catch { return (error.localizedDescription, true) }
+    }
+
+    /// What a waiting change or delete may offer for a repeating event, read live: this one, this
+    /// and later ones, or both. Empty for anything else.
+    func spans(for item: PendingAction) -> [EventSpan] {
+        let id = item.action.arguments["eventID"] ?? ""
+        guard EventSpan.choices(for: item.action, repeats: false) != [] else { return [] }
+        return EventSpan.choices(for: item.action, repeats: !id.isEmpty && eventRepeats(id: id))
     }
 
     /// The Clean up screen's button. It is the person's own tap, so it counts as the confirm that
@@ -1900,6 +2026,7 @@ final class AppModel {
         do {
             switch step {
             case .removeEvent(let id): try sources.removeEvent(id: id)
+            case .removeSeries(let id): try sources.removeSeries(id: id)
             case .removeReminder(let id): try sources.deleteReminder(id: id)
             case .reopenReminder(let id): try sources.setReminder(id: id, done: false)
             case .forgetMemory(let id): update { $0.memory.removeAll { $0.id == id } }
@@ -1933,11 +2060,15 @@ final class AppModel {
         case "calendar.create":
             let made = try sources.createEvent(action.arguments, personTags: vault.personTags)
             message = made.message
-            undo = made.id.map { .removeEvent(id: $0) }
+            undo = made.id.map { made.repeats ? .removeSeries(id: $0) : .removeEvent(id: $0) }
         // Both always wait for a tap, so there is no Undo to offer: the tap was the check.
         case "calendar.update": message = try sources.updateEvent(action.arguments)
         case "reminders.update": message = try sources.updateReminder(action.arguments)
-        case "calendar.delete": message = try sources.deleteEvent(action.arguments)
+        case "calendar.delete":
+            let id = action.arguments["eventID"] ?? ""
+            let repeats = eventRepeats(id: id)
+            message = try sources.deleteEvent(action.arguments)
+            forgetEventOwner(deleted: id, span: EventSpan(arguments: action.arguments), repeats: repeats)
         case "reminders.create":
             let made = try sources.createReminder(action.arguments)
             message = made.message
@@ -2039,7 +2170,7 @@ final class AppModel {
         guard state == .unlocked, vault.policy.grant(for: .calendar).access >= .read else { return [] }
         let now = Date()
         let end = Calendar.current.date(byAdding: .day, value: days, to: Calendar.current.startOfDay(for: now)) ?? now
-        let events = sources.events(from: now, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
+        let events = withOwners(sources.events(from: now, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden))
         return FindATime.slots(in: events, people: people, from: now, to: end, minutes: minutes,
                                dayStartHour: dayStartHour, dayEndHour: dayEndHour, weekendsOnly: weekendsOnly,
                                calendar: .current, limit: 12)
@@ -2158,6 +2289,7 @@ final class AppModel {
         if let start = a["start"], !start.isEmpty { parts.append("start to \(clean(start))") }
         if let end = a["end"], !end.isEmpty { parts.append("end to \(clean(end))") }
         if let due = a["due"], !due.isEmpty { parts.append("due to \(clean(due))") }
+        if let repeats = repeatWords(a) { parts.append(repeats) }
         return parts.isEmpty ? "nothing" : parts.joined(separator: ", ")
     }
 
@@ -2169,6 +2301,7 @@ final class AppModel {
         case "reminders.update": return "Change a reminder: \(changes(a))"
         case "calendar.create":
             return "Add event: \(clean(a["title"])), \(when(a["start"]))" + (a["person"].map { " for \(clean($0))" } ?? "")
+                + (repeatWords(a).map { ", \($0)" } ?? "")
         case "calendar.delete": return "Delete an event"
         case "reminders.create": return "Add reminder: \(clean(a["title"]))"
         case "reminders.complete": return "Tick off a reminder"
@@ -2188,6 +2321,13 @@ final class AppModel {
         case CheckInChange.tool: return CheckInChange.parse(a).map { "Try for 7 days: \($0.label)" } ?? "Change a check-in"
         default: return action.tool
         }
+    }
+
+    /// "repeating every week until 30 June 2027", or "no longer repeating", for a brain's repeat.
+    /// Nil for none, or for one that is refused.
+    private static func repeatWords(_ a: [String: String]) -> String? {
+        guard case .success(let repeats?) = EventRepeat.proposed(a, start: nil, updating: true) else { return nil }
+        return repeats.repeats ? "repeating " + repeats.sentence() : "no longer repeating"
     }
 
     /// A proposal's start as people read it, "Thu 24 Dec, 22:00", in place of the form a brain
@@ -2233,23 +2373,44 @@ final class AppModel {
     }
 
     func runNow(_ skill: Skill) async -> String {
+        let result = await run(skill)
+        return result.answer ?? result.problem ?? ""
+    }
+
+    /// Runs a skill once and says what came of it: the answer, or why it couldn't run.
+    private func run(_ skill: Skill) async -> SkillRunResult {
         // Marked as run before asking, so a failing skill doesn't retry on every refresh.
         update { vault in
             if let index = vault.skills.firstIndex(where: { $0.id == skill.id }) { vault.skills[index].lastRun = Date() }
         }
         do {
             let result = try await ask(skill.draft.instruction, fromSkill: skill)
-            return result.reply
+            return .answered(skill, reply: result.reply, proposed: result.proposed.count, sentTo: result.sentTo, at: Date())
         } catch {
-            return error.localizedDescription
+            return .failed(skill, problem: error.localizedDescription, at: Date())
         }
     }
 
-    /// Skills run when the app is open and their time has passed. Their actions wait in Today for you.
+    /// Skills run when the app is open and their time has passed. Their actions wait in Today for
+    /// you, and Today shows what each said, or why it couldn't run, until Inglenook locks.
     private func runDueSkills() async {
+        let mark = openMark
         for skill in SkillBook.due(vault.skills, now: Date(), calendar: .current) {
-            _ = await runNow(skill)
+            guard stillOpen(mark) else { return }
+            let result = await run(skill)
+            // Locked while it ran: what it said goes with the rest of what was in memory.
+            guard stillOpen(mark) else { return }
+            SkillRuns.record(result, in: &skillResults)
         }
+    }
+
+    /// What Today shows of the scheduled skills that ran since Inglenook was unlocked.
+    var skillResultsShown: [SkillRunResult] {
+        SkillRuns.shown(skillResults, skills: vault.skills)
+    }
+
+    func dismissSkillResult(_ id: Skill.ID) {
+        skillResults.removeAll { $0.skillID == id }
     }
 
     // MARK: Connector for AI apps on this Mac
@@ -2267,7 +2428,7 @@ final class AppModel {
         if policy.grant(for: .calendar).access >= .read {
             let start = Calendar.current.startOfDay(for: Date())
             let end = Calendar.current.date(byAdding: .day, value: days, to: start) ?? start
-            snapshot.events = sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
+            snapshot.events = withOwners(sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden))
         }
         if policy.grant(for: .reminders).access >= .read {
             snapshot.reminders = await sources.openReminders(personTags: vault.personTags)
