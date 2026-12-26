@@ -128,6 +128,20 @@ public enum CaptureReader {
         var text = line
         for found in links(in: line) { text = text.replacingOccurrences(of: found, with: " ") }
 
+        // Several days, "Mon 3 to Fri 7 March": one all-day event over them, or a reminder due by the last.
+        if let span = findDayRange(in: text, now: now, calendar: calendar) {
+            let before = String(text[..<span.range.lowerBound])
+            var rest = text
+            rest.replaceSubrange(span.range, with: " ")
+            // A time with a span of days doesn't make it one long timed event: it stays all day.
+            if let time = findTime(in: rest) { rest.replaceSubrange(time.range, with: " ") }
+            var draft = make(rest: rest, before: before, line: line, previous: previous, link: link,
+                             start: span.first, duration: nil, timeText: nil, people: people, now: now, calendar: calendar,
+                             lastDay: span.last)
+            draft?.weekdayDiffers = span.weekdayDiffers
+            return draft
+        }
+
         // The date: British forms first, then the detector, but never a bare time ("doors open at 3pm").
         let day: Date
         let dayRange: Range<String.Index>
@@ -175,9 +189,10 @@ public enum CaptureReader {
         return draft
     }
 
+    /// - Parameter lastDay: the last of several days, for a span such as "3 to 7 March".
     private static func make(rest: String, before: String, line: String, previous: String?, link: String?,
                              start: Date, duration: TimeInterval?, timeText: String?,
-                             people: [String], now: Date, calendar: Calendar) -> CaptureDraft? {
+                             people: [String], now: Date, calendar: Calendar, lastDay: Date? = nil) -> CaptureDraft? {
         let lower = line.lowercased()
         let isReminder = reminderWords.contains { lower.range(of: "\\b\($0)\\b", options: .regularExpression) != nil }
             || before.range(of: "\\bby\\s*$", options: [.regularExpression, .caseInsensitive]) != nil
@@ -199,8 +214,18 @@ public enum CaptureReader {
                                      people: people, now: now, calendar: calendar)
         guard hasWords(entry.title) else { return nil }
         let allDay = timeText == nil
-        let begin = allDay ? calendar.startOfDay(for: start) : start
-        let end = allDay ? begin : begin.addingTimeInterval((duration ?? 0) > 0 ? duration! : 3600)
+        var begin = allDay ? calendar.startOfDay(for: start) : start
+        var end = allDay ? begin : begin.addingTimeInterval((duration ?? 0) > 0 ? duration! : 3600)
+        if let lastDay {
+            if isReminder {
+                // "Return forms 3 to 7 March": due by the last day.
+                begin = calendar.startOfDay(for: lastDay)
+                end = begin
+            } else {
+                // An all-day event's end is the start of its last day, as Calendar keeps it.
+                end = max(calendar.startOfDay(for: lastDay), begin)
+            }
+        }
         return CaptureDraft(kind: isReminder ? .reminder : .event, title: entry.title, start: begin, end: end,
                             isAllDay: allDay, person: entry.person, line: line, link: link)
     }
@@ -279,6 +304,72 @@ public enum CaptureReader {
         return nil
     }
 
+    struct DaySpan {
+        var first: Date
+        var last: Date
+        var range: Range<String.Index>
+        var weekdayDiffers = false
+    }
+
+    /// The longest span of days read as one: a term is a set of dates, not one event.
+    static let maxSpanDays = 62
+
+    /// Several days written as one: "Mon 3 to Fri 7 March", "3-7 March 2027", "28 February to
+    /// 3 March", "Monday 3 March until Friday 7 March", "3/3 to 7/3/2027". Nil for a single day.
+    static func findDayRange(in text: String, now: Date, calendar: Calendar) -> DaySpan? {
+        let weekday = "(?:" + weekdayPattern + ",?\\s+)?"
+        let separator = "\\s*(?:-|\u{2013}|\u{2014}|to|until|till|through)\\s*"
+        let ordinal = "(?:st|nd|rd|th)?"
+        let words = "(?<![\\d.:/£])\\b\(weekday)(?:the\\s+)?(\\d{1,2})\(ordinal)(?:\\s+(?:of\\s+)?\(monthPattern)\\b\\.?)?(?:,?\\s+(\\d{4}))?"
+            + separator + "\(weekday)(?:the\\s+)?(\\d{1,2})\(ordinal)(?:\\s+of)?\\s+\(monthPattern)\\b\\.?(?:,?\\s+(\\d{4}))?"
+        // Groups: 1 first weekday, 2 first day, 3 first month, 4 first year, 5 last weekday, 6 last day,
+        // 7 last month, 8 last year.
+        if let m = match(words, in: text), m.string(7) != "may", m.string(3) != "may",
+           let span = span(firstDay: m.int(2), firstMonth: monthNumber(m.string(3)), firstYear: m.int(4), firstWeekday: m.string(1),
+                           lastDay: m.int(6), lastMonth: monthNumber(m.string(7)), lastYear: m.int(8), lastWeekday: m.string(5),
+                           range: m.range, now: now, calendar: calendar) {
+            return span
+        }
+        let numeric = "(?<![\\d.:/£])\\b\(weekday)(\\d{1,2})[/.](\\d{1,2})(?:[/.](\\d{4}|\\d{2}))?"
+            + separator + "\(weekday)(\\d{1,2})[/.](\\d{1,2})[/.](\\d{4}|\\d{2})\\b"
+        if let m = match(numeric, in: text),
+           let span = span(firstDay: m.int(2), firstMonth: m.int(3), firstYear: m.int(4).map { $0 < 100 ? $0 + 2000 : $0 },
+                           firstWeekday: m.string(1), lastDay: m.int(6), lastMonth: m.int(7),
+                           lastYear: m.int(8).map { $0 < 100 ? $0 + 2000 : $0 }, lastWeekday: m.string(5),
+                           range: m.range, now: now, calendar: calendar) {
+            return span
+        }
+        return nil
+    }
+
+    private static func span(firstDay: Int?, firstMonth: Int?, firstYear: Int?, firstWeekday: String?,
+                             lastDay: Int?, lastMonth: Int?, lastYear: Int?, lastWeekday: String?,
+                             range: Range<String.Index>, now: Date, calendar: Calendar) -> DaySpan? {
+        guard let firstDay, let lastDay, let lastMonth,
+              let last = resolve(day: lastDay, month: lastMonth, year: lastYear, weekday: lastWeekday, now: now, calendar: calendar)
+        else { return nil }
+        let lastYearFound = calendar.component(.year, from: last.date)
+        // "3 to 7 March": the same month. "28 to 3 March": the month before.
+        var month = firstMonth ?? (firstDay <= lastDay ? lastMonth : lastMonth - 1)
+        var year = firstYear ?? lastYearFound
+        if month < 1 {
+            month = 12
+            if firstYear == nil { year -= 1 }
+        }
+        guard var first = resolve(day: firstDay, month: month, year: year, weekday: firstWeekday, now: now, calendar: calendar)
+        else { return nil }
+        // "28 December to 3 January": the first day is in the year before.
+        if first.date > last.date, firstYear == nil,
+           let earlier = resolve(day: firstDay, month: month, year: year - 1, weekday: firstWeekday, now: now, calendar: calendar) {
+            first = earlier
+        }
+        guard first.date < last.date,
+              let days = calendar.dateComponents([.day], from: first.date, to: last.date).day, days <= maxSpanDays
+        else { return nil }
+        return DaySpan(first: first.date, last: last.date, range: range,
+                       weekdayDiffers: first.weekdayDiffers || last.weekdayDiffers)
+    }
+
     private static func resolve(day: Int?, month: Int?, year: Int?, weekday: String?,
                                 now: Date, calendar: Calendar) -> (date: Date, weekdayDiffers: Bool)? {
         guard let day, let month, (1...12).contains(month), (1...31).contains(day) else { return nil }
@@ -323,31 +414,51 @@ public enum CaptureReader {
         var range: Range<String.Index>
     }
 
-    /// "08:45", "8.45am", "3pm", "noon", and a range such as "3.30 to 5pm" or "18:00-20:00".
+    /// Not a price: "£3.30", "3.30p", "12.50 each". Put before and after a time's pattern.
+    static let notMoneyBefore = "(?<![£$€\\d.,])"
+    static let notMoneyAfter = "(?!\\s*(?:p\\b|pence\\b|pounds?\\b|each\\b|per\\b|a (?:week|day|month|term|head)\\b))"
+
+    /// "08:45", "8.45am", "3pm", "noon", and a range such as "3.30 to 5pm" or "18:00-20:00". A time
+    /// with no am or pm from 1 to 7 o'clock is in the afternoon ("3.30" is 15:30), as a school day
+    /// runs; one written with a leading nought ("07:30") or from 8 to 12 stays as it is. A price is
+    /// never a time.
     static func findTime(in text: String) -> TimeMatch? {
         let one = "(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm|a\\.m\\.|p\\.m\\.)?"
-        let range = "\\b\(one)\\s*(?:-|\u{2013}|to|until|till)\\s*\(one)(?![\\w:.]\\d)"
+        let range = "\\b\(notMoneyBefore)\(one)\\s*(?:-|\u{2013}|to|until|till)\\s*\(one)(?![\\w:.]\\d)\(notMoneyAfter)"
         if let m = match(range, in: text),
-           let first = clock(m.int(1), m.int(2), m.string(3)), let second = clock(m.int(4), m.int(5), m.string(6)),
+           var first = clock(m.int(1), m.int(2), m.string(3)), var second = clock(m.int(4), m.int(5), m.string(6)),
            m.string(2) != nil || m.string(3) != nil || m.string(5) != nil || m.string(6) != nil {
-            var start = first
-            // "3.30 to 5pm": the first takes the second's pm.
-            if m.string(3) == nil, m.string(6)?.lowercased().hasPrefix("p") == true, start.hour < 12, start.hour + 12 <= second.hour {
-                start.hour += 12
+            if m.string(3) == nil, m.string(6) == nil {
+                // "3.30 to 5": both in the afternoon, as a time on its own would be.
+                first = afternoon(first, written: m.string(1))
+                second = afternoon(second, written: m.string(4))
             }
-            return TimeMatch(hour: start.hour, minute: start.minute, end: second, range: m.range)
+            // "3.30 to 5pm": the first takes the second's pm.
+            if m.string(3) == nil, m.string(6)?.lowercased().hasPrefix("p") == true, first.hour < 12, first.hour + 12 <= second.hour {
+                first.hour += 12
+            }
+            return TimeMatch(hour: first.hour, minute: first.minute, end: second, range: m.range)
         }
-        if let m = match("\\b(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm|a\\.m\\.|p\\.m\\.)(?!\\w)", in: text),
+        if let m = match("\\b\(notMoneyBefore)(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm|a\\.m\\.|p\\.m\\.)(?!\\w)", in: text),
            let time = clock(m.int(1), m.int(2), m.string(3)) {
             return TimeMatch(hour: time.hour, minute: time.minute, end: nil, range: m.range)
         }
-        if let m = match("\\b(\\d{1,2})[:.](\\d{2})\\b(?![:.]\\d)", in: text), let time = clock(m.int(1), m.int(2), nil) {
-            return TimeMatch(hour: time.hour, minute: time.minute, end: nil, range: m.range)
+        if let m = match("\\b\(notMoneyBefore)(\\d{1,2})[:.](\\d{2})\\b(?![:.]\\d)\(notMoneyAfter)", in: text),
+           let time = clock(m.int(1), m.int(2), nil) {
+            let shown = afternoon(time, written: m.string(1))
+            return TimeMatch(hour: shown.hour, minute: shown.minute, end: nil, range: m.range)
         }
         if let m = match("\\b(noon|midday)\\b", in: text) {
             return TimeMatch(hour: 12, minute: 0, end: nil, range: m.range)
         }
         return nil
+    }
+
+    /// A time with no am or pm from 1 to 7 o'clock is in the afternoon: "3.30" is 15:30. "07:30",
+    /// written with a nought, stays in the morning.
+    static func afternoon(_ time: (hour: Int, minute: Int), written: String?) -> (hour: Int, minute: Int) {
+        guard (1...7).contains(time.hour), written?.hasPrefix("0") != true else { return time }
+        return (time.hour + 12, time.minute)
     }
 
     private static func clock(_ hour: Int?, _ minute: Int?, _ suffix: String?) -> (hour: Int, minute: Int)? {

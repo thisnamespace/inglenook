@@ -211,6 +211,82 @@ struct CaptureTests {
         #expect(draft.end == day(2027, 1, 13, 17, 0))
     }
 
+    @Test(arguments: [
+        ("Pick up Tuesday 12 January at 3.30", 15, 30),
+        ("Pick up Tuesday 12 January 3:30", 15, 30),
+        ("Pick up Tuesday 12 January 1.15", 13, 15),
+        ("Pick up Tuesday 12 January 7.30", 19, 30),
+        ("Pick up Tuesday 12 January 07:30", 7, 30),
+        ("Pick up Tuesday 12 January 8.45", 8, 45),
+        ("Pick up Tuesday 12 January 11.30", 11, 30),
+        ("Pick up Tuesday 12 January 3.30am", 3, 30)
+    ])
+    func aTimeWithNoAmOrPmIsInTheAfternoonUpToSeven(text: String, hour: Int, minute: Int) {
+        let draft = read(text).first!
+        #expect(draft.start == day(2027, 1, 12, hour, minute), "\(text)")
+        #expect(!draft.isAllDay)
+    }
+
+    @Test func aRangeWithNoAmOrPmIsInTheAfternoon() {
+        let draft = read("Swimming gala Wednesday 13 January 3.30 to 5").first!
+        #expect(draft.start == day(2027, 1, 13, 15, 30))
+        #expect(draft.end == day(2027, 1, 13, 17, 0))
+    }
+
+    @Test(arguments: [
+        "Cake sale Friday 15 January, cakes £3.30",
+        "Cake sale Friday 15 January, cakes 3.30p",
+        "Cake sale Friday 15 January, 3.30 pence a slice",
+        "Cake sale Friday 15 January, tickets 2.50 each"
+    ])
+    func aPriceIsNotATime(text: String) {
+        let draft = read(text).first!
+        #expect(draft.isAllDay, "\(text)")
+        #expect(draft.start == day(2027, 1, 15))
+    }
+
+    @Test(arguments: [
+        ("Residential trip Mon 1 to Fri 5 March", (2027, 3, 1), (2027, 3, 5)),
+        ("Residential trip 1-5 March", (2027, 3, 1), (2027, 3, 5)),
+        ("Residential trip 1st to 5th March 2027", (2027, 3, 1), (2027, 3, 5)),
+        ("Residential trip Monday 1 March to Friday 5 March", (2027, 3, 1), (2027, 3, 5)),
+        ("Residential trip 26 February to 3 March", (2027, 2, 26), (2027, 3, 3)),
+        ("Residential trip 26 to 3 March", (2027, 2, 26), (2027, 3, 3)),
+        ("Residential trip 1/3 to 5/3/2027", (2027, 3, 1), (2027, 3, 5)),
+        ("Holiday club 21 December to 4 January", (2026, 12, 21), (2027, 1, 4))
+    ])
+    func aSpanOfDaysIsOneEventOverThem(text: String, first: (Int, Int, Int), last: (Int, Int, Int)) {
+        let drafts = read(text)
+        #expect(drafts.count == 1, "\(text)")
+        let draft = drafts.first!
+        #expect(draft.kind == .event)
+        #expect(draft.isAllDay)
+        #expect(draft.title == (text.hasPrefix("Holiday") ? "Holiday club" : "Residential trip"))
+        #expect(draft.start == day(first.0, first.1, first.2), "\(text)")
+        #expect(draft.end == day(last.0, last.1, last.2), "\(text)")
+        #expect(draft.action.arguments["allDay"] == "true")
+    }
+
+    @Test func aSpanWithAWeekdayThatDoesNotFitIsFlagged() {
+        // 3 March 2027 is a Wednesday.
+        let draft = read("Book fair Mon 3 to Fri 7 March").first!
+        #expect(draft.weekdayDiffers)
+        #expect(draft.start == day(2027, 3, 3))
+        #expect(draft.end == day(2027, 3, 7))
+    }
+
+    @Test func aReminderOverASpanIsDueByTheLastDay() {
+        let draft = read("Return the forms 1 to 5 March").first!
+        #expect(draft.kind == .reminder)
+        #expect(draft.start == day(2027, 3, 5))
+    }
+
+    @Test func aTermIsNotOneEvent() {
+        // Longer than two months: read as its first day only, not one event over the term.
+        let drafts = read("Spring term 5 January to 31 March")
+        #expect(drafts.allSatisfy { $0.start == $0.end })
+    }
+
     @Test func remindersComeFromTheirWords() {
         #expect(read("Deadline for clubs 20 January").first?.kind == .reminder)
         #expect(read("Bring wellies on Monday 11 January").first?.kind == .reminder)
