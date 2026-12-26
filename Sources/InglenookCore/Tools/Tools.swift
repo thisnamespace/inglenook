@@ -115,6 +115,11 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
                                    "text": "the ingredients, one on each line, each with its amount, such as 500 g mince",
                                    "body": "optional: the method, one step on each line",
                                    "serves": "optional: how many it serves, as a number"]),
+        // Only adds to Inglenook's own shopping list: no brain is shown the list, and taking a thing
+        // off is the family's own tap.
+        ToolDescriptor(id: MealProposal.shopTool, connector: .meals, effect: .write,
+                       summary: "Add to the family's shopping list",
+                       arguments: ["text": "what to add: one thing, or several separated by commas, such as milk, eggs"]),
         // Answers with photo ids, dates and labels only: never pixels, places or text found in a photo.
         ToolDescriptor(id: "photos.find", connector: .photos, effect: .read,
                        summary: "Find photos by date, type or label",

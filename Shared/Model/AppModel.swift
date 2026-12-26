@@ -45,6 +45,8 @@ final class AppModel {
         case removeProfileTag(profile: UUID, field: FamilyProfile.Field, tag: UUID)
         case removeDish(id: UUID)
         case deleteRecipe(id: UUID)
+        /// Lines a brain added to the shopping list, taken back unless ticked off since.
+        case removeGroceryItems(ids: [UUID])
     }
 
     /// A change made under "Allow and tell me", shown in Ask with an Undo button.
@@ -1968,7 +1970,7 @@ final class AppModel {
                 return .failure(PastedRefusal("\(who) named a part of a profile Inglenook doesn't have"))
             }
             return .success(sentence(for: action))
-        case MealProposal.planTool, MealProposal.recipeTool:
+        case MealProposal.planTool, MealProposal.recipeTool, MealProposal.shopTool:
             return mealProposal(action, askedBy: who)
         case "calendar.create", "calendar.update":
             // A repeat Inglenook doesn't offer is refused here, with its reason, never guessed.
@@ -2081,6 +2083,7 @@ final class AppModel {
             case .removeProfileTag(let profile, let field, let tag): update { $0.profiles.removeTag(tag, from: field, for: profile) }
             case .removeDish(let id): setMeals { $0.plan.remove(dish: id) }
             case .deleteRecipe(let id): deleteRecipe(id)
+            case .removeGroceryItems(let ids): setMeals { $0.list.removeUnticked(ids) }
             }
         } catch {
             return error.localizedDescription
@@ -2143,7 +2146,7 @@ final class AppModel {
             let added = try addToProfile(action, from: proposer, by: by)
             message = added.message
             undo = added.undo
-        case MealProposal.planTool, MealProposal.recipeTool:
+        case MealProposal.planTool, MealProposal.recipeTool, MealProposal.shopTool:
             let made = try performMeal(action, by: by)
             message = made.message
             undo = made.undo
@@ -2363,6 +2366,8 @@ final class AppModel {
         case MealProposal.planTool:
             return "Plan \(clean(a["slot"])) on \(clean(a["day"])): \(clean(a["title"]))" + (a["person"].map { ", for \(clean($0))" } ?? "")
         case MealProposal.recipeTool: return "Save recipe: \(clean(a["title"]))"
+        case MealProposal.shopTool:
+            return (try? MealProposal.shopping(from: a)).map(MealProposal.shoppingSentence) ?? "Add to the shopping list"
         case "photos.find": return "Find photos: \(a["query"] ?? "?")"
         case "photos.delete": return PhotoCleanupRules.moveLabel(photoIDs(a).count)
         case "calendar.deleteMany": return "Delete " + TidyRules.count(TidyRules.ids(a["eventIDs"]).count, "event", "events")

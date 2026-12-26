@@ -62,6 +62,9 @@ extension AppModel {
     /// the eaters' allergies by plain code, and the card says what that found.
     func mealProposal(_ action: ProposedAction, askedBy who: String) -> Result<String, PastedRefusal> {
         do {
+            if action.tool == MealProposal.shopTool {
+                return .success(MealProposal.shoppingSentence(try MealProposal.shopping(from: action.arguments)))
+            }
             if action.tool == MealProposal.planTool {
                 let plan = try MealProposal.plan(from: action.arguments, book: vault.meals, profiles: vault.profiles,
                                                  now: Date(), calendar: .current)
@@ -83,9 +86,16 @@ extension AppModel {
         MealCheck.summary(for: dish, in: vault.meals, people: mealPeople).map { ". " + $0 } ?? ""
     }
 
-    /// Puts a proposed dish on the plan, or saves a proposed recipe.
+    /// Puts a proposed dish on the plan, saves a proposed recipe, or adds to the shopping list.
     func performMeal(_ action: ProposedAction, by: String?) throws -> (message: String, undo: UndoStep?) {
         do {
+            if action.tool == MealProposal.shopTool {
+                let names = try MealProposal.shopping(from: action.arguments)
+                var outcome: (added: [UUID], already: [String]) = ([], [])
+                setMeals { outcome = $0.list.add(names, reason: .ask) }
+                return (ShoppingWords.done(added: outcome.added.count, already: outcome.already),
+                        outcome.added.isEmpty ? nil : .removeGroceryItems(ids: outcome.added))
+            }
             if action.tool == MealProposal.planTool {
                 let plan = try MealProposal.plan(from: action.arguments, book: vault.meals, profiles: vault.profiles,
                                                  now: Date(), calendar: .current)
