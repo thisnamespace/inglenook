@@ -98,6 +98,8 @@ public struct UnloggedSends: Sendable, Equatable {
         var record = record
         if let plainPurpose { record.purpose = plainPurpose }
         record.searches = nil
+        record.sentText = nil
+        record.removed = nil
         records.append(record)
     }
 

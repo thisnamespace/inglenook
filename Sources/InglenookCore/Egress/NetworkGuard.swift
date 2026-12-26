@@ -28,15 +28,26 @@ public struct NetworkGuard: Sendable, Equatable {
         allowedHosts = hosts
     }
 
+    /// A guard for one job, such as a web search, allowing only these hosts.
+    public init(allowing hosts: Set<String>) {
+        allowedHosts = hosts
+    }
+
     public func check(_ url: URL) throws {
         guard let host = url.host?.lowercased(), !host.isEmpty else { throw NetworkGuardError.noHost }
         guard allowedHosts.contains(host) else { throw NetworkGuardError.hostNotAllowed(host) }
     }
 }
 
-/// One line in the Sent log: what left the device, when, and why. Bodies are never stored. A line
-/// is written as a send starts, then says how it ended (`SendOutcome`).
+/// One line in the Sent log: what left the device, when, and why. Bodies are never stored, with
+/// two exceptions, both in the vault only, cleared by Clear and dropped by themselves after 30 days
+/// (rule 6). A brain's own web search keeps each search as the provider ran it (`searches`). Ask's
+/// web search keeps the exact text it sent, after the shield cleaned it, and the kinds of detail
+/// taken out, so you can check it (Michael's decision of 25 Dec 2026). A line is written as a send
+/// starts, then says how it ended (`SendOutcome`).
 public struct EgressRecord: Codable, Sendable, Hashable, Identifiable {
+    public static let sentTextDays = 30
+
     public var id: UUID
     public var date: Date
     public var host: String
@@ -47,9 +58,14 @@ public struct EgressRecord: Codable, Sendable, Hashable, Identifiable {
     /// For a send that searches the web: each search as the provider ran it, word for word. Kept
     /// for `SendLog.searchTextDays`, then dropped, leaving the line.
     public var searches: [String]?
+    /// Web search only: exactly what was searched for.
+    public var sentText: String?
+    /// Web search only: what the shield took out.
+    public var removed: [ShieldDetail]?
 
     public init(id: UUID = UUID(), date: Date = Date(), host: String, purpose: String, sources: [ConnectorID], bytesSent: Int,
-                outcome: SendOutcome = .answered, searches: [String]? = nil) {
+                outcome: SendOutcome = .answered, searches: [String]? = nil,
+                sentText: String? = nil, removed: [ShieldDetail]? = nil) {
         self.id = id
         self.date = date
         self.host = host
@@ -58,9 +74,11 @@ public struct EgressRecord: Codable, Sendable, Hashable, Identifiable {
         self.bytesSent = bytesSent
         self.outcome = outcome
         self.searches = searches
+        self.sentText = sentText
+        self.removed = removed
     }
 
-    enum CodingKeys: String, CodingKey { case id, date, host, purpose, sources, bytesSent, outcome, searches }
+    enum CodingKeys: String, CodingKey { case id, date, host, purpose, sources, bytesSent, outcome, searches, sentText, removed }
 
     /// A line written before sends had an outcome was written once the answer came, so it was answered.
     public init(from decoder: Decoder) throws {
@@ -73,5 +91,13 @@ public struct EgressRecord: Codable, Sendable, Hashable, Identifiable {
         bytesSent = try c.decodeIfPresent(Int.self, forKey: .bytesSent) ?? 0
         outcome = (try? c.decodeIfPresent(SendOutcome.self, forKey: .outcome)) ?? .answered
         searches = try? c.decodeIfPresent([String].self, forKey: .searches)
+        sentText = try? c.decodeIfPresent(String.self, forKey: .sentText)
+        // A kind from a newer build is dropped, not the line.
+        removed = (try? c.decodeIfPresent([Lenient<ShieldDetail>].self, forKey: .removed))?.compactMap(\.value)
+    }
+
+    /// True once the kept text is too old to keep.
+    public func sentTextExpired(at now: Date) -> Bool {
+        sentText != nil && now.timeIntervalSince(date) > Double(Self.sentTextDays) * 86_400
     }
 }

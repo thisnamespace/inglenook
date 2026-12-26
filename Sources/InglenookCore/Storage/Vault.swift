@@ -38,6 +38,8 @@ public struct Vault: Codable, Sendable, Equatable {
     /// When an encrypted copy was last saved from this device, for Settings to show and to suggest
     /// another now and then. It belongs to this device: a copy doesn't carry it.
     public var lastEncryptedCopyAt: Date?
+    /// Web search: whether it is on, its caps and today's count (Michael's decisions of 25 Dec 2026).
+    public var webSearch: WebSearchSettings = .off
     /// Changes made without asking, newest first. No titles or names (rule 6).
     public private(set) var actionLog: [ActionRecord]
     /// Mac only: lets AI apps on this Mac, such as Claude Desktop, use Inglenook as a connector.
@@ -191,7 +193,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
         case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners
-        case app
+        case app, webSearch
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -251,6 +253,7 @@ public struct Vault: Codable, Sendable, Equatable {
         lastEncryptedCopyAt = try? c.decodeIfPresent(Date.self, forKey: .lastEncryptedCopyAt)
         hiddenCalendars = (try? c.decodeIfPresent(HiddenCalendars.self, forKey: .hiddenCalendars)) ?? .none
         eventOwners = (try? c.decodeIfPresent(EventOwners.self, forKey: .eventOwners)) ?? .none
+        webSearch = (try? c.decodeIfPresent(WebSearchSettings.self, forKey: .webSearch)) ?? .off
         // A vault saved before there was an owner: whoever Settings, Meals said this device was
         // becomes the owner, so Apple Health stays with the same person.
         let ownerSaved = (try? c.nestedContainer(keyedBy: ProfileBook.CodingKeys.self, forKey: .profiles))?.contains(.owner) ?? false
@@ -342,6 +345,37 @@ public struct Vault: Codable, Sendable, Equatable {
     public mutating func record(_ record: EgressRecord) {
         ledger.insert(record, at: 0)
         if ledger.count > Vault.maxLedgerRecords { ledger.removeLast(ledger.count - Vault.maxLedgerRecords) }
+        forgetOldSentText(at: record.date)
+    }
+
+    /// A web search's text goes after `EgressRecord.sentTextDays`; its line stays, without it.
+    /// Called on each send and when Inglenook unlocks.
+    public mutating func forgetOldSentText(at now: Date = Date()) {
+        for index in ledger.indices where ledger[index].sentTextExpired(at: now) {
+            ledger[index].sentText = nil
+            ledger[index].removed = nil
+        }
+    }
+
+    /// True when web search is switched on in Settings, Connections, and was agreed to on its screen.
+    public var webSearchOn: Bool {
+        policy.grant(for: .webSearch).access >= .read && webSearch.agreedAt != nil
+    }
+
+    /// The guard for a search: only the host of the brain web search was agreed to for, while Ask
+    /// uses that brain, and nothing a source or another brain declares.
+    public var webSearchGuard: NetworkGuard { webSearchGuard(searchingWith: brain(for: .ask).kind) }
+
+    /// The guard for a search with `kind`: Ask's brain, or the one "Search with ChatGPT instead?"
+    /// offered. Only the host of the brain web search was agreed to for, and nothing else.
+    public func webSearchGuard(searchingWith kind: BrainKind) -> NetworkGuard {
+        guard webSearchOn, kind == webSearch.kind, let host = WebSearch.host(kind) else { return NetworkGuard(allowing: []) }
+        return NetworkGuard(allowing: [host])
+    }
+
+    /// The last web search still holding its text, for "What did you send?".
+    public func lastWebSearch(at now: Date = Date()) -> EgressRecord? {
+        ledger.first { $0.purpose.hasPrefix(WebSearch.purpose) && $0.sentText != nil && !$0.sentTextExpired(at: now) }
     }
 
     public mutating func clearLedger(at date: Date = Date()) {
@@ -407,6 +441,9 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.taskTimer = nil
         copy.keptPlace = nil
         copy.keptThread = nil
+        // Someone else's device agrees for itself, and counts its own searches.
+        copy.webSearch.agreedAt = nil
+        copy.webSearch.searchesToday = 0
         return copy
     }
 

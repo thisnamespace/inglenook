@@ -1,0 +1,166 @@
+import SwiftUI
+import InglenookCore
+
+// Web search's rows in Ask and its screen in Settings, Connections (Michael's decisions of 25 and
+// 26 Dec 2026). A result shows the shop or site, a price only if the page gave one, the link and
+// when it was seen. A link is the user's own tap (rule 1). Nothing here can make a change: a result
+// has no Confirm, and Inglenook never buys.
+
+/// Under a turn web search answered: its results, or Yes and Skip while it waits.
+struct WebTurnRows: View {
+    @Environment(AppModel.self) private var model
+    let exchange: AppModel.Exchange
+    let turn: WebTurn
+    var disabled = false
+
+    var body: some View {
+        switch turn.stage {
+        case .found(let results):
+            ForEach(results) { WebResultRow(result: $0) }
+            if let sent = turn.sent {
+                // Exactly what went, so nobody has to ask.
+                Text("Searched for \u{201C}\(sent.text)\u{201D}" + (ShieldDetail.sentence(sent.removed).map { ". Names and contact details removed: \($0)." } ?? "."))
+                    .font(.footnote)
+                    .foregroundStyle(Brand.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        case .shallI:
+            buttons(yes: "Search the web", no: "Don't search")
+        case .blocked:
+            buttons(yes: "Search anyway", no: "Skip it")
+        case .otherBrain(let kind):
+            buttons(yes: "Search with \(WebSearch.searcher(kind) ?? kind.name)", no: "Don't search")
+        case .settled:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder private func buttons(yes: String, no: String) -> some View {
+        Button(yes) { Task { await model.answerWebTurn(exchange.id, .yes) } }
+            .disabled(disabled)
+        Button(no) { Task { await model.answerWebTurn(exchange.id, .no) } }
+            .disabled(disabled)
+    }
+}
+
+/// One thing found. The shop and the price are plain code's reading of the reply, and the words
+/// about it are a web page's, so they are shown and never acted on.
+struct WebResultRow: View {
+    let result: WebResult
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(result.shop)
+                .font(.headline)
+            Text(result.what)
+            Text(result.price ?? "No price shown")
+                .foregroundStyle(result.price == nil ? Brand.inkMuted : Color.primary)
+            Text("Seen \(result.seenAt.formatted(date: .abbreviated, time: .shortened))" + (result.pageAge.map { ", page updated \($0)" } ?? ""))
+                .font(.footnote)
+                .foregroundStyle(Brand.inkMuted)
+            if let url = URL(string: result.url), ["https", "http"].contains(url.scheme?.lowercased() ?? "") {
+                Link(destination: url) {
+                    Label("Open \(url.host ?? result.shop)", systemImage: "safari")
+                }
+                .accessibilityHint("Opens the page in your browser")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Settings, Connections, Web search. Switching on is a button under what is sent, naming the
+/// company, never the plain Off and Read picker: that would skip the screen.
+struct WebSearchSettingsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var perQuestion = 3
+    @State private var perDay = 20
+
+    private var ask: BrainKind { model.brain(for: .ask).kind }
+
+    var body: some View {
+        let settings = model.vault.webSearch
+        let on = model.vault.webSearchOn
+        let forAsk = on && settings.kind == ask
+        Form {
+            if forAsk {
+                Section {
+                    Label("On, with \(WebSearch.searcher(settings.kind) ?? settings.kind.name)", systemImage: "checkmark.circle")
+                    Button("Switch off web search", role: .destructive) { model.switchOffWebSearch() }
+                } footer: {
+                    FooterText("Searches go to \(WebSearch.provider(settings.kind) ?? settings.kind.name), charged to your own key. Switching off sends nothing more; the Sent log keeps what went for 30 days.")
+                }
+                capsSection(settings, kind: settings.kind, saved: true)
+            } else if !WebSearch.supports(ask) {
+                Section {
+                    Text("\(ask.noun.prefix(1).uppercased() + ask.noun.dropFirst()) can't search the web. Claude, ChatGPT and Gemini on your own key can. Choose one for Ask in Settings, Brain, then come back here.")
+                        .fixedSize(horizontal: false, vertical: true)
+                    if on { Button("Switch off web search", role: .destructive) { model.switchOffWebSearch() } }
+                }
+            } else {
+                if let again = WebSearch.askAgainReason(settings, ask: ask) {
+                    Section {
+                        Text(again).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Section {
+                    ForEach(WebSearch.switchOnFacts(ask), id: \.self) { fact in
+                        Text(fact).fixedSize(horizontal: false, vertical: true)
+                    }
+                } header: {
+                    SectionHeader("What is sent, and to whom")
+                }
+                capsSection(settings, kind: ask, saved: false)
+                Section {
+                    Button(WebSearch.switchOnTitle(ask)) {
+                        model.agreeToWebSearch(perQuestion: perQuestion, perDay: perDay)
+                    }
+                    .disabled(model.vault.brainKey(for: ask) == nil)
+                    if on { Button("Switch off web search", role: .destructive) { model.switchOffWebSearch() } }
+                } footer: {
+                    FooterText(model.vault.brainKey(for: ask) == nil
+                               ? "Add your \(WebSearch.searcher(ask) ?? ask.name) key in Settings, Brain first."
+                               : "Off until you tap this. You can switch it off here at any time.")
+                }
+            }
+        }
+        .navigationTitle("Web search")
+        .onAppear {
+            perQuestion = settings.perQuestion
+            perDay = settings.perDay
+        }
+    }
+
+    @ViewBuilder private func capsSection(_ settings: WebSearchSettings, kind: BrainKind, saved: Bool) -> some View {
+        Section {
+            Picker("Searches a question", selection: Binding(
+                get: { saved ? settings.perQuestion : perQuestion },
+                set: { value in
+                    perQuestion = value
+                    if saved { model.setWebSearchCaps(perQuestion: value) }
+                })) {
+                ForEach(WebSearchSettings.perQuestionChoices, id: \.self) { Text("\($0)").tag($0) }
+            }
+            .tint(Brand.inkMuted)
+            Picker("Searches a day", selection: Binding(
+                get: { saved ? settings.perDay : perDay },
+                set: { value in
+                    perDay = value
+                    if saved { model.setWebSearchCaps(perDay: value) }
+                })) {
+                ForEach(WebSearchSettings.perDayChoices, id: \.self) { Text("\($0)").tag($0) }
+            }
+            .tint(Brand.inkMuted)
+            if saved {
+                Text("\(settings.left(on: Date())) left today")
+            }
+        } header: {
+            SectionHeader("Limits")
+        } footer: {
+            let shown = WebSearchSettings(kind: kind, perQuestion: saved ? settings.perQuestion : perQuestion,
+                                          perDay: saved ? settings.perDay : perDay)
+            FooterText(shown.capsText)
+        }
+    }
+}
