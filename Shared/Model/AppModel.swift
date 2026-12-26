@@ -327,6 +327,9 @@ final class AppModel {
     private(set) var erasures = 0
     /// The stars the last ticked chore earned, for To do's "+1 star" with Undo. Cleared after a moment.
     var lastStar: StarAward?
+    /// What each scheduled skill said when it last ran, or why it couldn't, for Today. In memory
+    /// only, since an answer can quote a source, and dropped on lock (rule 6).
+    private(set) var skillResults: [SkillRunResult] = []
 
     struct DeletedEvent {
         /// What Today said when it went, so Undo is offered beside that message only.
@@ -410,6 +413,7 @@ final class AppModel {
         outbound = nil
         finishOutbound()
         undone = []
+        skillResults = []
         clearThread()
         // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
         SitWithMeSession.shared.forgetConversation()
@@ -2234,23 +2238,42 @@ final class AppModel {
     }
 
     func runNow(_ skill: Skill) async -> String {
+        let result = await run(skill)
+        return result.answer ?? result.problem ?? ""
+    }
+
+    /// Runs a skill once and says what came of it: the answer, or why it couldn't run.
+    private func run(_ skill: Skill) async -> SkillRunResult {
         // Marked as run before asking, so a failing skill doesn't retry on every refresh.
         update { vault in
             if let index = vault.skills.firstIndex(where: { $0.id == skill.id }) { vault.skills[index].lastRun = Date() }
         }
         do {
             let result = try await ask(skill.draft.instruction, fromSkill: skill)
-            return result.reply
+            return .answered(skill, reply: result.reply, proposed: result.proposed.count, sentTo: result.sentTo, at: Date())
         } catch {
-            return error.localizedDescription
+            return .failed(skill, problem: error.localizedDescription, at: Date())
         }
     }
 
-    /// Skills run when the app is open and their time has passed. Their actions wait in Today for you.
+    /// Skills run when the app is open and their time has passed. Their actions wait in Today for
+    /// you, and Today shows what each said, or why it couldn't run, until Inglenook locks.
     private func runDueSkills() async {
         for skill in SkillBook.due(vault.skills, now: Date(), calendar: .current) {
-            _ = await runNow(skill)
+            let result = await run(skill)
+            // Locked while it ran: what it said goes with the rest of what was in memory.
+            guard state == .unlocked else { return }
+            SkillRuns.record(result, in: &skillResults)
         }
+    }
+
+    /// What Today shows of the scheduled skills that ran since Inglenook was unlocked.
+    var skillResultsShown: [SkillRunResult] {
+        SkillRuns.shown(skillResults, skills: vault.skills)
+    }
+
+    func dismissSkillResult(_ id: Skill.ID) {
+        skillResults.removeAll { $0.skillID == id }
     }
 
     // MARK: Connector for AI apps on this Mac

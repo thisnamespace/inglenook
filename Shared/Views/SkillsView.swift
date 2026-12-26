@@ -202,3 +202,37 @@ struct SkillScheduleEditor: View {
         .font(.callout)
     }
 }
+
+/// On Today: what each scheduled skill said when it last ran, or why it couldn't, with the badge
+/// saying where the question went. Held in memory until Inglenook locks (`SkillRunResult`).
+struct SkillResultsSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let results = model.skillResultsShown
+        if !results.isEmpty {
+            Section("From your skills") {
+                ForEach(results) { result in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(result.name).font(.headline)
+                        if let problem = result.problem {
+                            NoticeRow("Couldn't run: \(problem)", kind: .problem)
+                        } else if let answer = result.answer {
+                            Text(answer)
+                            BoundaryBadge(leavesTo: result.sentTo)
+                        }
+                        Text(result.ran.formatted(date: .omitted, time: .shortened))
+                            .font(.footnote)
+                            .foregroundStyle(Color.secondary)
+                    }
+                    .swipeActions {
+                        Button("Dismiss") { model.dismissSkillResult(result.id) }
+                    }
+                    .contextMenu {
+                        Button("Dismiss") { model.dismissSkillResult(result.id) }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -487,6 +487,8 @@ struct TodayView: View {
             }
         }
 
+        SkillResultsSection()
+
         // What is on, with the line for now.
         if calendarOn {
             daySection(selectedDay).readingColumn(.first)
