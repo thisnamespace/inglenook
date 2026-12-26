@@ -205,6 +205,9 @@ struct DayEventLine: View {
     var showsPlace = false
     /// "In 25 minutes" or "On now", on Today's own day. The Board says only "On now".
     var countdown: String?
+    /// The day the line is shown on. An event over several days shows that day's part of its time:
+    /// "Until 10:00" on its last day and "All day" between, never its start on another day.
+    var day: Date?
 
     @ScaledMetric(relativeTo: .title3) private var boardTimeWidth: CGFloat = 76
     @ScaledMetric(relativeTo: .body) private var listTimeWidth: CGFloat = 60
@@ -212,12 +215,16 @@ struct DayEventLine: View {
     /// Whose it is only says something once the family has people, as on every other row.
     private var showsPerson: Bool { scale == .board || !model.vault.people.isEmpty }
     private var name: String { EventRowStyle.names(for: event) }
-    private var time: String { event.isAllDay ? "All day" : event.start.formatted(.dateTime.hour().minute()) }
-    /// When it ends, for anything that ends the same day.
+    private var dayTime: EventDayTime {
+        EventDayTime.on(day ?? event.start, for: event, calendar: .current)
+    }
+    private var time: String {
+        dayTime.words(range: false) { $0.formatted(.dateTime.hour().minute()) }
+    }
+    /// When it ends, for one that starts and ends on the day shown. "Until" already says it.
     private var end: String? {
-        guard showsEnd, !event.isAllDay, event.end > event.start,
-              Calendar.current.isDate(event.end, inSameDayAs: event.start) else { return nil }
-        return event.end.formatted(.dateTime.hour().minute())
+        guard showsEnd, case .within(let start, let end) = dayTime, end > start else { return nil }
+        return end.formatted(.dateTime.hour().minute())
     }
     private var clash: String? { EventRowStyle.clashLine(for: event, in: clashes ?? model.clashes) }
     private var leave: String? { model.leaveBy(for: event).map { LeaveByPlanner.label($0, calendar: .current) } }

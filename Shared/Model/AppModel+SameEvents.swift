@@ -20,7 +20,8 @@ extension AppModel {
         guard !facts.calendars.isEmpty else { return }
         var next = vault.hiddenCalendars
         next.keepOnly(Set(facts.calendars.map(\.id)))
-        next.adopt(HolidayCalendars.choose(facts.calendars, events: facts.events))
+        // A calendar with a person is theirs, and is never hidden by itself.
+        next.adopt(HolidayCalendars.choose(facts.calendars, events: facts.events, personTags: vault.personTags))
         if next != vault.hiddenCalendars { update { $0.hiddenCalendars = next } }
     }
 

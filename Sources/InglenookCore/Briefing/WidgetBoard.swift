@@ -227,16 +227,7 @@ public enum WidgetBoardBuilder {
     }
 
     static func item(_ event: FamilyEvent, dayStart: Date, dayEnd: Date, clashing: Set<String>, calendar: Calendar) -> WidgetBoard.Item {
-        let time: String
-        if event.isAllDay || (event.start <= dayStart && event.end >= dayEnd) {
-            time = "All day"
-        } else if event.start < dayStart {
-            time = "Until \(BriefingBuilder.time(event.end, calendar))"
-        } else if event.end > dayEnd {
-            time = "From \(BriefingBuilder.time(event.start, calendar))"
-        } else {
-            time = "\(BriefingBuilder.time(event.start, calendar)) – \(BriefingBuilder.time(event.end, calendar))"
-        }
+        let time = EventDayTime.between(dayStart, dayEnd, for: event).words { BriefingBuilder.time($0, calendar) }
         let names = event.people.map(BriefingBuilder.short).filter { !$0.isEmpty }
         let person = names.isEmpty ? nil : EventRowStyle.list(names)
         return WidgetBoard.Item(

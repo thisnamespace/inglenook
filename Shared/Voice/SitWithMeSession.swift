@@ -69,7 +69,7 @@ final class SitWithMeSession {
         #if os(iOS)
         // One voice at a time.
         await HandsFreeCall.shared.end()
-        UIApplication.shared.isIdleTimerDisabled = true
+        ScreenAwake.hold(.sitting)
         #endif
         self.plan = plan
         started = now
@@ -186,8 +186,8 @@ final class SitWithMeSession {
 
     private func letSleep() {
         #if os(iOS)
-        // A hands-free conversation keeps the phone awake for itself.
-        if !HandsFreeCall.shared.isOn { UIApplication.shared.isIdleTimerDisabled = false }
+        // Only this session's hold: a hands-free conversation or the Board keeps its own.
+        ScreenAwake.release(.sitting)
         #endif
     }
 }

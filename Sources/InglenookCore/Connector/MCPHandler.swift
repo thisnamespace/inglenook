@@ -9,9 +9,13 @@ public struct ConnectorSnapshot: Sendable {
     public var reminders: [ContextItem]
     public var memory: [MemoryItem]
     public var profiles: ProfileBook
+    /// Sources on in Inglenook that macOS won't let it read. Their empty lists mean nothing, so
+    /// the connector says they couldn't be read rather than that nothing is on.
+    public var unreadable: Set<ConnectorID>
 
     public init(enabled: Bool, policy: AccessPolicy, events: [FamilyEvent] = [], reminders: [ContextItem] = [], memory: [MemoryItem] = [],
-                profiles: ProfileBook = .empty) {
+                profiles: ProfileBook = .empty, unreadable: Set<ConnectorID> = []) {
+        self.unreadable = unreadable
         self.enabled = enabled
         self.policy = policy
         self.events = events
@@ -122,6 +126,7 @@ public struct MCPHandler: Sendable {
 
         switch name {
         case "inglenook_upcoming":
+            if let refused = Self.refused(.calendar, snapshot) { return (refused, false) }
             let items = ContextGate.filter(snapshot.events.map { $0.contextItem() }, policy: policy, leavesDevice: true, yourKey: false)
             await source.record(tool: name, sources: ContextGate.sources(of: items))
             return (Self.lines(items, empty: Self.hiddenOrEmpty(.calendar, policy, "No events in that period.")), false)
@@ -129,6 +134,7 @@ public struct MCPHandler: Sendable {
         case "inglenook_clashes":
             let visibility = Self.visibility(.calendar, policy)
             guard visibility != .none else { return (Self.hidden(.calendar), false) }
+            if let refused = Self.refused(.calendar, snapshot) { return (refused, false) }
             let clashes = ClashDetector.clashes(in: snapshot.events)
             await source.record(tool: name, sources: [.calendar])
             if clashes.isEmpty { return ("No clashes in that period.", false) }
@@ -140,6 +146,7 @@ public struct MCPHandler: Sendable {
             return (text, false)
 
         case "inglenook_reminders":
+            if let refused = Self.refused(.reminders, snapshot) { return (refused, false) }
             let items = ContextGate.filter(snapshot.reminders, policy: policy, leavesDevice: true, yourKey: false)
             await source.record(tool: name, sources: ContextGate.sources(of: items))
             return (Self.lines(items, empty: Self.hiddenOrEmpty(.reminders, policy, "No open reminders.")), false)
@@ -183,6 +190,13 @@ public struct MCPHandler: Sendable {
 
     static func hidden(_ id: ConnectorID) -> String {
         "The family hasn't shared \(ConnectorManifest.manifest(for: id).name) with AI apps. They can change this in Inglenook, Settings, Connections."
+    }
+
+    /// What to answer for a source macOS won't let Inglenook read. Nil when it may be read, or
+    /// when it isn't shared with AI apps, which `hidden` says instead.
+    static func refused(_ id: ConnectorID, _ snapshot: ConnectorSnapshot) -> String? {
+        guard snapshot.unreadable.contains(id), snapshot.policy.allows(.read, on: id) else { return nil }
+        return visibility(id, snapshot.policy) == .none ? hidden(id) : UnreadableSource.connectorLine(id)
     }
 
     static func hiddenOrEmpty(_ id: ConnectorID, _ policy: AccessPolicy, _ empty: String) -> String {

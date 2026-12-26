@@ -30,6 +30,17 @@ struct BriefingTests {
         ]
     }
 
+    /// Not read is not free: with calendar access taken away in iOS, the morning never says "Nothing on".
+    @Test func unreadableCalendarsAreNeverNothingOn() throws {
+        for level in [BriefingLevel.summary, .details] {
+            let briefing = try #require(BriefingBuilder.build(for: day, events: [], level: level, calendar: utc,
+                                                              calendarsReadable: false))
+            #expect(briefing.lines == [BriefingBuilder.unreadableLine])
+            #expect(!briefing.body.contains("Nothing on"))
+        }
+        #expect(BriefingBuilder.build(for: day, events: [], level: .off, calendar: utc, calendarsReadable: false) == nil)
+    }
+
     @Test func offGivesNoBriefing() {
         #expect(BriefingBuilder.build(for: day, events: events, level: .off, calendar: utc) == nil)
     }

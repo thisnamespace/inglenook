@@ -136,6 +136,8 @@ struct ConversationThread: View {
     /// What happened to each change confirmed or skipped under an answer.
     @State private var outcomes: [AppModel.PendingAction.ID: String] = [:]
     @State private var problem: String?
+    /// The distress card, holding back words meant for the brain until the person chooses.
+    @State private var distressCard: DistressCardRequest?
     /// Set after each Confirm: success when it ran, a warning when it was refused or failed.
     @State private var confirmFeedback: ConfirmFeedback?
     @FocusState private var typing: Bool
@@ -218,6 +220,14 @@ struct ConversationThread: View {
                             ForEach(notSeen, id: \.self) { AskSourceOffRows(id: $0, underAnswer: true) }
                         }
                     }
+                    // On in Inglenook, but iOS has taken access away: the answer couldn't read them,
+                    // which never means the week is free.
+                    let refused = refusedBySystem(exchange)
+                    if !refused.isEmpty {
+                        Section {
+                            ForEach(refused, id: \.self) { SystemRefusedRows(id: $0, chooseAgain: false) }
+                        }
+                    }
                 }
 
                 #if os(iOS)
@@ -293,8 +303,9 @@ struct ConversationThread: View {
                 if model.brainAvailable(for: .breakDown), model.extraSupport.has(.breakDown),
                    let prompt = DayShaping.brainDump(question) {
                     Button {
+                        let typed = question
                         question = ""
-                        Task { await model.say(prompt, feature: .breakDown, handedOver: true) }
+                        sendUnlessDistressed(typed) { Task { await model.say(prompt, feature: .breakDown, handedOver: true) } }
                     } label: {
                         Label("Sort into tasks", systemImage: "list.bullet")
                     }
@@ -328,7 +339,7 @@ struct ConversationThread: View {
                             StopReadingButton()
                             #if os(iOS)
                             MicButton(text: $question) { words in
-                                Task { await model.say(words, spoken: true) }
+                                sendUnlessDistressed(words) { Task { await model.say(words, spoken: true) } }
                             }
                             #endif
                         }
@@ -361,6 +372,13 @@ struct ConversationThread: View {
                 }
                 .padding(.horizontal)
                 .padding(.vertical, 8)
+            }
+            // Before any brain is asked: clear words about wanting to die, self-harm or not being
+            // safe show a calm card, and the words go only if the person carries on.
+            .sheet(item: $distressCard) { card in DistressCardView(carryOn: card.carryOn) }
+            // Held words stay in memory only, and not past a lock.
+            .onChange(of: model.state) { _, state in
+                if state != .unlocked { distressCard = nil }
             }
             .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
                 Button("OK") { problem = nil }
@@ -472,6 +490,20 @@ struct ConversationThread: View {
         }
     }
 
+    /// The sources an answered question was about that iOS won't let Inglenook read, said under the
+    /// latest answer about each, as `unseen` does for a source off by choice.
+    private func refusedBySystem(_ exchange: AppModel.Exchange) -> [ConnectorID] {
+        guard !exchange.pasted, exchange.result != nil else { return [] }
+        var refused: Set<ConnectorID> = []
+        if model.systemRefusesCalendars { refused.insert(.calendar) }
+        if model.systemRefusesReminders { refused.insert(.reminders) }
+        return AskSourcesOff.refusedBySystem(exchange.question, policy: model.vault.policy, refused: refused).filter { id in
+            model.exchanges.last { turn in
+                !turn.pasted && turn.result != nil && AskSourcesOff.about(turn.question).contains(id)
+            }?.id == exchange.id
+        }
+    }
+
     /// True when a turn has rows to show under its bubbles.
     private func hasRows(under exchange: AppModel.Exchange) -> Bool {
         if !exchange.pasted, let shortcut = AskShortcut.match(exchange.question),
@@ -545,7 +577,17 @@ struct ConversationThread: View {
         question = ""
         // The keyboard goes, so the answer and its Confirm and Skip are not behind it.
         typing = false
-        Task { await model.say(text) }
+        sendUnlessDistressed(text) { Task { await model.say(text) } }
+    }
+
+    /// Sends, unless `DistressCheck` spots the words: then the card shows, and sends only if the
+    /// person taps Send it anyway. Plain code on the device; nothing about it is kept or sent.
+    private func sendUnlessDistressed(_ words: String, send: @escaping () -> Void) {
+        if let card = DistressCardRequest.holding(words, send: send) {
+            distressCard = card
+        } else {
+            send()
+        }
     }
 }
 

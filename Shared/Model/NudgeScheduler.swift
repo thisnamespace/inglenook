@@ -6,7 +6,7 @@ import UserNotifications
 /// briefing. No push server: `NudgeBuilder` works them out on the device while Inglenook is
 /// unlocked, and iOS holds them until the morning notification time.
 enum NudgeScheduler {
-    static let prefix = "nudge-"
+    static let prefix = LockScreenItem.nudgePrefix
 
     static func cancelAll() async {
         let center = UNUserNotificationCenter.current()

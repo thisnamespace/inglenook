@@ -10,6 +10,7 @@ struct RoughDaySheet: View {
     @State private var keep: Set<String> = []
     @State private var done: AppModel.RoughDayDone?
     @State private var working = false
+    @State private var distressCard: DistressCardRequest?
 
     var body: some View {
         NavigationStack {
@@ -26,6 +27,11 @@ struct RoughDaySheet: View {
                     }
                 } else {
                     content
+                }
+                // Quiet, at the foot. Opens the same card Ask shows, with 999, NHS 111, Samaritans and Shout.
+                Section {
+                    Button(DistressCard.linkTitle) { distressCard = DistressCardRequest() }
+                        .font(.footnote)
                 }
             }
             .navigationTitle("Rough day")
@@ -44,6 +50,7 @@ struct RoughDaySheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .sheet(item: $distressCard) { _ in DistressCardView(carryOn: nil) }
     }
 
     @ViewBuilder private var content: some View {

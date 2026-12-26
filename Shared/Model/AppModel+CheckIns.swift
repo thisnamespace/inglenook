@@ -1,5 +1,6 @@
 import Foundation
 import InglenookCore
+import UserNotifications
 #if os(iOS)
 import WidgetKit
 #endif
@@ -317,6 +318,31 @@ extension AppModel {
         return outside
     }
 
+    /// The asks to hand iOS, worded at the level allowed outside the lock: with the briefing off,
+    /// a check-in says only that one is waiting. Each day's first ask comes before any repeat,
+    /// and the last day planned says to open Inglenook to keep them coming.
+    func plannedCheckInAsks(log: CheckInLog, now: Date = Date()) -> [CheckInAsk] {
+        var titles: [String: String] = [:]
+        for reminder in reminders { titles[reminder.id] = reminder.title }
+        return CheckInPlanner.plan(checkIns: checkIns, now: now, log: log, level: vault.lockScreenSettings.level,
+                                   titles: titles,
+                                   // Only the end times, for check-ins that wait for the day's last event.
+                                   lastEventEnds: CheckInPlanner.lastEventEnds(events, calendar: .current),
+                                   days: CheckInScheduler.daysAhead, calendar: .current)
+    }
+
+    /// The last ask planned for each check-in, by its id, for "Planned until" in Settings, Check-ins.
+    var checkInsPlannedUntil: [String: Date] {
+        CheckInPlanner.plannedUntil(plannedCheckInAsks(log: vault.checkInLog))
+    }
+
+    /// False when notifications are off for Inglenook, so no check-in can ask. True in UI tests.
+    func checkInNotificationsAllowed() async -> Bool {
+        guard !isUITest else { return true }
+        let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        return status == .authorized || status == .provisional
+    }
+
     /// Writes the small file outside the vault again, if what may sit there changed, and has the
     /// widget read it. Nothing while locked: what goes there comes from the vault.
     func syncLockScreenFile() {
@@ -349,13 +375,7 @@ extension AppModel {
 
         var titles: [String: String] = [:]
         for reminder in reminders { titles[reminder.id] = reminder.title }
-        // Worded at the level allowed outside the lock: with the briefing off, a check-in says
-        // only that one is waiting.
-        let asks = CheckInPlanner.plan(checkIns: checkIns, now: now, log: log, level: vault.lockScreenSettings.level,
-                                       titles: titles,
-                                       // Only the end times, for check-ins that wait for the day's last event.
-                                       lastEventEnds: CheckInPlanner.lastEventEnds(events, calendar: calendar),
-                                       days: CheckInScheduler.daysAhead, calendar: calendar)
+        let asks = plannedCheckInAsks(log: log, now: now)
         for checkIn in checkIns {
             log.noteAsks(asks.filter { $0.checkInID == checkIn.id }.map(\.fire), for: checkIn, now: now, calendar: calendar)
         }

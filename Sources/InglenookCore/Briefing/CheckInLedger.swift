@@ -44,7 +44,8 @@ public enum CheckInLedger {
 extension CheckInLog {
     /// Takes in Done pressed while locked, oldest first, each at the time it was pressed. A line is
     /// dropped when its check-in no longer exists, when it was pressed on another day than the ask
-    /// was for, or when that day already has an answer. Returns how many were recorded.
+    /// was for, or when that day already has Done or Skip. A day closed as Not marked, because
+    /// Done came after the last ask, takes the Done. Returns how many were recorded.
     @discardableResult
     public mutating func absorb(ledger lines: [CheckInLedger.Line], checkIns: [CheckIn], now: Date, calendar: Calendar) -> Int {
         var recorded = 0
@@ -52,7 +53,7 @@ extension CheckInLog {
             guard let checkIn = checkIns.first(where: { $0.id == line.checkIn }),
                   line.at <= now,
                   CheckInPlanner.stamp(line.at, calendar) == line.day,
-                  entry(checkIn.id, day: line.day) == nil,
+                  (entry(checkIn.id, day: line.day)?.outcome ?? .notMarked) == .notMarked,
                   (try? completeStep(checkIn, at: line.at, now: line.at, calendar: calendar)) != nil else { continue }
             recorded += 1
         }

@@ -112,6 +112,8 @@ public enum LeaveByPlanner {
     public static let freshFor: TimeInterval = 30 * 60
     /// The nudge comes this long before the leave-by time.
     public static let nudgeLead: TimeInterval = 10 * 60
+    /// The most leave-by nudges scheduled at once, the soonest, counted in iOS's 64 (`CheckInPlanner.budget`).
+    public static let maxNudges = 8
     /// A start this far from where the last lookup began counts as a different journey.
     public static let movedDegrees = 0.005
 
@@ -165,11 +167,12 @@ public enum LeaveByPlanner {
     // MARK: Nudge
 
     /// One nudge per event, 10 minutes before its leave-by time, worded at the briefing level:
-    /// at Counts only, the time and no title or place. None with the briefing off.
+    /// at Counts only, the time and no title or place. None with the briefing off, and at most
+    /// `maxNudges`, the soonest.
     public static func nudges(events: [FamilyEvent], times: [String: Date], level: BriefingLevel,
                               now: Date, calendar: Calendar) -> [Nudge] {
         guard level != .off else { return [] }
-        return events.sorted { ($0.start, $0.id) < ($1.start, $1.id) }.compactMap { event in
+        let nudges = events.sorted { ($0.start, $0.id) < ($1.start, $1.id) }.compactMap { event -> Nudge? in
             guard let leave = times[event.id] else { return nil }
             let fire = leave.addingTimeInterval(-nudgeLead)
             guard fire > now else { return nil }
@@ -180,6 +183,7 @@ public enum LeaveByPlanner {
             }
             return Nudge(key: lockScreenKey(event), kind: .leaveBy, fire: fire, title: "Time to go soon", body: body)
         }
+        return Array(nudges.prefix(maxNudges))
     }
 
     // MARK: Outside the lock

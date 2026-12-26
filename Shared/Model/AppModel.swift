@@ -296,6 +296,18 @@ final class AppModel {
     /// The reminder just deleted by hand, held so the delete can be undone. In memory only, for
     /// `undoWindow`, and dropped on lock (rule 6).
     private(set) var deletedReminder: DeletedReminder?
+    /// The profile just swiped away in Settings, held so the delete can be undone. In memory only,
+    /// for `undoWindow`, and dropped on lock (rule 6).
+    private(set) var deletedProfile: DeletedProfile?
+    /// Reminders and chores just ticked off, shown ticked, then gone with Undo, and written to
+    /// Reminders once Undo has had its time (`TickQueue`). In memory only (rule 6).
+    private(set) var ticks = TickQueue()
+    /// Goes up as a tick's moment passes, so the lists read `ticks` again and the row leaves.
+    private(set) var tickMoments = 0
+    /// Why a tick couldn't be written, for the line at the foot of To do and Today.
+    var tickProblem: String?
+    /// The tick whose line was put away with its cross. It is still written when its time is up.
+    var tickLineHidden: String?
     /// Goes up each time the calendars are read again because something else changed them, so a
     /// week paged to on Today is read again with them.
     private(set) var calendarReads = 0
@@ -373,6 +385,8 @@ final class AppModel {
     /// Called when the app goes to the background: the key and all decrypted data leave memory.
     func lock() {
         guard !isUITest, state == .unlocked else { return }
+        // Anything ticked and waiting for its Undo time is written now, so a lock loses no tick.
+        for tick in ticks.all() { try? setReminder(tick.reminder, done: true) }
         // Where you were goes into the vault, sealed with the rest of it (see `KeptPlace`).
         vault.keptPlace = packKeptPlace()
         // The conversation in Ask and the changes waiting for a tap, for as long as Settings says.
@@ -383,6 +397,9 @@ final class AppModel {
         leftForegroundAt = nil
         deletedEvent = nil
         deletedReminder = nil
+        deletedProfile = nil
+        tickProblem = nil
+        tickLineHidden = nil
         saveProblem = nil
         key = nil
         vault = .fresh
@@ -406,6 +423,7 @@ final class AppModel {
     func update(_ change: (inout Vault) -> Void) {
         let people = Set(vault.profiles.people.map(\.id))
         let hiddenBefore = vault.hiddenCalendars.hidden
+        let outsideBefore = vault.lockScreenSettings.level
         change(&vault)
         // Someone whose profile was deleted comes off the meal plan too.
         for gone in people.subtracting(vault.profiles.people.map(\.id)) { vault.meals.forget(person: gone) }
@@ -415,6 +433,13 @@ final class AppModel {
         // The calendars hidden in Inglenook are copied outside the lock as identifiers, so the
         // widget, Siri and nudges leave them out too: written as soon as the choice changes (rule 10).
         if vault.hiddenCalendars.hidden != hiddenBefore { syncLockScreenFile() }
+        // The level outside the lock changed, in Settings, Briefing or by Calendars going off: what
+        // is already scheduled or showing is brought to the new level (rule 10).
+        let outsideAfter = vault.lockScreenSettings.level
+        if outsideAfter != outsideBefore {
+            let change = OutsideLevelChange(from: outsideBefore, to: outsideAfter)
+            Task { await outsideLevelChanged(change) }
+        }
         syncConnector()
     }
 
@@ -517,9 +542,7 @@ final class AppModel {
         oldKeychainKeys.deleteAll()
         CheckInLedgerStore.erase()
         eraseCaptureInbox()
-        #if os(iOS)
-        CheckInClipStore.eraseAll()
-        #endif
+        clearOutsideNow()
         await clearOutside()
         vaultCannotOpen = false
         state = .locked
@@ -568,15 +591,14 @@ final class AppModel {
         CheckInLedgerStore.erase()
         eraseCaptureInbox()
         SitWithMeSession.shared.cancel()
-        #if os(iOS)
-        CheckInClipStore.eraseAll()
-        #endif
+        clearOutsideNow()
         vault = .fresh
         events = []
         reminders = []
         // Nothing from before the erase is left in memory either.
         deletedEvent = nil
         deletedReminder = nil
+        deletedProfile = nil
         pending = []
         outbound = nil
         finishOutbound()
@@ -597,6 +619,17 @@ final class AppModel {
             await syncBriefing()
         }
         if !keyReplaced { lock() }
+    }
+
+    /// What sits outside the vault for the widget, Siri and check-ins' sounds, cleared at once rather
+    /// than in a task: if Erase has to lock because the Keychain refused a new key, the sync that
+    /// would rewrite the small file never runs, and its names and questions would stay (rule 10).
+    private func clearOutsideNow() {
+        LockScreenStore.save(.off)
+        #if os(iOS)
+        CheckInClipStore.eraseAll()
+        WidgetCenter.shared.reloadAllTimelines()
+        #endif
     }
 
     /// Everything Inglenook has asked iOS to show or still to show: the briefing, nudges, check-ins,
@@ -999,6 +1032,42 @@ final class AppModel {
         Task { await refreshReminders() }
     }
 
+    /// Ticks a reminder or chore off from its circle: shown ticked at once, gone from the list a
+    /// moment later with Undo, and written to Reminders once Undo has had its time.
+    func tick(_ reminder: FamilyReminder) {
+        guard canWriteReminders else { return tickProblem = DeviceSourceError.remindersReadOnly.localizedDescription }
+        ticks.tick(reminder, at: Date())
+        Task {
+            try? await Task.sleep(for: .seconds(TickQueue.leaveAfter))
+            tickMoments += 1
+            try? await Task.sleep(for: .seconds(TickQueue.undoFor - TickQueue.leaveAfter))
+            await writeTicks()
+        }
+    }
+
+    /// Undo, or a second tap before it leaves: nothing was written, so nothing changes.
+    func undoTick(_ id: String) {
+        ticks.undo(id)
+        tickMoments += 1
+    }
+
+    /// Writes the ticks whose Undo time is over, then reads Reminders again before they leave the
+    /// queue, so a row never comes back for a moment.
+    private func writeTicks() async {
+        let due = ticks.due(now: Date())
+        guard state == .unlocked, !due.isEmpty else { return }
+        for tick in due {
+            do {
+                try setReminder(tick.reminder, done: true)
+            } catch {
+                tickProblem = "\(tick.reminder.title) wasn't ticked off. \(error.localizedDescription)"
+            }
+        }
+        await refreshReminders()
+        for tick in due { ticks.written(tick.id) }
+        tickMoments += 1
+    }
+
     /// Deletes a reminder, after the person's own second tap. What it held stays in memory for Undo.
     func deleteReminder(_ reminder: FamilyReminder) throws {
         guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
@@ -1025,6 +1094,29 @@ final class AppModel {
 
     /// Puts the line about a deleted reminder away, and what it held with it.
     func dismissDeletedReminder() { deletedReminder = nil }
+
+    struct DeletedProfile {
+        let message: String
+        let date: Date
+        let removed: ProfileBook.Removed
+    }
+
+    /// Deletes a profile, after the person's own second tap. What it held stays in memory for Undo.
+    func deleteProfile(_ id: FamilyProfile.ID) {
+        var removed: ProfileBook.Removed?
+        update { removed = $0.profiles.remove(id) }
+        deletedProfile = removed.map { DeletedProfile(message: "Deleted \($0.profile.name)'s profile", date: Date(), removed: $0) }
+    }
+
+    /// Puts back the profile just deleted, within `undoWindow`.
+    func undoDeleteProfile(_ deleted: DeletedProfile) {
+        deletedProfile = nil
+        guard Date().timeIntervalSince(deleted.date) <= Self.undoWindow else { return }
+        update { $0.profiles.restore(deleted.removed) }
+    }
+
+    /// Puts the line about a deleted profile away, and what it held with it.
+    func dismissDeletedProfile() { deletedProfile = nil }
 
     func refreshReminders() async {
         await loadReminders()
@@ -1098,8 +1190,34 @@ final class AppModel {
         #endif
         await BriefingScheduler.reschedule(
             level: outside.level, hour: outside.hour, minute: outside.minute, events: events, leaveBy: leaveByTimes,
-            weekCycle: outside.weekCycle)
+            weekCycle: outside.weekCycle, calendarsReadable: !systemRefusesCalendars)
         await syncNudges()
+    }
+
+    /// After the level outside the lock changes, nothing already scheduled or showing may say more
+    /// than the new level allows (rule 10). `OutsideLevelChange` decides what comes down and what is
+    /// worded again; this does it.
+    func outsideLevelChanged(_ change: OutsideLevelChange) async {
+        guard state == .unlocked, !isUITest, !change.reword.isEmpty else { return }
+        // A notification already delivered can't be reworded, so one that says too much comes down.
+        let center = UNUserNotificationCenter.current()
+        let delivered = await center.deliveredNotifications().map(\.request.identifier)
+        center.removeDeliveredNotifications(withIdentifiers: change.delivered(toRemove: delivered))
+        // The briefing, nudges, the widget and the file Siri reads, at the new level.
+        await syncBriefing()
+        // Check-in asks, and their voice clips: a clip's file name follows its words, so one worded
+        // at the old level is deleted and made again.
+        await syncCheckIns()
+        // A Live Activity can't be reworded in place: it ends and starts again at the new level.
+        let level = vault.lockScreenSettings.level
+        if change.reword.contains(.taskTimer), let timer = vault.taskTimer {
+            await TaskTimerScheduler.start(timer, title: taskTimerReminder?.title, level: level)
+        }
+        let session = SitWithMeSession.shared
+        if change.reword.contains(.sitWithMe), session.phase == .running, let plan = session.plan,
+           let started = session.started, let ends = session.ends {
+            await SitWithMeActivity.start(task: plan.task, started: started, ends: ends, level: level)
+        }
     }
 
     // MARK: Nudges: a new clash, chores overdue, a birthday with nothing planned
@@ -1202,6 +1320,10 @@ final class AppModel {
 
     private func context() async -> [ContextItem] {
         var items: [ContextItem] = []
+        // Not read is not free: a source iOS won't let Inglenook read is said first, so even a
+        // small model's window keeps it, and no brain calls the week empty.
+        if systemRefusesCalendars { items.append(UnreadableSource.contextItem(.calendar)) }
+        if systemRefusesReminders { items.append(UnreadableSource.contextItem(.reminders)) }
         if vault.policy.grant(for: .calendar).access >= .read {
             // A calendar the user marked as shared outside the family holds other people's words.
             items += events.map { event in
@@ -1496,7 +1618,8 @@ final class AppModel {
             ? vault.profiles.labels.restoringNames(in: words, people: vault.profiles.people)
             : words
         // A profile isn't an event or reminder to show under the answer, and its row would show the label.
-        result.mentions = reply.mentioned(in: visible.filter { $0.source != .profiles })
+        // Nor is the note that a source couldn't be read: Ask says that under the answer itself.
+        result.mentions = reply.mentioned(in: visible.filter { $0.source != .profiles && !UnreadableSource.isNote($0) })
 
         // Anything from a brain that was shown an email or another person's words waits for a tap.
         result.sawOthers = visible.contains(where: \.fromOthers)
@@ -2138,6 +2261,9 @@ final class AppModel {
         let policy = vault.policy
         var snapshot = ConnectorSnapshot(enabled: vault.localConnectorEnabled, policy: policy)
         guard snapshot.enabled else { return snapshot }
+        // Not read is not free: the connector says so rather than "No events".
+        if !sources.calendarAllowed { snapshot.unreadable.insert(.calendar) }
+        if !sources.remindersAllowed { snapshot.unreadable.insert(.reminders) }
         if policy.grant(for: .calendar).access >= .read {
             let start = Calendar.current.startOfDay(for: Date())
             let end = Calendar.current.date(byAdding: .day, value: days, to: start) ?? start

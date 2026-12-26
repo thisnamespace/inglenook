@@ -16,15 +16,9 @@ struct ProfilesSection: View {
         let untagged = model.vault.people.filter { book.resolve($0) == nil }
         Section {
             ForEach(book.people) { profile in
-                NavigationLink {
-                    ProfileEditor(profileID: profile.id)
-                } label: {
-                    ProfileRow(profile: profile, isOwner: profile.id == book.owner)
-                }
+                DeletableProfileRow(profile: profile, isOwner: profile.id == book.owner)
             }
-            .onDelete { offsets in
-                model.update { $0.profiles.people.remove(atOffsets: offsets) }
-            }
+            DeletedProfileRow()
             ForEach(untagged, id: \.self) { name in
                 Button("Add a profile for \(name)") { add(name) }
             }
@@ -48,6 +42,60 @@ struct ProfilesSection: View {
             error = nil
         } catch {
             self.error = error.localizedDescription
+        }
+    }
+}
+
+/// A profile's row, which opens it. Swiping it away asks first, as the profile's own Delete does,
+/// and Undo then puts it back (`DeletedProfileRow`).
+struct DeletableProfileRow: View {
+    @Environment(AppModel.self) private var model
+    let profile: FamilyProfile
+    let isOwner: Bool
+    @State private var confirmingDelete = false
+
+    var body: some View {
+        NavigationLink {
+            ProfileEditor(profileID: profile.id)
+        } label: {
+            ProfileRow(profile: profile, isOwner: isOwner)
+        }
+        // No full swipe, and not a destructive role: either would take the row away before the second tap.
+        .swipeActions(allowsFullSwipe: false) {
+            Button("Delete") { confirmingDelete = true }
+                .tint(.red)
+        }
+        .confirmationDialog("Delete \(profile.name)'s profile?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete profile", role: .destructive) { model.deleteProfile(profile.id) }
+        } message: {
+            Text("Everything in it goes, including what Inglenook learned. You can undo this for a short while. Calendars and person tags are not touched.")
+        }
+    }
+}
+
+/// "Deleted Pip's profile", with Undo, under the profiles just after one was swiped away.
+struct DeletedProfileRow: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let deleted = model.deletedProfile {
+            HStack {
+                Label(deleted.message, systemImage: "trash")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button("Undo") { model.undoDeleteProfile(deleted) }
+                    .buttonStyle(.borderless)
+                    .frame(minWidth: 44, minHeight: 44)
+                Button {
+                    model.dismissDeletedProfile()
+                } label: {
+                    Image(systemName: "xmark")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .tint(.primary)
+                .accessibilityLabel("Dismiss")
+            }
         }
     }
 }
@@ -413,15 +461,9 @@ struct KnowsProfilesSections: View {
                     .foregroundStyle(Brand.inkMuted)
             }
             ForEach(book.people) { profile in
-                NavigationLink {
-                    ProfileEditor(profileID: profile.id)
-                } label: {
-                    ProfileRow(profile: profile, isOwner: profile.id == book.owner)
-                }
+                DeletableProfileRow(profile: profile, isOwner: profile.id == book.owner)
             }
-            .onDelete { offsets in
-                model.update { $0.profiles.people.remove(atOffsets: offsets) }
-            }
+            DeletedProfileRow()
             NavigationLink("People and profiles") { PeopleView() }
         } header: {
             SectionHeader("Profiles")

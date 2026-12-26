@@ -78,6 +78,30 @@ struct CheckInLedgerTests {
         #expect(log.state(of: medication, on: now, now: now, calendar: utc) == .done(at: date("2026-12-10T08:05:00Z")))
     }
 
+    @Test func aLateDoneReplacesNotMarked() {
+        var log = CheckInLog.empty
+        // Opened at 11:30, after the last ask: the day is closed as Not marked.
+        log.close(checkIns: [medication], now: date("2026-12-10T11:30:00Z"), calendar: utc)
+        #expect(log.entry("med", day: "2026-12-10")?.outcome == .notMarked)
+        // Done pressed on the lock screen at 11:40 the same day.
+        let recorded = log.absorb(ledger: [line("2026-12-10T11:40:00Z")], checkIns: [medication],
+                                  now: date("2026-12-10T12:00:00Z"), calendar: utc)
+        #expect(recorded == 1)
+        #expect(log.entry("med", day: "2026-12-10")?.outcome == .done)
+        #expect(log.entries.filter { $0.day == "2026-12-10" }.count == 1)
+        // And in the app, Done on a day showing Not marked is offered and recorded too.
+        var inApp = CheckInLog.empty
+        inApp.close(checkIns: [medication], now: date("2026-12-10T11:30:00Z"), calendar: utc)
+        let state = inApp.state(of: medication, on: date("2026-12-10T11:45:00Z"), now: date("2026-12-10T11:45:00Z"), calendar: utc)
+        #expect(state == .notMarked)
+        #expect(state.takesDone)
+        #expect(!CheckInState.done(at: nil).takesDone && !CheckInState.notDue.takesDone)
+        #expect(throws: Never.self) {
+            try inApp.completeStep(medication, at: date("2026-12-10T11:45:00Z"), now: date("2026-12-10T11:45:00Z"), calendar: utc)
+        }
+        #expect(inApp.entry("med", day: "2026-12-10")?.outcome == .done)
+    }
+
     @Test func aPressAfterMidnightForYesterdaysAskIsDropped() {
         var log = CheckInLog.empty
         let pressed = CheckInLedger.Line(checkIn: "med", day: "2026-12-10", at: date("2026-12-11T00:10:00Z"))

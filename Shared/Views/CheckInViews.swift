@@ -9,11 +9,13 @@ struct CheckInSection: View {
     @Environment(AppModel.self) private var model
     /// The check-in whose sheet is open. Held by Today: a sheet on a section inside a list doesn't present.
     @Binding var open: CheckIn?
+    @State private var notificationsOff = false
 
     var body: some View {
         let due = model.checkInsToday
         if !due.isEmpty {
             Section {
+                if notificationsOff { NoticeRow(CheckInText.notificationsOff, kind: .warning) }
                 ForEach(due) { checkIn in
                     CheckInRow(checkIn: checkIn) { open = checkIn }
                 }
@@ -22,6 +24,7 @@ struct CheckInSection: View {
             } footer: {
                 if let line = model.checkInsTodayLine { FooterText(line) }
             }
+            .task { notificationsOff = await !model.checkInNotificationsAllowed() }
         }
     }
 }
@@ -62,7 +65,8 @@ struct CheckInRow: View {
             .accessibilityElement(children: .combine)
             .accessibilityHint("Shows the answers and history")
 
-            if case .waiting = state {
+            // After the last ask too: a late Done replaces Not marked.
+            if state.takesDone {
                 Button {
                     Task {
                         if await model.completeStep(checkIn) == nil { marked += 1 }
@@ -156,7 +160,23 @@ struct CheckInSheet: View {
                     } footer: {
                         TipText("Goes back to waiting, and Inglenook asks again.")
                     }
-                case .notMarked, .notDue:
+                case .notMarked:
+                    // Done after the last ask still counts, in place of Not marked.
+                    Section {
+                        Button("Done") {
+                            Task {
+                                if let problem = await model.completeStep(checkIn) {
+                                    self.problem = problem
+                                } else {
+                                    marked += 1
+                                    dismiss()
+                                }
+                            }
+                        }
+                    } footer: {
+                        TipText("Records it as done now, in place of Not marked.")
+                    }
+                case .notDue:
                     EmptyView()
                 }
                 Section {
@@ -200,9 +220,14 @@ struct CheckInSheet: View {
 struct CheckInsSettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var editing: CheckIn?
+    @State private var notificationsOff = false
 
     var body: some View {
+        let plannedUntil = model.checkInsPlannedUntil
         List {
+            if notificationsOff, !model.checkIns.isEmpty {
+                Section { NoticeRow(CheckInText.notificationsOff, kind: .warning) }
+            }
             if model.checkIns.isEmpty {
                 EmptyState(title: "No check-ins", systemImage: "checkmark.circle",
                            message: "A check-in asks whether something has been done, on the days you choose.")
@@ -216,6 +241,8 @@ struct CheckInsSettingsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(model.checkInTitle(checkIn)).foregroundStyle(Color.primary)
                             Text(CheckInText.schedule(model.extraSupport.applied(to: checkIn))).font(.footnote).foregroundStyle(Brand.inkMuted)
+                            Text(CheckInText.plannedUntil(plannedUntil[checkIn.id]))
+                                .font(.footnote).foregroundStyle(Brand.inkMuted)
                         }
                     }
                 }
@@ -224,7 +251,7 @@ struct CheckInsSettingsView: View {
                     Task { for checkIn in gone { await model.deleteCheckIn(checkIn) } }
                 }
             } footer: {
-                FooterText("Kept in the vault on this device. Deleting a check-in deletes its history.")
+                FooterText("Kept in the vault on this device. Deleting a check-in deletes its history. Inglenook plans the asks for the next \(CheckInScheduler.daysAhead) days each time you open it, so open it before the last one.")
             }
             Section {
                 Picker("Keep history for", selection: Binding(
@@ -237,6 +264,7 @@ struct CheckInsSettingsView: View {
             }
         }
         .navigationTitle("Check-ins")
+        .task { notificationsOff = await !model.checkInNotificationsAllowed() }
         .toolbar {
             Button {
                 editing = CheckIn(subject: .own(question: ""), start: 8 * 60, lastAsk: 11 * 60, created: Date())
@@ -597,6 +625,14 @@ struct CheckInMonthGrid: View {
 
 /// The words and symbols for a check-in's state, in one place.
 enum CheckInText {
+    static let notificationsOff = "Notifications are off for Inglenook, so check-ins can't ask. Turn them on in the Settings app, under Notifications, Inglenook."
+
+    /// "Planned until Wednesday 16 December", or why nothing is.
+    static func plannedUntil(_ date: Date?) -> String {
+        guard let date else { return "Nothing planned in the next \(CheckInScheduler.daysAhead) days" }
+        return "Planned until " + date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+    }
+
     static func symbol(_ state: CheckInState) -> String {
         switch state {
         case .done: "checkmark.circle.fill"
