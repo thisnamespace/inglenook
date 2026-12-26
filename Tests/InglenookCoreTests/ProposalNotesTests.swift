@@ -79,3 +79,36 @@ struct ProposalNotesTests {
         #expect(ProposalNotes.skillsNotKept(1) != nil)
     }
 }
+
+/// A brain that runs out of room says so, rather than showing half an answer as a whole one.
+@Suite("Cut-off answers")
+struct CutOffReplyTests {
+    @Test func claudeHasRoomForALongAnswer() throws {
+        let request = try BrainRequest.make(settings: BrainSettings(kind: .claude), apiKey: "k", system: "s", user: "u")
+        let body = try #require(request.httpBody)
+        let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(json["max_tokens"] as? Int == 8192)
+    }
+
+    @Test func spotsEachProvidersCutOff() {
+        func data(_ text: String) -> Data { Data(text.utf8) }
+        #expect(BrainRequest.wasCutOff(data(#"{"stop_reason":"max_tokens","content":[]}"#), kind: .claude))
+        #expect(!BrainRequest.wasCutOff(data(#"{"stop_reason":"end_turn","content":[]}"#), kind: .claude))
+        #expect(BrainRequest.wasCutOff(data(#"{"choices":[{"finish_reason":"length"}]}"#), kind: .openAI))
+        #expect(!BrainRequest.wasCutOff(data(#"{"choices":[{"finish_reason":"stop"}]}"#), kind: .openAI))
+        #expect(BrainRequest.wasCutOff(data(#"{"candidates":[{"finishReason":"MAX_TOKENS"}]}"#), kind: .gemini))
+        #expect(BrainRequest.wasCutOff(data(#"{"done_reason":"length"}"#), kind: .ollama))
+        #expect(!BrainRequest.wasCutOff(data("not json"), kind: .claude))
+    }
+
+    @Test func aCutOffAnswerSaysSo() {
+        let cut = #"{"reply": "Saturday has Swimming at nine and the party at"#
+        let reply = BrainReply.parse(cut)
+        let words = CutOffReply.words(reply.readable(shown: []))
+        #expect(words.hasPrefix("Saturday has Swimming at nine and the party at\u{2026}"))
+        #expect(words.hasSuffix(CutOffReply.note))
+        #expect(CutOffReply.words("") == CutOffReply.note)
+        #expect(CutOffReply.words(BrainReply.unreadable) == CutOffReply.note)
+        #expect(CutOffReply.words("All done.") == "All done.\n\n" + CutOffReply.note)
+    }
+}

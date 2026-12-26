@@ -1642,6 +1642,8 @@ final class AppModel {
 
         var result = AskResult(reply: "")
         let reply: BrainReply
+        // The provider stopped the answer for want of room: it says so (`CutOffReply`).
+        var cutOff = false
         let purpose = skill.map { "Skill: " + $0.draft.name } ?? feature.purpose
         if kind == .onDevice {
             guard OnDeviceBrain.isAvailable else { throw BrainError.unreadableResponse(OnDeviceBrain.unavailableReason) }
@@ -1689,6 +1691,7 @@ final class AppModel {
                 recordSend(record, plainPurpose: feature.purpose)
                 result.sentTo = sent.host
                 reply = BrainReply.parse(try BrainRequest.text(from: sent.data, kind: kind))
+                cutOff = BrainRequest.wasCutOff(sent.data, kind: kind)
             }
             result.sentSources = sources
         }
@@ -1702,6 +1705,7 @@ final class AppModel {
         result.reply = visible.contains(where: { $0.source == .profiles })
             ? vault.profiles.labels.restoringNames(in: words, people: vault.profiles.people)
             : words
+        if cutOff { result.reply = CutOffReply.words(result.reply) }
         // A profile isn't an event or reminder to show under the answer, and its row would show the label.
         // Nor is the note that a source couldn't be read: Ask says that under the answer itself.
         result.mentions = reply.mentioned(in: visible.filter { $0.source != .profiles && !UnreadableSource.isNote($0) })

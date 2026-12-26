@@ -141,7 +141,7 @@ public enum BrainRequest {
             request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
             body = [
                 "model": settings.model,
-                "max_tokens": 2048,
+                "max_tokens": claudeMaxTokens,
                 "system": system,
                 "messages": earlier + [["role": "user", "content": user]]
             ]
@@ -186,6 +186,32 @@ public enum BrainRequest {
         request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         request.timeoutInterval = 60
         return request
+    }
+
+    /// The most Claude may write in one answer. 2,048 cut long answers off part-way, losing the
+    /// changes at the end of them; this leaves room for a week's worth, and a cut-off answer still
+    /// says so (`wasCutOff`).
+    public static let claudeMaxTokens = 8192
+
+    /// True when the provider stopped the answer because it ran out of room, not because it had
+    /// finished: Claude's `max_tokens`, ChatGPT's and Ollama's `length`, Gemini's `MAX_TOKENS`.
+    /// Such an answer may be half a sentence, with the changes it was about to propose lost.
+    public static func wasCutOff(_ data: Data, kind: BrainKind) -> Bool {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        switch kind {
+        case .onDevice, .privateCloud:
+            return false
+        case .claude:
+            return json["stop_reason"] as? String == "max_tokens"
+        case .openAI:
+            let choices = json["choices"] as? [[String: Any]]
+            return choices?.first?["finish_reason"] as? String == "length"
+        case .gemini:
+            let candidates = json["candidates"] as? [[String: Any]]
+            return candidates?.first?["finishReason"] as? String == "MAX_TOKENS"
+        case .ollama:
+            return json["done_reason"] as? String == "length"
+        }
     }
 
     /// Pulls the reply text out of each provider's response.

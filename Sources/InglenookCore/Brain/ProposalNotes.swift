@@ -29,3 +29,19 @@ public enum ProposalNotes {
         return "\(what): the skill \(ProposalSentence.clean(skill)) wasn't approved to do that"
     }
 }
+
+/// What Ask shows for an answer the brain ran out of room for (`BrainRequest.wasCutOff`): what
+/// there was of it, then that it was cut off, so half an answer is never shown as a whole one, and
+/// the changes it didn't get to are not lost without a word.
+public enum CutOffReply {
+    public static let note = "This answer was cut off before the end, so it may be missing something, including changes the brain was about to propose. Ask again, or ask for less at once."
+
+    /// - Parameter words: the readable part of the answer, if any.
+    public static func words(_ words: String) -> String {
+        let trimmed = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != BrainReply.unreadable else { return note }
+        // Marked where it stops, so a sentence cut in half reads as cut.
+        let ending = trimmed.last.map { ".!?".contains($0) } == true ? "" : "\u{2026}"
+        return trimmed + ending + "\n\n" + note
+    }
+}
