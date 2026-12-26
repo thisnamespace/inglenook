@@ -16,12 +16,33 @@ public enum FamilyRules {
     public enum Content: String, Sendable, CaseIterable {
         // The first set to share.
         case member, personTag, choreAssignee, sharedFact, request
+        /// Added to the first set with Michael's yes (26 Dec 2026): the answer to a request,
+        /// children's stars, a child's collection once it is switched on, and who an event is for.
+        case requestAnswer, starAward, childCollection, eventOwner
         // Never, or not in version 1.
         case personalMemory, calendarContents, reminderContents, mail, photos
         case privateKey, accessPolicy, brainKey, skill
         case giftIdeas
         /// What you bought for someone's collection.
         case collectionBought
+        /// Never (Michael, 26 Dec 2026): a profile and what is in it, ages, health details,
+        /// anything learned from an email, and anything marked Only me.
+        case profile, allergies, age, health, fromEmail, onlyMe
+    }
+
+    /// What an item is, for `mayShare`.
+    public static func content(of kind: FamilyItemKind) -> Content {
+        switch kind {
+        case .member: .member
+        case .personTag: .personTag
+        case .chore: .choreAssignee
+        case .fact: .sharedFact
+        case .request: .request
+        case .answer: .requestAnswer
+        case .star: .starAward
+        case .collection: .childCollection
+        case .eventOwner: .eventOwner
+        }
     }
 
     /// Who wants to share it.
@@ -52,7 +73,18 @@ public enum FamilyRules {
         case .collectionBought:
             // A present is a surprise (Michael's decision of 26 Dec 2026).
             return .refused("What you've bought is yours alone. It's never shared with your family.")
-        case .member, .personTag, .choreAssignee, .sharedFact, .request:
+        case .profile, .allergies, .age:
+            // Each adult keeps their own profiles, so allergies are added on each phone.
+            return .refused("Profiles, allergies and ages stay on this phone. Each adult adds them on their own.")
+        case .health:
+            // Apple limits health information in iCloud, and Inglenook keeps to that.
+            return .refused("Health details are never shared through iCloud.")
+        case .fromEmail:
+            return .refused("Anything from your email stays on this phone.")
+        case .onlyMe:
+            return .refused("This is marked Only me, so it stays on this phone.")
+        case .member, .personTag, .choreAssignee, .sharedFact, .request,
+             .requestAnswer, .starAward, .childCollection, .eventOwner:
             // Sharing leaves the house, so it always takes the user's tap (rule 4).
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")
         }
@@ -66,11 +98,12 @@ public enum FamilyRules {
     }
 
     /// Any approved device may approve a new one, once both people have compared the safety
-    /// code. Children join in a later version, and then read only.
+    /// code. Only an adult joins with a device: a child is added by an adult, with no device, and
+    /// is never sent an invite or a safety code.
     public static func mayApprove(joining device: UUID, role: Role, by approver: UUID,
                                   approvedDevices: Set<UUID>, removedDevices: Set<UUID>,
                                   safetyCodeCompared: Bool) -> FamilyRuleDecision {
-        guard role == .adult else { return .refused("Children can't join yet. They come in a later version, read only.") }
+        guard role == .adult else { return .refused(childrenHaveNoDevice) }
         guard approvedDevices.contains(approver) else { return .refused("Only a device already in the family can approve another.") }
         guard approver != device else { return .refused("A device can't approve itself.") }
         guard !approvedDevices.contains(device) else { return .refused("This device is already in the family.") }
@@ -78,6 +111,18 @@ public enum FamilyRules {
             return .refused("This device was removed. It can join again with a new invite and a new key.")
         }
         guard safetyCodeCompared else { return .refused("Compare the safety code on both devices first.") }
+        return .allowed
+    }
+
+    public static let childrenHaveNoDevice =
+        "Children don't join with a phone. Add them once in Family, and they show on every adult's phone."
+
+    /// Whether a "please add this" request may go to this member: an adult in the family other
+    /// than the sender. It may be for a child, but a child is never asked.
+    public static func mayAsk(_ recipient: FamilyMember?, from sender: UUID) -> FamilyRuleDecision {
+        guard let recipient else { return .refused("They're not in the family any more.") }
+        guard recipient.role == .adult else { return .refused("Only an adult can be asked. It can be for a child.") }
+        guard recipient.id != sender else { return .refused("A request must go to someone else.") }
         return .allowed
     }
 
@@ -136,6 +181,16 @@ public enum FamilyRules {
     /// Shown to the organiser before they stop the family.
     public static let stopWarning = "Stopping the family ends it for everyone. Each phone deletes what was shared. This can't be handed to someone else."
 
+    /// Shown on a phone that was taken out of the family, or whose family was stopped.
+    public static let removedNotice = "You're no longer in the family. Inglenook has deleted what your family shared and the family keys from this phone. Your own calendars, reminders, people and memory stay."
+    public static let stoppedNotice = "The family has been stopped. Inglenook has deleted what your family shared and the family keys from this phone. Your own calendars, reminders, people and memory stay."
+
+    /// Shown before an adult is removed or leaves. Children stay.
+    public static let removeWarning = "They'll stop getting anything new, and Inglenook changes the family's keys. What they already saw stays on their phone, and Inglenook can't take it back. The children stay in the family."
+
+    /// Shown before the keys are changed by hand.
+    public static let changeKeysNote = "Inglenook makes a new family key and seals everything again with it. Phones that have left can't read anything from now on. What they already saw can't be taken back."
+
     // MARK: "Please add this" requests
 
     /// Requests only ask to add. They never delete, complete or send.
@@ -171,20 +226,28 @@ public enum FamilyMerge {
         public var counter: UInt64
         public var deviceID: UUID
         public var deleted: Bool
+        /// The counter of the delete this edit brings back, when its writer had seen that delete.
+        public var revivedFrom: UInt64?
 
-        public init(counter: UInt64, deviceID: UUID, deleted: Bool = false) {
+        public init(counter: UInt64, deviceID: UUID, deleted: Bool = false, revivedFrom: UInt64? = nil) {
             self.counter = counter
             self.deviceID = deviceID
             self.deleted = deleted
+            self.revivedFrom = revivedFrom
         }
     }
 
     public enum Winner: Sendable, Equatable { case local, server }
 
-    /// A delete beats an edit. Otherwise the higher counter wins, and a tie goes to the higher
-    /// device id. Identical stamps keep the server's copy.
+    /// A delete beats an edit, unless the edit was made after its writer saw that delete (such as
+    /// a chore given to someone again). Otherwise the higher counter wins, and a tie goes to the
+    /// higher device id. Identical stamps keep the server's copy.
     public static func resolve(local: Stamp, server: Stamp) -> Winner {
-        if local.deleted != server.deleted { return local.deleted ? .local : .server }
+        if local.deleted != server.deleted {
+            let (delete, edit) = local.deleted ? (local, server) : (server, local)
+            let editWins = edit.revivedFrom.map { $0 >= delete.counter } ?? false
+            return (editWins == !local.deleted) ? .local : .server
+        }
         if local.counter != server.counter { return local.counter > server.counter ? .local : .server }
         return local.deviceID.uuidString > server.deviceID.uuidString ? .local : .server
     }

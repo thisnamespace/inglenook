@@ -142,6 +142,9 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
     public var birthMonth: Int?
     public var birthYear: Int?
     public var allergies: [ProfileTag]
+    /// Said in Settings, People: this person has no known allergies. Until it is said or an allergy is
+    /// added, a child in a joined family shows "No allergies entered" in Meals (`FamilyAllergies`).
+    public var noKnownAllergies = false
     public var food: [ProfileTag]
     public var likes: [ProfileTag]
     public var dislikes: [ProfileTag]
@@ -178,7 +181,7 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, stage, birthMonth, birthYear, allergies, food, likes, dislikes, access, memberships, notes, alsoCalled
-        case memberID, createdAt
+        case memberID, createdAt, noKnownAllergies
     }
 
     public init(from decoder: Decoder) throws {
@@ -198,6 +201,7 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
         alsoCalled = try c.decodeIfPresent([String].self, forKey: .alsoCalled) ?? []
         memberID = try c.decodeIfPresent(UUID.self, forKey: .memberID)
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date(timeIntervalSince1970: 0)
+        noKnownAllergies = try c.decodeIfPresent(Bool.self, forKey: .noKnownAllergies) ?? false
     }
 
     public func tags(_ field: Field) -> [ProfileTag] {
