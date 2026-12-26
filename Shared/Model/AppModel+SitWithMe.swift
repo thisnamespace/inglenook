@@ -6,13 +6,14 @@ import InglenookCore
 /// level, which takes Ask's path (rules 4 and 12).
 extension AppModel {
     func startSitting(_ plan: SitPlan) async {
+        // Read before the wait: a lock meanwhile would leave an empty vault, and the level off.
+        let level = vault.lockScreenSettings.level
         // UI tests don't speak: the simulator's voice would hold the test up.
         await SitWithMeSession.shared.start(plan, voice: vault.voice.identifier, speak: !isUITest)
         // The countdown on the Lock Screen, worded at the briefing level (rule 10).
         let session = SitWithMeSession.shared
         if let started = session.started, let ends = session.ends {
-            await SitWithMeActivity.start(task: plan.task, started: started, ends: ends,
-                                          level: vault.lockScreenSettings.level)
+            await SitWithMeActivity.start(task: plan.task, started: started, ends: ends, level: level)
         }
     }
 

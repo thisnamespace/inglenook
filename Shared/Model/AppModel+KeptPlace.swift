@@ -92,7 +92,11 @@ extension AppModel {
             kept.mealWeek = nil
         }
         if let place = kept.cleanUp, vault.policy.allows(.read, on: .photos), photos.allowed {
+            let mark = openMark
             await cleanup.restore(place, scanKey: kept.scanKey)
+            // Locked meanwhile: the place is still in the vault, packed again by the lock, and this
+            // older copy mustn't write over it.
+            guard stillOpen(mark) else { return }
             kept.cleanUp = nil
             reopenScreen = .cleanUp
         }

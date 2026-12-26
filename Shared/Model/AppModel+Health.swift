@@ -39,7 +39,10 @@ extension AppModel {
             return Dictionary(fields.map { ($0.pick, HealthEaten(amount: $0 == .energy ? 1_750 : 20, sources: ["Diet app"])) },
                               uniquingKeysWith: { first, _ in first })
         }
+        let mark = openMark
         let eaten = await HealthNutritionStore.eaten(fields, from: start, to: end)
+        // Locked while Health answered: its figures aren't handed on.
+        guard stillOpen(mark) else { return [:] }
         return Dictionary(eaten.map { ($0.key.pick, $0.value) }, uniquingKeysWith: { first, _ in first })
     }
 

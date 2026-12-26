@@ -54,6 +54,8 @@ extension AppModel {
         recordAppleMapsLookup(purpose: "Finding home")
         do {
             let point = try await travelTimes.point(for: trimmed, near: lastLocation)
+            // Locked while Apple Maps answered: there is no vault to save it in. Type it again.
+            guard state == .unlocked else { return }
             update {
                 $0.travel.home = SavedPlace(name: trimmed, point: point)
                 $0.travel.start = .home
@@ -74,6 +76,7 @@ extension AppModel {
                 : "Inglenook couldn't tell where this device is. Try again outdoors, or type the address."
             return
         }
+        guard state == .unlocked else { return }
         update {
             $0.travel.home = SavedPlace(name: "Where I was on " + Date().formatted(.dateTime.day().month(.wide)), point: here)
             $0.travel.start = .home
@@ -107,7 +110,10 @@ extension AppModel {
 
     private func currentLocation() async -> GeoPoint? {
         if isUITest { return GeoPoint(latitude: 51.5034, longitude: -0.1276) }
+        let mark = openMark
         let here = await locationFinder.current()
+        // Locked while it was found: where the device is doesn't stay in memory.
+        guard stillOpen(mark) else { return nil }
         if let here { lastLocation = here }
         return here
     }
@@ -130,6 +136,7 @@ extension AppModel {
         let settings = vault.travel
         let wanted = events.filter { LeaveByPlanner.wantsTravelTime($0, now: now) }
         guard !wanted.isEmpty else { return }
+        let mark = openMark
         let origin: GeoPoint?
         if settings.start == .home, let home = settings.home {
             origin = home.point
@@ -147,18 +154,22 @@ extension AppModel {
         let due = LeaveByPlanner.lookups(events: wanted, estimates: travelEstimates, mode: settings.usualMode,
                                          from: origin, now: now)
         for event in due {
-            guard let destination = JourneyDestination(event: event), state == .unlocked, travelOn else { break }
+            guard let destination = JourneyDestination(event: event), stillOpen(mark), travelOn else { break }
+            // In the Sent log before Apple Maps is asked, so a lock while it answers can't leave it out.
+            recordAppleMapsLookup(purpose: "Travel time")
             do {
                 let seconds = try await travelTimes.seconds(from: origin, to: destination, by: settings.usualMode,
                                                             arriving: event.start)
+                // Locked while Apple Maps answered: no travel time stays in memory.
+                guard stillOpen(mark) else { return }
                 travelEstimates[event.id] = TravelEstimate(eventID: event.id, eventStart: event.start, mode: settings.usualMode,
                                                            from: origin, seconds: seconds, lookedUp: Date())
             } catch {
                 // No time for this one; the next refresh tries again.
                 travelEstimates[event.id] = nil
             }
-            recordAppleMapsLookup(purpose: "Travel time")
         }
+        guard stillOpen(mark) else { return }
         // Times for events that have gone or lost their place are dropped.
         let keep = Set(wanted.map(\.id))
         travelEstimates = travelEstimates.filter { keep.contains($0.key) }
@@ -166,8 +177,8 @@ extension AppModel {
 
     /// One line in the Sent log per lookup: Apple Maps and the time, with no places.
     private func recordAppleMapsLookup(purpose: String) {
-        update { $0.record(EgressRecord(host: ConnectorManifest.appleMapsDestination, purpose: purpose,
-                                        sources: [.travel], bytesSent: 0)) }
+        recordSend(EgressRecord(host: ConnectorManifest.appleMapsDestination, purpose: purpose,
+                                sources: [.travel], bytesSent: 0))
     }
 
     /// Leave-by nudges, at the briefing level, with the others in `syncNudges`.

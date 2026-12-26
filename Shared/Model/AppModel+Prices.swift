@@ -74,8 +74,9 @@ extension AppModel {
                 bytes = request.httpBody?.count ?? 0
                 let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard(sendingTo: settings))
                 bytes = 0
+                // In the Sent log first, even if Inglenook locked while it was answered.
+                recordSend(EgressRecord(host: sent.host, purpose: "Price check", sources: [.meals], bytesSent: sent.bytesSent))
                 guard state == .unlocked else { return "Locked before the prices came back." }
-                update { $0.record(EgressRecord(host: sent.host, purpose: "Price check", sources: [.meals], bytesSent: sent.bytesSent)) }
                 let reply = try PriceCheck.reply(from: sent.data, kind: kind)
                 text = reply.text
                 paused = reply.paused
@@ -88,8 +89,8 @@ extension AppModel {
             return priceCheckProblem ?? "Nothing was sent."
         } catch BrainError.provider(let status, _) {
             // The request reached the provider, so it is in the Sent log even though it failed.
-            if bytes > 0, state == .unlocked {
-                update { $0.record(EgressRecord(host: host, purpose: "Price check", sources: [.meals], bytesSent: bytes)) }
+            if bytes > 0 {
+                recordSend(EgressRecord(host: host, purpose: "Price check", sources: [.meals], bytesSent: bytes))
             }
             return status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, Brain."
                                                   : "\(name) answered with an error (\(status)). No prices were changed."
