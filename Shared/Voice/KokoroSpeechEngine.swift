@@ -76,6 +76,35 @@ final class KokoroModel: @unchecked Sendable {
         self.styles = styles
     }
 
+    /// One part of an answer. A greeting is said as if a word follows and cut in the quiet gap before
+    /// that word, so it is said whole with no whispered end (`SpokenPart.carried`); without a gap it
+    /// is said alone. A few greetings are kept in memory, never on disk, so they aren't made each time.
+    func say(_ part: SpokenPart, style: [Float], speed: Double) -> [Float]? {
+        guard let carried = part.carried else { return try? render(tokens: part.tokens, style: style, speed: speed) }
+        let key = GreetingKey(tokens: carried, style: style, speed: speed)
+        if let kept = greetingsLock.withLock({ greetings[key] }) { return kept }
+        guard let said = try? render(tokens: carried, style: style, speed: speed) else { return nil }
+        guard let cut = SpeechTail.cutAtGap(said, sampleRate: Self.sampleRate) else {
+            return try? render(tokens: part.tokens, style: style, speed: speed)
+        }
+        let greeting = Array(said[..<cut])
+        greetingsLock.withLock {
+            if greetings.count >= Self.mostGreetings { greetings.removeAll() }
+            greetings[key] = greeting
+        }
+        return greeting
+    }
+
+    private struct GreetingKey: Hashable {
+        let tokens: [Int]
+        let style: [Float]
+        let speed: Double
+    }
+
+    private static let mostGreetings = 16
+    private var greetings: [GreetingKey: [Float]] = [:]
+    private let greetingsLock = NSLock()
+
     /// The most ids a pass may take at this pace, boundaries included.
     static func limit(pace: Double) -> Int {
         min(inputSlots, Int(Double(idsPerPass) * min(1, pace)))
@@ -383,7 +412,7 @@ final class KokoroSpeechEngine: SpeechEngine {
             var played = false
             for (index, part) in parts.enumerated() {
                 let rendered = await Task.detached(priority: .userInitiated) { () -> [Float]? in
-                    guard var samples = try? model.render(tokens: part.tokens, style: style, speed: pace) else { return nil }
+                    guard var samples = model.say(part, style: style, speed: pace) else { return nil }
                     SpeechTail.finish(&samples, sampleRate: KokoroModel.sampleRate, ending: part.ending)
                     let quiet = SpeechTail.silenceToAdd(after: samples, pause: part.pause, sampleRate: KokoroModel.sampleRate)
                     return samples + [Float](repeating: 0, count: quiet)

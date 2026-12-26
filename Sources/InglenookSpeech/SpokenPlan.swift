@@ -8,6 +8,9 @@ public struct SpokenPart: Equatable, Sendable {
     public var text: String
     public var sounds: String
     public var tokens: [Int]
+    /// For a greeting: the ids of it said before `PhrasePlan.carrier`, to be cut in the quiet gap
+    /// before that word (`SpeechTail.cutAtGap`). `tokens` is the greeting alone, for when there is no gap.
+    public var carried: [Int]?
     public var pause: Double
     public var ending: SpeechTail.Ending
 }
@@ -32,13 +35,21 @@ public enum SpokenPlan {
         func sounds(_ phrase: String) -> String {
             phonemizer.sounds(for: phrase, accent: accent, style: once, tags: tagger?(SpokenNumbers.expand(phrase)) ?? [])
         }
+        func fitted(_ tokens: [Int]) -> [Int] {
+            tokens.count > limit ? Array(tokens.prefix(limit - 1)) + [SpeechVocabulary.boundary] : tokens
+        }
         var parts: [SpokenPart] = []
         for phrase in PhrasePlan.phrases(in: styled) {
             for piece in PhrasePlan.fit(phrase, limit: limit, count: { vocabulary.count(sounds($0)) }) {
                 let said = sounds(piece.text)
                 let tokens = vocabulary.tokens(for: said)
                 guard tokens.count > 2 else { continue }
-                parts.append(SpokenPart(text: piece.text, sounds: said, tokens: tokens.count > limit ? Array(tokens.prefix(limit - 1)) + [SpeechVocabulary.boundary] : tokens,
+                var carried: [Int]?
+                if piece.ending == .greeting {
+                    let withCarrier = vocabulary.tokens(for: sounds(PhrasePlan.carried(piece.text)))
+                    if withCarrier.count > tokens.count, withCarrier.count <= limit { carried = withCarrier }
+                }
+                parts.append(SpokenPart(text: piece.text, sounds: said, tokens: fitted(tokens), carried: carried,
                                         pause: piece.pause, ending: SpeechTail.ending(of: said)))
             }
         }

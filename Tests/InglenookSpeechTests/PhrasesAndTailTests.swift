@@ -3,11 +3,14 @@ import InglenookCore
 @testable import InglenookSpeech
 import Testing
 
+// The pacing settled with Michael at 17:30 UTC, 26 Dec 2026: a greeting stands alone with about
+// 0.25 s after it, an opener runs on into what follows, and about 0.4 s between sentences.
+
 @Suite struct PhrasePlanTests {
-    @Test func aGreetingAndAnOpenerGoOnTheirOwn() {
+    @Test func aGreetingStandsAloneAndAnOpenerRunsOn() {
         let phrases = PhrasePlan.phrases(in: "Good morning! Now then, swimming is at half five. Bring a towel.")
-        #expect(phrases.map(\.text) == ["Good morning!", "Now then,", "Swimming is at half five.", "Bring a towel."])
-        #expect(phrases.map(\.pause) == [0.36, 0.24, 0.43, 0])
+        #expect(phrases.map(\.text) == ["Good morning!", "Now then, swimming is at half five.", "Bring a towel."])
+        #expect(phrases.map(\.pause) == [0.25, 0.4, 0])
     }
 
     @Test func aGreetingMayCarryAName() {
@@ -17,15 +20,28 @@ import Testing
         #expect(phrases.count == 2)
     }
 
-    @Test func nowThenNeedsNoComma() {
-        let phrases = PhrasePlan.phrases(in: "Now then the party is on Saturday.")
-        #expect(phrases.map(\.text) == ["Now then", "The party is on Saturday."])
+    @Test func anOpenerIsNeverSplitOff() {
+        #expect(PhrasePlan.phrases(in: "Now then the party is on Saturday.").map(\.text) == ["Now then the party is on Saturday."])
+        #expect(PhrasePlan.phrases(in: "Right, three things today.").count == 1)
+        #expect(PhrasePlan.phrases(in: "Oh, and bring a coat.").count == 1)
     }
 
     @Test func aWordThatOnlyLooksLikeAGreetingIsNotSplit() {
         #expect(PhrasePlan.phrases(in: "Morning swim is at seven.").count == 1)
-        #expect(PhrasePlan.phrases(in: "Sorting the shed is on Sunday.").count == 1)
-        #expect(PhrasePlan.phrases(in: "Nowhere is open.").count == 1)
+        #expect(PhrasePlan.phrases(in: "Hiking is on Sunday.").count == 1)
+    }
+
+    @Test func aGreetingAloneIsStillAGreeting() {
+        let phrases = PhrasePlan.phrases(in: "Good morning!")
+        #expect(phrases.map(\.text) == ["Good morning!"])
+        #expect(phrases.first?.ending == .greeting)
+        #expect(phrases.first?.pause == 0)
+    }
+
+    @Test func aGreetingIsSaidAsIfAWordFollows() {
+        #expect(PhrasePlan.carried("Good morning!") == "Good morning, Tom.")
+        #expect(PhrasePlan.carried("Good morning, Sam!") == "Good morning, Sam, Tom.")
+        #expect(PhrasePlan.carried("Hello,") == "Hello, Tom.")
     }
 
     @Test func commasStayInsideTheSentence() {
@@ -56,7 +72,20 @@ import Testing
         #expect(parts.allSatisfy { $0.tokens.count <= 128 && $0.tokens.first == 0 && $0.tokens.last == 0 })
         #expect(parts.first?.pause == PhrasePlan.afterGreeting)
         #expect(parts.last?.pause == 0)
-        #expect(parts.first?.ending == .soft)
+        #expect(parts.first?.ending == .other)
+    }
+
+    @Test func onlyAGreetingIsGivenTheWordAfterIt() throws {
+        let parts = SpokenPlan.parts(of: "Good morning! Now then, swimming is at half past five.", accent: .british,
+                                     style: .crispAndCheerful, phonemizer: Fixtures.phonemizer, vocabulary: Fixtures.vocabulary)
+        #expect(parts.map(\.text) == ["Good morning!", "Now then, swimming is at half past five."])
+        let greeting = try #require(parts.first)
+        let carried = try #require(greeting.carried)
+        // The greeting's own sounds, then the carrier's.
+        let tom = Fixtures.vocabulary.tokens(for: "tˈɒm")
+        #expect(carried.count > greeting.tokens.count)
+        #expect(Array(carried.dropLast(2).suffix(tom.count - 2)) == Array(tom.dropFirst().dropLast()))
+        #expect(parts[1].carried == nil)
     }
 
     @Test func theAnswerIsStyledOnce() {
@@ -69,53 +98,69 @@ import Testing
 @Suite struct SpeechTailTests {
     static let rate = 24_000.0
 
-    /// Half a second of a voiced vowel (a 180 Hz buzz with harmonics up to about 1.5 kHz) that dies away
-    /// over 40 ms, then 0.2 s of the hiss the model leaves after it.
-    static func vowelThenHiss(hiss: Float = 0.03) -> (samples: [Float], voiceEnd: Int) {
-        var generator = SeededNoise(seed: 7)
-        let voiced = Int(0.5 * rate), decay = Int(0.04 * rate), tail = Int(0.2 * rate)
-        var samples: [Float] = []
-        for n in 0..<(voiced + decay) {
+    /// A voiced vowel (a 180 Hz buzz with harmonics up to about 1.5 kHz) for so many seconds, dying
+    /// away over its last 40 ms.
+    static func vowel(_ seconds: Double) -> [Float] {
+        let count = Int(seconds * rate), decay = Int(0.04 * rate)
+        return (0..<count).map { n in
             let t = Double(n) / rate
             var value = 0.0
             for harmonic in 1...8 { value += sin(2 * .pi * 180 * Double(harmonic) * t) / Double(harmonic) }
-            let envelope = n < voiced ? 1.0 : 1.0 - Double(n - voiced) / Double(decay)
-            samples.append(Float(0.25 * value * envelope))
+            let envelope = n < count - decay ? 1.0 : Double(count - n) / Double(decay)
+            return Float(0.25 * value * envelope)
         }
-        for _ in 0..<tail { samples.append(generator.next() * hiss) }
-        return (samples, voiced + decay)
+    }
+
+    /// Quiet, with the faint noise a model leaves between words.
+    static func gap(_ seconds: Double, seed: UInt64 = 5) -> [Float] {
+        var noise = SeededNoise(seed: seed)
+        return (0..<Int(seconds * rate)).map { _ in noise.next() * 0.002 }
     }
 
     @Test func theEndingIsReadFromTheLastSound() {
-        #expect(SpeechTail.ending(of: "mˈɔːnɪŋ!") == .soft)
-        #expect(SpeechTail.ending(of: "ðˈɛn,") == .soft)
-        #expect(SpeechTail.ending(of: "fˈIv.") == .soft)
+        #expect(SpeechTail.ending(of: "mˈɔːnɪŋ!") == .other)
+        #expect(SpeechTail.ending(of: "fˈIv.") == .other)
         #expect(SpeechTail.ending(of: "hˈɑːf pˈɑːst") == .stop)
         #expect(SpeechTail.ending(of: "ɹˈɛd") == .stop)
         #expect(SpeechTail.ending(of: "bˈʊks") == .other)
     }
 
-    @Test func theHissAfterASoftEndingIsFilteredAway() {
-        var (samples, voiceEnd) = Self.vowelThenHiss()
-        let before = SpeechTail.bandPower(samples[voiceEnd...], sampleRate: Self.rate, from: 4000, to: 10_000)
-        SpeechTail.finish(&samples, sampleRate: Self.rate, ending: .soft)
-        let after = SpeechTail.bandPower(samples[voiceEnd...], sampleRate: Self.rate, from: 4000, to: 10_000)
-        #expect(before > 0)
-        // At least 30 dB less between 4 and 10 kHz once the voice has stopped.
-        #expect(after < before / 1000, "4 to 10 kHz after the voice: \(before) before, \(after) after")
+    @Test func aGreetingIsCutInTheQuietGapBeforeTheWordAfterIt() throws {
+        // "Good morning", a comma's gap, then "Tom".
+        let greeting = Self.vowel(0.5), quiet = Self.gap(0.14)
+        let samples = greeting + quiet + Self.vowel(0.2)
+        let cut = try #require(SpeechTail.cutAtGap(samples, sampleRate: Self.rate))
+        // The whole greeting is kept, and none of the word after it.
+        #expect(cut >= greeting.count)
+        #expect(cut < greeting.count + quiet.count)
+        // On a zero crossing, so the cut can't click.
+        #expect(samples[cut - 1] <= 0 && samples[cut] > 0)
     }
 
-    @Test func aPhraseIsLetFadeNeverCut() {
-        let (original, voiceEnd) = Self.vowelThenHiss(hiss: 0)
+    @Test func withANameItIsCutBeforeTheLastWord() throws {
+        // "Good morning, Sam, Tom.": the cut is in the second gap.
+        let first = Self.vowel(0.5) + Self.gap(0.12), name = Self.vowel(0.3)
+        let samples = first + name + Self.gap(0.12, seed: 9) + Self.vowel(0.2)
+        let cut = try #require(SpeechTail.cutAtGap(samples, sampleRate: Self.rate))
+        #expect(cut >= first.count + name.count)
+        #expect(cut < first.count + name.count + Int(0.12 * Self.rate))
+    }
+
+    @Test func noGapMeansNoCut() {
+        #expect(SpeechTail.cutAtGap(Self.vowel(0.8), sampleRate: Self.rate) == nil)
+        // A stop inside a word is too short to be a gap.
+        #expect(SpeechTail.cutAtGap(Self.vowel(0.4) + Self.gap(0.03) + Self.vowel(0.3), sampleRate: Self.rate) == nil)
+        #expect(SpeechTail.cutAtGap(Self.gap(0.5), sampleRate: Self.rate) == nil)
+        #expect(SpeechTail.cutAtGap([], sampleRate: Self.rate) == nil)
+    }
+
+    @Test func nothingIsFilteredOrFaded() {
+        // A vowel with the model's hiss after it is left exactly as it was.
+        var noise = SeededNoise(seed: 7)
+        let original = Self.vowel(0.5) + (0..<Int(0.2 * Self.rate)).map { _ in noise.next() * 0.03 }
         var samples = original
-        SpeechTail.finish(&samples, sampleRate: Self.rate, ending: .soft)
-        #expect(samples.count == original.count)
-        // The vowel is untouched until well into its decay: nothing of the word is cut.
-        let sure = voiceEnd - Int(0.03 * Self.rate)
-        let changed = zip(original[..<sure], samples[..<sure]).map { abs($0 - $1) }.max() ?? 0
-        #expect(changed < 0.02)
-        // And it ends in silence, with no step: every sample after the fade is zero.
-        #expect(samples.suffix(Int(0.05 * Self.rate)).allSatisfy { $0 == 0 })
+        SpeechTail.finish(&samples, sampleRate: Self.rate, ending: .other)
+        #expect(samples == original)
     }
 
     @Test func aRealFinalTIsSoftenedALittle() {
@@ -127,20 +172,22 @@ import Testing
         let before = SpeechTail.bandPower(original[burst], sampleRate: Self.rate, from: 5000, to: 11_000)
         SpeechTail.finish(&samples, sampleRate: Self.rate, ending: .stop)
         let after = SpeechTail.bandPower(samples[burst], sampleRate: Self.rate, from: 5000, to: 11_000)
-        // Softer, but still there.
+        // Softer, but still there, and the length is the same.
         #expect(after < before)
         #expect(after > before / 10)
+        #expect(samples.count == original.count)
     }
 
     @Test func thePauseIsCountedFromWhereTheVoiceStops() {
-        let (voice, voiceEnd) = Self.vowelThenHiss(hiss: 0)
+        let voice = Self.vowel(0.54) + [Float](repeating: 0, count: Int(0.1 * Self.rate))
+        let voiceEnd = Int(0.54 * Self.rate)
         let quiet = voice.count - SpeechTail.audibleEnd(voice, sampleRate: Self.rate)
         #expect(quiet > 0)
         #expect(abs(SpeechTail.audibleEnd(voice, sampleRate: Self.rate) - voiceEnd) < Int(0.04 * Self.rate))
-        let add = SpeechTail.silenceToAdd(after: voice, pause: 0.43, sampleRate: Self.rate)
-        #expect(add + quiet == Int(0.43 * Self.rate))
+        let add = SpeechTail.silenceToAdd(after: voice, pause: PhrasePlan.betweenSentences, sampleRate: Self.rate)
+        #expect(add + quiet == Int(PhrasePlan.betweenSentences * Self.rate))
         // Already quieter than the pause: nothing is added.
-        #expect(SpeechTail.silenceToAdd(after: voice + [Float](repeating: 0, count: 24_000), pause: 0.43, sampleRate: Self.rate) == 0)
+        #expect(SpeechTail.silenceToAdd(after: voice + [Float](repeating: 0, count: 24_000), pause: 0.4, sampleRate: Self.rate) == 0)
     }
 }
 

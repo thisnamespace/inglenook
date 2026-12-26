@@ -103,7 +103,7 @@ public struct MadeVoice: Codable, Sendable, Hashable, Identifiable {
     public static let starters: [MadeVoice] = [
         MadeVoice(name: "Emma", parts: [Part(.emma, 10)]),
         MadeVoice(name: "Heart", parts: [Part(.heart, 10)]),
-        MadeVoice(name: "Crisp and cheerful", parts: [Part(.isabella, 6), Part(.emma, 5)], accent: .british, pace: 1.06),
+        MadeVoice(name: "Crisp and cheerful", parts: [Part(.isabella, 6), Part(.emma, 5)], accent: .british),
         MadeVoice(name: "Warm and soft", parts: [Part(.emma, 6), Part(.nicole, 3), Part(.heart, 1)], accent: .british),
         MadeVoice(name: "Calm and deep", parts: [Part(.george, 4), Part(.michael, 4), Part(.fable, 2)], accent: .british)
     ].compactMap { $0 }
