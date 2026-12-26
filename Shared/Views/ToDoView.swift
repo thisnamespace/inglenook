@@ -513,7 +513,7 @@ private struct TickBanner: ViewModifier {
                         if let tick { model.tickLineHidden = tick.id }
                     }),
             problem: tick == nil && model.tickProblem != nil,
-            undo: tick.map { tick in { model.undoTick(tick.id) } })
+            undo: tick.map { tick -> () -> Void in { model.undoTick(tick.id) } })
     }
 }
 

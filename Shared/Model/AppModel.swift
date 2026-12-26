@@ -398,6 +398,8 @@ final class AppModel {
         deletedEvent = nil
         deletedReminder = nil
         deletedProfile = nil
+        tickProblem = nil
+        tickLineHidden = nil
         saveProblem = nil
         key = nil
         vault = .fresh

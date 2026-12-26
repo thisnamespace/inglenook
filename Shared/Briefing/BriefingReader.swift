@@ -24,7 +24,7 @@ enum CalendarReader {
 
     /// Events as plain values, each on its own: not yet shown once.
     static func read(_ found: [EKEvent], personTags: [String: String]) -> [FamilyEvent] {
-        found.map { event in
+        found.map { event -> FamilyEvent in
             var item = FamilyEvent(
                 id: reference(of: event),
                 title: event.title ?? "Untitled",
