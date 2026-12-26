@@ -155,13 +155,14 @@ class FlowTestCase: XCTestCase {
     @MainActor
     func eventRow(_ title: String) -> XCUIElement {
         // The title is the field after the time ("15:00 to 16:00, Piano, Robin, ..."), with
-        // "Tomorrow" first on tomorrow's. Not the clash line, which names the same events, and
+        // "Tomorrow" first on tomorrow's, and the day first under an answer ("Saturday, December 26,
+        // 10:00 PM to ...", or "Saturday 26 December" in the UK). Not the clash line, which names the same events, and
         // not another row whose clash list ("Clashes with Football, Piano and Swim") names it.
         let title = NSRegularExpression.escapedPattern(for: title)
         return app.descendants(matching: .any).matching(NSPredicate(
             format: "(elementType == %lu OR elementType == %lu) AND label MATCHES %@ AND NOT label CONTAINS ' overlaps '",
             XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.staticText.rawValue,
-            "(?s)^(Tomorrow, )?[^,]*, \(title)(,.*)?$")).firstMatch
+            "(?s)^(Tomorrow, |[A-Za-z]+day,? [^,]*, )?[^,]*, \(title)(,.*)?$")).firstMatch
     }
 
     /// Shows a day in Today's week strip: 0 is today, 1 tomorrow, up to 6. Today lists one day at a
