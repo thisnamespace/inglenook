@@ -39,13 +39,15 @@ public struct CaptureHandover: Sendable, Equatable {
 
     /// Checks what Shortcuts handed over. Text is trimmed and cut to `maxCharacters`; a file must be
     /// a picture or a PDF, told apart by its first bytes, and no larger than `maxFileBytes`.
-    public static func make(text: String?, file: Data?) -> Result<CaptureHandover, Problem> {
+    /// - Parameter readCodes: the text was screened already, as the share extension's is, or Read it
+    ///   anyway was tapped there, so no line is left out here.
+    public static func make(text: String?, file: Data?, readCodes: Bool = false) -> Result<CaptureHandover, Problem> {
         var kept = text?.trimmingCharacters(in: .whitespacesAndNewlines)
         if kept?.isEmpty == true { kept = nil }
         if let value = kept, value.count > maxCharacters { kept = String(value.prefix(maxCharacters)) }
         // A security code is never read: only the lines that hold one go, before it is held.
         var leftOut = 0
-        if let value = kept {
+        if let value = kept, !readCodes {
             let screened = SecurityCodes.screen(value)
             leftOut = screened.leftOut
             kept = screened.isEmpty ? nil : screened.text

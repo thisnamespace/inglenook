@@ -11,6 +11,9 @@ struct ReminderSeed: Identifiable {
     /// For a new reminder from Siri: what was said, and how often it repeats.
     var title: String?
     var repeats: ReminderRepeat?
+    /// For a new reminder from Capture: when it is due, and whether at a time.
+    var due: Date?
+    var dueHasTime = false
 }
 
 /// Reminders and chores, read from the device's Reminders and sorted into sections by when they
@@ -582,6 +585,8 @@ struct ReminderEditorView: View {
     /// Cancel ask first.
     @State private var baseline: KeptReminder?
     @State private var confirmingDiscard = false
+    /// Told once the reminder is saved, as Capture takes its draft off the list.
+    private var onSaved: (() -> Void)?
 
     /// Something typed or picked would be lost by Cancel or a swipe down. A form put back after a
     /// lock always has: it was kept because it held changes.
@@ -590,21 +595,23 @@ struct ReminderEditorView: View {
         return baseline.map { kept != $0 } ?? false
     }
 
-    init(seed: ReminderSeed) {
+    init(seed: ReminderSeed, onSaved: (() -> Void)? = nil) {
         let opened = KeptReminder(
             existingID: seed.existing?.id, person: seed.person, title: seed.existing?.title ?? seed.title ?? "",
-            hasDue: seed.existing?.due != nil, hasTime: seed.existing?.dueHasTime ?? false,
-            due: seed.existing?.due ?? QuickEntry.nextHour(after: Date(), calendar: .current),
+            hasDue: seed.existing.map { $0.due != nil } ?? (seed.due != nil),
+            hasTime: seed.existing?.dueHasTime ?? seed.dueHasTime,
+            due: seed.existing?.due ?? seed.due ?? QuickEntry.nextHour(after: Date(), calendar: .current),
             repeats: seed.existing?.repeats ?? seed.repeats ?? .never, listID: seed.existing?.listID ?? "")
-        self.init(kept: opened, started: opened)
+        self.init(kept: opened, started: opened, onSaved: onSaved)
     }
 
     /// The form as it was left when Inglenook locked.
-    init(kept: KeptReminder) {
-        self.init(kept: kept, started: nil)
+    init(kept: KeptReminder, onSaved: (() -> Void)? = nil) {
+        self.init(kept: kept, started: nil, onSaved: onSaved)
     }
 
-    private init(kept: KeptReminder, started: KeptReminder?) {
+    private init(kept: KeptReminder, started: KeptReminder?, onSaved: (() -> Void)? = nil) {
+        self.onSaved = onSaved
         existingID = kept.existingID
         person = kept.person
         offersOtherRepeat = (started ?? kept).repeats == .other
@@ -748,6 +755,7 @@ struct ReminderEditorView: View {
     private func save() {
         do {
             _ = try model.saveReminder(draft, from: original, listID: listID.isEmpty ? nil : listID, id: existingID)
+            onSaved?()
             dismiss()
         } catch {
             self.error = error.localizedDescription

@@ -19,14 +19,19 @@ enum CaptureItem: Transferable {
 
 /// Paste, pick or drop a school letter, a screenshot or some text, and Inglenook proposes the events
 /// and reminders in it. Plain code reads the dates, then Apple's model too when it's the chosen brain.
-/// A cloud brain reads it only after you tap Ask and see what goes. Nothing is kept: the text and the
-/// drafts go when the sheet closes, and only what you add is written, to Calendar and Reminders (rule 6).
-/// Every Add is your own tap, whichever brain found it (rule 4).
+/// A cloud brain reads it only after you tap Ask and see what goes. The text goes when the sheet
+/// closes; the drafts too, except across a lock, when they wait in the vault (`KeptCapture`, rule 6).
+/// Only what you save is written, to Calendar and Reminders. Add opens the event or reminder form
+/// filled in, and its Save is your own tap, whichever brain found it (rule 4). A line that looks like
+/// a one-time code is left out, with why, and Read it anyway (`SecurityCodes`).
 struct CaptureView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    @State private var drafts: [CaptureDraft] = []
+    /// The drafts and form put back after a lock.
+    private let resuming: ReopenedCapture?
+
+    @State private var drafts: [CaptureDraft]
     @State private var photo: PhotosPickerItem?
     @State private var reading = false
     @State private var hasRead = false
@@ -43,6 +48,23 @@ struct CaptureView: View {
     /// Photos ids in the offer on screen.
     @State private var offerIDs: [String] = []
     @State private var offering = false
+    /// The id of every draft that has been on the sheet, so a picture is offered for deleting only
+    /// when everything found in it was shown.
+    @State private var shown: Set<String> = []
+    /// How many lines were left out as security codes, to say why.
+    @State private var leftOut = 0
+    /// What was read with lines left out, in memory only while the sheet is open, for Read it anyway.
+    @State private var heldBack: [HeldBack] = []
+    /// The event or reminder form Add opened, over the sheet.
+    @State private var form: CaptureForm?
+
+    init(resuming: ReopenedCapture? = nil) {
+        self.resuming = resuming
+        let drafts = resuming?.capture.drafts ?? []
+        _drafts = State(initialValue: drafts)
+        _hasRead = State(initialValue: !drafts.isEmpty)
+        _shown = State(initialValue: Set(drafts.map(\.id)))
+    }
 
     var body: some View {
         NavigationStack {
@@ -93,6 +115,16 @@ struct CaptureView: View {
                     Section { NoticeRow(note, kind: noteKind) }
                 }
 
+                if leftOut > 0 {
+                    Section {
+                        NoticeRow(SecurityCodes.why(leftOut) + (heldBack.isEmpty ? " To read it anyway, paste it here." : ""),
+                                  kind: .note)
+                        if !heldBack.isEmpty {
+                            Button(SecurityCodes.readAnyway) { readAnyway() }
+                        }
+                    }
+                }
+
                 if !drafts.isEmpty {
                     Section {
                         ForEach(drafts) { draft in
@@ -101,7 +133,7 @@ struct CaptureView: View {
                     } header: {
                         SectionHeader("Found")
                     } footer: {
-                        FooterText("Nothing is added until you tap Add. Check each date against the letter.")
+                        FooterText("Add opens the form filled in, and nothing is added until you save it. Check each date against the letter.")
                     }
                 } else if hasRead && !reading {
                     Section {
@@ -140,6 +172,25 @@ struct CaptureView: View {
             }
             .sheet(isPresented: $askingCloud) {
                 CaptureAskSheet(text: captured, brain: model.brain(for: .capture)) { found in merge(found) }
+            }
+            // A lock keeps the drafts not yet added or skipped, and which one's form is open
+            // (Michael's decision, 26 Dec 2026). The form keeps itself.
+            .keepsPlaceOnLock { place in
+                place.capture = KeptCapture.keeping(drafts, formDraftID: form?.draftID)
+            }
+            .onAppear { reopenForm() }
+        }
+        // Add's form, over the sheet. Saving it is the tap a capture always waits for (rule 4).
+        .sheet(item: $form) { open in
+            switch open.kind {
+            case .event(let seed):
+                EventEditorView(seed: seed, onSaved: { _ in saved(open.draftID) })
+            case .keptEvent(let kept):
+                EventEditorView(kept: kept, onSaved: { _ in saved(open.draftID) })
+            case .reminder(let seed):
+                ReminderEditorView(seed: seed, onSaved: { saved(open.draftID) })
+            case .keptReminder(let kept):
+                ReminderEditorView(kept: kept, onSaved: { saved(open.draftID) })
             }
         }
         #if os(macOS)
@@ -205,11 +256,15 @@ struct CaptureView: View {
     }
 
     private func readHandover(_ handover: CaptureHandover) async {
-        if let text = handover.text { read(text) }
+        // Already screened when it was handed over or shared, so nothing more is left out here: a
+        // line kept by Read it anyway on the share sheet stays. What was left out is gone.
+        leftOut += handover.leftOut
+        if let text = handover.text { read(text, screened: true) }
         // Pictures from the share extension: which of the drafts each one gave.
         for piece in IntentInbox.shared.pendingPictures {
-            let found = Set(model.captureDrafts(from: piece.text).map(\.id))
-            origins.append(CaptureOrigin(pictures: piece.pictures, draftIDs: found))
+            let found = model.captureDrafts(from: piece.text, readCodes: true)
+            origins.append(CaptureOrigin(pictures: piece.pictures, draftIDs: Set(found.map(\.id)),
+                                         complete: ScreenshotCleanup.readInFull(piece.text, found: found.count, readCodes: true)))
         }
         IntentInbox.shared.pendingPictures = []
         guard let file = handover.file else { return }
@@ -229,21 +284,48 @@ struct CaptureView: View {
     }
 
     /// The text stays in memory while the sheet is open, so a brain can read it; it goes when the sheet closes.
-    private func read(_ text: String, assetID: String? = nil) {
+    /// A line that looks like a one-time code is left out, and held in memory for Read it anyway.
+    /// - Parameters:
+    ///   - screened: already screened, or Read it anyway was tapped, so no line is left out.
+    private func read(_ text: String, assetID: String? = nil, screened alreadyScreened: Bool = false) {
         note = nil
         hasRead = true
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        captured = String((captured.isEmpty ? text : captured + "\n" + text).prefix(CaptureReader.maxCharacters))
-        let found = model.captureDrafts(from: text)
+        let screened = alreadyScreened ? SecurityCodes.Screened(text: text, leftOut: 0) : SecurityCodes.screen(text)
+        if screened.leftOut > 0 {
+            leftOut += screened.leftOut
+            heldBack.append(HeldBack(text: text, assetID: assetID))
+        }
+        let words = screened.isEmpty ? "" : screened.text
+        if !words.isEmpty {
+            captured = String((captured.isEmpty ? words : captured + "\n" + words).prefix(CaptureReader.maxCharacters))
+        }
+        let found = words.isEmpty ? [] : model.captureDrafts(from: words, readCodes: true)
         merge(found)
         var origin: UUID?
         if let assetID {
-            let picked = CaptureOrigin(assetIDs: [assetID], draftIDs: Set(found.map(\.id)))
+            // Read in full only with no line left out: a picture is offered for deleting only when
+            // everything in it was shown.
+            let picked = CaptureOrigin(assetIDs: [assetID], draftIDs: Set(found.map(\.id)),
+                                       complete: screened.leftOut == 0
+                                           && ScreenshotCleanup.readInFull(words, found: found.count, readCodes: true))
             origins.append(picked)
             origin = picked.id
         }
-        if model.captureReadsOnDevice { Task { await readOnDevice(text, origin: origin) } }
+        if model.captureReadsOnDevice, !words.isEmpty { Task { await readOnDevice(words, origin: origin) } }
+    }
+
+    /// Read it anyway: the lines left out are read too, from the words still on the sheet.
+    private func readAnyway() {
+        let held = heldBack
+        heldBack = []
+        leftOut = 0
+        for piece in held {
+            // The picture's earlier reading, without those lines, gives way to this one.
+            if let assetID = piece.assetID { origins.removeAll { $0.assetIDs == [assetID] } }
+            read(piece.text, assetID: piece.assetID, screened: true)
+        }
     }
 
     /// Apple's model reads it after plain code, and adds anything plain code missed.
@@ -254,13 +336,15 @@ struct CaptureView: View {
             offerToDelete()
         }
         do {
-            let found = try await model.captureDraftsOnDevice(from: text)
+            let found = try await model.captureDraftsOnDevice(from: text, readCodes: true)
             merge(found)
             // What Apple's model found in a picture is the picture's too.
             if let index = origins.firstIndex(where: { $0.id == origin }) {
                 origins[index].draftIDs.formUnion(found.map(\.id))
             }
         } catch {
+            // Not read in full, so its picture isn't offered for deleting.
+            if let index = origins.firstIndex(where: { $0.id == origin }) { origins[index].complete = false }
             say("Apple's on-device brain couldn't read it, so these are from Inglenook's own reading. \(error.localizedDescription)", .warning)
         }
     }
@@ -272,13 +356,34 @@ struct CaptureView: View {
         for draft in found where known.insert(draft.id).inserted {
             drafts.append(draft)
         }
+        shown.formUnion(found.map(\.id))
     }
 
+    /// Add opens the form filled in. Nothing is added until it is saved there.
     private func add(_ draft: CaptureDraft) {
-        Task {
-            let result = await model.addCaptured(draft)
-            say(result.message, result.added ? .done : .problem)
-            if result.added { remove(draft) }
+        switch draft.kind {
+        case .event:
+            form = CaptureForm(draftID: draft.id, kind: .event(EditorSeed(draft: draft.eventDraft)))
+        case .reminder:
+            form = CaptureForm(draftID: draft.id, kind: .reminder(
+                ReminderSeed(person: draft.person, title: draft.title, due: draft.start, dueHasTime: !draft.isAllDay)))
+        }
+    }
+
+    /// The form opened by Add was saved: its draft is done.
+    private func saved(_ draftID: String) {
+        guard let draft = drafts.first(where: { $0.id == draftID }) else { return }
+        say("Added \(draft.title).", .done)
+        remove(draft)
+    }
+
+    /// After a lock: the form that was open over the sheet opens again, as it was left.
+    private func reopenForm() {
+        guard form == nil, let resuming, let draftID = resuming.capture.formDraftID else { return }
+        switch resuming.form {
+        case .event(let kept): form = CaptureForm(draftID: draftID, kind: .keptEvent(kept))
+        case .reminder(let kept): form = CaptureForm(draftID: draftID, kind: .keptReminder(kept))
+        default: break
         }
     }
 
@@ -298,7 +403,7 @@ struct CaptureView: View {
     /// same picture. Several go in one offer.
     private func offerToDelete() {
         guard drafts.isEmpty, !reading, !readingOnDevice, !offering else { return }
-        let ready = ScreenshotCleanup.ready(origins, waiting: Set(drafts.map(\.id)), policy: model.vault.policy)
+        let ready = ScreenshotCleanup.ready(origins, waiting: Set(drafts.map(\.id)), shown: shown, policy: model.vault.policy)
         guard !ready.isEmpty else { return }
         // Offered once: whatever the answer, these aren't asked about again.
         origins.removeAll { ready.contains($0) }
@@ -322,6 +427,27 @@ struct CaptureView: View {
             }
         }
     }
+}
+
+/// Something read with lines left out as security codes, held in memory for Read it anyway.
+private struct HeldBack {
+    let text: String
+    let assetID: String?
+}
+
+/// The event or reminder form Add opened over the Capture sheet.
+struct CaptureForm: Identifiable {
+    enum Kind {
+        case event(EditorSeed)
+        case keptEvent(KeptEvent)
+        case reminder(ReminderSeed)
+        case keptReminder(KeptReminder)
+    }
+
+    let id = UUID()
+    /// The draft it was opened for, taken off the list once the form is saved.
+    let draftID: String
+    let kind: Kind
 }
 
 struct CaptureDraftRow: View {

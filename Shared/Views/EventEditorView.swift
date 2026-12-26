@@ -125,8 +125,8 @@ struct EventEditorView: View {
     }
 
     /// The form as it was left when Inglenook locked.
-    init(kept: KeptEvent) {
-        self.init(kept: kept, started: nil)
+    init(kept: KeptEvent, onSaved: ((Date) -> Void)? = nil) {
+        self.init(kept: kept, started: nil, onSaved: onSaved)
     }
 
     private init(kept: KeptEvent, started: KeptEvent?, timeFirst: Bool = false, onDelete: (() -> Void)? = nil,

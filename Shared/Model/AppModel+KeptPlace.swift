@@ -16,6 +16,14 @@ struct ReopenedSheet: Identifiable {
     let form: KeptForm
 }
 
+/// The Capture sheet put back after a lock, with its drafts, and the event or reminder form that was
+/// open over it, if any.
+struct ReopenedCapture: Identifiable {
+    let id = UUID()
+    let capture: KeptCapture
+    let form: KeptForm?
+}
+
 /// The screens on show that are part-way through some work, each with what to write into the kept
 /// place as Inglenook locks. A screen joins as it appears and leaves as it goes while unlocked (see
 /// `keepsPlaceOnLock`); a lock reads them all, then forgets them, as the screens go with it.
@@ -47,6 +55,7 @@ extension AppModel {
     func packKeptPlace() -> KeptPlace? {
         reopenScreen = nil
         reopenSheet = nil
+        reopenCapture = nil
         reopenSetUp = nil
         var place = KeptPlace(savedAt: Date())
         if let packed = cleanup.packForLock() {
@@ -78,6 +87,18 @@ extension AppModel {
         if let draft = kept.askDraft {
             askDraft = draft
             kept.askDraft = nil
+        }
+        if let capture = kept.capture {
+            // The Capture sheet opens again, and a form open over it opens over it again. With
+            // Capture switched off meanwhile, its drafts are dropped.
+            let form: KeptForm?
+            switch kept.form {
+            case .event, .reminder: form = kept.form
+            default: form = nil
+            }
+            if captureOn { reopenCapture = ReopenedCapture(capture: capture, form: form) }
+            kept.capture = nil
+            if form != nil { kept.form = nil }
         }
         switch kept.form {
         case .event, .reminder:

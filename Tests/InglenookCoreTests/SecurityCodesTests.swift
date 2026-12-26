@@ -242,3 +242,12 @@ struct SecurityCodesTests {
         #expect(!ordinary.isSecurityMessage)
     }
 }
+
+@Suite("Security codes, handed over")
+struct SecurityCodesHandoverTests {
+    @Test func textScreenedAlreadyIsNotScreenedAgain() throws {
+        let kept = "Party on Saturday at 2\nYour code is 4821"
+        #expect(try CaptureHandover.make(text: kept, file: nil, readCodes: true).get().text == kept)
+        #expect(try CaptureHandover.make(text: kept, file: nil).get().text == "Party on Saturday at 2")
+    }
+}

@@ -215,6 +215,8 @@ final class AppModel {
     var reopenScreen: ReopenedScreen?
     /// After Face ID, the form whose place was put back, opened again as a sheet.
     var reopenSheet: ReopenedSheet?
+    /// After Face ID, the Capture sheet with its drafts put back, and the form that was open over it.
+    var reopenCapture: ReopenedCapture?
     /// A question being typed in Ask, not yet sent. Here rather than in the screen so a lock can
     /// keep it in the vault; in memory only while unlocked, never anywhere else (rule 10).
     var askDraft = ""
@@ -660,6 +662,7 @@ final class AppModel {
         askDraft = ""
         reopenScreen = nil
         reopenSheet = nil
+        reopenCapture = nil
         reopenSetUp = nil
         forgetTravel()
         saveNow()
@@ -994,9 +997,13 @@ final class AppModel {
 
     var captureOn: Bool { vault.policy.allows(.read, on: .capture) }
 
-    /// Reads dates out of captured text. Nothing is kept: the drafts live in the sheet (rule 6).
-    func captureDrafts(from text: String) -> [CaptureDraft] {
-        CaptureReader.read(text, people: vault.people, now: Date(), calendar: .current, detect: CaptureDetector.dates)
+    /// Reads dates out of captured text. The drafts live in the sheet, and in the vault only across a
+    /// lock (`KeptCapture`, rule 6).
+    /// - Parameter readCodes: the lines were already screened, or Read it anyway was tapped, so no
+    ///   line is left out as a security code.
+    func captureDrafts(from text: String, readCodes: Bool = false) -> [CaptureDraft] {
+        CaptureReader.read(text, people: vault.people, now: Date(), calendar: .current, detect: CaptureDetector.dates,
+                           readCodes: readCodes)
     }
 
     /// Your Add tap on the Capture sheet is the confirm a capture always needs (rule 4).
@@ -1014,10 +1021,10 @@ final class AppModel {
 
     /// Apple's model reads the capture on this device. Its drafts are checked by plain code and,
     /// like every capture draft, each waits for your Add tap (rule 4). Nothing leaves the device.
-    func captureDraftsOnDevice(from text: String) async throws -> [CaptureDraft] {
+    func captureDraftsOnDevice(from text: String, readCodes: Bool = false) async throws -> [CaptureDraft] {
         let now = Date(), people = vault.people
         let fitted = CaptureBrain.onDeviceText(text, characterLimit: CaptureOnDevice.characterLimit, now: now,
-                                               calendar: .current, detect: CaptureDetector.dates)
+                                               calendar: .current, detect: CaptureDetector.dates, readCodes: readCodes)
         let found = try await CaptureOnDevice.found(in: fitted, people: people, now: now)
         return CaptureBrain.drafts(from: found, people: people, now: now, calendar: .current,
                                    readBy: BrainKind.onDevice.noun)
