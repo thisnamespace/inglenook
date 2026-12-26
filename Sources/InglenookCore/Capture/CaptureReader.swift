@@ -440,10 +440,11 @@ public enum CaptureReader {
     static let notMoneyAfter = "(?!\\s*(?:p\\b|pence\\b|pounds?\\b|each\\b|per\\b|a (?:week|day|month|term|head)\\b))"
 
     /// "08:45", "8.45am", "3pm", "noon", and a range such as "3.30 to 5pm" or "18:00-20:00". A time
-    /// with no am or pm from 1 to 7 o'clock is in the afternoon ("3.30" is 15:30), as a school day
-    /// runs; one written with a leading nought ("07:30") or from 8 to 12 stays as it is. A price is
-    /// never a time.
+    /// with no am or pm from 1 to 6 o'clock is in the afternoon ("3.30" is 15:30), as a school day
+    /// runs; 7 is in the evening unless the words on the line say morning (`afternoon`); one written
+    /// with a leading nought ("07:30") or from 8 to 12 stays as it is. A price is never a time.
     static func findTime(in text: String) -> TimeMatch? {
+        let morning = soundsLikeMorning(text)
         let one = "(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm|a\\.m\\.|p\\.m\\.)?"
         let range = "\\b\(notMoneyBefore)\(one)\\s*(?:-|\u{2013}|to|until|till)\\s*\(one)(?![\\w:.]\\d)\(notMoneyAfter)"
         if let m = match(range, in: text),
@@ -451,8 +452,14 @@ public enum CaptureReader {
            m.string(2) != nil || m.string(3) != nil || m.string(5) != nil || m.string(6) != nil {
             if m.string(3) == nil, m.string(6) == nil {
                 // "3.30 to 5": both in the afternoon, as a time on its own would be.
-                first = afternoon(first, written: m.string(1))
-                second = afternoon(second, written: m.string(4))
+                let asWritten = first
+                first = afternoon(first, written: m.string(1), morning: morning)
+                second = afternoon(second, written: m.string(4), morning: morning)
+                // "7 to 8.30" in the evening: the end is in the evening too, not the next morning.
+                if first.hour != asWritten.hour, second.hour < 12,
+                   second.hour * 60 + second.minute <= first.hour * 60 + first.minute {
+                    second.hour += 12
+                }
             }
             // "3.30 to 5pm": the first takes the second's pm.
             if m.string(3) == nil, m.string(6)?.lowercased().hasPrefix("p") == true, first.hour < 12, first.hour + 12 <= second.hour {
@@ -466,7 +473,7 @@ public enum CaptureReader {
         }
         if let m = match("\\b\(notMoneyBefore)(\\d{1,2})[:.](\\d{2})\\b(?![:.]\\d)\(notMoneyAfter)", in: text),
            let time = clock(m.int(1), m.int(2), nil) {
-            let shown = afternoon(time, written: m.string(1))
+            let shown = afternoon(time, written: m.string(1), morning: morning)
             return TimeMatch(hour: shown.hour, minute: shown.minute, end: nil, range: m.range)
         }
         if let m = match("\\b(noon|midday)\\b", in: text) {
@@ -475,11 +482,24 @@ public enum CaptureReader {
         return nil
     }
 
-    /// A time with no am or pm from 1 to 7 o'clock is in the afternoon: "3.30" is 15:30. "07:30",
-    /// written with a nought, stays in the morning.
-    static func afternoon(_ time: (hour: Int, minute: Int), written: String?) -> (hour: Int, minute: Int) {
+    /// A time with no am or pm from 1 to 6 o'clock is in the afternoon: "3.30" is 15:30. 7 and 7.30
+    /// are in the evening, unless `morning` (the words nearby say breakfast, school, nursery, a
+    /// train or a flight; answer 38), when they stay as they are. "07:30", written with a nought,
+    /// stays in the morning.
+    static func afternoon(_ time: (hour: Int, minute: Int), written: String?,
+                          morning: Bool = false) -> (hour: Int, minute: Int) {
         guard (1...7).contains(time.hour), written?.hasPrefix("0") != true else { return time }
+        if time.hour == 7 && morning { return time }
         return (time.hour + 12, time.minute)
+    }
+
+    /// Words that put 7 o'clock in the morning: breakfast, school, nursery, a club before school,
+    /// a train or a flight.
+    static let morningWords = "(?i)\\b(?:breakfasts?|schools?|nurser(?:y|ies)|trains?|flights?)\\b"
+
+    /// True when the words around a time say morning: "Breakfast club 7.30", "Train at 7.15".
+    static func soundsLikeMorning(_ text: String) -> Bool {
+        text.range(of: morningWords, options: .regularExpression) != nil
     }
 
     private static func clock(_ hour: Int?, _ minute: Int?, _ suffix: String?) -> (hour: Int, minute: Int)? {

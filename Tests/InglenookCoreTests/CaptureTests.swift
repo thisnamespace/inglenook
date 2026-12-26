@@ -227,6 +227,36 @@ struct CaptureTests {
         #expect(!draft.isAllDay)
     }
 
+    /// Answer 38: 7 and 7.30 are morning when the words nearby say so, and evening otherwise.
+    @Test(arguments: [
+        ("Breakfast club Tuesday 12 January 7.30", 7, 30),
+        ("Tuesday 12 January, club before school starts at 7.30", 7, 30),
+        ("Nursery drop-off Tuesday 12 January 7:15", 7, 15),
+        ("School trip Tuesday 12 January, meet at 7.00", 7, 0),
+        ("Train to Example Bay Tuesday 12 January 7.45", 7, 45),
+        ("Flight to Testford Tuesday 12 January 7.30", 7, 30),
+        ("Pick up Tuesday 12 January 07:30", 7, 30),
+        ("Quiz night Tuesday 12 January 7.30", 19, 30),
+        ("Cubs Tuesday 12 January 7:00", 19, 0),
+        // 1 to 6 stay in the afternoon, whatever the words say.
+        ("School pick up Tuesday 12 January 3.30", 15, 30),
+        ("Nursery collection Tuesday 12 January 6.00", 18, 0),
+        ("Breakfast club Tuesday 12 January 8.15", 8, 15)
+    ])
+    func sevenIsMorningOnlyWhenTheWordsSaySo(text: String, hour: Int, minute: Int) {
+        let draft = read(text).first!
+        #expect(draft.start == day(2027, 1, 12, hour, minute), "\(text)")
+    }
+
+    @Test func aRangeAtSevenFollowsTheWords() {
+        let breakfast = read("Breakfast club Wednesday 13 January 7.30 to 8.45").first!
+        #expect(breakfast.start == day(2027, 1, 13, 7, 30))
+        #expect(breakfast.end == day(2027, 1, 13, 8, 45))
+        let quiz = read("Quiz night Wednesday 13 January 7 to 9.30").first!
+        #expect(quiz.start == day(2027, 1, 13, 19, 0))
+        #expect(quiz.end == day(2027, 1, 13, 21, 30))
+    }
+
     @Test func aRangeWithNoAmOrPmIsInTheAfternoon() {
         let draft = read("Swimming gala Wednesday 13 January 3.30 to 5").first!
         #expect(draft.start == day(2027, 1, 13, 15, 30))
