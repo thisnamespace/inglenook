@@ -28,6 +28,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case webSearch
     /// Apple Weather for the family's area, for the week, the Board and Today (26 Dec 2026).
     case weather
+    /// Apple Maps, for ideas for a day out (26 Dec 2026).
+    case daysOut
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -221,6 +223,13 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             // WeatherKit makes the request itself, as MapKit does, so there is no host for NetworkGuard
             // (rule 1 names Apple Weather). Apple gets the area, to about a kilometre. Each look-up goes
             // in the Sent log as "Apple Weather". No brain sees anything of it.
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+        ConnectorManifest(
+            id: .daysOut, name: "Days out",
+            reads: "Places to visit near you, from Apple Maps, and how long the drive takes",
+            writes: "In the vault: the days out you add or tap Add for, who went and how each person liked them, and ideas you passed over. All of it is in What Inglenook knows",
+            // MapKit makes the request itself, as for travel times. Apple gets your area, a kind of
+            // place such as "castle", and each place whose drive is asked for. Never who is going.
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read)
     ]
 
