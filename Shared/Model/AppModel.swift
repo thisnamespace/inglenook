@@ -1761,6 +1761,14 @@ final class AppModel {
             actions = actions.filter { skill.draft.tools.contains($0.tool) }
         }
         let proposer: Proposer = skill != nil ? .skill : settings.proposer
+        // "No, make it 6pm": a change the previous answer proposed and still waiting is replaced by
+        // the corrected one rather than left beside it (`WaitingReplacement`). Ask's own thread only.
+        var replacing: [UUID: PendingAction.ID] = [:]
+        if skill == nil, ownThreadSawOthers == nil, !history.isEmpty,
+           let earlier = exchanges.last(where: { $0.result != nil })?.result?.proposed {
+            let waiting = earlier.compactMap { id in pending.first { $0.id == id }.map { (id: $0.id, action: $0.action) } }
+            replacing = WaitingReplacement.pairs(actions, waiting: waiting)
+        }
         // The cards under the answer in date order, oldest first.
         for action in ProposedDate.sorted(actions) {
             // Each action may wait on the one before it.
@@ -1771,6 +1779,7 @@ final class AppModel {
             case .runAndTell:
                 do {
                     let outcome = try await perform(action, from: proposer, by: kind.name)
+                    if let old = replacing[action.id] { pending.removeAll { $0.id == old } }
                     let record = ActionRecord(tool: action.tool, by: kind.name)
                     update { $0.record(record) }
                     result.doneForYou.append(DoneForYou(summary: outcome.message, undo: outcome.undo, record: record.id))
@@ -1783,6 +1792,7 @@ final class AppModel {
                     let waiting = PendingAction(action: action, summary: summary,
                                                 from: skill.map { "Skill: " + $0.draft.name }, proposer: proposer,
                                                 by: kind.name)
+                    if let old = replacing[action.id] { pending.removeAll { $0.id == old } }
                     pending.append(waiting)
                     result.proposed.append(waiting.id)
                 case .failure(let refusal):
