@@ -231,6 +231,15 @@ public enum CheckInState: Sendable, Hashable {
     case skipped(at: Date?)
     case notMarked
     case notDue
+
+    /// True when Done can still be pressed today: while it waits, and after the last ask, when a
+    /// late Done replaces Not marked.
+    public var takesDone: Bool {
+        switch self {
+        case .waiting, .notMarked: true
+        case .done, .skipped, .notDue: false
+        }
+    }
 }
 
 public enum CheckInError: Error, Equatable {
@@ -545,14 +554,21 @@ public enum CheckInPlanner {
     }
 
     /// The most pending requests check-ins may use: iOS's limit, less the 7 mornings of the
-    /// briefing, the most nudges `NudgeBuilder` schedules and a task timer's time's-up, so
-    /// together they never pass 64.
+    /// briefing, the most nudges `NudgeBuilder` schedules, the most leave-by nudges and a task
+    /// timer's time's-up, so together they never pass 64.
     public static let budget = systemLimit - 7
         - (NudgeBuilder.maxClashNudges + 1 + NudgeBuilder.maxBirthdayNudges)
+        - LeaveByPlanner.maxNudges
         - TaskTimer.notifications
 
-    /// Every check-in's asks for today and the next `days - 1` days, cut to the soonest `budget`.
-    /// Inglenook plans again at each unlock, so later days fill in as the nearer ones pass.
+    /// Added to the asks on the last day planned, since nothing more is planned until Inglenook is
+    /// opened again. It holds no title, name or question, so it suits every briefing level.
+    public static let keepComing = "Open Inglenook to keep these coming."
+
+    /// Every check-in's asks for today and the next `days - 1` days, within `budget`. Each day's
+    /// first ask for every check-in comes before any ask again, so a full plan runs out of
+    /// repeats and not of days; repeats then go soonest first. The asks on the last day planned
+    /// say to open Inglenook to keep them coming. Inglenook plans again at each unlock.
     /// `lastEventEnds` is from `lastEventEnds(_:calendar:)`, for check-ins that wait for the
     /// day's last event.
     public static func plan(checkIns: [CheckIn], now: Date, log: CheckInLog, level: BriefingLevel,
@@ -569,7 +585,41 @@ public enum CheckInPlanner {
                             lastEventEnd: lastEventEnds[stamp(day, calendar)], calendar: calendar)
             }
         }
-        return Array(all.sorted { ($0.fire, $0.key) < ($1.fire, $1.key) }.prefix(max(budget, 0)))
+        // The first ask still to come for each check-in on each day.
+        var firsts = Set<String>()
+        var seen = Set<String>()
+        for ask in all.sorted(by: { ($0.fire, $0.key) < ($1.fire, $1.key) }) {
+            if seen.insert(ask.checkInID + "|" + stamp(ask.fire, calendar)).inserted { firsts.insert(ask.key) }
+        }
+        var chosen = all.sorted { a, b in
+            let aFirst = firsts.contains(a.key), bFirst = firsts.contains(b.key)
+            if aFirst != bFirst { return aFirst }
+            return (a.fire, a.key) < (b.fire, b.key)
+        }
+        chosen = Array(chosen.prefix(max(budget, 0))).sorted { ($0.fire, $0.key) < ($1.fire, $1.key) }
+        if let last = chosen.last {
+            let lastDay = stamp(last.fire, calendar)
+            for index in chosen.indices where stamp(chosen[index].fire, calendar) == lastDay {
+                chosen[index].body = withKeepComing(chosen[index].body)
+            }
+        }
+        return chosen
+    }
+
+    /// "A check-in is waiting. Open Inglenook to answer and to keep these coming.", or the
+    /// question with "Open Inglenook to keep these coming." after it.
+    static func withKeepComing(_ body: String) -> String {
+        let answer = "Open Inglenook to answer."
+        if body.hasSuffix(answer) { return String(body.dropLast()) + " and to keep these coming." }
+        return body + " " + keepComing
+    }
+
+    /// The last time each check-in is planned to ask, by its id, from what `plan` returned. A
+    /// check-in with nothing planned has no entry: it isn't due, or Inglenook needs opening.
+    public static func plannedUntil(_ asks: [CheckInAsk]) -> [String: Date] {
+        var until: [String: Date] = [:]
+        for ask in asks { until[ask.checkInID] = max(until[ask.checkInID] ?? ask.fire, ask.fire) }
+        return until
     }
 
     /// When each day's last timed event ends, keyed by the day's stamp. An all-day event has no

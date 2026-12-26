@@ -281,7 +281,7 @@ struct CheckInTests {
 
     @Test func pendingRequestsNeverPassSixtyFour() {
         let most = 7 + NudgeBuilder.maxClashNudges + 1 + NudgeBuilder.maxBirthdayNudges + TaskTimer.notifications
-            + CheckInPlanner.budget
+            + LeaveByPlanner.maxNudges + CheckInPlanner.budget
         #expect(most <= CheckInPlanner.systemLimit)
         let many = (0..<10).map { index in
             CheckIn(id: "c\(index)", subject: .own(question: "Q\(index)"), start: 6 * 60, lastAsk: 22 * 60, gap: 5,
@@ -290,6 +290,65 @@ struct CheckInTests {
         let asks = CheckInPlanner.plan(checkIns: many, now: date("2026-12-10T05:00:00Z"), log: .empty, level: .details,
                                        days: 7, calendar: utc)
         #expect(asks.count == CheckInPlanner.budget)
+    }
+
+    @Test func everyDaysFirstAskComesBeforeAnyRepeat() {
+        // Three check-ins that keep asking ten times a day would fill the budget in two days if
+        // taken soonest first. Each of the 7 days' first asks goes in before any repeat.
+        let three = ["a", "b", "c"].map { id in
+            CheckIn(id: id, subject: .own(question: "Q \(id)"), start: 8 * 60, lastAsk: 20 * 60, gap: 20, maxTries: 10,
+                    keepAsking: true, created: created)
+        }
+        let now = date("2026-12-10T07:00:00Z")
+        let asks = CheckInPlanner.plan(checkIns: three, now: now, log: .empty, level: .details, days: 7, calendar: utc)
+        #expect(asks.count == CheckInPlanner.budget)
+        let days = Set(asks.map { CheckInPlanner.stamp($0.fire, utc) })
+        #expect(days.count == 7)
+        for checkIn in three {
+            for offset in 0..<7 {
+                let day = CheckInPlanner.stamp(now.addingTimeInterval(Double(offset) * 86_400), utc)
+                #expect(asks.contains { $0.checkInID == checkIn.id && $0.attempt == 0 && CheckInPlanner.stamp($0.fire, utc) == day })
+            }
+        }
+        #expect(zip(asks, asks.dropFirst()).allSatisfy { $0.fire <= $1.fire })
+    }
+
+    @Test func theLastDayPlannedSaysToOpenInglenook() {
+        let now = date("2026-12-10T07:00:00Z")
+        let asks = CheckInPlanner.plan(checkIns: [medication(keepAsking: false)], now: now, log: .empty, level: .details,
+                                       days: 3, calendar: utc)
+        #expect(asks.count == 3)
+        #expect(asks.last?.body == "Have you taken your morning medication? Open Inglenook to keep these coming.")
+        #expect(asks.dropLast().allSatisfy { !$0.body.contains("keep these coming") })
+        // Outside the vault at Counts only, it still says nothing about the check-in (rule 10).
+        let counts = CheckInPlanner.plan(checkIns: [medication(keepAsking: false)], now: now, log: .empty, level: .summary,
+                                         days: 3, calendar: utc)
+        #expect(counts.last?.body == "A check-in is waiting. Open Inglenook to answer and to keep these coming.")
+        #expect(counts.allSatisfy { !$0.body.contains("medication") && !$0.title.contains("Sam") })
+    }
+
+    @Test func eachCheckInSaysWhenItIsPlannedUntil() {
+        let now = date("2026-12-10T07:00:00Z")
+        let asks = CheckInPlanner.plan(checkIns: [medication(keepAsking: false), bins], now: now, log: .empty,
+                                       level: .details, days: 7, calendar: utc)
+        let until = CheckInPlanner.plannedUntil(asks)
+        #expect(until["med"] == date("2026-12-16T08:00:00Z"))
+        // The bins are Tuesdays, 15 December the only one in the week, and keep asking until 21:00.
+        #expect(until["bins"] == date("2026-12-15T21:00:00Z"))
+        #expect(CheckInPlanner.plannedUntil([]).isEmpty)
+    }
+
+    @Test func leaveByNudgesAreCappedAndCounted() {
+        let now = date("2026-12-10T07:00:00Z")
+        let events = (0..<12).map { index in
+            FamilyEvent(id: "e\(index)", title: "Swimming \(index)", start: now.addingTimeInterval(Double(index + 2) * 3600),
+                        end: now.addingTimeInterval(Double(index + 3) * 3600), calendarID: "family")
+        }
+        var times: [String: Date] = [:]
+        for event in events { times[event.id] = event.start.addingTimeInterval(-1800) }
+        let nudges = LeaveByPlanner.nudges(events: events, times: times, level: .details, now: now, calendar: utc)
+        #expect(nudges.count == LeaveByPlanner.maxNudges)
+        #expect(nudges.first?.body.contains("Swimming 0") == true)
     }
 
     @Test func planLooksAheadToLaterDays() throws {
