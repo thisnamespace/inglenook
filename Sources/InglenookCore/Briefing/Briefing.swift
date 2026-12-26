@@ -205,14 +205,9 @@ public enum BriefingBuilder {
             }
         case .details:
             for event in todays.prefix(maxEventLines) {
-                let when: String
-                if event.isAllDay {
-                    when = "All day"
-                } else if event.start < start {
-                    when = "Until \(time(event.end, calendar))"
-                } else {
-                    when = time(event.start, calendar)
-                }
+                // This day's part of it: "Until 10:00" on the last day of one that began earlier,
+                // "All day" on a day it covers, never a start on another day.
+                let when = EventDayTime.between(start, end, for: event).words(range: false) { time($0, calendar) }
                 var line = "\(when) \(short(event.title))"
                 if !event.people.isEmpty { line += " (\(EventRowStyle.list(event.people.map(short))))" }
                 if let leave = leaveBy[event.id] { line += ", " + LeaveByPlanner.label(leave, calendar: calendar).lowercased() }

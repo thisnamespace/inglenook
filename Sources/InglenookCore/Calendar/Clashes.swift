@@ -79,6 +79,11 @@ public struct FamilyEvent: Codable, Sendable, Hashable, Identifiable {
             endFormatter.dateFormat = calendar.isDate(start, inSameDayAs: end) ? "HH:mm" : "EEE d MMM HH:mm"
             when += " to " + endFormatter.string(from: end)
         } else {
+            // One that covers several days says its last, so a brain knows it is on each of them.
+            let last = end.addingTimeInterval(-1)
+            if last > start, !calendar.isDate(last, inSameDayAs: start) {
+                when += " to " + formatter.string(from: last)
+            }
             when += ", all day"
         }
         let detail = [people.isEmpty ? nil : "for " + EventRowStyle.list(people), location, notes]

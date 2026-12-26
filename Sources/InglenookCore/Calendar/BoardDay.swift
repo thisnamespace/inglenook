@@ -26,7 +26,8 @@ public struct BoardDay: Sendable, Equatable {
     public var next: [FamilyEvent]
     /// Everything today that has not ended, all-day events first, then by start.
     public var today: [FamilyEvent]
-    /// Everything tomorrow, all-day events first, then by start.
+    /// Everything tomorrow, all-day events first, then by start. An event that began today and
+    /// runs into tomorrow is in `today` and here.
     public var tomorrow: [FamilyEvent]
     /// The family in the order given, then Everyone, leaving out anyone with nothing to show.
     public var people: [Person]
@@ -47,7 +48,8 @@ public struct BoardDay: Sendable, Equatable {
         }
         let live = events.filter { $0.end > now && $0.start < endOfTomorrow }
         let today = inOrder(live.filter { $0.start < startOfTomorrow })
-        let tomorrow = inOrder(live.filter { $0.start >= startOfTomorrow })
+        // An event that runs into tomorrow is on both days, as it is on Today and the widget.
+        let tomorrow = inOrder(live.filter { $0.end > startOfTomorrow })
         let timed = today.filter { !$0.isAllDay }
         let onNow = timed.filter { $0.start <= now }
         let coming = timed.filter { $0.start > now }

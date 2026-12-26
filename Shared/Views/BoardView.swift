@@ -286,7 +286,11 @@ private struct BoardEventWords {
     let leaveBy: [String: Date]
 
     var name: String { EventRowStyle.names(for: event) }
-    var time: String { event.isAllDay ? "All day" : event.start.formatted(.dateTime.hour().minute()) }
+    /// Its time on the day it is next on: "Until 10:00" for one that began on an earlier day, never that day's start.
+    var time: String {
+        EventDayTime.on(max(now, event.start), for: event, calendar: .current)
+            .words(range: false) { $0.formatted(.dateTime.hour().minute()) }
+    }
     var clash: String? { EventRowStyle.clashLine(for: event, in: clashes) }
     var leave: String? { leaveBy[event.id].map { LeaveByPlanner.label($0, calendar: .current) } }
     var isOnNow: Bool { !event.isAllDay && event.start <= now && event.end > now }
@@ -385,8 +389,14 @@ private struct BoardEventRow: View {
     let now: Date
     let tomorrow: Bool
 
+    /// Today or tomorrow, so an event over both shows each day's part of its time.
+    private var day: Date {
+        let today = Calendar.current.startOfDay(for: now)
+        return tomorrow ? Calendar.current.date(byAdding: .day, value: 1, to: today) ?? today : today
+    }
+
     var body: some View {
-        DayEventLine(event: event, now: now, scale: .board, tomorrow: tomorrow)
+        DayEventLine(event: event, now: now, scale: .board, tomorrow: tomorrow, day: day)
             .accessibilityAddTraits(.isStaticText)
     }
 }

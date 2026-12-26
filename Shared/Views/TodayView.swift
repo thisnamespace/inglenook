@@ -649,7 +649,7 @@ struct TodayView: View {
                 // The Board's line, in the list's type. A tap opens it to read, with Directions there.
                 Button { viewing = event } label: {
                     DayEventLine(event: event, now: now, clashes: shownClashes, showsEnd: true, showsPlace: true,
-                                 countdown: DayTimeline.countdown(event, now: now, calendar: .current))
+                                 countdown: DayTimeline.countdown(event, now: now, calendar: .current), day: day)
                         .contentShape(Rectangle())
                 }
                 // Plain, so the list doesn't tint the words as a link.
