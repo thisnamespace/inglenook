@@ -133,6 +133,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// identifier (with the day, for one day of a repeating event) and a profile, nothing else of
     /// the event. Listed in What Inglenook knows, and deleted once the event is gone (rule 6).
     public var eventOwners: EventOwners = .none
+    /// Gift ideas, yours alone: never shared with family joining or shown to a brain, and nothing of
+    /// them outside the lock (`GiftBook`).
+    public var gifts: GiftBook = .empty
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -204,7 +207,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
         case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, shield, outings
-        case app, webSearch
+        case app, webSearch, gifts
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -269,6 +272,7 @@ public struct Vault: Codable, Sendable, Equatable {
         hiddenCalendars = (try? c.decodeIfPresent(HiddenCalendars.self, forKey: .hiddenCalendars)) ?? .none
         eventOwners = (try? c.decodeIfPresent(EventOwners.self, forKey: .eventOwners)) ?? .none
         webSearch = (try? c.decodeIfPresent(WebSearchSettings.self, forKey: .webSearch)) ?? .off
+        gifts = (try? c.decodeIfPresent(GiftBook.self, forKey: .gifts)) ?? .empty
         // A vault saved before there was an owner: whoever Settings, Meals said this device was
         // becomes the owner, so Apple Health stays with the same person.
         let ownerSaved = (try? c.nestedContainer(keyedBy: ProfileBook.CodingKeys.self, forKey: .profiles))?.contains(.owner) ?? false
