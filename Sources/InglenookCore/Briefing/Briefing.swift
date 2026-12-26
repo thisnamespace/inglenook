@@ -69,11 +69,16 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// What is due next, for the bills widget: the days, and the titles only at `.details`. Never an
     /// amount (Michael's decision, 26 Dec 2026). Nil when nothing is due or Reminders are off.
     public var bills: [LockScreenBill]?
+    /// Calendars and lists that are Only me, so the widget, Siri and the background nudges leave them
+    /// out altogether. Identifiers only, never a name (Michael's decision, 26 Dec 2026). Nil when none.
+    public var privateCalendars: [String]?
 
     public init(level: BriefingLevel = .off, hour: Int = 7, minute: Int = 0, personTags: [String: String] = [:],
                 remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil, checkIns: [LockScreenCheckIn]? = nil,
                 leaveBy: [String: Date]? = nil, weekCycle: WeekCycle? = nil, meals: LockScreenMeals? = nil,
-                hiddenCalendars: [String: String]? = nil, bills: [LockScreenBill]? = nil) {
+                hiddenCalendars: [String: String]? = nil, bills: [LockScreenBill]? = nil,
+                privateCalendars: Set<String> = []) {
+        self.privateCalendars = privateCalendars.isEmpty ? nil : privateCalendars.sorted()
         self.bills = bills
         self.meals = meals
         self.hiddenCalendars = hiddenCalendars?.isEmpty == false ? hiddenCalendars : nil
@@ -103,6 +108,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         meals = try? c.decodeIfPresent(LockScreenMeals.self, forKey: .meals)
         hiddenCalendars = try? c.decodeIfPresent([String: String].self, forKey: .hiddenCalendars)
         bills = try? c.decodeIfPresent([LockScreenBill].self, forKey: .bills)
+        privateCalendars = try? c.decodeIfPresent([String].self, forKey: .privateCalendars)
     }
 
     public static let off = LockScreenSettings()
@@ -111,12 +117,18 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// with, so the widget, Siri and nudges show what Today shows.
     public var hidden: [String: String] { hiddenCalendars ?? [:] }
 
+    /// The calendars and lists nothing outside the lock may read from.
+    public var onlyMe: Set<String> { Set(privateCalendars ?? []) }
+
     /// Cuts the vault's settings down to what this level allows outside the lock.
     /// With Calendars switched off in Inglenook, the result is always off.
     public static func make(briefing: BriefingSettings, calendarReadable: Bool, personTags: [String: String],
                             remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil,
-                            weekCycle: WeekCycle = .off, hiddenCalendars: [String: String] = [:]) -> LockScreenSettings {
+                            weekCycle: WeekCycle = .off, hiddenCalendars: [String: String] = [:],
+                            privateCalendars: Set<String> = []) -> LockScreenSettings {
         guard calendarReadable else { return .off }
+        // Whose a private calendar is stays inside too.
+        let personTags = personTags.filter { !privateCalendars.contains($0.key) }
         let tags: [String: String]
         switch briefing.level {
         case .off:
@@ -134,7 +146,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         // Calendar identifiers only, at either level: they say which calendars, never what is in them.
         return LockScreenSettings(level: briefing.level, hour: briefing.hour, minute: briefing.minute, personTags: tags,
                                   remindersReadable: remindersReadable, clashNudges: clashNudges, weekCycle: cycle,
-                                  hiddenCalendars: hiddenCalendars)
+                                  hiddenCalendars: hiddenCalendars, privateCalendars: privateCalendars)
     }
 }
 

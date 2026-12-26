@@ -133,6 +133,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// identifier (with the day, for one day of a repeating event) and a profile, nothing else of
     /// the event. Listed in What Inglenook knows, and deleted once the event is gone (rule 6).
     public var eventOwners: EventOwners = .none
+    /// Calendars, lists and single things that are Only me (`OnlyMe`): identifiers and marks, never
+    /// words. Listed in Settings, Only me, to change or delete (rule 6).
+    public var onlyMe: OnlyMe = .none
     /// Gift ideas, yours alone: never shared with family joining or shown to a brain, and nothing of
     /// them outside the lock (`GiftBook`).
     public var gifts: GiftBook = .empty
@@ -209,7 +212,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
         case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, shield, outings
-        case app, webSearch, collections, gifts
+        case app, webSearch, collections, gifts, onlyMe
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -273,6 +276,7 @@ public struct Vault: Codable, Sendable, Equatable {
         lastEncryptedCopyAt = try? c.decodeIfPresent(Date.self, forKey: .lastEncryptedCopyAt)
         hiddenCalendars = (try? c.decodeIfPresent(HiddenCalendars.self, forKey: .hiddenCalendars)) ?? .none
         eventOwners = (try? c.decodeIfPresent(EventOwners.self, forKey: .eventOwners)) ?? .none
+        onlyMe = (try? c.decodeIfPresent(OnlyMe.self, forKey: .onlyMe)) ?? .none
         webSearch = (try? c.decodeIfPresent(WebSearchSettings.self, forKey: .webSearch)) ?? .off
         gifts = (try? c.decodeIfPresent(GiftBook.self, forKey: .gifts)) ?? .empty
         collections = (try? c.decodeIfPresent(CollectionBook.self, forKey: .collections)) ?? .empty
@@ -350,7 +354,8 @@ public struct Vault: Codable, Sendable, Equatable {
             remindersReadable: policy.grant(for: .reminders).access >= .read,
             clashNudges: nudges.newClash ? nudgeHistory.lockScreenCopy : nil,
             weekCycle: weekCycle,
-            hiddenCalendars: hiddenCalendars.hidden)
+            hiddenCalendars: hiddenCalendars.hidden,
+            privateCalendars: onlyMe.calendars)
     }
 
     /// The hosts of every switched-on source and of every brain a feature uses.

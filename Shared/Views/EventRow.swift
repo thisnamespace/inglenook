@@ -28,6 +28,7 @@ struct EventRow: View {
     /// Whose it is only says something once the family has people: before that every row would
     /// carry the same grey disc and the word Everyone.
     private var showsPerson: Bool { !model.vault.people.isEmpty }
+    private var onlyMe: Bool { model.vault.onlyMe.isPrivate(event) }
     private var place: String? {
         let text = event.location?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return text.isEmpty ? nil : text
@@ -93,6 +94,7 @@ struct EventRow: View {
                 if let place {
                     Text(place).font(.subheadline).foregroundStyle(Brand.inkMuted)
                 }
+                if onlyMe { Label("Only me", systemImage: "lock").font(.subheadline).foregroundStyle(Brand.inkMuted) }
                 if let clash {
                     // Said in words; the colour and the symbol only support it.
                     Label {
@@ -147,6 +149,7 @@ struct EventRow: View {
             parts.append(event.start.formatted(.dateTime.hour().minute()))
         }
         parts.append(event.title)
+        if onlyMe { parts.append("Only me") }
         if showsPerson { parts.append(name) }
         if let place { parts.append(place) }
         if let clash { parts.append(clash) }

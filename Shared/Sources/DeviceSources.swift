@@ -152,7 +152,7 @@ final class DeviceSources {
     }
 
     /// - Parameter sharedWithOthers: lists the user says people outside the family add to.
-    func openReminders(personTags: [String: String], sharedWithOthers: Set<String> = []) async -> [ContextItem] {
+    func openReminders(personTags: [String: String], sharedWithOthers: Set<String> = [], onlyMe: Set<String> = []) async -> [ContextItem] {
         guard remindersAllowed else { return [] }
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
         return await withCheckedContinuation { continuation in
@@ -167,7 +167,8 @@ final class DeviceSources {
                         // A day with no time reads as that, not as due at midnight.
                         when: ReminderDue.words(reminder.dueDateComponents, calendar: .current),
                         detail: detail,
-                        fromOthers: sharedWithOthers.contains(reminder.calendar.calendarIdentifier))
+                        fromOthers: sharedWithOthers.contains(reminder.calendar.calendarIdentifier),
+                        onlyMe: onlyMe.contains(reminder.calendar.calendarIdentifier))
                 }
                 continuation.resume(returning: Array(items))
             }
@@ -709,6 +710,30 @@ final class DeviceSources {
         made.source = source
         try store.saveCalendar(made, commit: true)
         return made.calendarIdentifier
+    }
+
+    /// Makes a calendar or a reminders list called Private, for what is Only me: an ordinary one, so
+    /// it shows in Apple's apps and its alerts ring. In iCloud where there is an iCloud account, else
+    /// beside the usual one. Only on the user's tap.
+    func makePrivate(list: Bool) throws -> String {
+        guard list ? remindersAllowed : calendarAllowed else { throw DeviceSourceError.notAllowed(list ? "your reminders" : "your calendars") }
+        let usual = list ? store.defaultCalendarForNewReminders()?.source : store.defaultCalendarForNewEvents?.source
+        let iCloud = store.sources.first { $0.sourceType == .calDAV && $0.title.lowercased().contains("icloud") }
+        guard let source = iCloud ?? usual else { throw DeviceSourceError.notFound }
+        let made = EKCalendar(for: list ? .reminder : .event, eventStore: store)
+        made.title = "Private"
+        made.source = source
+        try store.saveCalendar(made, commit: true)
+        return made.calendarIdentifier
+    }
+
+    /// The calendars or lists that may be Only me: ones the user can write to, never a subscribed or
+    /// birthday one. EventKit doesn't say whether one is shared, so the screen says where to look.
+    func calendarsForOnlyMe(list: Bool) -> [CalendarInfo] {
+        guard list ? remindersAllowed : calendarAllowed else { return [] }
+        return store.calendars(for: list ? .reminder : .event).filter { list ? $0.allowsContentModifications : CalendarReader.mayChange($0) }
+            .map { CalendarInfo(id: $0.calendarIdentifier, title: $0.title, account: $0.source.title) }
+            .sorted { ($0.account, $0.title) < ($1.account, $1.title) }
     }
 
     /// Which of these notes have no reminder left on this device. Empty when that can't be told:

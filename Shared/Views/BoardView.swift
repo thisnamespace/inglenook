@@ -78,7 +78,7 @@ struct BoardView: View {
     }
 
     private func page(now: Date) -> some View {
-        let day = BoardDay.build(now: now, events: calendarOn ? model.events : [], reminders: model.reminders,
+        let day = BoardDay.build(now: now, events: calendarOn ? model.eventsForOthers : [], reminders: model.remindersForOthers,
                                  people: model.vault.people, calendar: .current)
         let meals = model.meals.lines(on: MealDay.stamp(now, calendar: .current), for: nil, people: model.mealPeople)
         return VStack(alignment: .leading, spacing: 24) {
@@ -98,7 +98,7 @@ struct BoardView: View {
                 HStack(alignment: .top, spacing: 24) {
                     VStack(alignment: .leading, spacing: 24) { dayColumn(day, now: now) }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if !meals.isEmpty || !day.people.isEmpty || !model.billsComingUp.isEmpty {
+                    if !meals.isEmpty || !day.people.isEmpty || !model.billsForBoard.isEmpty {
                         VStack(alignment: .leading, spacing: 24) { sideColumn(day, meals: meals, now: now) }
                             .frame(width: min(360, pageWidth * 0.38), alignment: .leading)
                     }
@@ -159,7 +159,7 @@ struct BoardView: View {
             // A clash is said once (item v of the 24 Dec review): on the lines of its events in
             // Today and Tomorrow below. Only one on a later day, which the Board doesn't list, is
             // summed up here.
-            let later = WeekStrip.clashesElsewhere(model.clashes, shown: day.today + day.tomorrow)
+            let later = WeekStrip.clashesElsewhere(model.clashesForOthers, shown: day.today + day.tomorrow)
             if !later.isEmpty { clashNotice(later) }
             if !day.today.isEmpty {
                 BoardSection("Today") { timeline(day.today, now: now, tomorrow: false) }.id("today")
@@ -230,7 +230,7 @@ struct BoardView: View {
         if !meals.isEmpty {
             BoardSection("Meals") { mealsCard(meals) }.id("meals")
         }
-        let due = model.billsComingUp
+        let due = model.billsForBoard
         if !due.isEmpty {
             BoardSection("Coming up") {
                 VStack(alignment: .leading, spacing: 12) {
@@ -393,7 +393,7 @@ private struct BoardPanel: View {
                 Text(empty).font(.title3)
             }
             ForEach(events) { event in
-                let words = BoardEventWords(event: event, now: now, clashes: model.clashes, leaveBy: model.leaveByTimes)
+                let words = BoardEventWords(event: event, now: now, clashes: model.clashesForOthers, leaveBy: model.leaveByTimes)
                 HStack(alignment: .top, spacing: 12) {
                     // At the largest text sizes the title has the room; the name is in words below.
                     if !typeSize.isAccessibilitySize {

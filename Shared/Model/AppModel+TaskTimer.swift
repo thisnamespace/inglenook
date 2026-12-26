@@ -20,7 +20,7 @@ extension AppModel {
         // Read before the wait: a lock while iOS asks would leave an empty vault, and the level off.
         let level = vault.lockScreenSettings.level
         _ = await BriefingScheduler.requestPermission()
-        await TaskTimerScheduler.start(timer, title: reminder.title, level: level, now: now)
+        await TaskTimerScheduler.start(timer, title: titleForOthers(reminder), level: level, now: now)
     }
 
     func stopTimer() async {

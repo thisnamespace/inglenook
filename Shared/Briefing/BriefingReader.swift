@@ -15,11 +15,13 @@ enum CalendarReader {
     /// - Parameter hidden: calendars hidden in Inglenook, each with the calendar kept in its place.
     ///   The app passes the family's choice from the vault; the widget, Siri and the background
     ///   nudges pass the copy in `LockScreenSettings`, calendar identifiers only.
+    /// - Parameter onlyMe: calendars nothing outside the lock may read from. Left out before copies are
+    ///   merged, so an event that is also in a shared calendar still shows from there.
     static func events(store: EKEventStore, from start: Date, to end: Date, personTags: [String: String],
-                       hidden: [String: String] = [:]) -> [FamilyEvent] {
+                       hidden: [String: String] = [:], leavingOut onlyMe: Set<String> = []) -> [FamilyEvent] {
         guard allowed else { return [] }
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
-        return SameEvent.merge(read(store.events(matching: predicate), personTags: personTags), hidden: hidden)
+        return SameEvent.merge(read(store.events(matching: predicate), personTags: personTags).filter { !onlyMe.contains($0.calendarID) }, hidden: hidden)
     }
 
     /// Events as plain values, each on its own: not yet shown once.
@@ -84,14 +86,15 @@ enum ReminderReader {
     static var allowed: Bool { EKEventStore.authorizationStatus(for: .reminder) == .fullAccess }
 
     /// Open reminders, and those ticked off since the start of today.
-    static func current(store: EKEventStore, personTags: [String: String], now: Date = Date()) async -> [FamilyReminder] {
+    static func current(store: EKEventStore, personTags: [String: String], now: Date = Date(),
+                        leavingOut onlyMe: Set<String> = []) async -> [FamilyReminder] {
         guard allowed else { return [] }
         let today = Calendar.current.startOfDay(for: now)
         let open = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
         let done = store.predicateForCompletedReminders(withCompletionDateStarting: today, ending: nil, calendars: nil)
         async let first = fetch(open, store: store, personTags: personTags)
         async let second = fetch(done, store: store, personTags: personTags)
-        return await first + second
+        return (await first + second).filter { !onlyMe.contains($0.listID) }
     }
 
     private static func fetch(_ predicate: NSPredicate, store: EKEventStore, personTags: [String: String]) async -> [FamilyReminder] {
@@ -187,7 +190,7 @@ enum BriefingReader {
         let start = calendar.startOfDay(for: now)
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? now
         let events = CalendarReader.events(store: EKEventStore(), from: start, to: end, personTags: settings.personTags,
-                                           hidden: settings.hidden)
+                                           hidden: settings.hidden, leavingOut: settings.onlyMe)
         // Leave-by times the app worked out while unlocked, under hashed keys (rule 10).
         let leaveBy = LeaveByPlanner.times(fromLockScreen: settings.leaveBy, events: events)
         return BriefingBuilder.build(for: now, events: events, level: settings.level, calendar: calendar, leaveBy: leaveBy,
@@ -200,7 +203,8 @@ extension BriefingReader {
     /// is off, Reminders are off in Inglenook, or iOS hasn't given access.
     static func leftToDo(settings: LockScreenSettings, now: Date = Date()) async -> Briefing? {
         guard settings.level != .off, settings.remindersReadable, ReminderReader.allowed else { return nil }
-        let reminders = await ReminderReader.current(store: EKEventStore(), personTags: settings.personTags, now: now)
+        let reminders = await ReminderReader.current(store: EKEventStore(), personTags: settings.personTags, now: now,
+                                                     leavingOut: settings.onlyMe)
         return ToDoBriefingBuilder.build(now: now, reminders: reminders, level: settings.level, calendar: .current)
     }
 }
@@ -222,7 +226,7 @@ extension BriefingReader {
         let end = calendar.date(byAdding: .day, value: 2, to: start) ?? now
         let store = EKEventStore()
         let events = CalendarReader.events(store: store, from: start, to: end, personTags: settings.personTags,
-                                           hidden: settings.hidden)
+                                           hidden: settings.hidden, leavingOut: settings.onlyMe)
         var colours: [String: CGColor] = [:]
         if settings.level == .details {
             for source in store.calendars(for: .event) {

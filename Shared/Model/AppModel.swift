@@ -1266,7 +1266,7 @@ final class AppModel {
     // MARK: Briefing: the morning notification, the widget and Siri
 
     var briefingPreview: Briefing? {
-        BriefingBuilder.build(for: Date(), events: events, level: vault.briefing.level, calendar: .current, leaveBy: leaveByTimes,
+        BriefingBuilder.build(for: Date(), events: eventsForOthers, level: vault.briefing.level, calendar: .current, leaveBy: leaveByTimes,
                               weekCycle: vault.weekCycle)
     }
 
@@ -1314,9 +1314,9 @@ final class AppModel {
         WidgetCenter.shared.reloadAllTimelines()
         #endif
         await BriefingScheduler.reschedule(
-            level: outside.level, hour: outside.hour, minute: outside.minute, events: events, leaveBy: leaveByTimes,
+            level: outside.level, hour: outside.hour, minute: outside.minute, events: eventsForOthers, leaveBy: leaveByTimes,
             weekCycle: outside.weekCycle, calendarsReadable: !systemRefusesCalendars,
-            chores: remindersOn ? reminders : nil, remindersReadable: !systemRefusesReminders, meals: outside.meals)
+            chores: remindersOn ? remindersForOthers : nil, remindersReadable: !systemRefusesReminders, meals: outside.meals)
         guard stillOpen(mark) else { return }
         await syncNudges()
     }
@@ -1342,7 +1342,7 @@ final class AppModel {
         // A Live Activity can't be reworded in place: it ends and starts again at the new level.
         let level = vault.lockScreenSettings.level
         if change.reword.contains(.taskTimer), let timer = vault.taskTimer {
-            await TaskTimerScheduler.start(timer, title: taskTimerReminder?.title, level: level)
+            await TaskTimerScheduler.start(timer, title: taskTimerReminder.flatMap(titleForOthers), level: level)
         }
         let session = SitWithMeSession.shared
         if change.reword.contains(.sitWithMe), session.phase == .running, let plan = session.plan,
@@ -1374,7 +1374,7 @@ final class AppModel {
         let plan = NudgeBuilder.plan(
             now: now, settings: vault.nudges,
             briefing: BriefingSettings(level: vault.lockScreenSettings.level, hour: vault.briefing.hour, minute: vault.briefing.minute),
-            events: events, reminders: remindersOn ? reminders : [],
+            events: eventsForOthers, reminders: remindersOn ? remindersForOthers : [],
             birthdayCalendarIDs: sources.birthdayCalendarIDs(),
             history: vault.nudgeHistory, calendar: .current)
         // Leave-by nudges are worked out afresh each time from the travel times, so none is kept in the history.
@@ -1498,11 +1498,13 @@ final class AppModel {
             items += shown.map { event in
                 var event = event
                 if vault.sharedWithOthers.contains(event.calendarID) { event.fromOthers = true }
-                return event.contextItem()
+                var item = event.contextItem()
+                item.onlyMe = vault.onlyMe.isPrivate(event)
+                return item
             }
         }
         if vault.policy.grant(for: .reminders).access >= .read {
-            items += await sources.openReminders(personTags: vault.personTags, sharedWithOthers: vault.sharedWithOthers)
+            items += await sources.openReminders(personTags: vault.personTags, sharedWithOthers: vault.sharedWithOthers, onlyMe: vault.onlyMe.calendars)
         }
         if vault.policy.grant(for: .memory).access >= .read {
             items += vault.memory.map(\.contextItem)
@@ -2685,10 +2687,10 @@ final class AppModel {
         if policy.grant(for: .calendar).access >= .read {
             let start = Calendar.current.startOfDay(for: Date())
             let end = Calendar.current.date(byAdding: .day, value: days, to: start) ?? start
-            snapshot.events = withOwners(sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden))
+            snapshot.events = vault.onlyMe.forOthers(withOwners(sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)))
         }
         if policy.grant(for: .reminders).access >= .read {
-            snapshot.reminders = await sources.openReminders(personTags: vault.personTags)
+            snapshot.reminders = await sources.openReminders(personTags: vault.personTags, onlyMe: vault.onlyMe.calendars).filter { !$0.onlyMe }
         }
         if policy.grant(for: .memory).access >= .read {
             snapshot.memory = vault.memory

@@ -16,6 +16,8 @@ public enum FamilyRules {
     public enum Content: String, Sendable, CaseIterable {
         // The first set to share.
         case member, personTag, choreAssignee, sharedFact, request
+        /// When you are busy, with no title, place or calendar (`BusyTime`).
+        case busyTime
         // Never, or not in version 1.
         case personalMemory, calendarContents, reminderContents, mail, photos
         case privateKey, accessPolicy, brainKey, skill
@@ -30,6 +32,12 @@ public enum FamilyRules {
         case user
         /// A brain, a skill or an AI app on the Mac.
         case assistant
+    }
+
+    /// The same, for one thing that may be marked Only me: a mark wins over everything else. The
+    /// reason is said on this phone only, and never sent.
+    public static func mayShare(_ content: Content, by sharer: Sharer, onlyMe: Bool) -> FamilyRuleDecision {
+        onlyMe ? .refused("This is marked Only me, so it stays on this phone.") : mayShare(content, by: sharer)
     }
 
     /// Only the first set leaves the phone, and only when the user shares it. Personal memory
@@ -52,6 +60,9 @@ public enum FamilyRules {
         case .collectionBought:
             // A present is a surprise (Michael's decision of 26 Dec 2026).
             return .refused("What you've bought is yours alone. It's never shared with your family.")
+        case .busyTime:
+            // The user's switch decides (`OnlyMe.showsBusy`), never a brain.
+            return sharer == .user ? .allowed : .refused("Only you can share with your family.")
         case .member, .personTag, .choreAssignee, .sharedFact, .request:
             // Sharing leaves the house, so it always takes the user's tap (rule 4).
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")

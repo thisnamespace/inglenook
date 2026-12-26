@@ -21,7 +21,7 @@ struct WeekBoardView: View {
     var body: some View {
         let clashes = ClashDetector.clashes(in: events)
         let week = WeekBoard.build(days: days, now: now, events: events, clashes: clashes, meals: model.meals.plan,
-                                   due: model.dueItems, facts: model.vault.memory, people: model.vault.people, calendar: .current)
+                                   due: model.dueItemsForOthers, facts: model.vault.memory, people: model.vault.people, calendar: .current)
         VStack(alignment: .leading, spacing: 16) {
             WeekStepper(title: title, offset: $offset)
             if !calendarOn {
@@ -52,7 +52,7 @@ struct WeekBoardView: View {
     private func read(_ days: [Date]) {
         guard calendarOn, let first = days.first, let last = days.last,
               let end = Calendar.current.date(byAdding: .day, value: 1, to: last) else { return events = [] }
-        events = model.events(from: first, to: end)
+        events = model.vault.onlyMe.forOthers(model.events(from: first, to: end))
     }
 
     private var title: String {

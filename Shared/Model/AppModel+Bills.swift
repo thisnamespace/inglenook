@@ -8,9 +8,18 @@ extension AppModel {
     /// Every open reminder in the due lists, with Inglenook's note on it.
     var dueItems: [DueItem] { DueRules.items(in: reminders, extras: vault.due) }
 
+    /// The same without any list that is Only me, for nudges and the widget.
+    var dueItemsForOthers: [DueItem] { DueRules.items(in: remindersForOthers, extras: vault.due) }
+
     /// What is inside its notice now, for Today and the Board. The words carry no amount.
     var billsComingUp: [DueLine] {
         let open = ticks.listed(reminders, now: Date())
+        return DueRules.comingUp(Bills.only(DueRules.items(in: open, extras: vault.due)), now: Date(), calendar: .current)
+    }
+
+    /// The same for the Board, which is on show: nothing from a list that is Only me.
+    var billsForBoard: [DueLine] {
+        let open = ticks.listed(remindersForOthers, now: Date())
         return DueRules.comingUp(Bills.only(DueRules.items(in: open, extras: vault.due)), now: Date(), calendar: .current)
     }
 
@@ -69,7 +78,7 @@ extension AppModel {
 
     func billNudges(level: BriefingLevel, now: Date) -> [Nudge] {
         guard vault.nudges.bills, remindersOn else { return [] }
-        return BillNudges.build(dueItems, briefing: BriefingSettings(level: level, hour: vault.briefing.hour, minute: vault.briefing.minute),
+        return BillNudges.build(dueItemsForOthers, briefing: BriefingSettings(level: level, hour: vault.briefing.hour, minute: vault.briefing.minute),
                                 now: now, calendar: .current)
     }
 }

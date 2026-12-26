@@ -253,7 +253,7 @@ struct ChildChoresView: View {
     var body: some View {
         // Read, so a ticked chore leaves the list when its moment is over.
         let _ = model.tickMoments
-        let chores = ChildChores.build(model.ticks.listed(model.reminders, now: Date()), person: person, now: Date(),
+        let chores = ChildChores.build(model.ticks.listed(model.remindersForOthers, now: Date()), person: person, now: Date(),
                                        calendar: .current)
         List {
             starsSection

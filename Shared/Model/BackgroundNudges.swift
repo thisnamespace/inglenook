@@ -41,7 +41,7 @@ enum BackgroundNudges {
         let store = EKEventStore()
         // The calendars hidden in Inglenook are left out, as the app leaves them out.
         let events = CalendarReader.events(store: store, from: start, to: end, personTags: settings.personTags,
-                                           hidden: settings.hidden)
+                                           hidden: settings.hidden, leavingOut: settings.onlyMe)
         await rebuildBriefing(settings: settings, events: events, store: store, now: now, calendar: calendar)
         guard CalendarReader.allowed, let plan = NudgeBuilder.background(now: now, lockScreen: settings, events: events, calendar: calendar) else { return }
 
@@ -65,7 +65,7 @@ enum BackgroundNudges {
     static func rebuildBriefing(settings: LockScreenSettings, events: [FamilyEvent], store: EKEventStore, now: Date,
                                 calendar: Calendar) async {
         let chores: [FamilyReminder]? = settings.remindersReadable
-            ? await ReminderReader.current(store: store, personTags: settings.personTags, now: now) : nil
+            ? await ReminderReader.current(store: store, personTags: settings.personTags, now: now, leavingOut: settings.onlyMe) : nil
         // Read again after the wait, in case Inglenook turned the briefing off or changed it meanwhile.
         let latest = LockScreenStore.load()
         guard latest.level == settings.level, latest.hour == settings.hour, latest.minute == settings.minute else { return }

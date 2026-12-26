@@ -100,6 +100,8 @@ struct EventEditorView: View {
     /// asks, on one card, whether to change every copy (`SameEvent`). Nil otherwise, and for a
     /// form put back after a lock.
     private let withCopies: FamilyEvent?
+    /// The calendar the event was in, or nil for a new one.
+    private let openedInCalendar: String?
     @State private var askingCopies = false
     /// The form once it has read the event's own repeat, alerts and calendar as it opens, so only
     /// the person's own changes make Cancel ask first.
@@ -132,6 +134,7 @@ struct EventEditorView: View {
     private init(kept: KeptEvent, started: KeptEvent?, timeFirst: Bool = false, onDelete: (() -> Void)? = nil,
                  onSaved: ((Date) -> Void)? = nil, withCopies: FamilyEvent? = nil) {
         self.withCopies = withCopies
+        openedInCalendar = kept.existingID == nil || kept.calendarID.isEmpty ? nil : kept.calendarID
         self.onDelete = onDelete
         self.onSaved = onSaved
         self.timeFirst = timeFirst
@@ -244,6 +247,10 @@ struct EventEditorView: View {
                             FooterText(FormWhoMatcher.note(for: unmatchedWho, reminder: false, stayingIn: current.title))
                         }
                     }
+                }
+
+                if !calendars.isEmpty {
+                    OnlyMeEventRow(calendarID: $calendarID, openedIn: calendars.first { $0.id == openedInCalendar })
                 }
 
                 // What a change does to a series is said only on an event that is one of a series.

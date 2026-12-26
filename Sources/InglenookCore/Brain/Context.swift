@@ -14,9 +14,13 @@ public struct ContextItem: Codable, Sendable, Hashable, Identifiable {
     /// the family only subscribes to. A brain shown one has its actions wait for a tap, as with
     /// mail (rule 4). Never part of the prompt.
     public var fromOthers: Bool
+    /// True for something in a calendar or list that is Only me (`OnlyMe`). No brain off this device is
+    /// shown it, whatever the source's cloud visibility. Never part of the prompt.
+    public var onlyMe = false
 
     public init(id: String, source: ConnectorID, title: String, when: String? = nil, detail: String? = nil,
-                fromOthers: Bool = false) {
+                fromOthers: Bool = false, onlyMe: Bool = false) {
+        self.onlyMe = onlyMe
         self.id = id
         self.source = source
         self.title = title
@@ -25,7 +29,7 @@ public struct ContextItem: Codable, Sendable, Hashable, Identifiable {
         self.fromOthers = fromOthers
     }
 
-    enum CodingKeys: String, CodingKey { case id, source, title, when, detail, fromOthers }
+    enum CodingKeys: String, CodingKey { case id, source, title, when, detail, fromOthers, onlyMe }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -35,6 +39,7 @@ public struct ContextItem: Codable, Sendable, Hashable, Identifiable {
         when = try c.decodeIfPresent(String.self, forKey: .when)
         detail = try c.decodeIfPresent(String.self, forKey: .detail)
         fromOthers = try c.decodeIfPresent(Bool.self, forKey: .fromOthers) ?? false
+        onlyMe = try c.decodeIfPresent(Bool.self, forKey: .onlyMe) ?? false
     }
 }
 
@@ -52,6 +57,8 @@ public enum ContextGate {
             guard policy.grant(for: item.source).access >= .read else { return nil }
             // Only that a source couldn't be read: nothing of it, so every brain is told.
             guard leavesDevice, !UnreadableSource.isNote(item) else { return item }
+            // Only me never leaves this device, at any level.
+            guard !item.onlyMe else { return nil }
             switch policy.cloudVisibility(for: item.source, yourKey: yourKey) {
             case .none:
                 return nil

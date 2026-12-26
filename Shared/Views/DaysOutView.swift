@@ -400,6 +400,7 @@ private struct OutingForm: View {
     @State private var outing: Outing
     @State private var name: String
     @State private var day: Date
+    @State private var onlyMe = false
 
     init(outing: Outing) {
         _outing = State(initialValue: outing)
@@ -432,7 +433,11 @@ private struct OutingForm: View {
                     SectionHeader("Who went")
                 }
                 Section { OutingRatings(outing: $outing) } header: { SectionHeader("How was it?") }
+                Section { Toggle("Only me", isOn: $onlyMe) } footer: {
+                    FooterText("Never shared with your family's phones, and left out of anything a cloud AI is told.")
+                }
             }
+            .onAppear { onlyMe = model.vault.onlyMe.isMarked(.outing, outing.id.uuidString) }
             .navigationTitle("Day out")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -448,6 +453,7 @@ private struct OutingForm: View {
                         saved.day = MealDay.stamp(day, calendar: .current)
                         if saved.isRated { saved.asked = true }
                         model.update { $0.outings.set(saved) }
+                        model.setOnlyMe(.outing, saved.id.uuidString, on: onlyMe)
                         dismiss()
                     }
                     .disabled(isEmpty)
