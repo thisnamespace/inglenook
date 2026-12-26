@@ -413,6 +413,7 @@ struct MealSlotEditor: View {
 struct DishEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     let day: String
     let slot: MealSlot
     let dishID: UUID?
@@ -449,8 +450,9 @@ struct DishEditor: View {
                         Text(recipe.title).tag(UUID?.some(recipe.id))
                     }
                 }
-                // Grows downwards, so the hint wraps at the largest text sizes and isn't cut.
-                TextField("Name, such as Takeaway", text: $draft.title, axis: .vertical)
+                // Grows downwards for what is typed. iOS still cuts a long hint at the largest
+                // text sizes ("Name, such as Ta…" on an iPhone, 26 Dec 2026), so there it is short.
+                TextField(textSize.isAccessibilitySize ? "Name" : "Name, such as Takeaway", text: $draft.title, axis: .vertical)
                     .accessibilityLabel("Dish name")
             } footer: {
                 FooterText(recipes.isEmpty

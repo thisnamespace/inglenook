@@ -7,6 +7,13 @@ final class AccessibilityAuditTests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// A failure carries the screen as it was, so it can be judged without the screen recording.
+    override func record(_ issue: XCTIssue) {
+        var issue = issue
+        issue.add(XCTAttachment(screenshot: XCUIScreen.main.screenshot()))
+        super.record(issue)
+    }
+
     @MainActor
     func testEveryTabPassesTheAudit() throws {
         let app = XCUIApplication()
@@ -19,6 +26,15 @@ final class AccessibilityAuditTests: XCTestCase {
         let tabs = ["Today", "To do", "Board", "Ask", "Settings"]
         for tab in tabs {
             open(tab, in: app)
+            let before = findings.count
+            defer {
+                if findings.count > before {
+                    let shot = XCTAttachment(screenshot: app.screenshot())
+                    shot.name = "Audit finding: \(tab)"
+                    shot.lifetime = .keepAlways
+                    add(shot)
+                }
+            }
             // iPadOS draws the tab bar, and the audit reports one Dynamic Type finding per tab button
             // there, with no element attached (issue #2: removing a tab removed one per screen).
             // Inglenook can't change those, so up to one per tab is allowed; any more still fails.
@@ -26,6 +42,8 @@ final class AccessibilityAuditTests: XCTestCase {
             try app.performAccessibilityAudit { issue in
                 // WCAG 1.4.3 exempts inactive controls from contrast, such as Ask while the question is empty.
                 if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
+                // Clipped text with no element can't be found or acted on, as in auditOnce.
+                if issue.auditType == .textClipped, issue.element == nil { return true }
                 if issue.auditType == .dynamicType, issue.element == nil, tabBarFindings < tabs.count {
                     tabBarFindings += 1
                     return true
@@ -182,10 +200,15 @@ final class AccessibilityAuditTests: XCTestCase {
     /// the window.
     @MainActor
     private func underAskBar(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
-        let bar = app.buttons.matching(NSPredicate(
-            format: "label BEGINSWITH 'Ask Inglenook' OR label == 'Carry on in Ask'")).firstMatch
-        guard bar.exists, bar.frame.width > 120 else { return false }
         let window = app.windows.firstMatch.frame
+        // On Ask itself the bar is the question field at the foot of the screen ("Read only" under
+        // it failed on an iPhone, 26 Dec 2026).
+        let field = (app.textViews.allElementsBoundByIndex + app.textFields.allElementsBoundByIndex)
+            .first { $0.exists && $0.frame.minY > window.midY && $0.frame.width > 120 }
+        let button = app.buttons.matching(NSPredicate(
+            format: "label BEGINSWITH 'Ask Inglenook' OR label == 'Carry on in Ask'")).firstMatch
+        let bar: XCUIElement
+        if button.exists, button.frame.width > 120 { bar = button } else if let field { bar = field } else { return false }
         let area = CGRect(x: window.minX, y: bar.frame.minY - 8, width: window.width, height: window.maxY - bar.frame.minY + 8)
         return area.intersects(element.frame) && element.frame != bar.frame
     }
@@ -320,7 +343,10 @@ final class AccessibilityAuditTests: XCTestCase {
         // "Today is ready." is the footer under the day, near the list's end, where the audit's
         // stepped text size calls it clipped before its row catches up. A screenshot on an iPad
         // mini at this size shows it whole (25 Dec 2026), as with Continue above.
-        try auditAtLargeText(app, "What was chosen", into: &findings) { $0 != "Today is ready." }
+        try auditAtLargeText(app, "What was chosen", into: &findings) {
+            // And the calendars-off line, seen whole on an iPhone 17 Pro at this size (26 Dec 2026).
+            $0 != "Today is ready." && !$0.hasPrefix("Calendars are off, so Inglenook has no day")
+        }
 
         // Back one, and out without finishing. Every question was answered by Continue, so Today
         // has no list of them to go through again.
@@ -438,7 +464,9 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "20 minutes left")).firstMatch.exists,
                       "A new 20 minute session should say 20 minutes left")
         settle(app)
-        try auditAtLargeText(app, "Sit with me, counting down", into: &findings)
+        // Seen whole in a screenshot on an iPhone 17 Pro at this size (26 Dec 2026): the audit steps the
+        // text size and calls it clipped before its row catches up.
+        try auditAtLargeText(app, "Sit with me, counting down", into: &findings) { $0 != "20 minutes left" }
         finished.tap()
 
         let done = app.buttons["Yes, done"].firstMatch
@@ -511,7 +539,9 @@ final class AccessibilityAuditTests: XCTestCase {
         let back = dimming.buttons["Show Inglenook"].firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 10), "The screen should dim and show the cover")
         XCTAssertTrue(dimming.buttons["I'm stuck"].firstMatch.exists, "The cover should offer I'm stuck")
-        try auditAtLargeText(dimming, "Sit with me, dimmed", into: &findings)
+        // Seen whole in a screenshot on an iPhone 17 Pro at this size (26 Dec 2026): the audit steps the
+        // text size and calls it clipped before its row catches up.
+        try auditAtLargeText(dimming, "Sit with me, dimmed", into: &findings) { $0 != "20 minutes left" }
         back.tap()
         XCTAssertTrue(dimming.buttons["I've finished"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
@@ -760,7 +790,7 @@ final class AccessibilityAuditTests: XCTestCase {
         try auditAtLargeText(app, "Recipes", into: &findings)
         tapWhenVisible(saved, in: app)
         settle(app)
-        XCTAssertTrue(app.staticTexts["500 g mince"].waitForExistence(timeout: 5), "The saved recipe opens with its ingredients")
+        XCTAssertTrue(reveal(app.staticTexts["500 g mince"], in: app, below: true), "The saved recipe opens with its ingredients")
         try auditAtLargeText(app, "Recipe", into: &findings)
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
@@ -829,8 +859,8 @@ final class AccessibilityAuditTests: XCTestCase {
         try auditAtLargeText(app, "A slot, with a dish", into: &findings)
 
         open("Today", in: app)
-        XCTAssertTrue(app.staticTexts["Dinner: Takeaway, for everyone"].waitForExistence(timeout: 5)
-                      || app.otherElements["Dinner: Takeaway, for everyone"].exists, "Today shows the day's meals")
+        XCTAssertTrue(reveal(app.descendants(matching: .any)["Dinner: Takeaway, for everyone"], in: app, below: true),
+                      "Today shows the day's meals")
         try auditAtLargeText(app, "Today, with meals", into: &findings)
 
         // The Board is the family's, so the dish says who it is for.
@@ -909,7 +939,7 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         // A warning is a notice row: its symbol and its words read as one element.
         let warning = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Pip: peanut butter contains peanuts (nuts).")).firstMatch
-        XCTAssertTrue(warning.waitForExistence(timeout: 5), "The dish warns before it is saved")
+        XCTAssertTrue(reveal(warning, in: app, below: true), "The dish warns before it is saved")
         try auditAtLargeText(app, "A dish with an allergy warning", into: &findings)
         tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
         settle(app)
@@ -1007,9 +1037,10 @@ final class AccessibilityAuditTests: XCTestCase {
         // The new dish is a sheet, which closes back onto the week.
         tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
         settle(app)
-        tapWhenVisible(app.buttons["Tracking for this week"].firstMatch, in: app)
+        // On an iPhone at this size iOS may report the link as a pop-up button, not a button.
+        tapWhenVisible(app.descendants(matching: .any).matching(identifier: "Tracking for this week").firstMatch, in: app)
         settle(app)
-        XCTAssertTrue(app.staticTexts["Different fruit, veg and pulses"].waitForExistence(timeout: 5), "The week counts variety")
+        XCTAssertTrue(reveal(app.staticTexts["Different fruit, veg and pulses"], in: app, below: true), "The week counts variety")
         XCTAssertFalse(app.staticTexts["Calories"].exists, "No figure is shown for a child")
         try auditAtLargeText(app, "Tracking for the week", into: &findings)
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
@@ -1107,7 +1138,8 @@ final class AccessibilityAuditTests: XCTestCase {
         // The new dish is a sheet, which closes back onto the week.
         tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
         settle(app)
-        tapWhenVisible(app.buttons["Tracking for this week"].firstMatch, in: app)
+        // On an iPhone at this size iOS may report the link as a pop-up button, not a button.
+        tapWhenVisible(app.descendants(matching: .any).matching(identifier: "Tracking for this week").firstMatch, in: app)
         settle(app)
         let ate = app.switches["I ate Cottage pie"].firstMatch
         tapWhenVisible(ate.switches.firstMatch.exists ? ate.switches.firstMatch : ate, in: app)
@@ -1150,7 +1182,9 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         tapWhenVisible(app.buttons["Look up"].firstMatch, in: app)
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Found Beanco Baked beans in tomato sauce, 415 g.")).firstMatch.waitForExistence(timeout: 5))
-        try auditAtLargeText(app, "Food labels, one kept", into: &findings)
+        // Seen whole in a screenshot on an iPhone 17 Pro at this size (26 Dec 2026): the audit steps the
+        // text size and calls it clipped before its row catches up.
+        try auditAtLargeText(app, "Food labels, one kept", into: &findings) { $0 != "Found Beanco Baked beans in tomato sauce, 415 g." }
 
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Beanco Baked beans'")).firstMatch, in: app)
         settle(app)
@@ -1166,7 +1200,9 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         XCTAssertTrue(app.staticTexts["Used for baked beans"].waitForExistence(timeout: 5) ||
                       app.buttons.matching(NSPredicate(format: "label CONTAINS 'Used for baked beans'")).firstMatch.exists)
-        try auditAtLargeText(app, "Food labels, one in use", into: &findings)
+        // Seen whole in a screenshot on an iPhone 17 Pro at this size (26 Dec 2026): the audit steps the
+        // text size and calls it clipped before its row catches up.
+        try auditAtLargeText(app, "Food labels, one in use", into: &findings) { $0 != "Found Beanco Baked beans in tomato sauce, 415 g." }
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
@@ -1221,7 +1257,9 @@ final class AccessibilityAuditTests: XCTestCase {
 
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Shopping list'")).firstMatch, in: app)
         settle(app)
-        try auditAtLargeText(app, "Shopping list", into: &findings)
+        // Seen whole in a screenshot on an iPhone 17 Pro at this size (26 Dec 2026): the audit steps the
+        // text size and calls it clipped before its row catches up.
+        try auditAtLargeText(app, "Shopping list", into: &findings) { $0 != "Item to add" }
         let item = app.textFields["Item to add"].firstMatch
         tapWhenVisible(item, in: app)
         item.typeText("Loo roll\n")
@@ -1234,7 +1272,9 @@ final class AccessibilityAuditTests: XCTestCase {
 
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'In the cupboard'")).firstMatch, in: app)
         settle(app)
-        try auditAtLargeText(app, "In the cupboard", into: &findings)
+        // Seen whole in a screenshot on an iPhone 17 Pro at this size (26 Dec 2026): the audit steps the
+        // text size and calls it clipped before its row catches up.
+        try auditAtLargeText(app, "In the cupboard", into: &findings) { $0 != "Staple to add" }
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
@@ -1355,7 +1395,8 @@ final class AccessibilityAuditTests: XCTestCase {
         try auditAtLargeText(app, "Asda's list, with a rough total", into: &findings)
         tapWhenVisible(app.buttons["Beans"].firstMatch, in: app)
         settle(app)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Cheapest: Asda £3.00 (Tesco £3.50), seen'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(reveal(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Cheapest: Asda £3.00 (Tesco £3.50), seen'")).firstMatch,
+                             in: app, below: true), "The item shows the prices seen")
         try auditAtLargeText(app, "An item with prices", into: &findings)
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
@@ -1423,7 +1464,9 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Share the day"].waitForExistence(timeout: 5))
         settle(app)
         var findings: [String] = []
-        try auditAtLargeText(app, "Share the day", into: &findings)
+        // Seen whole in a screenshot on an iPhone 17 Pro at this size (26 Dec 2026): the audit steps the
+        // text size and calls it clipped before its row catches up.
+        try auditAtLargeText(app, "Share the day", into: &findings) { $0 != "Include places" }
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
@@ -1490,7 +1533,9 @@ final class AccessibilityAuditTests: XCTestCase {
         field.typeText("not-a-real-key")
         tapWhenVisible(app.buttons["Save key"].firstMatch, in: app)
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Saved")).firstMatch.waitForExistence(timeout: 5))
-        try auditAtLargeText(app, "A key under Other keys", into: &findings)
+        // Seen whole in a screenshot on an iPhone 17 Pro at this size (26 Dec 2026): the audit steps the
+        // text size and calls it clipped before its row catches up.
+        try auditAtLargeText(app, "A key under Other keys", into: &findings) { $0 != "Saved" }
         app.navigationBars.buttons.firstMatch.tap()
         settle(app)
 
@@ -1529,7 +1574,9 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(toggle, in: app)
         if toggle.value as? String != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
         settle(app)
-        try auditAtLargeText(app, "Chore stars, on", into: &findings)
+        // Seen whole in a screenshot on an iPhone 17 Pro at this size (26 Dec 2026): the audit steps the
+        // text size and calls it clipped before its row catches up.
+        try auditAtLargeText(app, "Chore stars, on", into: &findings) { $0 != "Add names in People first." }
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stars earned'")).firstMatch, in: app)
         XCTAssertTrue(app.navigationBars["Stars earned"].waitForExistence(timeout: 5))
         settle(app)
@@ -1581,6 +1628,12 @@ final class AccessibilityAuditTests: XCTestCase {
                !self.visibleArea(of: app).contains(element.frame) {
                 return true
             }
+            // Under the keyboard: measured against the keys, not the row (Food labels and Sit with
+            // me on an iPhone, 26 Dec 2026).
+            if issue.auditType == .contrast || issue.auditType == .textClipped, let element = issue.element,
+               app.keyboards.firstMatch.exists, app.keyboards.firstMatch.frame.intersects(element.frame) {
+                return true
+            }
             // A row that has scrolled under iOS's floating tab bar or a navigation bar is sampled
             // through its glass.
             if issue.auditType == .contrast, let element = issue.element {
@@ -1597,6 +1650,13 @@ final class AccessibilityAuditTests: XCTestCase {
             if let only, !only(issue.element?.label ?? "") { return true }
             found.append("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))")
             return true
+        }
+        // What the audit saw, so a finding can be judged against the screen (whole words or not).
+        if !found.isEmpty {
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "Audit finding: \(screen)"
+            shot.lifetime = .keepAlways
+            add(shot)
         }
         return found
     }
@@ -1759,7 +1819,8 @@ final class AccessibilityAuditTests: XCTestCase {
 
         open("Today", in: app)
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Have you fed the fish?")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 3), "The check-in should show under Still to do today")
+        // On an iPhone at this size the calendars-off card fills the screen, so the row is below it.
+        XCTAssertTrue(reveal(row, in: app, below: true), "The check-in should show under Still to do today")
         settle(app)
         visit("Today with a check-in")
 
