@@ -63,15 +63,30 @@ class FlowTestCase: XCTestCase {
     /// label contains one of `words`. The rest of each screen has its own audit in AccessibilityAuditTests;
     /// Dynamic Type is measured there at an accessibility size, so it is left out here.
     @MainActor
-    func auditElements(labelled words: [String], on screen: String, file: StaticString = #filePath, line: UInt = #line) throws {
+    func auditElements(labelled words: [String], on screen: String, contrastMeasuredOn measured: [String] = [],
+                       file: StaticString = #filePath, line: UInt = #line) throws {
         var findings: [String] = []
         let tabBar = app.tabBars.firstMatch
+        let navigationBar = app.navigationBars.firstMatch
+        // The scroll edge fades the list for about 80 points above the floating tab bar (seen on an
+        // iPhone 17 Pro: a black title 50 points above it failed).
+        let tabGlass = tabBar.exists ? tabBar.frame.insetBy(dx: 0, dy: -80) : .null
+        let topBar = navigationBar.exists ? navigationBar.frame : .null
+        // Contrast is judged only on what is wholly between the bars, clear of both.
+        let window = app.windows.firstMatch.frame
+        let top = topBar.isNull ? window.minY : topBar.maxY
+        let bottom = tabGlass.isNull ? window.maxY : tabGlass.minY
+        let clear = CGRect(x: window.minX, y: top, width: window.width, height: max(0, bottom - top))
         try app.performAccessibilityAudit { issue in
             guard let element = issue.element, issue.auditType != .dynamicType else { return true }
-            // Sampled through the floating tab bar's glass: where the list is scrolled, not the row's colours.
-            if issue.auditType == .contrast, tabBar.exists, tabBar.frame.intersects(element.frame) { return true }
+            // Sampled through a bar's glass or the scroll edge's blur: where the list is scrolled,
+            // not the row's colours.
+            if issue.auditType == .contrast, !clear.contains(element.frame) { return true }
+            // Text whose colour was measured by hand, which the audit misjudges when it runs to
+            // several lines.
+            if issue.auditType == .contrast, measured.contains(where: { element.label.hasPrefix($0) }) { return true }
             if words.contains(where: { element.label.contains($0) }) {
-                findings.append("\(issue.compactDescription) on \(element.label)")
+                findings.append("\(issue.compactDescription) on \(element.label) at \(element.frame)")
             }
             return true
         }
@@ -129,10 +144,14 @@ class FlowTestCase: XCTestCase {
     /// Inglenook may change is a button, since a tap opens it; any other row is text.
     @MainActor
     func eventRow(_ title: String) -> XCUIElement {
-        // Not the clash line, which names the same events.
-        app.descendants(matching: .any).matching(NSPredicate(
-            format: "(elementType == %lu OR elementType == %lu) AND label CONTAINS %@ AND NOT label CONTAINS ' overlaps '",
-            XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.staticText.rawValue, ", \(title)")).firstMatch
+        // The title is the field after the time ("15:00 to 16:00, Piano, Robin, ..."), with
+        // "Tomorrow" first on tomorrow's. Not the clash line, which names the same events, and
+        // not another row whose clash list ("Clashes with Football, Piano and Swim") names it.
+        let title = NSRegularExpression.escapedPattern(for: title)
+        return app.descendants(matching: .any).matching(NSPredicate(
+            format: "(elementType == %lu OR elementType == %lu) AND label MATCHES %@ AND NOT label CONTAINS ' overlaps '",
+            XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.staticText.rawValue,
+            "(?s)^(Tomorrow, )?[^,]*, \(title)(,.*)?$")).firstMatch
     }
 
     /// Shows a day in Today's week strip: 0 is today, 1 tomorrow, up to 6. Today lists one day at a
