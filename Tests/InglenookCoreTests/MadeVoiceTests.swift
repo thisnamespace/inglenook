@@ -20,8 +20,8 @@ struct MadeVoiceTests {
 
     @Test func aMixKeepsWithinWhatSoundsRight() throws {
         #expect(Self.voice([]) == nil)
-        let many = try #require(Self.voice([.init(.emma, 50), .init(.emma, 1), .init(.heart, 0), .init(.lily, 3), .init(.puck, 3)], pace: 9, pitch: .nan))
-        #expect(many.parts.map(\.voice) == [.emma, .heart, .lily])
+        let many = try #require(Self.voice([.init(.emma, 50), .init(.emma, 1), .init(.heart, 0), .init(.sarah, 3), .init(.puck, 3)], pace: 9, pitch: .nan))
+        #expect(many.parts.map(\.voice) == [.emma, .heart, .sarah])
         #expect(many.parts.map(\.amount) == [10, 1, 3])
         #expect(many.pace == 1.25 && many.pitch == 1)
         #expect(many.accent == .british, "the first voice's, unless chosen")
@@ -51,9 +51,9 @@ struct MadeVoiceTests {
 
     @Test func thereIsALimitAndChangingOneIsAlwaysAllowed() throws {
         var settings = VoiceSettings()
-        for _ in 0..<VoiceSettings.mostMade { settings.save(try #require(Self.voice([.init(.lily, 5)]))) }
+        for _ in 0..<VoiceSettings.mostMade { settings.save(try #require(Self.voice([.init(.sarah, 5)]))) }
         #expect(settings.made.count == VoiceSettings.mostMade)
-        let oneMore = settings.save(try #require(Self.voice([.init(.lily, 5)])))
+        let oneMore = settings.save(try #require(Self.voice([.init(.sarah, 5)])))
         #expect(!oneMore)
         let changed = settings.save(settings.made[0])
         #expect(changed)

@@ -5,12 +5,12 @@ import Foundation
 // and nothing is recorded. It is never a copy of a real person's voice: that is Apple's Personal Voice,
 // which asks that person to record it themselves.
 
-/// One of the voices that come with Inglenook.
+/// One of the voices that come with Inglenook. The four the model's own notes grade lowest are left out.
 public enum BuiltInVoice: String, Codable, Sendable, CaseIterable, Identifiable {
-    case emma = "bf_emma", isabella = "bf_isabella", alice = "bf_alice", lily = "bf_lily"
-    case george = "bm_george", fable = "bm_fable", daniel = "bm_daniel", lewis = "bm_lewis"
+    case emma = "bf_emma", isabella = "bf_isabella"
+    case george = "bm_george", fable = "bm_fable", lewis = "bm_lewis"
     case heart = "af_heart", bella = "af_bella", nicole = "af_nicole", sarah = "af_sarah"
-    case michael = "am_michael", fenrir = "am_fenrir", puck = "am_puck", echo = "am_echo"
+    case michael = "am_michael", fenrir = "am_fenrir", puck = "am_puck"
 
     public var id: String { rawValue }
     public var name: String { String(describing: self).prefix(1).uppercased() + String(describing: self).dropFirst() }
