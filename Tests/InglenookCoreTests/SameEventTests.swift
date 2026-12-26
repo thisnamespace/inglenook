@@ -232,4 +232,33 @@ struct SameEventTests {
         let back = try JSONDecoder().decode(Vault.self, from: data)
         #expect(back.hiddenCalendars.hidden == ["b": "a"])
     }
+
+    // MARK: The line on the event's own screen
+
+    @Test func copiesInOneCalendarSayTwiceAndPointToTidy() throws {
+        let start = Self.at(3, 4, 16)
+        let merged = SameEvent.merge([Self.timed("a", "Piano lesson", start, in: "family"),
+                                      Self.timed("b", "Piano lesson", start, in: "family")])
+        let event = try #require(merged.first)
+        #expect(merged.count == 1)
+        let line = try #require(event.copiesLine)
+        #expect(line.hasPrefix("The same event is in Family twice, so Inglenook shows it once."))
+        #expect(line.contains("use Tidy"))
+        #expect(!line.contains("2 calendars"))
+    }
+
+    @Test func copiesInTwoCalendarsCountTheCalendars() throws {
+        let start = Self.at(3, 4, 16)
+        let merged = SameEvent.merge([Self.timed("a", "Piano lesson", start, in: "family"),
+                                      Self.timed("b", "Piano lesson", start, in: "ella"),
+                                      Self.timed("c", "Piano lesson", start, in: "ella")])
+        let line = try #require(merged.first?.copiesLine)
+        #expect(line.hasPrefix("The same event is in 2 calendars, so Inglenook shows it once."))
+        #expect(line.contains("Ella has it more than once."))
+        #expect(line.contains("use Tidy"))
+    }
+
+    @Test func oneCopyHasNoLine() {
+        #expect(Self.timed("a", "Piano lesson", Self.at(3, 4, 16), in: "family").copiesLine == nil)
+    }
 }

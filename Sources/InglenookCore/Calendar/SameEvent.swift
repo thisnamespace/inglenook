@@ -59,6 +59,41 @@ extension FamilyEvent {
 
     /// The copies left as they are: read-only, subscribed or birthday calendars.
     public var fixedCopies: [CalendarCopy] { inCalendars.filter { !$0.mayChange } }
+
+    /// The line the event's own screen shows when it has copies, or nil for one. Copies in the same
+    /// calendar are an extra to remove, not a calendar each, so the line says so and points to Tidy.
+    public var copiesLine: String? {
+        guard hasCopies else { return nil }
+        var calendars: [String] = []
+        var twice: [String] = []
+        for copy in inCalendars {
+            let name = copy.calendarTitle.isEmpty ? "one calendar" : copy.calendarTitle
+            if calendars.contains(name) {
+                if !twice.contains(name) { twice.append(name) }
+            } else {
+                calendars.append(name)
+            }
+        }
+        var line: String
+        if calendars.count > 1 {
+            line = "The same event is in \(calendars.count) calendars, so Inglenook shows it once."
+            if changeableCopies.count > 1 { line += " Edit and Delete offer to change every copy Inglenook may change." }
+        } else {
+            line = "The same event is in \(calendars[0]) \(inCalendars.count == 2 ? "twice" : "\(inCalendars.count) times"), so Inglenook shows it once."
+        }
+        if !twice.isEmpty, calendars.count > 1 {
+            line += " \(Recipients.list(twice)) \(twice.count == 1 ? "has" : "have") it more than once."
+        }
+        if !twice.isEmpty {
+            line += " To remove the extra, use Tidy in the More menu on Today."
+        }
+        let fixed = Set(fixedCopies.map(\.calendarTitle).filter { !$0.isEmpty })
+        let fixedNames = calendars.filter { fixed.contains($0) }
+        if !fixedNames.isEmpty {
+            line += " \(Recipients.list(fixedNames)) can't be changed from here."
+        }
+        return line
+    }
 }
 
 public enum SameEvent {

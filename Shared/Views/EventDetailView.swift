@@ -21,19 +21,8 @@ struct EventDetailView: View {
     private var leaveBy: String? { model.leaveBy(for: event).map { LeaveByPlanner.label($0, calendar: .current) } }
     private var place: String? { trimmed(event.location) }
     private var notes: String? { trimmed(event.notes) }
-    /// For an event in several calendars: shown once here, and what a change or delete reaches.
-    private var copiesLine: String? {
-        guard event.hasCopies else { return nil }
-        let fixed = event.fixedCopies.map(\.calendarTitle).filter { !$0.isEmpty }
-        var line = "The same event is in \(event.inCalendars.count) calendars, so Inglenook shows it once."
-        if event.changeableCopies.count > 1 {
-            line += " Edit and Delete offer to change every copy Inglenook may change."
-        }
-        if !fixed.isEmpty {
-            line += " \(EventRowStyle.list(fixed)) can't be changed from here."
-        }
-        return line
-    }
+    /// For an event in several calendars, or twice in one: shown once here, and what a change or delete reaches.
+    private var copiesLine: String? { event.copiesLine }
 
     var body: some View {
         NavigationStack {

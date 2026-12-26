@@ -30,7 +30,14 @@ final class DeviceFlowTests: FlowTestCase {
             format: "(elementType == %lu OR elementType == %lu) AND label CONTAINS %@ AND NOT label CONTAINS ' overlaps '",
             XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.staticText.rawValue, ", \(title)"))
         XCTAssertTrue(find(copies.firstMatch), "Today doesn't show the event.")
-        XCTAssertEqual(copies.count, 2, "Today doesn't show both copies.")
+        // The same event twice is shown once (SameEvent), and its own screen says where the extra is.
+        XCTAssertEqual(copies.count, 1, "Today shows the same event twice.")
+        copies.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5), "A tap on the row didn't open the event.")
+        XCTAssertTrue(find(text(containing: " twice, so Inglenook shows it once")),
+                      "The event doesn't say it is in its calendar twice.")
+        XCTAssertTrue(text(containing: "use Tidy").exists, "The event doesn't say how to remove the extra.")
+        app.buttons["Close"].firstMatch.tap()
 
         openConnection("Calendars")
         choose("Read only", for: "Inglenook may")
@@ -46,6 +53,8 @@ final class DeviceFlowTests: FlowTestCase {
         snap("Tidy at Read only")
 
         goBack()
+        // Back from Tidy the page is still scrolled to Tidy, at its foot, below the choice.
+        XCTAssertTrue(findAbove(button(startingWith: "Inglenook may")), "Calendars has no choice of what Inglenook may do.")
         choose("Read and write", for: "Inglenook may")
         reach(app.buttons["Tidy"].firstMatch)
         XCTAssertTrue(find(duplicate, swipes: 8), "Tidy doesn't list the duplicate.")
@@ -66,7 +75,12 @@ final class DeviceFlowTests: FlowTestCase {
 
         open("Today")
         XCTAssertTrue(find(eventRow(title)), "Tidy deleted both copies.")
-        XCTAssertEqual(copies.count, 1, "Tidy left both copies.")
+        XCTAssertEqual(copies.count, 1, "Today shows the event more than once.")
+        // One left: its own screen no longer speaks of copies.
+        eventRow(title).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Event"].waitForExistence(timeout: 5), "A tap on the row didn't open the event.")
+        XCTAssertFalse(text(containing: " twice, so Inglenook shows it once").exists, "Tidy left both copies.")
+        app.buttons["Close"].firstMatch.tap()
         deleteEvent(title)
     }
 
