@@ -36,10 +36,10 @@ public struct CollectionBuild: Sendable, Hashable {
         let who = arguments["person"] ?? ""
         guard let person = profiles.resolve(who) else { throw Problem.noPerson(who) }
         owner = person
-        var seen = Set<String>()
+        var seen = Set<Set<String>>()
         var room = Self.maxItems
         func things(_ key: String) -> [String] {
-            let list = Self.lines(arguments[key] ?? "").filter { seen.insert(CollectionWords.core($0)).inserted }.prefix(room)
+            let list = Self.lines(arguments[key] ?? "").filter { seen.insert(Self.key($0)).inserted }.prefix(room)
             room -= list.count
             return Array(list)
         }
@@ -47,6 +47,12 @@ public struct CollectionBuild: Sendable, Hashable {
         wants = things("wants")
         needs = things("needs")
         guard !has.isEmpty || !wants.isEmpty || !needs.isEmpty else { throw Problem.nothing }
+    }
+
+    /// The words that tell one thing from another, so "the Orchid" and "orchid" are one.
+    private static func key(_ name: String) -> Set<String> {
+        let words = CollectionWords.core(name)
+        return words.isEmpty ? [ProfileText.folded(name)] : words
     }
 
     /// One thing on each line, or separated by commas when it is all on one. A product code a brain
@@ -88,7 +94,7 @@ public struct CollectionBuild: Sendable, Hashable {
         var collection = known ?? ItemCollection(name: name, owner: owner.name, profileID: owner.id)
         for (names, state) in [(has, CollectionItem.State.have), (wants, .want), (needs, .missing)] {
             for name in names {
-                if let index = collection.items.firstIndex(where: { CollectionWords.core($0.name) == CollectionWords.core(name) }) {
+                if let index = collection.items.firstIndex(where: { Self.key($0.name) == Self.key(name) }) {
                     if collection.items[index].state == .missing { collection.items[index].state = state }
                 } else {
                     guard collection.items.count < ItemCollection.maxItems else { throw Problem.full }

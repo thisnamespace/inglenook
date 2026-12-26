@@ -20,6 +20,7 @@ struct AskPage: View {
     /// True in the sheet the Ask bar opens over Today, To do or the Board.
     let overAnotherScreen: Bool
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editor: EditorSeed?
 
     /// The question being typed. Held by the model, so a lock keeps it in the vault and puts it back
@@ -46,6 +47,8 @@ struct AskPage: View {
         .toolbar {
             // In the sheet the trailing place is Done's, so these sit on the leading side.
             ToolbarItemGroup(placement: overAnotherScreen ? .cancellationAction : .primaryAction) {
+                // At the largest text sizes the name has no room over the field, so it is a symbol here.
+                if typeSize.isAccessibilitySize { AskBrainMenu(symbolOnly: true) }
                 if !model.exchanges.isEmpty {
                     Button {
                         model.newConversation()
@@ -334,6 +337,12 @@ struct ConversationThread: View {
                     .buttonBorderShape(.capsule)
                     .foregroundStyle(Brand.onTile)
                     .accessibilityHint("Turns what you have typed into separate tasks for you to confirm")
+                }
+                // Who this goes to, and which model, where you are about to send it.
+                if !typeSize.isAccessibilitySize {
+                    AskBrainMenu()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, -6)
                 }
                 GlassEffectContainer(spacing: 8) {
                     HStack(alignment: .bottom, spacing: 8) {
