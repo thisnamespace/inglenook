@@ -52,7 +52,8 @@ struct OutingTests {
         let woodWithout = try #require(without.first { $0.place == Self.wood }), woodWith = try #require(with.first { $0.place == Self.wood })
         #expect(woodWithout.score > woodWith.score)
         #expect(without.firstIndex(of: woodWithout) ?? 9 < with.firstIndex(of: woodWith) ?? 0)
-        #expect(!without.flatMap { $0.reasons + $0.checks }.joined().contains("Sam"))
+        // "Sam " with its space: the invented membership is "Sample Trust".
+        #expect(!without.flatMap { $0.reasons + $0.checks }.contains { $0.contains("Sam ") })
     }
 
     @Test func aDriveTooLongOrADayTooShortIsLeftOut() {
