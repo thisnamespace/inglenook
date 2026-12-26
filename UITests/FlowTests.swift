@@ -260,8 +260,9 @@ final class FlowTests: FlowTestCase {
 
         // On the Board it is on the events' lines in the day's list, and not in a card as well.
         open("Board")
-        XCTAssertTrue(text(containing: "Clashes with \(second)").waitForExistence(timeout: 5),
-                      "The Board doesn't say the clash beside the event.")
+        // As on Today, another test's event at the same hour may be named in the clash too.
+        let boardClash = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Clashes with ' AND label CONTAINS %@", second)).firstMatch
+        XCTAssertTrue(boardClash.waitForExistence(timeout: 5), "The Board doesn't say the clash beside the event.")
         XCTAssertFalse(text(containing: "Robin: ").exists, "The Board says the clash again in a card.")
         snap("Clash on the Board")
         try auditElements(labelled: [first, second, "Robin"], on: "the Board")
