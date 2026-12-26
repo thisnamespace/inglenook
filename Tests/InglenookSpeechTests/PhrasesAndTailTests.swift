@@ -39,9 +39,20 @@ import Testing
     }
 
     @Test func aGreetingIsSaidAsIfAWordFollows() {
-        #expect(PhrasePlan.carried("Good morning!") == "Good morning, Tom.")
-        #expect(PhrasePlan.carried("Good morning, Sam!") == "Good morning, Sam, Tom.")
-        #expect(PhrasePlan.carried("Hello,") == "Hello, Tom.")
+        #expect(PhrasePlan.carried("Good morning!") == "Good morning, please.")
+        #expect(PhrasePlan.carried("Good morning, Sam!") == "Good morning, Sam, please.")
+        #expect(PhrasePlan.carried("Hello,") == "Hello, please.")
+    }
+
+    /// "Hey" has no gap before the next word, so it is said plainly.
+    @Test func heyIsSaidPlainly() throws {
+        #expect(PhrasePlan.carried("Hey!") == nil)
+        #expect(PhrasePlan.carried("Hey Sam,") == nil)
+        let parts = SpokenPlan.parts(of: "Hey! Swimming is at five.", accent: .british, style: .crispAndCheerful,
+                                     phonemizer: Fixtures.phonemizer, vocabulary: Fixtures.vocabulary)
+        let greeting = try #require(parts.first)
+        #expect(greeting.text == "Hey!")
+        #expect(greeting.carried == nil)
     }
 
     @Test func commasStayInsideTheSentence() {
@@ -82,9 +93,9 @@ import Testing
         let greeting = try #require(parts.first)
         let carried = try #require(greeting.carried)
         // The greeting's own sounds, then the carrier's.
-        let tom = Fixtures.vocabulary.tokens(for: "tˈɒm")
+        let please = Fixtures.vocabulary.tokens(for: "plˈiːz")
         #expect(carried.count > greeting.tokens.count)
-        #expect(Array(carried.dropLast(2).suffix(tom.count - 2)) == Array(tom.dropFirst().dropLast()))
+        #expect(Array(carried.dropLast(2).suffix(please.count - 2)) == Array(please.dropFirst().dropLast()))
         #expect(parts[1].carried == nil)
     }
 
@@ -126,9 +137,9 @@ import Testing
     }
 
     @Test func aGreetingIsCutInTheQuietGapBeforeTheWordAfterIt() throws {
-        // "Good morning", a comma's gap, then "Tom".
+        // "Good morning", a comma's gap, then "please".
         let greeting = Self.vowel(0.5), quiet = Self.gap(0.14)
-        let samples = greeting + quiet + Self.vowel(0.2)
+        let samples = greeting + quiet + Self.vowel(0.3)
         let cut = try #require(SpeechTail.cutAtGap(samples, sampleRate: Self.rate))
         // The whole greeting is kept, and none of the word after it.
         #expect(cut >= greeting.count)
@@ -138,18 +149,46 @@ import Testing
     }
 
     @Test func withANameItIsCutBeforeTheLastWord() throws {
-        // "Good morning, Sam, Tom.": the cut is in the second gap.
+        // "Good morning, Sam, please.": the cut is in the second gap.
         let first = Self.vowel(0.5) + Self.gap(0.12), name = Self.vowel(0.3)
-        let samples = first + name + Self.gap(0.12, seed: 9) + Self.vowel(0.2)
+        let samples = first + name + Self.gap(0.12, seed: 9) + Self.vowel(0.3)
         let cut = try #require(SpeechTail.cutAtGap(samples, sampleRate: Self.rate))
         #expect(cut >= first.count + name.count)
         #expect(cut < first.count + name.count + Int(0.12 * Self.rate))
     }
 
+    @Test func theLongestQuietInTheSecondPartWins() throws {
+        // A short stop late in the speech, and the longer gap before it: the longer one is cut.
+        let before = Self.vowel(0.4) + Self.gap(0.04, seed: 3) + Self.vowel(0.3)
+        let long = Self.gap(0.16, seed: 4)
+        let samples = before + long + Self.vowel(0.2) + Self.gap(0.06, seed: 6) + Self.vowel(0.15)
+        let cut = try #require(SpeechTail.cutAtGap(samples, sampleRate: Self.rate))
+        #expect(cut >= before.count && cut < before.count + long.count)
+    }
+
+    @Test func quietOnlyInTheFirstPartIsNotAGap() {
+        // A pause near the start, then a long run of voice with none: nothing to cut.
+        let samples = Self.vowel(0.1) + Self.gap(0.2) + Self.vowel(1.2)
+        #expect(SpeechTail.cutAtGap(samples, sampleRate: Self.rate) == nil)
+    }
+
+    @Test func quietIsMeasuredAgainstTheLoudest() throws {
+        // Loud speech, with a hiss between the words louder than the old fixed floor but under 4%
+        // of the loudest: still a gap.
+        var noise = SeededNoise(seed: 11)
+        let loud = Self.vowel(0.5).map { $0 * 3 }
+        let hiss = (0..<Int(0.12 * Self.rate)).map { _ in noise.next() * 0.025 }
+        #expect(SpeechTail.rms(hiss[...]) > SpeechTail.quiet)
+        let samples = loud + hiss + Self.vowel(0.3).map { $0 * 3 }
+        let cut = try #require(SpeechTail.cutAtGap(samples, sampleRate: Self.rate))
+        #expect(cut >= loud.count && cut < loud.count + hiss.count)
+        // The same hiss between quiet speech is not quiet enough to be a gap.
+        let soft = Self.vowel(0.5).map { $0 * 0.1 } + hiss + Self.vowel(0.3).map { $0 * 0.1 }
+        #expect(SpeechTail.cutAtGap(soft, sampleRate: Self.rate) == nil)
+    }
+
     @Test func noGapMeansNoCut() {
         #expect(SpeechTail.cutAtGap(Self.vowel(0.8), sampleRate: Self.rate) == nil)
-        // A stop inside a word is too short to be a gap.
-        #expect(SpeechTail.cutAtGap(Self.vowel(0.4) + Self.gap(0.03) + Self.vowel(0.3), sampleRate: Self.rate) == nil)
         #expect(SpeechTail.cutAtGap(Self.gap(0.5), sampleRate: Self.rate) == nil)
         #expect(SpeechTail.cutAtGap([], sampleRate: Self.rate) == nil)
     }

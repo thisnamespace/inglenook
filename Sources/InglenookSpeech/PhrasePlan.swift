@@ -42,13 +42,15 @@ public enum PhrasePlan {
     }
 
     /// The word a greeting is said before, so it is said whole, as if the sentence went on, and is
-    /// then cut off in the quiet gap (`SpeechTail.cutAtGap`). It starts with a t, which leaves a
-    /// real gap before it.
-    public static let carrier = "Tom"
+    /// then cut off in the quiet gap (`SpeechTail.cutAtGap`). Measured on the model's voices
+    /// (26 Dec 2026, 19:35 UTC): it starts with a p, which leaves a real gap before it.
+    public static let carrier = "please"
 
-    /// "Good morning!" as the model is given it: "Good morning, Tom."
-    public static func carried(_ greeting: String) -> String {
+    /// "Good morning!" as the model is given it: "Good morning, please." Nil for "Hey", which the
+    /// model runs into the next word with no gap, so it is said plainly.
+    public static func carried(_ greeting: String) -> String? {
         var trimmed = Substring(greeting.trimmingCharacters(in: .whitespaces))
+        guard !trimmed.lowercased().hasPrefix("hey") else { return nil }
         while let last = trimmed.last, !last.isLetter, !last.isNumber { trimmed = trimmed.dropLast() }
         return "\(trimmed), \(carrier)."
     }
