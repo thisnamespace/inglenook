@@ -14,8 +14,8 @@ struct WeatherTests {
         #expect(policy.cloudVisibility(for: .weather, yourKey: true) == CloudVisibility.none)
     }
 
-    @Test func aLookUpIsForTheAreaAndNotTheHouse() {
-        let area = WeatherRules.area(GeoPoint(latitude: 53.812_345, longitude: -1.576_543))
+    @Test func aLookUpIsForTheAreaAndNotTheHouse() throws {
+        let area = WeatherRules.area(try #require(GeoPoint(latitude: 53.812_345, longitude: -1.576_543)))
         #expect(area == GeoPoint(latitude: 53.81, longitude: -1.58))
     }
 
