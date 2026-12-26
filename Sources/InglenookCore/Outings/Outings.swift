@@ -352,4 +352,19 @@ public struct OutingBook: Codable, Sendable, Equatable {
 
     /// One person's days out, newest first, for their page.
     public func outings(for person: UUID) -> [Outing] { outings.filter { $0.who.contains(person) }.reversed() }
+
+    /// The kinds of place one person loved, the most loved first and then in the order they were first
+    /// loved. Plain code, on this device: what "What have you noticed?" shows before any AI is asked.
+    public func lovedKinds(for person: UUID) -> [OutingKind] {
+        var counts: [OutingKind: Int] = [:]
+        var order: [OutingKind] = []
+        for outing in outings where outing.rating(for: person) == .loved {
+            if counts[outing.place.kind] == nil { order.append(outing.place.kind) }
+            counts[outing.place.kind, default: 0] += 1
+        }
+        return order.enumerated().sorted { lhs, rhs in
+            let (l, r) = (counts[lhs.element] ?? 0, counts[rhs.element] ?? 0)
+            return l != r ? l > r : lhs.offset < rhs.offset
+        }.map(\.element)
+    }
 }

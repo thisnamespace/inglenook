@@ -169,6 +169,21 @@ struct OutingTests {
         #expect(book.likeToOffer(profiles: [Self.alex]) == nil)
     }
 
+    @Test func whatEachPersonLovedIsSeenWithNoAI() {
+        var book = OutingBook.empty
+        #expect(book.lovedKinds(for: Self.sam.id).isEmpty)
+        book.set(Outing(place: Self.farm, day: "2027-04-01", who: [Self.sam.id, Self.pip.id],
+                        ratings: [Self.sam.id: .loved, Self.pip.id: .fine], asked: true))
+        book.set(Outing(place: Self.castle, day: "2027-04-02", who: [Self.sam.id], ratings: [Self.sam.id: .loved], asked: true))
+        book.set(Outing(place: OutingPlace(name: "Moat Hall", kind: .castle), day: "2027-04-03", who: [Self.sam.id],
+                        ratings: [Self.sam.id: .loved], asked: true))
+        book.set(Outing(place: Self.wood, day: "2027-04-04", who: [Self.sam.id], ratings: [Self.sam.id: .notForMe], asked: true))
+        // Castles twice, so first; the farm once; the wood not at all.
+        #expect(book.lovedKinds(for: Self.sam.id) == [.castle, .farm])
+        #expect(book.lovedKinds(for: Self.pip.id).isEmpty)
+        #expect(book.lovedKinds(for: Self.alex.id).isEmpty)
+    }
+
     @Test func deletingSomeoneForgetsTheirRatings() throws {
         var book = OutingBook.empty
         book.set(Outing(place: Self.castle, day: "2027-04-01", who: [Self.alex.id, Self.sam.id], ratings: [Self.sam.id: .loved], asked: true))

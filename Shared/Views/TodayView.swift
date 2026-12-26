@@ -264,7 +264,7 @@ struct TodayView: View {
             .sheet(isPresented: $showingNow) { NowView() }
             .sheet(isPresented: $sharingDay) { DayShareSheet() }
             .sheet(isPresented: $sitting) { SitWithMeView() }
-            .sheet(isPresented: $findingDayOut) { DaysOutView() }
+            .sheet(isPresented: $findingDayOut) { DaysOutView(inSheet: true) }
             .sheet(isPresented: $findingTime, onDismiss: { Task { await model.refresh() } }) { FindTimeView() }
             // "Read this in Inglenook": Capture picks the item up. If Capture is off, it is dropped unread.
             .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in

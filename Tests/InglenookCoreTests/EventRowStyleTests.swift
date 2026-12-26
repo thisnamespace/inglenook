@@ -74,4 +74,32 @@ struct EventRowStyleTests {
         #expect(EventRowStyle.clashLine(for: swim, in: [ClashDetector.clashes(in: [long, swim])].flatMap { $0 })
                 == "Clashes with Party")
     }
+
+    @Test func aLongOtherTitleIsCutOnTheRow() {
+        #expect(EventRowStyle.shortTitle("Vet, Pip's rabbit has her yearly check and her claws clipped") == "Vet")
+        #expect(EventRowStyle.shortTitle("Piano") == "Piano")
+        #expect(EventRowStyle.shortTitle("  Piano 4821  ") == "Piano 4821")
+        // No comma: cut at the last space within about 24 characters.
+        #expect(EventRowStyle.shortTitle("Parents' evening at Sample Primary School") == "Parents' evening at\u{2026}")
+        // A first part that is still long is cut too.
+        #expect(EventRowStyle.shortTitle("Swimming gala at the leisure centre, lanes 3 and 4")
+                == "Swimming gala at the\u{2026}")
+        // One long word is cut where it reaches the limit.
+        #expect(EventRowStyle.shortTitle("Supercalifragilisticexpialidocious") == "Supercalifragilisticexpi\u{2026}")
+        // A title that starts with a comma keeps its words.
+        #expect(EventRowStyle.shortTitle(", Football") == ", Football")
+        // Exactly 24 characters stays whole.
+        #expect(EventRowStyle.shortTitle("Football training at ten") == "Football training at ten")
+    }
+
+    @Test func theRowSaysTheClashShortAndTheEventSaysItWhole() {
+        let vet = event("1", "Vet, Pip's rabbit has her yearly check and her claws clipped", at: 0)
+        let swim = event("2", "Swimming", at: 0.5)
+        let clashes = ClashDetector.clashes(in: [vet, swim])
+        #expect(EventRowStyle.shortClashLine(for: swim, in: clashes) == "Clashes with Vet")
+        #expect(EventRowStyle.clashLine(for: swim, in: clashes)
+                == "Clashes with Vet, Pip's rabbit has her yearly check and her claws clipped")
+        #expect(EventRowStyle.shortClashLine(for: vet, in: clashes) == "Clashes with Swimming")
+        #expect(EventRowStyle.shortClashLine(for: event("3", "Chess", at: 5), in: clashes) == nil)
+    }
 }

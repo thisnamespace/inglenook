@@ -70,4 +70,34 @@ public enum EventRowStyle {
         guard !titles.isEmpty else { return nil }
         return "Clashes with \(list(titles))"
     }
+
+    /// About how long the other title may be on a row before it is cut (design pass, 5.5).
+    public static let shortTitleLength = 24
+
+    /// The other event's title as a row on Today or the Board says it: up to its first comma, and
+    /// then no longer than about `shortTitleLength` characters, cut at a space where there is one,
+    /// with an ellipsis. "Vet, Pip's rabbit has her yearly check" is "Vet". The opened event and
+    /// VoiceOver keep the whole title.
+    public static func shortTitle(_ title: String) -> String {
+        var text = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let comma = text.firstIndex(of: ",") {
+            let head = text[..<comma].trimmingCharacters(in: .whitespacesAndNewlines)
+            if !head.isEmpty { text = head }
+        }
+        guard text.count > shortTitleLength else { return text }
+        let cut = text.prefix(shortTitleLength)
+        // At a space, unless that leaves less than half: one long word is cut where it reaches the limit.
+        if let space = cut.lastIndex(of: " "), cut.distance(from: cut.startIndex, to: space) >= shortTitleLength / 2 {
+            return cut[..<space].trimmingCharacters(in: .whitespaces) + "\u{2026}"
+        }
+        return cut.trimmingCharacters(in: .whitespaces) + "\u{2026}"
+    }
+
+    /// The clash line as a row on Today or the Board shows it, each other title shortened:
+    /// "Clashes with Vet". Nil when there is no clash. Say `clashLine` to VoiceOver.
+    public static func shortClashLine(for event: FamilyEvent, in clashes: [Clash]) -> String? {
+        let titles = clashing(with: event, in: clashes).map { shortTitle($0.title) }
+        guard !titles.isEmpty else { return nil }
+        return "Clashes with \(list(titles))"
+    }
 }

@@ -331,6 +331,8 @@ private struct BoardEventWords {
             .words(range: false) { $0.formatted(.dateTime.hour().minute()) }
     }
     var clash: String? { EventRowStyle.clashLine(for: event, in: clashes) }
+    /// What the Board shows: each other title cut at its first comma or about 24 characters.
+    var shortClash: String? { EventRowStyle.shortClashLine(for: event, in: clashes) }
     var leave: String? { leaveBy[event.id].map { LeaveByPlanner.label($0, calendar: .current) } }
     var isOnNow: Bool { !event.isAllDay && event.start <= now && event.end > now }
 
@@ -359,7 +361,8 @@ private struct BoardEventNotes: View {
         if saysClash, let clash = words.clash {
             // Said in words; the colour and the symbol only support it.
             Label {
-                Text(clash)
+                // Short on the Board, whole for VoiceOver.
+                Text(words.shortClash ?? clash).accessibilityLabel(clash)
             } icon: {
                 Image(systemName: "exclamationmark.triangle.fill")
             }
