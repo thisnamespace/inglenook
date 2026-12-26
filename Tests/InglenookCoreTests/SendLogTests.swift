@@ -45,6 +45,13 @@ struct SendLogTests {
         }
     }
 
+    @Test func aHandOverSaysSoAndNeverAnswered() {
+        let line = EgressRecord(host: "claude.ai", purpose: "Continue in Claude", sources: [], bytesSent: 40, outcome: .handedOver)
+        #expect(SendLog.outcomeText(line) == "Handed over to the app")
+        #expect(Set(SendOutcome.allCases.map { SendLog.outcomeText(EgressRecord(host: "h", purpose: "p", sources: [], bytesSent: 0, outcome: $0)) }).count
+            == SendOutcome.allCases.count)
+    }
+
     @Test func aLineStillSendingLongAfterSaysNoAnswerCame() {
         let record = line()
         #expect(SendLog.outcomeText(record, now: start.addingTimeInterval(SendLog.noAnswerAfter + 1))

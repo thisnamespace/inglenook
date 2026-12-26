@@ -1833,7 +1833,7 @@ final class AppModel {
     /// If Inglenook locked while the share sheet was open, the line waits in memory until the next unlock.
     func recordHandover(_ handover: Handover, to destination: String) {
         let record = EgressRecord(host: destination, purpose: "Continue in Claude", sources: handover.sources,
-                                  bytesSent: handover.text.utf8.count)
+                                  bytesSent: handover.text.utf8.count, outcome: .handedOver)
         recordSend(record)
     }
 
@@ -2495,7 +2495,8 @@ final class AppModel {
 
     func recordConnector(tool: String, sources: [ConnectorID]) {
         guard !sources.isEmpty else { return }
-        let record = EgressRecord(host: "AI app on this Mac", purpose: "Connector: \(tool)", sources: sources, bytesSent: 0)
+        let record = EgressRecord(host: "AI app on this Mac", purpose: "Connector: \(tool)", sources: sources, bytesSent: 0,
+                                  outcome: .handedOver)
         change { $0.record(record) }
     }
 

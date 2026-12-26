@@ -15,6 +15,9 @@ public enum SendOutcome: String, Codable, Sendable, CaseIterable {
     /// No answer came: the connection failed or was stopped.
     case failed
     case timedOut
+    /// Given to another app, which sends it on itself: the Claude app, or an AI app on the Mac
+    /// reading through the connector. No answer comes back to Inglenook.
+    case handedOver
 
     /// How a send that threw ended, or nil when nothing left the device: the network guard refused
     /// it before it went.
@@ -47,6 +50,7 @@ public enum SendLog {
         case .refused: return "Refused: it answered with an error"
         case .failed: return "Failed: no answer came back"
         case .timedOut: return "Timed out: no answer in time"
+        case .handedOver: return "Handed over to the app"
         }
     }
 
