@@ -66,7 +66,7 @@ struct OutingTests {
 
     @Test func freeOnlyKeepsToPlacesThatUsuallyAre() {
         #expect(Self.ideas(Self.plan([Self.alex], budget: .free)).map(\.place) == [Self.wood])
-        #expect(OutingScorer.kinds(for: Self.plan([Self.alex], budget: .free), book: .empty, calendar: Self.utc).allSatisfy(\.usuallyFree))
+        #expect(OutingScorer.kinds(for: Self.plan([Self.alex], budget: .free), book: .empty, calendar: Self.utc).allSatisfy { $0.usuallyFree })
     }
 
     @Test func rainMovesThingsIndoors() {
