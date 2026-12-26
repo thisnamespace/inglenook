@@ -65,6 +65,9 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var answered: Set<String> = []
     /// When the notification carrying `OutsideHint.line` comes, so the line is given once. Only a time.
     public var outsideHintAt: Date?
+    /// How Inglenook looks on this device (`Look`). Standard sets no colour of its own. A name, and
+    /// nothing about the family.
+    public var look: Look = .standard
 
     public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false,
                 keepConversations: ConversationKeep = .standard, welcomeSeen: Bool = false,
@@ -78,7 +81,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     public static let standard = AppSettings()
 
-    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered, outsideHintAt }
+    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered, outsideHintAt, look }
 
     /// A choice this build can't read, from a newer one, falls back to the stricter one: locking at
     /// once, and keeping no conversation. A vault saved before conversations could be kept has no
@@ -97,5 +100,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         toDoGrouping = (try? c.decodeIfPresent(ToDoGrouping.self, forKey: .toDoGrouping)) ?? .dueDate
         answered = (try? c.decodeIfPresent(Set<String>.self, forKey: .answered)) ?? []
         outsideHintAt = try? c.decodeIfPresent(Date.self, forKey: .outsideHintAt)
+        // A look this build doesn't have is the standard one.
+        look = (try? c.decodeIfPresent(Look.self, forKey: .look)) ?? .standard
     }
 }
