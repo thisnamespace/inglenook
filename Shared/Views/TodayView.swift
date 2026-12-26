@@ -67,9 +67,11 @@ struct TodayView: View {
                 ? selectedDay.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
                 : selectedDay.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
         }
+        // The day in full and the month short: "Wednesday 30 December" left no room for Now and
+        // More beside it, and iOS moved them into the bar's overflow menu (26 Dec 2026).
         return sameYear
-            ? selectedDay.formatted(.dateTime.weekday(.wide).day().month(.wide))
-            : selectedDay.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
+            ? selectedDay.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
+            : selectedDay.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).year())
     }
 
     /// The week's name under the title, on today and on the first day of each week: "Week A".
@@ -309,62 +311,76 @@ struct TodayView: View {
     }
 
     /// Now, the More menu and Add event.
-    @ViewBuilder private var actions: some View {
+    /// Today's buttons. Add event has the high visibility priority: with a long day in the title
+    /// ("Wednesday 30 December") iOS moved it into the bar's own overflow menu (26 Dec 2026).
+    @ToolbarContentBuilder private var actions: some ToolbarContent {
         // Now, as a clock: a word on the toolbar's glass fails the audit. Only on today,
         // which is where now is, and so the bar keeps room for Today and Add on another day.
         if model.extraSupport.has(.nowView), showsToday {
-            Button { showingNow = true } label: {
-                Label("Now", systemImage: "clock")
+            ToolbarItem(placement: .primaryAction) {
+                Button { showingNow = true } label: {
+                    Label("Now", systemImage: "clock")
+                }
+                .accessibilityHint("Shows only what is on, the one thing to do, and what is next")
             }
-            .accessibilityHint("Shows only what is on, the one thing to do, and what is next")
         }
         // The rest in one menu, as in Apple's apps, so the bar keeps to what's used most.
         if model.captureOn || calendarOn || !tools.isEmpty {
-            Menu {
-                if calendarOn {
-                    Button {
-                        findingTime = true
-                    } label: {
-                        Label("Find a time", systemImage: "calendar.badge.clock")
-                    }
-                    .accessibilityHint("Finds when everyone is free")
-                    Button {
-                        sharingDay = true
-                    } label: {
-                        Label("Share the day", systemImage: "square.and.arrow.up")
-                    }
+            ToolbarItem(placement: .primaryAction) {
+                moreMenu
+            }
+            .keptInBar(first: false)
+        }
+        if calendarOn {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    // On the day on show, so an event for Saturday starts on Saturday.
+                    editor = EditorSeed(draft: model.blankDraft(on: selectedDay))
+                } label: {
+                    Label("Add event", systemImage: "plus")
                 }
-                if model.captureOn {
-                    Button {
-                        capturing = true
-                    } label: {
-                        Label("Capture", systemImage: "text.viewfinder")
-                    }
+                .keyboardShortcut("n")
+            }
+            .keptInBar(first: true)
+        }
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            if calendarOn {
+                Button {
+                    findingTime = true
+                } label: {
+                    Label("Find a time", systemImage: "calendar.badge.clock")
                 }
-                // Clean up, Find and Tidy are things to do, so they are here and not in Settings.
-                if !tools.isEmpty {
-                    Section {
-                        ForEach(tools, id: \.self) { item in
-                            Button {
-                                tool = item
-                            } label: {
-                                Label(item.menuTitle, systemImage: item.systemImage)
-                            }
+                .accessibilityHint("Finds when everyone is free")
+                Button {
+                    sharingDay = true
+                } label: {
+                    Label("Share the day", systemImage: "square.and.arrow.up")
+                }
+            }
+            if model.captureOn {
+                Button {
+                    capturing = true
+                } label: {
+                    Label("Capture", systemImage: "text.viewfinder")
+                }
+            }
+            // Clean up, Find and Tidy are things to do, so they are here and not in Settings.
+            if !tools.isEmpty {
+                Section {
+                    ForEach(tools, id: \.self) { item in
+                        Button {
+                            tool = item
+                        } label: {
+                            Label(item.menuTitle, systemImage: item.systemImage)
                         }
                     }
                 }
-            } label: {
-                Label("More", systemImage: "ellipsis.circle")
             }
-        }
-        if calendarOn {
-            Button {
-                // On the day on show, so an event for Saturday starts on Saturday.
-                editor = EditorSeed(draft: model.blankDraft(on: selectedDay))
-            } label: {
-                Label("Add event", systemImage: "plus")
-            }
-            .keyboardShortcut("n")
+        } label: {
+            Label("More", systemImage: "ellipsis.circle")
         }
     }
 
@@ -847,4 +863,17 @@ struct WaitingForYouLabel: View {
 struct ConfirmFeedback: Equatable {
     let id = UUID()
     let refused: Bool
+}
+
+private extension ToolbarContent {
+    /// Keeps an item out of the bar's overflow menu longer than the system would: first for Add
+    /// event, then the More menu. iOS only, where the bar runs out of room; the Mac's window
+    /// toolbar has space, and the API is newer than the Mac app's target.
+    func keptInBar(first: Bool) -> some ToolbarContent {
+        #if os(iOS)
+        return visibilityPriority(first ? .high : ToolbarItemVisibilityPriority(higherThan: .automatic))
+        #else
+        return self
+        #endif
+    }
 }
