@@ -9,9 +9,9 @@ import UserNotifications
 enum CheckInScheduler {
     /// Every ask's key already starts with this.
     static let prefix = LockScreenItem.checkInPrefix
-    static let category = "inglenook.checkin"
+    static let category = NotificationPreview.checkIn.category
     /// A routine's asks. Its Done ticks one step, which needs the vault, so it opens Inglenook.
-    static let routineCategory = "inglenook.checkin.routine"
+    static let routineCategory = NotificationPreview.checkInRoutine.category
     static let categories: Set<String> = [category, routineCategory]
     /// How far ahead to plan. Inglenook plans again at each unlock.
     static let daysAhead = 7
@@ -31,15 +31,27 @@ enum CheckInScheduler {
         let opens: UNNotificationActionOptions = [.foreground, .authenticationRequired]
         let later = UNNotificationAction(identifier: Action.later.rawValue, title: "Ask me in 10 minutes", options: opens)
         let skip = UNNotificationAction(identifier: Action.skip.rawValue, title: "Skip today", options: opens)
+        // Every category carries a placeholder, which iOS shows in place of the title and body while
+        // Show Previews hides them (`NotificationPreview`). No `.hiddenPreviewsShowTitle`, so the
+        // title is hidden too.
         let plain = UNNotificationCategory(
             identifier: category,
             actions: [UNNotificationAction(identifier: Action.tick.rawValue, title: "Done", options: []), later, skip],
-            intentIdentifiers: [])
+            intentIdentifiers: [],
+            hiddenPreviewsBodyPlaceholder: NotificationPreview.checkIn.placeholder,
+            options: [])
         let routine = UNNotificationCategory(
             identifier: routineCategory,
             actions: [UNNotificationAction(identifier: Action.done.rawValue, title: "Done", options: opens), later, skip],
-            intentIdentifiers: [])
-        UNUserNotificationCenter.current().setNotificationCategories([plain, routine])
+            intentIdentifiers: [],
+            hiddenPreviewsBodyPlaceholder: NotificationPreview.checkInRoutine.placeholder,
+            options: [])
+        // The briefing, each kind of nudge and the task timer: no buttons, only the placeholder.
+        let others = NotificationPreview.allCases.filter { $0 != .checkIn && $0 != .checkInRoutine }.map { preview in
+            UNNotificationCategory(identifier: preview.category, actions: [], intentIdentifiers: [],
+                                   hiddenPreviewsBodyPlaceholder: preview.placeholder, options: [])
+        }
+        UNUserNotificationCenter.current().setNotificationCategories(Set([plain, routine] + others))
     }
 
     /// Replaces every scheduled ask. Returns how many iOS holds afterwards, across the briefing,

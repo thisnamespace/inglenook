@@ -189,8 +189,9 @@ enum BriefingReader {
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: now)
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? now
-        let events = CalendarReader.events(store: EKEventStore(), from: start, to: end, personTags: settings.personTags,
-                                           hidden: settings.hidden, leavingOut: settings.onlyMe)
+        // Each event in no one's calendar goes to whoever "Who is it for?" chose, as in the app.
+        let events = settings.withOwners(CalendarReader.events(store: EKEventStore(), from: start, to: end, personTags: settings.personTags,
+                                                               hidden: settings.hidden, leavingOut: settings.onlyMe))
         // Leave-by times the app worked out while unlocked, under hashed keys (rule 10).
         let leaveBy = LeaveByPlanner.times(fromLockScreen: settings.leaveBy, events: events)
         return BriefingBuilder.build(for: now, events: events, level: settings.level, calendar: calendar, leaveBy: leaveBy,
@@ -225,8 +226,9 @@ extension BriefingReader {
         let start = calendar.startOfDay(for: now)
         let end = calendar.date(byAdding: .day, value: 2, to: start) ?? now
         let store = EKEventStore()
-        let events = CalendarReader.events(store: store, from: start, to: end, personTags: settings.personTags,
-                                           hidden: settings.hidden, leavingOut: settings.onlyMe)
+        // With "Who is it for?" applied, so a widget set to one person shows their events too.
+        let events = settings.withOwners(CalendarReader.events(store: store, from: start, to: end, personTags: settings.personTags,
+                                                               hidden: settings.hidden, leavingOut: settings.onlyMe))
         var colours: [String: CGColor] = [:]
         if settings.level == .details {
             for source in store.calendars(for: .event) {

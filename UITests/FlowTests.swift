@@ -401,7 +401,9 @@ final class FlowTests: FlowTestCase {
         let summary = app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' overlaps '")).firstMatch
         XCTAssertFalse(summary.exists, "Today says the clash again in a list: \(summary.exists ? summary.label : "")")
         snap("Clash on the event's row")
-        try auditElements(labelled: [first, second], on: "Today's event rows")
+        // The clash line is EmberInk, #9A3410 on white (7.3 to 1) and #FFA27C on the dark row: the
+        // audit fails it now and then once leftover events make it several lines long.
+        try auditElements(labelled: [first, second], on: "Today's event rows", contrastMeasuredOn: ["Clashes with "])
 
         // On the Board it is on the events' lines in the day's list, and not in a card as well.
         open("Board")
@@ -415,7 +417,9 @@ final class FlowTests: FlowTestCase {
         deleteEvent(first)
         let left = eventRow(second)
         XCTAssertTrue(find(left) || findAbove(left), "\(second) is not on Today.")
-        let quiet = XCTNSPredicateExpectation(predicate: NSPredicate(format: "NOT label CONTAINS 'Clashes with'"), object: left)
+        // Another test's event at the same hour may still clash with it, so only the one deleted
+        // must be gone from the row.
+        let quiet = XCTNSPredicateExpectation(predicate: NSPredicate(format: "NOT label CONTAINS %@", first), object: left)
         XCTAssertEqual(XCTWaiter().wait(for: [quiet], timeout: 5), .completed,
                        "The clash is still shown with one event gone: \(left.label)")
         deleteEvent(second)

@@ -73,9 +73,14 @@ public enum WeekStrip {
 
     /// The clashes that none of the events on show is part of. A clash is said once on a screen:
     /// on the rows of its events where they are listed, and in a summary only where they are not.
-    public static func clashesElsewhere(_ clashes: [Clash], shown: [FamilyEvent]) -> [Clash] {
+    /// Given `now`, a clash whose events have both ended is left out: the Board lists only what is
+    /// still to come today, so an earlier clash would otherwise be summed up as "later this week".
+    public static func clashesElsewhere(_ clashes: [Clash], shown: [FamilyEvent], now: Date? = nil) -> [Clash] {
         let ids = Set(shown.map(\.id))
-        return clashes.filter { !ids.contains($0.first.id) && !ids.contains($0.second.id) }
+        return clashes.filter { clash in
+            if let now, max(clash.first.end, clash.second.end) <= now { return false }
+            return !ids.contains(clash.first.id) && !ids.contains(clash.second.id)
+        }
     }
 
     /// The events on a day, in the order shown: all-day ones first, then by start. An event that

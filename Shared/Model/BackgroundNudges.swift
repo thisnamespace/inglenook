@@ -40,8 +40,9 @@ enum BackgroundNudges {
         let end = calendar.date(byAdding: .day, value: 7, to: start) ?? start
         let store = EKEventStore()
         // The calendars hidden in Inglenook are left out, as the app leaves them out.
-        let events = CalendarReader.events(store: store, from: start, to: end, personTags: settings.personTags,
-                                           hidden: settings.hidden, leavingOut: settings.onlyMe)
+        // Each event in no one's calendar goes to whoever "Who is it for?" chose, so clashes match the app's.
+        let events = settings.withOwners(CalendarReader.events(store: store, from: start, to: end, personTags: settings.personTags,
+                                                               hidden: settings.hidden, leavingOut: settings.onlyMe))
         await rebuildBriefing(settings: settings, events: events, store: store, now: now, calendar: calendar)
         guard CalendarReader.allowed, let plan = NudgeBuilder.background(now: now, lockScreen: settings, events: events, calendar: calendar) else { return }
 

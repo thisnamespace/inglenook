@@ -1,5 +1,6 @@
 import InglenookCore
 import SwiftUI
+import UserNotifications
 #if os(macOS)
 import AppKit
 #else
@@ -741,12 +742,25 @@ struct BrainKeySection: View {
 /// A key for a brain other than Standard, so it can be chosen for a feature.
 struct BrainKeyView: View {
     let kind: BrainKind
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         Form {
+            // A large title doesn't wrap, so at the accessibility sizes "ChatGPT (OpenAI)" was cut
+            // to "ChatGPT (Op…". There the title goes inline and the whole name is a heading here.
+            if textSize.isAccessibilitySize {
+                Text(kind.name)
+                    .font(.title.bold())
+                    .accessibilityAddTraits(.isHeader)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+            }
             BrainKeySection(kind: kind)
         }
         .navigationTitle(kind.name)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(textSize.isAccessibilitySize ? .inline : .automatic)
+        #endif
     }
 }
 
@@ -1210,7 +1224,9 @@ struct BriefingSettingsView: View {
                     #endif
                 }
             } footer: {
-                FooterText(explanation(for: briefing.level))
+                FooterText(([explanation(for: briefing.level)]
+                            + (briefing.level == .off ? [] : [showPreviews?.line, ShowPreviews.widgetsLine].compactMap { $0 }))
+                           .joined(separator: " "))
             }
 
             Section {
@@ -1257,6 +1273,20 @@ struct BriefingSettingsView: View {
             }
         }
         .navigationTitle("Briefing")
+        // iOS's Show Previews for Inglenook, read each time the screen opens, since it is changed in
+        // the Settings app. Notifications follow it, so this screen says what it is set to.
+        .task { showPreviews = await Self.readShowPreviews() }
+    }
+
+    @State private var showPreviews: ShowPreviews?
+
+    private static func readShowPreviews() async -> ShowPreviews? {
+        switch await UNUserNotificationCenter.current().notificationSettings().showPreviewsSetting {
+        case .always: .always
+        case .whenAuthenticated: .whenUnlocked
+        case .never: .never
+        @unknown default: nil
+        }
     }
 
     /// What sets a nudge off and when it comes, in full, behind How nudges work.

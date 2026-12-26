@@ -98,8 +98,8 @@ extension CheckInPlanner {
                 var title: String?
                 if level == .details {
                     switch checkIn.subject {
-                    case .own(let question): title = question
-                    case .reminder(let id): title = titles[id]
+                    case .own(let question): title = NeverOutside.title(question)
+                    case .reminder(let id): title = titles[id].map(NeverOutside.title)
                     }
                 }
                 items.append(LockScreenCheckIn(checkIn: checkIn.id, day: stamp(day, calendar), from: from, title: title))

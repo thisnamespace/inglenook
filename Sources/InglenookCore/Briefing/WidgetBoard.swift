@@ -86,7 +86,9 @@ public enum WidgetPeople {
     /// The people a widget may be set to, in order, or none below `.details`.
     public static func choices(_ settings: LockScreenSettings) -> [String] {
         guard settings.level == .details else { return [] }
-        return Array(Set(settings.personTags.values)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        // Each calendar's person, and each person an event was given to under "Who is it for?".
+        let names = Set(settings.personTags.values).union((settings.eventOwners ?? [:]).values)
+        return Array(names).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
     /// The key iOS keeps for a widget set to everyone. Never a hash, so never a person's key.

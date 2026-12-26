@@ -65,8 +65,8 @@ extension AppModel {
         // Something from Shortcuts may be waiting too: the sheet reads both together.
         let pending = IntentInbox.shared.pendingCapture
         let joined = [pending?.text, text].compactMap { $0 }.joined(separator: "\n\n")
-        // Both were screened already, the shared text by the extension, where Read it anyway may
-        // have kept a line on purpose, so nothing more is left out here.
+        // Both were screened already, the shared text by the extension, which never seals a line
+        // with a code (answer 36), so nothing more is left out here.
         if case .success(var handover) = CaptureHandover.make(text: joined, file: pending?.file, readCodes: true) {
             handover.leftOut = pending?.leftOut ?? 0
             IntentInbox.shared.pendingCapture = handover

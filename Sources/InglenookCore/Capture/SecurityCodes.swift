@@ -3,8 +3,10 @@ import Foundation
 // Security codes are never kept (Michael's decisions of 26 Dec 2026). Before anything shared is
 // sealed to Capture's inbox, read from a chat or a screenshot, or read in an email, plain code looks
 // for one-time codes, sign-in and reset links and bank security messages. Only the line that holds
-// one is left out, and the rest is read; Capture says why, and offers "Read it anyway" where the
-// words are still on the sheet. Years, dates, times, phone numbers, prices, reference numbers and
+// one is left out, and the rest is read. Capture's sheet in the app says why, and offers "Read it
+// anyway", which reads the line from memory and keeps nothing. The share sheet offers nothing of the
+// kind: a line with a code is never sealed into Capture's inbox (Michael's answer 36, 26 Dec 2026),
+// so it says the line can be typed into Inglenook by hand instead. Years, dates, times, phone numbers, prices, reference numbers and
 // room numbers are not codes. Nothing about what a line said is logged: these functions return the
 // text that stays and how many lines went, and nothing else.
 //
@@ -85,7 +87,8 @@ public enum SecurityCodes {
         public var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
-    /// The button that reads the lines left out after all, where the words are still on the sheet.
+    /// The button on Capture's sheet in the app that reads the lines left out after all, from memory.
+    /// Never on the share sheet, where a line with a code would have to be sealed into the inbox.
     public static let readAnyway = "Read it anyway"
 
     /// Why some lines weren't read, for Capture and the share sheet.
@@ -95,19 +98,42 @@ public enum SecurityCodes {
             : "Inglenook left out \(leftOut) lines that look like one-time codes or sign-in messages, so they aren't read or kept."
     }
 
+    /// What the share sheet says when it left lines out. There is no Read it anyway there: the line
+    /// is never sealed, so it can only be typed into Inglenook by hand.
+    /// - Parameter keptRest: the other lines were sealed for Inglenook.
+    public static func leftOutOfShare(_ leftOut: Int, keptRest: Bool) -> String {
+        let why = leftOut == 1
+            ? "Inglenook left out 1 line because it looks like a security code. Security codes are never kept or passed on."
+            : "Inglenook left out \(leftOut) lines because they look like security codes. Security codes are never kept or passed on."
+        let byHand = leftOut == 1
+            ? "If it isn't a code, type it into Inglenook by hand."
+            : "If they aren't codes, type them into Inglenook by hand."
+        let rest = keptRest ? "The rest is waiting for Inglenook." : "Nothing else was shared, so nothing is kept."
+        return "\(why) \(byHand) \(rest)"
+    }
+
     /// Takes out each line that holds a code, a sign-in or reset link, or a bank security message.
     /// Every other line stays as it was, in order.
     public static func screen(_ text: String) -> Screened {
         let lines = text.components(separatedBy: .newlines)
-        var staying: [String] = []
-        var leftOut = 0
+        var going = Set<Int>()
+        let blank = lines.map { $0.trimmingCharacters(in: .whitespaces).isEmpty }
         for (index, line) in lines.enumerated() {
-            let before = index > 0 ? lines[index - 1] : nil
-            let after = index + 1 < lines.count ? lines[index + 1] : nil
-            if isSecurityLine(line, before: before, after: after) { leftOut += 1 } else { staying.append(line) }
+            // The nearest lines with words, over any blank ones: "Your code:", a gap, "482913".
+            let before = lines.indices.prefix(index).last { !blank[$0] }.map { lines[$0] }
+            let after = lines.indices.suffix(from: index + 1).first { !blank[$0] }.map { lines[$0] }
+            if isSecurityLine(line, before: before, after: after) { going.insert(index) }
         }
-        guard leftOut > 0 else { return Screened(text: text, leftOut: 0) }
-        return Screened(text: staying.joined(separator: "\n"), leftOut: leftOut)
+        guard !going.isEmpty else { return Screened(text: text, leftOut: 0) }
+        // A line just above one that goes, and that only introduces the code, goes with it:
+        // "Your code:", "Verification code", "Your one-time passcode is" (answer 39).
+        for index in going.sorted() {
+            var above = index - 1
+            while above >= 0, lines[above].trimmingCharacters(in: .whitespaces).isEmpty { above -= 1 }
+            if above >= 0, !going.contains(above), isCodeLabel(lines[above]) { going.insert(above) }
+        }
+        let staying = lines.enumerated().filter { !going.contains($0.offset) }.map(\.element)
+        return Screened(text: staying.joined(separator: "\n"), leftOut: going.count)
     }
 
     /// The words that stay of something shared, or nil when nothing does. Only the lines with a
@@ -177,6 +203,32 @@ public enum SecurityCodes {
             let before = text[..<word.lowerBound].split(whereSeparator: { !$0.isLetter }).last.map { $0.lowercased() } ?? ""
             return !(text[word].lowercased().hasPrefix("code") && ordinaryCodes.contains(before))
         }
+    }
+
+    /// Words a line that only introduces a code is made of: "Your code:", "Here is your
+    /// verification code", "Your one-time passcode is".
+    static let labelWords: Set<String> = [
+        "your", "the", "a", "an", "is", "are", "here", "here's", "heres", "this", "use", "enter", "type", "below",
+        "following", "new", "temporary", "single-use", "one-time", "one", "time", "onetime", "code", "codes", "pin",
+        "otp", "passcode", "password", "verification", "verify", "security", "login", "log", "log-in", "in", "sign",
+        "sign-in", "signin", "authentication", "auth", "access", "confirmation", "2fa", "two-factor", "two", "factor",
+        "for", "to", "my", "our", "account", "number", "it", "please"
+    ]
+
+    /// True when a line does nothing but introduce a code: it talks of one, holds no code, number
+    /// or date of its own, and is made of `labelWords`, with at most one other word (a name, as in
+    /// "Your ParentPay code:"). "Bring your PIN to swimming on Tuesday" is not a label.
+    static func isCodeLabel(_ line: String) -> Bool {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty, talksOfACode(trimmed), codes(in: trimmed).isEmpty else { return false }
+        let words = trimmed.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+            .split(whereSeparator: { $0.isWhitespace })
+            .map { $0.trimmingCharacters(in: CharacterSet.punctuationCharacters.subtracting(CharacterSet(charactersIn: "-'"))) }
+            .filter { !$0.isEmpty }
+        guard !words.isEmpty, words.count <= 8 else { return false }
+        // A number that isn't "2fa": a date or a time, so it says something of its own.
+        guard !words.contains(where: { $0 != "2fa" && $0.contains(where: \.isNumber) }) else { return false }
+        return words.filter { !labelWords.contains($0) }.count <= 1
     }
 
     /// True when a line talks of a code, so a code on the line next to it is one.

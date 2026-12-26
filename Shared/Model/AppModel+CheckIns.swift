@@ -411,6 +411,8 @@ extension AppModel {
             #endif
         }
         InglenookShortcuts.updateAppShortcutParameters()
+        // The asks were just replaced, so the first notification's line goes on again if it was on one.
+        await placeOutsideHint()
         #if DEBUG
         print("Inglenook: \(asks.count) check-in asks scheduled, \(pending) requests pending in all")
         #endif

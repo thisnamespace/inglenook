@@ -355,6 +355,7 @@ public struct Vault: Codable, Sendable, Equatable {
             clashNudges: nudges.newClash ? nudgeHistory.lockScreenCopy : nil,
             weekCycle: weekCycle,
             hiddenCalendars: hiddenCalendars.hidden,
+            eventOwners: eventOwners.lockScreenNames(profiles: profiles),
             privateCalendars: onlyMe.calendars)
     }
 

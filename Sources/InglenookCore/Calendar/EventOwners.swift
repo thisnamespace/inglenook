@@ -108,11 +108,36 @@ public struct EventOwners: Codable, Sendable, Equatable {
     /// of its own. A calendar's person always wins: the choice is only for a calendar with none.
     public func applied(to events: [FamilyEvent], profiles: ProfileBook) -> [FamilyEvent] {
         guard !entries.isEmpty else { return events }
-        func name(_ id: String) -> String? {
+        return Self.applied(to: events) { id in
             guard let entry = entry(for: id), let profile = profiles.profile(entry.profile) else { return nil }
             let name = profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
             return name.isEmpty ? nil : name
         }
+    }
+
+    /// Each choice as the lock screen keeps it: the event's key (identifier, or identifier and day)
+    /// to the person's name, so the widget, Siri and the background nudges give the event to them
+    /// as Today does (Michael's yes to question 18, 26 Dec 2026). Never a title or a time.
+    public func lockScreenNames(profiles: ProfileBook) -> [String: String] {
+        var names: [String: String] = [:]
+        for entry in entries {
+            guard let profile = profiles.profile(entry.profile) else { continue }
+            let name = profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !name.isEmpty { names[entry.event] = name }
+        }
+        return names
+    }
+
+    /// The person for an event from keys kept as `lockScreenNames` makes them: its day's first, then
+    /// the whole series'.
+    public static func name(for eventID: String, in names: [String: String]) -> String? {
+        let ref = EventOccurrenceRef(token: eventID)
+        if ref.day != nil, let day = names[ref.token] { return day }
+        return names[ref.identifier]
+    }
+
+    /// The events with `name` giving the person for each one whose calendar is no one's.
+    public static func applied(to events: [FamilyEvent], name: (String) -> String?) -> [FamilyEvent] {
         func unnamed(_ person: String?) -> Bool { (person?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "").isEmpty }
         return events.map { event in
             var event = event

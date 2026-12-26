@@ -1,0 +1,89 @@
+import Foundation
+
+// The one place that decides whether something may leave this phone for the family (Michael,
+// 26 Dec 2026). `FamilyReplica.share` asks it before anything is sealed, so no screen, brain or
+// skill can send around it.
+//
+// Never shared, whatever is asked: profiles and what is in them (allergies, ages, likes, notes),
+// health details, personal memory, gift ideas and "Bought", anything learned from an email, and
+// anything marked Only me. The item types have no field for most of these, and the gate refuses
+// the rest.
+
+/// What keeps an item on this phone, from everyone or from one adult. Only me (`OnlyMe`, on
+/// `feat/only-me`) takes this role once it is merged; until then nothing is marked.
+public protocol FamilyPrivateMarks: Sendable {
+    /// True when this item must not reach this adult. The family shares one zone, so an item
+    /// hidden from any adult in it is never sent at all.
+    func hides(_ item: FamilyItem, from adult: UUID) -> Bool
+}
+
+public struct NoPrivateMarks: FamilyPrivateMarks {
+    public init() {}
+    public func hides(_ item: FamilyItem, from adult: UUID) -> Bool { false }
+}
+
+/// Which of the shared kinds that need a switch are switched on, on this phone. Kept in the vault.
+public struct FamilySharingChoices: Codable, Sendable, Hashable {
+    /// Children's collections shared with the family, by collection id. None to start with.
+    public var collections: Set<UUID>
+
+    public init(collections: Set<UUID> = []) {
+        self.collections = collections
+    }
+
+    public static let none = FamilySharingChoices()
+}
+
+public enum FamilyShareGate {
+    /// Whether this item may be shared by this member now.
+    /// - Parameters:
+    ///   - me: the member sharing it.
+    ///   - members: the family as this phone knows it.
+    ///   - learnedFrom: for a fact, where Inglenook learned it, if it did.
+    public static func check(_ item: FamilyItem, me: UUID, members: [FamilyMember],
+                             choices: FamilySharingChoices = .none, marks: any FamilyPrivateMarks = NoPrivateMarks(),
+                             learnedFrom: LearningSource? = nil) -> FamilyRuleDecision {
+        let base = FamilyRules.mayShare(FamilyRules.content(of: item.kind), by: .user)
+        guard base == .allowed else { return base }
+        if learnedFrom == .email { return FamilyRules.mayShare(.fromEmail, by: .user) }
+        for adult in members where adult.role == .adult && adult.id != me {
+            if marks.hides(item, from: adult.id) { return FamilyRules.mayShare(.onlyMe, by: .user) }
+        }
+        let byID = Dictionary(members.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        func isChild(_ id: UUID) -> Bool { byID[id]?.role == .child }
+        switch item {
+        case .member(let member):
+            if member.role == .child, !member.devices.isEmpty { return .refused(FamilyRules.childrenHaveNoDevice) }
+        case .request(let request):
+            guard request.from == me else { return .refused("A request is sent by the person asking.") }
+            let ask = FamilyRules.mayAsk(byID[request.to], from: me)
+            guard ask == .allowed else { return ask }
+            if let person = request.forMember, byID[person] == nil { return .refused("They're not in the family.") }
+        case .answer(let answer):
+            guard answer.by == me else { return .refused("Only the person it was sent to can answer it.") }
+        case .star(let star):
+            guard isChild(star.childID) else { return .refused("Stars are shared for children only.") }
+        case .collection(let collection):
+            guard isChild(collection.childID) else { return .refused("Only a child's collection can be shared.") }
+            guard choices.collections.contains(collection.id) else {
+                return .refused("Sharing is off for this collection. Switch it on in Collections first.")
+            }
+        case .chore(let chore):
+            guard byID[chore.memberID] != nil else { return .refused("They're not in the family.") }
+        case .personTag(let tag):
+            guard byID[tag.memberID] != nil else { return .refused("They're not in the family.") }
+        case .eventOwner(let owner):
+            guard byID[owner.memberID] != nil else { return .refused("They're not in the family.") }
+        case .fact(let fact):
+            // Plain code catches the common words; `factNote` says the rest is for the user to keep back.
+            if fact.text.range(of: "allerg", options: [.caseInsensitive, .diacriticInsensitive]) != nil {
+                return FamilyRules.mayShare(.allergies, by: .user)
+            }
+            if SearchShield.hasPersonalHealth(fact.text) { return FamilyRules.mayShare(.health, by: .user) }
+        }
+        return .allowed
+    }
+
+    /// Said beside sharing a fact. Apple limits health information in iCloud.
+    public static let factNote = "Your family sees this on their phones. Keep health details and allergies out: Apple limits health information in iCloud, so Inglenook never shares it. Allergies are added on each adult's phone."
+}

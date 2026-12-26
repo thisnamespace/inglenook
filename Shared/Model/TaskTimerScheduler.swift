@@ -20,6 +20,7 @@ enum TaskTimerScheduler {
             content.title = words.title
             content.body = words.body
             content.sound = .default
+            content.categoryIdentifier = NotificationPreview.taskTimer.category
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: timer.ends.timeIntervalSince(now), repeats: false)
             try? await center.add(UNNotificationRequest(identifier: TaskTimer.notificationID, content: content, trigger: trigger))
         }

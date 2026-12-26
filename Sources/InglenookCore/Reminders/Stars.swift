@@ -128,6 +128,22 @@ public struct StarBook: Codable, Sendable, Equatable {
         return award
     }
 
+    /// Takes in a star another adult's phone shared (`SharedStarAward`). A chore that already earned
+    /// its stars that day on this phone earns nothing more, so ticked on both phones it is one star.
+    @discardableResult
+    public mutating func receive(person: String, choreID: String, day: String, stars: Int) -> StarAward? {
+        guard !awards.contains(where: { $0.choreID == choreID && $0.day == day }) else { return nil }
+        let award = StarAward(person: person, choreID: choreID, day: day, stars: min(max(stars, 1), StarBook.maxStarsPerChore))
+        awards.append(award)
+        if awards.count > StarBook.maxAwards {
+            for old in awards.prefix(awards.count - StarBook.maxAwards) {
+                carried[old.person, default: 0] += old.stars
+            }
+            awards.removeFirst(awards.count - StarBook.maxAwards)
+        }
+        return award
+    }
+
     /// Takes back the stars a chore earned on `day`.
     public mutating func undoAward(choreID: String, day: String) {
         awards.removeAll { $0.choreID == choreID && $0.day == day }

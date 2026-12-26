@@ -44,6 +44,8 @@ public struct FamilyDevice: Codable, Sendable, Hashable, Identifiable {
     }
 }
 
+/// Someone in the family: a name, a colour, adult or child, and an adult's devices. Never a
+/// profile, an allergy, a health detail or an age: those stay on each phone.
 public struct FamilyMember: Codable, Sendable, Hashable, Identifiable {
     public static let maxNameLength = 40
     public static let maxDevices = 6
@@ -51,17 +53,48 @@ public struct FamilyMember: Codable, Sendable, Hashable, Identifiable {
     public var id: UUID
     public var name: String
     public var colour: FamilyColour
+    /// An adult uses Inglenook on their own phone. A child has no phone or account in Inglenook:
+    /// an adult adds them once, and they are never sent an invite, a request or a safety code.
+    public var role: FamilyRules.Role
     public var devices: [FamilyDevice]
+    /// An adult's iCloud account in the share, as the transport names it, so the organiser can
+    /// take it off the share. Opaque, sealed with the rest of the record, and never shown.
+    public var accountReference: String?
 
-    public init(id: UUID = UUID(), name: String, colour: FamilyColour, devices: [FamilyDevice] = []) {
+    public static let maxAccountReferenceLength = 200
+
+    public init(id: UUID = UUID(), name: String, colour: FamilyColour, role: FamilyRules.Role = .adult,
+                devices: [FamilyDevice] = [], accountReference: String? = nil) {
         self.id = id
         self.name = name
         self.colour = colour
+        self.role = role
         self.devices = devices
+        self.accountReference = accountReference
     }
+
+    enum CodingKeys: String, CodingKey { case id, name, colour, role, devices, accountReference }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        colour = try c.decode(FamilyColour.self, forKey: .colour)
+        role = try c.decodeIfPresent(FamilyRules.Role.self, forKey: .role) ?? .adult
+        devices = try c.decodeIfPresent([FamilyDevice].self, forKey: .devices) ?? []
+        accountReference = try c.decodeIfPresent(String.self, forKey: .accountReference)
+    }
+
+    public var isChild: Bool { role == .child }
 
     func validate() throws {
         try FamilyLimits.text(name, max: Self.maxNameLength, what: "Name")
+        guard role == .adult || (devices.isEmpty && accountReference == nil) else {
+            throw FamilyModelError.invalid("A child has no devices or account in the family")
+        }
+        if let accountReference, accountReference.count > Self.maxAccountReferenceLength {
+            throw FamilyModelError.invalid("Account reference is too long")
+        }
         guard devices.count <= Self.maxDevices else { throw FamilyModelError.invalid("More than \(Self.maxDevices) devices") }
         guard Set(devices.map(\.id)).count == devices.count else { throw FamilyModelError.invalid("A device is listed twice") }
         for device in devices { try device.validate() }
@@ -222,14 +255,18 @@ public struct FamilyRequest: Codable, Sendable, Hashable, Identifiable {
     public var tool: String
     public var arguments: [String: String]
     public var createdAt: Date
+    /// Who it is for, when that isn't the person asked: such as a child's swimming lesson.
+    public var forMember: UUID?
 
-    public init(id: UUID = UUID(), from: UUID, to: UUID, tool: String, arguments: [String: String], createdAt: Date) {
+    public init(id: UUID = UUID(), from: UUID, to: UUID, tool: String, arguments: [String: String], createdAt: Date,
+                forMember: UUID? = nil) {
         self.id = id
         self.from = from
         self.to = to
         self.tool = tool
         self.arguments = arguments
         self.createdAt = createdAt
+        self.forMember = forMember
     }
 
     /// The proposal it becomes on the receiving phone, with the request's id.
@@ -249,8 +286,133 @@ public struct FamilyRequest: Codable, Sendable, Hashable, Identifiable {
     }
 }
 
+/// The answer to a "please add this" request, written only by the person it went to. Requests are
+/// append-only, so the answer is its own record and the request is never changed.
+public struct FamilyRequestAnswer: Codable, Sendable, Hashable {
+    public var requestID: UUID
+    public var state: FamilyRules.RequestState
+    /// The member who answered: always the request's `to`.
+    public var by: UUID
+
+    public init(requestID: UUID, state: FamilyRules.RequestState, by: UUID) {
+        self.requestID = requestID
+        self.state = state
+        self.by = by
+    }
+
+    func validate() throws {
+        guard state != .pending else { throw FamilyModelError.invalid("An answer can't be waiting") }
+    }
+}
+
+/// A child's star for a chore, on one day (Michael, 26 Dec 2026). The record is named after the
+/// chore and the day, so a chore ticked on both phones is one record and earns one star. No title:
+/// the reminder's external identifier, which is the same on every phone.
+public struct SharedStarAward: Codable, Sendable, Hashable {
+    public var childID: UUID
+    public var choreExternalID: String
+    /// "yyyy-MM-dd", as `StarBook.stamp` writes it.
+    public var day: String
+    public var stars: Int
+
+    public init(childID: UUID, choreExternalID: String, day: String, stars: Int) {
+        self.childID = childID
+        self.choreExternalID = choreExternalID
+        self.day = day
+        self.stars = stars
+    }
+
+    func validate() throws {
+        try FamilyLimits.text(choreExternalID, max: ChoreAssignment.maxIdentifierLength, what: "Reminder identifier")
+        try FamilyLimits.day(day)
+        guard (1...StarBook.maxStarsPerChore).contains(stars) else {
+            throw FamilyModelError.invalid("Stars must be 1 to \(StarBook.maxStarsPerChore)")
+        }
+    }
+}
+
+/// A child's collection, if an adult switches sharing on for it: what they have and want. There is
+/// no field for "Bought" or a price, so a present can't reach the family by accident.
+public struct SharedCollection: Codable, Sendable, Hashable, Identifiable {
+    public static let maxItems = 500
+    public static let maxNameLength = 100
+
+    public struct Item: Codable, Sendable, Hashable, Identifiable {
+        public var id: UUID
+        public var name: String
+        /// The product code, as typed or scanned.
+        public var code: String?
+        public var state: CollectionItem.State
+
+        public init(id: UUID, name: String, code: String? = nil, state: CollectionItem.State) {
+            self.id = id
+            self.name = name
+            self.code = code
+            self.state = state
+        }
+    }
+
+    /// The collection's own id, the same on every phone.
+    public var id: UUID
+    public var childID: UUID
+    public var name: String
+    public var items: [Item]
+
+    public init(id: UUID, childID: UUID, name: String, items: [Item]) {
+        self.id = id
+        self.childID = childID
+        self.name = name
+        self.items = items
+    }
+
+    /// The family's copy of a collection: names, codes and have or want, never "Bought".
+    public init(_ collection: ItemCollection, childID: UUID) {
+        let shared = collection.forSharing
+        self.init(id: shared.id, childID: childID, name: shared.name,
+                  items: shared.items.prefix(Self.maxItems).map {
+                      Item(id: $0.id, name: $0.name, code: $0.code?.value, state: $0.state)
+                  })
+    }
+
+    func validate() throws {
+        try FamilyLimits.text(name, max: Self.maxNameLength, what: "Collection name")
+        guard items.count <= Self.maxItems else { throw FamilyModelError.invalid("More than \(Self.maxItems) items") }
+        guard Set(items.map(\.id)).count == items.count else { throw FamilyModelError.invalid("An item is listed twice") }
+        for item in items { try FamilyLimits.text(item.name, max: CollectionItem.maxNameLength, what: "Item name") }
+    }
+}
+
+/// Who an event is for, chosen because its calendar is no one's: the choice, never the event
+/// (rule 6). Named by the event's external identifier, which is the same on every phone, and the
+/// day for one day of a repeating event.
+public struct SharedEventOwner: Codable, Sendable, Hashable {
+    public var eventExternalID: String
+    /// For one day of a repeating event, the day as `EventOccurrenceRef` writes it after the "#":
+    /// "2027-01-14", or "2027-01-14T16:00:00Z" for a timed one. Nil for all of it.
+    public var day: String?
+    public var memberID: UUID
+
+    public init(eventExternalID: String, day: String? = nil, memberID: UUID) {
+        self.eventExternalID = eventExternalID
+        self.day = day
+        self.memberID = memberID
+    }
+
+    func validate() throws {
+        try FamilyLimits.text(eventExternalID, max: ChoreAssignment.maxIdentifierLength, what: "Event identifier")
+        if let day {
+            guard (10...25).contains(day.count), EventOccurrenceRef(token: "x#" + day).day != nil else {
+                throw FamilyModelError.invalid("Day is not a date")
+            }
+        }
+    }
+}
+
 public enum FamilyItemKind: String, Codable, Sendable, CaseIterable {
     case member, personTag, chore, fact, request
+    // Added 26 Dec 2026 with Michael's yes: the answer to a request, children's stars, a child's
+    // collection and who an event is for.
+    case answer, star, collection, eventOwner
 }
 
 /// One shared item. Each is stored as its own record, so two phones editing different
@@ -261,6 +423,10 @@ public enum FamilyItem: Sendable, Hashable {
     case chore(ChoreAssignment)
     case fact(SharedFact)
     case request(FamilyRequest)
+    case answer(FamilyRequestAnswer)
+    case star(SharedStarAward)
+    case collection(SharedCollection)
+    case eventOwner(SharedEventOwner)
 
     public var kind: FamilyItemKind {
         switch self {
@@ -269,7 +435,15 @@ public enum FamilyItem: Sendable, Hashable {
         case .chore: .chore
         case .fact: .fact
         case .request: .request
+        case .answer: .answer
+        case .star: .star
+        case .collection: .collection
+        case .eventOwner: .eventOwner
         }
+    }
+
+    static func hashed(_ text: String) -> String {
+        SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     /// The record's name, the same on every phone. A chore's is a hash of the reminder's external
@@ -278,10 +452,14 @@ public enum FamilyItem: Sendable, Hashable {
         switch self {
         case .member(let member): "member.\(member.id.uuidString)"
         case .personTag(let tag): "tag.\(tag.id.uuidString)"
-        case .chore(let chore):
-            "chore." + SHA256.hash(data: Data(chore.reminderExternalID.utf8)).map { String(format: "%02x", $0) }.joined()
+        case .chore(let chore): "chore." + Self.hashed(chore.reminderExternalID)
         case .fact(let fact): "fact.\(fact.id.uuidString)"
         case .request(let request): "request.\(request.id.uuidString)"
+        case .answer(let answer): "answer.\(answer.requestID.uuidString)"
+        // The chore and the day, not the child or the phone: ticked on both phones, it is one star.
+        case .star(let star): "star." + Self.hashed(star.choreExternalID + "|" + star.day)
+        case .collection(let collection): "collection.\(collection.id.uuidString)"
+        case .eventOwner(let owner): "owner." + Self.hashed(owner.eventExternalID + "|" + (owner.day ?? ""))
         }
     }
 
@@ -292,6 +470,10 @@ public enum FamilyItem: Sendable, Hashable {
         case .chore(let chore): try chore.validate()
         case .fact(let fact): try fact.validate()
         case .request(let request): try request.validate()
+        case .answer(let answer): try answer.validate()
+        case .star(let star): try star.validate()
+        case .collection(let collection): try collection.validate()
+        case .eventOwner(let owner): try owner.validate()
         }
     }
 }
@@ -300,21 +482,37 @@ public enum FamilyItem: Sendable, Hashable {
 /// to the device id, and a delete beats an edit. This is the plain text that gets sealed.
 public struct FamilyRecord: Sendable, Hashable {
     public static let currentVersion = 1
-    /// The plan's records are a few hundred bytes; anything this size is refused unread.
-    public static let maxEncodedBytes = 16 * 1024
+    /// Most records are a few hundred bytes, and a shared collection of 500 items about 50 KB.
+    /// Anything over this is refused unread.
+    public static let maxEncodedBytes = 64 * 1024
 
     public var version: Int
     public var item: FamilyItem
     public var counter: UInt64
     public var deviceID: UUID
     public var deleted: Bool
+    /// The member who shared or last changed it, and when: "Shared by Sam, 14 January".
+    public var author: UUID?
+    public var at: Date?
+    /// Set when this edit brings back an item deleted at this counter, so its writer had seen the
+    /// delete. Without it, a delete beats an edit (`FamilyMerge`).
+    public var revivedFrom: UInt64?
 
-    public init(item: FamilyItem, counter: UInt64, deviceID: UUID, deleted: Bool = false) {
+    public init(item: FamilyItem, counter: UInt64, deviceID: UUID, deleted: Bool = false,
+                author: UUID? = nil, at: Date? = nil, revivedFrom: UInt64? = nil) {
         self.version = Self.currentVersion
         self.item = item
         self.counter = counter
         self.deviceID = deviceID
         self.deleted = deleted
+        self.author = author
+        self.at = at
+        self.revivedFrom = revivedFrom
+    }
+
+    /// What `FamilyMerge` compares.
+    public var stamp: FamilyMerge.Stamp {
+        FamilyMerge.Stamp(counter: counter, deviceID: deviceID, deleted: deleted, revivedFrom: revivedFrom)
     }
 
     /// The bytes to seal. Refuses an item that breaks a limit, so a bad one never leaves the phone.
@@ -370,6 +568,13 @@ public struct FamilyRecord: Sendable, Hashable {
         let chore: ChoreAssignment?
         let fact: SharedFact?
         let request: FamilyRequest?
+        let answer: FamilyRequestAnswer?
+        let star: SharedStarAward?
+        let collection: SharedCollection?
+        let eventOwner: SharedEventOwner?
+        let author: UUID?
+        let at: Date?
+        let revivedFrom: UInt64?
 
         init(_ record: FamilyRecord) {
             v = record.version
@@ -377,11 +582,18 @@ public struct FamilyRecord: Sendable, Hashable {
             counter = record.counter
             device = record.deviceID
             deleted = record.deleted
+            author = record.author
+            at = record.at
+            revivedFrom = record.revivedFrom
             if case .member(let value) = record.item { member = value } else { member = nil }
             if case .personTag(let value) = record.item { personTag = value } else { personTag = nil }
             if case .chore(let value) = record.item { chore = value } else { chore = nil }
             if case .fact(let value) = record.item { fact = value } else { fact = nil }
             if case .request(let value) = record.item { request = value } else { request = nil }
+            if case .answer(let value) = record.item { answer = value } else { answer = nil }
+            if case .star(let value) = record.item { star = value } else { star = nil }
+            if case .collection(let value) = record.item { collection = value } else { collection = nil }
+            if case .eventOwner(let value) = record.item { eventOwner = value } else { eventOwner = nil }
         }
 
         func record(kind: FamilyItemKind) throws -> FamilyRecord {
@@ -391,9 +603,14 @@ public struct FamilyRecord: Sendable, Hashable {
             case .chore: chore.map(FamilyItem.chore)
             case .fact: fact.map(FamilyItem.fact)
             case .request: request.map(FamilyItem.request)
+            case .answer: answer.map(FamilyItem.answer)
+            case .star: star.map(FamilyItem.star)
+            case .collection: collection.map(FamilyItem.collection)
+            case .eventOwner: eventOwner.map(FamilyItem.eventOwner)
             }
             guard let item else { throw FamilyModelError.invalid("No \(kind.rawValue) in the record") }
-            return FamilyRecord(item: item, counter: counter, deviceID: device, deleted: deleted)
+            return FamilyRecord(item: item, counter: counter, deviceID: device, deleted: deleted,
+                                author: author, at: at, revivedFrom: revivedFrom)
         }
     }
 }
@@ -402,5 +619,13 @@ enum FamilyLimits {
     static func text(_ value: String, max: Int, what: String) throws {
         guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw FamilyModelError.invalid("\(what) is empty") }
         guard value.count <= max else { throw FamilyModelError.invalid("\(what) is longer than \(max) characters") }
+    }
+
+    /// "yyyy-MM-dd", digits only.
+    static func day(_ value: String) throws {
+        let parts = value.split(separator: "-", omittingEmptySubsequences: false)
+        guard value.count == 10, parts.map(\.count) == [4, 2, 2], parts.allSatisfy({ $0.allSatisfy(\.isASCII) && $0.allSatisfy(\.isNumber) }) else {
+            throw FamilyModelError.invalid("Day is not yyyy-MM-dd")
+        }
     }
 }
