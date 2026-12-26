@@ -161,6 +161,45 @@ struct SecurityCodesTests {
         }
     }
 
+    /// Answer 39: a line just above a code that only introduces it goes with it.
+    @Test(arguments: [
+        ("Your code:\n482913\nParty on Saturday at 2", "Party on Saturday at 2", 2),
+        ("Verification code\n48 29 13\nParty on Saturday at 2", "Party on Saturday at 2", 2),
+        ("Your one-time passcode is\n739104\nParty on Saturday at 2", "Party on Saturday at 2", 2),
+        ("Here is your ParentPay login code:\n\nA7K-9QX\nParty on Saturday at 2", "\nParty on Saturday at 2", 2),
+        ("Swimming on Tuesday at 5\nYour code:\nYour verification code is 4821", "Swimming on Tuesday at 5", 2),
+        ("Use this code to sign in:\n552211", "", 2)
+    ])
+    func aLabelGoesWithItsCode(text: String, kept: String, leftOut: Int) {
+        let screened = SecurityCodes.screen(text)
+        #expect(screened.text == kept, "\(text)")
+        #expect(screened.leftOut == leftOut, "\(text)")
+    }
+
+    @Test(arguments: [
+        // Not a label: it says something of its own.
+        "Bring your PIN to swimming on Tuesday:\nYour verification code is 4821",
+        "Parents' evening code of conduct, 10 March:\nYour verification code is 4821",
+        // Not just above the code.
+        "Your code:\nParty on Saturday at 2\nYour verification code is 4821"
+    ])
+    func aLineThatSaysMoreStays(text: String) {
+        let screened = SecurityCodes.screen(text)
+        #expect(screened.leftOut == 1, "\(text)")
+        #expect(screened.text == text.components(separatedBy: "\n").dropLast().joined(separator: "\n"))
+    }
+
+    @Test func anOrdinaryLabelStays() {
+        // No code below it goes, so nothing above it does.
+        let letter = "Your PIN:\nTuesday 4 May\nDress code:\nSmart casual\nPromo code:\n\nSAVE20"
+        #expect(SecurityCodes.kept(letter) == letter)
+        #expect(!SecurityCodes.isCodeLabel("Dress code:"))
+        #expect(!SecurityCodes.isCodeLabel("Your code is 4821"))
+        #expect(!SecurityCodes.isCodeLabel("Swimming at 5, bring your PIN"))
+        #expect(SecurityCodes.isCodeLabel("Your code:"))
+        #expect(SecurityCodes.isCodeLabel("Your one-time passcode is"))
+    }
+
     @Test func aChatLosesOnlyTheLineWithACode() {
         let chat = """
         [24/12/2026, 18:02] Sam: Swimming moved to Thursday at 5
