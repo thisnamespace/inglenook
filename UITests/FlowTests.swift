@@ -637,7 +637,7 @@ final class FlowTests: FlowTestCase {
         reach(app.buttons["What Inglenook knows"].firstMatch)
 
         let fact = "Robin drives on Tuesdays"
-        let field = app.textFields["Add a fact, such as who drives on Tuesdays"].firstMatch
+        let field = app.textFields["Add a fact"].firstMatch
         type(fact, into: field)
         app.buttons["Remember"].firstMatch.tap()
 

@@ -83,16 +83,26 @@ struct LookTests {
         #expect(Look.standard.displayTitles == .serif)
         #expect(Look.warm.displayTitles == .serif)
         #expect(Look.future.displayTitles == .expanded)
-        #expect(Look.standard.suggestedVoiceName == nil)
-        #expect(Look.warm.suggestedVoiceName == "Crisp and cheerful")
-        #expect(Look.future.suggestedVoiceName == "Robot")
+        #expect(Look.standard.suggestedVoices == LookVoices(woman: ["Emma"], man: ["George"], womanKeepsChosen: true))
+        #expect(Look.warm.suggestedVoices == LookVoices(woman: ["Family voice 1", "Crisp and cheerful"],
+                                                        man: ["Family voice 2", "Calm and deep"]))
+        #expect(Look.future.suggestedVoices == LookVoices(woman: ["Clear and bright"], man: ["Steady and low"]))
         #expect(LookColour("#1f4fc0").hex == "#1F4FC0")
     }
 
-    /// Warm's voice is one that comes with Inglenook. Robot is found by name once it is added, and
-    /// until then choosing Future leaves the voice as it is.
-    @Test func warmsVoiceIsAStarter() {
-        #expect(MadeVoice.starters.contains { $0.name == Look.warm.suggestedVoiceName })
+    /// Each look offers two voices, found by name. Warm's are starters in every build, since the
+    /// family voices are never starters anyone sees; a name this build hasn't got is passed over.
+    @Test func eachLookFindsItsVoicesByName() throws {
+        let warm = Look.warm.suggestedVoices
+        #expect(LookVoices.first(of: warm.woman)?.name == "Crisp and cheerful")
+        #expect(LookVoices.first(of: warm.man)?.name == "Calm and deep")
+        #expect(LookVoices.first(of: Look.standard.suggestedVoices.woman)?.name == "Emma")
+        #expect(LookVoices.first(of: ["Nobody's voice"]) == nil)
+        #expect(LookVoices.first(of: []) == nil)
+        // The first name found wins, whatever the order of the voices it is looked for among.
+        let heart = try #require(MadeVoice.starters.first { $0.name == "Heart" })
+        let emma = try #require(MadeVoice.starters.first { $0.name == "Emma" })
+        #expect(LookVoices.first(of: ["Heart", "Emma"], among: [emma, heart])?.name == "Heart")
     }
 
     /// The look is kept with the app's settings, and a vault from before looks, or from a newer build
@@ -109,29 +119,49 @@ struct LookTests {
         #expect(newer.look == .standard)
     }
 
-    // MARK: - One modifier on every Form and List
+    // MARK: - One modifier on every Form and List, and one on every Section
 
-    /// Every `Form` and `List` the apps draw takes `.lookPage()` in its own chain of modifiers, so
-    /// Standard sets nothing and the other looks set their page in one place.
-    @Test func everyFormAndListTakesTheLook() throws {
+    /// The share extension's sheet keeps the standard look, as the widget does: it is built without
+    /// InglenookCore and never reads the vault's choice.
+    static let standardOnly = ["Shared/Capture/ShareSheetView.swift"]
+
+    /// Every container of the kinds given in `Shared/` that lacks a modifier, as "file:line kind",
+    /// and how many of those kinds the scan found.
+    static func missing(_ modifier: String, on kinds: Set<String>,
+                        waiting: [String] = []) throws -> (found: Int, missing: [String]) {
         let files = try RepositoryRulesTests.swiftFiles(in: ["Shared"])
-        // The share extension's sheet keeps the standard look, as the widget does: it is built
-        // without InglenookCore and never reads the vault's choice.
-        let standardOnly = ["Shared/Capture/ShareSheetView.swift"]
-        let waiting = standardOnly
         var found = 0
         var missing: [String] = []
-        for file in files where !waiting.contains(where: { file.path.hasSuffix($0) }) {
-            for container in SwiftScan.containers(in: file.source) {
+        let skipped = standardOnly + waiting
+        for file in files where !skipped.contains(where: { file.path.hasSuffix($0) }) {
+            for container in SwiftScan.containers(in: file.source) where kinds.contains(container.kind) {
                 found += 1
-                if !container.modifiers.contains("lookPage") {
+                if !container.modifiers.contains(modifier) {
                     let name = file.path.components(separatedBy: "/Shared/").last ?? file.path
                     missing.append("Shared/\(name):\(container.line) \(container.kind)")
                 }
             }
         }
+        return (found, missing)
+    }
+
+    /// Every `Form` and `List` the apps draw takes `.lookPage()` in its own chain of modifiers, so
+    /// Standard sets nothing and the other looks set their page in one place.
+    @Test func everyFormAndListTakesTheLook() throws {
+        let (found, missing) = try Self.missing("lookPage", on: ["Form", "List"])
         #expect(found > 50, "The scan found only \(found) Forms and Lists: has it stopped seeing them?")
         #expect(missing.isEmpty, "Add .lookPage() to: \(missing.joined(separator: ", "))")
+    }
+
+    /// Every `Section` takes `.lookRows()`, so its rows sit on the look's card colour and not the
+    /// system's grey on the look's page (design pass round 2, item 1). Standard sets nothing.
+    @Test func everySectionTakesTheLooksRows() throws {
+        // The voice screens were being changed alongside this round, so they take the rows when that
+        // work lands. Take each off this list as it does.
+        let waiting = ["Shared/Views/MakeVoiceView.swift", "Shared/Views/VoiceSettingsSection.swift"]
+        let (found, missing) = try Self.missing("lookRows", on: ["Section"], waiting: waiting)
+        #expect(found > 100, "The scan found only \(found) Sections: has it stopped seeing them?")
+        #expect(missing.isEmpty, "Add .lookRows() to: \(missing.joined(separator: ", "))")
     }
 
     @Test func theScanReadsChains() {
@@ -148,12 +178,20 @@ struct LookTests {
         }
         var other: some View { List(items) { Text($0) }.listStyle(.plain) }
         var name: some View { ReadingList { } }
+        var rows: some View {
+            Section("Sam") { Text("Swimming") } footer: { Text("On Tuesdays") }
+                .lookRows()
+            Section { Text("Bare") }
+            SectionHeader { }
+        }
         """#
         let found = SwiftScan.containers(in: source)
-        #expect(found.map(\.kind) == ["Form", "List"])
+        #expect(found.map(\.kind) == ["Form", "List", "Section", "Section"])
         #expect(found.first?.modifiers == ["navigationTitle", "toolbar", "alert", "lookPage"])
         #expect(found.first?.line == 3)
-        #expect(found.last?.modifiers == ["listStyle"])
+        #expect(found[1].modifiers == ["listStyle"])
+        #expect(found[2].modifiers == ["lookRows"])
+        #expect(found[3].modifiers.isEmpty)
     }
 }
 
@@ -164,7 +202,11 @@ enum SwiftScan {
         let kind: String
         let line: Int
         let modifiers: [String]
+        /// The index of the character after the last modifier, or after the content with none.
+        let end: Int
     }
+
+    static let kinds: Set<String> = ["Form", "List", "Section"]
 
     static func containers(in source: String) -> [Container] {
         let chars = Array(source)
@@ -183,9 +225,9 @@ enum SwiftScan {
                 var end = i
                 while end < chars.count, isIdentifierPart(chars[end]) { end += 1 }
                 let word = String(chars[i..<end])
-                if word == "Form" || word == "List", let afterOpen = opening(chars, end) {
-                    let modifiers = chain(chars, afterOpen)
-                    found.append(Container(kind: word, line: line, modifiers: modifiers))
+                if kinds.contains(word), let afterOpen = opening(chars, end) {
+                    let (modifiers, chainEnd) = chain(chars, afterOpen)
+                    found.append(Container(kind: word, line: line, modifiers: modifiers, end: chainEnd))
                 }
                 i = end
                 continue
@@ -195,27 +237,41 @@ enum SwiftScan {
         return found
     }
 
-    /// After `Form` or `List`: optional arguments, then the content's braces. The index after them.
+    /// After `Form`, `List` or `Section`: optional arguments, then the content's braces and any
+    /// labelled closures after them (`} footer: {`). The index after them.
     private static func opening(_ chars: [Character], _ start: Int) -> Int? {
         var i = skipSpace(chars, start, newlines: false)
         if i < chars.count, chars[i] == "(" {
             guard let close = matching(chars, i) else { return nil }
             i = skipSpace(chars, close, newlines: false)
         }
-        guard i < chars.count, chars[i] == "{" else { return nil }
-        return matching(chars, i)
+        guard i < chars.count, chars[i] == "{", var end = matching(chars, i) else { return nil }
+        while let next = labelledClosure(chars, end) { end = next }
+        return end
     }
 
-    /// The names of the modifiers chained after `start`.
-    private static func chain(_ chars: [Character], _ start: Int) -> [String] {
+    /// The index after a labelled trailing closure starting at `start`, such as ` footer: { }`.
+    private static func labelledClosure(_ chars: [Character], _ start: Int) -> Int? {
+        let j = skipSpace(chars, start, newlines: false)
+        var k = j
+        while k < chars.count, isIdentifierPart(chars[k]) { k += 1 }
+        guard k > j, k < chars.count, chars[k] == ":" else { return nil }
+        let b = skipSpace(chars, k + 1, newlines: false)
+        guard b < chars.count, chars[b] == "{" else { return nil }
+        return matching(chars, b)
+    }
+
+    /// The names of the modifiers chained after `start`, and the index after the last of them.
+    private static func chain(_ chars: [Character], _ start: Int) -> ([String], Int) {
         var names: [String] = []
         var i = start
+        var last = start
         while true {
             i = skipSpace(chars, i, newlines: true)
-            guard i < chars.count, chars[i] == "." else { return names }
+            guard i < chars.count, chars[i] == "." else { return (names, last) }
             var end = i + 1
             while end < chars.count, isIdentifierPart(chars[end]) { end += 1 }
-            guard end > i + 1 else { return names }
+            guard end > i + 1 else { return (names, last) }
             names.append(String(chars[(i + 1)..<end]))
             i = end
             while true {
@@ -225,13 +281,10 @@ enum SwiftScan {
                     continue
                 }
                 // A labelled trailing closure: `} message: {`.
-                var k = j
-                while k < chars.count, isIdentifierPart(chars[k]) { k += 1 }
-                guard k > j, k < chars.count, chars[k] == ":" else { break }
-                let b = skipSpace(chars, k + 1, newlines: false)
-                guard b < chars.count, chars[b] == "{", let close = matching(chars, b) else { break }
+                guard let close = labelledClosure(chars, i) else { break }
                 i = close
             }
+            last = i
         }
     }
 

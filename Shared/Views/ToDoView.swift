@@ -110,6 +110,7 @@ struct ToDoView: View {
                     Section {
                         SourceOffRows(id: .reminders)
                     }
+                    .lookRows()
                 } else {
                     TaskTimerSection(onError: { error = $0 })
 
@@ -121,6 +122,7 @@ struct ToDoView: View {
                         Section {
                             SystemRefusedRows(id: .reminders, chooseAgain: false)
                         }
+                        .lookRows()
                     } else if board.sections.isEmpty {
                         Section {
                             EmptyState(
@@ -134,6 +136,7 @@ struct ToDoView: View {
                                 Button("Add a reminder") { seed = ReminderSeed(person: newPerson(shown)) }
                             }
                         }
+                        .lookRows()
                     }
 
                     if !board.sections.isEmpty && sections.isEmpty {
@@ -141,6 +144,7 @@ struct ToDoView: View {
                             EmptyState(title: "No matches", systemImage: "magnifyingglass",
                                        message: "No reminder or chore matches \u{201C}\(search)\u{201D}.")
                         }
+                        .lookRows()
                     }
 
                     ForEach(sections) { section in
@@ -158,6 +162,7 @@ struct ToDoView: View {
                         } header: {
                             SectionHeader(section.title)
                         }
+                        .lookRows()
                     }
 
                     // As at the foot of a list in Apple's Reminders: type a title, press Return.
@@ -171,6 +176,7 @@ struct ToDoView: View {
                         } footer: {
                             TipText("Press Return to add it, with no date. The plus button has the rest.")
                         }
+                        .lookRows()
                     }
 
                     // Their own list, by date, with prices: below the to-dos, so the first of those stays at the top.
@@ -180,6 +186,7 @@ struct ToDoView: View {
                                 ValueRow("Bills and renewals", value: model.nextBillLine ?? "None yet")
                             }
                         }
+                        .lookRows()
                     }
 
                     if !model.canWriteReminders {
@@ -187,6 +194,7 @@ struct ToDoView: View {
                         Section {
                             AllowWritingRows(id: .reminders)
                         }
+                        .lookRows()
                     }
                 }
             }
@@ -664,6 +672,7 @@ struct ReminderEditorView: View {
                     Section {
                         AllowWritingRows(id: .reminders, always: true)
                     }
+                    .lookRows()
                 }
 
                 Section {
@@ -674,6 +683,7 @@ struct ReminderEditorView: View {
                         DatePicker("Due", selection: $due, displayedComponents: hasTime ? [.date, .hourAndMinute] : [.date])
                     }
                 }
+                .lookRows()
 
                 Section {
                     Picker("Repeats", selection: $repeats) {
@@ -687,6 +697,7 @@ struct ReminderEditorView: View {
                 } footer: {
                     TipText("A chore is a reminder that repeats.")
                 }
+                .lookRows()
 
                 if !lists.isEmpty {
                     Section {
@@ -707,10 +718,12 @@ struct ReminderEditorView: View {
                             FooterText("A list you share in Apple's Reminders app reaches the family through iCloud. Inglenook sends nothing itself.")
                         }
                     }
+                    .lookRows()
                 }
 
                 if let error {
                     Section { Label(error, systemImage: "exclamationmark.octagon") }
+                    .lookRows()
                 }
             }
             .navigationTitle(existingID == nil ? "New reminder" : "Reminder")

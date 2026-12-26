@@ -100,12 +100,16 @@ struct ReadingList<Content: View>: View {
                 switch (section.header.isEmpty, section.footer.isEmpty) {
                 case (true, true):
                     Section { section.content }
+                    .lookRows()
                 case (false, true):
                     Section { section.content } header: { section.header }
+                    .lookRows()
                 case (true, false):
                     Section { section.content } footer: { section.footer }
+                    .lookRows()
                 case (false, false):
                     Section { section.content } header: { section.header } footer: { section.footer }
+                    .lookRows()
                 }
             }
         }

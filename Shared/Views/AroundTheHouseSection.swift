@@ -33,6 +33,7 @@ struct AroundTheHouseSection: View {
         } header: {
             SectionHeader("Around the house")
         }
+        .lookRows()
     }
 }
 
@@ -87,6 +88,7 @@ struct AroundTheHouseMoreView: View {
             } footer: {
                 FooterText("Each shows on Today once it is on or has something in it. Settings has them too.")
             }
+            .lookRows()
         }
         .lookPage()
         .navigationTitle("Around the house")
@@ -139,6 +141,7 @@ struct AllCollectionsView: View {
                 } header: {
                     SectionHeader(group.owner)
                 }
+                .lookRows()
             }
         }
         .navigationTitle("Collections")

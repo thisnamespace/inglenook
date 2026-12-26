@@ -36,8 +36,9 @@ struct ShieldRulesView: View {
             } header: {
                 SectionHeader("Always taken out")
             } footer: {
-                FooterText("With a label, a brain sees \u{201C}[phone number 1]\u{201D} and the answer has the number put back on this device. Security codes are never sent.")
+                FooterText("With a label, a brain sees \u{201C}[phone number 1]\u{201D} and the answer has the number put back on this device. Account numbers include card numbers. Security codes are never sent.")
             }
+            .lookRows()
 
             Section {
                 ForEach(ShieldRules.changeable, id: \.self) { kind in
@@ -53,6 +54,7 @@ struct ShieldRulesView: View {
             } footer: {
                 FooterText("Standard uses labels, unless Profiles is set to Everything for a brain on your own key: then they are sent as they are. Allergies always go at Standard, so an answer about food is safe. Family names follow Profiles in Settings, Connections.")
             }
+            .lookRows()
 
             Section {
                 ForEach(rules.words) { word in
@@ -82,6 +84,7 @@ struct ShieldRulesView: View {
             } header: {
                 SectionHeader("Your own words")
             }
+            .lookRows()
 
             Section {
                 Toggle("Check with Apple's on-device model", isOn: Binding(
@@ -90,6 +93,7 @@ struct ShieldRulesView: View {
             } footer: {
                 FooterText("It looks for names and places your list can't know, on this device, before each question goes. If it can't run, nothing is sent. Without it, only the lists above are used, so someone else's name in a question may go.")
             }
+            .lookRows()
         }
         .pushedTitle("What is taken out")
         .lookPage()

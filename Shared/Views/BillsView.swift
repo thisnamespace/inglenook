@@ -30,14 +30,17 @@ struct BillsView: View {
         List {
             if !model.remindersOn {
                 Section { SourceOffRows(id: .reminders) }
+                .lookRows()
             } else if model.systemRefusesReminders {
                 Section { SystemRefusedRows(id: .reminders, chooseAgain: false) }
+                .lookRows()
             } else {
                 if page.isEmpty {
                     Section {
                         EmptyState(title: "No bills or renewals yet", systemImage: "calendar.badge.clock",
                                    message: "Add what is due and when: Council tax, the MOT, a passport.")
                     }
+                    .lookRows()
                 }
                 if let next = page.next, let due = next.due {
                     Section {
@@ -52,6 +55,7 @@ struct BillsView: View {
                     } header: {
                         SectionHeader("Next")
                     }
+                    .lookRows()
                 }
                 ForEach(page.sections) { section in
                     Section {
@@ -63,6 +67,7 @@ struct BillsView: View {
                     } header: {
                         SectionHeader(section.title)
                     }
+                    .lookRows()
                 }
                 sums(items)
                 adding
@@ -107,6 +112,7 @@ struct BillsView: View {
             } header: {
                 SectionHeader("What it comes to")
             }
+            .lookRows()
         }
     }
 
@@ -119,6 +125,8 @@ struct BillsView: View {
                         Label(reading ? "Reading the picture" : "Read from a photo or screenshot", systemImage: "text.viewfinder")
                     }
                     .disabled(reading)
+                } else {
+                    SourceSettingsLink(id: .capture) { Text("Open Capture") }
                 }
             } else {
                 AllowWritingRows(id: .reminders)
@@ -128,6 +136,7 @@ struct BillsView: View {
                 + (model.captureOn ? ", or what it reads on this device from a letter or your phone's list of subscriptions." : ". Turn on Capture in Settings, Connections to read a letter or a screenshot.")
                 + " Dates are kept in a Reminders list called \(DueList.renewals.title), which you can share. Prices stay in Inglenook, and no AI sees them.")
         }
+        .lookRows()
     }
 
     private func read(_ item: PhotosPickerItem) async {
@@ -305,6 +314,7 @@ struct BillForm: View {
                         FooterText("Once you've renewed it, change this date to the new one.")
                     }
                 }
+                .lookRows()
 
                 Section {
                     TextField("Such as 9.99", text: $fields.price)
@@ -321,6 +331,7 @@ struct BillForm: View {
                 } footer: {
                     FooterText(repeatLine)
                 }
+                .lookRows()
 
                 Section {
                     Stepper(value: Binding(get: { fields.leadDays ?? fields.kind.leadDays },
@@ -334,6 +345,7 @@ struct BillForm: View {
                     FooterText("It shows on Today and the Board from then. "
                         + (model.vault.nudges.bills ? "A notification comes that morning." : "For a notification too, turn on Bills and renewals in Settings, Briefing."))
                 }
+                .lookRows()
 
                 if !model.vault.profiles.people.isEmpty {
                     Section {
@@ -347,10 +359,12 @@ struct BillForm: View {
                     } footer: {
                         FooterText("Leave everyone off for the whole household.")
                     }
+                    .lookRows()
                 }
 
                 if let error {
                     Section { NoticeRow(error, kind: .problem) }
+                    .lookRows()
                 }
             }
             .lookPage()
@@ -440,8 +454,10 @@ private struct FoundBillsView: View {
                 } footer: {
                     FooterText("Check each date and price against the picture. You can change them once they're added. The picture was read on this device and isn't kept.")
                 }
+                .lookRows()
                 if let error {
                     Section { NoticeRow(error, kind: .problem) }
+                    .lookRows()
                 }
             }
             .lookPage()
@@ -499,6 +515,7 @@ struct BillsTodaySection: View {
             } header: {
                 SectionHeader("Coming up")
             }
+            .lookRows()
         }
     }
 }
@@ -529,6 +546,7 @@ struct BillsKnownSection: View {
             } footer: {
                 FooterText("The kind, price, notice and who it's for. Names and dates stay in Reminders. No AI sees these. Deleting one here clears its price and leaves the reminder.")
             }
+            .lookRows()
         }
     }
 }

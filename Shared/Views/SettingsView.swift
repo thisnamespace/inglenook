@@ -63,6 +63,7 @@ struct ConnectionsView: View {
                     } footer: {
                         FooterText(group.footer)
                     }
+                    .lookRows()
                 }
             }
         }
@@ -145,6 +146,7 @@ struct SettingsView: View {
                     // About the brain only, and true whichever brain is chosen. The Sent log is the row below.
                     FooterText(BrainSends.line(for: model.vault.brainsInUse) { model.vault.brainKey(for: $0) != nil })
                 }
+                .lookRows()
 
                 // Second, so the screens that let you see, correct and delete are in reach without a
                 // scroll. The Sent log is first: the line above this section points to it.
@@ -180,6 +182,7 @@ struct SettingsView: View {
                         FooterText(hostsText)
                     }
                 }
+                .lookRows()
 
                 #if os(macOS)
                 Section {
@@ -194,6 +197,7 @@ struct SettingsView: View {
                 } footer: {
                     FooterText("Claude Desktop, or any app that supports MCP connectors, can then read the sources switched on in Settings, Connections, each at its cloud brain setting, using your normal plan. Anything it proposes waits for you under Today. It only works while Inglenook is open and unlocked.")
                 }
+                .lookRows()
                 #endif
 
                 // The people, apart from the features below.
@@ -207,6 +211,7 @@ struct SettingsView: View {
                 } header: {
                     SectionHeader("Family")
                 }
+                .lookRows()
 
                 Section {
                     NavigationLink {
@@ -244,6 +249,7 @@ struct SettingsView: View {
                 } header: {
                     SectionHeader("Features")
                 }
+                .lookRows()
 
                 // In a section of their own, so they are not looked for under This device.
                 Section {
@@ -259,6 +265,7 @@ struct SettingsView: View {
                 } header: {
                     SectionHeader("Help")
                 }
+                .lookRows()
 
                 Section {
                     // This device's own look: Standard is Apple's, and sets no colour.
@@ -298,6 +305,7 @@ struct SettingsView: View {
                 } footer: {
                     FooterText(model.vault.app.lockAfter.footer)
                 }
+                .lookRows()
 
                 // Alone, and last, so it is never beside Lock now. Text only: a list button with a
                 // symbol is reported as clipped by the audit.
@@ -306,6 +314,7 @@ struct SettingsView: View {
                 } footer: {
                     FooterText("Asks first. Your calendars and reminders are not touched.")
                 }
+                .lookRows()
             }
             .lookPage()
             // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
@@ -400,6 +409,7 @@ struct BrainSettingsView: View {
             } footer: {
                 FooterText(footer(for: brain.kind) + " Used by every feature that hasn't a brain of its own below.")
             }
+            .lookRows()
 
             Section {
                 ValueRow("Your words go to", value: BrainSends.destination(of: brain))
@@ -409,11 +419,10 @@ struct BrainSettingsView: View {
                     ? "Contact details, account numbers and family names are swapped for labels on this device before anything goes, and put back in the answer. If that can't finish, nothing is sent."
                     : "Nothing leaves with this brain. A brain off this device gets labels in place of contact details, account numbers and family names.")
             }
+            .lookRows()
 
-            // What it gives and what it risks, before a key or an address is asked for.
-            Section {
-                ChoiceNoteText(line: brain.kind.benefitLine, note: brain.kind.note)
-            }
+            // No card here of what the brain gives and risks: the two footers above say it, and the
+            // card repeated them (design pass, round 2). The walk-through still shows it.
 
             if !brain.kind.runsOnAppleModels {
                 Section {
@@ -434,6 +443,7 @@ struct BrainSettingsView: View {
                 } header: {
                     SectionHeader("Model")
                 }
+                .lookRows()
             }
 
             if brain.kind == .ollama {
@@ -455,6 +465,7 @@ struct BrainSettingsView: View {
                 } footer: {
                     FooterText("At home, such as 192.168.1.20:11434. Over Tailscale, the server's 100. address with its port, or its full name ending in .ts.net, which needs HTTPS and Serve turned on in Tailscale. Check connection lists its models.")
                 }
+                .lookRows()
             }
 
             if brain.kind.needsAPIKey {
@@ -476,6 +487,7 @@ struct BrainSettingsView: View {
             } footer: {
                 FooterText("A brain with a key can be chosen for any feature above. Adding a key sends nothing.")
             }
+            .lookRows()
 
             // Gap 2 in docs/privacy-tiers.md: what this brain gets, from the same rules as the consent sheet.
             if let summary = ConsentBook.summary(policy: model.vault.policy, settings: brain) {
@@ -491,6 +503,7 @@ struct BrainSettingsView: View {
                 } footer: {
                     FooterText(summary.withEveryQuestion)
                 }
+                .lookRows()
             }
 
             if !model.vault.cloudConsents.isEmpty {
@@ -513,6 +526,7 @@ struct BrainSettingsView: View {
                 } footer: {
                     FooterText("Taking it back means the next question asks you again before anything goes.")
                 }
+                .lookRows()
             }
         }
         .navigationTitle("Brain")
@@ -582,6 +596,7 @@ struct FeatureBrainsSection: View {
         } footer: {
             FooterText(footer(for: shown))
         }
+        .lookRows()
     }
 
     private func isOn(_ feature: BrainFeature) -> Bool {
@@ -643,6 +658,7 @@ struct FeatureBrainView: View {
             } footer: {
                 FooterText(feature.summary + " " + footer)
             }
+            .lookRows()
         }
         .pushedTitle(feature.name)
         .lookPage()
@@ -725,6 +741,7 @@ struct BrainKeySection: View {
             apiKey = ""
             checkResult = nil
         }
+        .lookRows()
     }
 
     private func save() {
@@ -819,6 +836,7 @@ struct ConnectorView: View {
             } footer: {
                 FooterText(PrivacyLines.accessFooter(for: manifest))
             }
+            .lookRows()
 
             // A source that only acts reads nothing, so there's nothing for a cloud brain to see, and
             // Travel times shows a brain nothing at all.
@@ -840,6 +858,7 @@ struct ConnectorView: View {
                 } footer: {
                     FooterText(lines.footer)
                 }
+                .lookRows()
             }
 
             if grant.access == .readWrite && !writeTools.isEmpty {
@@ -875,6 +894,7 @@ struct ConnectorView: View {
                                ? "Anything that leaves the house always waits for you. After Confirm, it goes only when you tap Send."
                                : "Allow and tell me makes the change, then shows it in Ask with Undo for 5 minutes. It applies to Apple's on-device brain unless you let cloud brains too. \(PrivacyLines.alwaysWaits)")
                 }
+                .lookRows()
             }
 
             Section {
@@ -884,11 +904,13 @@ struct ConnectorView: View {
             } header: {
                 SectionHeader("What it does")
             }
+            .lookRows()
 
             if manifest.id == .memory {
                 Section {
                     FooterText("What Inglenook learns, and from where, is set in Settings, What Inglenook knows. You can see, change and delete every fact there.")
                 }
+                .lookRows()
             }
 
             if manifest.id == .profiles {
@@ -903,6 +925,7 @@ struct ConnectorView: View {
                 } footer: {
                     FooterText("A cloud brain sees each person as a label such as Child B, 9, and every allergy. Names and notes go only at Everything, on your own key.")
                 }
+                .lookRows()
             }
 
             if manifest.id == .health {
@@ -915,6 +938,7 @@ struct ConnectorView: View {
                 } footer: {
                     FooterText("No brain sees anything of it. Directions works without it: it only hands a place to the maps app you tap.")
                 }
+                .lookRows()
             }
 
             if manifest.id == .weather {
@@ -925,6 +949,7 @@ struct ConnectorView: View {
                     FooterText("Shows on the Board, its week and Today. Apple gets your area, to about a kilometre, once an hour at most while Inglenook is open.")
                 }
                 .task(id: grant.access) { await model.syncWeather() }
+                .lookRows()
             }
 
             if manifest.id == .capture {
@@ -934,6 +959,7 @@ struct ConnectorView: View {
                 } footer: {
                     FooterText("With Capture on, a button at the top of Today reads what you paste, pick or share. Each thing it finds waits for your tap.")
                 }
+                .lookRows()
                 #if os(iOS)
                 if grant.access > .off { QuietInboxSection() }
                 #endif
@@ -950,6 +976,7 @@ struct ConnectorView: View {
                 } footer: {
                     FooterText("Clean up finds old screenshots, extra burst shots, near-duplicates and blurry shots. Find looks photos up by date, type, things in them and words. You choose what goes.")
                 }
+                .lookRows()
             }
 
             if (manifest.id == .calendar || manifest.id == .reminders) && grant.access > .off {
@@ -960,6 +987,7 @@ struct ConnectorView: View {
                                ? "iOS doesn't tell Inglenook which lists you share. Mark any that people outside the family add to, and the brain will ask before acting on what's in them."
                                : "Invitations and subscribed calendars are treated this way already. Mark any other calendar that people outside the family add to.")
                 }
+                .lookRows()
                 if manifest.id == .calendar {
                     HiddenCalendarsSection()
                 }
@@ -968,6 +996,7 @@ struct ConnectorView: View {
                 } footer: {
                     FooterText("Duplicate events, unused calendars, reminders ticked off over a year ago and empty lists. You choose what goes.")
                 }
+                .lookRows()
             }
 
         }
@@ -1059,6 +1088,7 @@ struct ConnectorView: View {
         } footer: {
             FooterText("Inglenook opens only these, by name, and tells the brain only these names. Spell each one as it is in the Shortcuts app.")
         }
+        .lookRows()
     }
 
     private func addShortcut() {
@@ -1098,6 +1128,7 @@ struct HiddenCalendarsSection: View {
             } footer: {
                 FooterText("They stay in Calendar as they are, and any event the calendar used in their place lacks still shows here.")
             }
+            .lookRows()
         }
     }
 }
@@ -1134,6 +1165,7 @@ struct SharedWithOthersView: View {
             } footer: {
                 FooterText("Turn on each one that someone outside your family can add to. Inglenook still reads it. When the brain is shown anything from it, each change the brain proposes waits for your Confirm, whatever you chose under Allow and tell me.")
             }
+            .lookRows()
         }
         .pushedTitle("Shared outside the family")
         .lookPage()
@@ -1167,6 +1199,7 @@ struct PeopleView: View {
             } footer: {
                 TipText("Type a family member's name next to each calendar or list. Clashes and briefings use these names.")
             }
+            .lookRows()
 
             OwnerSection()
             ProfilesSection()
@@ -1189,6 +1222,7 @@ struct PeopleView: View {
                     ValueRow("Chore stars", value: model.vault.stars.on ? "On" : "Off")
                 }
             }
+            .lookRows()
         }
         .navigationTitle("People")
         // Names feed the briefing, so bring the widget and notifications up to date.
@@ -1244,6 +1278,7 @@ struct BriefingSettingsView: View {
                             + (briefing.level == .off ? [] : [showPreviews?.line, ShowPreviews.widgetsLine].compactMap { $0 }))
                            .joined(separator: " "))
             }
+            .lookRows()
 
             Section {
                 ForEach(NudgeKind.allCases, id: \.self) { kind in
@@ -1258,11 +1293,14 @@ struct BriefingSettingsView: View {
             } footer: {
                 FooterText("Each nudge comes once, at the morning notification time. " + nudgeLevel(briefing.level))
             }
+            .lookRows()
 
             if model.vault.policy.grant(for: .calendar).access < .read {
                 Section {
                     Text("Calendars are off in Settings, Connections, so there's nothing to brief on yet.")
+                    SourceSettingsLink(id: .calendar) { Text("Open Calendars") }
                 }
+                .lookRows()
             } else if let preview = model.briefingPreview {
                 Section {
                     Text(preview.title).font(.headline)
@@ -1272,6 +1310,7 @@ struct BriefingSettingsView: View {
                 } header: {
                     SectionHeader("Today's briefing")
                 }
+                .lookRows()
             }
 
             Section {
@@ -1287,6 +1326,7 @@ struct BriefingSettingsView: View {
             } header: {
                 SectionHeader("Siri")
             }
+            .lookRows()
         }
         .navigationTitle("Briefing")
         // iOS's Show Previews for Inglenook, read each time the screen opens, since it is changed in
@@ -1346,18 +1386,25 @@ struct KnowsView: View {
         let memory = model.vault.policy.grant(for: .memory)
         Form {
             Section {
-                AddRow("Add a fact, such as who drives on Tuesdays", text: $newFact, addLabel: "Remember") {
+                // The example is in the footer: in the field it was cut short at the default size.
+                AddRow("Add a fact", text: $newFact, addLabel: "Remember") {
                     let text = newFact.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !text.isEmpty else { return }
                     model.update { $0.memory.append(MemoryItem(text: text, origin: .user)) }
                     newFact = ""
                 }
+            } footer: {
+                FooterText("Such as who drives on Tuesdays.")
             }
+            .lookRows()
 
             Section {
                 if model.vault.memory.isEmpty {
                     Text("Nothing yet")
                         .foregroundStyle(Brand.inkMuted)
+                }
+                if model.vault.policy.grant(for: .memory).access < .read {
+                    SourceSettingsLink(id: .memory) { Text("Open Memory") }
                 }
                 ForEach(model.vault.memory) { item in
                     NavigationLink {
@@ -1381,6 +1428,7 @@ struct KnowsView: View {
                     ? "Tap a fact to change or delete it. Brains see these as far as Memory allows in Settings, Connections."
                     : "Memory is off in Settings, Connections, so no brain sees these and none can add to them.")
             }
+            .lookRows()
 
             CheckInsKnownSection()
             KnowsProfilesSections()
@@ -1400,6 +1448,7 @@ struct KnowsView: View {
                 } footer: {
                     FooterText("What you typed, scanned or read from a catalogue. No AI sees these, and what you've bought is yours alone.")
                 }
+                .lookRows()
             }
 
             if model.vault.outings != .empty {
@@ -1410,6 +1459,7 @@ struct KnowsView: View {
                 } footer: {
                     FooterText("Where you went, who went and how each person liked it, and ideas you passed over. No AI sees these.")
                 }
+                .lookRows()
             }
 
             // Where you were when Inglenook locked, waiting to be put back (Michael's decision, 23 Dec 2026).
@@ -1427,6 +1477,7 @@ struct KnowsView: View {
                 } footer: {
                     FooterText("Kept when Inglenook locked, to put back when you can carry on, such as when Photos is on again. Photo ids and ticks, never the pictures, and anything you had typed. Thrown away a day after it was kept.")
                 }
+                .lookRows()
             }
 
             // The conversation in Ask and the changes waiting for a tap, kept across a lock for as long
@@ -1446,6 +1497,7 @@ struct KnowsView: View {
                 } footer: {
                     FooterText("Kept when Inglenook locked, for \(model.vault.app.keepConversations.label.lowercased()) after its last message, so Ask is as you left it. Replies can quote your calendar and reminders. Clear deletes the conversation and the changes waiting for your tap. Change how long in Settings, Keep conversations for.")
                 }
+                .lookRows()
             }
 
             Section {
@@ -1459,6 +1511,7 @@ struct KnowsView: View {
             } footer: {
                 FooterText("Recipes you added. Tap to change or delete them.")
             }
+            .lookRows()
 
             Section {
                 // Check-ins learn only with Learning what works on in Extra support; otherwise the switch is absent.
@@ -1488,6 +1541,7 @@ struct KnowsView: View {
             } footer: {
                 FooterText("Ask me puts each new fact under Waiting for you. Learning keeps the fact, never the event, email or photo it came from.")
             }
+            .lookRows()
         }
         .pushedTitle("What Inglenook knows")
         .lookPage()
@@ -1523,6 +1577,7 @@ struct EventOwnersKnownSection: View {
             } footer: {
                 FooterText("Chosen on an event's screen when its calendar is no one's. Inglenook keeps the event's id and the person, nothing else of the event, and deletes the choice once the event is gone.")
             }
+            .lookRows()
         }
     }
 }
@@ -1550,12 +1605,14 @@ struct FactEditor: View {
             } footer: {
                 FooterText("\(item.provenance). \(item.createdAt.formatted(date: .long, time: .omitted)).")
             }
+            .lookRows()
             Section {
                 Button("Delete", role: .destructive) {
                     model.update { $0.memory.removeAll { $0.id == item.id } }
                     dismiss()
                 }
             }
+            .lookRows()
         }
         .lookPage()
         .navigationTitle("Fact")
@@ -1610,6 +1667,7 @@ struct LedgerView: View {
                         Text(cleared).foregroundStyle(Brand.inkMuted)
                     }
                 }
+                .lookRows()
             }
             ForEach(LedgerSummary.byDay(ledger, calendar: .current)) { day in
                 Section(day.day.formatted(.dateTime.weekday(.wide).day().month(.wide))) {
@@ -1632,6 +1690,7 @@ struct LedgerView: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
+                .lookRows()
             }
         }
         .navigationTitle("Sent log")
@@ -1671,6 +1730,7 @@ struct ConnectorHelpView: View {
                     .font(.body.monospaced())
                     .textSelection(.enabled)
             }
+            .lookRows()
             Section("2. Add it to Claude Desktop") {
                 Text("In Claude Desktop, open Settings, Developer, Edit Config, and add:")
                 Text(Self.config)
@@ -1681,9 +1741,11 @@ struct ConnectorHelpView: View {
                     NSPasteboard.general.setString(Self.config, forType: .string)
                 }
             }
+            .lookRows()
             Section("3. Restart Claude Desktop") {
                 Text("Keep Inglenook open and unlocked. The first time, macOS may ask whether Claude can use data from Inglenook: that's the helper reaching the connector inside Inglenook's sandbox.")
             }
+            .lookRows()
         }
         .formStyle(.grouped)
         .pushedTitle("Connect Claude Desktop")
@@ -1717,6 +1779,7 @@ struct ActionLogView: View {
             Section {
                 FooterText(PrivacyLines.alwaysWaits)
             }
+            .lookRows()
         }
         .pushedTitle("Done without asking")
         .toolbar {

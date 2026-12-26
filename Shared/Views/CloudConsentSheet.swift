@@ -18,6 +18,7 @@ struct CloudConsentSheet: View {
                 } footer: {
                     FooterText("Inglenook has no server and sees none of it.")
                 }
+                .lookRows()
                 Section {
                     if summary.shares.isEmpty {
                         Text("Nothing from your sources, only what you ask")
@@ -32,6 +33,7 @@ struct CloudConsentSheet: View {
                 } footer: {
                     FooterText("Change what each brain sees in Settings, Connections. Each send is listed in Settings, Sent log, without the text.")
                 }
+                .lookRows()
                 Section {
                     ForEach(summary.keeps, id: \.self) { Text($0) }
                 } header: {
@@ -41,6 +43,7 @@ struct CloudConsentSheet: View {
                         ? "You can take this back in Settings, Brain."
                         : "These are \(summary.recipient)'s terms, not Inglenook's. You can take this back in Settings, Brain.")
                 }
+                .lookRows()
             }
             .lookPage()
             .navigationTitle("Send to \(summary.recipient)?")

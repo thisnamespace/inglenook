@@ -58,6 +58,7 @@ struct ContinueInClaudeSection: View {
         .sheet(item: $prepared) { HandoverPreview(handover: $0.handover) }
         .sheet(isPresented: $pasting) { PasteAnswerSheet() }
         .sheet(isPresented: $cleaning) { CleanForClaudeView() }
+        .lookRows()
     }
 }
 
@@ -89,12 +90,14 @@ struct HandoverPreview: View {
                 } footer: {
                     FooterText("Nothing leaves until you tap Share and choose the Claude app. Claude answers there, on your own Claude account. The Sent log notes where it went and which sources, never the text.")
                 }
+                .lookRows()
                 Section("What will be shared") {
                     // Not selectable: a copy from here would leave no line in the Sent log. The share
                     // sheet's Copy is logged.
                     Text(handover.text)
                         .font(.callout)
                 }
+                .lookRows()
             }
             .navigationTitle("Continue in Claude")
             .navigationBarTitleDisplayMode(.inline)
@@ -167,6 +170,7 @@ struct PasteAnswerSheet: View {
                 } footer: {
                     FooterText("Copy Claude's whole answer in the Claude app and paste it here. Inglenook reads it on this device without a brain. Any change it suggests waits under Waiting for you until you tap Confirm.")
                 }
+                .lookRows()
             }
             .navigationTitle("Paste Claude's answer")
             .navigationBarTitleDisplayMode(.inline)

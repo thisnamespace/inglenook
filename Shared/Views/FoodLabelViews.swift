@@ -30,6 +30,7 @@ struct FoodLabelsView: View {
             } footer: {
                 FooterText("Off until you switch it on. A lookup sends the barcode's digits to world.openfoodfacts.org and nothing else. Each one is in the Sent log, and a product is asked for once.")
             }
+            .lookRows()
 
             Section {
                 if !standsFor.isEmpty {
@@ -57,6 +58,7 @@ struct FoodLabelsView: View {
             } footer: {
                 FooterText("The camera reads the barcode on this device. No picture is kept or sent.")
             }
+            .lookRows()
 
             if !labels.isEmpty {
                 Section {
@@ -83,11 +85,13 @@ struct FoodLabelsView: View {
                 } footer: {
                     FooterText("A label used for an ingredient has its allergens checked and its figures counted, in place of a guess from the name. Swipe to delete one.")
                 }
+                .lookRows()
             }
 
             Section {
                 FooterText(FoodLabels.credit)
             }
+            .lookRows()
         }
         .lookPage()
         .navigationTitle("Food labels")
@@ -150,6 +154,7 @@ struct FoodLabelView: View {
                     ValueRow("Barcode", value: label.barcode)
                     ValueRow("Looked up", value: PriceCheck.dayText(label.seenAt))
                 }
+                .lookRows()
                 Section {
                     let figures = Self.figures(label.figures)
                     if figures.isEmpty {
@@ -162,6 +167,7 @@ struct FoodLabelView: View {
                 } header: {
                     SectionHeader("In 100 g or 100 ml")
                 }
+                .lookRows()
                 Section {
                     // The warning mark when the packet names any, and always the words.
                     NoticeRow(label.allergenLine, kind: label.allergens.isEmpty && label.traces.isEmpty ? .note : .warning)
@@ -170,6 +176,7 @@ struct FoodLabelView: View {
                 } footer: {
                     FooterText(MealCheck.caution)
                 }
+                .lookRows()
                 Section {
                     TextField("Ingredient or item, such as baked beans", text: $standsFor)
                         .accessibilityLabel("The ingredient or item this product is")
@@ -179,6 +186,7 @@ struct FoodLabelView: View {
                 } footer: {
                     TipText("Recipes and the shopping list that name this ingredient then use this label.")
                 }
+                .lookRows()
                 Section {
                     Button("Delete this label", role: .destructive) {
                         loaded = false
@@ -186,10 +194,12 @@ struct FoodLabelView: View {
                         dismiss()
                     }
                 }
+                .lookRows()
             } else {
                 Section {
                     NoticeRow("This label has been deleted")
                 }
+                .lookRows()
             }
         }
         .navigationTitle("Label")

@@ -59,6 +59,7 @@ struct StarsSettingsView: View {
             } footer: {
                 FooterText("Ticking a chore in To do earns its stars, once a day. Stars stay on this phone and the family's other devices. No AI sees them.")
             }
+            .lookRows()
 
             if book.on {
                 Section {
@@ -78,6 +79,7 @@ struct StarsSettingsView: View {
                 } header: {
                     SectionHeader("Who collects stars")
                 }
+                .lookRows()
 
                 if !book.people.isEmpty {
                     Section {
@@ -93,6 +95,7 @@ struct StarsSettingsView: View {
                     } footer: {
                         FooterText("Each child's chores, stars and rewards on one screen. The Board opens it too.")
                     }
+                    .lookRows()
                 }
 
                 rewards
@@ -116,11 +119,13 @@ struct StarsSettingsView: View {
                     } header: {
                         SectionHeader("Stars for each chore")
                     }
+                    .lookRows()
                 }
 
                 Section {
                     NavigationLink("Stars earned") { StarsHistoryView() }
                 }
+                .lookRows()
             }
         }
         .navigationTitle("Chore stars")
@@ -159,6 +164,7 @@ struct StarsSettingsView: View {
         } footer: {
             FooterText("What stars can be traded for, such as choosing the film. A child picks one, and you agree with Face ID or your passcode.")
         }
+        .lookRows()
     }
 }
 
@@ -206,6 +212,7 @@ struct RewardForm: View {
                         ForEach(model.vault.stars.people.sorted(), id: \.self) { Text($0).tag(String?.some($0)) }
                     }
                 }
+                .lookRows()
                 if let reward = subject.reward {
                     Section {
                         Button("Delete reward", role: .destructive) {
@@ -215,6 +222,7 @@ struct RewardForm: View {
                     } footer: {
                         FooterText("What was already traded for it stays in the list.")
                     }
+                    .lookRows()
                 }
             }
             .lookPage()
@@ -264,6 +272,7 @@ struct ChildChoresView: View {
             Section {
                 if !model.remindersOn {
                     NoticeRow("Turn on Reminders in Settings, Connections to see chores here.")
+                    SourceSettingsLink(id: .reminders) { Text("Open Reminders") }
                 } else if model.systemRefusesReminders {
                     SystemRefusedRows(id: .reminders, chooseAgain: false)
                 } else if chores.today.isEmpty {
@@ -277,12 +286,14 @@ struct ChildChoresView: View {
             } header: {
                 SectionHeader("Today")
             }
+            .lookRows()
             if !chores.later.isEmpty {
                 Section {
                     ForEach(chores.later) { row($0) }
                 } header: {
                     SectionHeader("Later this week")
                 }
+                .lookRows()
             }
             if book.collects(person) {
                 rewardsSection
@@ -354,6 +365,7 @@ struct ChildChoresView: View {
                 FooterText("\(person) doesn't collect stars. Settings, People, Chore stars changes that.")
             }
         }
+        .lookRows()
     }
 
     /// "17 stars, 3 more for Cinema trip, 17 of 20", or "17 stars".
@@ -394,6 +406,7 @@ struct ChildChoresView: View {
             let rewards = book.rewardsAffordableFirst(for: person)
             if rewards.isEmpty {
                 NoticeRow("No rewards yet. Add them in Settings, People, Chore stars.")
+                NavigationLink("Open Chore stars") { StarsSettingsView() }
             }
             ForEach(rewards) { reward in
                 let needed = book.needed(for: reward, by: person)
@@ -424,6 +437,7 @@ struct ChildChoresView: View {
         } header: {
             SectionHeader("Trade stars for")
         }
+        .lookRows()
     }
 
     @ViewBuilder private var tradedSection: some View {
@@ -436,6 +450,7 @@ struct ChildChoresView: View {
             } header: {
                 SectionHeader("Traded")
             }
+            .lookRows()
         }
     }
 
@@ -535,6 +550,7 @@ struct StarsHistoryView: View {
                 } header: {
                     SectionHeader(StarWords.day(group.day))
                 }
+                .lookRows()
             }
             if !model.vault.stars.trades.isEmpty {
                 Section {
@@ -551,11 +567,13 @@ struct StarsHistoryView: View {
                 } footer: {
                     FooterText("Deleting one gives the stars back.")
                 }
+                .lookRows()
             }
             if !days.isEmpty || !model.vault.stars.trades.isEmpty {
                 Section {
                     Button("Reset all stars", role: .destructive) { confirmingReset = true }
                 }
+                .lookRows()
             }
         }
         .pushedTitle("Stars earned")

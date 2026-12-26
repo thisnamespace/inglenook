@@ -86,6 +86,7 @@ struct TravelSettingsView: View {
             } footer: {
                 FooterText("The app you choose gets only the place's name and position, and only when you tap Directions.")
             }
+            .lookRows()
 
             Section {
                 Toggle("Leave-by times", isOn: Binding(
@@ -118,16 +119,20 @@ struct TravelSettingsView: View {
             } footer: {
                 FooterText("Apple Maps works out each journey, so Apple gets its start and end. Each lookup is listed in the Sent log.")
             }
+            .lookRows()
 
             if model.vault.policy.grant(for: .travel).access >= .read {
                 if model.vault.policy.grant(for: .calendar).access < .read {
                     Section {
                         NoticeRow("Calendars are off in Settings, Connections, so there's nothing to time yet.")
+                        SourceSettingsLink(id: .calendar) { Text("Open Calendars") }
                     }
+                    .lookRows()
                 } else if let problem = model.travelProblem {
                     Section {
                         NoticeRow(problem, kind: .problem)
                     }
+                    .lookRows()
                 }
             }
 
@@ -162,6 +167,7 @@ struct TravelSettingsView: View {
             } footer: {
                 FooterText("Saved only if you choose, in Inglenook's encrypted vault. Saving an address asks Apple Maps where it is.")
             }
+            .lookRows()
         }
         .navigationTitle("Travel")
         .lookPage()

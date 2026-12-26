@@ -25,6 +25,7 @@ struct CheckInSection: View {
                 if let line = model.checkInsTodayLine { FooterText(line) }
             }
             .task { notificationsOff = await !model.checkInNotificationsAllowed() }
+            .lookRows()
         }
     }
 }
@@ -102,6 +103,7 @@ struct CheckInSheet: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
+                .lookRows()
                 switch state {
                 case .waiting:
                     if let current = model.vault.checkInLog.currentStep(of: checkIn, now: Date(), calendar: .current) {
@@ -114,6 +116,7 @@ struct CheckInSheet: View {
                         } header: {
                             SectionHeader("Steps")
                         }
+                        .lookRows()
                     }
                     // Done is the one prominent button. The ways to put it off sit quietly under it.
                     Section {
@@ -136,6 +139,7 @@ struct CheckInSheet: View {
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                     }
+                    .lookRows()
                     Section {
                         Menu("Ask me later") {
                             Button("In 10 minutes") { answer(.later(until: Date().addingTimeInterval(10 * 60))) }
@@ -149,6 +153,7 @@ struct CheckInSheet: View {
                         }
                         Button("Skip today") { answer(.skip(at: Date())) }
                     }
+                    .lookRows()
                 case .done, .skipped:
                     Section {
                         Button("Undo") {
@@ -160,6 +165,7 @@ struct CheckInSheet: View {
                     } footer: {
                         TipText("Goes back to waiting, and Inglenook asks again.")
                     }
+                    .lookRows()
                 case .notMarked:
                     // Done after the last ask still counts, in place of Not marked.
                     Section {
@@ -176,6 +182,7 @@ struct CheckInSheet: View {
                     } footer: {
                         TipText("Records it as done now, in place of Not marked.")
                     }
+                    .lookRows()
                 case .notDue:
                     EmptyView()
                 }
@@ -186,6 +193,7 @@ struct CheckInSheet: View {
                         FooterText("A 7 day trial has ended. History shows the counts before and after, to keep the change or go back.")
                     }
                 }
+                .lookRows()
             }
             .lookPage()
             .navigationTitle("Check-in")
@@ -228,6 +236,7 @@ struct CheckInsSettingsView: View {
         List {
             if notificationsOff, !model.checkIns.isEmpty {
                 Section { NoticeRow(CheckInText.notificationsOff, kind: .warning) }
+                .lookRows()
             }
             if model.checkIns.isEmpty {
                 EmptyState(title: "No check-ins", systemImage: "checkmark.circle",
@@ -254,6 +263,7 @@ struct CheckInsSettingsView: View {
             } footer: {
                 FooterText("Kept in the vault on this device. Deleting a check-in deletes its history. Inglenook plans the asks for the next \(CheckInScheduler.daysAhead) days each time you open it, so open it before the last one.")
             }
+            .lookRows()
             Section {
                 Picker("Keep history for", selection: Binding(
                     get: { model.vault.checkInHistory },
@@ -263,6 +273,7 @@ struct CheckInsSettingsView: View {
             } footer: {
                 FooterText("Older days are deleted. Choosing a shorter time deletes them straight away.")
             }
+            .lookRows()
         }
         .navigationTitle("Check-ins")
         .task { notificationsOff = await !model.checkInNotificationsAllowed() }
@@ -348,6 +359,7 @@ struct CheckInEditor: View {
                         }
                     }
                 }
+                .lookRows()
 
                 Section {
                     if typeSize.isAccessibilitySize {
@@ -372,6 +384,7 @@ struct CheckInEditor: View {
                 } header: {
                     SectionHeader("Days")
                 }
+                .lookRows()
 
                 Section {
                     DatePicker("First ask", selection: $start, displayedComponents: .hourAndMinute)
@@ -390,6 +403,7 @@ struct CheckInEditor: View {
                         ? "After the last ask, an unanswered check-in is Not marked. Tomorrow starts clean. It first asks when the last event in your calendar ends that day, or at the first ask time on a day with none. Inglenook plans this each time you open it, so open it after the calendar changes."
                         : "After the last ask, an unanswered check-in is Not marked. Tomorrow starts clean.")
                 }
+                .lookRows()
 
                 // Stronger asks, part of Extra support: absent while off, and what was saved is kept.
                 if keepAsking, model.extraSupport.has(.keepAsking), model.extraSupport.has(.ladder) {
@@ -413,6 +427,7 @@ struct CheckInEditor: View {
                     } footer: {
                         FooterText("Said aloud, the ask is a short clip made on this device, and says no more than your briefing level allows.")
                     }
+                    .lookRows()
                 }
 
                 if case .own = original.subject, model.extraSupport.has(.routines) {
@@ -427,6 +442,7 @@ struct CheckInEditor: View {
                     } footer: {
                         TipText("Optional. A routine, such as Medication, Breakfast, Teeth, shows one step at a time and is done when the last one is.")
                     }
+                    .lookRows()
                 }
 
                 // Learning what works, part of Extra support: absent while off, and what was saved is kept.
@@ -437,6 +453,7 @@ struct CheckInEditor: View {
                     } footer: {
                         TipText("Optional. Each day records the length planned, and you can change it on that day in History.")
                     }
+                    .lookRows()
                 }
 
                 Section {
@@ -444,12 +461,14 @@ struct CheckInEditor: View {
                 } footer: {
                     FooterText("A medication check-in can't be marked done twice in a day. Inglenook records it and never advises on a dose.")
                 }
+                .lookRows()
 
                 Section {
                     EmptyView()
                 } footer: {
                     FooterText(lockScreenNote)
                 }
+                .lookRows()
             }
             .lookPage()
             .navigationTitle(isNew ? "New check-in" : "Check-in")
@@ -547,6 +566,7 @@ struct CheckInHistoryView: View {
             } footer: {
                 FooterText("Filled: done. Dash: skipped. Dotted: not marked. Empty: not due.")
             }
+            .lookRows()
 
             // A running trial shows whatever the switches say, so it can always be undone.
             CheckInTrialSection(checkInID: checkIn.id)
@@ -576,6 +596,7 @@ struct CheckInHistoryView: View {
             } footer: {
                 FooterText("The share button exports this history as a CSV file. It leaves Inglenook only if you share it.")
             }
+            .lookRows()
         }
         .navigationTitle("History")
         // In the toolbar, where iOS puts sharing. As a row at the foot of the list, the iPad audit

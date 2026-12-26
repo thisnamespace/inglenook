@@ -58,6 +58,7 @@ struct OnboardingView: View {
                         }
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                        .lookRows()
                         choices
                         if compact, showsMainButton {
                             // A row, so it scrolls with the choices and never covers one.
@@ -65,6 +66,7 @@ struct OnboardingView: View {
                                 mainButton.frame(maxWidth: .infinity)
                             }
                             .listRowBackground(Color.clear)
+                            .lookRows()
                         }
                     }
                     // A new list for each question, so it opens at the top, on the choices, and
@@ -102,14 +104,16 @@ struct OnboardingView: View {
             }
             // The one prominent button, in reach under every question. The welcome carries its
             // own under the promise: there a line of the promise cut off by a bar fails the
-            // audit's contrast check. Nothing is drawn behind it: the choices fade out under the
-            // bar behind the system's scroll edge effect, and the button's own fill carries its label.
+            // audit's contrast check. The strip behind it is the page's own colour, in every look, as
+            // the Ask bar's is: the system's edge effect drew it lighter than the page (design pass,
+            // round 2). The button's own fill carries its label.
             .safeAreaBar(edge: .bottom) {
                 if step != .welcome, !compact, showsMainButton {
                     mainButton
                         .padding(.horizontal, 32)
                         .padding(.vertical, 12)
                         .frame(maxWidth: .infinity)
+                        .background(Brand.page)
                 }
             }
         }
@@ -261,6 +265,7 @@ struct OnboardingView: View {
             } footer: {
                 under(.people)
             }
+            .lookRows()
             whichOne
         }
     }
@@ -290,6 +295,7 @@ struct OnboardingView: View {
             } footer: {
                 FooterText(OnboardingStep.whichOneLine)
             }
+            .lookRows()
         }
     }
 
@@ -335,6 +341,7 @@ struct OnboardingView: View {
             } footer: {
                 under(step)
             }
+            .lookRows()
             if grant.access >= .read {
                 whose(id)
             }
@@ -395,6 +402,7 @@ struct OnboardingView: View {
                             : "A name puts the calendar's events on that person's card on the Board, and in clashes.")
                            + " A suggestion comes from the \(id == .reminders ? "list" : "calendar")'s title. These are kept when you tap \(single ? "Done" : "Continue"), and only the name is kept, in Inglenook's vault on this device.")
             }
+            .lookRows()
         }
     }
 
@@ -432,6 +440,7 @@ struct OnboardingView: View {
         } footer: {
             under(.briefing)
         }
+        .lookRows()
     }
 
     // MARK: The brain
@@ -453,6 +462,7 @@ struct OnboardingView: View {
                   + (kind == .onDevice ? "Apple's on-device brain sends nothing anywhere. " : "")
                   + OnboardingStep.otherBrains)
         }
+        .lookRows()
     }
 
     // MARK: Locking
@@ -473,6 +483,7 @@ struct OnboardingView: View {
         } footer: {
             under(.lock)
         }
+        .lookRows()
     }
 
     // MARK: What was chosen
@@ -491,6 +502,7 @@ struct OnboardingView: View {
             } header: {
                 SectionHeader("What your choices can do")
             }
+            .lookRows()
             Section {
                 DisclosureGroup("See what you chose", isExpanded: $showsChoices) {
                     ForEach(OnboardingStep.questions) { asked in
@@ -500,6 +512,7 @@ struct OnboardingView: View {
             } footer: {
                 FooterText("All of this can be changed in Settings, and this guide can be opened again from there.")
             }
+            .lookRows()
             Section {
                 Toggle("Show tips", isOn: Binding(
                     get: { vault.app.showTips },
@@ -507,6 +520,7 @@ struct OnboardingView: View {
             } footer: {
                 FooterText("Short lines under a list that say how it works. Switch them off once you know your way around.")
             }
+            .lookRows()
         }
     }
 
@@ -533,6 +547,7 @@ struct OnboardingView: View {
             } footer: {
                 FooterText((compact ? stateDetail + " " : "") + shown.footer)
             }
+            .lookRows()
         } else {
             Section {
                 Label {
@@ -550,6 +565,7 @@ struct OnboardingView: View {
             } footer: {
                 if compact { FooterText(stateDetail) }
             }
+            .lookRows()
         }
     }
 
@@ -578,9 +594,11 @@ struct OnboardingView: View {
                 FooterText((compact ? "Tap an answer to change it. " : "")
                            + "Each answer can also be changed on its own screen in Settings.")
             }
+            .lookRows()
             Section {
                 Button("Go through all six again") { show(.welcome) }
             }
+            .lookRows()
         }
     }
 }

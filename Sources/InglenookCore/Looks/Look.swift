@@ -2,9 +2,9 @@ import Foundation
 
 // Looks (Michael, 26 Dec 2026, design pass group 7). The standard look stays the default and is
 // Apple's own: with it Inglenook sets no colour, and the system draws every page. The others lay a
-// page, a card and an accent colour over it, set the few display titles their own way, and suggest
-// a voice. A look is data, not code, so the contrast of every pair is checked in a test
-// (`LookTests`), and the words are the same in every look.
+// page, a card and an accent colour over it, and set the few display titles their own way. Each
+// suggests two voices, a woman's and a man's. A look is data, not code, so the contrast of every
+// pair is checked in a test (`LookTests`), and the words are the same in every look.
 //
 // The choice is this device's own, kept in the vault with the app's other settings (`AppSettings`).
 // It is a name and nothing about the family (rules 6 and 10). The widget keeps the standard look.
@@ -124,6 +124,29 @@ public enum LookInk {
     ]
 }
 
+/// The voices a look suggests: a woman's and a man's, each a list of names in order of preference.
+/// A name this build hasn't got is passed over quietly, and with none found that voice isn't offered.
+public struct LookVoices: Sendable, Hashable {
+    public var woman: [String]
+    public var man: [String]
+    /// True when the woman's is the voice chosen now, if one is, and her names only otherwise.
+    public var womanKeepsChosen: Bool
+
+    public init(woman: [String], man: [String], womanKeepsChosen: Bool = false) {
+        self.woman = woman
+        self.man = man
+        self.womanKeepsChosen = womanKeepsChosen
+    }
+
+    /// The first of the names among the voices given, or nil if none is there.
+    public static func first(of names: [String], among voices: [MadeVoice] = MadeVoice.starters) -> MadeVoice? {
+        for name in names {
+            if let voice = voices.first(where: { $0.name == name }) { return voice }
+        }
+        return nil
+    }
+}
+
 /// A look: how Inglenook sits on the system, chosen in Settings, Look.
 public enum Look: String, Codable, Sendable, CaseIterable, Identifiable {
     case standard, warm, future
@@ -157,12 +180,18 @@ public enum Look: String, Codable, Sendable, CaseIterable, Identifiable {
         }
     }
 
-    /// The name of the voice it suggests, among `MadeVoice.starters`. Nil leaves the voice alone.
-    public var suggestedVoiceName: String? {
+    /// The two voices it suggests, a woman's and a man's, for the person to pick from (design pass,
+    /// round 2). Each is found by name among `MadeVoice.starters`, the first name this build has.
+    public var suggestedVoices: LookVoices {
         switch self {
-        case .standard: nil
-        case .warm: "Crisp and cheerful"
-        case .future: "Robot"
+        case .standard:
+            LookVoices(woman: ["Emma"], man: ["George"], womanKeepsChosen: true)
+        case .warm:
+            // The family voices are in a build that has them, and are never starters anyone sees,
+            // so here they are found only once they are.
+            LookVoices(woman: ["Family voice 1", "Crisp and cheerful"], man: ["Family voice 2", "Calm and deep"])
+        case .future:
+            LookVoices(woman: ["Clear and bright"], man: ["Steady and low"])
         }
     }
 

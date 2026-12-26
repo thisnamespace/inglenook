@@ -49,6 +49,7 @@ struct DayShareSheet: View {
                         Toggle("Include leave-by times", isOn: $includeLeaveBy)
                     }
                 }
+                .lookRows()
 
                 Section {
                     Text(text)
@@ -59,6 +60,7 @@ struct DayShareSheet: View {
                 } footer: {
                     FooterText("Never notes, links, who else is invited or which calendar it's in.")
                 }
+                .lookRows()
 
                 // Share is in the toolbar, as a form's named action. The badge says where it goes.
                 Section {
@@ -66,6 +68,7 @@ struct DayShareSheet: View {
                 } footer: {
                     FooterText("Nothing goes until you tap Share and pick an app.")
                 }
+                .lookRows()
             }
             .lookPage()
             .navigationTitle("Share the day")

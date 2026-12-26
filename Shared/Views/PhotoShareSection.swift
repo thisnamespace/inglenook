@@ -43,6 +43,7 @@ struct PhotoShareSection: View {
                 result = message
             }
         }
+        .lookRows()
     }
 
     private var shareLabel: String {
@@ -137,6 +138,7 @@ private struct AlbumPicker: View {
                 } header: {
                     SectionHeader("New album")
                 }
+                .lookRows()
                 if !albums.isEmpty {
                     Section {
                         ForEach(albums) { album in
@@ -146,8 +148,10 @@ private struct AlbumPicker: View {
                     } header: {
                         SectionHeader("Your albums")
                     }
+                    .lookRows()
                 }
-                if let failure { Section { NoticeRow(failure, kind: .problem) } }
+                if let failure { Section { NoticeRow(failure, kind: .problem) }
+                .lookRows() }
             }
             .lookPage()
             .navigationTitle(ids.count == 1 ? "Put 1 photo in an album" : "Put \(ids.count) photos in an album")

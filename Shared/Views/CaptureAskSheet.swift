@@ -44,6 +44,7 @@ struct CaptureAskSheet: View {
                                    ? "Goes to Apple's Private Cloud Compute. Never the picture."
                                    : "Goes to \(brain.hosts.first ?? brain.kind.name)\(brain.kind.usesYourKey ? " with your key" : ""). Never the picture.")
                     }
+                    .lookRows()
                     Section {
                         Text("Today's date and your time zone")
                         if !share.people.isEmpty {
@@ -55,8 +56,10 @@ struct CaptureAskSheet: View {
                     } footer: {
                         FooterText("The send is listed in Settings, Sent log, without the text.")
                     }
+                    .lookRows()
                 } else if case .failure(let refusal) = model.captureShare(for: text, brain: brain) {
                     Section { NoticeRow(refusal.message, kind: .problem) }
+                    .lookRows()
                 }
                 if let error {
                     Section {
@@ -72,6 +75,7 @@ struct CaptureAskSheet: View {
                             }
                         }
                     }
+                    .lookRows()
                 }
             }
             .lookPage()

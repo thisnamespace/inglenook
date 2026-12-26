@@ -16,6 +16,7 @@ struct SaveProblemSection: View {
                 }
                 Button("Try saving again") { model.retrySave() }
             }
+            .lookRows()
         }
     }
 }
@@ -35,6 +36,7 @@ struct HiddenCalendarsNote: View {
                 Button("OK") { model.hiddenCalendarsTold() }
             }
             .readingColumn(.first)
+            .lookRows()
         }
     }
 }
@@ -78,6 +80,7 @@ struct SetupSection: View {
             } footer: {
                 FooterText(SetupStep.startHereFooter)
             }
+            .lookRows()
         }
     }
 

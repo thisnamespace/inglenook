@@ -109,26 +109,32 @@ struct CaptureView: View {
                 } footer: {
                     FooterText("Or drop a picture, text or a link here. Nothing read is kept. Links are never opened: a link goes in the event's notes.")
                 }
+                .lookRows()
 
-                if let missed = QuietInbox.missedLine(model.quietMissed) { Section { NoticeRow(missed, kind: .warning) } }
+                if let missed = QuietInbox.missedLine(model.quietMissed) { Section { NoticeRow(missed, kind: .warning) }
+                .lookRows() }
                 if model.quietWaiting > 0 {
                     Section {
                         Button(model.quietWaiting == 1 ? "Read 1 more" : "Read \(model.quietWaiting) more") { model.syncCaptureInbox() }
                     } footer: {
                         FooterText("Saved by a shortcut, and still sealed. Inglenook reads as many as fit at once.")
                     }
+                    .lookRows()
                 }
 
                 if reading {
                     Section { ProgressView("Reading") }
+                    .lookRows()
                 }
 
                 if readingOnDevice {
                     Section { ProgressView("Apple's on-device brain is reading it") }
+                    .lookRows()
                 }
 
                 if let note {
                     Section { NoticeRow(note, kind: noteKind) }
+                    .lookRows()
                 }
 
                 if leftOut > 0 {
@@ -139,6 +145,7 @@ struct CaptureView: View {
                             Button(SecurityCodes.readAnyway) { readAnyway() }
                         }
                     }
+                    .lookRows()
                 }
 
                 if hasRead, !captured.isEmpty {
@@ -147,6 +154,7 @@ struct CaptureView: View {
                     } footer: {
                         FooterText("Swaps names, contact details and the like for labels on this device, and shows you the result to copy or share.")
                     }
+                    .lookRows()
                 }
 
                 if hasRead, let gift = giftFound {
@@ -156,6 +164,7 @@ struct CaptureView: View {
                     } footer: {
                         FooterText("Opens it to check first. Gift ideas are only for you, and no AI sees them.")
                     }
+                    .lookRows()
                 }
 
                 if !drafts.isEmpty {
@@ -168,11 +177,13 @@ struct CaptureView: View {
                     } footer: {
                         FooterText("Add opens the form filled in, and nothing is added until you save it. Check each date against the letter.")
                     }
+                    .lookRows()
                 } else if hasRead && !reading {
                     Section {
                         EmptyState(title: "No dates found", systemImage: "calendar.badge.questionmark",
                                    message: "Inglenook looks for dates such as Friday 9 January or 9/1/2027.")
                     }
+                    .lookRows()
                 }
 
                 if !captured.isEmpty && model.brain(for: .capture).kind.leavesDevice {
@@ -251,6 +262,7 @@ struct CaptureView: View {
                 FooterText(refusal.message)
             }
         }
+        .lookRows()
     }
 
     private func take(_ items: [CaptureItem]) {

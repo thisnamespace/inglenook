@@ -31,6 +31,7 @@ struct ProfilesSection: View {
         } footer: {
             FooterText("Ages, likes, food, allergies and more, so suggestions suit everyone. Kept in Inglenook's vault on this device. What a brain may see of them is set in Settings, Connections, Profiles.")
         }
+        .lookRows()
     }
 
     private func add(_ name: String) {
@@ -220,6 +221,7 @@ struct OwnerSection: View {
             } footer: {
                 FooterText("Your own likes, food and Apple Health link are kept in this profile. Inglenook started it as Me: rename it, or pick your own profile. It stays on this device, so a copy opened on someone else's phone doesn't make them you.")
             }
+            .lookRows()
         }
     }
 }
@@ -251,6 +253,7 @@ struct DaysOutSection: View {
         }
         .onAppear { area = book.homeArea }
         .onDisappear(perform: saveArea)
+        .lookRows()
     }
 
     private func saveArea() {
@@ -303,11 +306,13 @@ struct ProfileEditor: View {
             } footer: {
                 FooterText(ageLine(profile))
             }
+            .lookRows()
 
             alsoCalledSection(profile)
 
             if let error {
                 Section { NoticeRow(error, kind: .problem) }
+                .lookRows()
             }
 
             ForEach(FamilyProfile.Field.allCases, id: \.self) { field in
@@ -329,10 +334,12 @@ struct ProfileEditor: View {
             } footer: {
                 FooterText("Up to \(FamilyProfile.maxNotesLength) characters. Only Claude, ChatGPT or Gemini on your own key sees notes, and only with Profiles set to Everything.")
             }
+            .lookRows()
 
             Section {
                 Button("Delete profile", role: .destructive) { confirmDelete = true }
             }
+            .lookRows()
         }
         .pushedTitle(profile.name)
         .onAppear {
@@ -398,6 +405,7 @@ struct ProfileEditor: View {
                 ? "\(field.example). Allergies go to a brain whenever it may see ages and interests, so no suggestion ignores one."
                 : "\(field.example).")
         }
+        .lookRows()
     }
 
     /// Nicknames, so a web search takes "Izzy" out as surely as "Isla" (Michael's decision of 25 Dec 2026).
@@ -431,6 +439,7 @@ struct ProfileEditor: View {
         } footer: {
             FooterText("Nicknames and short names. A web search takes these out with the name.")
         }
+        .lookRows()
     }
 
     private func addNickname() {
@@ -536,6 +545,9 @@ struct KnowsProfilesSections: View {
             }
             DeletedProfileRow()
             NavigationLink("People and profiles") { PeopleView() }
+            if model.vault.policy.grant(for: .profiles).access < .read {
+                SourceSettingsLink(id: .profiles) { Text("Open Profiles") }
+            }
         } header: {
             SectionHeader("Profiles")
         } footer: {
@@ -543,6 +555,7 @@ struct KnowsProfilesSections: View {
                 ? "Tap a profile to change or delete anything in it. Brains see profiles as far as Profiles allows in Settings, Connections."
                 : "Profiles is off in Settings, Connections, so no brain sees these and none can add to them.")
         }
+        .lookRows()
 
         if !learned.isEmpty {
             Section {
@@ -567,6 +580,7 @@ struct KnowsProfilesSections: View {
             } header: {
                 SectionHeader("Learned for profiles")
             }
+            .lookRows()
         }
     }
 }
@@ -617,6 +631,7 @@ struct FindTimeView: View {
                 } footer: {
                     FooterText("Worked out on this device from your calendars. Nothing is sent or kept. All-day events, such as birthdays, don't count. Tap a time to add an event. Change who and when below.")
                 }
+                .lookRows()
 
                 Section {
                     if people.isEmpty {
@@ -634,6 +649,7 @@ struct FindTimeView: View {
                         ? "Name the person for each calendar in Settings, People, to choose who."
                         : "Events on a calendar with no person count for everyone.")
                 }
+                .lookRows()
 
                 Section {
                     Picker("How long", selection: $minutes) {
@@ -654,6 +670,7 @@ struct FindTimeView: View {
                 } header: {
                     SectionHeader("When")
                 }
+                .lookRows()
             }
             .navigationTitle("Find a time")
             .toolbar {

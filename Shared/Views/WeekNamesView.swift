@@ -17,6 +17,7 @@ struct WeekNamesView: View {
             } footer: {
                 FooterText("For a two-week timetable or shared care. The name shows beside the date on Today and the Board.")
             }
+            .lookRows()
 
             if cycle.on {
                 Section {
@@ -53,6 +54,7 @@ struct WeekNamesView: View {
                     FooterText("Up to \(WeekCycle.maxNames) names of up to \(WeekCycle.maxNameLength) letters each."
                         + (cycle.names.count > WeekCycle.minNames ? " Swipe a name to remove it." : ""))
                 }
+                .lookRows()
 
                 Section {
                     // By position, so two weeks given the same name can still be told apart.
@@ -68,12 +70,14 @@ struct WeekNamesView: View {
                 } footer: {
                     TipText("After a holiday, set this week again if the school starts the cycle afresh.")
                 }
+                .lookRows()
 
                 Section {
                     FooterText(model.vault.briefing.level == .details
                                ? "The widget and the morning notification say this week's name."
                                : "The widget and the morning notification say this week's name only when Briefing is set to Titles, times and names.")
                 }
+                .lookRows()
             }
         }
         .navigationTitle("Week names")

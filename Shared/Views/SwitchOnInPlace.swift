@@ -75,7 +75,7 @@ struct SourceSettingsLink<Label: View>: View {
         } label: {
             label
         }
-        .accessibilityHint("Opens \(id.things.capitalized) in Settings")
+        .accessibilityHint("Opens \(ConnectorManifest.manifest(for: id).name) in Settings")
     }
 }
 

@@ -28,7 +28,9 @@ struct NoticedView: View {
             } footer: {
                 FooterText("Only when you tap Send, and never by itself. Names, dates, places and notes are taken out. That lowers the risk and doesn't remove it: ages and tastes together can still point to a family.")
             }
-            if let why, model.vault.outings.mayAskWhatWasNoticed { Section { NoticeRow(why, kind: .warning) } }
+            .lookRows()
+            if let why, model.vault.outings.mayAskWhatWasNoticed { Section { NoticeRow(why, kind: .warning) }
+            .lookRows() }
             if let shown {
                 Section {
                     Text(shown.text).font(.callout.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
@@ -37,6 +39,7 @@ struct NoticedView: View {
                 } footer: {
                     FooterText("With instructions to find patterns and treat this as data. It goes to \(model.noticingBrain.hosts.first ?? brain.name) with your key, and the send is in the Sent log.")
                 }
+                .lookRows()
                 Section {
                     ForEach(shown.names.sorted { $0.key < $1.key }, id: \.key) { ValueRow("Person \($0.key)", value: $0.value) }
                 } header: {
@@ -44,11 +47,13 @@ struct NoticedView: View {
                 } footer: {
                     FooterText("Stays on this device. The numbers are dealt again each time.")
                 }
+                .lookRows()
                 Section {
                     Button(asking ? "Asking" : "Send to \(brain.noun)") { Task { await ask(shown) } }.disabled(asking)
                     if asking { ProgressView().accessibilityLabel("Waiting for \(brain.noun)") }
                     if let problem { NoticeRow(problem, kind: .problem) }
                 }
+                .lookRows()
             }
             if let found {
                 Section {
@@ -69,6 +74,7 @@ struct NoticedView: View {
                 } footer: {
                     FooterText("Only what you keep is remembered, in What Inglenook knows, to change or delete.")
                 }
+                .lookRows()
             }
         }
         .pushedTitle("What have you noticed?")
@@ -85,6 +91,7 @@ struct NoticedView: View {
                 EmptyState(title: "Nothing yet", systemImage: "figure.walk",
                            message: "After a few days out, patterns show here.")
             }
+            .lookRows()
         } else {
             Section {
                 ValueRow("Days out so far", value: "\(book.outings.count)")
@@ -99,6 +106,7 @@ struct NoticedView: View {
             } footer: {
                 FooterText("From how each person liked each day out. Worked out on this device, and no AI sees it.")
             }
+            .lookRows()
         }
     }
 

@@ -28,6 +28,7 @@ struct DistressCardView: View {
                 Section {
                     Text(DistressCard.lead(spotted: carryOn != nil))
                 }
+                .lookRows()
                 Section {
                     ForEach(DistressCard.lines) { line in
                         VStack(alignment: .leading, spacing: 6) {
@@ -45,6 +46,7 @@ struct DistressCardView: View {
                 } footer: {
                     FooterText(DistressCard.footer)
                 }
+                .lookRows()
                 if let carryOn {
                     Section {
                         Button(DistressCard.carryOn) {
@@ -55,6 +57,7 @@ struct DistressCardView: View {
                     } footer: {
                         FooterText(DistressCard.heldNote)
                     }
+                    .lookRows()
                 }
             }
             .lookPage()

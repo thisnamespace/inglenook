@@ -15,6 +15,7 @@ struct OnlyMeView: View {
             } footer: {
                 FooterText("Don't use it for anything someone else needs to keep a child safe, such as an allergy or who is picking them up.")
             }
+            .lookRows()
             choices(list: false)
             choices(list: true)
             marks
@@ -28,6 +29,7 @@ struct OnlyMeView: View {
             } header: {
                 SectionHeader("What this can't hide")
             }
+            .lookRows()
         }
         .navigationTitle("Only me")
         .lookPage()
@@ -61,6 +63,7 @@ struct OnlyMeView: View {
             FooterText(list ? "Everything in a list you turn on is Only me."
                        : "Everything in a calendar you turn on is Only me. Inglenook can't tell whether a calendar is shared, so check in Apple's Calendar first.")
         }
+        .lookRows()
     }
 
     @ViewBuilder private var marks: some View {
@@ -77,6 +80,7 @@ struct OnlyMeView: View {
             } footer: {
                 FooterText("Deleting a line takes the mark away, not the thing itself.")
             }
+            .lookRows()
         }
     }
 
@@ -113,6 +117,7 @@ struct OnlyMeEventRow: View {
                 FooterText("Makes a calendar called Private in your own account and puts this in it.")
             }
         }
+        .lookRows()
     }
 
     private func set(_ on: Bool) async {
