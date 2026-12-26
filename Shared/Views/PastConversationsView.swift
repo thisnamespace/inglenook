@@ -48,6 +48,9 @@ struct PastConversationsView: View {
                     set: { mode in model.update { $0.conversations.tidying.mode = mode } })) {
                     ForEach(TidyMode.allCases) { Text($0.label).tag($0) }
                 }
+                Toggle("Carry on where we left off", isOn: Binding(
+                    get: { shelf.picksUp },
+                    set: { on in model.update { $0.conversations.picksUp = on } }))
                 if !shelf.recentlyDeleted.isEmpty {
                     NavigationLink { DeletedConversationsView() } label: {
                         ValueRow("Recently deleted", value: String(shelf.recentlyDeleted.count))
@@ -240,5 +243,28 @@ struct TidiedNotice: View {
             }
             .lookRows()
         }
+    }
+}
+
+/// In Ask: the earlier conversation this question carried on from, or the one it could, with the way
+/// to do the other. See `AppModel.PickedUp`.
+struct PickedUpRows: View {
+    @Environment(AppModel.self) private var model
+    let picked: AppModel.PickedUp
+    let thinking: Bool
+
+    var body: some View {
+        let when = picked.lastUsed.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        Section {
+            Text(picked.carriedOn ? "Carrying on from \(when): \u{201C}\(picked.title)\u{201D}"
+                : "You asked about this on \(when): \u{201C}\(picked.title)\u{201D}")
+            Button(picked.carriedOn ? "Start a new one" : "Carry on from it") {
+                Task {
+                    if picked.carriedOn { await model.startAfreshInstead() } else { await model.carryOnInstead() }
+                }
+            }
+            .disabled(thinking)
+        }
+        .lookRows()
     }
 }

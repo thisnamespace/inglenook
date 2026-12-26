@@ -181,16 +181,19 @@ public struct ConversationShelf: Codable, Sendable, Equatable {
     /// The one opened again in Ask, so going back to the list changes it and doesn't add another.
     public private(set) var openID: UUID?
     public var tidying = ConversationTidying()
+    /// Whether a question about something talked about before carries on from it (`pickUp`).
+    public var picksUp = true
 
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case all, openID, tidying }
+    enum CodingKeys: String, CodingKey { case all, openID, tidying, picksUp }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         all = ((try? c.decodeIfPresent([Lenient<PastConversation>].self, forKey: .all)) ?? []).compactMap(\.value)
         openID = try? c.decodeIfPresent(UUID.self, forKey: .openID)
         tidying = (try? c.decodeIfPresent(ConversationTidying.self, forKey: .tidying)) ?? ConversationTidying()
+        picksUp = (try? c.decodeIfPresent(Bool.self, forKey: .picksUp)) ?? true
     }
 
     /// The list, newest first, without the one open in Ask.
