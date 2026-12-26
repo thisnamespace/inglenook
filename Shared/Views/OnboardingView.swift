@@ -754,14 +754,16 @@ private struct WelcomeIntro<Start: View>: View {
         // the bottom is still a row scrolled past it.
         .contentMargins(.horizontal, max(0, (room.width - readingWidth) / 2), for: .scrollContent)
         .contentMargins(.top, topMargin, for: .scrollContent)
+        // Whole points only. A list's rows settle their heights a fraction at a time, and each
+        // fraction moved the margin, which moved the rows again: the welcome redrew without end.
         .onGeometryChange(for: CGSize.self) { proxy in
-            CGSize(width: proxy.size.width,
-                   height: proxy.size.height - proxy.safeAreaInsets.top - proxy.safeAreaInsets.bottom)
+            CGSize(width: proxy.size.width.rounded(),
+                   height: (proxy.size.height - proxy.safeAreaInsets.top - proxy.safeAreaInsets.bottom).rounded())
         } action: { room = $0 }
         // A scroll view's content size leaves out its margins, so setting the top one doesn't
-        // feed back into it.
-        .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height } action: { _, height in
-            contentHeight = height
+        // feed back into it. A change under 2 points is left alone, for the same reason as above.
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height.rounded() } action: { _, height in
+            if abs(height - contentHeight) >= 2 { contentHeight = height }
         }
     }
 }

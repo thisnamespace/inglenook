@@ -101,7 +101,30 @@ struct InglenookApp: App {
 
 extension EnvironmentValues {
     /// Switches this window's tab, as tapping it in the tab bar does.
-    @Entry var openTab: (AppTab) -> Void = { _ in }
+    @Entry var openTab = OpenTabAction(window: nil)
+}
+
+/// Switches a window's tab. It holds the window's own `WindowTab`, compared by identity, rather
+/// than a closure: a closure is new on every update, so each view reading it redrew whenever
+/// `MainTabs` did.
+struct OpenTabAction {
+    fileprivate let window: WindowTab?
+
+    @MainActor func callAsFunction(_ tab: AppTab) {
+        window?.selected = tab
+    }
+}
+
+/// The tab one window shows. Each window has its own, so two windows on a Mac or an iPad can
+/// show different tabs.
+@MainActor
+@Observable
+final class WindowTab {
+    var selected: AppTab
+
+    init(_ selected: AppTab) {
+        self.selected = selected
+    }
 }
 
 /// On an iPad at the accessibility text sizes the top tab bar has no room for all five tabs, and
@@ -256,18 +279,27 @@ enum AppTab: Hashable, CaseIterable {
 
 struct MainTabs: View {
     @Environment(AppModel.self) private var model
-    /// This window's tab, once one is chosen in it. Until then it shows the tab last in front, which
-    /// the model keeps through a lock: unlocking returns to where you were, not to Today.
-    @State private var chosen: AppTab?
+
+    var body: some View {
+        // A window opens on the tab last in front, which the model keeps through a lock: unlocking
+        // returns to where you were, not to Today. Read here, once a window's tabs are made.
+        WindowTabs(opening: model.selectedTab)
+    }
+}
+
+/// One window's tabs. The tab bar is bound straight to the window's own `WindowTab`, and the
+/// model hears of a change after it. A binding made by hand, which wrote to the model from inside
+/// the tab bar's update, made SwiftUI warn of changes published within a view update and redraw.
+private struct WindowTabs: View {
+    @Environment(AppModel.self) private var model
+    @State private var window: WindowTab
     @State private var findRequest = 0
 
-    private var selection: Binding<AppTab> {
-        Binding(get: { chosen ?? model.selectedTab },
-                set: { tab in
-                    chosen = tab
-                    model.selectedTab = tab
-                })
+    init(opening tab: AppTab) {
+        _window = State(initialValue: WindowTab(tab))
     }
+
+    private var selection: Binding<AppTab> { Bindable(window).selected }
 
     var body: some View {
         // A tab bar on iPhone; a sidebar on iPad and Mac.
@@ -283,45 +315,49 @@ struct MainTabs: View {
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
         }
         .tabViewStyle(.sidebarAdaptable)
-        .environment(\.openTab) { tab in selection.wrappedValue = tab }
+        .environment(\.openTab, OpenTabAction(window: window))
+        // The model keeps the tab last in front, for after a lock and for the kept place.
+        .onChange(of: window.selected, initial: true) { _, tab in
+            if model.selectedTab != tab { model.selectedTab = tab }
+        }
         #if DEBUG
         // Test mode only: opens what a screenshot asked for (`AppModel+ShotsForTests.swift`).
         .task { await model.openForScreenshot() }
         #endif
         // Everything was erased: every window goes back to Today, where the welcome opens.
-        .onChange(of: model.erasures) { selection.wrappedValue = .today }
+        .onChange(of: model.erasures) { window.selected = .today }
         // After a lock, the event or reminder form you were filling in opens again (Michael's decision, 23 Dec 2026).
         .reopensKeptForm()
         .focusedSceneValue(\.selectedTab, selection)
         .focusedSceneValue(\.findRequest, $findRequest)
         // The speaking mark floats above every tab while an answer is read aloud.
         .overlay(alignment: .topTrailing) {
-            SpeakingMarkOverlay { selection.wrappedValue = .ask }
+            SpeakingMarkOverlay { window.selected = .ask }
         }
         #if os(iOS)
         // A hands-free conversation carries on from any tab, like a call, with a bar to end it.
-        .handsFreeCall { selection.wrappedValue = .ask }
+        .handsFreeCall { window.selected = .ask }
         #endif
         // Siri handed over an event to add: show Ask, which picks it up.
         .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in
-            if phrase != nil { selection.wrappedValue = .ask }
+            if phrase != nil { window.selected = .ask }
         }
         // "Break this down" on a to-do: show Ask, which asks it.
         .onChange(of: IntentInbox.shared.pendingAsk, initial: true) { _, ask in
-            if ask != nil { selection.wrappedValue = .ask }
+            if ask != nil { window.selected = .ask }
         }
         // "Talk to Inglenook": show Ask, where the mic starts listening.
         .onChange(of: IntentInbox.shared.startTalking, initial: true) { _, talk in
-            if talk { selection.wrappedValue = .ask }
+            if talk { window.selected = .ask }
         }
         // Siri handed over a chore: show To do, which opens the form.
         .onChange(of: IntentInbox.shared.pendingChore, initial: true) { _, chore in
-            if chore != nil { selection.wrappedValue = .toDo }
+            if chore != nil { window.selected = .toDo }
         }
         // A check-in's notification was tapped: show Today and record the button pressed.
         .onChange(of: NotificationResponder.shared.pendingCheckIn, initial: true) { _, response in
             guard response != nil else { return }
-            selection.wrappedValue = .today
+            window.selected = .today
             Task { await model.takeCheckInResponse() }
         }
         // Done was pressed on a check-in's notification without opening Inglenook: take it in now
@@ -331,7 +367,7 @@ struct MainTabs: View {
         }
         // "Read this in Inglenook" handed something over: show Today, which opens Capture.
         .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
-            if pending { selection.wrappedValue = .today }
+            if pending { window.selected = .today }
         }
     }
 }
