@@ -49,15 +49,15 @@ struct GuidedAction {
     var tool: String
     @Guide(description: "Fill only the arguments this action lists in the instructions; leave the rest empty.")
     var title: String?
-    @Guide(description: "ISO 8601 date and time in the family's time zone, such as 2026-12-12T20:00:00")
+    @Guide(description: "ISO 8601 date and time in the family's time zone, such as 2026-12-12T20:00:00, or the date alone, such as 2026-12-12, for an all-day event")
     var start: String?
-    @Guide(description: "ISO 8601 date and time in the family's time zone, such as 2026-12-12T20:00:00")
+    @Guide(description: "ISO 8601 date and time in the family's time zone, such as 2026-12-12T20:00:00, or for an all-day event its last day alone, such as 2026-12-12")
     var end: String?
     var person: String?
     var eventID: String?
     var eventIDs: String?
     var calendarIDs: String?
-    @Guide(description: "ISO 8601 date and time in the family's time zone, such as 2026-12-12T20:00:00")
+    @Guide(description: "ISO 8601 date and time in the family's time zone, such as 2026-12-12T20:00:00, or the date alone, such as 2026-12-12, for a day with no time")
     var due: String?
     var list: String?
     var reminderID: String?

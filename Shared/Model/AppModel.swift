@@ -1761,7 +1761,8 @@ final class AppModel {
             actions = actions.filter { skill.draft.tools.contains($0.tool) }
         }
         let proposer: Proposer = skill != nil ? .skill : settings.proposer
-        for action in actions {
+        // The cards under the answer in date order, oldest first.
+        for action in ProposedDate.sorted(actions) {
             // Each action may wait on the one before it.
             guard stillOpen(mark) else { throw LockedMeanwhile() }
             switch ActionValidator.decide(action, policy: vault.policy, from: proposer) {
@@ -1988,7 +1989,7 @@ final class AppModel {
         var result = AskResult(reply: vault.policy.allows(.read, on: .profiles)
             ? vault.profiles.labels.restoringNames(in: answer.reply, people: vault.profiles.people)
             : answer.reply)
-        for action in answer.actions.map(\.keepingDeclaredArguments).map(vault.profiles.resolvingLabels(in:)) {
+        for action in ProposedDate.sorted(answer.actions.map(\.keepingDeclaredArguments).map(vault.profiles.resolvingLabels(in:))) {
             if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .pastedAnswer) {
                 result.refuse(reason, changeIn: RefusedChangeWords.source(refusing: action, policy: vault.policy))
                 continue
@@ -2290,8 +2291,12 @@ final class AppModel {
     }
 
     /// The sentence on a proposal. An invite names its event, read live from Calendars (rule 6).
+    /// A new event or reminder shows its day, start, end and the calendar or list it would go in.
     func sentence(for action: ProposedAction) -> String {
         if let change = changeSentence(action) { return change }
+        if let card = WaitingCard.sentence(for: action, in: sources.newItemCollection(action, personTags: vault.personTags)) {
+            return card
+        }
         var event: FamilyEvent?
         if action.tool == InviteFile.tool, vault.policy.allows(.read, on: .calendar), let id = action.arguments["eventID"] {
             event = events.first { $0.id == id } ?? (try? sources.event(id: id, personTags: vault.personTags))
@@ -2323,9 +2328,9 @@ final class AppModel {
     private static func changes(_ a: [String: String]) -> String {
         var parts: [String] = []
         if let title = a["title"], !title.isEmpty { parts.append("title to \u{201C}\(clean(title))\u{201D}") }
-        if let start = a["start"], !start.isEmpty { parts.append("start to \(clean(start))") }
-        if let end = a["end"], !end.isEmpty { parts.append("end to \(clean(end))") }
-        if let due = a["due"], !due.isEmpty { parts.append("due to \(clean(due))") }
+        if let start = a["start"], !start.isEmpty { parts.append("start to \(when(start))") }
+        if let end = a["end"], !end.isEmpty { parts.append("end to \(when(end))") }
+        if let due = a["due"], !due.isEmpty { parts.append("due to \(when(due))") }
         if let repeats = repeatWords(a) { parts.append(repeats) }
         return parts.isEmpty ? "nothing" : parts.joined(separator: ", ")
     }
@@ -2337,10 +2342,9 @@ final class AppModel {
         case "calendar.update": return "Change an event: \(changes(a))"
         case "reminders.update": return "Change a reminder: \(changes(a))"
         case "calendar.create":
-            return "Add event: \(clean(a["title"])), \(when(a["start"]))" + (a["person"].map { " for \(clean($0))" } ?? "")
-                + (repeatWords(a).map { ", \($0)" } ?? "")
+            return (WaitingCard.sentence(for: action, in: nil) ?? "Add event") + (repeatWords(a).map { ", \($0)" } ?? "")
         case "calendar.delete": return "Delete an event"
-        case "reminders.create": return "Add reminder: \(clean(a["title"]))"
+        case "reminders.create": return WaitingCard.sentence(for: action, in: nil) ?? "Add reminder"
         case "reminders.complete": return "Tick off a reminder"
         case "memory.save": return "Remember: \(a["text"] ?? "?")"
         case ProfileBook.addTool:
@@ -2370,10 +2374,7 @@ final class AppModel {
     /// A proposal's start as people read it, "Thu 24 Dec, 22:00", in place of the form a brain
     /// writes it in. A date with no time shows the day only, and one that can't be read is shown as written.
     static func when(_ start: String?) -> String {
-        guard let start, let date = DeviceSources.date(start) else { return clean(start) }
-        let day = date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        let hasTime = start.contains("T") || start.contains(":")
-        return hasTime ? "\(day), \(date.formatted(.dateTime.hour().minute()))" : day
+        ProposedDate.when(start)
     }
 
     /// A value a brain or an AI app wrote, on one line and cut short, so it can't pass itself
