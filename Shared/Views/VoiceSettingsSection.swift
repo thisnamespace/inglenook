@@ -83,6 +83,7 @@ struct VoiceSettingsSection: View {
         } footer: {
             FooterText(footer)
         }
+        .lookRows()
         .task {
             reload()
             // A voice downloaded in the Settings app shows up here without leaving the screen.

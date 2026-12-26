@@ -158,7 +158,7 @@ struct LookTests {
     @Test func everySectionTakesTheLooksRows() throws {
         // The voice screens were being changed alongside this round, so they take the rows when that
         // work lands. Take each off this list as it does.
-        let waiting = ["Shared/Views/MakeVoiceView.swift", "Shared/Views/VoiceSettingsSection.swift"]
+        let waiting: [String] = []
         let (found, missing) = try Self.missing("lookRows", on: ["Section"], waiting: waiting)
         #expect(found > 100, "The scan found only \(found) Sections: has it stopped seeing them?")
         #expect(missing.isEmpty, "Add .lookRows() to: \(missing.joined(separator: ", "))")

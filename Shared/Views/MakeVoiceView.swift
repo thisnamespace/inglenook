@@ -37,6 +37,7 @@ struct MadeVoicesSection: View {
         } footer: {
             FooterText(footer)
         }
+        .lookRows()
         .confirmationDialog("Delete this voice?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible, presenting: deleting) { voice in
             Button("Delete", role: .destructive) { model.update { $0.voice.deleteMade(voice.id) } }
@@ -192,6 +193,7 @@ struct MakeVoiceView: View {
                 } footer: {
                     FooterText("Each starter is somewhere to begin. Change anything below.")
                 }
+                .lookRows()
             }
 
             if kind.isPrivate {
@@ -200,6 +202,7 @@ struct MakeVoiceView: View {
                 } header: {
                     SectionHeader("Voice")
                 }
+                .lookRows()
             } else {
                 mixSection
             }
@@ -233,6 +236,7 @@ struct MakeVoiceView: View {
             } footer: {
                 FooterText("The accent decides how words are said, whatever voices are in the mix.")
             }
+            .lookRows()
 
             Section {
                 TextField("Name", text: $name)
@@ -244,6 +248,7 @@ struct MakeVoiceView: View {
             } footer: {
                 FooterText("Name it for how it sounds, such as Bright and brisk. Not after a real person or a character.")
             }
+            .lookRows()
 
             Section {
                 Button("Hear it") {
@@ -256,6 +261,7 @@ struct MakeVoiceView: View {
                     Button("Delete voice", role: .destructive) { confirmDelete = true }
                 }
             }
+            .lookRows()
         }
         .navigationTitle(editing == nil ? "Make a voice" : (editing?.name ?? "Voice"))
         .lookPage()
@@ -296,6 +302,7 @@ struct MakeVoiceView: View {
         } footer: {
             FooterText(mixFooter)
         }
+        .lookRows()
     }
 
     private var mixFooter: String {

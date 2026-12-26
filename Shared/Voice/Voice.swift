@@ -312,7 +312,7 @@ private final class SpeechPlayback: @unchecked Sendable {
 /// The voices installed on this device, best first for the user's language.
 @MainActor
 enum VoiceLibrary {
-    static var language: String { AVSpeechSynthesisVoice.currentLanguageCode() }
+    nonisolated static var language: String { AVSpeechSynthesisVoice.currentLanguageCode() }
 
     static func installed() -> [VoiceOption] {
         AVSpeechSynthesisVoice.speechVoices()
