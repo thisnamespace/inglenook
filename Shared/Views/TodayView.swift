@@ -811,12 +811,18 @@ struct PendingRow: View {
     var showsWaitingLabel = false
 
     var body: some View {
+        // An event in several calendars: the card offers every copy Inglenook may change, as the
+        // hand-made cards do, and still waits for this tap (rule 4).
+        let copies = model.copies(of: item)
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 if showsWaitingLabel {
                     WaitingForYouLabel().font(.subheadline.weight(.semibold))
                 }
                 Text(item.summary)
+                if let line = ProposedCopies.line(copies) {
+                    Text(line).font(.footnote).foregroundStyle(Brand.inkMuted)
+                }
                 if let from = item.from {
                     Text("From: \(from)").font(.footnote).foregroundStyle(Brand.inkMuted)
                 }
@@ -831,15 +837,31 @@ struct PendingRow: View {
             if let destination = ToolDescriptor.descriptor(item.action.tool)?.leavesDeviceTo {
                 BoundaryBadge(leavesTo: destination)
             }
-            ConfirmSkipButtons(onConfirm: confirm, onSkip: { model.skip(item) })
+            if let lead = copies.first {
+                Button(role: item.action.tool == "calendar.delete" ? .destructive : nil, action: confirmAll) {
+                    Text(ProposedCopies.allTitle(item.action.tool, count: copies.count)).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .buttonBorderShape(.capsule)
+                ConfirmSkipButtons(confirmTitle: LocalizedStringKey(ProposedCopies.onlyTitle(item.action.tool, copy: lead)),
+                                   onConfirm: confirm, onSkip: { model.skip(item) })
+            } else {
+                ConfirmSkipButtons(onConfirm: confirm, onSkip: { model.skip(item) })
+            }
         }
         .padding(.vertical, 6)
-        // The same two choices as the buttons, each still the user's own tap.
+        // The same choices as the buttons, each still the user's own tap.
         .swipeActions(allowsFullSwipe: false) {
             Button("Skip") { model.skip(item) }
         }
         .contextMenu {
-            Button("Confirm", systemImage: "checkmark", action: confirm)
+            if let lead = copies.first {
+                Button(ProposedCopies.allTitle(item.action.tool, count: copies.count), systemImage: "checkmark.circle", action: confirmAll)
+                Button(ProposedCopies.onlyTitle(item.action.tool, copy: lead), systemImage: "checkmark", action: confirm)
+            } else {
+                Button("Confirm", systemImage: "checkmark", action: confirm)
+            }
             Button("Skip", systemImage: "xmark") { model.skip(item) }
         }
     }
@@ -847,6 +869,13 @@ struct PendingRow: View {
     private func confirm() {
         Task {
             let result = await model.confirm(item)
+            onResult(result.message, result.refused)
+        }
+    }
+
+    private func confirmAll() {
+        Task {
+            let result = await model.confirmAllCopies(item)
             onResult(result.message, result.refused)
         }
     }

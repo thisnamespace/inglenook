@@ -405,12 +405,16 @@ final class AppModel {
 
     func update(_ change: (inout Vault) -> Void) {
         let people = Set(vault.profiles.people.map(\.id))
+        let hiddenBefore = vault.hiddenCalendars.hidden
         change(&vault)
         // Someone whose profile was deleted comes off the meal plan too.
         for gone in people.subtracting(vault.profiles.people.map(\.id)) { vault.meals.forget(person: gone) }
         // Your own profile deleted: no one is you until the next unlock marks a new "Me".
         if let owner = vault.profiles.owner, vault.profiles.profile(owner) == nil { vault.profiles.owner = nil }
         persist()
+        // The calendars hidden in Inglenook are copied outside the lock as identifiers, so the
+        // widget, Siri and nudges leave them out too: written as soon as the choice changes (rule 10).
+        if vault.hiddenCalendars.hidden != hiddenBefore { syncLockScreenFile() }
         syncConnector()
     }
 
@@ -725,12 +729,17 @@ final class AppModel {
         for action in actions {
             if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .onDeviceBrain) { return reason }
         }
-        // Apple's Calendar has no bin, so what each copy held is kept in memory for Undo. Each copy
-        // is found by its own id and occurrence date; one that can't be found is named and left.
+        return await deleteCopies(Array(zip(targets, actions)), title: event.title).message
+    }
+
+    /// Deletes each copy, each its own `calendar.delete` already checked by `ActionValidator`.
+    /// Apple's Calendar has no bin, so what each copy held is kept in memory for Undo. Each copy is
+    /// found by its own id and occurrence date; one that can't be found is named and left.
+    private func deleteCopies(_ targets: [(CalendarCopy, ProposedAction)], title: String) async -> (message: String, refused: Bool) {
         var copies: [DeviceSources.EventCopy] = []
         var outcome = CopiesOutcome()
         var message = ""
-        for (target, action) in zip(targets, actions) {
+        for (target, action) in targets {
             do {
                 let copy = sources.copyOfEvent(id: target.id)
                 message = try await perform(action).message
@@ -740,14 +749,48 @@ final class AppModel {
                 outcome.refused.append(CopyRefusal(copy: target, message: error.localizedDescription))
             }
         }
-        if actions.count > 1 {
-            message = outcome.sentence("Deleted", title: event.title)
+        if targets.count > 1 {
+            message = outcome.sentence("Deleted", title: title)
         } else if let refusal = outcome.refused.first {
             message = refusal.message
         }
         if !copies.isEmpty { deletedEvent = DeletedEvent(message: message, date: Date(), copies: copies) }
         await refresh()
-        return message
+        return (message, !outcome.refused.isEmpty)
+    }
+
+    /// The copies a waiting change or delete may offer, the one it names first: an event in several
+    /// calendars Inglenook may change (`ProposedCopies`). Empty for anything else. Read live.
+    func copies(of item: PendingAction) -> [CalendarCopy] {
+        ProposedCopies.copies(for: item.action, in: events)
+    }
+
+    /// "Change all N copies" or "Delete all N copies" on a card under "Waiting for you": the
+    /// person's own tap, which a change or delete always waits for (rule 4). Each copy is its own
+    /// action, checked again for the same proposer, and found by its own id and occurrence date.
+    /// A copy that can't be found is named and left. Only what the brain changed is written.
+    func confirmAllCopies(_ item: PendingAction) async -> (message: String, refused: Bool) {
+        let copies = self.copies(of: item)
+        guard copies.count > 1 else { return await confirm(item) }
+        let title = ProposedCopies.event(for: item.action, in: events)?.title ?? "the event"
+        pending.removeAll { $0.id == item.id }
+        let actions = ProposedCopies.actions(item.action, copies: copies)
+        // Check again: the grant may have changed since the brain asked.
+        for action in actions {
+            if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: item.proposer) {
+                return (reason, true)
+            }
+        }
+        if item.action.tool == "calendar.delete" {
+            return await deleteCopies(Array(zip(copies, actions)), title: title)
+        }
+        do {
+            let outcome = try sources.updateEventCopies(item.action.arguments, copies: copies, title: title)
+            await refresh()
+            return (outcome.sentence("Changed", title: title), !outcome.refused.isEmpty || outcome.done.isEmpty)
+        } catch {
+            return (error.localizedDescription, true)
+        }
     }
 
     /// Adds back the event just deleted from Today, within `undoWindow`. The person's own tap, on

@@ -13,7 +13,8 @@ enum CalendarReader {
     /// The same event in several calendars comes back once, with each copy's calendar and person
     /// (`SameEvent`), so every screen, the widget, Siri and clash checks see it once.
     /// - Parameter hidden: calendars hidden in Inglenook, each with the calendar kept in its place.
-    ///   The app passes the family's choice; the widget and Siri, which never open the vault, pass none.
+    ///   The app passes the family's choice from the vault; the widget, Siri and the background
+    ///   nudges pass the copy in `LockScreenSettings`, calendar identifiers only.
     static func events(store: EKEventStore, from start: Date, to end: Date, personTags: [String: String],
                        hidden: [String: String] = [:]) -> [FamilyEvent] {
         guard allowed else { return [] }
@@ -131,8 +132,8 @@ enum ReminderReader {
 }
 
 /// The one small file Inglenook keeps outside its encrypted vault, so the widget and Siri know
-/// what they may show while Inglenook is locked. It never holds events, and it is deleted
-/// whenever the briefing is off.
+/// what they may show while Inglenook is locked, and which calendars Inglenook hides, by
+/// identifier. It never holds events, and it is deleted whenever the briefing is off.
 enum LockScreenStore {
     static let appGroup = "group.com.thisnamespace.inglenook"
 
@@ -177,7 +178,8 @@ enum BriefingReader {
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: now)
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? now
-        let events = CalendarReader.events(store: EKEventStore(), from: start, to: end, personTags: settings.personTags)
+        let events = CalendarReader.events(store: EKEventStore(), from: start, to: end, personTags: settings.personTags,
+                                           hidden: settings.hidden)
         // Leave-by times the app worked out while unlocked, under hashed keys (rule 10).
         let leaveBy = LeaveByPlanner.times(fromLockScreen: settings.leaveBy, events: events)
         return BriefingBuilder.build(for: now, events: events, level: settings.level, calendar: calendar, leaveBy: leaveBy,
@@ -211,7 +213,8 @@ extension BriefingReader {
         let start = calendar.startOfDay(for: now)
         let end = calendar.date(byAdding: .day, value: 2, to: start) ?? now
         let store = EKEventStore()
-        let events = CalendarReader.events(store: store, from: start, to: end, personTags: settings.personTags)
+        let events = CalendarReader.events(store: store, from: start, to: end, personTags: settings.personTags,
+                                           hidden: settings.hidden)
         var colours: [String: CGColor] = [:]
         if settings.level == .details {
             for source in store.calendars(for: .event) {

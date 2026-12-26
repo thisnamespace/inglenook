@@ -57,7 +57,7 @@ Each rule keeps its number: code comments and tests cite them. Rules 1, 6 and 10
     - **It goes when what it belongs to goes**: deleted with its check-in, or when its source is switched off.
 
     Four things pass today. The README's table "What shows outside the lock" lists them at each briefing level.
-    - **`LockScreenSettings`** holds only what the user's briefing level allows, and the widget, Siri intents and notifications show nothing beyond that level.
+    - **`LockScreenSettings`** holds only what the user's briefing level allows, and the widget, Siri intents and notifications show nothing beyond that level. It also holds the identifiers of calendars hidden in Inglenook, never their names or events, so the widget, Siri and nudges leave them out as Today does (Michael's decision, 26 Dec 2026).
     - **The check-in ledger** (`CheckInLedger`) is the one thing written from the lock screen. Done on a check-in, from its notification, the widget or Siri, adds a line with the check-in's random id, the day and the time, and never a title, name or question. Unlocking moves the lines into the vault and empties the file.
     - **A check-in's voice clip** (`CheckInClipStore`) is a short sound file iOS plays as a notification's sound. It says no more than the briefing level allows, and is deleted with its check-in.
     - **Capture's sealed inbox** (`CaptureInbox`) holds a public key and at most 10 items sealed to it, each the text the share extension read on the device, never the image. An item is deleted when Inglenook next unlocks or after 24 hours. Only the private key in the vault opens them, and switching Capture off deletes the key and the inbox.
