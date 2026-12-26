@@ -123,7 +123,40 @@ public enum SameEvent {
     /// True when two events are copies of one: never a clash with each other.
     public static func isCopy(_ first: FamilyEvent, _ second: FamilyEvent, calendar: Calendar = .current) -> Bool {
         if first.id == second.id { return true }
-        return key(first, calendar: calendar) == key(second, calendar: calendar)
+        return key(first, calendar: calendar) == key(second, calendar: calendar) && samePlace(first.location, second.location)
+    }
+
+    /// The place once tidied, or nil when there is none.
+    static func place(_ text: String?) -> String? {
+        let tidy = tidied(text ?? "")
+        return tidy.isEmpty ? nil : tidy
+    }
+
+    /// False only when both name a place and the places differ: Swimming at the leisure centre and
+    /// Swimming at school, at the same time, are two events. One with no place may be a copy of either.
+    static func samePlace(_ first: String?, _ second: String?) -> Bool {
+        guard let first = place(first), let second = place(second) else { return true }
+        return first == second
+    }
+
+    /// Splits events that share a key by their place: one group per place, and those with no place
+    /// joining the first. One group when at most one place is named.
+    static func splitByPlace<T>(_ members: [T], place location: (T) -> String?) -> [[T]] {
+        var places: [String] = []
+        var byPlace: [String: [T]] = [:]
+        var placeless: [T] = []
+        for member in members {
+            if let name = place(location(member)) {
+                if byPlace[name] == nil { places.append(name) }
+                byPlace[name, default: []].append(member)
+            } else {
+                placeless.append(member)
+            }
+        }
+        guard !places.isEmpty else { return [placeless] }
+        var groups = places.map { byPlace[$0]! }
+        groups[0] += placeless
+        return groups
     }
 
     /// The events with each one shown once. A shown event is the copy Inglenook may change, if any,
@@ -141,7 +174,8 @@ public enum SameEvent {
             if groups[key] == nil { order.append(key) }
             groups[key, default: []].append(event)
         }
-        let shown = order.map { one(groups[$0]!, hidden: hidden) }
+        // The same title and times at two different places are two events, not copies.
+        let shown = order.flatMap { splitByPlace(groups[$0]!, place: \.location) }.map { one($0, hidden: hidden) }
         guard !hidden.isEmpty else { return shown }
         return shown.filter { !coveredByKept($0, in: shown, hidden: hidden, calendar: calendar) }
     }
@@ -229,10 +263,13 @@ public enum HolidayCalendars {
     /// range, then comes first by name. Only subscribed or birthday calendars Inglenook can't
     /// change are compared, never the family's own.
     /// - Parameter events: events read from those calendars over a year or so, not yet merged.
-    public static func choose(_ calendars: [TidyCalendar], events: [FamilyEvent],
+    /// - Parameter personTags: calendar identifier to person, from the vault.
+    public static func choose(_ calendars: [TidyCalendar], events: [FamilyEvent], personTags: [String: String] = [:],
                               calendar: Calendar = .current) -> [String: String] {
         let candidates = calendars.filter { ($0.isSubscribed || $0.isBirthday) && !$0.mayChangeContents }
         guard candidates.count > 1 else { return [:] }
+        // A calendar the family gave a person to is theirs: it may be kept, never hidden by itself.
+        let tagged = Set(personTags.keys)
         var keys: [String: Set<SameEvent.Key>] = [:]
         for event in events { keys[event.calendarID, default: []].insert(SameEvent.key(event, calendar: calendar)) }
         let ordered = candidates.sorted { a, b in
@@ -246,7 +283,8 @@ public enum HolidayCalendars {
         for keeper in ordered where result[keeper.id] == nil {
             let theirs = keys[keeper.id] ?? []
             guard !theirs.isEmpty else { continue }
-            for other in ordered where other.id != keeper.id && result[other.id] == nil && !keepers.contains(other.id) {
+            for other in ordered where other.id != keeper.id && result[other.id] == nil && !keepers.contains(other.id)
+                && !tagged.contains(other.id) {
                 let mine = keys[other.id] ?? []
                 let shared = mine.intersection(theirs).count
                 let smaller = min(mine.count, theirs.count)

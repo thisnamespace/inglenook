@@ -255,7 +255,9 @@ struct TidyView: View {
     }
 
     private func scan() async {
-        let read = await model.sources.tidyLibrary()
+        var read = await model.sources.tidyLibrary()
+        // Copies in different people's calendars are each person's own, and never offered.
+        read.personTags = model.vault.personTags
         library = read
         findings = TidyRules.findings(in: read, now: Date())
         let offered = Set((findings?.duplicateExtras.map(\.id) ?? []) + (findings?.staleCalendars.map(\.id) ?? [])

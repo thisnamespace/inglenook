@@ -269,3 +269,68 @@ struct TidyTests {
         }
     }
 }
+
+/// Copies that are different people's, or at different places, are never offered or shown as one.
+/// Invented events only.
+@Suite("Copies that aren't")
+struct NotCopiesTests {
+    static let at = Date(timeIntervalSince1970: 1_800_000_000)
+    static let calendars = [TidyCalendar(id: "sam", title: "Sam"), TidyCalendar(id: "ella", title: "Ella"),
+                            TidyCalendar(id: "home", title: "Home")]
+
+    static func tidy(_ id: String, _ calendarID: String, at place: String? = nil) -> TidyEvent {
+        TidyEvent(id: id, title: "Swimming", start: at, end: at.addingTimeInterval(3600), calendarID: calendarID,
+                  location: place)
+    }
+
+    @Test func tidyNeverOffersDifferentPeoplesCopies() {
+        let events = [Self.tidy("1", "sam"), Self.tidy("2", "ella")]
+        #expect(DuplicateEvents.find(events, calendars: Self.calendars, personTags: ["sam": "Sam", "ella": "Ella"]).isEmpty)
+        // Without people they are plain duplicates, as before.
+        #expect(DuplicateEvents.find(events, calendars: Self.calendars).count == 1)
+        // Twice in Sam's own calendar is still an extra to remove.
+        let twice = [Self.tidy("1", "sam"), Self.tidy("3", "sam")]
+        #expect(DuplicateEvents.find(twice, calendars: Self.calendars, personTags: ["sam": "Sam"]).first?.extras.count == 1)
+        var library = TidyLibrary(calendars: Self.calendars, events: events)
+        library.personTags = ["sam": "Sam", "ella": "Ella"]
+        #expect(TidyRules.findings(in: library, now: Self.at).duplicates.isEmpty)
+    }
+
+    @Test func tidyNeverOffersCopiesAtDifferentPlaces() {
+        let apart = [Self.tidy("1", "home", at: "Leisure centre"), Self.tidy("2", "home", at: "School pool")]
+        #expect(DuplicateEvents.find(apart, calendars: Self.calendars).isEmpty)
+        let same = [Self.tidy("1", "home", at: "Leisure Centre"), Self.tidy("2", "home", at: "leisure centre,")]
+        #expect(DuplicateEvents.find(same, calendars: Self.calendars).count == 1)
+        let oneNamed = [Self.tidy("1", "home", at: "Leisure centre"), Self.tidy("2", "home")]
+        #expect(DuplicateEvents.find(oneNamed, calendars: Self.calendars).count == 1)
+    }
+
+    static func event(_ id: String, _ calendarID: String, at place: String?) -> FamilyEvent {
+        FamilyEvent(id: id, title: "Swimming", start: at, end: at.addingTimeInterval(3600), calendarID: calendarID,
+                    location: place, person: "Ella")
+    }
+
+    @Test func differentPlacesAreTwoEventsAndCanClash() {
+        let a = Self.event("a", "one", at: "Leisure centre"), b = Self.event("b", "two", at: "School pool")
+        #expect(!SameEvent.isCopy(a, b))
+        #expect(SameEvent.merge([a, b]).count == 2)
+        #expect(ClashDetector.clashes(in: [a, b]).count == 1)
+        let c = Self.event("c", "three", at: nil)
+        #expect(SameEvent.isCopy(a, c))
+        #expect(SameEvent.merge([a, c]).count == 1)
+    }
+
+    @Test func aCalendarWithAPersonIsNeverHiddenByItself() {
+        let calendars = [TidyCalendar(id: "uk", title: "Bank holidays", allowsChanges: false, isSubscribed: true),
+                         TidyCalendar(id: "term", title: "Pip's term dates", allowsChanges: false, isSubscribed: true)]
+        let days = (0..<4).map { Self.at.addingTimeInterval(Double($0) * 86_400) }
+        let events = days.flatMap { day in
+            ["uk", "term"].map { FamilyEvent(id: "\($0)-\(day)", title: "Holiday", start: day,
+                                             end: day.addingTimeInterval(86_400), isAllDay: true, calendarID: $0) }
+        }
+        // With no people, Bank holidays comes first by name and Pip's calendar would be hidden.
+        #expect(HolidayCalendars.choose(calendars, events: events) == ["term": "uk"])
+        // Pip's is kept, and the other hidden in its place.
+        #expect(HolidayCalendars.choose(calendars, events: events, personTags: ["term": "Pip"]) == ["uk": "term"])
+    }
+}

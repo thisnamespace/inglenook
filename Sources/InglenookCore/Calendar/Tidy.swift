@@ -43,9 +43,12 @@ public struct TidyEvent: Sendable, Hashable, Identifiable {
     public let calendarID: String
     /// Repeats, or is one changed occurrence of an event that repeats. Left alone in the first version.
     public let isRecurring: Bool
+    /// Where it is, as the calendar says. Two events at different places are never copies.
+    public let location: String?
 
     public init(id: String, title: String, start: Date, end: Date, isAllDay: Bool = false, calendarID: String,
-                isRecurring: Bool = false) {
+                isRecurring: Bool = false, location: String? = nil) {
+        self.location = location
         self.id = id
         self.title = title
         self.start = start
@@ -84,13 +87,20 @@ public struct DuplicateEventSet: Sendable, Hashable, Identifiable {
 
 /// Events at exactly the same times with the same title, once case, accents, punctuation and spacing
 /// are set aside. Only copies in calendars Inglenook may change are offered, and one of those is always
-/// kept. Recurring events are left out.
+/// kept. Recurring events are left out. Copies in calendars of different people are each person's own,
+/// so they are never offered (a calendar with no person counts as its own too), and two that both
+/// name a place, and not the same one, aren't copies.
 public enum DuplicateEvents {
-    public static func find(_ events: [TidyEvent], calendars: [TidyCalendar]) -> [DuplicateEventSet] {
+    /// - Parameter personTags: calendar identifier to person, from the vault.
+    public static func find(_ events: [TidyEvent], calendars: [TidyCalendar],
+                            personTags: [String: String] = [:]) -> [DuplicateEventSet] {
         let writable = Set(calendars.filter(\.mayChangeContents).map(\.id))
         let candidates = unique(events).filter { !$0.isRecurring && writable.contains($0.calendarID) }
-        let groups = Dictionary(grouping: candidates, by: key)
+        let groups = Dictionary(grouping: candidates) { event in
+            PersonKey(key: key(event), person: personTags[event.calendarID] ?? "")
+        }
         return groups.values
+            .flatMap { SameEvent.splitByPlace($0.sorted { ($0.calendarID, $0.id) < ($1.calendarID, $1.id) }, place: \.location) }
             .filter { $0.count > 1 }
             .map { members in
                 let ordered = members.sorted { ($0.calendarID, $0.id) < ($1.calendarID, $1.id) }
@@ -113,6 +123,11 @@ public enum DuplicateEvents {
         let start: Int64
         let end: Int64
         let isAllDay: Bool
+    }
+
+    struct PersonKey: Hashable {
+        let key: Key
+        let person: String
     }
 
     static func key(_ event: TidyEvent) -> Key {
@@ -207,6 +222,8 @@ public struct TidyLibrary: Sendable, Hashable {
     public var lists: [TidyCalendar]
     /// Every reminder, open and completed.
     public var reminders: [TidyReminder]
+    /// Calendar identifier to person, from the vault, so copies that are different people's stay.
+    public var personTags: [String: String] = [:]
     public var defaultCalendarID: String?
     public var defaultListID: String?
 
@@ -250,7 +267,7 @@ public struct TidyFindings: Sendable, Hashable {
 public enum TidyRules {
     public static func findings(in library: TidyLibrary, now: Date, calendar: Calendar = .current) -> TidyFindings {
         TidyFindings(
-            duplicates: DuplicateEvents.find(library.events, calendars: library.calendars),
+            duplicates: DuplicateEvents.find(library.events, calendars: library.calendars, personTags: library.personTags),
             staleCalendars: StaleCalendars.find(library.calendars, events: library.events,
                                                 defaultCalendarID: library.defaultCalendarID, now: now, calendar: calendar),
             oldReminders: OldCompletedReminders.find(library.reminders, lists: library.lists, now: now, calendar: calendar),

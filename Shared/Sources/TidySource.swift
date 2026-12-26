@@ -18,7 +18,7 @@ extension DeviceSources {
                     TidyEvent(id: event.eventIdentifier ?? event.calendarItemIdentifier, title: event.title ?? "",
                               start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
                               calendarID: event.calendar.calendarIdentifier,
-                              isRecurring: event.hasRecurrenceRules || event.isDetached)
+                              isRecurring: event.hasRecurrenceRules || event.isDetached, location: event.location)
                 }
         }
         if remindersAllowed {
