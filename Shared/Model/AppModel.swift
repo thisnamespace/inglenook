@@ -37,6 +37,8 @@ final class AppModel {
     /// How to take back a change made without asking. Held in memory only, for `undoWindow`.
     enum UndoStep {
         case removeEvent(id: String)
+        /// Every day of a repeating event Inglenook added, by its first day.
+        case removeSeries(id: String)
         case removeReminder(id: String)
         case reopenReminder(id: String)
         case forgetMemory(id: UUID)
@@ -747,9 +749,11 @@ final class AppModel {
     /// The user's own entry from the form: a new event, or a change to the one with `id`.
     /// It still needs Calendars set to read and write.
     /// - Parameter original: the event as the form opened on it, so only what was changed is written.
-    func addEvent(_ draft: EventDraft, from original: EventDraft? = nil, calendarID: String?, id: String? = nil) throws -> String {
+    /// - Parameter span: for a repeating event, this one or this and later ones, as the person chose.
+    func addEvent(_ draft: EventDraft, from original: EventDraft? = nil, calendarID: String?, id: String? = nil,
+                  span: EventSpan = .thisEvent) throws -> String {
         guard canWriteCalendar else { throw DeviceSourceError.readOnly }
-        let message = try sources.saveEvent(draft, from: original, calendarID: calendarID, id: id)
+        let message = try sources.saveEvent(draft, from: original, calendarID: calendarID, id: id, span: span)
         Task { await refresh() }
         return message
     }
@@ -784,26 +788,29 @@ final class AppModel {
     /// - Parameter allCopies: also deletes the event's copies in the other calendars Inglenook may
     ///   change, each its own `calendar.delete` (`SameEvent`). Copies in read-only, subscribed or
     ///   birthday calendars are left.
-    func deleteEvent(_ event: FamilyEvent, allCopies: Bool = false) async -> String {
+    /// - Parameter span: for a repeating event, this one or this and later ones. This and later
+    ///   ones is not offered Undo: iOS lets no app put the later days back into the series.
+    func deleteEvent(_ event: FamilyEvent, allCopies: Bool = false, span: EventSpan = .thisEvent) async -> String {
         let targets = allCopies && !event.changeableCopies.isEmpty ? event.changeableCopies : [CalendarCopy(of: event)]
-        let actions = targets.map { ProposedAction(tool: "calendar.delete", arguments: ["eventID": $0.id]) }
+        let actions = targets.map { span.applied(to: ProposedAction(tool: "calendar.delete", arguments: ["eventID": $0.id])) }
         for action in actions {
             if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .onDeviceBrain) { return reason }
         }
-        return await deleteCopies(Array(zip(targets, actions)), title: event.title).message
+        return await deleteCopies(Array(zip(targets, actions)), title: event.title, undoable: span == .thisEvent).message
     }
 
     /// Deletes each copy, each its own `calendar.delete` already checked by `ActionValidator`.
     /// Apple's Calendar has no bin, so what each copy held is kept in memory for Undo. Each copy is
     /// found by its own id and occurrence date; one that can't be found is named and left.
-    private func deleteCopies(_ targets: [(CalendarCopy, ProposedAction)], title: String) async -> (message: String, refused: Bool) {
+    private func deleteCopies(_ targets: [(CalendarCopy, ProposedAction)], title: String,
+                              undoable: Bool = true) async -> (message: String, refused: Bool) {
         let mark = openMark
         var copies: [DeviceSources.EventCopy] = []
         var outcome = CopiesOutcome()
         var message = ""
         for (target, action) in targets {
             do {
-                let copy = sources.copyOfEvent(id: target.id)
+                let copy = undoable ? sources.copyOfEvent(id: target.id) : nil
                 message = try await perform(action).message
                 if let copy { copies.append(copy) }
                 outcome.done.append(target)
@@ -923,7 +930,7 @@ final class AppModel {
         #if DEBUG
         if isUITest, TodaySeed.isOn { return TodaySeed.events(now: Date()) }
         #endif
-        return sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
+        return withOwners(sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden))
     }
 
     /// Whether an event is one of a series, asked of the calendar as the form or the delete opens.
@@ -932,6 +939,17 @@ final class AppModel {
         if isUITest, TodaySeed.isOn { return TodaySeed.repeats(id) }
         #endif
         return sources.eventRepeats(id: id)
+    }
+
+    /// How an event repeats, its alerts and its notes, read live as the form opens. Nil when it
+    /// can't be read.
+    func eventExtras(id: String) -> (repeats: EventRepeat, alerts: [EventAlert], notes: String)? {
+        #if DEBUG
+        if isUITest, TodaySeed.isOn {
+            return (TodaySeed.repeats(id) ? EventRepeat(.weekly) : .never, [], events.first { $0.id == id }?.notes ?? "")
+        }
+        #endif
+        return sources.eventExtras(id: id)
     }
 
     /// The calendars the event form may save to.
@@ -1361,9 +1379,10 @@ final class AppModel {
         systemRefusesCalendars = on && !isUITest && !sources.calendarAllowed
         if on {
             chooseHolidayCalendars()
+            pruneEventOwners()
             let start = Calendar.current.startOfDay(for: Date())
             let end = Calendar.current.date(byAdding: .day, value: 7, to: start) ?? start
-            events = sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
+            events = withOwners(sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden))
             #if DEBUG
             if isUITest, TodaySeed.isOn { events = TodaySeed.events(now: Date()) }
             #endif
@@ -1903,6 +1922,13 @@ final class AppModel {
             return .success(sentence(for: action))
         case MealProposal.planTool, MealProposal.recipeTool:
             return mealProposal(action, askedBy: who)
+        case "calendar.create", "calendar.update":
+            // A repeat Inglenook doesn't offer is refused here, with its reason, never guessed.
+            let start = DeviceSources.date(a["start"])
+            if case .failure(let refusal) = EventRepeat.proposed(a, start: start, updating: action.tool == "calendar.update") {
+                return .failure(PastedRefusal(refusal.message))
+            }
+            return .success(sentence(for: action))
         default:
             return .success(sentence(for: action))
         }
@@ -1944,13 +1970,30 @@ final class AppModel {
 
     /// Runs a confirmed action. Says what happened, and whether it was refused or failed, so Today
     /// can give the warning haptic instead of the success one.
-    func confirm(_ item: PendingAction) async -> (message: String, refused: Bool) {
+    /// - Parameter span: the button tapped on a change or delete of a repeating event. Nil takes
+    ///   the first the card offers (`EventSpan.choices`): only this one, or this and later ones for
+    ///   a change to how it repeats. Whatever a brain sent is replaced by the tap.
+    func confirm(_ item: PendingAction, span: EventSpan? = nil) async -> (message: String, refused: Bool) {
         pending.removeAll { $0.id == item.id }
+        var action = item.action
+        let choices = spans(for: item)
+        if let chosen = span ?? choices.first {
+            guard choices.contains(chosen) else { return ("That can't be done for this event, so nothing was changed.", true) }
+            action = chosen.applied(to: action)
+        }
         // Check again: the grant may have changed since the brain asked.
-        if case .denied(let reason) = ActionValidator.decide(item.action, policy: vault.policy, from: item.proposer) {
+        if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: item.proposer) {
             return (reason, true)
         }
-        do { return (try await perform(item.action, from: item.proposer, by: item.by).message, false) } catch { return (error.localizedDescription, true) }
+        do { return (try await perform(action, from: item.proposer, by: item.by).message, false) } catch { return (error.localizedDescription, true) }
+    }
+
+    /// What a waiting change or delete may offer for a repeating event, read live: this one, this
+    /// and later ones, or both. Empty for anything else.
+    func spans(for item: PendingAction) -> [EventSpan] {
+        let id = item.action.arguments["eventID"] ?? ""
+        guard EventSpan.choices(for: item.action, repeats: false) != [] else { return [] }
+        return EventSpan.choices(for: item.action, repeats: !id.isEmpty && eventRepeats(id: id))
     }
 
     /// The Clean up screen's button. It is the person's own tap, so it counts as the confirm that
@@ -1983,6 +2026,7 @@ final class AppModel {
         do {
             switch step {
             case .removeEvent(let id): try sources.removeEvent(id: id)
+            case .removeSeries(let id): try sources.removeSeries(id: id)
             case .removeReminder(let id): try sources.deleteReminder(id: id)
             case .reopenReminder(let id): try sources.setReminder(id: id, done: false)
             case .forgetMemory(let id): update { $0.memory.removeAll { $0.id == id } }
@@ -2016,11 +2060,15 @@ final class AppModel {
         case "calendar.create":
             let made = try sources.createEvent(action.arguments, personTags: vault.personTags)
             message = made.message
-            undo = made.id.map { .removeEvent(id: $0) }
+            undo = made.id.map { made.repeats ? .removeSeries(id: $0) : .removeEvent(id: $0) }
         // Both always wait for a tap, so there is no Undo to offer: the tap was the check.
         case "calendar.update": message = try sources.updateEvent(action.arguments)
         case "reminders.update": message = try sources.updateReminder(action.arguments)
-        case "calendar.delete": message = try sources.deleteEvent(action.arguments)
+        case "calendar.delete":
+            let id = action.arguments["eventID"] ?? ""
+            let repeats = eventRepeats(id: id)
+            message = try sources.deleteEvent(action.arguments)
+            forgetEventOwner(deleted: id, span: EventSpan(arguments: action.arguments), repeats: repeats)
         case "reminders.create":
             let made = try sources.createReminder(action.arguments)
             message = made.message
@@ -2122,7 +2170,7 @@ final class AppModel {
         guard state == .unlocked, vault.policy.grant(for: .calendar).access >= .read else { return [] }
         let now = Date()
         let end = Calendar.current.date(byAdding: .day, value: days, to: Calendar.current.startOfDay(for: now)) ?? now
-        let events = sources.events(from: now, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
+        let events = withOwners(sources.events(from: now, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden))
         return FindATime.slots(in: events, people: people, from: now, to: end, minutes: minutes,
                                dayStartHour: dayStartHour, dayEndHour: dayEndHour, weekendsOnly: weekendsOnly,
                                calendar: .current, limit: 12)
@@ -2241,6 +2289,7 @@ final class AppModel {
         if let start = a["start"], !start.isEmpty { parts.append("start to \(clean(start))") }
         if let end = a["end"], !end.isEmpty { parts.append("end to \(clean(end))") }
         if let due = a["due"], !due.isEmpty { parts.append("due to \(clean(due))") }
+        if let repeats = repeatWords(a) { parts.append(repeats) }
         return parts.isEmpty ? "nothing" : parts.joined(separator: ", ")
     }
 
@@ -2252,6 +2301,7 @@ final class AppModel {
         case "reminders.update": return "Change a reminder: \(changes(a))"
         case "calendar.create":
             return "Add event: \(clean(a["title"])), \(when(a["start"]))" + (a["person"].map { " for \(clean($0))" } ?? "")
+                + (repeatWords(a).map { ", \($0)" } ?? "")
         case "calendar.delete": return "Delete an event"
         case "reminders.create": return "Add reminder: \(clean(a["title"]))"
         case "reminders.complete": return "Tick off a reminder"
@@ -2271,6 +2321,13 @@ final class AppModel {
         case CheckInChange.tool: return CheckInChange.parse(a).map { "Try for 7 days: \($0.label)" } ?? "Change a check-in"
         default: return action.tool
         }
+    }
+
+    /// "repeating every week until 30 June 2027", or "no longer repeating", for a brain's repeat.
+    /// Nil for none, or for one that is refused.
+    private static func repeatWords(_ a: [String: String]) -> String? {
+        guard case .success(let repeats?) = EventRepeat.proposed(a, start: nil, updating: true) else { return nil }
+        return repeats.repeats ? "repeating " + repeats.sentence() : "no longer repeating"
     }
 
     /// A proposal's start as people read it, "Thu 24 Dec, 22:00", in place of the form a brain
@@ -2371,7 +2428,7 @@ final class AppModel {
         if policy.grant(for: .calendar).access >= .read {
             let start = Calendar.current.startOfDay(for: Date())
             let end = Calendar.current.date(byAdding: .day, value: days, to: start) ?? start
-            snapshot.events = sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
+            snapshot.events = withOwners(sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden))
         }
         if policy.grant(for: .reminders).access >= .read {
             snapshot.reminders = await sources.openReminders(personTags: vault.personTags)

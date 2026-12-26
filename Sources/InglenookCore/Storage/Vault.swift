@@ -110,6 +110,10 @@ public struct Vault: Codable, Sendable, Equatable {
     /// another, such as a second holiday calendar, shown only through the one kept. Calendar
     /// identifiers only, each with Show again there (rule 6). Nothing in Calendar changes.
     public var hiddenCalendars: HiddenCalendars = .none
+    /// Who an event is for, chosen on its screen when its calendar is no one's: the event's
+    /// identifier (with the day, for one day of a repeating event) and a profile, nothing else of
+    /// the event. Listed in What Inglenook knows, and deleted once the event is gone (rule 6).
+    public var eventOwners: EventOwners = .none
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -180,7 +184,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
-        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars
+        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners
         case app
     }
 
@@ -238,6 +242,7 @@ public struct Vault: Codable, Sendable, Equatable {
         keptPlace = try? c.decodeIfPresent(KeptPlace.self, forKey: .keptPlace)
         keptThread = try? c.decodeIfPresent(KeptThread.self, forKey: .keptThread)
         hiddenCalendars = (try? c.decodeIfPresent(HiddenCalendars.self, forKey: .hiddenCalendars)) ?? .none
+        eventOwners = (try? c.decodeIfPresent(EventOwners.self, forKey: .eventOwners)) ?? .none
         // A vault saved before there was an owner: whoever Settings, Meals said this device was
         // becomes the owner, so Apple Health stays with the same person.
         let ownerSaved = (try? c.nestedContainer(keyedBy: ProfileBook.CodingKeys.self, forKey: .profiles))?.contains(.owner) ?? false

@@ -289,12 +289,24 @@ struct TodayView: View {
                         }
                     }
                 }
-                Button(copies > 1 ? "Delete only from \(event.calendarTitle.isEmpty ? "this calendar" : event.calendarTitle)" : "Delete event",
+                let repeats = model.eventRepeats(id: event.id)
+                Button(copies > 1 ? "Delete only from \(event.calendarTitle.isEmpty ? "this calendar" : event.calendarTitle)"
+                       : repeats ? EventSpan.thisEvent.title(deleting: true) : "Delete event",
                        role: .destructive) {
                     Task {
                         messageIsProblem = false
                         message = await model.deleteEvent(event)
                         loadWeek(showing: selectedDay)
+                    }
+                }
+                // A repeating event: this and later ones, from the calendar it is in. No Undo follows.
+                if repeats {
+                    Button(EventSpan.futureEvents.title(deleting: true), role: .destructive) {
+                        Task {
+                            messageIsProblem = false
+                            message = await model.deleteEvent(event, span: .futureEvents)
+                            loadWeek(showing: selectedDay)
+                        }
                     }
                 }
             } message: { event in
@@ -607,7 +619,7 @@ struct TodayView: View {
         if !fixed.isEmpty {
             text += " \(EventRowStyle.list(fixed)) can't be changed from here, so \(fixed.count == 1 ? "its copy stays" : "their copies stay")."
         }
-        if model.eventRepeats(id: event.id) { text += " It repeats: only this one goes." }
+        if model.eventRepeats(id: event.id) { text += " " + EventSpan.question(deleting: true, changesRepeat: false) }
         return text
     }
 
@@ -820,6 +832,8 @@ struct PendingRow: View {
         // An event in several calendars: the card offers every copy Inglenook may change, as the
         // hand-made cards do, and still waits for this tap (rule 4).
         let copies = model.copies(of: item)
+        // Read live: whether the event repeats, and so whether to ask this one or this and later ones.
+        let spans = model.spans(for: item)
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 if showsWaitingLabel {
@@ -843,7 +857,23 @@ struct PendingRow: View {
             if let destination = ToolDescriptor.descriptor(item.action.tool)?.leavesDeviceTo {
                 BoundaryBadge(leavesTo: destination)
             }
-            if let lead = copies.first {
+            // A repeating event: this and later ones is its own tap, and Confirm is only this one. A
+            // change to how it repeats can only be for this and later ones, so Confirm is that.
+            if spans.count > 1 {
+                Button(role: deleting ? .destructive : nil) { confirmSpan(.futureEvents) } label: {
+                    Text(EventSpan.futureEvents.title(deleting: deleting)).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .buttonBorderShape(.capsule)
+            }
+            if spans.count > 1, copies.isEmpty {
+                ConfirmSkipButtons(confirmTitle: LocalizedStringKey(EventSpan.thisEvent.title(deleting: deleting)),
+                                   onConfirm: { confirmSpan(.thisEvent) }, onSkip: { model.skip(item) })
+            } else if spans == [.futureEvents] {
+                ConfirmSkipButtons(confirmTitle: LocalizedStringKey(EventSpan.futureEvents.title(deleting: deleting)),
+                                   onConfirm: { confirmSpan(.futureEvents) }, onSkip: { model.skip(item) })
+            } else if let lead = copies.first {
                 Button(role: item.action.tool == "calendar.delete" ? .destructive : nil, action: confirmAll) {
                     Text(ProposedCopies.allTitle(item.action.tool, count: copies.count)).frame(maxWidth: .infinity)
                 }
@@ -862,9 +892,16 @@ struct PendingRow: View {
             Button("Skip") { model.skip(item) }
         }
         .contextMenu {
-            if let lead = copies.first {
+            if spans.count > 1 {
+                Button(EventSpan.futureEvents.title(deleting: deleting), systemImage: "checkmark.circle") { confirmSpan(.futureEvents) }
+            }
+            if spans == [.futureEvents] {
+                Button(EventSpan.futureEvents.title(deleting: deleting), systemImage: "checkmark") { confirmSpan(.futureEvents) }
+            } else if let lead = copies.first {
                 Button(ProposedCopies.allTitle(item.action.tool, count: copies.count), systemImage: "checkmark.circle", action: confirmAll)
                 Button(ProposedCopies.onlyTitle(item.action.tool, copy: lead), systemImage: "checkmark", action: confirm)
+            } else if spans.count > 1 {
+                Button(EventSpan.thisEvent.title(deleting: deleting), systemImage: "checkmark", action: confirm)
             } else {
                 Button("Confirm", systemImage: "checkmark", action: confirm)
             }
@@ -872,9 +909,16 @@ struct PendingRow: View {
         }
     }
 
+    private var deleting: Bool { item.action.tool == "calendar.delete" }
+
     private func confirm() {
+        confirmSpan(nil)
+    }
+
+    /// - Parameter span: the button tapped on a repeating event, or nil for the card's own Confirm.
+    private func confirmSpan(_ span: EventSpan?) {
         Task {
-            let result = await model.confirm(item)
+            let result = await model.confirm(item, span: span)
             onResult(result.message, result.refused)
         }
     }
