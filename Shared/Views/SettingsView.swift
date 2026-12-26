@@ -253,6 +253,8 @@ struct SettingsView: View {
                     .id(SettingsScreen.help.row)
                     // The first-run walk-through again: every choice in it shows what is set now.
                     Button("Set-up guide") { showGuide = true }
+                    // The version, and the notices for the voice model and its dictionaries.
+                    NavigationLink("About") { AboutView() }
                 } header: {
                     SectionHeader("Help")
                 }

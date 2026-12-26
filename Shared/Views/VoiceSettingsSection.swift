@@ -7,6 +7,7 @@ struct VoiceSettingsView: View {
     var body: some View {
         Form {
             VoiceSettingsSection()
+            MadeVoicesSection()
         }
         .navigationTitle("Voice")
     }
@@ -42,7 +43,8 @@ struct VoiceSettingsSection: View {
                 }
             }
             Button("Play sample") {
-                AnswerSpeaker.shared.speak(Self.sample, voice: model.vault.voice.identifier)
+                // The voice that reads answers: a made voice if one is chosen below.
+                AnswerSpeaker.shared.speak(Self.sample, voice: model.vault.voice)
             }
             if personalVoice == .notDetermined {
                 Button("Use my Personal Voice") {

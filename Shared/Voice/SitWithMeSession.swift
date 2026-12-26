@@ -63,8 +63,8 @@ final class SitWithMeSession {
         return started.addingTimeInterval(TimeInterval(plan.minutes * 60))
     }
 
-    /// - Parameter voice: the voice saved in the vault, or nil for the best one installed.
-    func start(_ plan: SitPlan, voice: String?, speak: Bool = true, now: Date = Date()) async {
+    /// - Parameter voice: the voice chosen in Settings, Voice.
+    func start(_ plan: SitPlan, voice: VoiceSettings, speak: Bool = true, now: Date = Date()) async {
         cancel()
         #if os(iOS)
         // One voice at a time.
