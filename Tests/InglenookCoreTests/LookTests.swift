@@ -83,16 +83,26 @@ struct LookTests {
         #expect(Look.standard.displayTitles == .serif)
         #expect(Look.warm.displayTitles == .serif)
         #expect(Look.future.displayTitles == .expanded)
-        #expect(Look.standard.suggestedVoiceName == nil)
-        #expect(Look.warm.suggestedVoiceName == "Crisp and cheerful")
-        #expect(Look.future.suggestedVoiceName == "Robot")
+        #expect(Look.standard.suggestedVoices == LookVoices(woman: ["Emma"], man: ["George"], womanKeepsChosen: true))
+        #expect(Look.warm.suggestedVoices == LookVoices(woman: ["Family voice 1", "Crisp and cheerful"],
+                                                        man: ["Family voice 2", "Calm and deep"]))
+        #expect(Look.future.suggestedVoices == LookVoices(woman: ["Clear and bright"], man: ["Steady and low"]))
         #expect(LookColour("#1f4fc0").hex == "#1F4FC0")
     }
 
-    /// Warm's voice is one that comes with Inglenook. Robot is found by name once it is added, and
-    /// until then choosing Future leaves the voice as it is.
-    @Test func warmsVoiceIsAStarter() {
-        #expect(MadeVoice.starters.contains { $0.name == Look.warm.suggestedVoiceName })
+    /// Each look offers two voices, found by name. Warm's are starters in every build, since the
+    /// family voices are never starters anyone sees; a name this build hasn't got is passed over.
+    @Test func eachLookFindsItsVoicesByName() throws {
+        let warm = Look.warm.suggestedVoices
+        #expect(LookVoices.first(of: warm.woman)?.name == "Crisp and cheerful")
+        #expect(LookVoices.first(of: warm.man)?.name == "Calm and deep")
+        #expect(LookVoices.first(of: Look.standard.suggestedVoices.woman)?.name == "Emma")
+        #expect(LookVoices.first(of: ["Nobody's voice"]) == nil)
+        #expect(LookVoices.first(of: []) == nil)
+        // The first name found wins, whatever the order of the voices it is looked for among.
+        let heart = try #require(MadeVoice.starters.first { $0.name == "Heart" })
+        let emma = try #require(MadeVoice.starters.first { $0.name == "Emma" })
+        #expect(LookVoices.first(of: ["Heart", "Emma"], among: [emma, heart])?.name == "Heart")
     }
 
     /// The look is kept with the app's settings, and a vault from before looks, or from a newer build

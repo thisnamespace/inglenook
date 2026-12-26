@@ -73,19 +73,19 @@ Four colours carry meaning. Everything else is plaster and ink.
 
 ## Looks
 
-Settings, Look offers three looks (Michael, 26 Dec 2026). A look is data, not code (`Look` in InglenookCore): a name, page, card and accent colours for light and dark, how the display titles are set, and the voice it suggests. The choice is this device's own, kept in the vault with the app's settings. The widget and the share extension keep the standard look.
+Settings, Look offers three looks (Michael, 26 Dec 2026). A look is data, not code (`Look` in InglenookCore): a name, page, card and accent colours for light and dark, how the display titles are set, and the two voices it suggests, a woman's and a man's. The choice is this device's own, kept in the vault with the app's settings. The widget and the share extension keep the standard look.
 
-| Look | Page, light and dark | Card | Accent | Display titles | Voice it suggests |
+| Look | Page, light and dark | Card | Accent | Display titles | Voices it suggests, woman's and man's |
 | --- | --- | --- | --- | --- | --- |
-| **Standard** (default) | the system's | the system's | `tile` | New York | none |
-| **Warm** | #F7F1E7, #16120E | #FFFEFC, #26201B | `tile` | New York | Crisp and cheerful |
-| **Future** | #E8EEFB, #070B18 | #FFFFFF, #141C32 | #1F4FC0, #7FA7FF | San Francisco, expanded width | Robot |
+| **Standard** (default) | the system's | the system's | `tile` | New York | the voice chosen now, or Emma; George |
+| **Warm** | #F7F1E7, #16120E | #FFFEFC, #26201B | `tile` | New York | Family voice 1 and 2 in a build that has them, else Crisp and cheerful; Calm and deep |
+| **Future** | #E8EEFB, #070B18 | #FFFFFF, #141C32 | #1F4FC0, #7FA7FF | San Francisco, expanded width | Clear and bright; Steady and low |
 
 - **Standard sets no colour at all.** The system draws every page, so a later iOS keeps it right. Everything else in this document describes Standard.
 - Warm and Future put their page behind every Form and List through one modifier, `lookPage()`, their card colour behind every Section's rows through another, `lookRows()`, and colour the cards Inglenook draws. A test finds any Form or List without the first and any Section without the second. Standard sets neither, so the system draws its own rows.
 - The accent is the only meaning colour a look may change. Future's comes with its own ink (#1A43A6, #A3C0FF), text on it (#FFFFFF, #06132E) and wash (#D9E3FA, #1A2A55). The other three meanings, and the clash marker, keep their hue in every look.
 - Every text pair passes 4.5:1 and every control 3:1, in light, dark and Increase Contrast, checked by a core test over the looks' data (`LookTests`).
-- Choosing a look that suggests a voice asks once: "Use its voice too?", with Look and voice, or Just the look. Any look works with any voice, and nothing changes the voice without that tap.
+- Choosing a look asks once: "Use its voice too?", with the woman's voice, the man's, or Just the look. Each is found by name among the starters, and one this build hasn't got is not offered; with neither, nothing is asked. Hear it offers both. Any look works with any voice, and nothing changes the voice without that tap.
 - The words are the same in every look. Increase Contrast and Reduce Transparency still win: a look adds no transparency, and muted text becomes `ink` with Increase Contrast on.
 
 ## Type
