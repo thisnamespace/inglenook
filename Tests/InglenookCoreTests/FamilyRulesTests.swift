@@ -95,7 +95,8 @@ struct FamilyRulesTests {
     }
 
     @Test func onlyTheFirstSetIsSharedAndOnlyByTheUser() {
-        let firstSet: Set<FamilyRules.Content> = [.member, .personTag, .choreAssignee, .sharedFact, .request]
+        let firstSet: Set<FamilyRules.Content> = [.member, .personTag, .choreAssignee, .sharedFact, .request,
+                                                  .requestAnswer, .starAward, .childCollection, .eventOwner]
         for content in FamilyRules.Content.allCases {
             #expect((FamilyRules.mayShare(content, by: .user) == .allowed) == firstSet.contains(content), "\(content)")
             #expect(FamilyRules.mayShare(content, by: .assistant) != .allowed, "\(content)")
@@ -123,8 +124,8 @@ struct FamilyRulesTests {
         #expect(approve(removed: [Self.newPhone]) != .allowed)
     }
 
-    @Test func childrenAreNotInVersionOne() {
-        #expect(approve(role: .child) == .refused("Children can't join yet. They come in a later version, read only."))
+    @Test func childrenNeverJoinWithADevice() {
+        #expect(approve(role: .child) == .refused(FamilyRules.childrenHaveNoDevice))
     }
 
     // MARK: Keys after a change

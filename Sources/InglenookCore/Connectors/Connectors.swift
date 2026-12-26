@@ -144,8 +144,8 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: true, status: .ready, maxCloudVisibility: .none),
         ConnectorManifest(
             id: .family, name: "Family",
-            reads: "What your family shares with you: members, person tags, who does each chore, shared facts and \"please add this\" requests",
-            writes: "The items you choose to share, sealed on this device with your family's own keys. Your personal memory is never shared.",
+            reads: "What your family shares with you: members, adults and children, whose calendar or list is whose, who does each chore, children's stars, a child's collection if it is switched on, who an event is for, facts marked shared, and \"please add this\" requests",
+            writes: "The items you choose to share, sealed on this device with your family's own keys. Your personal memory is never shared, and neither are profiles, allergies, ages, health details, gift ideas, anything from email or anything marked Only me.",
             // Sent through iCloud (CloudKit), which iOS runs itself, so there is no host for NetworkGuard.
             // Only sealed items go: Apple sees sizes and times, never the contents. No Inglenook server.
             hosts: [], userSuppliedHost: false, status: .planned),

@@ -23,7 +23,12 @@ struct FamilyModelTests {
         .personTag(tag),
         .chore(ChoreAssignment(reminderExternalID: "5E1B7C2A-EXTERNAL", memberID: ella)),
         .fact(SharedFact(text: "Swimming kit goes in on Tuesdays", sharedBy: sam)),
-        .request(request)
+        .request(request),
+        .answer(FamilyRequestAnswer(requestID: request.id, state: .accepted, by: ella)),
+        .star(SharedStarAward(childID: ella, choreExternalID: "5E1B7C2A-EXTERNAL", day: "2027-01-14", stars: 2)),
+        .collection(SharedCollection(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000C0")!, childID: ella, name: "Lego Botanical",
+                                     items: [.init(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000C1")!, name: "Orchid", code: "10311", state: .want)])),
+        .eventOwner(SharedEventOwner(eventExternalID: "EVENT-EXTERNAL", day: "2027-01-14", memberID: ella))
     ]
 
     // MARK: Off by default, no host
