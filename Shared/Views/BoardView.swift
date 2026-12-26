@@ -69,6 +69,8 @@ struct BoardView: View {
                 // A screenshot of a part below the fold: "-InglenookBoardShow people" beside the seed.
                 .task {
                     guard let part = BoardSeed.partToShow else { return }
+                    // "-InglenookBoardShow week" opens the week rather than scrolling.
+                    if part == "week" { showsWeek = true; return }
                     try? await Task.sleep(for: .seconds(1))
                     proxy.scrollTo(part, anchor: .top)
                 }

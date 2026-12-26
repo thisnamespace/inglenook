@@ -12,12 +12,17 @@ import SwiftUI
 /// - `people`, `briefing` (or `lock`), `checkins`, `meals`, `weeknames`, `travel`, `support`, `voice`
 /// - a source by its id, which opens its screen in Connections: `calendars`, `reminders`,
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
+/// - screens opened from elsewhere, for the design review's shots: `bills`, `stars`, `starshistory`,
+///   `chores` (Pip's), `daysout`, `outings`, `noticed`, `gifts`, `giftperson` (the first person),
+///   `collection` (the first), `onlyme`, `shield`, `websearch`, `mealweek`. Use with "-InglenookSeedBoard" and
+///   "-InglenookSeedExtras" (see `BoardSeed`).
 enum SettingsScreen: Hashable {
     case brain, connections, skills
     case sent, knows, done
     case keep, help, device
     case people, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
+    case bills, stars, starsHistory, chores, daysOut, outings, noticed, gifts, giftPerson, collection, onlyMe, shield, webSearch, mealWeek
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -39,6 +44,20 @@ enum SettingsScreen: Hashable {
         case "support": self = .support
         case "voice": self = .voice
         case "calendars": self = .source(.calendar)
+        case "bills": self = .bills
+        case "stars": self = .stars
+        case "starshistory": self = .starsHistory
+        case "chores": self = .chores
+        case "daysout": self = .daysOut
+        case "outings": self = .outings
+        case "noticed": self = .noticed
+        case "gifts": self = .gifts
+        case "giftperson": self = .giftPerson
+        case "collection": self = .collection
+        case "onlyme": self = .onlyMe
+        case "shield": self = .shield
+        case "websearch": self = .webSearch
+        case "mealweek": self = .mealWeek
         default:
             guard let id = ConnectorID.allCases.first(where: { $0.rawValue.lowercased() == name.lowercased() }) else { return nil }
             self = .source(id)
@@ -84,7 +103,37 @@ enum SettingsScreen: Hashable {
         case .support: ExtraSupportView()
         case .voice: VoiceSettingsView()
         case .source(let id): ConnectorView(manifest: ConnectorManifest.manifest(for: id))
+        case .bills: BillsView()
+        case .stars: StarsSettingsView()
+        case .starsHistory: StarsHistoryView()
+        case .chores: ChildChoresView(person: "Pip")
+        case .daysOut: DaysOutView()
+        case .outings: OutingHistoryView()
+        case .noticed: NoticedView()
+        case .gifts: GiftsView()
+        case .giftPerson: GiftPersonScreen()
+        case .collection: FirstCollectionScreen()
+        case .onlyMe: OnlyMeView()
+        case .shield: ShieldRulesView()
+        case .webSearch: WebSearchSettingsView()
+        case .mealWeek: MealWeekView()
         }
+    }
+}
+
+/// The first gift person's page, for a shot.
+private struct GiftPersonScreen: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        if let person = model.vault.gifts.people.first { GiftPersonView(personID: person.id) }
+    }
+}
+
+/// The first collection, for a shot.
+private struct FirstCollectionScreen: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        if let collection = model.vault.collections.collections.first { CollectionView(collectionID: collection.id) }
     }
 }
 

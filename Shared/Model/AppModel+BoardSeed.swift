@@ -10,7 +10,7 @@ enum BoardSeed {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-InglenookUITestMode")
         && ProcessInfo.processInfo.arguments.contains("-InglenookSeedBoard")
 
-    /// "-InglenookBoardShow tomorrow" opens the Board scrolled to that part: today, tomorrow, meals or people.
+    /// "-InglenookBoardShow tomorrow" opens the Board scrolled to that part: today, tomorrow, meals or people. "week" opens the week.
     static var partToShow: String? {
         let arguments = ProcessInfo.processInfo.arguments
         guard isOn, let flag = arguments.firstIndex(of: "-InglenookBoardShow"), flag + 1 < arguments.count else { return nil }
@@ -48,6 +48,41 @@ enum BoardSeed {
         vault.stars.save("Pip", for: trip)
         vault.weekCycle.on = true
         if hasBills { vault.due = billNotes }
+        if hasExtras { vault = extras(vault, now: now) }
+        return vault
+    }
+
+    /// "-InglenookSeedExtras" beside the seed: gift ideas, a collection and days out, all invented.
+    static var hasExtras: Bool { ProcessInfo.processInfo.arguments.contains("-InglenookSeedExtras") }
+
+    private static func extras(_ fresh: Vault, now: Date) -> Vault {
+        var vault = fresh
+        let gran = GiftPerson(name: "Gran")
+        let pipGifts = GiftPerson(name: "Pip", profileID: pip.id)
+        vault.gifts = GiftBook(people: [pipGifts, gran], ideas: [
+            GiftIdea(personID: pipGifts.id, what: "Dinosaur torch", pricePence: 1_299, occasion: .birthday),
+            GiftIdea(personID: pipGifts.id, what: "Swimming goggles", colour: "Blue"),
+            GiftIdea(personID: gran.id, what: "Bird feeder", occasion: .christmas),
+        ])
+        vault.collections = CollectionBook(collections: [
+            ItemCollection(name: "Train set", owner: "Pip", profileID: pip.id, items: [
+                CollectionItem(name: "Goods wagon", state: .have),
+                CollectionItem(name: "Signal box", pricePence: 1_850),
+                CollectionItem(name: "Tunnel"),
+            ]),
+        ])
+        let calendar = Calendar.current
+        func day(_ back: Int) -> String {
+            let date = calendar.date(byAdding: .day, value: -back, to: now) ?? now
+            let parts = calendar.dateComponents([.year, .month, .day], from: date)
+            return String(format: "%04d-%02d-%02d", parts.year ?? 2026, parts.month ?? 1, parts.day ?? 1)
+        }
+        var castle = Outing(place: OutingPlace(name: "Hilltop Castle", kind: .castle), day: day(9), who: [sam.id, ella.id, pip.id],
+                            goAgain: true, asked: true)
+        castle.rate(.loved, for: pip.id)
+        castle.rate(.fine, for: sam.id)
+        vault.outings.set(castle)
+        vault.outings.set(Outing(place: OutingPlace(name: "Riverside Farm", kind: .farm), day: day(2), who: [ella.id, pip.id]))
         return vault
     }
 
