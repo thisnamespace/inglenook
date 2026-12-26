@@ -118,9 +118,7 @@ struct LookTests {
         // The share extension's sheet keeps the standard look, as the widget does: it is built
         // without InglenookCore and never reads the vault's choice.
         let standardOnly = ["Shared/Capture/ShareSheetView.swift"]
-        // Owned by the helper making the Robot voice on 26 Dec 2026, so not changed with the rest.
-        // Take each off this list as `.lookPage()` is added to it.
-        let waiting = ["Shared/Views/MakeVoiceView.swift", "Shared/Views/VoiceSettingsSection.swift"] + standardOnly
+        let waiting = standardOnly
         var found = 0
         var missing: [String] = []
         for file in files where !waiting.contains(where: { file.path.hasSuffix($0) }) {

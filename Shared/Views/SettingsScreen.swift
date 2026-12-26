@@ -14,7 +14,7 @@ import SwiftUI
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
 /// - screens opened from elsewhere, for the design review's shots: `bills`, `stars`, `starshistory`,
 ///   `chores` (Pip's), `daysout`, `outings`, `noticed`, `gifts`, `giftperson` (the first person),
-///   `collection` (the first), `onlyme`, `shield`, `websearch`, `mealweek`. Use with "-InglenookSeedBoard" and
+///   `collection` (the first), `onlyme`, `shield`, `websearch`, `mealweek`, `look`. Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 enum SettingsScreen: Hashable {
     case brain, connections, skills
@@ -22,7 +22,7 @@ enum SettingsScreen: Hashable {
     case keep, help, device
     case people, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
-    case bills, stars, starsHistory, chores, daysOut, outings, noticed, gifts, giftPerson, collection, onlyMe, shield, webSearch, mealWeek
+    case bills, stars, starsHistory, chores, daysOut, outings, noticed, gifts, giftPerson, collection, onlyMe, shield, webSearch, mealWeek, look
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -58,6 +58,7 @@ enum SettingsScreen: Hashable {
         case "shield": self = .shield
         case "websearch": self = .webSearch
         case "mealweek": self = .mealWeek
+        case "look": self = .look
         default:
             guard let id = ConnectorID.allCases.first(where: { $0.rawValue.lowercased() == name.lowercased() }) else { return nil }
             self = .source(id)
@@ -117,6 +118,7 @@ enum SettingsScreen: Hashable {
         case .shield: ShieldRulesView()
         case .webSearch: WebSearchSettingsView()
         case .mealWeek: MealWeekView()
+        case .look: LookSettingsView()
         }
     }
 }

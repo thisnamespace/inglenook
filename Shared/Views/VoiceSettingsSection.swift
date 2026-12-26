@@ -10,6 +10,7 @@ struct VoiceSettingsView: View {
             MadeVoicesSection()
         }
         .navigationTitle("Voice")
+        .lookPage()
     }
 }
 

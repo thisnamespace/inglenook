@@ -179,6 +179,7 @@ struct MakeVoiceView: View {
             }
         }
         .navigationTitle(editing == nil ? "Make a voice" : (editing?.name ?? "Voice"))
+        .lookPage()
         .onDisappear { AnswerSpeaker.shared.stop() }
         .confirmationDialog("Delete this voice?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {

@@ -259,6 +259,12 @@ final class AppModel {
             if TodaySeed.isOn { vault = TodaySeed.vault(vault) }
             if Self.seedsToDo { vault = Self.seededForToDo(vault) }
             if BoardSeed.isOn { vault = BoardSeed.vault(vault) }
+            // "-InglenookLook warm" (or future) opens in that look, for the design review's shots.
+            if let flag = ProcessInfo.processInfo.arguments.firstIndex(of: "-InglenookLook"),
+               flag + 1 < ProcessInfo.processInfo.arguments.count,
+               let look = Look(rawValue: ProcessInfo.processInfo.arguments[flag + 1]) {
+                vault.app.look = look
+            }
             vault = Self.seededOwner(vault)
             if ProcessInfo.processInfo.arguments.contains("-InglenookSeedAskThread") { seedAskThread() }
             // The first-run list is put away, so the flows start on the Today they were written for,
