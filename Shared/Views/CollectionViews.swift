@@ -94,7 +94,7 @@ struct CollectionView: View {
                 FooterText("The export holds what you marked bought, so don't send it to \(collection.owner).")
             }
         }
-        .navigationTitle(collection.name)
+        .pushedTitle(collection.name)
         .onChange(of: photo) { _, item in
             guard let item else { return }
             photo = nil

@@ -308,7 +308,7 @@ struct CheckInKnownView: View {
                     }
                 }
             }
-            .navigationTitle(model.checkInTitle(checkIn))
+            .pushedTitle(model.checkInTitle(checkIn))
             .sheet(item: Binding(get: { editing.map(DayToEdit.init) }, set: { editing = $0?.entry })) { item in
                 CheckInDayEditor(checkIn: checkIn, entry: item.entry)
             }

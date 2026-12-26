@@ -288,7 +288,7 @@ struct ChildChoresView: View {
             }
         }
         // "Pip's stars": the gift page is titled with the name too, so this one says what it is.
-        .navigationTitle(StarBook.title(for: person))
+        .pushedTitle(StarBook.title(for: person))
         // Room at the foot, as the lists with the Ask bar have, so the last reward scrolls clear
         // of the tab bar (design pass, 26 Dec 2026). A content margin, the system's own room at
         // the end of a list.
@@ -555,7 +555,7 @@ struct StarsHistoryView: View {
                 }
             }
         }
-        .navigationTitle("Stars earned")
+        .pushedTitle("Stars earned")
         .confirmationDialog("Reset all stars?", isPresented: $confirmingReset, titleVisibility: .visible) {
             Button("Reset", role: .destructive) { model.setStars { $0.reset() } }
         } message: {

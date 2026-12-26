@@ -417,3 +417,32 @@ extension View {
         modifier(ResultBanner(message: message, problem: problem, undo: undo))
     }
 }
+
+/// A pushed screen's title. A large title doesn't wrap, so at the accessibility text sizes one of
+/// more than about 12 letters was cut short ("Bills and ren"). There it goes inline, as
+/// `BrainKeyView` does, and stays large at every other size.
+struct PushedTitle: ViewModifier {
+    let title: Text
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle(title)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .automatic)
+            #endif
+    }
+}
+
+extension View {
+    /// `navigationTitle`, inline at the accessibility text sizes so a long title isn't cut.
+    func pushedTitle(_ title: LocalizedStringKey) -> some View {
+        modifier(PushedTitle(title: Text(title)))
+    }
+
+    /// For a title made of the family's own words, such as a name.
+    @_disfavoredOverload
+    func pushedTitle<S: StringProtocol>(_ title: S) -> some View {
+        modifier(PushedTitle(title: Text(title)))
+    }
+}

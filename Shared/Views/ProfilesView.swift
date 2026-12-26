@@ -334,7 +334,7 @@ struct ProfileEditor: View {
                 Button("Delete profile", role: .destructive) { confirmDelete = true }
             }
         }
-        .navigationTitle(profile.name)
+        .pushedTitle(profile.name)
         .onAppear {
             name = profile.name
             notes = profile.notes

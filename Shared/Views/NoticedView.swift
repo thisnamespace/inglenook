@@ -71,7 +71,7 @@ struct NoticedView: View {
                 }
             }
         }
-        .navigationTitle("What have you noticed?")
+        .pushedTitle("What have you noticed?")
         .onAppear { if shown == nil { prepare() } }
     }
 

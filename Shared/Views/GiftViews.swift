@@ -21,7 +21,7 @@ struct GiftsView: View {
         let book = model.vault.gifts
         List {
             Section {
-                AddRow("Such as Mum said she'd like a blue scarf", text: $sentence, addLabel: "Read the idea", wraps: true,
+                AddRow("Add an idea", text: $sentence, addLabel: "Read the idea", wraps: true,
                        fieldLabel: "A gift idea") {
                     let words = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !words.isEmpty else { return }
@@ -29,7 +29,8 @@ struct GiftsView: View {
                     sentence = ""
                 }
             } footer: {
-                FooterText("Only on this device and only for you. No AI sees them, and they're never shared with your family or shown outside the lock.")
+                // The example is here, not in the field, where the largest text cut it to "Such as Mu".
+                FooterText("Write it as you'd say it, such as \u{201C}Mum said she'd like a blue scarf\u{201D}. Only on this device and only for you. No AI sees them, and they're never shared with your family or shown outside the lock.")
             }
             Section {
                 ForEach(book.people.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }) { person in
@@ -227,7 +228,7 @@ struct GiftPersonView: View {
                 Button("Delete \(person.name)'s gift ideas", role: .destructive) { confirmingDelete = true }
             }
         }
-        .navigationTitle("Ideas for \(person.name)")
+        .pushedTitle("Ideas for \(person.name)")
         .sheet(item: $adding) { GiftDraftView(draft: $0.draft) }
         .confirmationDialog(buying?.warning ?? "", isPresented: Binding(get: { buying != nil }, set: { if !$0 { buying = nil } }),
                             titleVisibility: .visible, presenting: buying) { buying in

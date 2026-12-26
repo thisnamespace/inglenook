@@ -506,7 +506,7 @@ struct MealSlotEditor: View {
                 }
             }
         }
-        .navigationTitle("\(slot.label), \(MealWeekView.dayTitle(day))")
+        .pushedTitle("\(slot.label), \(MealWeekView.dayTitle(day))")
         .sheet(isPresented: $adding) {
             NavigationStack {
                 DishEditor(day: day, slot: slot, dishID: nil, inSheet: true)

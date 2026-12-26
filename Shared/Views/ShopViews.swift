@@ -259,7 +259,7 @@ struct ShopListView: View {
                 }
             }
         }
-        .navigationTitle(shop?.name ?? "No shop yet")
+        .pushedTitle(shop?.name ?? "No shop yet")
     }
 }
 

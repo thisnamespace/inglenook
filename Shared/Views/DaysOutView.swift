@@ -464,7 +464,7 @@ struct OutingHistoryView: View {
                 }
             }
         }
-        .navigationTitle("Days out so far")
+        .pushedTitle("Days out so far")
         .sheet(item: $editing) { OutingForm(outing: $0) }
     }
 

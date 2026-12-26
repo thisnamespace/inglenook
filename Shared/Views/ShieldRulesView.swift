@@ -91,6 +91,6 @@ struct ShieldRulesView: View {
                 FooterText("It looks for names and places your list can't know, on this device, before each question goes. If it can't run, nothing is sent. Without it, only the lists above are used, so someone else's name in a question may go.")
             }
         }
-        .navigationTitle("What is taken out")
+        .pushedTitle("What is taken out")
     }
 }

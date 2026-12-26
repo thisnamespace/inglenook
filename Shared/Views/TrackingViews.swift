@@ -109,7 +109,7 @@ struct PersonTrackingView: View {
                     }
                 }
             }
-            .navigationTitle(person.name)
+            .pushedTitle(person.name)
             .scrollDismissesKeyboard(.immediately)
         }
     }

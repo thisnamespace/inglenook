@@ -635,7 +635,7 @@ struct FeatureBrainView: View {
                 FooterText(feature.summary + " " + footer)
             }
         }
-        .navigationTitle(feature.name)
+        .pushedTitle(feature.name)
     }
 
     private var footer: String {
@@ -960,7 +960,7 @@ struct ConnectorView: View {
             }
 
         }
-        .navigationTitle(manifest.name)
+        .pushedTitle(manifest.name)
     }
 
     /// One line of What it does: a small muted label over its sentence, both from the leading edge.
@@ -1123,7 +1123,7 @@ struct SharedWithOthersView: View {
                 FooterText("Turn on each one that someone outside your family can add to. Inglenook still reads it. When the brain is shown anything from it, each change the brain proposes waits for your Confirm, whatever you chose under Allow and tell me.")
             }
         }
-        .navigationTitle("Shared outside the family")
+        .pushedTitle("Shared outside the family")
     }
 }
 
@@ -1474,7 +1474,7 @@ struct KnowsView: View {
                 FooterText("Ask me puts each new fact under Waiting for you. Learning keeps the fact, never the event, email or photo it came from.")
             }
         }
-        .navigationTitle("What Inglenook knows")
+        .pushedTitle("What Inglenook knows")
     }
 }
 
@@ -1668,7 +1668,7 @@ struct ConnectorHelpView: View {
             }
         }
         .formStyle(.grouped)
-        .navigationTitle("Connect Claude Desktop")
+        .pushedTitle("Connect Claude Desktop")
     }
 }
 #endif
@@ -1699,7 +1699,7 @@ struct ActionLogView: View {
                 FooterText(PrivacyLines.alwaysWaits)
             }
         }
-        .navigationTitle("Done without asking")
+        .pushedTitle("Done without asking")
         .toolbar {
             if !model.vault.actionLog.isEmpty {
                 Button("Clear") { confirmClear = true }

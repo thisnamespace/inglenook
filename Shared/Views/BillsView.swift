@@ -68,7 +68,7 @@ struct BillsView: View {
                 adding
             }
         }
-        .navigationTitle("Bills and renewals")
+        .pushedTitle("Bills and renewals")
         .toolbar {
             if model.canWriteReminders {
                 Button { editing = BillForm.Subject() } label: { Label("Add a bill or renewal", systemImage: "plus") }

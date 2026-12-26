@@ -18,7 +18,7 @@ struct OutsideListsView: View {
             HomeAssistantListSection()
         }
         .scrollDismissesKeyboard(.immediately)
-        .navigationTitle("Add by voice")
+        .pushedTitle("Add by voice")
     }
 }
 

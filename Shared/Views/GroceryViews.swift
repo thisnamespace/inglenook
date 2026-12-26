@@ -107,7 +107,7 @@ struct GroceryListView: View {
                 FooterText("Staples you always keep, such as salt and oil. The meals never put them on the list.")
             }
         }
-        .navigationTitle("Shopping list")
+        .pushedTitle("Shopping list")
         .scrollDismissesKeyboard(.immediately)
         // A tap for an item ticked off, not for one put back or cleared.
         .sensoryFeedback(trigger: list.bought.count) { before, after in after > before ? .success : nil }
@@ -301,7 +301,7 @@ struct GroceryBuildView: View {
                 }
             }
         }
-        .navigationTitle("From the meals")
+        .pushedTitle("From the meals")
     }
 }
 
@@ -333,7 +333,7 @@ struct CupboardView: View {
                 TipText("Swipe a staple to remove it.")
             }
         }
-        .navigationTitle("In the cupboard")
+        .pushedTitle("In the cupboard")
     }
 
     private func add() {
