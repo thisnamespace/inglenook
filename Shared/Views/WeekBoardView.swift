@@ -45,7 +45,12 @@ struct WeekBoardView: View {
             }
             if columns {
                 // Seven columns, today's about 1.6 times as wide, so its titles don't break a word a line.
-                WeightedColumns(spacing: 8, weights: week.days.map { $0.isToday ? 1.6 : 1 }) {
+                // A day gone by takes about half a column, so the days left get the room (design
+                // pass, round 2).
+                WeightedColumns(spacing: 8, weights: week.days.map { day -> CGFloat in
+                    if day.isToday { return 1.6 }
+                    return order.earlier.contains(day.date) ? 0.5 : 1
+                }) {
                     ForEach(week.days) { day in
                         WeekColumn(day: day, past: order.earlier.contains(day.date), clashes: clashes)
                     }
