@@ -203,7 +203,7 @@ public struct StarBook: Codable, Sendable, Equatable {
         }
         let old = rewards[index]
         rewards[index] = reward
-        for goal in goals where matches(goal, old) {
+        for goal in goals where StarBook.matches(goal, old) {
             let stillTheirs = reward.person == nil || reward.person == goal.person
             setGoal(stillTheirs ? StarGoal(person: goal.person, name: reward.name, target: reward.stars) : nil, for: goal.person)
         }
@@ -213,12 +213,12 @@ public struct StarBook: Codable, Sendable, Equatable {
     public mutating func deleteReward(_ id: StarReward.ID) {
         guard let reward = rewards.first(where: { $0.id == id }) else { return }
         rewards.removeAll { $0.id == id }
-        goals.removeAll { matches($0, reward) }
+        goals.removeAll { StarBook.matches($0, reward) }
     }
 
     /// Whether this is the reward the person is saving for.
     public func isSaving(_ person: String, for reward: StarReward) -> Bool {
-        goal(for: person).map { matches($0, reward) } ?? false
+        goal(for: person).map { StarBook.matches($0, reward) } ?? false
     }
 
     /// Saves for a reward, or for nothing in particular.
@@ -226,7 +226,7 @@ public struct StarBook: Codable, Sendable, Equatable {
         setGoal(reward.map { StarGoal(person: person, name: $0.name, target: $0.stars) }, for: person)
     }
 
-    private func matches(_ goal: StarGoal, _ reward: StarReward) -> Bool {
+    private static func matches(_ goal: StarGoal, _ reward: StarReward) -> Bool {
         goal.name == reward.name && goal.target == reward.stars && (reward.person == nil || reward.person == goal.person)
     }
 
