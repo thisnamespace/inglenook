@@ -171,6 +171,8 @@ enum LockScreenStore {
         #else
         try? data.write(to: url, options: [.atomic])
         #endif
+        // In no backup: it is for this phone's lock screen now, and goes when the briefing does.
+        BackupExclusion.exclude(url)
     }
 }
 

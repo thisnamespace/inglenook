@@ -14,6 +14,19 @@ extension AppModel {
         }.value
     }
 
+    /// True when Settings should suggest a new encrypted copy: there is something to keep, and no
+    /// copy has been saved from this device for a while.
+    var encryptedCopyDue: Bool {
+        EncryptedCopyReminder.isDue(last: vault.lastEncryptedCopyAt,
+                                    hasSomethingToKeep: EncryptedCopyReminder.hasSomethingToKeep(vault))
+    }
+
+    /// The save sheet says the copy was saved: remember when, for Settings.
+    func encryptedCopySaved(at date: Date = Date()) {
+        guard state == .unlocked else { return }
+        update { $0.lastEncryptedCopyAt = date }
+    }
+
     /// Opens a copy and takes it in, keeping this device's own keys and logs. Returns what
     /// happened, in words. Nothing changes unless the file opens.
     func restoreEncryptedCopy(_ file: Data, passphrase: String) async -> (message: String, restored: Bool) {

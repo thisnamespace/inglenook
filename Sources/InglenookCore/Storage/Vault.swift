@@ -35,6 +35,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// When the Sent log was last cleared, so it can say "Cleared on 20 December 2026". It belongs to
     /// this device, like the log.
     public private(set) var ledgerClearedAt: Date?
+    /// When an encrypted copy was last saved from this device, for Settings to show and to suggest
+    /// another now and then. It belongs to this device: a copy doesn't carry it.
+    public var lastEncryptedCopyAt: Date?
     /// Changes made without asking, newest first. No titles or names (rule 6).
     public private(set) var actionLog: [ActionRecord]
     /// Mac only: lets AI apps on this Mac, such as Claude Desktop, use Inglenook as a connector.
@@ -183,7 +186,7 @@ public struct Vault: Codable, Sendable, Equatable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case version, policy, brain, brainChoices, brainModels, homeAssistantHost, personTags, skills, memory, ledger, ledgerClearedAt, localConnectorEnabled, briefing
+        case version, policy, brain, brainChoices, brainModels, homeAssistantHost, personTags, skills, memory, ledger, ledgerClearedAt, lastEncryptedCopyAt, localConnectorEnabled, briefing
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
@@ -245,6 +248,7 @@ public struct Vault: Codable, Sendable, Equatable {
         keptPlace = try? c.decodeIfPresent(KeptPlace.self, forKey: .keptPlace)
         keptThread = try? c.decodeIfPresent(KeptThread.self, forKey: .keptThread)
         ledgerClearedAt = try? c.decodeIfPresent(Date.self, forKey: .ledgerClearedAt)
+        lastEncryptedCopyAt = try? c.decodeIfPresent(Date.self, forKey: .lastEncryptedCopyAt)
         hiddenCalendars = (try? c.decodeIfPresent(HiddenCalendars.self, forKey: .hiddenCalendars)) ?? .none
         eventOwners = (try? c.decodeIfPresent(EventOwners.self, forKey: .eventOwners)) ?? .none
         // A vault saved before there was an owner: whoever Settings, Meals said this device was
@@ -395,6 +399,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.homeAssistantToken = ""
         copy.ledger = []
         copy.ledgerClearedAt = nil
+        copy.lastEncryptedCopyAt = nil
         copy.actionLog = []
         copy.cloudConsents = []
         copy.captureInboxKey = nil
@@ -413,6 +418,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.homeAssistantToken = homeAssistantToken
         next.ledger = ledger
         next.ledgerClearedAt = ledgerClearedAt
+        next.lastEncryptedCopyAt = lastEncryptedCopyAt
         next.actionLog = actionLog
         next.cloudConsents = cloudConsents
         next.captureInboxKey = captureInboxKey

@@ -266,7 +266,10 @@ struct SettingsView: View {
                     NavigationLink {
                         BackupView()
                     } label: {
-                        SettingsRow("Encrypted copy", systemImage: "lock.doc", tint: Brand.brass)
+                        SettingsRow("Encrypted copy",
+                                    value: EncryptedCopyReminder.rowValue(last: model.vault.lastEncryptedCopyAt,
+                                                                          due: model.encryptedCopyDue),
+                                    systemImage: "lock.doc", tint: Brand.brass)
                     }
                     #endif
                     Picker("Lock when you leave", selection: Binding(

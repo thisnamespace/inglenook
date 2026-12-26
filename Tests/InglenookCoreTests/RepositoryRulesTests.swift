@@ -205,4 +205,25 @@ struct RepositoryRulesTests {
         let app = try #require(files.first { $0.path.hasSuffix("Shared/InglenookApp.swift") })
         #expect(app.source.contains("PrivacyCoverWindows.shared.install"))
     }
+
+    /// Nothing Inglenook writes goes into a backup: the vault, and the files outside it (rule 10's
+    /// four, and any other). A file that writes to disk marks what it writes, unless it writes only
+    /// into the temporary folder, which iOS never backs up.
+    @Test func everyFileWrittenIsKeptOutOfBackups() throws {
+        let writes = [".write(to:", "AVAudioFile(forWriting:", "FileHandle(forWritingTo", "createFile(atPath"]
+        let marks = ["BackupExclusion.exclude", "isExcludedFromBackup", "excludeFromBackup"]
+        // Each writes only into `FileManager.default.temporaryDirectory`.
+        let temporaryOnly = ["Shared/Sources/PhotoSharing.swift", "Shared/Model/AppModel.swift"]
+        let files = try Self.swiftFiles(in: Self.appFolders)
+        var writers = 0
+        for file in files where writes.contains(where: file.source.contains) {
+            writers += 1
+            if temporaryOnly.contains(where: file.path.hasSuffix) {
+                #expect(file.source.contains("temporaryDirectory"), "\(file.path) no longer writes to the temporary folder")
+                continue
+            }
+            #expect(marks.contains(where: file.source.contains), "\(file.path) writes a file without keeping it out of backups")
+        }
+        #expect(writers >= 5)
+    }
 }

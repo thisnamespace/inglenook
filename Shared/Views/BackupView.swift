@@ -41,6 +41,14 @@ struct BackupView: View {
     var body: some View {
         Form {
             Section {
+                // When the last copy was made, and a suggestion when one is due. The vault is in no
+                // backup, so this copy is the only way to keep what Inglenook stores.
+                Text(EncryptedCopyReminder.status(last: model.vault.lastEncryptedCopyAt,
+                                                  hasSomethingToKeep: EncryptedCopyReminder.hasSomethingToKeep(model.vault)))
+            } footer: {
+                FooterText(EncryptedCopyReminder.vaultBackupLine)
+            }
+            Section {
                 SecureField("Passphrase", text: $passphrase)
                     .plainInput()
                 SecureField("Passphrase again", text: $again)
@@ -53,6 +61,7 @@ struct BackupView: View {
                         document = nil
                         switch result {
                         case .success:
+                            model.encryptedCopySaved()
                             madeResult = "Saved. Keep the passphrase somewhere safe: without it the copy can't be opened by anyone, you included."
                             madeWorked = true
                         case .failure(let error):
