@@ -49,9 +49,6 @@ struct KokoroFiles {
         #endif
     }
 
-    /// The private voices in this build.
-    var privateKinds: Set<MadeVoice.Kind> { Set(MadeVoice.Kind.allCases.filter { privateRow($0) != nil }) }
-
     /// A `{"embedding": [256 numbers]}` file, as `voices/bf_emma.json` is.
     static func row(at url: URL) throws -> [Float] {
         let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
