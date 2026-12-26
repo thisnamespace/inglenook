@@ -20,6 +20,15 @@ final class IntentInbox {
     /// From "Read this in Inglenook": text, a picture or a PDF for the Capture sheet. Read only once
     /// Inglenook is unlocked; dropped unread if Capture is off.
     var pendingCapture: CaptureHandover?
+    /// Pictures shared through the share extension, with the text read from them, so Capture can
+    /// offer to delete the originals once everything found in them is dealt with. Memory only.
+    var pendingPictures: [CapturePictureText] = []
+}
+
+/// The text read from some shared pictures, and their fingerprints.
+struct CapturePictureText: Equatable {
+    let text: String
+    let pictures: [CapturePicture]
 }
 
 /// A question Inglenook wrote for Ask, and the feature it is for, so that feature's brain answers.

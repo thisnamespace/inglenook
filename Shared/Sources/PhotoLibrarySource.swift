@@ -312,6 +312,48 @@ final class PhotoLibrarySource {
         return message
     }
 
+    /// Recent pictures in Photos certainly the same as these shared ones: their original file's bytes
+    /// are exactly the shared bytes, and no other recent file has them (`ScreenshotCleanup.certain`).
+    /// Only pictures on this device, from the last 30 days, are read; nothing is downloaded.
+    func certainMatches(_ pictures: [CapturePicture], now: Date = Date()) async -> [String] {
+        guard allowed, !pictures.isEmpty else { return [] }
+        let sizes = Set(pictures.map(\.byteCount))
+        let candidates = await Task.detached(priority: .utility) { () -> [(id: String, data: Data)] in
+            let options = PHFetchOptions()
+            options.predicate = NSPredicate(format: "creationDate > %@", now.addingTimeInterval(-30 * 24 * 60 * 60) as NSDate)
+            options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+            options.fetchLimit = 150
+            var assets: [PHAsset] = []
+            PHAsset.fetchAssets(with: .image, options: options).enumerateObjects { asset, _, _ in assets.append(asset) }
+            var found: [(id: String, data: Data)] = []
+            for asset in assets {
+                guard let resource = PHAssetResource.assetResources(for: asset).first(where: { $0.type == .photo }),
+                      let data = Self.originalData(resource, longest: sizes.max() ?? 0), sizes.contains(data.count) else { continue }
+                found.append((asset.localIdentifier, data))
+            }
+            return found
+        }.value
+        return ScreenshotCleanup.certain(pictures, candidates: candidates)
+    }
+
+    /// The original file's bytes, read on this device only, or nil when it is larger than `longest`.
+    nonisolated private static func originalData(_ resource: PHAssetResource, longest: Int) -> Data? {
+        let options = PHAssetResourceRequestOptions()
+        options.isNetworkAccessAllowed = false
+        // Chunks arrive one after another on Photos' queue; the semaphore waits for the last.
+        final class Collected: @unchecked Sendable {
+            var data = Data()
+            var tooLong = false
+        }
+        let collected = Collected()
+        let done = DispatchSemaphore(value: 0)
+        PHAssetResourceManager.default().requestData(for: resource, options: options, dataReceivedHandler: { chunk in
+            if collected.data.count + chunk.count > longest { collected.tooLong = true } else { collected.data.append(chunk) }
+        }, completionHandler: { _ in done.signal() })
+        done.wait()
+        return collected.tooLong ? nil : collected.data
+    }
+
     // MARK: Reading. Plain functions, run off the main thread.
 
     /// Every screenshot's metadata, and every photo in each burst. Hidden photos are read too, so the rules

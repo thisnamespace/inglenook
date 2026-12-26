@@ -71,7 +71,8 @@ enum ShareReader {
         let shared = await read(items)
         guard !Task.isCancelled else { return .reading }
         let item: CaptureInbox.Item
-        switch CaptureInbox.Item.prepare(kind: shared.kind, text: shared.text, link: shared.link, sharedAt: Date()) {
+        switch CaptureInbox.Item.prepare(kind: shared.kind, text: shared.text, link: shared.link, sharedAt: Date(),
+                                         pictures: shared.pictures) {
         case .success(let prepared): item = prepared
         case .failure(let problem): return .refused(problem.message)
         }
@@ -83,6 +84,8 @@ enum ShareReader {
         var kind = CaptureInbox.Item.Kind.text
         var texts: [String] = []
         var link: String?
+        /// Fingerprints of the pictures whose text was read, never the pictures.
+        var pictures: [CapturePicture] = []
 
         var text: String { texts.joined(separator: "\n") }
 
@@ -104,8 +107,11 @@ enum ShareReader {
                     pictures += 1
                     // The picture is held only while Vision reads it, then dropped.
                     if let data = await data(from: provider, type: .image),
-                       let words = try? await CaptureImageText.text(in: data, longestSide: longestSide) {
+                       let words = try? await CaptureImageText.text(in: data, longestSide: longestSide),
+                       !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         shared.add(words)
+                        // Of the bytes as shared, before any scaling, so the same file in Photos matches exactly.
+                        shared.pictures.append(CapturePicture(of: data))
                     }
                     shared.kind = .image
                 } else if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
