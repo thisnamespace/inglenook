@@ -41,7 +41,11 @@ enum BoardSeed {
                 vault.stars.award(for: chore, person: "Pip", on: then, calendar: .current)
             }
         }
-        vault.stars.setGoal(StarGoal(person: "Pip", name: "Cinema trip", target: 20), for: "Pip")
+        let trip = StarReward(name: "Cinema trip", stars: 20)
+        for reward in [StarReward(name: "Choose the film", stars: 5), StarReward(name: "Later bedtime", stars: 10, person: "Pip"), trip] {
+            vault.stars.setReward(reward)
+        }
+        vault.stars.save("Pip", for: trip)
         vault.weekCycle.on = true
         return vault
     }

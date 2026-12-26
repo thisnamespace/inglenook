@@ -31,12 +31,22 @@ struct StarBanner: View {
 enum StarWords {
     static func count(_ stars: Int) -> String { stars == 1 ? "1 star" : "\(stars) stars" }
     static func earned(_ stars: Int, by person: String) -> String { "Plus \(count(stars)) for \(person)" }
+
+    /// "Friday 18 December" from a day's stamp.
+    static func day(_ stamp: String) -> String {
+        let parts = stamp.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3,
+              let date = Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
+        else { return stamp }
+        return date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+    }
 }
 
-/// Settings, People, Chore stars: the switch, who collects stars, each child's goal and what each
-/// chore is worth. Kept in the vault; no brain sees it.
+/// Settings, People, Chore stars: the switch, who collects stars, the rewards and what each chore is
+/// worth. Kept in the vault; no brain sees it.
 struct StarsSettingsView: View {
     @Environment(AppModel.self) private var model
+    @State private var editing: RewardForm.Subject?
 
     private var book: StarBook { model.vault.stars }
 
@@ -69,9 +79,23 @@ struct StarsSettingsView: View {
                     SectionHeader("Who collects stars")
                 }
 
-                ForEach(book.people.sorted(), id: \.self) { person in
-                    GoalSection(person: person)
+                if !book.people.isEmpty {
+                    Section {
+                        ForEach(book.people.sorted(), id: \.self) { person in
+                            NavigationLink {
+                                ChildChoresView(person: person)
+                            } label: {
+                                ValueRow(person, value: StarWords.count(book.total(for: person)))
+                            }
+                        }
+                    } header: {
+                        SectionHeader("Their lists")
+                    } footer: {
+                        FooterText("Each child's chores, stars and rewards on one screen. The Board opens it too.")
+                    }
                 }
+
+                rewards
 
                 if !model.starChores.isEmpty {
                     Section {
@@ -100,53 +124,301 @@ struct StarsSettingsView: View {
             }
         }
         .navigationTitle("Chore stars")
+        .sheet(item: $editing) { RewardForm(subject: $0) }
+    }
+
+    /// What stars can be traded for. You name each one and set its stars; Inglenook suggests none.
+    private var rewards: some View {
+        Section {
+            ForEach(book.rewards.sorted { ($0.stars, $0.name) < ($1.stars, $1.name) }) { reward in
+                Button {
+                    editing = RewardForm.Subject(reward)
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(reward.name).foregroundStyle(Color.primary)
+                        Text("\(StarWords.count(reward.stars)), \(reward.person ?? "for anyone")")
+                            .font(.footnote)
+                            .foregroundStyle(Brand.inkMuted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                }
+                .accessibilityHint("Opens it to change")
+            }
+            .onDelete { offsets in
+                let list = book.rewards.sorted { ($0.stars, $0.name) < ($1.stars, $1.name) }
+                let ids = offsets.map { list[$0].id }
+                model.setStars { book in ids.forEach { book.deleteReward($0) } }
+            }
+            if book.rewards.count < StarBook.maxRewards {
+                Button("Add a reward", systemImage: "plus") { editing = RewardForm.Subject(nil) }
+            }
+        } header: {
+            SectionHeader("Rewards")
+        } footer: {
+            FooterText("What stars can be traded for, such as choosing the film. A child picks one, and you agree with Face ID or your passcode.")
+        }
     }
 }
 
-/// One child's total and goal, with Claim once there are enough stars.
-private struct GoalSection: View {
+/// Adding a reward, or changing one: its name, its stars and who it is for.
+struct RewardForm: View {
+    /// The reward being changed, or a new one.
+    struct Subject: Identifiable {
+        let id: String
+        let reward: StarReward?
+
+        init(_ reward: StarReward?) {
+            self.reward = reward
+            id = reward?.id ?? "new"
+        }
+    }
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let subject: Subject
+    @State private var name: String
+    @State private var stars: Int
+    @State private var person: String?
+
+    init(subject: Subject) {
+        self.subject = subject
+        _name = State(initialValue: subject.reward?.name ?? "")
+        _stars = State(initialValue: subject.reward?.stars ?? 10)
+        _person = State(initialValue: subject.reward?.person)
+    }
+
+    private var isEmpty: Bool { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Such as choose the film", text: $name, axis: .vertical)
+                        .accessibilityLabel("Name")
+                    Stepper(value: $stars, in: 1...StarGoal.maxTarget) {
+                        Text("\(stars) \(Image(systemName: "star.fill"))")
+                            .accessibilityLabel(StarWords.count(stars))
+                    }
+                    Picker("Who it's for", selection: $person) {
+                        Text("Anyone").tag(String?.none)
+                        ForEach(model.vault.stars.people.sorted(), id: \.self) { Text($0).tag(String?.some($0)) }
+                    }
+                }
+                if let reward = subject.reward {
+                    Section {
+                        Button("Delete reward", role: .destructive) {
+                            model.setStars { $0.deleteReward(reward.id) }
+                            dismiss()
+                        }
+                    } footer: {
+                        FooterText("What was already traded for it stays in the list.")
+                    }
+                }
+            }
+            .navigationTitle(subject.reward == nil ? "New reward" : "Reward")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        let reward = StarReward(id: subject.reward?.id ?? UUID().uuidString, name: name, stars: stars, person: person)
+                        model.setStars { $0.setReward(reward) }
+                        dismiss()
+                    }
+                    .disabled(isEmpty)
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 380, minHeight: 320)
+        #endif
+    }
+}
+
+/// One child's screen: their stars, today's chores to tick, what comes later this week, and what
+/// their stars can be traded for. Large enough to read and tap on an iPad across a kitchen.
+struct ChildChoresView: View {
     @Environment(AppModel.self) private var model
     let person: String
-    @State private var name = ""
-    @State private var target = 20
+    @State private var choosing: StarReward?
+    @State private var notice: String?
+    @State private var problem = false
+    @State private var traded: StarTrade?
 
     private var book: StarBook { model.vault.stars }
 
     var body: some View {
-        Section {
-            ValueRow("Stars", value: "\(book.total(for: person))")
-            TextField("What they're saving for", text: $name)
-                .onSubmit(save)
-            Stepper(value: $target, in: 1...StarGoal.maxTarget) {
-                Text("Goal: \(target) \(Image(systemName: "star.fill"))")
-                    .accessibilityLabel("Goal: \(StarWords.count(target))")
-            }
-            .onChange(of: target) { _, _ in save() }
-            if let goal = book.goal(for: person) {
-                Button("Claim \(goal.name)") {
-                    model.setStars { $0.claim(goalFor: person) }
+        // Read, so a ticked chore leaves the list when its moment is over.
+        let _ = model.tickMoments
+        let chores = ChildChores.build(model.ticks.listed(model.reminders, now: Date()), person: person, now: Date(),
+                                       calendar: .current)
+        List {
+            starsSection
+            Section {
+                if !model.remindersOn {
+                    NoticeRow("Turn on Reminders in Settings, Connections to see chores here.")
+                } else if model.systemRefusesReminders {
+                    SystemRefusedRows(id: .reminders, chooseAgain: false)
+                } else if chores.today.isEmpty {
+                    Text("All done for today").font(.title3)
+                } else {
+                    ForEach(chores.today) { row($0) }
+                    if !model.canWriteReminders {
+                        NoticeRow("To tick these, set Reminders to Read and write in Settings, Connections.")
+                    }
                 }
-                .disabled(book.total(for: person) < goal.target)
+            } header: {
+                SectionHeader("Today")
             }
-        } header: {
-            SectionHeader(person)
-        } footer: {
-            FooterText("Claiming spends \(target) stars and keeps the rest.")
+            if !chores.later.isEmpty {
+                Section {
+                    ForEach(chores.later) { row($0) }
+                } header: {
+                    SectionHeader("Later this week")
+                }
+            }
+            if book.collects(person) {
+                rewardsSection
+                tradedSection
+            }
         }
-        .onAppear {
-            name = book.goal(for: person)?.name ?? ""
-            target = book.goal(for: person)?.target ?? 20
+        .navigationTitle(person)
+        .safeAreaInset(edge: .bottom) {
+            if let award = model.lastStar { StarBanner(award: award) }
         }
-        .onDisappear(perform: save)
+        .animation(.default, value: model.lastStar?.id)
+        .resultBanner($notice, problem: problem, undo: undo)
+        .undoesDeletedReminder()
+        .undoesTick()
+        .confirmationDialog(choosing.map { "Trade \(StarWords.count($0.stars)) for \($0.name)?" } ?? "",
+                            isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } }),
+                            titleVisibility: .visible, presenting: choosing) { reward in
+            Button("Trade \(StarWords.count(reward.stars))") { trade(reward) }
+        } message: { reward in
+            Text("A grown-up agrees with Face ID or the passcode. \(person) keeps \(StarWords.count(book.total(for: person) - reward.stars)).")
+        }
     }
 
-    private func save() {
-        let goal = StarGoal(person: person, name: name, target: target)
-        model.setStars { $0.setGoal(goal, for: person) }
+    private var starsSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("\(book.total(for: person)) \(Image(systemName: "star.fill"))")
+                    .font(.largeTitle.bold())
+                    .accessibilityLabel(StarWords.count(book.total(for: person)))
+                if let goal = book.goal(for: person) {
+                    Text("Saving for \(goal.name)")
+                    // The words under it say the same, so the bar is only a picture of them.
+                    ProgressView(value: Double(min(book.total(for: person), goal.target)), total: Double(goal.target))
+                        .accessibilityHidden(true)
+                    Text(book.progress(for: person) ?? "")
+                        .foregroundStyle(Brand.inkMuted)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .combine)
+        } footer: {
+            if !book.collects(person) {
+                FooterText("\(person) doesn't collect stars. Settings, People, Chore stars changes that.")
+            }
+        }
+    }
+
+    /// The chore as To do shows it, larger, with what it is worth.
+    private func row(_ reminder: FamilyReminder) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            ReminderRow(reminder: reminder, showsPerson: false) { message in
+                notice = message
+                problem = true
+                traded = nil
+            }
+            .font(.title3)
+            if reminder.isChore, book.collects(person) {
+                Spacer(minLength: 0)
+                Text("\(book.value(of: reminder.id)) \(Image(systemName: "star.fill"))")
+                    .foregroundStyle(Brand.inkMuted)
+                    .accessibilityLabel("Worth \(StarWords.count(book.value(of: reminder.id)))")
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var rewardsSection: some View {
+        Section {
+            let rewards = book.rewards(for: person)
+            if rewards.isEmpty {
+                NoticeRow("No rewards yet. Add them in Settings, People, Chore stars.")
+            }
+            ForEach(rewards) { reward in
+                let needed = book.needed(for: reward, by: person)
+                VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(reward.name).font(.title3)
+                        Text(needed == 0 ? StarWords.count(reward.stars)
+                                         : "\(StarWords.count(reward.stars)), \(needed) more to go")
+                            .foregroundStyle(Brand.inkMuted)
+                    }
+                    .accessibilityElement(children: .combine)
+                    // Under the words, not beside them: the two wrap badly together at large text.
+                    if needed == 0 {
+                        Button("Trade") { choosing = reward }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityLabel("Trade for \(reward.name)")
+                    } else if book.isSaving(person, for: reward) {
+                        Label("Saving for this", systemImage: "checkmark")
+                    } else {
+                        Button("Save for this") { model.setStars { $0.save(person, for: reward) } }
+                            .buttonStyle(.bordered)
+                            .accessibilityLabel("Save for \(reward.name)")
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+        } header: {
+            SectionHeader("Trade stars for")
+        }
+    }
+
+    @ViewBuilder private var tradedSection: some View {
+        let trades = book.trades(for: person).prefix(10)
+        if !trades.isEmpty {
+            Section {
+                ForEach(trades) { trade in
+                    ValueRow(trade.name, value: "\(StarWords.count(trade.stars)), \(StarWords.day(trade.day))")
+                }
+            } header: {
+                SectionHeader("Traded")
+            }
+        }
+    }
+
+    private func trade(_ reward: StarReward) {
+        Task {
+            if let made = await model.tradeStars(for: reward, by: person) {
+                traded = made
+                problem = false
+                notice = "Traded \(StarWords.count(made.stars)) for \(made.name)."
+            } else if model.state == .unlocked {
+                traded = nil
+                problem = true
+                notice = "Nothing was traded."
+            }
+        }
+    }
+
+    private var undo: (() -> Void)? {
+        guard let traded else { return nil }
+        return {
+            model.setStars { $0.undoTrade(traded.id) }
+            self.traded = nil
+        }
     }
 }
 
-/// Every star earned, by day, newest first. This is where stars are seen and deleted.
+/// Every star earned and every one traded, newest first. This is where they are seen and deleted.
 struct StarsHistoryView: View {
     @Environment(AppModel.self) private var model
     @State private var confirmingReset = false
@@ -180,10 +452,26 @@ struct StarsHistoryView: View {
                         model.setStars { book in ids.forEach { book.delete($0) } }
                     }
                 } header: {
-                    SectionHeader(dayLabel(group.day))
+                    SectionHeader(StarWords.day(group.day))
                 }
             }
-            if !days.isEmpty {
+            if !model.vault.stars.trades.isEmpty {
+                Section {
+                    ForEach(model.vault.stars.trades.reversed()) { trade in
+                        ValueRow("\(trade.person): \(trade.name)", value: "\(StarWords.count(trade.stars)), \(StarWords.day(trade.day))")
+                    }
+                    .onDelete { offsets in
+                        let list = Array(model.vault.stars.trades.reversed())
+                        let ids = offsets.map { list[$0].id }
+                        model.setStars { book in ids.forEach { book.undoTrade($0) } }
+                    }
+                } header: {
+                    SectionHeader("Traded")
+                } footer: {
+                    FooterText("Deleting one gives the stars back.")
+                }
+            }
+            if !days.isEmpty || !model.vault.stars.trades.isEmpty {
                 Section {
                     Button("Reset all stars", role: .destructive) { confirmingReset = true }
                 }
@@ -193,20 +481,12 @@ struct StarsHistoryView: View {
         .confirmationDialog("Reset all stars?", isPresented: $confirmingReset, titleVisibility: .visible) {
             Button("Reset", role: .destructive) { model.setStars { $0.reset() } }
         } message: {
-            Text("Every star and what was claimed is cleared. Goals and who collects stay.")
+            Text("Every star and everything traded is cleared. Rewards and who collects stay.")
         }
     }
 
     /// The chore's title, read live from Reminders. An award keeps only the id (rule 6).
     private func choreTitle(_ id: String) -> String {
         model.reminders.first { $0.id == id }?.title ?? "A chore"
-    }
-
-    private func dayLabel(_ stamp: String) -> String {
-        let parts = stamp.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3,
-              let date = Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
-        else { return stamp }
-        return date.formatted(.dateTime.weekday(.wide).day().month(.wide))
     }
 }

@@ -449,6 +449,16 @@ private struct BoardPersonStrip: View {
                 Text("\(Image(systemName: "star.fill")) \(stars)")
                     .font(.title3.weight(.semibold))
                     .accessibilityLabel("Stars: \(stars)")
+                // Their own screen: chores to tick, and what the stars can be traded for.
+                NavigationLink {
+                    ChildChoresView(person: strip.name ?? "")
+                } label: {
+                    Text("Chores and rewards")
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("\(name)'s chores and rewards")
             }
             if let next = strip.next {
                 VStack(alignment: .leading, spacing: 2) {

@@ -4,6 +4,36 @@ import XCTest
 /// projects. None of it needs a brain (AGENTS.md rule 12), so every flow runs as on a phone that
 /// can't run Apple's model. Each keeps a screenshot of every step in the test report.
 final class FlowTests: FlowTestCase {
+    /// A child's own screen, from the Board: today's chores, and stars traded for a reward the
+    /// parents made, then put back with Undo. Face ID isn't asked for in test mode.
+    @MainActor
+    func testAChildTradesStarsForAReward() throws {
+        try launch(arguments: ["-InglenookSeedBoard"])
+        open("Board")
+        let link = app.buttons["Pip's chores and rewards"].firstMatch
+        XCTAssertTrue(find(link, swipes: 12), "The Board has no way into Pip's chores and rewards.")
+        link.tap()
+        XCTAssertTrue(app.navigationBars["Pip"].waitForExistence(timeout: 5), "Pip's screen didn't open.")
+        XCTAssertTrue(text(containing: "17 stars").waitForExistence(timeout: 5), "Pip's stars aren't at the top.")
+        XCTAssertTrue(find(text(containing: "Feed the fish")), "Today's chore isn't on Pip's screen.")
+        snap("Pip's chores")
+        try auditElements(labelled: ["17 stars", "Feed the fish"], on: "a child's chores")
+
+        let trade = app.buttons["Trade for Choose the film"].firstMatch
+        XCTAssertTrue(find(trade, swipes: 8), "Choose the film can't be traded for, with stars to spare.")
+        XCTAssertFalse(app.buttons["Trade for Cinema trip"].exists, "Cinema trip can be traded for without enough stars.")
+        snap("Pip's rewards")
+        trade.tap()
+        let agree = app.buttons["Trade 5 stars"].firstMatch
+        XCTAssertTrue(agree.waitForExistence(timeout: 5), "Trading doesn't ask first.")
+        agree.tap()
+        XCTAssertTrue(text(containing: "Traded 5 stars for Choose the film").waitForExistence(timeout: 5))
+        snap("Traded")
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Trade for Choose the film"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Traded"].exists, "Undo left the trade in the list.")
+    }
+
     /// Calendars on, an event added by hand, changed, then deleted with its second tap.
     @MainActor
     func testAddChangeAndDeleteAnEvent() throws {
