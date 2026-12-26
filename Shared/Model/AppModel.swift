@@ -1190,7 +1190,8 @@ final class AppModel {
         #endif
         await BriefingScheduler.reschedule(
             level: outside.level, hour: outside.hour, minute: outside.minute, events: events, leaveBy: leaveByTimes,
-            weekCycle: outside.weekCycle, calendarsReadable: !systemRefusesCalendars)
+            weekCycle: outside.weekCycle, calendarsReadable: !systemRefusesCalendars,
+            chores: remindersOn ? reminders : nil, remindersReadable: !systemRefusesReminders, meals: outside.meals)
         await syncNudges()
     }
 

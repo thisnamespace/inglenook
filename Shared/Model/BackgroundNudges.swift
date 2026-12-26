@@ -4,21 +4,22 @@ import EventKit
 import Foundation
 import InglenookCore
 
-/// Catches a clash added while Inglenook hasn't been opened. iOS runs this as a background app
-/// refresh, when it chooses. Like the widget, it reads only the calendar, live, and the small
-/// `LockScreenSettings` file: it never opens the vault, runs a skill or asks a brain, and its
-/// nudge is worded at the briefing level. It runs only while the briefing and new-clash nudges
-/// are both on, which is when that file holds the keys of clashes already seen.
+/// Rebuilds the morning briefing and catches a clash added while Inglenook hasn't been opened.
+/// iOS runs this as a background app refresh, when it chooses. Like the widget, it reads only the
+/// calendar and reminders, live, and the small `LockScreenSettings` file: it never opens the vault,
+/// runs a skill or asks a brain, and everything it schedules is worded at the briefing level. It
+/// runs while the briefing is on; the clash check only while new-clash nudges are on too, which is
+/// when that file holds the keys of clashes already seen.
 enum BackgroundNudges {
     /// Also listed under `BGTaskSchedulerPermittedIdentifiers` in project.yml.
     static let identifier = "com.thisnamespace.inglenook.nudges"
     /// The soonest iOS may run the next check. iOS decides when it actually runs.
     static let interval: TimeInterval = 60 * 60
 
-    /// Asks iOS for the next check, or cancels it when nudges from the background aren't wanted.
+    /// Asks iOS for the next check, or cancels it when the briefing is off.
     static func schedule(settings: LockScreenSettings = LockScreenStore.load()) {
         let scheduler = BGTaskScheduler.shared
-        guard settings.level != .off, settings.clashNudges != nil else {
+        guard settings.level != .off else {
             scheduler.cancel(taskRequestWithIdentifier: identifier)
             return
         }
@@ -32,15 +33,17 @@ enum BackgroundNudges {
     static func run(now: Date = Date()) async {
         let settings = LockScreenStore.load()
         schedule(settings: settings)
-        guard CalendarReader.allowed else { return }
+        guard settings.level != .off else { return }
         let calendar = Calendar.current
         // The same 7 days the app reads, so both see the same clashes.
         let start = calendar.startOfDay(for: now)
         let end = calendar.date(byAdding: .day, value: 7, to: start) ?? start
+        let store = EKEventStore()
         // The calendars hidden in Inglenook are left out, as the app leaves them out.
-        let events = CalendarReader.events(store: EKEventStore(), from: start, to: end, personTags: settings.personTags,
+        let events = CalendarReader.events(store: store, from: start, to: end, personTags: settings.personTags,
                                            hidden: settings.hidden)
-        guard let plan = NudgeBuilder.background(now: now, lockScreen: settings, events: events, calendar: calendar) else { return }
+        await rebuildBriefing(settings: settings, events: events, store: store, now: now, calendar: calendar)
+        guard CalendarReader.allowed, let plan = NudgeBuilder.background(now: now, lockScreen: settings, events: events, calendar: calendar) else { return }
 
         let added = await NudgeScheduler.add(plan.nudges, now: now, calendar: calendar)
         var history = plan.history
@@ -53,6 +56,24 @@ enum BackgroundNudges {
         guard latest.level != .off, latest.clashNudges != nil, latest.clashNudges != history else { return }
         latest.clashNudges = history
         LockScreenStore.save(latest)
+    }
+
+    /// The next 7 mornings again, from what was read just now, so a morning isn't made from what
+    /// was read when Inglenook was last opened. Chores only while Reminders are on in Inglenook;
+    /// the evening's meal from the copy outside the lock, which holds names only at Titles, times
+    /// and names. With calendar access gone, each morning says it can't read them.
+    static func rebuildBriefing(settings: LockScreenSettings, events: [FamilyEvent], store: EKEventStore, now: Date,
+                                calendar: Calendar) async {
+        let chores: [FamilyReminder]? = settings.remindersReadable
+            ? await ReminderReader.current(store: store, personTags: settings.personTags, now: now) : nil
+        // Read again after the wait, in case Inglenook turned the briefing off or changed it meanwhile.
+        let latest = LockScreenStore.load()
+        guard latest.level == settings.level, latest.hour == settings.hour, latest.minute == settings.minute else { return }
+        let leaveBy = LeaveByPlanner.times(fromLockScreen: latest.leaveBy, events: events)
+        await BriefingScheduler.reschedule(
+            level: latest.level, hour: latest.hour, minute: latest.minute, events: events, leaveBy: leaveBy,
+            weekCycle: latest.weekCycle, calendarsReadable: CalendarReader.allowed, chores: chores,
+            remindersReadable: ReminderReader.allowed, meals: latest.meals, now: now, calendar: calendar)
     }
 }
 #endif

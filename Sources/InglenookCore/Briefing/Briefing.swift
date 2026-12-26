@@ -159,9 +159,18 @@ public enum BriefingBuilder {
     /// - Parameter weekCycle: adds "It's Week B" at `.details` while week names are on.
     /// - Parameter calendarsReadable: false when iOS has taken calendar access away. The events are
     ///   then empty because they weren't read, so the briefing says so and never "Nothing on".
+    /// - Parameter chores: the reminders read for the briefing, of which the open chores due by the
+    ///   end of the day are said. Nil when Reminders are off in Inglenook, so nothing is said of them.
+    /// - Parameter remindersReadable: false when iOS has taken reminder access away, so the briefing
+    ///   says it can't read them rather than leaving chores out as if none were due.
+    /// - Parameter meals: the meals that may sit outside the lock, for the evening's meal.
+    /// - Parameter readAt: when the events and reminders were read. With `shownAt`, the moment the
+    ///   briefing is shown, a briefing made from what was read long before says so (`isOld`).
     public static func build(for day: Date, events: [FamilyEvent], level: BriefingLevel, calendar: Calendar,
                              leaveBy: [String: Date] = [:], weekCycle: WeekCycle? = nil,
-                             calendarsReadable: Bool = true) -> Briefing? {
+                             calendarsReadable: Bool = true, chores: [FamilyReminder]? = nil,
+                             remindersReadable: Bool = true, meals: LockScreenMeals? = nil,
+                             readAt: Date? = nil, shownAt: Date? = nil) -> Briefing? {
         guard level != .off else { return nil }
         let start = calendar.startOfDay(for: day)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return nil }
@@ -186,8 +195,19 @@ public enum BriefingBuilder {
             lines.append("It's \(name)")
         }
 
-        guard calendarsReadable else { return Briefing(title: title, lines: lines + [unreadableLine]) }
-        guard !todays.isEmpty else { return Briefing(title: title, lines: lines + ["Nothing on."]) }
+        // Said after the day's events: chores due and the evening's meal.
+        var extras = choreLines(chores, readable: remindersReadable, day: start, end: end, level: level, calendar: calendar)
+        if let meal = mealLine(meals, day: start, level: level, calendar: calendar) { extras.append(meal) }
+        // Read long before it is shown: say when, so an old list isn't taken for today's.
+        let oldRead = isOld(readAt: readAt, shownAt: shownAt) ? readAt : nil
+        let after = extras + (oldRead.map { [asOfLine($0, calendar: calendar)] } ?? [])
+
+        guard calendarsReadable else { return Briefing(title: title, lines: lines + [unreadableLine] + after) }
+        // Nothing read long ago is not nothing on now.
+        guard !todays.isEmpty else {
+            let nothing = oldRead.map { nothingWhenReadLine($0, calendar: calendar) } ?? "Nothing on."
+            return Briefing(title: title, lines: lines + [nothing] + extras)
+        }
 
         switch level {
         case .off:
@@ -218,7 +238,81 @@ public enum BriefingBuilder {
                 lines.append("Clash: \(short(clash.person)) has \(short(clash.first.title)) and \(short(clash.second.title)) at the same time")
             }
         }
-        return Briefing(title: title, lines: lines)
+        return Briefing(title: title, lines: lines + after)
+    }
+
+    /// A briefing shown this long after its events were read says when they were read.
+    public static let oldAfter: TimeInterval = 12 * 60 * 60
+    public static let maxChoreLines = 3
+
+    /// Said in place of the chores when Reminders are on in Inglenook but iOS won't let it read them.
+    public static let remindersUnreadableLine = "Inglenook can't read your reminders, so it can't say which chores are due."
+
+    /// True when what the briefing is made from was read more than `oldAfter` before it is shown.
+    public static func isOld(readAt: Date?, shownAt: Date?) -> Bool {
+        guard let readAt, let shownAt else { return false }
+        return shownAt.timeIntervalSince(readAt) > oldAfter
+    }
+
+    /// The open chores due by the end of the day, overdue ones included. Counts only at `.summary`.
+    static func choreLines(_ chores: [FamilyReminder]?, readable: Bool, day start: Date, end: Date, level: BriefingLevel,
+                           calendar: Calendar) -> [String] {
+        guard let chores else { return [] }
+        guard readable else { return [remindersUnreadableLine] }
+        let due = chores
+            .filter { $0.isChore && !$0.isDone && ($0.due.map { $0 < end } ?? false) }
+            .sorted { ($0.due ?? end, $0.title.lowercased(), $0.id) < ($1.due ?? end, $1.title.lowercased(), $1.id) }
+        guard !due.isEmpty else { return [] }
+        switch level {
+        case .off:
+            return []
+        case .summary:
+            return [due.count == 1 ? "1 chore due" : "\(due.count) chores due"]
+        case .details:
+            var names = due.prefix(maxChoreLines).map { chore in
+                var name = short(chore.title)
+                if let person = chore.person, !person.isEmpty { name += " (\(short(person)))" }
+                return name
+            }
+            if due.count > maxChoreLines { names.append("and \(due.count - maxChoreLines) more") }
+            return ["Chores due: " + names.joined(separator: ", ")]
+        }
+    }
+
+    /// The evening's meal at `.details`: the whole family's dinner, or this device's person's. At
+    /// `.summary` only how many meals are planned that day, with no names (rule 10).
+    static func mealLine(_ meals: LockScreenMeals?, day: Date, level: BriefingLevel, calendar: Calendar) -> String? {
+        guard let meals else { return nil }
+        let stamp = MealDay.stamp(day, calendar: calendar)
+        switch level {
+        case .off:
+            return nil
+        case .summary:
+            return WidgetMeals.countLine(meals, now: day, calendar: calendar)
+        case .details:
+            let dinners = meals.items.filter { $0.day == stamp && $0.slot == .dinner }
+            let mine = meals.person.map(MealText.folded)
+            guard let dinner = dinners.first(where: { $0.person == nil })
+                    ?? dinners.first(where: { $0.person.map(MealText.folded) == mine && mine != nil }) else { return nil }
+            return "Tonight's meal: \(short(dinner.title))"
+        }
+    }
+
+    static func whenRead(_ date: Date, calendar: Calendar) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.dateFormat = "EEEE d MMMM"
+        return "\(formatter.string(from: date)) at \(time(date, calendar))"
+    }
+
+    static func asOfLine(_ readAt: Date, calendar: Calendar) -> String {
+        "From what Inglenook last read, on \(whenRead(readAt, calendar: calendar)). Open Inglenook to see any changes."
+    }
+
+    static func nothingWhenReadLine(_ readAt: Date, calendar: Calendar) -> String {
+        "Nothing was on when Inglenook last read your calendars, on \(whenRead(readAt, calendar: calendar)). Open Inglenook to check."
     }
 
     /// Said in place of the day when the calendars couldn't be read. Not read is not free.
