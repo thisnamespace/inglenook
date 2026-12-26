@@ -11,9 +11,10 @@ enum SpokenVoice: Equatable {
 }
 
 extension VoiceSettings {
-    /// The voice chosen in Settings, Voice.
+    /// The voice chosen in Settings, Voice. With nothing chosen, Emma or Heart by the device's language,
+    /// and Apple's best voice where the model can't run (design pass, round 2, item 2).
     var spoken: SpokenVoice {
-        madeVoice.map { .made($0, fallback: identifier) } ?? .system(identifier: identifier)
+        readingVoice(language: VoiceLibrary.language).map { .made($0, fallback: identifier) } ?? .system(identifier: identifier)
     }
 }
 

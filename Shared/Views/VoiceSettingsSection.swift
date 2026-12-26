@@ -4,28 +4,51 @@ import SwiftUI
 
 /// Settings, Voice: its own screen, under This device, since the voices are the device's own.
 struct VoiceSettingsView: View {
+    /// Where the speech model can't run, Apple's voices are the only ones that read, so they come first.
+    @State private var modelRuns = KokoroSpeechEngine.shared.mightRun
+    @State private var changing: MadeVoice?
+
     var body: some View {
         Form {
-            VoiceSettingsSection()
-            MadeVoicesSection()
+            if modelRuns {
+                MadeVoicesSection(modelRuns: true, changing: $changing)
+                VoiceSettingsSection(modelRuns: true)
+            } else {
+                VoiceSettingsSection(modelRuns: false)
+                MadeVoicesSection(modelRuns: false, changing: $changing)
+            }
         }
         .navigationTitle("Voice")
+        .navigationDestination(item: $changing) { MakeVoiceView(editing: $0) }
         .lookPage()
+        .task { modelRuns = await KokoroSpeechEngine.shared.runs() }
     }
 }
 
-/// Settings, Voice: reading answers aloud, and which of the voices on this device reads them.
+/// Settings, Voice: reading answers aloud, and Apple's voices on this device. Where the speech model
+/// runs, one of these reads only if it is chosen here; where it can't, the best one reads.
 struct VoiceSettingsSection: View {
     @Environment(AppModel.self) private var model
+    let modelRuns: Bool
     @State private var voices: [VoiceOption] = []
     @State private var personalVoice = AVSpeechSynthesizer.PersonalVoiceAuthorizationStatus.notDetermined
 
     static let sample = "Swimming is at half past five on Tuesday. Ella's party is on Saturday afternoon."
 
+    /// Choosing one of Apple's voices makes it the voice that reads, so no voice above does; None goes
+    /// back to the voice Inglenook starts with.
     private var chosen: Binding<String> {
         Binding(
-            get: { model.vault.voice.identifier ?? "" },
-            set: { id in model.update { $0.voice.identifier = id.isEmpty ? nil : id } })
+            get: {
+                guard !modelRuns || model.vault.voice.madeVoice == nil else { return "" }
+                return model.vault.voice.identifier ?? ""
+            },
+            set: { id in
+                model.update { vault in
+                    vault.voice.identifier = id.isEmpty ? nil : id
+                    if modelRuns, !id.isEmpty { vault.voice.speaksWith = nil }
+                }
+            })
     }
 
     var body: some View {
@@ -44,7 +67,7 @@ struct VoiceSettingsSection: View {
                 }
             }
             Button("Play sample") {
-                // The voice that reads answers: a made voice if one is chosen below.
+                // The voice that reads answers, whichever it is.
                 AnswerSpeaker.shared.speak(Self.sample, voice: model.vault.voice)
             }
             if personalVoice == .notDetermined {
@@ -55,6 +78,8 @@ struct VoiceSettingsSection: View {
                     }
                 }
             }
+        } header: {
+            SectionHeader(modelRuns ? "Reading aloud, and Apple's voices" : "Reading aloud")
         } footer: {
             FooterText(footer)
         }
@@ -73,6 +98,7 @@ struct VoiceSettingsSection: View {
     }
 
     private var automaticTitle: String {
+        if modelRuns { return "None: a voice above reads" }
         guard let best = voices.first else { return "Best on this device" }
         return "Best on this device (\(best.name))"
     }
@@ -88,13 +114,17 @@ struct VoiceSettingsSection: View {
 
     private var footer: String {
         #if os(iOS)
-        let download = "For a more natural voice, download an Enhanced or Premium one in the Settings app: Accessibility, Read & Speak, Voices."
+        let download = " For a more natural voice, download an Enhanced or Premium one in the Settings app: Accessibility, Read & Speak, Voices."
         #else
-        let download = "For a more natural voice, download an Enhanced or Premium one in System Settings: Accessibility, Read & Speak."
+        let download = " For a more natural voice, download an Enhanced or Premium one in System Settings: Accessibility, Read & Speak."
         #endif
         let personal = personalVoice == .denied
             ? " Personal Voice is off for Inglenook. Turn it on in the Settings app, under Accessibility, Personal Voice."
             : ""
-        return "Spoken by a voice on this device, and speaking to Ask is turned into text on this device too: no audio leaves it. \(download)\(personal)"
+        // Downloading one of Apple's voices helps only where the voices above can't run.
+        let lead = modelRuns
+            ? "Choose one of Apple's voices here to read instead of the voices above."
+            : "Spoken by a voice on this device."
+        return "\(lead) Speaking to Ask is turned into text on this device too: no audio leaves it.\(modelRuns ? "" : download)\(personal)"
     }
 }

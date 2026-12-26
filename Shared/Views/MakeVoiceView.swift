@@ -1,63 +1,141 @@
 import InglenookCore
 import SwiftUI
 
-/// Settings, Voice: the voices made here, which one speaks, and Make a voice. Each made voice is kept
-/// in the vault and listed here, to change or delete (rule 6).
+/// Settings, Voice, first (design pass, round 2, item 2): the voices as a list, each with Hear it, then
+/// Make a voice. The voices made here come first, then the starters and any private voice in this build
+/// not made yet. Tapping one makes it the voice that reads; a starter is saved as a made voice to do so.
+/// Each made voice is kept in the vault and listed here, to change or delete (rule 6).
 struct MadeVoicesSection: View {
     @Environment(AppModel.self) private var model
+    /// False where the speech model can't run, so Apple's voice reads whatever is chosen here.
+    let modelRuns: Bool
+    /// The made voice to open in Make a voice. The screen's Form opens it, outside the list.
+    @Binding var changing: MadeVoice?
+    @State private var deleting: MadeVoice?
 
-    private var speaksWith: Binding<MadeVoice.ID?> {
-        Binding(
-            get: { model.vault.voice.madeVoice?.id },
-            set: { id in model.update { $0.voice.speaksWith = id } })
+    /// The made voices, then the voices that come with Inglenook that aren't made yet.
+    private var listed: [MadeVoice] {
+        let made = model.vault.voice.made
+        let names = Set(made.map(\.name))
+        return made + KokoroSpeechEngine.offeredVoices.filter { !names.contains($0.name) }
     }
+
+    private var reading: MadeVoice? { model.vault.voice.readingVoice(language: VoiceLibrary.language) }
 
     var body: some View {
         Section {
-            if !model.vault.voice.made.isEmpty {
-                Picker("Speaks with", selection: speaksWith) {
-                    Text("A voice on this device").tag(MadeVoice.ID?.none)
-                    ForEach(model.vault.voice.made) { voice in
-                        Text(voice.name).tag(MadeVoice.ID?.some(voice.id))
-                    }
-                }
-            }
-            ForEach(model.vault.voice.made) { voice in
-                NavigationLink {
-                    MakeVoiceView(editing: voice)
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(voice.name)
-                        Text(MakeVoiceView.summary(of: voice))
-                            .foregroundStyle(Brand.inkMuted)
-                    }
-                }
-            }
-            .onDelete { offsets in
-                let ids = offsets.map { model.vault.voice.made[$0].id }
-                model.update { vault in ids.forEach { vault.voice.deleteMade($0) } }
+            ForEach(listed) { voice in
+                VoiceRow(voice: voice, made: isMade(voice), reads: reading?.id == voice.id,
+                         choose: { choose(voice) }, hear: { hear(voice) },
+                         change: { changing = voice }, delete: { deleting = voice })
             }
             if model.vault.voice.made.count < VoiceSettings.mostMade {
                 NavigationLink("Make a voice") { MakeVoiceView(editing: nil) }
             }
         } header: {
-            SectionHeader("Made voices")
+            SectionHeader("Voices")
         } footer: {
             FooterText(footer)
+        }
+        .confirmationDialog("Delete this voice?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                            titleVisibility: .visible, presenting: deleting) { voice in
+            Button("Delete", role: .destructive) { model.update { $0.voice.deleteMade(voice.id) } }
+        } message: { _ in
+            Text("If it was the voice that reads, the voice Inglenook starts with reads again.")
         }
         // Loads the voice model in the background, so Hear it and the next answer start quickly.
         .task { AnswerSpeaker.shared.prepare() }
     }
 
+    private func isMade(_ voice: MadeVoice) -> Bool {
+        model.vault.voice.made.contains { $0.id == voice.id }
+    }
+
+    /// Makes it the voice that reads: a made one by its id, a starter by saving a copy first.
+    private func choose(_ voice: MadeVoice) {
+        model.update { vault in
+            if vault.voice.made.contains(where: { $0.id == voice.id }) || vault.voice.save(voice) {
+                vault.voice.speaksWith = voice.id
+            }
+        }
+    }
+
+    private func hear(_ voice: MadeVoice) {
+        AnswerSpeaker.shared.speak(VoiceSettingsSection.sample, voice: .made(voice, fallback: model.vault.voice.identifier))
+    }
+
     private var footer: String {
-        var kept = "A made voice is a mix of the voices that come with Inglenook, made and spoken on this device. Nothing is recorded, and nothing it says leaves the device. Made voices are kept in the vault; swipe one to delete it."
-        if KokoroSpeechEngine.hasFamilyVoice {
-            kept += " Family voice was made outside Inglenook, with the agreement of the person it came from, and is only in this copy."
+        var kept = "Each voice is spoken on this device, from voices that come with Inglenook. Nothing is recorded, and nothing it says leaves the device. A voice you choose or make is kept in the vault; swipe one to change or delete it."
+        if !KokoroSpeechEngine.privateVoicesFound.isEmpty {
+            kept += " The family voices were made outside Inglenook, with the agreement of the people they came from, and are only in this copy."
         }
-        guard KokoroSpeechEngine.isInApp else {
-            return kept + " This copy of Inglenook was built without the voice model, so a voice on this device reads instead."
+        guard modelRuns else {
+            return kept + (KokoroSpeechEngine.isInApp
+                ? " This device is too slow for these voices, so Apple's voice below reads instead."
+                : " This copy of Inglenook was built without these voices, so Apple's voice below reads instead.")
         }
-        return kept + " On a device too slow for the voice model, a voice on this device reads instead."
+        return kept
+    }
+}
+
+/// One voice in Settings, Voice: its name and mix, a tick when it reads, and Hear it.
+private struct VoiceRow: View {
+    let voice: MadeVoice
+    let made: Bool
+    let reads: Bool
+    let choose: () -> Void
+    let hear: () -> Void
+    let change: () -> Void
+    let delete: () -> Void
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Button(action: choose) {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(voice.name)
+                            .foregroundStyle(Color.primary)
+                        Text(MakeVoiceView.summary(of: voice))
+                            .font(.footnote)
+                            .foregroundStyle(Brand.inkMuted)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(Color.accentColor)
+                        .opacity(reads ? 1 : 0)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(voice.name)
+            .accessibilityValue(reads ? "Reads answers" : "")
+            .accessibilityAddTraits(reads ? .isSelected : [])
+            .accessibilityHint("Makes this the voice that reads answers.")
+
+            Button("Hear it", action: hear)
+                .buttonStyle(.borderless)
+                .fixedSize()
+                .accessibilityLabel("Hear \(voice.name)")
+        }
+        .swipeActions(edge: .trailing) {
+            if made {
+                Button("Delete", role: .destructive, action: delete)
+                Button("Change", action: change)
+            }
+        }
+        .contextMenu {
+            if made {
+                Button("Change", action: change)
+                Button("Delete", role: .destructive, action: delete)
+            }
+        }
+        .accessibilityActions {
+            if made {
+                Button("Change", action: change)
+                Button("Delete", action: delete)
+            }
+        }
     }
 }
 
@@ -80,8 +158,8 @@ struct MakeVoiceView: View {
 
     static let sample = "Good morning! Now then, swimming is at half past five on Tuesday, and Ella's party is on Saturday afternoon."
 
-    /// The starters, and the family voice when its file is in this build (a debug build only).
-    static let starters = MadeVoice.starters + (KokoroSpeechEngine.hasFamilyVoice ? [MadeVoice.family] : [])
+    /// The starters, and each private voice whose file is in this build (a debug build only).
+    static let starters = KokoroSpeechEngine.offeredVoices
 
     init(editing voice: MadeVoice?) {
         editing = voice
@@ -92,7 +170,8 @@ struct MakeVoiceView: View {
         _accent = State(initialValue: start.accent)
         _pace = State(initialValue: start.pace)
         _pitch = State(initialValue: start.pitch)
-        _kind = State(initialValue: start.kind)
+        // A Robot saved before it was taken out is edited, and saved, as its plain mix.
+        _kind = State(initialValue: start.kind == .robot ? .mix : start.kind)
         _starter = State(initialValue: voice == nil ? start.name : "")
     }
 
@@ -115,9 +194,9 @@ struct MakeVoiceView: View {
                 }
             }
 
-            if kind == .family {
+            if kind.isPrivate {
                 Section {
-                    Text("Family voice is its own voice, not a mix. It is in this copy of Inglenook only, and if it is taken out, Crisp and cheerful speaks instead.")
+                    Text("This family voice is its own voice, not a mix. It is in this copy of Inglenook only, and if it is taken out, Crisp and cheerful speaks instead.")
                 } header: {
                     SectionHeader("Voice")
                 }
@@ -221,8 +300,8 @@ struct MakeVoiceView: View {
 
     private var mixFooter: String {
         let limit = "Up to \(MadeVoice.mostParts) voices. Swipe one to take it out of the mix."
-        guard kind == .robot else { return limit }
-        return limit + " A robot keeps the tone of its mix, speaks it flatly, and is made to sound like a machine on this device."
+        guard editing?.kind == .robot else { return limit }
+        return limit + " Robot voices are out for now, so this one speaks as Crisp and cheerful until it is saved again as a plain mix."
     }
 
     /// The built-in voices this row may be: its own, and any not already in the mix.
@@ -261,8 +340,8 @@ struct MakeVoiceView: View {
             .joined(separator: ", ")
         var line = switch voice.kind {
         case .mix: "\(mix). \(voice.accent.label)"
-        case .robot: "A robot from \(mix). \(voice.accent.label)"
-        case .family: KokoroSpeechEngine.hasFamilyVoice
+        case .robot: "Robot voices are out for now: Crisp and cheerful speaks instead"
+        case .family, .familyMale: KokoroSpeechEngine.privateVoicesFound.contains(voice.kind)
             ? "Its own voice, in this copy only. \(voice.accent.label)"
             : "Not in this copy: Crisp and cheerful speaks instead"
         }
