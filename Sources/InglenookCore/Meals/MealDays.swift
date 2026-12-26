@@ -39,8 +39,10 @@ public struct MealLine: Sendable, Hashable, Identifiable {
     /// "With Sam and Robin", or "For Alex and Jo" when no one person's meals are being shown.
     public var with: String?
     public var dishID: UUID
-    /// True when someone eating it has an allergy and the check found something, or couldn't
-    /// check it: the "Check for allergies" mark on Today, the Board and the week.
+    /// True when someone eating it has an allergy and the check found something, or the dish has
+    /// no recipe to check for one of the 14: the "Check for allergies" mark on Today, the Board
+    /// and the week. An ingredient the check doesn't know, or an allergy outside the 14, is a
+    /// quiet line inside the dish instead.
     public var checkAllergies: Bool
 
     public var id: UUID { dishID }

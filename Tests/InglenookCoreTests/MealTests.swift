@@ -1058,8 +1058,30 @@ struct AllergenTests {
         let warnings = MealCheck.warnings(for: dish, in: book, people: [person(sam, "Sam", allergies: ["Kiwi"])])
         #expect(warnings.map(\.text) == [
             "Sam: kiwi (Kiwi).",
-            "Sam: Kiwi isn't one of the 14 allergens this check knows, so only foods named Kiwi are found. Read the labels."
+            "Sam: Not checked: Kiwi, which isn't one of the 14 allergens. Only foods named Kiwi are found, so read the labels."
         ])
+        #expect(warnings.map(\.kind) == [.allergy, .notKnown])
+        // Found by its word in the ingredients, so the loud mark stays.
+        #expect(MealCheck.isSerious(dish, in: book, people: [person(sam, "Sam", allergies: ["Kiwi"])]))
+    }
+
+    @Test func anAllergyOutsideTheFourteenAloneIsAQuietLine() throws {
+        var book = MealBook()
+        let toast = recipe("Beans on toast", "1 tin baked beans", "2 slices bread")
+        try book.save(toast)
+        let dish = Dish(recipeID: toast.id, title: "Beans on toast", eaters: [sam])
+        let people = [person(sam, "Sam", allergies: ["Kiwi"])]
+        let warnings = MealCheck.warnings(for: dish, in: book, people: people)
+        #expect(warnings.map(\.kind) == [.notKnown])
+        #expect(!warnings.contains { $0.isSerious })
+        #expect(!MealCheck.isSerious(dish, in: book, people: people))
+        book.plan.add(dish, on: monday, at: .dinner)
+        #expect(book.lines(on: monday, for: nil, people: people).map(\.checkAllergies) == [false])
+        // With no recipe, an allergy outside the 14 alone is still only a quiet line.
+        let takeaway = Dish(title: "Takeaway", eaters: [sam])
+        let unread = MealCheck.warnings(for: takeaway, in: book, people: people)
+        #expect(unread.map(\.text).contains("Sam: Takeaway has no recipe, so it isn't checked for Kiwi."))
+        #expect(!MealCheck.isSerious(takeaway, in: book, people: people))
     }
 
     // MARK: Fourth pass: what the check misses, it says it missed
@@ -1136,8 +1158,11 @@ struct AllergenTests {
         try book.save(stir)
         let dish = Dish(recipeID: stir.id, title: "Stir fry", eaters: [sam])
         let warnings = MealCheck.warnings(for: dish, in: book, people: [person(sam, "Sam", allergies: ["sesame"])])
-        #expect(warnings.map(\.text) == ["Sam: this check doesn't know stir fry sauce or gochujang, so read their labels for sesame."])
-        #expect(warnings.allSatisfy { $0.kind == .notChecked && $0.isSerious })
+        #expect(warnings.map(\.text) == ["Sam: Not checked: stir fry sauce, gochujang. Read their labels for sesame."])
+        // A quiet line inside the dish, not the loud mark on the plan.
+        #expect(warnings.allSatisfy { $0.kind == .notKnown && !$0.isSerious })
+        #expect(!MealCheck.isSerious(dish, in: book, people: [person(sam, "Sam", allergies: ["sesame"])]))
+        #expect(MealCheck.summary(for: dish, in: book, people: [person(sam, "Sam", allergies: ["sesame"])]) == MealCheck.nothingFound)
         #expect(MealCheck.seriousDishes(on: [], in: book, people: []).isEmpty)
         #expect(Allergen.recognises("carrots"))
         #expect(Allergen.recognises("sweet potato"))
