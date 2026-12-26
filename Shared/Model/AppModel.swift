@@ -299,6 +299,15 @@ final class AppModel {
     /// The profile just swiped away in Settings, held so the delete can be undone. In memory only,
     /// for `undoWindow`, and dropped on lock (rule 6).
     private(set) var deletedProfile: DeletedProfile?
+    /// Reminders and chores just ticked off, shown ticked, then gone with Undo, and written to
+    /// Reminders once Undo has had its time (`TickQueue`). In memory only (rule 6).
+    private(set) var ticks = TickQueue()
+    /// Goes up as a tick's moment passes, so the lists read `ticks` again and the row leaves.
+    private(set) var tickMoments = 0
+    /// Why a tick couldn't be written, for the line at the foot of To do and Today.
+    var tickProblem: String?
+    /// The tick whose line was put away with its cross. It is still written when its time is up.
+    var tickLineHidden: String?
     /// Goes up each time the calendars are read again because something else changed them, so a
     /// week paged to on Today is read again with them.
     private(set) var calendarReads = 0
@@ -376,6 +385,8 @@ final class AppModel {
     /// Called when the app goes to the background: the key and all decrypted data leave memory.
     func lock() {
         guard !isUITest, state == .unlocked else { return }
+        // Anything ticked and waiting for its Undo time is written now, so a lock loses no tick.
+        for tick in ticks.all() { try? setReminder(tick.reminder, done: true) }
         // Where you were goes into the vault, sealed with the rest of it (see `KeptPlace`).
         vault.keptPlace = packKeptPlace()
         // The conversation in Ask and the changes waiting for a tap, for as long as Settings says.
@@ -1017,6 +1028,42 @@ final class AppModel {
         try sources.setReminder(id: reminder.id, done: done)
         if done, reminder.isChore { awardStars(for: reminder) }
         Task { await refreshReminders() }
+    }
+
+    /// Ticks a reminder or chore off from its circle: shown ticked at once, gone from the list a
+    /// moment later with Undo, and written to Reminders once Undo has had its time.
+    func tick(_ reminder: FamilyReminder) {
+        guard canWriteReminders else { return tickProblem = DeviceSourceError.remindersReadOnly.localizedDescription }
+        ticks.tick(reminder, at: Date())
+        Task {
+            try? await Task.sleep(for: .seconds(TickQueue.leaveAfter))
+            tickMoments += 1
+            try? await Task.sleep(for: .seconds(TickQueue.undoFor - TickQueue.leaveAfter))
+            await writeTicks()
+        }
+    }
+
+    /// Undo, or a second tap before it leaves: nothing was written, so nothing changes.
+    func undoTick(_ id: String) {
+        ticks.undo(id)
+        tickMoments += 1
+    }
+
+    /// Writes the ticks whose Undo time is over, then reads Reminders again before they leave the
+    /// queue, so a row never comes back for a moment.
+    private func writeTicks() async {
+        let due = ticks.due(now: Date())
+        guard state == .unlocked, !due.isEmpty else { return }
+        for tick in due {
+            do {
+                try setReminder(tick.reminder, done: true)
+            } catch {
+                tickProblem = "\(tick.reminder.title) wasn't ticked off. \(error.localizedDescription)"
+            }
+        }
+        await refreshReminders()
+        for tick in due { ticks.written(tick.id) }
+        tickMoments += 1
     }
 
     /// Deletes a reminder, after the person's own second tap. What it held stays in memory for Undo.

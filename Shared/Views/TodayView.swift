@@ -308,6 +308,7 @@ struct TodayView: View {
             // has no bin, so the moment after a delete is the chance to undo it.
             .resultBanner($message, problem: messageIsProblem, undo: undoDelete)
             .undoesDeletedReminder()
+            .undoesTick()
         }
     }
 
@@ -576,7 +577,8 @@ struct TodayView: View {
     @ViewBuilder private var otherDaySections: some View {
         daySection(selectedDay).readingColumn(.first)
 
-        let due = WeekStrip.reminders(model.reminders, on: selectedDay, calendar: .current)
+        let _ = model.tickMoments
+        let due = model.ticks.listed(WeekStrip.reminders(model.reminders, on: selectedDay, calendar: .current), now: Date())
         if !due.isEmpty {
             Section("To do") {
                 ForEach(due) { reminder in
@@ -677,7 +679,9 @@ struct TodayView: View {
     /// Overdue and due today, for everyone.
     private var toDoNow: [FamilyReminder] {
         let board = model.toDoBoard()
-        return board.items(.overdue) + board.items(.today)
+        // A row ticked a moment ago stays, ticked, then leaves, as on To do.
+        let _ = model.tickMoments
+        return model.ticks.listed(board.items(.overdue) + board.items(.today), now: Date())
     }
 
     /// The week's name, "Week A", on today and on the first day of each new week. Nil otherwise.

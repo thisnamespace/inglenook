@@ -73,9 +73,11 @@ final class FlowTests: FlowTestCase {
         snap("Reminder on To do")
         app.buttons["Mark \(title) as done"].firstMatch.tap()
 
+        // Ticked at once, then gone a moment later with Undo, and written once Undo has had its time.
+        XCTAssertTrue(app.buttons["Undo"].firstMatch.waitForExistence(timeout: 5), "Ticking off offers no Undo.")
+        XCTAssertTrue(app.staticTexts["Done today"].waitForExistence(timeout: 15), "A ticked-off reminder is not under Done today.")
         let untick = app.buttons["Mark \(title) as not done"].firstMatch
         XCTAssertTrue(find(untick), "The reminder was not ticked off.")
-        XCTAssertTrue(app.staticTexts["Done today"].exists, "A ticked-off reminder is not under Done today.")
         snap("Reminder ticked off")
 
         deleteReminder(title)

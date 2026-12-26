@@ -84,7 +84,14 @@ struct ToDoView: View {
         let board = model.toDoBoard(for: shown)
         // Grouped as the person last chose. The choice is in the vault; the reminders are read live (rule 6).
         let grouping = model.vault.app.toDoGrouping
+        // A row ticked a moment ago stays, ticked, then leaves until Reminders is written.
+        let _ = model.tickMoments
         let sections = matching(ToDoBoardBuilder.groups(of: board, by: grouping, people: model.vault.people))
+            .compactMap { group -> ToDoGroup? in
+                var group = group
+                group.items = model.ticks.listed(group.items, now: Date())
+                return group.items.isEmpty ? nil : group
+            }
         // With everything on screen in one list, its name on every row says nothing. Nor does it
         // under a header that names the list, or a name under a header that names the person.
         let showsList = grouping != .list && Set(sections.flatMap(\.items).map(\.listTitle)).count > 1
@@ -184,6 +191,7 @@ struct ToDoView: View {
             .sensoryFeedback(trigger: model.lastStar?.id) { _, awarded in awarded == nil ? nil : .success }
             .asksFromHere()
             .undoesDeletedReminder()
+            .undoesTick()
             .toolbar {
                 if model.remindersOn {
                     viewMenu(grouping, choices: choices, shown: shown)
@@ -352,17 +360,21 @@ struct ReminderRow: View {
         return parts.joined(separator: " · ")
     }
 
+    /// Done in Reminders, or ticked a moment ago and waiting for its Undo time.
+    private var isTicked: Bool { reminder.isDone || model.ticks.isTicked(reminder.id) }
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Button(action: toggleDone) {
-                Image(systemName: reminder.isDone ? "checkmark.circle.fill" : "circle")
+                Image(systemName: isTicked ? "checkmark.circle.fill" : "circle")
                     .imageScale(.large)
-                    .symbolEffect(.bounce, value: reminder.isDone)
+                    .symbolEffect(.bounce, value: isTicked)
             }
-            .sensoryFeedback(trigger: reminder.isDone) { _, done in done ? .success : nil }
+            // The tick is felt as it is made, chore or not: the row shows it at once.
+            .sensoryFeedback(trigger: isTicked) { _, done in done ? .success : nil }
             .buttonStyle(.borderless)
             .disabled(!model.canWriteReminders)
-            .accessibilityLabel(reminder.isDone ? "Mark \(reminder.title) as not done" : "Mark \(reminder.title) as done")
+            .accessibilityLabel(isTicked ? "Mark \(reminder.title) as not done" : "Mark \(reminder.title) as done")
 
             if let onEdit, model.canWriteReminders, !reminder.isDone {
                 Button(action: onEdit) { text }
@@ -452,7 +464,10 @@ struct ReminderRow: View {
     private var timerIsOnThis: Bool { model.taskTimer?.reminderID == reminder.id }
 
     private func toggleDone() {
-        do { try model.setReminder(reminder, done: !reminder.isDone) } catch { onError(error.localizedDescription) }
+        if model.ticks.isTicked(reminder.id) { return model.undoTick(reminder.id) }
+        // Ticking off waits a moment, with Undo; ticking one back on is written at once.
+        guard reminder.isDone else { return model.tick(reminder) }
+        do { try model.setReminder(reminder, done: false) } catch { onError(error.localizedDescription) }
     }
 
     private func delete() {
@@ -477,6 +492,34 @@ struct ReminderRow: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
+}
+
+/// "Done: Bins out", with Undo, once a ticked row has left the list. Undo is offered until
+/// Reminders is written (`TickQueue.undoFor`); a tick that couldn't be written says why.
+private struct TickBanner: ViewModifier {
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        // Read so the line comes and goes as each tick's moment passes.
+        let _ = model.tickMoments
+        let newest = model.ticks.undoable(now: Date())
+        let tick = newest?.id == model.tickLineHidden ? nil : newest
+        content.resultBanner(
+            // Put away, the line goes; the tick is still written when its time is up.
+            Binding(get: { tick.map(TickQueue.line) ?? model.tickProblem },
+                    set: { new in
+                        guard new == nil else { return }
+                        model.tickProblem = nil
+                        if let tick { model.tickLineHidden = tick.id }
+                    }),
+            problem: tick == nil && model.tickProblem != nil,
+            undo: tick.map { tick in { model.undoTick(tick.id) } })
+    }
+}
+
+extension View {
+    /// Shows the reminder just ticked off, with Undo, until it is written to Reminders.
+    func undoesTick() -> some View { modifier(TickBanner()) }
 }
 
 /// "Deleted Bins out", with Undo, after a reminder is deleted from its row, as for an event.
