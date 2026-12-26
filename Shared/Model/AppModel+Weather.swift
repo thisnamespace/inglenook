@@ -52,7 +52,7 @@ extension AppModel {
     /// Home if it is saved in Settings, Travel, or the home area in People, found once with Apple Maps.
     private func weatherPoint() async -> GeoPoint? {
         if let home = vault.travel.home { return home.point }
-        let area = vault.profiles.homeArea?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let area = vault.profiles.homeArea.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !area.isEmpty else {
             weatherProblem = "Inglenook doesn't know your area yet. Add a home area in Settings, People."
             return nil
