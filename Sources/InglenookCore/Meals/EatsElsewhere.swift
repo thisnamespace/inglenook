@@ -108,15 +108,7 @@ extension MealBook {
             let dishes = meal.dishes.map { dish -> Dish in
                 // Theirs alone, or theirs and another who is out too: nobody at home is having it.
                 guard !Set(dish.eaters).isSubset(of: away) else { return dish }
-                var copy = dish
-                copy.eaters.removeAll { away.contains($0) }
-                for person in away { copy.portions[person] = nil }
-                copy.swaps = copy.swaps.compactMap { swap in
-                    var kept = swap
-                    kept.eaters.removeAll { away.contains($0) }
-                    return kept.eaters.isEmpty ? nil : kept
-                }
-                return copy
+                return dish.without(away)
             }
             if dishes != meal.dishes { plan.set(dishes, on: meal.day, at: meal.slot) }
         }

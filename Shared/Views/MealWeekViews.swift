@@ -510,7 +510,7 @@ struct MealSlotEditor: View {
                 }
                 Button(dishes.isEmpty ? "Add a dish" : "Add another dish") { adding = true }
             } footer: {
-                TipText("One dish for a meal everyone shares. Add another when someone is having something different.")
+                TipText("One dish for a meal everyone shares. Add another when someone is having something different, and choose who.")
             }
             .lookRows()
 
@@ -560,11 +560,18 @@ struct DishEditor: View {
     /// The dish as it was when the form opened, to tell whether anything has changed.
     @State private var original: Dish?
     @State private var confirmingDiscard = false
+    /// The "Instead of" switch, once it has been touched. Until then `insteadOfOthers` decides.
+    @State private var instead: Bool?
     /// After a lock: the swap form that was open, opened again as it was left.
     @State private var reopeningSwap: KeptSwap?
 
     private var saved: Dish? { dishID.flatMap { model.meals.plan.dish($0) } }
-    private var changed: Bool { original.map { $0 != draft } ?? false }
+    private var changed: Bool { original.map { $0 != draft } ?? false || instead != nil }
+    /// A new dish for some of the table is instead of what they were down for. One for everybody, such
+    /// as garlic bread, goes with it.
+    private var insteadOfOthers: Bool {
+        instead ?? (dishID == nil && model.meals.plan.looksDifferent(draft, on: day, at: slot))
+    }
 
     var body: some View {
         let people = model.mealPeople
@@ -618,6 +625,18 @@ struct DishEditor: View {
                     : "Leave someone off when they're out. For the same days each week, such as nursery, use Eats elsewhere in Settings, Meals. A child counts as half a portion.")
             }
             .lookRows()
+
+            let others = model.meals.plan.others(than: draft, on: day, at: slot)
+            if !others.isEmpty {
+                Section {
+                    Toggle("Instead of \(others.map(\.title).formatted(.list(type: .and)))",
+                           isOn: Binding(get: { insteadOfOthers }, set: { instead = $0 }))
+                        .accessibilityIdentifier("dish-instead")
+                } footer: {
+                    FooterText("On when they're having this and not the other. Off when it goes with it, such as a side or a pudding.")
+                }
+                .lookRows()
+            }
 
             if !earlier.isEmpty || draft.leftoverOf != nil {
                 Section {
@@ -769,15 +788,8 @@ struct DishEditor: View {
             return kept.eaters.isEmpty ? nil : kept
         }
         if dish.leftoverOf != nil { dish.recipeID = nil }
-        model.setMeals { book in
-            var dishes = book.plan.meal(on: day, at: slot)?.dishes ?? []
-            if let index = dishes.firstIndex(where: { $0.id == dish.id }) {
-                dishes[index] = dish
-            } else {
-                dishes.append(dish)
-            }
-            book.plan.set(dishes, on: day, at: slot)
-        }
+        let instead = insteadOfOthers
+        model.setMeals { $0.plan.put(dish, on: day, at: slot, instead: instead) }
         dismiss()
     }
 }

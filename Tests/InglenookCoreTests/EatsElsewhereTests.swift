@@ -107,4 +107,40 @@ import Testing
         book.removeElsewhere(entry.id)
         #expect(!book.eatsElsewhere.contains { $0.id == entry.id })
     }
+
+    @Test func anAdultCanEatElsewhereToo() {
+        var book = MealBook()
+        book.setElsewhere(EatsElsewhere(person: sam, place: "work", weekdays: [2, 3, 4], slots: [.breakfast, .lunch]), today: monday, calendar: calendar)
+        book.setElsewhere(nursery, today: monday, calendar: calendar)
+        #expect(book.usualEaters(on: monday, at: .lunch, people: everyone, calendar: calendar) == [ella])
+        #expect(book.elsewhereLines(on: monday, people: people, calendar: calendar).map(\.text)
+                == ["Breakfast: Sam is at work", "Lunch: Sam is at work and Pip is at nursery"])
+    }
+
+    /// Two meals at home: a dish for some of the table takes them off the other, and keeps the rest on it.
+    @Test func aDifferentDishAtHomeIsInsteadOfTheFamilyOne() {
+        var plan = MealPlan()
+        let curry = Dish(title: "Curry", eaters: everyone, portions: [pip: 0.4])
+        plan.set([curry], on: monday, at: .dinner)
+        let pasta = Dish(title: "Pasta", eaters: [pip])
+        #expect(plan.looksDifferent(pasta, on: monday, at: .dinner))
+        plan.put(pasta, on: monday, at: .dinner, instead: true)
+        #expect(plan.meal(on: monday, at: .dinner)?.dishes.map(\.title) == ["Curry", "Pasta"])
+        #expect(plan.meal(on: monday, at: .dinner)?.dishes.map(\.eaters) == [[sam, ella], [pip]])
+        #expect(plan.dish(curry.id)?.portions.isEmpty == true)
+        #expect(plan.meal(on: monday, at: .dinner)?.doubleBooked.isEmpty == true)
+    }
+
+    @Test func aSideForEveryoneGoesWithTheMeal() {
+        var plan = MealPlan()
+        plan.set([Dish(title: "Pasta", eaters: everyone)], on: monday, at: .dinner)
+        let bread = Dish(title: "Garlic bread", eaters: everyone)
+        #expect(!plan.looksDifferent(bread, on: monday, at: .dinner))
+        plan.put(bread, on: monday, at: .dinner, instead: false)
+        #expect(plan.meal(on: monday, at: .dinner)?.dishes.map(\.eaters) == [everyone, everyone])
+        // Chosen as instead after all: nobody is left having the pasta.
+        plan.put(bread, on: monday, at: .dinner, instead: true)
+        #expect(plan.meal(on: monday, at: .dinner)?.dishes.map(\.title) == ["Garlic bread"])
+        #expect(plan.others(than: bread, on: monday, at: .dinner).isEmpty)
+    }
 }
