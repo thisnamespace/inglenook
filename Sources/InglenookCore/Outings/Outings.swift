@@ -263,6 +263,8 @@ public struct OutingBook: Codable, Sendable, Equatable {
     public private(set) var passes: [OutingPass]
     /// Likes it offered to add and was told not to, as "person|kind", so each is asked once.
     public private(set) var declined: Set<String>
+    /// "What have you noticed?" may ask a cloud brain, with no names (`LearnedHistory`). Off to start with.
+    public var mayAskWhatWasNoticed = false
 
     public static let empty = OutingBook()
 
@@ -272,7 +274,7 @@ public struct OutingBook: Codable, Sendable, Equatable {
         declined = []
     }
 
-    enum CodingKeys: String, CodingKey { case outings, passes, declined }
+    enum CodingKeys: String, CodingKey { case outings, passes, declined, mayAskWhatWasNoticed }
 
     /// One this build can't read, such as a kind of place from a newer one, is dropped and the rest kept.
     public init(from decoder: Decoder) throws {
@@ -280,6 +282,7 @@ public struct OutingBook: Codable, Sendable, Equatable {
         outings = (try? c.decodeIfPresent([Lenient<Outing>].self, forKey: .outings))?.compactMap(\.value) ?? []
         passes = (try? c.decodeIfPresent([Lenient<OutingPass>].self, forKey: .passes))?.compactMap(\.value) ?? []
         declined = (try? c.decodeIfPresent(Set<String>.self, forKey: .declined)) ?? []
+        mayAskWhatWasNoticed = (try? c.decodeIfPresent(Bool.self, forKey: .mayAskWhatWasNoticed)) ?? false
     }
 
     /// Adds a day out, or changes the one with its id.

@@ -65,8 +65,11 @@ struct DaysOutView: View {
                     NavigationLink { OutingHistoryView() } label: {
                         ValueRow("Days out so far", value: "\(model.vault.outings.outings.count)")
                     }
+                    NavigationLink("What have you noticed?") { NoticedView() }
                 } footer: {
-                    FooterText("Ideas get better as you say how each day went. It stays on this device, and no AI sees it.")
+                    FooterText(model.vault.outings.mayAskWhatWasNoticed
+                               ? "Ideas get better as you say how each day went. It stays on this device, unless you tap Send in What have you noticed?, which never sends a name."
+                               : "Ideas get better as you say how each day went. It stays on this device, and no AI sees it.")
                 }
             }
             .navigationTitle("Days out")
@@ -480,7 +483,9 @@ struct PersonOutingsSection: View {
             } header: {
                 SectionHeader("Days out")
             } footer: {
-                FooterText("What ideas for days out learn from. No AI sees these.")
+                FooterText(model.vault.outings.mayAskWhatWasNoticed
+                           ? "What ideas for days out learn from. A cloud AI sees only kinds of place and ratings, with no names, when you tap Send in What have you noticed?"
+                           : "What ideas for days out learn from. No AI sees these.")
             }
         }
     }
