@@ -281,3 +281,36 @@ private struct FixedSource: ConnectorSource {
     func queue(_ action: ProposedAction) async -> String { "Queued" }
     func record(tool: String, sources: [ConnectorID]) async {}
 }
+
+/// Swiping a profile away asks first, and Undo puts it back where it was. Invented names only.
+@Suite("Undoing a deleted profile")
+struct ProfileUndoTests {
+    @Test func undoPutsItBackWhereItWas() throws {
+        let pip = FamilyProfile(name: "Pip", stage: .child), ella = FamilyProfile(name: "Ella", stage: .adult)
+        let sam = FamilyProfile(name: "Sam", stage: .child)
+        var book = ProfileBook(people: [pip, ella, sam], owner: ella.id)
+        let first = book.remove(ella.id)
+        let removed = try #require(first)
+        #expect(book.people.map(\.name) == ["Pip", "Sam"])
+        let again = book.remove(ella.id)
+        #expect(again == nil)
+        book.restore(removed)
+        #expect(book.people == [pip, ella, sam])
+        #expect(book.owner == ella.id)
+        // Twice changes nothing.
+        book.restore(removed)
+        #expect(book.people.count == 3)
+    }
+
+    @Test func undoDoesNotTakeOverANewMe() throws {
+        let ella = FamilyProfile(name: "Ella", stage: .adult)
+        var book = ProfileBook(people: [ella], owner: ella.id)
+        let first = book.remove(ella.id)
+        let removed = try #require(first)
+        _ = book.ensureOwner()
+        let newMe = book.owner
+        book.restore(removed)
+        #expect(book.owner == newMe)
+        #expect(book.people.count == 2)
+    }
+}

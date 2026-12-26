@@ -296,6 +296,9 @@ final class AppModel {
     /// The reminder just deleted by hand, held so the delete can be undone. In memory only, for
     /// `undoWindow`, and dropped on lock (rule 6).
     private(set) var deletedReminder: DeletedReminder?
+    /// The profile just swiped away in Settings, held so the delete can be undone. In memory only,
+    /// for `undoWindow`, and dropped on lock (rule 6).
+    private(set) var deletedProfile: DeletedProfile?
     /// Goes up each time the calendars are read again because something else changed them, so a
     /// week paged to on Today is read again with them.
     private(set) var calendarReads = 0
@@ -383,6 +386,7 @@ final class AppModel {
         leftForegroundAt = nil
         deletedEvent = nil
         deletedReminder = nil
+        deletedProfile = nil
         saveProblem = nil
         key = nil
         vault = .fresh
@@ -581,6 +585,7 @@ final class AppModel {
         // Nothing from before the erase is left in memory either.
         deletedEvent = nil
         deletedReminder = nil
+        deletedProfile = nil
         pending = []
         outbound = nil
         finishOutbound()
@@ -1040,6 +1045,29 @@ final class AppModel {
 
     /// Puts the line about a deleted reminder away, and what it held with it.
     func dismissDeletedReminder() { deletedReminder = nil }
+
+    struct DeletedProfile {
+        let message: String
+        let date: Date
+        let removed: ProfileBook.Removed
+    }
+
+    /// Deletes a profile, after the person's own second tap. What it held stays in memory for Undo.
+    func deleteProfile(_ id: FamilyProfile.ID) {
+        var removed: ProfileBook.Removed?
+        update { removed = $0.profiles.remove(id) }
+        deletedProfile = removed.map { DeletedProfile(message: "Deleted \($0.profile.name)'s profile", date: Date(), removed: $0) }
+    }
+
+    /// Puts back the profile just deleted, within `undoWindow`.
+    func undoDeleteProfile(_ deleted: DeletedProfile) {
+        deletedProfile = nil
+        guard Date().timeIntervalSince(deleted.date) <= Self.undoWindow else { return }
+        update { $0.profiles.restore(deleted.removed) }
+    }
+
+    /// Puts the line about a deleted profile away, and what it held with it.
+    func dismissDeletedProfile() { deletedProfile = nil }
 
     func refreshReminders() async {
         await loadReminders()

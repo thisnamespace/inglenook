@@ -537,7 +537,17 @@ final class FlowTests: FlowTestCase {
         snap("Profile in What Inglenook knows")
         row.swipeLeft()
         app.buttons["Delete"].firstMatch.tap()
+        // The swipe asks first, as the profile's own Delete does.
+        XCTAssertTrue(row.exists, "The profile went before the second tap.")
+        let confirm = app.buttons["Delete profile"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Swiping a profile away didn't ask first.")
+        confirm.tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 5), "The profile is still there after Delete.")
+        // Undo puts it back.
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "There's no Undo after deleting a profile.")
+        undo.tap()
+        XCTAssertTrue(button(startingWith: "Pip").waitForExistence(timeout: 5), "Undo didn't put the profile back.")
     }
 
     /// The line at the top of Today says what matters, and each part opens what it names. The

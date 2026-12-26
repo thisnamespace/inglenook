@@ -342,6 +342,29 @@ public struct ProfileBook: Codable, Sendable, Hashable {
         return true
     }
 
+    /// A profile just deleted, with where it was, so Undo puts it back as it was. Held in memory
+    /// only, for a short while, and never written anywhere (rule 6).
+    public struct Removed: Sendable, Hashable {
+        public let profile: FamilyProfile
+        let index: Int
+        let wasOwner: Bool
+    }
+
+    /// Deletes one profile, and everything in it. Nil when it is already gone.
+    public mutating func remove(_ id: FamilyProfile.ID) -> Removed? {
+        guard let index = people.firstIndex(where: { $0.id == id }) else { return nil }
+        let profile = people.remove(at: index)
+        return Removed(profile: profile, index: index, wasOwner: owner == id)
+    }
+
+    /// Undo: puts a deleted profile back where it was. It is you on this device again only if no
+    /// other profile has been made you since. Nothing changes if it is already back.
+    public mutating func restore(_ removed: Removed) {
+        guard !people.contains(where: { $0.id == removed.profile.id }) else { return }
+        people.insert(removed.profile, at: min(removed.index, people.count))
+        if removed.wasOwner, ownerProfile == nil { owner = removed.profile.id }
+    }
+
     /// "Me", or "Me 2", "Me 3" when that is taken.
     private func placeholderName() -> String {
         let taken = Set(people.map { ProfileText.folded($0.name) })
