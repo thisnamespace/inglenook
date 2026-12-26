@@ -36,6 +36,7 @@ struct CaptureAskSheet: View {
                     Section {
                         Text(share.text)
                             .font(.callout.monospaced())
+                        TakenOutLine(details: share.removed)
                     } header: {
                         SectionHeader(share.visibility == .full ? "The text" : "Only the lines with a date")
                     } footer: {

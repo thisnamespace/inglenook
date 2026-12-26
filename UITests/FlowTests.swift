@@ -4,6 +4,34 @@ import XCTest
 /// projects. None of it needs a brain (AGENTS.md rule 12), so every flow runs as on a phone that
 /// can't run Apple's model. Each keeps a screenshot of every step in the test report.
 final class FlowTests: FlowTestCase {
+    /// What is taken out before a brain off the device is asked: the list in Settings, with a word
+    /// of the family's own added to it, and contact details that can't be set to Keep.
+    @MainActor
+    func testAWordOfTheFamilysOwnIsTakenOut() throws {
+        try launch()
+        open("Settings")
+        let brain = button(startingWith: "Brain")
+        XCTAssertTrue(find(brain, swipes: 8))
+        brain.tap()
+        let rules = button(startingWith: "What is taken out first")
+        XCTAssertTrue(find(rules, swipes: 8), "Settings, Brain has no way to what is taken out.")
+        rules.tap()
+        XCTAssertTrue(app.navigationBars["What is taken out"].waitForExistence(timeout: 5))
+        snap("What is taken out")
+        let phones = button(startingWith: "Phone numbers")
+        XCTAssertTrue(find(phones, swipes: 4))
+        phones.tap()
+        XCTAssertTrue(app.buttons["Always remove"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Keep"].exists, "A phone number can be set to Keep.")
+        app.buttons["Always remove"].firstMatch.tap()
+        let field = app.textFields["Your own word"].firstMatch
+        XCTAssertTrue(find(field, swipes: 10))
+        field.tap()
+        field.typeText("Larch Grove\n")
+        XCTAssertTrue(button(startingWith: "Larch Grove").waitForExistence(timeout: 5), "The word isn't in the list.")
+        snap("A word of the family's own")
+    }
+
     /// Bills and renewals, from Today and from To do: by date, the next one first, a price that went
     /// up, and a form that opens on one.
     @MainActor

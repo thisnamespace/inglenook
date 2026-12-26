@@ -40,11 +40,14 @@ public enum CaptureBrain {
         case changed
         /// The text was a security code or a sign-in message, which never goes to a brain.
         case securityCode
+        /// The shield's last check still found something personal.
+        case personalDetail([ShieldDetail])
 
         public var message: String {
             switch self {
             case .captureOff: "Capture is off."
             case .securityCode: "That looks like a security code or a sign-in message, so nothing was sent."
+            case .personalDetail(let found): CloudShieldStop.stillFound(found).localizedDescription
             case .notShared: "Captures aren't shared with cloud brains. To change that, go to Settings, Connections, Capture, and set what a cloud brain may see."
             case .noDatedLines: "No line has a date in it, so there's nothing to send."
             case .onDevice: "Apple's on-device brain reads captures on this device. Nothing is sent."
@@ -57,9 +60,39 @@ public enum CaptureBrain {
     public struct Share: Sendable, Equatable {
         /// The captured text that goes: only the lines with a date at Titles and times, all of it at Everything.
         public let text: String
-        /// Family names, only when Memory is shared with cloud brains.
+        /// Family names, only when Memory is shared with cloud brains. Labels such as "Child B" below
+        /// Everything on the family's own key.
         public let people: [String]
         public let visibility: CloudVisibility
+        /// What the shield took out of the text, for the sheet and the Sent log.
+        public private(set) var removed: [ShieldDetail] = []
+        /// Each label with the words it stands for. Never sent.
+        public private(set) var labels: [String: String] = [:]
+
+        init(text: String, people: [String], visibility: CloudVisibility) {
+            self.text = text
+            self.people = people
+            self.visibility = visibility
+        }
+
+        /// The same once the shield has been through it. By plain code: the sheet shows every word
+        /// of it before Send is tapped.
+        public func shielded(by shield: CloudShield) throws(Refusal) -> Share {
+            do {
+                let clean = try shield.plainClean(CloudWords(question: text))
+                var share = Share(text: clean.words.question, people: people.map { shield.names?.masking($0) ?? $0 }, visibility: visibility)
+                share.removed = clean.removed
+                share.labels = clean.labels
+                return share
+            } catch CloudShieldStop.stillFound(let found) {
+                throw .personalDetail(found)
+            } catch {
+                throw .securityCode
+            }
+        }
+
+        /// The brain's reply with the real words back, before it is read for drafts.
+        public func restored(_ reply: String) -> String { CloudShield.restoringInJSON(labels).unmasking(reply) }
 
         /// The sources named in the Sent log. Never the text.
         public var sources: [ConnectorID] { people.isEmpty ? [.capture] : [.capture, .memory] }

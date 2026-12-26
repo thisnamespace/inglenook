@@ -49,6 +49,8 @@ public enum CloudShieldStop: Error, Equatable, Sendable, LocalizedError {
     case securityCode
     case modelUnavailable
     case modelFailed
+    /// More words than Apple's model can read in good time.
+    case tooLong
     case stillFound([ShieldDetail])
 
     public var errorDescription: String? {
@@ -60,6 +62,8 @@ public enum CloudShieldStop: Error, Equatable, Sendable, LocalizedError {
                 + "Try again later, or switch that check off in Settings, Brain, What is taken out."
         case .modelFailed:
             "Apple's on-device model couldn't finish checking your words, so nothing was sent. Change them a little and try again."
+        case .tooLong:
+            "That's too long to check on this device, so nothing was sent. Send it in smaller parts."
         case .stillFound(let found):
             "The last check still found \(ShieldDetail.sentence(found) ?? "a personal detail"), so nothing was sent. Change the words and try again."
         }
@@ -86,8 +90,10 @@ public struct CloudShield: Sendable {
 
     /// At most this many items go to Apple's model with the question: it is about a second a read.
     public static let itemsForModel = 10
-    /// And at most this many characters of them.
-    static let modelCharacters = 2_000
+    /// The model reads this many characters at a time, of the question and the earlier turns all of
+    /// them, up to `mostParts` parts, and of the items the first two parts.
+    static let partLength = 2_000
+    static let mostParts = 12
 
     // MARK: The three steps
 
@@ -97,21 +103,38 @@ public struct CloudShield: Sendable {
         var first = try plain(words, into: &swaps)
         if rules.checksWithModel {
             guard let model else { throw CloudShieldStop.modelUnavailable }
-            var toRead = [first.question] + first.history.filter { $0.role == .user }.map(\.text)
+            let own = [first.question] + first.history.filter { $0.role == .user }.map(\.text)
+            var parts = Self.parts(of: swaps.written(own.joined(separator: "\n")))
+            guard parts.count <= Self.mostParts else { throw CloudShieldStop.tooLong }
             if first.items.count <= Self.itemsForModel {
-                toRead += first.items.filter { $0.source != .profiles }.map { [$0.title, $0.detail].compactMap { $0 }.joined(separator: ". ") }
+                let items = first.items.filter { $0.source != .profiles }.map { [$0.title, $0.detail].compactMap { $0 }.joined(separator: ". ") }
+                parts += Self.parts(of: swaps.written(items.joined(separator: "\n"))).prefix(2)
             }
-            let text = String(swaps.written(toRead.joined(separator: "\n")).prefix(Self.modelCharacters))
-            if text.contains(where: \.isLetter) {
-                let found: ShieldModelResult
-                do { found = try await model(text) } catch { throw CloudShieldStop.modelFailed }
-                first = Self.map(first) { text, own in own ? text : taking(found.found, from: text, into: &swaps) }
+            var found: [ShieldFinding] = []
+            for part in parts where part.contains(where: \.isLetter) {
+                do { found += try await model(part).found } catch { throw CloudShieldStop.modelFailed }
             }
+            first = Self.map(first) { text, own in own ? text : taking(found, from: text, into: &swaps) }
         }
         return try finish(first, swaps)
     }
 
-    /// Steps 1 and 3 only: for a hand-over the person reads first, a capture they see before it goes,
+    /// The text in parts the model can read, cut where a line or a word ends.
+    static func parts(of text: String) -> [String] {
+        var parts: [String] = []
+        var rest = Substring(text)
+        while rest.count > partLength {
+            let window = rest.prefix(partLength)
+            let cut = window.lastIndex(where: \.isNewline) ?? window.lastIndex(of: " ") ?? window.endIndex
+            let end = cut == window.startIndex ? window.endIndex : cut
+            parts.append(String(rest[..<end]))
+            rest = rest[end...].drop { $0 == " " || $0.isNewline }
+        }
+        if !rest.isEmpty { parts.append(String(rest)) }
+        return parts
+    }
+
+    /// Steps 1 and 3 only: for a capture they see before it goes,
     /// and an AI app on the Mac, which can't wait for the model.
     public func plainClean(_ words: CloudWords) throws -> CloudShielded {
         var swaps = Swaps()
@@ -180,6 +203,8 @@ public struct CloudShield: Sendable {
         var text = Swaps.emptied(text)
         // Numbers said aloud are written as digits first, so a spoken phone number is one.
         if Self.saysNumbers(text) { text = SearchShield.spokenDetailsWritten(text) }
+        // Inglenook's own ids, which a question may name, are not account numbers.
+        text = Self.ids.replacing(in: text) { swaps.keep($0) }
         // The family's own words first: one they keep is then safe from the rest.
         if !contactOnly {
             for word in rules.words.sorted(by: { $0.text.count > $1.text.count }) {
@@ -304,6 +329,7 @@ public struct CloudShield: Sendable {
     private static let month = SearchShield.monthPattern
     private static let workplaces = Pattern(SearchShield.workplacePattern, options: [])
     private static let health = Pattern(SearchShield.healthPattern)
+    private static let ids = Pattern(#"\b[0-9A-F]{8}-(?:[0-9A-F]{4}-){3}[0-9A-F]{12}\b"#)
 
     static let contactRules: [Rule] = [
         Rule(kind: .email, pattern: Pattern(#"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#)),
@@ -495,5 +521,36 @@ extension ShieldDetail {
         case .health: "Health details"
         case .other: "Your own words"
         }
+    }
+}
+
+extension Vault {
+    /// The shield for a send to this brain. Nil for Apple's on-device brain: nothing leaves the device.
+    public func cloudShield(for kind: BrainKind, now: Date = Date(), calendar: Calendar = .current) -> CloudShield? {
+        guard kind.leavesDevice else { return nil }
+        return CloudShield(rules: shield, names: NameMask.forBrain(kind, policy: policy, profiles: profiles, people: people),
+                           home: [travel.home?.name].compactMap { $0 }, now: now, calendar: calendar)
+    }
+
+    /// The shield for an app that isn't one of Inglenook's brains: the Claude app and AI apps on the
+    /// Mac. They are never on the family's key, so they are never given names (rule 8).
+    public func appShield(now: Date = Date(), calendar: Calendar = .current) -> CloudShield {
+        CloudShield(rules: shield, names: NameMask(profiles: profiles, people: people),
+                    home: [travel.home?.name].compactMap { $0 }, now: now, calendar: calendar)
+    }
+}
+
+extension CloudShield {
+    /// True for text with a label the shield made in it, which an app was given and has sent back.
+    public static func holdsALabel(_ text: String) -> Bool {
+        text.range(of: Swaps.labelPattern, options: .regularExpression) != nil
+    }
+
+    /// The labels as they must be written inside JSON, for a reply that is read as JSON afterwards.
+    public static func restoringInJSON(_ labels: [String: String]) -> NameMask {
+        NameMask(labels: labels.mapValues { words in
+            guard let data = try? JSONEncoder().encode([words]), let text = String(data: data, encoding: .utf8) else { return "" }
+            return String(text.dropFirst(2).dropLast(2))
+        })
     }
 }

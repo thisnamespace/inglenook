@@ -184,6 +184,9 @@ public struct KeptThread: Codable, Sendable, Equatable {
     /// (`labelled(with:)`): each label with the name to put back on this device. Nil for a thread
     /// kept with the names as they were.
     public var names: [String: String]?
+    /// The labels the last hand-over to the Claude app carried, such as "[phone number 1]", each with
+    /// the words it stands for, so an answer pasted after a lock has them put back.
+    public var handedOver: [String: String]?
 
     public init(touchedAt: Date, conversation: Conversation = Conversation(), exchanges: [KeptExchange] = [],
                 sawOthers: Bool = false, pending: [KeptPending] = [], names: [String: String]? = nil) {
@@ -195,7 +198,7 @@ public struct KeptThread: Codable, Sendable, Equatable {
         self.names = names
     }
 
-    enum CodingKeys: String, CodingKey { case touchedAt, conversation, exchanges, sawOthers, pending, names }
+    enum CodingKeys: String, CodingKey { case touchedAt, conversation, exchanges, sawOthers, pending, names, handedOver }
 
     /// Each part on its own, and each turn and change on its own: one this build can't read, such as
     /// a change from a proposer a later version added, is dropped and the rest kept. A thread whose
@@ -209,6 +212,7 @@ public struct KeptThread: Codable, Sendable, Equatable {
         sawOthers = (try? c.decodeIfPresent(Bool.self, forKey: .sawOthers)) ?? true
         pending = ((try? c.decodeIfPresent([Lenient<KeptPending>].self, forKey: .pending)) ?? []).compactMap(\.value)
         names = try? c.decodeIfPresent([String: String].self, forKey: .names)
+        handedOver = try? c.decodeIfPresent([String: String].self, forKey: .handedOver)
     }
 
     // MARK: Labels in place of names

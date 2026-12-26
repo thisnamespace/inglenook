@@ -95,6 +95,7 @@ extension AppModel {
         let host = host.trimmingCharacters(in: .whitespacesAndNewlines)
         let token = token.trimmingCharacters(in: .whitespacesAndNewlines)
         guard HostName.host(of: host) != nil else { return HomeAssistantError.badAddress.message }
+        if let problem = HostName.problem(with: host) { return problem }
         guard !token.isEmpty || !vault.homeAssistantToken.isEmpty else { return HomeAssistantError.noToken.message }
         update { vault in
             vault.homeAssistantHost = host
@@ -107,7 +108,7 @@ extension AppModel {
             _ = try await homeAssistantLists()
             return nil
         } catch {
-            return Self.homeAssistantProblem(error)
+            return homeAssistantProblem(error)
         }
     }
 
@@ -164,7 +165,7 @@ extension AppModel {
         finishSend(line, outcome, bytesSent: bytes)
     }
 
-    private static func homeAssistantProblem(_ error: Error) -> String {
+    private func homeAssistantProblem(_ error: Error) -> String {
         if let known = error as? HomeAssistantError { return known.message }
         if let refused = error as? BrainError, case .provider(let status, _) = refused {
             return status == 401 || status == 403
@@ -172,7 +173,7 @@ extension AppModel {
                 : "Home Assistant answered with an error (\(status))."
         }
         if error is NetworkGuardError { return "Home Assistant is switched off in Settings, Connections." }
-        return "Home Assistant couldn't be reached. It works at home, or wherever your Home Assistant can be reached from."
+        return "Home Assistant couldn't be reached. \(HostName.unreachable(vault.homeAssistantHost))"
     }
 
     private func syncHomeAssistantList(_ entry: OutsideList) async {
@@ -196,7 +197,7 @@ extension AppModel {
             open = try HomeAssistantToDo.items(fromReply: reply, entity: entry.listID)
         } catch {
             // Nothing is changed on either side: Inglenook carries on with its own copy.
-            outsideListNotes[key] = Self.homeAssistantProblem(error) + " Nothing was changed."
+            outsideListNotes[key] = homeAssistantProblem(error) + " Nothing was changed."
             return
         }
         guard state == .unlocked, let current = vault.meals.outsideList(entry.kind), current.listID == entry.listID,

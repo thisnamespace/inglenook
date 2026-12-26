@@ -12,9 +12,13 @@ public struct ConnectorSnapshot: Sendable {
     /// Sources on in Inglenook that macOS won't let it read. Their empty lists mean nothing, so
     /// the connector says they couldn't be read rather than that nothing is on.
     public var unreadable: Set<ConnectorID>
+    /// Takes names, contact details and the like out of what an AI app is told.
+    public var shield: CloudShield
 
     public init(enabled: Bool, policy: AccessPolicy, events: [FamilyEvent] = [], reminders: [ContextItem] = [], memory: [MemoryItem] = [],
-                profiles: ProfileBook = .empty, unreadable: Set<ConnectorID> = []) {
+                profiles: ProfileBook = .empty, unreadable: Set<ConnectorID> = [],
+                shield: CloudShield? = nil) {
+        self.shield = shield ?? CloudShield(names: NameMask(profiles: profiles))
         self.unreadable = unreadable
         self.enabled = enabled
         self.policy = policy
@@ -138,7 +142,7 @@ public struct MCPHandler: Sendable {
             if let refused = Self.refused(.calendar, snapshot) { return (refused, false) }
             let items = ContextGate.filter(snapshot.events.map { $0.contextItem() }, policy: policy, leavesDevice: true, yourKey: false)
             await source.record(tool: name, sources: ContextGate.sources(of: items))
-            return (Self.lines(items, empty: Self.hiddenOrEmpty(.calendar, policy, "No events in that period.")), false)
+            return (Self.lines(items, by: snapshot.shield, empty: Self.hiddenOrEmpty(.calendar, policy, "No events in that period.")), false)
 
         case "inglenook_clashes":
             let visibility = Self.visibility(.calendar, policy)
@@ -152,25 +156,26 @@ public struct MCPHandler: Sendable {
                 let who = visibility == .full ? "\(clash.person): " : ""
                 return "\(who)\(a.title) (\(a.when ?? "")) overlaps \(b.title) (\(b.when ?? ""))"
             }.joined(separator: "\n")
-            return (text, false)
+            // One text, so the same number or name is one label in it.
+            return (Self.shielded([ContextItem(id: "", source: .calendar, title: text)], by: snapshot.shield)?.first?.title ?? Self.stopped, false)
 
         case "inglenook_reminders":
             if let refused = Self.refused(.reminders, snapshot) { return (refused, false) }
             let items = ContextGate.filter(snapshot.reminders, policy: policy, leavesDevice: true, yourKey: false)
             await source.record(tool: name, sources: ContextGate.sources(of: items))
-            return (Self.lines(items, empty: Self.hiddenOrEmpty(.reminders, policy, "No open reminders.")), false)
+            return (Self.lines(items, by: snapshot.shield, empty: Self.hiddenOrEmpty(.reminders, policy, "No open reminders.")), false)
 
         case "inglenook_memory":
             let items = ContextGate.filter(snapshot.memory.map(\.contextItem), policy: policy, leavesDevice: true, yourKey: false)
             await source.record(tool: name, sources: ContextGate.sources(of: items))
-            return (Self.lines(items, empty: Self.hiddenOrEmpty(.memory, policy, "Nothing saved yet.")), false)
+            return (Self.lines(items, by: snapshot.shield, empty: Self.hiddenOrEmpty(.memory, policy, "Nothing saved yet.")), false)
 
         case "inglenook_profiles":
             // Never names or notes: an AI app is not on the user's key (rule 8).
             let items = ProfileBrief.items(snapshot.profiles, policy: policy, leavesDevice: true, yourKey: false,
                                            now: Date(), calendar: .current)
             await source.record(tool: name, sources: ContextGate.sources(of: items))
-            return (Self.lines(items, empty: Self.hiddenOrEmpty(.profiles, policy, "No profiles yet.")), false)
+            return (Self.lines(items, by: snapshot.shield, empty: Self.hiddenOrEmpty(.profiles, policy, "No profiles yet.")), false)
 
         case "inglenook_propose_action":
             let raw = arguments["arguments"] as? [String: Any] ?? [:]
@@ -212,9 +217,19 @@ public struct MCPHandler: Sendable {
         visibility(id, policy) == .none ? hidden(id) : empty
     }
 
-    static func lines(_ items: [ContextItem], empty: String) -> String {
-        items.isEmpty ? empty : PromptBuilder.lines(items).joined(separator: "\n")
+    static func lines(_ items: [ContextItem], by shield: CloudShield, empty: String) -> String {
+        guard !items.isEmpty else { return empty }
+        guard let clean = shielded(items, by: shield) else { return stopped }
+        return clean.isEmpty ? empty : PromptBuilder.lines(clean).joined(separator: "\n")
     }
+
+    /// The items as an AI app may read them, by plain code: it can't wait for the model. Nil when the
+    /// last check still found something, and then none of them go.
+    static func shielded(_ items: [ContextItem], by shield: CloudShield) -> [ContextItem]? {
+        try? shield.plainClean(CloudWords(question: "", items: items)).words.items
+    }
+
+    static let stopped = "Inglenook found a personal detail it couldn't take out, so it isn't sharing this."
 
     static func encode(_ object: [String: Any]) -> String? {
         guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes]) else { return nil }

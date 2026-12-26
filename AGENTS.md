@@ -21,7 +21,7 @@ Each rule keeps its number: code comments and tests cite them. Rules 1, 6 and 10
 1. No Inglenook server, ever. Data leaves the device only through a channel the user switched on. There are four kinds:
    - **Apple's own services**, reached by the system and not by Inglenook: iCloud, device to device, Apple Maps, Apple Weather, Private Cloud Compute, Apple Health.
    - **A provider's own API**, with the user's key.
-   - **The user's home network**, at an address they typed.
+   - **The user's home network**, at an address they typed, reached at home or over their own private network, such as Tailscale (Michael's decision, 26 Dec 2026).
    - **A public look-up**: a named public service that is sent only the thing looked up, such as a barcode, and nothing about the user or the family.
 
    A channel passes only if it is one of these, starts off, is named in its source's row of the README's table ("What it reads, writes and sends"), and every send Inglenook starts is listed in the Sent log. `ConnectorManifest` and that table are the list of channels. Three notes:
@@ -51,7 +51,7 @@ Each rule keeps its number: code comments and tests cite them. Rules 1, 6 and 10
 
    The Sent log keeps a web search's text (Michael's decision, 25 Dec 2026). Every other send is listed without its contents. A web search keeps the exact text it sent, after the shield cleaned it, and the kinds of detail taken out, so "What did you send?" can read it back. It is only in the vault (rule 10). Clear in Settings, Sent log deletes it, and it goes by itself after 30 days, leaving the line. See `EgressRecord.sentText`.
 7. No real family data in the repository, tests or screenshots. Invent names and dates.
-8. AI apps using the Mac connector are treated as cloud brains: they see each source at its cloud visibility, and every action they propose is queued for the user, never run directly. Only Claude, ChatGPT or Gemini on the user's own key may see a source up to its `ownKeyMaxCloudVisibility`; Mac apps, Private Cloud Compute, Ollama and the Claude app hand-over keep `maxCloudVisibility`. Ask `AccessPolicy.cloudVisibility(for:yourKey:)`, never a grant's raw value.
+8. AI apps using the Mac connector are treated as cloud brains: they see each source at its cloud visibility, and every action they propose is queued for the user, never run directly. Only Claude, ChatGPT or Gemini on the user's own key may see a source up to its `ownKeyMaxCloudVisibility`; Mac apps, Private Cloud Compute, Ollama and the Claude app hand-over keep `maxCloudVisibility`. Ask `AccessPolicy.cloudVisibility(for:yourKey:)`, never a grant's raw value. Under those levels, every request to a brain off the device, every hand-over to the Claude app and everything the Mac connector tells an app goes through `CloudShield`, which swaps contact details, names and the like for labels and puts them back on the device. If it can't finish, nothing goes, and there is no "send anyway" (Michael's decision, 26 Dec 2026).
 9. Code in `Shared/` builds for iOS and macOS. Wrap platform-only APIs in `#if os(iOS)` or `#if os(macOS)`.
 10. Everything Inglenook keeps is in the vault, unless iOS, the widget or Siri has to read or write it while Inglenook is locked. Something may be kept outside the vault only if it passes all three:
     - **It is needed while Inglenook is locked**, and nothing in the vault would do.

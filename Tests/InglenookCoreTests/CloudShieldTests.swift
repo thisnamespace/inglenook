@@ -54,7 +54,7 @@ struct CloudShieldTests {
     @Test func whatIsNotAContactDetailStays() throws {
         for words in ["Plan dinners from 2027-01-04 to 2027-01-10", "Is the 2026-2027 term calendar out?", "Party on 28 December 2026 at 17:30",
                       "Is it 25 minutes to Leeds on the M6?", "Pip's birthday is on 14 March, what shall we do?", "Is there a flat screen for £299?",
-                      "Tickets for 2 adults and 3 children in row 12"] {
+                      "Tickets for 2 adults and 3 children in row 12", "Suggest for 0E1F2A3B-1234-4567-8901-123456789012"] {
             let clean = try plain(words, namesGo: true)
             #expect(clean.words.question == words)
             #expect(clean.removed.isEmpty)
@@ -230,6 +230,19 @@ struct CloudShieldTests {
         }
         let text = await seen.text
         #expect(text == "Ring Child B on [phone number 1]")
+    }
+
+    @Test func aLongTextIsReadInPartsAndNoneIsSkipped() async throws {
+        let long = String(repeating: "We went to the park and had lunch. ", count: 120) + "Priya came."
+        #expect(CloudShield.parts(of: long).count == 3)
+        #expect(CloudShield.parts(of: long).allSatisfy { $0.count <= CloudShield.partLength })
+        // The name is in the last part.
+        let clean = try await Self.shield().clean(CloudWords(question: long)) { text in
+            ShieldModelResult(found: text.contains("Priya") ? [ShieldFinding("Priya", .otherName)] : [])
+        }
+        #expect(clean.words.question.hasSuffix("[person 1] came."))
+        let tooLong = String(repeating: "word ", count: 6_000)
+        await #expect(throws: CloudShieldStop.tooLong) { try await Self.shield().clean(CloudWords(question: tooLong), model: Self.pointing(at: [])) }
     }
 
     actor Seen {

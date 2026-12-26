@@ -40,6 +40,7 @@ struct CaptureView: View {
     @State private var noteKind = NoticeRow.Kind.note
     /// What you handed over, in memory only while the sheet is open, for a brain to read.
     @State private var captured = ""
+    @State private var cleaning = false
     @State private var readingOnDevice = false
     @State private var askingCloud = false
     /// Which drafts came from which picture, so the original can be offered for deleting once
@@ -125,6 +126,14 @@ struct CaptureView: View {
                     }
                 }
 
+                if hasRead, !captured.isEmpty {
+                    Section {
+                        Button("Clean it for Claude") { cleaning = true }
+                    } footer: {
+                        FooterText("Swaps names, contact details and the like for labels on this device, and shows you the result to copy or share.")
+                    }
+                }
+
                 if !drafts.isEmpty {
                     Section {
                         ForEach(drafts) { draft in
@@ -170,6 +179,7 @@ struct CaptureView: View {
             } message: {
                 Text(ScreenshotCleanup.detail(offerIDs.count))
             }
+            .sheet(isPresented: $cleaning) { CleanForClaudeView(text: captured) }
             .sheet(isPresented: $askingCloud) {
                 CaptureAskSheet(text: captured, brain: model.brain(for: .capture)) { found in merge(found) }
             }

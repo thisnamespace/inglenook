@@ -191,6 +191,8 @@ extension BrainRouting {
             }
         case NetworkGuardError.hostNotAllowed, NetworkGuardError.noHost:
             return "\(name) isn't switched on, so nothing was sent."
+        case is URLError where brain.kind == .ollama:
+            return "\(name) can't be reached, so nothing was answered. \(HostName.problem(with: brain.ollamaHost) ?? HostName.unreachable(brain.ollamaHost))"
         case let error as URLError:
             return error.code == .timedOut ? "\(name) took too long to answer." : "\(name) can't be reached. Check the connection."
         default:

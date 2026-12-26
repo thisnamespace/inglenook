@@ -388,6 +388,15 @@ struct BrainSettingsView: View {
                 FooterText(footer(for: brain.kind) + " Used by every feature that hasn't a brain of its own below.")
             }
 
+            Section {
+                ValueRow("Your words go to", value: BrainSends.destination(of: brain))
+                NavigationLink("What is taken out first") { ShieldRulesView() }
+            } footer: {
+                FooterText(brain.kind.leavesDevice
+                    ? "Contact details, account numbers and family names are swapped for labels on this device before anything goes, and put back in the answer. If that can't finish, nothing is sent."
+                    : "Nothing leaves with this brain. A brain off this device gets labels in place of contact details, account numbers and family names.")
+            }
+
             // What it gives and what it risks, before a key or an address is asked for.
             Section {
                 ChoiceNoteText(line: brain.kind.benefitLine, note: brain.kind.note)
@@ -423,9 +432,15 @@ struct BrainSettingsView: View {
                         .urlKeyboard()
                     Button(checking ? "Checking" : "Check connection") { check() }
                         .disabled(checking || brain.ollamaHost.trimmingCharacters(in: .whitespaces).isEmpty)
-                    if let checkResult { NoticeRow(checkResult, kind: checkWorked ? .done : .problem) }
+                    if let checkResult {
+                        NoticeRow(checkResult, kind: checkWorked ? .done : .problem)
+                    } else if let problem = HostName.problem(with: brain.ollamaHost) {
+                        NoticeRow(problem, kind: .warning)
+                    }
                 } header: {
                     SectionHeader("Ollama address on your network")
+                } footer: {
+                    FooterText("At home, such as 192.168.1.20:11434. Over Tailscale, the server's 100. address with its port, or its full name ending in .ts.net, which needs HTTPS and Serve turned on in Tailscale. Check connection lists its models.")
                 }
             }
 
@@ -516,7 +531,7 @@ struct BrainSettingsView: View {
         case .claude, .openAI, .gemini:
             return "Uses your own API key and is billed by the provider. Questions, plus the sources you share with it, go to that company's servers."
         case .ollama:
-            return "A brain you run on a computer at home. Questions go over your home network only."
+            return "A brain you run on your own computer. Questions go only to the address you type, at home or over your own Tailscale network."
         }
     }
 }

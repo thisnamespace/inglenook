@@ -12,18 +12,43 @@ public struct Handover: Sendable, Equatable {
     /// False when Inglenook's earlier answers were left out, because a brain on this device wrote
     /// them and may have used more than cloud brains are allowed to see.
     public let includesAnswers: Bool
+    /// What the shield took out, shown above the text.
+    public private(set) var removed: [ShieldDetail] = []
+    /// Each label in `text` with the words it stands for, to put back in the answer that is pasted.
+    /// Never shared.
+    public private(set) var labels: [String: String] = [:]
+
+    /// The hand-over once the shield has been through the question, the conversation and the context,
+    /// as every cloud request's words are. Throws, with nothing to share, when a step fails.
+    public static func make(question: String, conversation: Conversation, context: [ContextItem], policy: AccessPolicy,
+                            shield: CloudShield, model: (@Sendable (String) async throws -> ShieldModelResult)?) async throws -> Handover {
+        // Cut to what a cloud brain may see first, so nothing it may not see reaches the shield's note.
+        let visible = shared(context, policy: policy)
+        let turns = conversation.turns
+        let clean = try await shield.clean(CloudWords(question: question.trimmingCharacters(in: .whitespacesAndNewlines), items: visible,
+                                                      history: turns), model: model)
+        // A turn that held only a security code is left out, so the answers no longer pair up and none go.
+        let kept = clean.words.history.count == turns.count ? conversation.withTexts(clean.words.history.map(\.text)) : Conversation()
+        var handover = make(question: clean.words.question, conversation: kept, context: clean.words.items, policy: policy, note: clean.note)
+        handover.removed = clean.removed
+        handover.labels = clean.labels
+        return handover
+    }
+
+    /// Gmail never leaves the device for a brain. Its manifest caps it at Nothing already; this is
+    /// the same rule again, so a future cap change can't put mail into a hand-over by itself.
+    /// The Claude app isn't on the user's key, so it gets the standard limits.
+    private static func shared(_ context: [ContextItem], policy: AccessPolicy) -> [ContextItem] {
+        ContextGate.filter(context, policy: policy, leavesDevice: true, yourKey: false).filter { $0.source != .gmail }
+    }
 
     /// - Parameters:
     ///   - question: the latest question in Ask.
     ///   - conversation: the conversation so far.
     ///   - context: everything Inglenook can read; cut here to what a cloud brain may see.
     public static func make(question: String, conversation: Conversation, context: [ContextItem],
-                            policy: AccessPolicy) -> Handover {
-        // Gmail never leaves the device for a brain. Its manifest caps it at Nothing already; this is
-        // the same rule again, so a future cap change can't put mail into a hand-over by itself.
-        // The Claude app isn't on the user's key, so it gets the standard limits.
-        let visible = ContextGate.filter(context, policy: policy, leavesDevice: true, yourKey: false)
-            .filter { $0.source != .gmail }
+                            policy: AccessPolicy, note: String? = nil) -> Handover {
+        let visible = shared(context, policy: policy)
 
         // Inglenook's answers are made of what its brain read. An answer from a cloud brain under the
         // same settings only holds what Claude may see; one from Apple's model may hold more.
@@ -37,6 +62,7 @@ public struct Handover: Sendable, Equatable {
         Use British English and keep it brief. Only use facts from the context below; if something \
         is missing, say so.
         """)
+        if let note { parts.append(note) }
 
         if !turns.isEmpty {
             var said = turns.map { ($0.role == .user ? "Me: " : "Inglenook: ") + $0.text }

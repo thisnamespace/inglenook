@@ -107,13 +107,22 @@ enum ShieldOnDevice {
         return { @Sendable text in try await clean(text) }
     }
 
-    static func clean(_ text: String) async throws -> ShieldModelResult {
+    /// Step 2 of the shield for a cloud brain's request (`CloudShield`), or nil when the model isn't available.
+    static var cloudStep: (@Sendable (String) async throws -> ShieldModelResult)? {
+        guard isAvailable else { return nil }
+        return { @Sendable text in
+            try await clean(text, instructions: CloudShield.modelInstructions, prompt: "Message to check: ")
+        }
+    }
+
+    static func clean(_ text: String, instructions: String = WebSearchShield.modelInstructions,
+                      prompt: String = "Search to check: ") async throws -> ShieldModelResult {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
             // A new session each time, so nothing from one search is in the next.
-            let session = LanguageModelSession(instructions: WebSearchShield.modelInstructions)
+            let session = LanguageModelSession(instructions: instructions)
             // Greedy, so the same search is always cleaned the same way.
-            let response = try await session.respond(to: "Search to check: " + text, generating: GuidedShield.self,
+            let response = try await session.respond(to: prompt + text, generating: GuidedShield.self,
                                                      options: GenerationOptions(sampling: .greedy))
             return ShieldModelResult(found: response.content.found)
         }
