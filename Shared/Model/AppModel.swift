@@ -903,7 +903,7 @@ final class AppModel {
         #if DEBUG
         if isUITest, TodaySeed.isOn { return TodaySeed.events(now: Date()) }
         #endif
-        return sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
+        return withOwners(sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden))
     }
 
     /// Whether an event is one of a series, asked of the calendar as the form or the delete opens.
@@ -1321,9 +1321,10 @@ final class AppModel {
         systemRefusesCalendars = on && !isUITest && !sources.calendarAllowed
         if on {
             chooseHolidayCalendars()
+            pruneEventOwners()
             let start = Calendar.current.startOfDay(for: Date())
             let end = Calendar.current.date(byAdding: .day, value: 7, to: start) ?? start
-            events = sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
+            events = withOwners(sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden))
             #if DEBUG
             if isUITest, TodaySeed.isOn { events = TodaySeed.events(now: Date()) }
             #endif
@@ -1980,7 +1981,11 @@ final class AppModel {
         // Both always wait for a tap, so there is no Undo to offer: the tap was the check.
         case "calendar.update": message = try sources.updateEvent(action.arguments)
         case "reminders.update": message = try sources.updateReminder(action.arguments)
-        case "calendar.delete": message = try sources.deleteEvent(action.arguments)
+        case "calendar.delete":
+            let id = action.arguments["eventID"] ?? ""
+            let repeats = eventRepeats(id: id)
+            message = try sources.deleteEvent(action.arguments)
+            forgetEventOwner(deleted: id, span: EventSpan(arguments: action.arguments), repeats: repeats)
         case "reminders.create":
             let made = try sources.createReminder(action.arguments)
             message = made.message
@@ -2082,7 +2087,7 @@ final class AppModel {
         guard state == .unlocked, vault.policy.grant(for: .calendar).access >= .read else { return [] }
         let now = Date()
         let end = Calendar.current.date(byAdding: .day, value: days, to: Calendar.current.startOfDay(for: now)) ?? now
-        let events = sources.events(from: now, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
+        let events = withOwners(sources.events(from: now, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden))
         return FindATime.slots(in: events, people: people, from: now, to: end, minutes: minutes,
                                dayStartHour: dayStartHour, dayEndHour: dayEndHour, weekendsOnly: weekendsOnly,
                                calendar: .current, limit: 12)
@@ -2319,7 +2324,7 @@ final class AppModel {
         if policy.grant(for: .calendar).access >= .read {
             let start = Calendar.current.startOfDay(for: Date())
             let end = Calendar.current.date(byAdding: .day, value: days, to: start) ?? start
-            snapshot.events = sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)
+            snapshot.events = withOwners(sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden))
         }
         if policy.grant(for: .reminders).access >= .read {
             snapshot.reminders = await sources.openReminders(personTags: vault.personTags)

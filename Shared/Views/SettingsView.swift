@@ -1288,6 +1288,7 @@ struct KnowsView: View {
 
             CheckInsKnownSection()
             KnowsProfilesSections()
+            EventOwnersKnownSection()
 
             // Where you were when Inglenook locked, waiting to be put back (Michael's decision, 23 Dec 2026).
             if let kept = model.vault.keptPlace {
@@ -1366,6 +1367,39 @@ struct KnowsView: View {
             }
         }
         .navigationTitle("What Inglenook knows")
+    }
+}
+
+/// What Inglenook knows, Who events are for: each choice made on an event's screen, with the
+/// event's title read live, to change or delete (rule 6). Only the event's id and the person are kept.
+struct EventOwnersKnownSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let rows = model.eventOwnerRows
+        if !rows.isEmpty {
+            Section {
+                ForEach(rows) { row in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(row.title)
+                        Text(row.scope).font(.footnote).foregroundStyle(Brand.inkMuted)
+                        Picker("For", selection: Binding(
+                            get: { row.profile },
+                            set: { model.changeEventOwner(row.id, to: $0) })) {
+                            ForEach(model.vault.profiles.people) { Text($0.name).tag($0.id) }
+                        }
+                        Button("Delete", role: .destructive) { model.removeEventOwner(row.id) }
+                            .buttonStyle(.borderless)
+                            .accessibilityHint("The event is for no one in particular again")
+                    }
+                    .padding(.vertical, 2)
+                }
+            } header: {
+                SectionHeader("Who events are for")
+            } footer: {
+                FooterText("Chosen on an event's screen when its calendar is no one's. Inglenook keeps the event's id and the person, nothing else of the event, and deletes the choice once the event is gone.")
+            }
+        }
     }
 }
 
