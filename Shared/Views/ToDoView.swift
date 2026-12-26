@@ -578,6 +578,17 @@ struct ReminderEditorView: View {
     /// The form as it opened, so a lock keeps a change to a reminder only once there is one. Nil for
     /// a form put back after a lock, which was worth keeping then and still is.
     private let started: KeptReminder?
+    /// The form once it has picked a list as it opens, so only the person's own changes make
+    /// Cancel ask first.
+    @State private var baseline: KeptReminder?
+    @State private var confirmingDiscard = false
+
+    /// Something typed or picked would be lost by Cancel or a swipe down. A form put back after a
+    /// lock always has: it was kept because it held changes.
+    private var hasChanges: Bool {
+        guard started != nil else { return true }
+        return baseline.map { kept != $0 } ?? false
+    }
 
     init(seed: ReminderSeed) {
         let opened = KeptReminder(
@@ -689,14 +700,18 @@ struct ReminderEditorView: View {
             .navigationTitle(existingID == nil ? "New reminder" : "Reminder")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    DiscardingCancelButton(hasChanges: hasChanges, isAsking: $confirmingDiscard) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(existingID == nil ? "Add" : "Save") { save() }
                         .disabled(!model.canWriteReminders || !draft.problems.isEmpty)
                 }
             }
+            .asksBeforeDiscarding(hasChanges, isAsking: $confirmingDiscard) { dismiss() }
             .onAppear {
+                // Once, as it first opens, after the list below is picked: coming back from a
+                // picker shows it again.
+                defer { if baseline == nil { baseline = kept } }
                 if listID.isEmpty {
                     listID = model.sources.reminderListID(forPerson: person, personTags: model.vault.personTags) ?? ""
                 }

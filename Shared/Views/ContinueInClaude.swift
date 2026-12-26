@@ -129,6 +129,10 @@ struct PasteAnswerSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
+    @State private var confirmingDiscard = false
+
+    /// A pasted answer not yet added, which Cancel would throw away.
+    private var hasChanges: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
         NavigationStack {
@@ -148,7 +152,7 @@ struct PasteAnswerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    DiscardingCancelButton(hasChanges: hasChanges, isAsking: $confirmingDiscard) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") {
@@ -158,6 +162,7 @@ struct PasteAnswerSheet: View {
                     .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
+            .asksBeforeDiscarding(hasChanges, isAsking: $confirmingDiscard) { dismiss() }
         }
     }
 }

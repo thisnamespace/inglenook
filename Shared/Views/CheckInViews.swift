@@ -299,6 +299,12 @@ struct CheckInEditor: View {
     @State private var planned: Int
     private let original: CheckIn
     private let isNew: Bool
+    /// The check-in as the form showed it on opening, so only the person's own changes make
+    /// Cancel ask first.
+    @State private var baseline: CheckIn?
+    @State private var confirmingDiscard = false
+
+    private var hasChanges: Bool { baseline.map { edited != $0 } ?? false }
 
     init(checkIn: CheckIn) {
         original = checkIn
@@ -448,11 +454,15 @@ struct CheckInEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    DiscardingCancelButton(hasChanges: hasChanges, isAsking: $confirmingDiscard) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }.disabled(!canSave)
                 }
             }
+            .asksBeforeDiscarding(hasChanges, isAsking: $confirmingDiscard) { dismiss() }
+            .onAppear { if baseline == nil { baseline = edited } }
         }
     }
 
@@ -482,16 +492,21 @@ struct CheckInEditor: View {
         }
     }
 
-    private func save() {
+    /// The check-in as the form stands.
+    private var edited: CheckIn {
         var checkIn = original
         if case .own = original.subject {
             checkIn.subject = .own(question: question.trimmingCharacters(in: .whitespacesAndNewlines))
         }
-        let saved = CheckIn(id: checkIn.id, subject: checkIn.subject, person: person.isEmpty ? nil : person,
-                            weekdays: weekdays, start: Self.minutes(start), lastAsk: Self.minutes(last), gap: gap,
-                            maxTries: maxTries, keepAsking: keepAsking, steps: steps,
-                            shrinkingGap: shrinkingGap, isMedication: isMedication, created: checkIn.created,
-                            routine: routine, afterLastEvent: afterLastEvent, planned: planned)
+        return CheckIn(id: checkIn.id, subject: checkIn.subject, person: person.isEmpty ? nil : person,
+                       weekdays: weekdays, start: Self.minutes(start), lastAsk: Self.minutes(last), gap: gap,
+                       maxTries: maxTries, keepAsking: keepAsking, steps: steps,
+                       shrinkingGap: shrinkingGap, isMedication: isMedication, created: checkIn.created,
+                       routine: routine, afterLastEvent: afterLastEvent, planned: planned)
+    }
+
+    private func save() {
+        let saved = edited
         Task {
             await model.saveCheckIn(saved)
             dismiss()

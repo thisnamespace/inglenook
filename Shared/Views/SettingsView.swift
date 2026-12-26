@@ -1403,7 +1403,16 @@ struct FactEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let item: MemoryItem
-    @State private var text = ""
+    @State private var text: String
+    @State private var confirmingDiscard = false
+
+    init(item: MemoryItem) {
+        self.item = item
+        _text = State(initialValue: item.text)
+    }
+
+    /// New words not yet saved, which Back or Cancel would throw away.
+    private var changed: Bool { text != item.text }
 
     var body: some View {
         Form {
@@ -1423,13 +1432,21 @@ struct FactEditor: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        // Back would drop what was typed without a word, so once something differs it is Cancel,
+        // as on the recipe form.
+        .navigationBarBackButtonHidden(changed)
         .toolbar {
+            if changed {
+                ToolbarItem(placement: .cancellationAction) {
+                    DiscardingCancelButton(hasChanges: changed, isAsking: $confirmingDiscard) { dismiss() }
+                }
+            }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save", action: save)
-                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || text == item.text)
+                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !changed)
             }
         }
-        .onAppear { text = item.text }
+        .asksBeforeDiscarding(changed, isAsking: $confirmingDiscard) { dismiss() }
     }
 
     private func save() {
