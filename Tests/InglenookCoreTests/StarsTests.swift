@@ -102,6 +102,45 @@ struct StarsTests {
         #expect(book.progress(for: "Ella") == nil)
     }
 
+    @Test func whatIsLeftIsSaidFirst() {
+        var book = book
+        let trip = StarReward(name: "Cinema trip", stars: 5)
+        book.setReward(trip)
+        #expect(book.left(for: "Sam") == nil)
+        book.save("Sam", for: trip)
+        book.award(for: "bins", person: "Sam", on: date("2026-12-10T10:00:00Z"), calendar: london)
+        book.award(for: "bins", person: "Sam", on: date("2026-12-11T10:00:00Z"), calendar: london)
+        #expect(book.left(for: "Sam") == "3 more for Cinema trip")
+        #expect(book.progress(for: "Sam") == "2 of 5")
+        for day in 12...16 {
+            book.award(for: "bins", person: "Sam", on: date("2026-12-\(day)T10:00:00Z"), calendar: london)
+        }
+        #expect(book.left(for: "Sam") == "Enough for Cinema trip")
+    }
+
+    @Test func whatTheyCanAffordComesFirst() {
+        var book = book
+        let film = StarReward(name: "Choose the film", stars: 2)
+        let pizza = StarReward(name: "Pizza night", stars: 4)
+        let trip = StarReward(name: "Cinema trip", stars: 20)
+        [trip, pizza, film].forEach { book.setReward($0) }
+        for day in 10...14 {
+            book.award(for: "bins", person: "Sam", on: date("2026-12-\(day)T10:00:00Z"), calendar: london)
+        }
+        // Five stars: the film and pizza are within reach, the trip is not.
+        #expect(book.rewardsAffordableFirst(for: "Sam").map(\.name) == ["Choose the film", "Pizza night", "Cinema trip"])
+        #expect(book.rewardsAffordableFirst(for: "Ella").map(\.name) == ["Choose the film", "Pizza night", "Cinema trip"])
+        book.setReward(StarReward(name: "Stay up late", stars: 30))
+        #expect(book.rewardsAffordableFirst(for: "Sam").last?.name == "Stay up late")
+    }
+
+    @Test func aChildsScreenIsTheirStars() {
+        #expect(StarBook.title(for: "Pip") == "Pip's stars")
+        #expect(StarBook.title(for: "James") == "James's stars")
+        #expect(Possessive.of(" Ella ") == "Ella's")
+        #expect(Possessive.of("") == "")
+    }
+
     @Test func aRewardForOneChildIsNotTheOthers() {
         var book = book
         book.setReward(StarReward(name: "Later bedtime", stars: 5, person: "Ella"))

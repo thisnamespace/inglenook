@@ -242,6 +242,8 @@ struct RewardForm: View {
 /// their stars can be traded for. Large enough to read and tap on an iPad across a kitchen.
 struct ChildChoresView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let person: String
     @State private var choosing: StarReward?
     @State private var notice: String?
@@ -285,11 +287,20 @@ struct ChildChoresView: View {
                 tradedSection
             }
         }
-        .navigationTitle(person)
+        // "Pip's stars": the gift page is titled with the name too, so this one says what it is.
+        .navigationTitle(StarBook.title(for: person))
+        // Room at the foot, as the lists with the Ask bar have, so the last reward scrolls clear
+        // of the tab bar (design pass, 26 Dec 2026). A content margin, the system's own room at
+        // the end of a list.
+        .contentMargins(.bottom, 24, for: .scrollContent)
         .safeAreaInset(edge: .bottom) {
             if let award = model.lastStar { StarBanner(award: award) }
         }
         .animation(.default, value: model.lastStar?.id)
+        // The prize is felt as well as seen, as on To do. With Reduce Motion the count just changes.
+        .sensoryFeedback(trigger: model.lastStar?.id) { _, awarded in
+            awarded == nil || reduceMotion ? nil : .success
+        }
         .resultBanner($notice, problem: problem, undo: undo)
         .undoesDeletedReminder()
         .undoesTick()
@@ -302,25 +313,39 @@ struct ChildChoresView: View {
         }
     }
 
+    /// The prize at the top: the child's own colour behind the star, the count beside it, and what
+    /// is left before the reward they are saving for. Not brass: brass means "leaves this device".
     private var starsSection: some View {
-        Section {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("\(book.total(for: person)) \(Image(systemName: "star.fill"))")
-                    .font(.largeTitle.bold())
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel(StarWords.count(book.total(for: person)))
-                if let goal = book.goal(for: person) {
-                    Text("Saving for \(goal.name)")
-                    // The words under it say the same, so the bar is only a picture of them.
-                    ProgressView(value: Double(min(book.total(for: person), goal.target)), total: Double(goal.target))
-                        .accessibilityHidden(true)
+        let total = book.total(for: person)
+        let goal = book.goal(for: person)
+        return Section {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 16) {
+                    StarDisc(slot: EventRowStyle.colourSlot(for: person, among: model.vault.people))
+                    Text(total, format: .number)
+                        .font(.largeTitle.bold().monospacedDigit())
+                        // The count rolls up when a chore is ticked. With Reduce Motion it just changes.
+                        .contentTransition(reduceMotion ? .identity : .numericText(value: Double(total)))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let goal, let left = book.left(for: person) {
+                    // What is left first, then the count against the goal.
+                    Text(left)
+                        .font(.title3)
+                        .fixedSize(horizontal: false, vertical: true)
+                    // The words say the same, so the bar is only a picture of them.
+                    StarBar(fraction: Double(min(total, goal.target)) / Double(goal.target))
                     Text(book.progress(for: person) ?? "")
+                        .font(.body.monospacedDigit())
                         .foregroundStyle(Brand.inkMuted)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 4)
-            .accessibilityElement(children: .combine)
+            .animation(reduceMotion ? nil : .default, value: total)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isStaticText)
+            .accessibilityLabel(starsLabel(total: total))
         } footer: {
             if !book.collects(person) {
                 FooterText("\(person) doesn't collect stars. Settings, People, Chore stars changes that.")
@@ -328,9 +353,22 @@ struct ChildChoresView: View {
         }
     }
 
+    /// "17 stars, 3 more for Cinema trip, 17 of 20", or "17 stars".
+    private func starsLabel(total: Int) -> String {
+        var parts = [StarWords.count(total)]
+        if let left = book.left(for: person) { parts.append(left) }
+        if let progress = book.progress(for: person) { parts.append(progress) }
+        return parts.joined(separator: ", ")
+    }
+
     /// The chore as To do shows it, larger, with what it is worth.
+    /// At the accessibility sizes the stars go under the chore's name, so the name keeps the width
+    /// and "Feed" isn't broken into "Fee" and "d".
     private func row(_ reminder: FamilyReminder) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        return layout {
             ReminderRow(reminder: reminder, showsPerson: false) { message in
                 notice = message
                 problem = true
@@ -338,7 +376,7 @@ struct ChildChoresView: View {
             }
             .font(.title3)
             if reminder.isChore, book.collects(person) {
-                Spacer(minLength: 0)
+                if !stacked { Spacer(minLength: 0) }
                 Text("\(book.value(of: reminder.id)) \(Image(systemName: "star.fill"))")
                     .foregroundStyle(Brand.inkMuted)
                     .accessibilityLabel("Worth \(StarWords.count(book.value(of: reminder.id)))")
@@ -349,7 +387,8 @@ struct ChildChoresView: View {
 
     private var rewardsSection: some View {
         Section {
-            let rewards = book.rewards(for: person)
+            // What they have enough for first.
+            let rewards = book.rewardsAffordableFirst(for: person)
             if rewards.isEmpty {
                 NoticeRow("No rewards yet. Add them in Settings, People, Chore stars.")
             }
@@ -364,9 +403,10 @@ struct ChildChoresView: View {
                     }
                     .accessibilityElement(children: .combine)
                     // Under the words, not beside them: the two wrap badly together at large text.
+                    // Bordered, not filled: there may be several, and a screen has one filled button at most.
                     if needed == 0 {
                         Button("Trade") { choosing = reward }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.bordered)
                             .accessibilityLabel("Trade for \(reward.name)")
                     } else if book.isSaving(person, for: reward) {
                         Label("Saving for this", systemImage: "checkmark")
@@ -416,6 +456,43 @@ struct ChildChoresView: View {
             model.setStars { $0.undoTrade(traded.id) }
             self.traded = nil
         }
+    }
+}
+
+/// The child's star on their own colour: a 64 point disc in their person colour, the star on it in
+/// the label colour, as text on a person colour is (docs/design/brand.md). Decoration: the count
+/// beside it is what VoiceOver reads.
+private struct StarDisc: View {
+    let slot: Int
+
+    var body: some View {
+        Image(systemName: "star.fill")
+            .font(.system(size: 30, weight: .semibold))
+            .foregroundStyle(Color.primary)
+            .frame(width: 64, height: 64)
+            .background(Brand.person(slot), in: Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+/// How far to the reward: a 12 point rounded bar in the tint, on the tint's wash. A picture of the
+/// words beside it, so VoiceOver skips it.
+private struct StarBar: View {
+    /// 0 to 1.
+    let fraction: Double
+
+    var body: some View {
+        Capsule()
+            .fill(Brand.tileWash)
+            .frame(height: 12)
+            .overlay(alignment: .leading) {
+                GeometryReader { proxy in
+                    Capsule()
+                        .fill(Color.accentColor)
+                        .frame(width: max(12, proxy.size.width * min(max(fraction, 0), 1)))
+                }
+            }
+            .accessibilityHidden(true)
     }
 }
 
