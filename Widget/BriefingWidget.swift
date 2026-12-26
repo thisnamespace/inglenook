@@ -213,7 +213,7 @@ private struct DateBlock: View {
                 // The coloured part in full colour is the part the system tints in the tinted and clear styles.
                 .widgetAccentable()
             Text(board.dayNumber)
-                .font(.system(.largeTitle, design: .serif, weight: .bold))
+                .font(.system(.largeTitle, weight: .bold))
             // Present only at Titles, times and names.
             if let subtitle = board.subtitle {
                 Text(subtitle)
@@ -573,7 +573,7 @@ private struct SmallBoard: View {
                     .widgetAccentable()
                 Spacer(minLength: 4)
                 Text(board.dayNumber)
-                    .font(.system(numeral, design: .serif, weight: .bold))
+                    .font(.system(numeral, weight: .bold))
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel([board.weekday + " " + board.dayNumber, board.person, board.weekName].compactMap { $0 }.joined(separator: ", "))
@@ -737,7 +737,7 @@ private struct RectangularBoard: View {
                     .font(.caption.weight(.semibold))
                     .widgetAccentable()
                 Text(board.dayNumber)
-                    .font(.system(.headline, design: .serif, weight: .bold))
+                    .font(.system(.headline, weight: .bold))
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(board.weekday + " " + board.dayNumber)
@@ -915,7 +915,7 @@ private struct NoBoard: View {
                     .padding(.bottom, 2)
             }
             Text("Inglenook")
-                .font(.system(name, design: .serif, weight: .semibold))
+                .font(.system(name, weight: .semibold))
             Text(message)
                 .font(.system(line))
                 .mutedInk()

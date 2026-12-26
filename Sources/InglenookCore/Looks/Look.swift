@@ -72,15 +72,6 @@ public struct LookPair: Codable, Sendable, Hashable {
     public func colour(dark isDark: Bool) -> LookColour { isDark ? dark : light }
 }
 
-/// How the few display titles are set: the date on the Board, the time on Now and Sit with me,
-/// the name on the lock screen and in the walk-through. Screen titles are the system's in every look.
-public enum DisplayTitleStyle: String, Codable, Sendable {
-    /// New York, the system's serif.
-    case serif
-    /// San Francisco, in its expanded width.
-    case expanded
-}
-
 /// The colours a look sets. Standard's are the system's own, given here only so the test can check
 /// them: the app never sets them.
 public struct LookColours: Sendable, Hashable {
@@ -180,20 +171,13 @@ public enum Look: String, Codable, Sendable, CaseIterable, Identifiable {
     public var summary: String {
         switch self {
         case .standard: "As Apple's own apps look. The system draws every page."
-        case .warm: "Cream pages and the serif, like a room with the fire lit."
-        case .future: "Cool blue pages and wide, clean titles."
+        case .warm: "Cream pages, like a room with the fire lit."
+        case .future: "Cool blue pages and a bright blue tint."
         }
     }
 
     /// False for Standard, which sets no colour of its own.
     public var setsColours: Bool { self != .standard }
-
-    public var displayTitles: DisplayTitleStyle {
-        switch self {
-        case .standard, .warm: .serif
-        case .future: .expanded
-        }
-    }
 
     /// The two voices it suggests, a woman's and a man's, for the person to pick from (design pass,
     /// round 2). Each is found by name among `MadeVoice.starters`, the first name this build has.

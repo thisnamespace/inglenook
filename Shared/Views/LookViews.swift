@@ -43,7 +43,6 @@ extension BrandLook {
         accentInk = look.setsAccent ? Color(look: colours.accentInk) : nil
         onAccent = look.setsAccent ? Color(look: colours.onAccent) : nil
         accentWash = look.setsAccent ? Color(look: colours.accentWash) : nil
-        expandedTitles = look.displayTitles == .expanded
     }
 }
 
@@ -308,16 +307,10 @@ private struct LookPreview: View {
     private var accent: Color { look.setsAccent ? Color(look: look.colours.accent) : Color("AccentColor") }
     private var onAccent: Color { look.setsAccent ? Color(look: look.colours.onAccent) : Color("OnTile") }
 
-    private var titleFont: Font {
-        look.displayTitles == .expanded
-            ? .system(.title3, weight: .semibold).width(.expanded)
-            : .system(.title3, design: .serif, weight: .semibold)
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Tuesday 8 December")
-                .font(titleFont)
+                .font(.title3.weight(.semibold))
                 .foregroundStyle(Color.primary)
             HStack(spacing: 8) {
                 Text("17:00 Swimming")

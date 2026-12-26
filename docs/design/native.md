@@ -28,9 +28,9 @@ Type is the system's text styles, so Dynamic Type works without extra code:
 | `caption-1`, `caption-2` | `.caption.weight(.medium)`, `.caption2.weight(.semibold)` |
 | `code` | `.body.monospaced()` |
 | times and counts | `.monospacedDigit()` |
-| `display` | `Font.system(.largeTitle, design: .serif, weight: .semibold)` |
-| `numeral` | `Font.system(.largeTitle, design: .serif, weight: .bold)` |
-| `title-1` | `Font.system(.title, design: .serif, weight: .semibold)` |
+| `display` | `Font.system(.largeTitle, weight: .semibold)` |
+| `numeral` | `Font.system(.largeTitle, weight: .bold)` |
+| `title-1` | `Font.system(.title, weight: .semibold)` |
 
 Controls are the system's:
 

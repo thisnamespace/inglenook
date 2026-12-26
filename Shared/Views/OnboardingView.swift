@@ -603,7 +603,7 @@ struct OnboardingView: View {
     }
 }
 
-/// The progress, the question in the brand's serif, and what the choice is for. At the largest
+/// The progress, the question as a display title, and what the choice is for. At the largest
 /// text sizes it is the question alone, in a few words, so the choices show under it.
 private struct QuestionHeader: View {
     let progress: String?
@@ -617,7 +617,7 @@ private struct QuestionHeader: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Brand.inkMuted)
             }
-            // Onboarding is one of the places the serif appears (docs/design/brand.md).
+            // Onboarding is one of the places a display title appears (docs/design/brand.md).
             Text(question)
                 .font(BrandLook.shared.display(.title, weight: .semibold))
                 // A long question wraps: the row was measured for fewer lines and cut it short.

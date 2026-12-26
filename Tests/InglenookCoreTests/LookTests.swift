@@ -80,9 +80,6 @@ struct LookTests {
         #expect(Look.warm.colours.card == LookPair("#FFFEFC", "#26201B"))
         #expect(Look.future.colours.page == LookPair("#E8EEFB", "#070B18"))
         #expect(Look.future.colours.card == LookPair("#FFFFFF", "#141C32"))
-        #expect(Look.standard.displayTitles == .serif)
-        #expect(Look.warm.displayTitles == .serif)
-        #expect(Look.future.displayTitles == .expanded)
         #expect(Look.standard.suggestedVoices == LookVoices(woman: ["Emma"], man: ["George"], womanKeepsChosen: true))
         #expect(Look.warm.suggestedVoices == LookVoices(woman: ["Family voice 1", "Crisp and cheerful"],
                                                         man: ["Family voice 2", "Calm and deep"]))

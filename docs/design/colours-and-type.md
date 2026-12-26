@@ -43,13 +43,13 @@ Surfaces, text and separators (`plaster`, `plaster-raised`, `plaster-sunk`, `ink
 
 ## Type
 
-Families: `serif` is "Source Serif 4", "New York", ui-serif, Georgia, serif; `sans` is system-ui, -apple-system, "SF Pro Text", Roboto, "Segoe UI", sans-serif; `mono` is ui-monospace, "SF Mono", Menlo, "Roboto Mono", monospace.
+Families: the app and the widget use `sans` for everything since 26 Dec 2026; `serif` is for the public page only, and is "Source Serif 4", "New York", ui-serif, Georgia, serif; `sans` is system-ui, -apple-system, "SF Pro Text", Roboto, "Segoe UI", sans-serif; `mono` is ui-monospace, "SF Mono", Menlo, "Roboto Mono", monospace.
 
 | Style | Family | Size and line height | Weight | Use |
 | --- | --- | --- | --- | --- |
-| `display` | serif | 56px / 60px | 600 | The date on the Board, and the name on the lock screen and in onboarding. |
-| `numeral` | serif | 34px / 41px | 700 | The day number in the widget. |
-| `title-1` | serif | 28px / 34px | 600 | The briefing headline and sheet titles. |
+| `display` | sans | 56px / 60px | 600 | The date on the Board, and the name on the lock screen and in onboarding. |
+| `numeral` | sans | 34px / 41px | 700 | The day number in the widget. |
+| `title-1` | sans | 28px / 34px | 600 | The briefing headline and sheet titles. |
 | `large-title` | sans | 34px / 41px | 700 | Screen titles: Today, To do, Board, Ask, Settings. The navigation bar draws them in the system face; never restyle them. |
 | `title-2` | sans | 22px / 28px | 700 | Headings on the Board: Today, Meals, a person's name, Clashes, and the titles in On now and Next. |
 | `title-3` | sans | 20px / 25px | 400 | Rows on the Board, read from across a kitchen. |
