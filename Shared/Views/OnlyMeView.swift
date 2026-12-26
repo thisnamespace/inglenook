@@ -93,7 +93,7 @@ struct OnlyMeEventRow: View {
     @Environment(AppModel.self) private var model
     @Binding var calendarID: String
     /// The calendar it was in when the form opened, for an event already in the calendar.
-    let openedIn: CalendarInfo?
+    let openedIn: DeviceSources.CalendarInfo?
     @State private var before: String?
     @State private var problem: String?
 

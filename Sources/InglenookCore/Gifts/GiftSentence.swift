@@ -226,3 +226,35 @@ public enum GiftSentence {
         return (1..<match.numberOfRanges).map { Range(match.range(at: $0), in: text).map { String(text[$0]) } ?? "" }
     }
 }
+
+extension GiftSentence {
+    /// A gift idea in something shared, such as "I'd love a teapot" in a message, or nil when nothing
+    /// in it says someone would like something. Offered, and kept only when you add it (rule 4). At
+    /// most one: the first line that says so in so many words.
+    public static func found(in text: String, book: GiftBook, now: Date = Date(), calendar: Calendar = .current) -> GiftDraft? {
+        for line in text.split(whereSeparator: \.isNewline).prefix(40) {
+            // "Priya: I'd love a teapot", as a chat is copied.
+            var words = ProfileText.oneLine(String(line).replacingOccurrences(of: "\u{2019}", with: "'"))
+            var sender: String?
+            if let match = groups(#"^(?:\[[^\]]{1,40}\]\s*)?(\p{Lu}[\p{L}' -]{0,40}):\s+(.+)$"#, words) {
+                sender = match[0]
+                words = match[1]
+            }
+            guard words.count <= 200 else { continue }
+            let trimmed = words.trimmingCharacters(in: CharacterSet(charactersIn: " .!"))
+            let says = firstPerson(trimmed) != nil || saysTheyWant(trimmed)
+            guard says else { continue }
+            let draft = read(words, book: book, sender: sender, source: .sharedMessage, now: now, calendar: calendar)
+            // Something to give, not "I'd like to go" or "I want you to ring me".
+            guard !vague.contains(draft.what.lowercased()), draft.what.count >= 2,
+                  draft.what.range(of: #"^(?i:to|you|that|it)\b"#, options: .regularExpression) == nil else { continue }
+            return draft
+        }
+        return nil
+    }
+
+    /// "Mum said she'd like a blue scarf", "Sam wants a scooter": not every "said" is a wish.
+    static func saysTheyWant(_ line: String) -> Bool {
+        [wants[0], wants[2], wants[3]].contains { groups("^(.+?)(?i:" + $0 + ")(.+)$", line) != nil }
+    }
+}

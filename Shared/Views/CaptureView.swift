@@ -32,6 +32,12 @@ struct CaptureView: View {
     private let resuming: ReopenedCapture?
 
     @State private var drafts: [CaptureDraft]
+    @State private var giftSheet: GiftsView.DraftSheet?
+
+    /// Read by plain code from what is on the sheet, and gone with it unless you keep it.
+    private var giftFound: GiftDraft? {
+        captured.isEmpty ? nil : GiftSentence.found(in: captured, book: model.vault.gifts)
+    }
     @State private var photo: PhotosPickerItem?
     @State private var reading = false
     @State private var hasRead = false
@@ -134,6 +140,15 @@ struct CaptureView: View {
                     }
                 }
 
+                if hasRead, let gift = giftFound {
+                    Section {
+                        Text("Sounds like a gift idea: \(gift.what)" + (gift.who.isEmpty ? "" : ", for \(gift.who)")).fixedSize(horizontal: false, vertical: true)
+                        Button("Keep it as a gift idea") { giftSheet = GiftsView.DraftSheet(draft: gift) }
+                    } footer: {
+                        FooterText("Opens it to check first. Gift ideas are only for you, and no AI sees them.")
+                    }
+                }
+
                 if !drafts.isEmpty {
                     Section {
                         ForEach(drafts) { draft in
@@ -180,6 +195,7 @@ struct CaptureView: View {
                 Text(ScreenshotCleanup.detail(offerIDs.count))
             }
             .sheet(isPresented: $cleaning) { CleanForClaudeView(text: captured) }
+            .sheet(item: $giftSheet) { GiftDraftView(draft: $0.draft) }
             .sheet(isPresented: $askingCloud) {
                 CaptureAskSheet(text: captured, brain: model.brain(for: .capture)) { found in merge(found) }
             }

@@ -1546,6 +1546,15 @@ final class AppModel {
         let policy = vault.policy
         // The rest of this conversation waits too: the brain's reply to it goes back as history.
         if handedOver { threadSawOthers = true }
+        // Gift ideas and collections, answered by plain code: no brain is ever shown them, and the
+        // answer isn't history for one. Words from Siri or a Shortcut could be anyone's, so not those.
+        if feature == .ask, brain == nil, !handedOver,
+           let words = OwnAnswers.answer(text, gifts: vault.gifts, collections: vault.collections, profiles: vault.profiles,
+                                         aloud: spoken || vault.readAnswersAloud) {
+            answer(exchange.id, reply: words, web: nil)
+            if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice.identifier) }
+            return
+        }
         // A question for the web, or an answer to "Shall I search the web?", goes to web search
         // instead of the brain. Only from Ask's own brain: a brain tapped after a failure answers as asked.
         if feature == .ask, brain == nil,
