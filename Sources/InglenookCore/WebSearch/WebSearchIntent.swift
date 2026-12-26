@@ -41,13 +41,67 @@ public enum WebSearchIntent: Sendable, Hashable {
         "calendar", "diary", "reminder", "reminders", "to-do", "todo", "appointment", "appointments", "schedule",
         "gap", "slot", "busy", "meeting", "meetings", "chores", "check-in", "check-ins", "remind", "remember"
     ]
-    static let ownDayPhrases = ["free time", "free evening", "free morning", "free afternoon", "free day", "free slot",
+    static let ownDayPhrases = ["google meet", "zoom call", "teams call", "teams meeting", "facetime", "my call",
+                                "free time", "free evening", "free morning", "free afternoon", "free day", "free slot",
                                 "a time for", "a time to", "time for us", "when am i", "when are we", "what's on today",
                                 "what's on tomorrow", "what's on this week", "on my list", "my list", "shopping list",
                                 "meal plan", "my shopping", "check prices"]
 
     static func isOwnDay(_ lower: String) -> Bool {
         !Set(SearchShield.words(in: lower)).isDisjoint(with: ownDay) || ownDayPhrases.contains { lower.contains($0) }
+    }
+
+    /// Words that open an instruction to change the family's own day: "Move my Google Meet",
+    /// "cancel swimming", "add milk". Ask does these, and they never search (Michael, 26 Dec 2026).
+    static let commands: Set<String> = [
+        "move", "reschedule", "postpone", "rearrange", "cancel", "delete", "remove", "rename", "add", "put", "schedule",
+        "invite", "remind", "tick", "untick", "mark", "set", "change", "push", "shift", "create", "make", "edit",
+        "update", "clear", "snooze", "complete", "accept", "decline", "share", "send", "text", "email", "message",
+        "call", "ring", "plan", "note", "log", "start", "stop", "pause", "turn", "switch"
+    ]
+    /// Google's own apps, so "Google Meet" and "Google Calendar" aren't "google" as in "search for".
+    static let googleApps: Set<String> = [
+        "meet", "calendar", "calendars", "doc", "docs", "drive", "sheet", "sheets", "slides", "maps", "map", "home",
+        "nest", "pixel", "photos", "chat", "classroom", "tasks", "keep", "account", "pay", "wallet", "assistant",
+        "family", "fit", "forms", "mail", "gmail", "play", "tv", "lens", "translate"
+    ]
+    /// The words of a question only about when, such as "And Saturday?" or "what about tomorrow
+    /// morning?": a follow-up to the family's own day, never a search (Michael, 26 Dec 2026).
+    static let whenWords: Set<String> = [
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "mon", "tue", "tues", "wed",
+        "thu", "thur", "thurs", "fri", "sat", "sun", "today", "tonight", "tomorrow", "yesterday", "weekend", "week",
+        "fortnight", "month", "year", "next", "this", "last", "the", "on", "at", "in", "for", "by", "from", "until",
+        "till", "to", "and", "or", "morning", "afternoon", "evening", "night", "lunchtime", "teatime", "noon", "midday",
+        "midnight", "early", "later", "late", "then", "instead", "same", "day", "days", "time", "after", "before",
+        "half", "past", "quarter", "o'clock", "am", "pm", "january", "february", "march", "april", "may", "june",
+        "july", "august", "september", "october", "november", "december", "jan", "feb", "mar", "apr", "jun", "jul",
+        "aug", "sep", "sept", "oct", "nov", "dec", "christmas", "easter", "half-term", "term", "holidays", "it", "one"
+    ]
+    /// What opens a question only about when.
+    static let whenOpenings = ["and what about", "and how about", "what about", "how about", "and", "or", "what's on",
+                               "whats on", "what is on", "anything on", "is anything on", "are we free", "am i free",
+                               "is it", "and is it"]
+
+    /// True for "And Saturday?", "what about tomorrow at 3?", "how about the 14th": a question only
+    /// about when, which Ask answers from the calendar, whatever was searched before.
+    static func isOnlyAboutWhen(_ bare: String) -> Bool {
+        var rest = bare
+        for opening in whenOpenings.sorted(by: { $0.count > $1.count }) where rest == opening || rest.hasPrefix(opening + " ") {
+            rest = String(rest.dropFirst(opening.count))
+            break
+        }
+        let words = SearchShield.words(in: rest)
+        guard !words.isEmpty else { return false }
+        return words.allSatisfy { word in
+            whenWords.contains(word)
+                || word.range(of: #"^\d{1,2}(?:st|nd|rd|th|am|pm)?$|^\d{1,2}[:.]\d{2}(?:am|pm)?$"#, options: .regularExpression) != nil
+        }
+    }
+
+    /// True when the question opens with an instruction such as "move", "cancel" or "add".
+    static func isCommand(_ bare: String) -> Bool {
+        guard let first = SearchShield.words(in: bare).first else { return false }
+        return commands.contains(first)
     }
     static let followUpStarts = ["what about", "how about", "and what about", "and", "what if", "any cheaper",
                                  "cheaper", "under", "below", "less than", "in size", "in a size", "in red", "in blue"]
@@ -95,7 +149,24 @@ public enum WebSearchIntent: Sendable, Hashable {
     /// Inglenook says web search is off rather than answering some other way.
     public static func asksForTheWeb(_ question: String) -> Bool {
         let text = strippedOpening(SearchShield.normalised(question).trimmingCharacters(in: .whitespacesAndNewlines))
-        return firm.contains { after($0, in: text) != nil }
+        let bare = text.lowercased().trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
+        guard !isOnlyAboutWhen(bare), !isCommand(bare) else { return false }
+        return firmQuery(in: text) != nil
+    }
+
+    /// The words after a set phrase such as "search the web for", or nil without one. "google"
+    /// counts only when it opens the question, and never as "Google Meet" or "Google Calendar".
+    static func firmQuery(in text: String) -> String? {
+        let lower = text.lowercased()
+        for phrase in firm {
+            guard let query = after(phrase, in: text) else { continue }
+            if phrase == "google" {
+                let next = SearchShield.words(in: query.lowercased()).first ?? ""
+                guard lower.hasPrefix("google"), !googleApps.contains(next) else { continue }
+            }
+            return query
+        }
+        return nil
     }
 
     /// The phrases alone. Used when Apple's on-device model isn't available.
@@ -113,13 +184,13 @@ public enum WebSearchIntent: Sendable, Hashable {
         let bare = lower.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
         if sentQuestions.contains(where: { bare.hasPrefix($0) }) { return (.whatWasSent, true) }
         if bare.isEmpty { return (.none, true) }
+        // "And Saturday?", "Move my Google Meet": the family's own day, settled without the model.
+        if isOnlyAboutWhen(bare) || isCommand(bare) { return (.none, true) }
         if lastSearch != nil, followUpStarts.contains(where: { bare == $0 || bare.hasPrefix($0 + " ") }),
            SearchShield.words(in: bare).count <= 8 {
             return (.followUp(text.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))), true)
         }
-        for phrase in firm {
-            if let query = after(phrase, in: text) { return (query.isEmpty ? .none : .search(query), true) }
-        }
+        if let query = firmQuery(in: text) { return (query.isEmpty ? .none : .search(query), true) }
         let words = Set(SearchShield.words(in: lower))
         for phrase in everyday {
             guard let rest = after(phrase, in: text) else { continue }
@@ -181,18 +252,22 @@ public enum WebSearchIntent: Sendable, Hashable {
         case yes, no
     }
 
+    /// A no anywhere wins, so "No, don't send it" sends nothing (Michael, 26 Dec 2026). Only a plain
+    /// yes searches; anything else is no answer at all, and nothing is sent.
     public static func answer(_ said: String) -> Answer? {
-        let words = SearchShield.words(in: said.lowercased())
-        let text = words.joined(separator: " ")
-        if ["search anyway", "go ahead", "do it", "go on", "yes please", "send it", "search it"].contains(where: { text.contains($0) }) {
+        let lower = said.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+        let words = SearchShield.words(in: lower)
+        let text = " " + words.joined(separator: " ") + " "
+        let noWords: Set<String> = ["no", "nope", "nah", "not", "don't", "dont", "never", "skip", "cancel", "stop",
+                                    "wait", "hold", "shouldn't", "won't", "mustn't", "can't", "cannot", "nothing"]
+        let noPhrases = [" do not ", " leave it ", " never mind ", " forget it ", " no thanks ", " not now "]
+        if words.contains(where: noWords.contains) || noPhrases.contains(where: text.contains) { return .no }
+        if [" search anyway ", " go ahead ", " do it ", " go on ", " yes please ", " send it ", " search it "]
+            .contains(where: text.contains) {
             return .yes
-        }
-        if ["don't", "do not", "no thanks", "skip it", "never mind", "cancel", "leave it", "not now"].contains(where: { text.contains($0) }) {
-            return .no
         }
         guard let first = words.first else { return nil }
         if ["yes", "yeah", "yep", "sure", "ok", "okay", "please", "search", "anyway"].contains(first) { return .yes }
-        if ["no", "nope", "skip", "stop", "nah"].contains(first) { return .no }
         return nil
     }
 }

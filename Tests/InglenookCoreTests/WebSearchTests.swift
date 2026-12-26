@@ -558,12 +558,42 @@ struct WebSearchIntentTests {
     }
 
     @Test func spokenAnswers() {
-        for yes in ["yes", "Yes please", "search anyway", "go ahead", "OK", "sure, do it"] {
+        for yes in ["yes", "Yes please", "search anyway", "go ahead", "OK", "sure, do it", "send it"] {
             #expect(WebSearchIntent.answer(yes) == .yes, "\(yes)")
         }
-        for no in ["no", "skip", "skip it", "don't", "no thanks", "never mind", "cancel"] {
+        for no in ["no", "skip", "skip it", "don't", "no thanks", "never mind", "cancel",
+                   "No, don't send it", "no, send it later", "don\u{2019}t send it", "do not search it", "don't go ahead",
+                   "not now, search it later", "nope, search anyway", "wait", "please don't do it", "stop, don't search"] {
             #expect(WebSearchIntent.answer(no) == .no, "\(no)")
         }
         #expect(WebSearchIntent.answer("what's the weather") == nil)
+    }
+
+    /// Follow-ups about when, and calendar commands, are the family's own day: never a search,
+    /// whatever was searched before, and the model isn't asked (Michael, 26 Dec 2026).
+    @Test(arguments: [
+        "And Saturday?", "and saturday", "What about tomorrow?", "how about the 14th", "and at 3pm?", "What about Sunday morning?",
+        "and next week?", "or Friday?", "what about on Sunday", "is it Saturday?", "And the weekend after?",
+        "Move my Google Meet", "Move my Google Meet to 3pm", "Can you move my Google Meet with Isla to Thursday?",
+        "Ingle, cancel swimming on Friday", "reschedule the dentist to next week", "Add wellies to the shopping list",
+        "Remind me to look up flights tonight", "Delete the bins reminder", "Push football back an hour",
+        "Open Google Calendar", "When's my Google Meet?", "Send Rose the party invite"
+    ])
+    func followUpsAboutWhenAndCommandsAreNotSearches(question: String) async {
+        let lastSearch = "soft play near Leeds"
+        #expect(WebSearchIntent.read(question, lastSearch: lastSearch) == .none, "\(question)")
+        #expect(WebSearchIntent.read(question) == .none, "\(question)")
+        // Settled before the model: it would have said search.
+        #expect(await WebSearchIntent.decide(question, lastSearch: lastSearch) { _, _ in .web } == .none, "\(question)")
+        #expect(!WebSearchIntent.asksForTheWeb(question), "\(question)")
+    }
+
+    @Test func realFollowUpsAndGoogleAsAVerbStillSearch() {
+        #expect(WebSearchIntent.read("and in blue", lastSearch: "kids wellies size 12") == .followUp("and in blue"))
+        #expect(WebSearchIntent.read("how about size 13", lastSearch: "kids wellies size 12") == .followUp("how about size 13"))
+        #expect(WebSearchIntent.read("what about at Argos", lastSearch: "Lego Duplo train set") == .followUp("what about at Argos"))
+        #expect(WebSearchIntent.read("google soft play near Leeds") == .search("soft play near Leeds"))
+        #expect(WebSearchIntent.asksForTheWeb("google soft play near Leeds"))
+        #expect(WebSearchIntent.read("search the web for Google Meet backgrounds") == .search("Google Meet backgrounds"))
     }
 }

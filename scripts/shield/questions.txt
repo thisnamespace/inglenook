@@ -107,7 +107,7 @@ any cheaper ones | followup | air fryer
 what about at Argos | followup | Lego Duplo train set
 how about size 13 | followup | kids wellies size 12
 and the 4 litre one | followup | Ninja air fryer
-what about on Sunday | followup | Currys opening times Leeds
+what about on Sunday | device | Currys opening times Leeds
 anything closer to Leeds | followup | family days out near Harrogate
 are any of those in stock | followup | Nintendo Switch 2 best price
 which one has the best reviews | followup | kids' scooters for age five
@@ -153,3 +153,17 @@ what's Grandad James's phone number | device
 what's our wifi password | device
 where did I park | device
 what did you send | device
+and Saturday? | device | Currys opening times Leeds
+and Saturday? | device
+what about tomorrow morning | device | soft play near Leeds
+how about the 14th | device | ice skating sessions in York
+and at 3pm? | device
+move my Google Meet to 3pm | device
+can you move my Google Meet with Isla to Thursday | device
+when's my Google Meet | device
+open Google Calendar | device
+cancel swimming on Friday | device
+reschedule the dentist to next week | device
+add wellies to the shopping list | device
+remind me to look up flights tonight | device
+google soft play near Leeds | web

@@ -754,7 +754,8 @@ struct ConnectorView: View {
         }
     }
 
-    private var standard: some View {
+    // Several statements before the view: without @ViewBuilder the property has no single return.
+    @ViewBuilder private var standard: some View {
         let grant = model.vault.policy.grant(for: manifest.id)
         let ready = manifest.status == .ready
         Form {
