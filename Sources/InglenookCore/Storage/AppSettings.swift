@@ -63,6 +63,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     /// The walk-through's questions the person has answered, by `OnboardingStep` name, so a tab can
     /// tell "chose Off" from "never asked". Only which questions, never what was chosen.
     public var answered: Set<String> = []
+    /// When the notification carrying `OutsideHint.line` comes, so the line is given once. Only a time.
+    public var outsideHintAt: Date?
 
     public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false,
                 keepConversations: ConversationKeep = .standard, welcomeSeen: Bool = false,
@@ -76,7 +78,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     public static let standard = AppSettings()
 
-    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered }
+    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered, outsideHintAt }
 
     /// A choice this build can't read, from a newer one, falls back to the stricter one: locking at
     /// once, and keeping no conversation. A vault saved before conversations could be kept has no
@@ -94,5 +96,6 @@ public struct AppSettings: Codable, Sendable, Equatable {
         showTips = (try? c.decodeIfPresent(Bool.self, forKey: .showTips)) ?? true
         toDoGrouping = (try? c.decodeIfPresent(ToDoGrouping.self, forKey: .toDoGrouping)) ?? .dueDate
         answered = (try? c.decodeIfPresent(Set<String>.self, forKey: .answered)) ?? []
+        outsideHintAt = try? c.decodeIfPresent(Date.self, forKey: .outsideHintAt)
     }
 }

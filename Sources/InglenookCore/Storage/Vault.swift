@@ -350,7 +350,8 @@ public struct Vault: Codable, Sendable, Equatable {
             remindersReadable: policy.grant(for: .reminders).access >= .read,
             clashNudges: nudges.newClash ? nudgeHistory.lockScreenCopy : nil,
             weekCycle: weekCycle,
-            hiddenCalendars: hiddenCalendars.hidden)
+            hiddenCalendars: hiddenCalendars.hidden,
+            eventOwners: eventOwners.lockScreenNames(profiles: profiles))
     }
 
     /// The hosts of every switched-on source and of every brain a feature uses.
