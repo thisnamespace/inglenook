@@ -15,6 +15,15 @@ extension AppModel {
     /// unread. Needs no key.
     func sweepCaptureInbox(now: Date = Date()) {
         captureInbox?.deleteExpired(now: now)
+        quietInbox?.deleteExpired(now: now)
+    }
+
+    /// What the Save for Inglenook Shortcuts action left, beside Capture's own inbox.
+    var quietInbox: QuietInboxFolder? { captureInbox.map { QuietInboxFolder(root: $0.root) } }
+
+    /// The user's choice of how much may wait, and for how long.
+    func setQuietLimits(_ limits: QuietInbox.Limits) {
+        try? quietInbox?.setLimits(limits, now: Date())
     }
 
     /// After Face ID, and whenever Capture is switched on or off. With Capture on: makes the key pair
@@ -26,6 +35,8 @@ extension AppModel {
         guard captureOn else {
             inbox.erase()
             if vault.captureInboxKey != nil { update { $0.captureInboxKey = nil } }
+            quietWaiting = 0
+            QuietNotice.clear()
             return
         }
         let key: Curve25519.KeyAgreement.PrivateKey
@@ -39,7 +50,15 @@ extension AppModel {
         }
         try? inbox.publish(key.publicKey)
 
-        let items = inbox.drain(with: key, now: now)
+        let shared = inbox.drain(with: key, now: now)
+        // Then what a Shortcut saved, as much as Capture reads at once. The rest stays sealed, and
+        // Capture offers it next.
+        let room = CaptureInbox.maxCharacters - (CaptureInbox.handoverText(shared)?.count ?? 0)
+        let quiet = quietInbox.map { $0.drain(with: key, now: now, mostCharacters: max(room, 0)) }
+        quietMissed += quiet?.missed ?? 0
+        quietWaiting = quietInbox?.waiting().count ?? 0
+        QuietNotice.clear()
+        let items = shared + (quiet?.items ?? [])
         guard let text = CaptureInbox.handoverText(items) else { return }
         IntentInbox.shared.pendingPictures += items.filter { !$0.pictures.isEmpty }
             .map { CapturePictureText(text: $0.text, pictures: $0.pictures) }

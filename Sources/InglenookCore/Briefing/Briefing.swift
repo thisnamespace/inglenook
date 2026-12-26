@@ -74,13 +74,18 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// opaque numbers as `personTags` at `.summary`. Never a title or a time (Michael's yes to
     /// question 18, 26 Dec 2026). Nil when none.
     public var eventOwners: [String: String]?
+    /// Calendars and lists that are Only me, so the widget, Siri and the background nudges leave them
+    /// out altogether. Identifiers only, never a name (Michael's decision, 26 Dec 2026). Nil when none.
+    public var privateCalendars: [String]?
 
     public init(level: BriefingLevel = .off, hour: Int = 7, minute: Int = 0, personTags: [String: String] = [:],
                 remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil, checkIns: [LockScreenCheckIn]? = nil,
                 leaveBy: [String: Date]? = nil, weekCycle: WeekCycle? = nil, meals: LockScreenMeals? = nil,
                 hiddenCalendars: [String: String]? = nil, bills: [LockScreenBill]? = nil,
-                eventOwners: [String: String]? = nil) {
+                eventOwners: [String: String]? = nil,
+                privateCalendars: Set<String> = []) {
         self.eventOwners = eventOwners?.isEmpty == false ? eventOwners : nil
+        self.privateCalendars = privateCalendars.isEmpty ? nil : privateCalendars.sorted()
         self.bills = bills
         self.meals = meals
         self.hiddenCalendars = hiddenCalendars?.isEmpty == false ? hiddenCalendars : nil
@@ -111,6 +116,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         hiddenCalendars = try? c.decodeIfPresent([String: String].self, forKey: .hiddenCalendars)
         bills = try? c.decodeIfPresent([LockScreenBill].self, forKey: .bills)
         eventOwners = try? c.decodeIfPresent([String: String].self, forKey: .eventOwners)
+        privateCalendars = try? c.decodeIfPresent([String].self, forKey: .privateCalendars)
     }
 
     public static let off = LockScreenSettings()
@@ -126,6 +132,9 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         return EventOwners.applied(to: events) { EventOwners.name(for: $0, in: owners) }
     }
 
+    /// The calendars and lists nothing outside the lock may read from.
+    public var onlyMe: Set<String> { Set(privateCalendars ?? []) }
+
     /// Cuts the vault's settings down to what this level allows outside the lock.
     /// With Calendars switched off in Inglenook, the result is always off.
     /// - Parameter eventOwners: `EventOwners.lockScreenNames`, kept under the same names or numbers
@@ -133,8 +142,11 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     public static func make(briefing: BriefingSettings, calendarReadable: Bool, personTags: [String: String],
                             remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil,
                             weekCycle: WeekCycle = .off, hiddenCalendars: [String: String] = [:],
-                            eventOwners: [String: String] = [:]) -> LockScreenSettings {
+                            eventOwners: [String: String] = [:],
+                            privateCalendars: Set<String> = []) -> LockScreenSettings {
         guard calendarReadable else { return .off }
+        // Whose a private calendar is stays inside too.
+        let personTags = personTags.filter { !privateCalendars.contains($0.key) }
         let tags: [String: String]
         let owners: [String: String]
         switch briefing.level {
@@ -155,7 +167,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         // Calendar identifiers only, at either level: they say which calendars, never what is in them.
         return LockScreenSettings(level: briefing.level, hour: briefing.hour, minute: briefing.minute, personTags: tags,
                                   remindersReadable: remindersReadable, clashNudges: clashNudges, weekCycle: cycle,
-                                  hiddenCalendars: hiddenCalendars, eventOwners: owners)
+                                  hiddenCalendars: hiddenCalendars, eventOwners: owners, privateCalendars: privateCalendars)
     }
 }
 

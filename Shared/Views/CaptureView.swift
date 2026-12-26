@@ -32,6 +32,12 @@ struct CaptureView: View {
     private let resuming: ReopenedCapture?
 
     @State private var drafts: [CaptureDraft]
+    @State private var giftSheet: GiftsView.DraftSheet?
+
+    /// Read by plain code from what is on the sheet, and gone with it unless you keep it.
+    private var giftFound: GiftDraft? {
+        captured.isEmpty ? nil : GiftSentence.found(in: captured, book: model.vault.gifts)
+    }
     @State private var photo: PhotosPickerItem?
     @State private var reading = false
     @State private var hasRead = false
@@ -104,6 +110,15 @@ struct CaptureView: View {
                     FooterText("Or drop a picture, text or a link here. Nothing read is kept. Links are never opened: a link goes in the event's notes.")
                 }
 
+                if let missed = QuietInbox.missedLine(model.quietMissed) { Section { NoticeRow(missed, kind: .warning) } }
+                if model.quietWaiting > 0 {
+                    Section {
+                        Button(model.quietWaiting == 1 ? "Read 1 more" : "Read \(model.quietWaiting) more") { model.syncCaptureInbox() }
+                    } footer: {
+                        FooterText("Saved by a shortcut, and still sealed. Inglenook reads as many as fit at once.")
+                    }
+                }
+
                 if reading {
                     Section { ProgressView("Reading") }
                 }
@@ -131,6 +146,15 @@ struct CaptureView: View {
                         Button("Clean it for Claude") { cleaning = true }
                     } footer: {
                         FooterText("Swaps names, contact details and the like for labels on this device, and shows you the result to copy or share.")
+                    }
+                }
+
+                if hasRead, let gift = giftFound {
+                    Section {
+                        Text("Sounds like a gift idea: \(gift.what)" + (gift.who.isEmpty ? "" : ", for \(gift.who)")).fixedSize(horizontal: false, vertical: true)
+                        Button("Keep it as a gift idea") { giftSheet = GiftsView.DraftSheet(draft: gift) }
+                    } footer: {
+                        FooterText("Opens it to check first. Gift ideas are only for you, and no AI sees them.")
                     }
                 }
 
@@ -162,6 +186,8 @@ struct CaptureView: View {
                 return !items.isEmpty
             }
             // From "Read this in Inglenook", once unlocked.
+            // Said once.
+            .onDisappear { model.quietMissed = 0 }
             .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
                 guard pending, let handover = IntentInbox.shared.pendingCapture else { return }
                 IntentInbox.shared.pendingCapture = nil
@@ -180,6 +206,7 @@ struct CaptureView: View {
                 Text(ScreenshotCleanup.detail(offerIDs.count))
             }
             .sheet(isPresented: $cleaning) { CleanForClaudeView(text: captured) }
+            .sheet(item: $giftSheet) { GiftDraftView(draft: $0.draft) }
             .sheet(isPresented: $askingCloud) {
                 CaptureAskSheet(text: captured, brain: model.brain(for: .capture)) { found in merge(found) }
             }

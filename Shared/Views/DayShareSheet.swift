@@ -18,7 +18,7 @@ struct DayShareSheet: View {
     }
 
     private var text: String {
-        DayShare.text(events: model.events,
+        DayShare.text(events: model.eventsForOthers,
                       options: .init(person: person, day: day, includePlaces: includePlaces, includeLeaveBy: includeLeaveBy),
                       leaveBy: model.leaveByTimes, calendar: .current)
     }

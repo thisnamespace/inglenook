@@ -19,6 +19,8 @@ public enum FamilyRules {
         /// Added to the first set with Michael's yes (26 Dec 2026): the answer to a request,
         /// children's stars, a child's collection once it is switched on, and who an event is for.
         case requestAnswer, starAward, childCollection, eventOwner
+        /// When you are busy, with no title, place or calendar (`BusyTime`).
+        case busyTime
         // Never, or not in version 1.
         case personalMemory, calendarContents, reminderContents, mail, photos
         case privateKey, accessPolicy, brainKey, skill
@@ -53,6 +55,12 @@ public enum FamilyRules {
         case assistant
     }
 
+    /// The same, for one thing that may be marked Only me: a mark wins over everything else. The
+    /// reason is said on this phone only, and never sent.
+    public static func mayShare(_ content: Content, by sharer: Sharer, onlyMe: Bool) -> FamilyRuleDecision {
+        onlyMe ? .refused("This is marked Only me, so it stays on this phone.") : mayShare(content, by: sharer)
+    }
+
     /// Only the first set leaves the phone, and only when the user shares it. Personal memory
     /// never does: a fact reaches the family only when the user marks it shared.
     public static func mayShare(_ content: Content, by sharer: Sharer) -> FamilyRuleDecision {
@@ -83,6 +91,9 @@ public enum FamilyRules {
             return .refused("Anything from your email stays on this phone.")
         case .onlyMe:
             return .refused("This is marked Only me, so it stays on this phone.")
+        case .busyTime:
+            // The user's switch decides (`OnlyMe.showsBusy`), never a brain.
+            return sharer == .user ? .allowed : .refused("Only you can share with your family.")
         case .member, .personTag, .choreAssignee, .sharedFact, .request,
              .requestAnswer, .starAward, .childCollection, .eventOwner:
             // Sharing leaves the house, so it always takes the user's tap (rule 4).

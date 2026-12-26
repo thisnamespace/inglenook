@@ -189,6 +189,6 @@ extension AppModel {
     /// Leave-by nudges, at the briefing level, with the others in `syncNudges`.
     func leaveByNudges(level: BriefingLevel, now: Date) -> [Nudge] {
         guard vault.nudges.leaveBy, travelOn else { return [] }
-        return LeaveByPlanner.nudges(events: events, times: leaveByTimes, level: level, now: now, calendar: .current)
+        return LeaveByPlanner.nudges(events: eventsForOthers, times: leaveByTimes, level: level, now: now, calendar: .current)
     }
 }

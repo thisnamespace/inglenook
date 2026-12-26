@@ -173,7 +173,9 @@ struct SocketTests {
         let relay = LineRelay(path: path)
         #expect(relay.send("hello", wantsReply: true) == .unavailable)
 
-        let first = LineSocketServer(path: path) { line in "first:" + line }
+        // As the real handler does, it answers no notification: a reply nobody waits for would still be in
+        // the buffer after the lock, and be read as the answer to "two" (seen three times on 26 Dec 2026).
+        let first = LineSocketServer(path: path) { line in line == "note" ? nil : "first:" + line }
         try first.start()
         #expect(relay.send("one", wantsReply: true) == .reply("first:one"))
         #expect(relay.send("note", wantsReply: false) == .sent)

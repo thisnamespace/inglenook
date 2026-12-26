@@ -65,8 +65,11 @@ struct DaysOutView: View {
                     NavigationLink { OutingHistoryView() } label: {
                         ValueRow("Days out so far", value: "\(model.vault.outings.outings.count)")
                     }
+                    NavigationLink("What have you noticed?") { NoticedView() }
                 } footer: {
-                    FooterText("Ideas get better as you say how each day went. It stays on this device, and no AI sees it.")
+                    FooterText(model.vault.outings.mayAskWhatWasNoticed
+                               ? "Ideas get better as you say how each day went. It stays on this device, unless you tap Send in What have you noticed?, which never sends a name."
+                               : "Ideas get better as you say how each day went. It stays on this device, and no AI sees it.")
                 }
             }
             .navigationTitle("Days out")
@@ -400,6 +403,7 @@ private struct OutingForm: View {
     @State private var outing: Outing
     @State private var name: String
     @State private var day: Date
+    @State private var onlyMe = false
 
     init(outing: Outing) {
         _outing = State(initialValue: outing)
@@ -432,7 +436,11 @@ private struct OutingForm: View {
                     SectionHeader("Who went")
                 }
                 Section { OutingRatings(outing: $outing) } header: { SectionHeader("How was it?") }
+                Section { Toggle("Only me", isOn: $onlyMe) } footer: {
+                    FooterText("Never shared with your family's phones, and left out of anything a cloud AI is told.")
+                }
             }
+            .onAppear { onlyMe = model.vault.onlyMe.isMarked(.outing, outing.id.uuidString) }
             .navigationTitle("Day out")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -448,6 +456,7 @@ private struct OutingForm: View {
                         saved.day = MealDay.stamp(day, calendar: .current)
                         if saved.isRated { saved.asked = true }
                         model.update { $0.outings.set(saved) }
+                        model.setOnlyMe(.outing, saved.id.uuidString, on: onlyMe)
                         dismiss()
                     }
                     .disabled(isEmpty)
@@ -474,7 +483,9 @@ struct PersonOutingsSection: View {
             } header: {
                 SectionHeader("Days out")
             } footer: {
-                FooterText("What ideas for days out learn from. No AI sees these.")
+                FooterText(model.vault.outings.mayAskWhatWasNoticed
+                           ? "What ideas for days out learn from. A cloud AI sees only kinds of place and ratings, with no names, when you tap Send in What have you noticed?"
+                           : "What ideas for days out learn from. No AI sees these.")
             }
         }
     }

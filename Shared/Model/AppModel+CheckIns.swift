@@ -311,15 +311,15 @@ extension AppModel {
         var outside = vault.lockScreenSettings
         guard outside.level != .off else { return outside }
         var titles: [String: String] = [:]
-        for reminder in reminders { titles[reminder.id] = reminder.title }
+        for reminder in remindersForOthers { titles[reminder.id] = reminder.title }
         let items = CheckInPlanner.lockScreenItems(checkIns: checkIns, log: vault.checkInLog, level: outside.level,
                                                    titles: titles, now: Date(), days: CheckInScheduler.daysAhead, calendar: .current)
         outside.checkIns = items.isEmpty ? nil : items
-        outside.leaveBy = LeaveByPlanner.lockScreenCopy(events: events, times: leaveByTimes, level: outside.level)
+        outside.leaveBy = LeaveByPlanner.lockScreenCopy(events: eventsForOthers, times: leaveByTimes, level: outside.level)
         // The next few days' meals, for the widget. Only at Titles, times and names (rule 10).
         outside.meals = vault.meals.lockScreenMeals(people: mealPeople, level: outside.level, now: Date(), calendar: .current)
         // What is due next, for the bills widget: days, and titles at Titles, times and names. Never an amount.
-        outside.bills = remindersOn ? BillsBoard.outside(dueItems, level: outside.level, now: Date(), calendar: .current) : nil
+        outside.bills = remindersOn ? BillsBoard.outside(dueItemsForOthers, level: outside.level, now: Date(), calendar: .current) : nil
         return outside
     }
 
@@ -328,7 +328,7 @@ extension AppModel {
     /// and the last day planned says to open Inglenook to keep them coming.
     func plannedCheckInAsks(log: CheckInLog, now: Date = Date()) -> [CheckInAsk] {
         var titles: [String: String] = [:]
-        for reminder in reminders { titles[reminder.id] = reminder.title }
+        for reminder in remindersForOthers { titles[reminder.id] = reminder.title }
         return CheckInPlanner.plan(checkIns: checkIns, now: now, log: log, level: vault.lockScreenSettings.level,
                                    titles: titles,
                                    // Only the end times, for check-ins that wait for the day's last event.
