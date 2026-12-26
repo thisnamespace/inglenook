@@ -819,7 +819,9 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
         settle(app)
         let dinner = app.buttons["meal-\(stamp.string(from: Date()))-dinner"].firstMatch
-        XCTAssertTrue(dinner.waitForExistence(timeout: 5), "The week lists the meal that was planned")
+        // Today may be the last day of the week, below the fold on an iPad mini, where the list hasn't
+        // made its rows yet: on a Saturday the dish was never found (26 Dec 2026).
+        XCTAssertTrue(reveal(dinner, in: app, below: true), "The week lists the meal that was planned")
         try auditAtLargeText(app, "The week, with a dish", into: &findings)
         tapWhenVisible(dinner, in: app)
         settle(app)
@@ -912,7 +914,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
         settle(app)
         let row = app.buttons[slot].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(reveal(row, in: app, below: true), "The week lists the dish")
         XCTAssertTrue(row.label.hasSuffix("Check for allergies"), "The week marks the slot: \(row.label)")
         try auditAtLargeText(app, "The week with an allergy mark", into: &findings)
         tapWhenVisible(row, in: app)
@@ -1789,10 +1791,11 @@ final class AccessibilityAuditTests: XCTestCase {
     /// Finds text that may have scrolled out of a list: up a little, then back down. Unlike `bring`,
     /// it needs the element to exist, not to be tappable.
     @MainActor
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication, below: Bool = false) -> Bool {
         for step in 0..<10 {
             if element.waitForExistence(timeout: 1) { return true }
-            if step < 4 { app.swipeDown() } else { app.swipeUp() }
+            // A swipe up shows what is below. `below` looks there first, as for a row on the last day.
+            if (step < 4) != below { app.swipeDown() } else { app.swipeUp() }
         }
         return element.exists
     }

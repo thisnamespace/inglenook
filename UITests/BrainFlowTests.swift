@@ -201,8 +201,8 @@ final class BrainFlowTests: FlowTestCase {
         app.buttons["Save key"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Saved")).firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
 
-        // The keyboard is still up from the key, over the tab bar.
-        hideKeyboard()
+        // Saving the key lets go of the field, so the keyboard no longer covers the tab bar.
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "The keyboard stayed up after Save key.")
         // By default the change waits, although Add a reminder is set to Allow and tell me.
         open("Ask")
         type("Remind me to buy stamps", into: growingField)

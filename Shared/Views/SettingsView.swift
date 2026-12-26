@@ -632,6 +632,7 @@ struct BrainKeySection: View {
     @State private var checking = false
     @State private var checkResult: String?
     @State private var checkWorked = false
+    @FocusState private var keyFocused: Bool
 
     var body: some View {
         let saved = model.brainKey(for: kind) != nil
@@ -644,6 +645,7 @@ struct BrainKeySection: View {
             if saved { NoticeRow("Saved", kind: .done) }
             SecureField("API key", text: $apiKey)
                 .plainInput()
+                .focused($keyFocused)
             if !apiKey.isEmpty {
                 Button("Save key", action: save)
             }
@@ -676,6 +678,8 @@ struct BrainKeySection: View {
         guard !apiKey.isEmpty else { return }
         model.setBrainKey(apiKey, for: kind)
         apiKey = ""
+        // Nothing is left to type once the key is saved, so the keyboard goes and the tab bar shows.
+        keyFocused = false
     }
 
     private func check() {
