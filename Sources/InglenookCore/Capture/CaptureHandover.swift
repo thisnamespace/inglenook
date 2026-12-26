@@ -10,12 +10,15 @@ public struct CaptureHandover: Sendable, Equatable {
         case empty
         case tooLarge
         case unsupported
+        /// The text held a security code, a password reset, a sign-in link or a bank security message.
+        case securityCode
 
         public var message: String {
             switch self {
             case .empty: "There was nothing to read. Share some text, a picture or a PDF."
             case .tooLarge: "That file is too large for Inglenook to read. The limit is 20 MB."
             case .unsupported: "Inglenook reads text, pictures and PDFs only."
+            case .securityCode: "That looks like a security code or a sign-in message, so Inglenook didn't read it."
             }
         }
     }
@@ -37,6 +40,11 @@ public struct CaptureHandover: Sendable, Equatable {
         var kept = text?.trimmingCharacters(in: .whitespacesAndNewlines)
         if kept?.isEmpty == true { kept = nil }
         if let value = kept, value.count > maxCharacters { kept = String(value.prefix(maxCharacters)) }
+        // A security code is never read: a single message goes whole, a chat loses only that message.
+        if let value = kept {
+            guard let staying = SecurityCodes.kept(value) else { return .failure(.securityCode) }
+            kept = staying
+        }
 
         var kind: FileKind?
         var data = file

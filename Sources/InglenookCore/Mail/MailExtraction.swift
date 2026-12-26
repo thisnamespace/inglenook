@@ -49,6 +49,9 @@ public enum MailExtraction {
     public static func suggestion(for message: MailSummary, knownSenders: [KnownSender], now: Date,
                                   calendar: Calendar, characterLimit: Int,
                                   model: Reader?) async -> MailSuggestion? {
+        // An email with a one-time code, a password reset, a sign-in link or a bank security message
+        // isn't read at all, by the rules or the model.
+        guard !message.isSecurityMessage else { return nil }
         let rules = { MailDates.suggestion(for: message, knownSenders: knownSenders, now: now, calendar: calendar) }
         guard let model, MailDates.schemaDraft(for: message, now: now, calendar: calendar) == nil,
               MailDates.worthReading(message, knownSenders: knownSenders) else { return rules() }

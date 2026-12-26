@@ -147,7 +147,8 @@ targets:
     type: app-extension
     platform: iOS
     # Only these files: no InglenookCore, so no vault, no keys, no model and no network (rule 10).
-    # CaptureInbox.swift is compiled in on its own: HPKE sealing to the public key, nothing else.
+    # CaptureInbox.swift is compiled in on its own: HPKE sealing to the public key, nothing else,
+    # with SecurityCodes.swift so a security code is dropped before it is sealed.
     sources:
       - ShareExtension
       - Shared/Capture/CaptureImageText.swift
@@ -155,6 +156,8 @@ targets:
       - Shared/Capture/ShareSheetView.swift
       - Shared/Briefing/Brand.swift
       - Sources/InglenookCore/Capture/CaptureInbox.swift
+      # Drops security codes before anything is sealed, with Foundation only.
+      - Sources/InglenookCore/Capture/SecurityCodes.swift
       - Assets/Widget/Assets.xcassets
     entitlements:
       path: Platforms/iOS/InglenookShare.entitlements

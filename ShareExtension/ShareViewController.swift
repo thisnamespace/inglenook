@@ -70,7 +70,11 @@ enum ShareReader {
 
         let shared = await read(items)
         guard !Task.isCancelled else { return .reading }
-        let item = CaptureInbox.Item.make(kind: shared.kind, text: shared.text, link: shared.link, sharedAt: Date())
+        let item: CaptureInbox.Item
+        switch CaptureInbox.Item.prepare(kind: shared.kind, text: shared.text, link: shared.link, sharedAt: Date()) {
+        case .success(let prepared): item = prepared
+        case .failure(let problem): return .refused(problem.message)
+        }
         if let problem = folder.put(item, now: Date()) { return .refused(problem.message) }
         return .kept
     }
