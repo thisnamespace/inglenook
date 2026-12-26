@@ -39,6 +39,8 @@ struct TodayView: View {
     @Environment(\.openTab) private var openTab
     /// A clashing event to open in the form at a new time, once its sheet has closed.
     @State private var moveAfterViewing: EditorSeed?
+    /// The to-do open in its form, from a row under To do, as To do's own rows open it.
+    @State private var editingReminder: ReminderSeed?
     #if DEBUG
     @State private var seedApplied = false
     #endif
@@ -247,6 +249,7 @@ struct TodayView: View {
                 get: { !model.vault.app.setupHidden && !model.vault.app.welcomeSeen },
                 set: { if !$0 { model.update { $0.app.welcomeSeen = true } } }
             )) { OnboardingView() }
+            .sheet(item: $editingReminder) { seed in ReminderEditorView(seed: seed) }
             .sheet(isPresented: $capturing) { CaptureView() }
             .sheet(item: $checkIn) { item in CheckInSheet(checkIn: item) }
             .sheet(item: $roughDay) { proposal in RoughDaySheet(proposal: proposal) }
@@ -532,7 +535,9 @@ struct TodayView: View {
         if !toDoNow.isEmpty {
             Section("To do") {
                 ForEach(toDoNow.prefix(maxToDo)) { reminder in
-                    ReminderRow(reminder: reminder, onError: { showProblem($0) })
+                    ReminderRow(reminder: reminder,
+                                onEdit: { editingReminder = ReminderSeed(existing: reminder) },
+                                onError: { showProblem($0) })
                 }
                 if toDoNow.count > maxToDo {
                     Text("\(toDoNow.count - maxToDo) more in To do")
@@ -596,7 +601,9 @@ struct TodayView: View {
         if !due.isEmpty {
             Section("To do") {
                 ForEach(due) { reminder in
-                    ReminderRow(reminder: reminder, onError: { showProblem($0) })
+                    ReminderRow(reminder: reminder,
+                                onEdit: { editingReminder = ReminderSeed(existing: reminder) },
+                                onError: { showProblem($0) })
                 }
             }
         }
