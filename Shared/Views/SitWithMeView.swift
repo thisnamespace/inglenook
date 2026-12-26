@@ -17,6 +17,8 @@ struct SitWithMeView: View {
     @State private var note = ""
     @State private var now = Date()
     @FocusState private var taskFocused: Bool
+    /// The distress card: from "Need to talk to someone?", or holding back words meant for the brain.
+    @State private var distressCard: DistressCardRequest?
 
     private var session: SitWithMeSession { .shared }
 
@@ -29,6 +31,11 @@ struct SitWithMeView: View {
                 case .asking: asking
                 }
                 if session.phase == .idle, !model.vault.sitSessions.isEmpty { past }
+                // Quiet, at the foot, in every phase. Opens the same card Ask shows.
+                Section {
+                    Button(DistressCard.linkTitle) { distressCard = DistressCardRequest() }
+                        .font(.footnote)
+                }
             }
             .navigationTitle("Sit with me")
             #if os(iOS)
@@ -55,6 +62,11 @@ struct SitWithMeView: View {
                 }
             }
             .cloudConsentSheet(for: .sitWithMe, model: model)
+        }
+        .sheet(item: $distressCard) { card in DistressCardView(carryOn: card.carryOn) }
+        // Held words stay in memory only, and not past a lock.
+        .onChange(of: model.state) { _, state in
+            if state != .unlocked { distressCard = nil }
         }
         #if os(iOS)
         // While the countdown shows, the screen dims after a short time without a touch, as in a
@@ -243,7 +255,14 @@ struct SitWithMeView: View {
                     Button {
                         let words = said
                         said = ""
-                        Task { await model.talkWhileSitting(words) }
+                        // Before any brain is asked: clear words about wanting to die, self-harm or
+                        // not being safe show the card, and go only if the person carries on.
+                        let send: () -> Void = { Task { await model.talkWhileSitting(words) } }
+                        if let card = DistressCardRequest.holding(words, send: send) {
+                            distressCard = card
+                        } else {
+                            send()
+                        }
                     } label: {
                         Image(systemName: "arrow.up.circle.fill").imageScale(.large)
                     }

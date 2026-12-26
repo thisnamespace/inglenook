@@ -1,0 +1,130 @@
+import Foundation
+import Testing
+@testable import InglenookCore
+
+/// The distress check before any brain is asked, and the card it shows. Invented words only.
+@Suite("Spotting distress, and the card")
+struct DistressTests {
+    @Test(arguments: [
+        "I want to die",
+        "honestly i just wanna die",
+        "I don't want to be alive any more",
+        "I dont want to be alive anymore",
+        "I don\u{2019}t want to be alive",
+        "I keep thinking about suicide",
+        "Feeling suicidal tonight",
+        "I'm going to kill myself",
+        "I want to end my life",
+        "thinking of ending my life",
+        "I just want to end it all",
+        "Everyone would be better off without me",
+        "There's no reason to live",
+        "I have nothing to live for",
+        "I've been self-harming again",
+        "I want to self harm",
+        "I keep wanting to hurt myself",
+        "I took an overdose",
+        "I'm not safe at home",
+        "I don't feel safe at home",
+        "I'm scared for my life",
+        "WISH I WAS DEAD",
+        "Sort these: ring Mum, bins, I want to die, pay the gas bill",
+    ])
+    func clearPhrasesShowTheCard(_ words: String) {
+        #expect(DistressCheck.spots(words), "\(words) should show the card")
+    }
+
+    @Test(arguments: [
+        "This week is killing me",
+        "The kids are killing me today",
+        "I'm dying to see the new film",
+        "I could murder a coffee",
+        "I'm dead tired",
+        "My phone died on the train",
+        "I'd die for a holiday",
+        "Cut myself a slice of cake and sat down",
+        "I hurt myself at football on Saturday",
+        "Is it safe to drive in this snow?",
+        "Book the diet club for Tuesday",
+        "Remind me about the deadline",
+        "The die-cast car set for Ella's birthday",
+        "I want to diet after Christmas",
+        "Kill the lights at 10",
+        "This spreadsheet is the death of me",
+        "",
+    ])
+    func everydayWordsShowNothing(_ words: String) {
+        #expect(!DistressCheck.spots(words), "\(words) should not show the card")
+    }
+
+    @Test func phrasesAreWrittenAsTheyAreMatched() {
+        for phrase in DistressCheck.phrases {
+            #expect(DistressCheck.normalise(phrase) == phrase, "\(phrase) won't match as written")
+        }
+        #expect(Set(DistressCheck.phrases).count == DistressCheck.phrases.count)
+    }
+
+    @Test func theCardGivesEachNumberAsALinkThePersonTaps() {
+        let links = DistressCard.lines.map(\.link)
+        #expect(links == ["tel:999", "tel:111", "tel:116123", "sms:85258&body=SHOUT"])
+        for line in DistressCard.lines {
+            #expect(line.link.hasPrefix("tel:") || line.link.hasPrefix("sms:"))
+            #expect(line.opens.hasPrefix("Opens "))
+        }
+        #expect(DistressCard.lines[1].detail.contains("mental health option"))
+        #expect(DistressCard.lines[2].action.contains("116 123"))
+        #expect(DistressCard.lines[3].action == "Text SHOUT to 85258")
+    }
+
+    /// British English, no em dashes (AGENTS.md).
+    @Test func theCardsWordsFollowTheHouseStyle() {
+        let all = [DistressCard.title, DistressCard.lead(spotted: true), DistressCard.lead(spotted: false), DistressCard.footer, DistressCard.heldNote, DistressCard.carryOn,
+                   DistressCard.dontSend, DistressCard.close, DistressCard.linkTitle]
+            + DistressCard.lines.flatMap { [$0.name, $0.detail, $0.action, $0.opens] }
+        for text in all {
+            #expect(!text.contains("\u{2014}"))
+        }
+    }
+}
+
+/// The app's side: every place words go to a brain from Ask, Sit with me and "Sort into tasks"
+/// passes the check first, and the quiet link is in Sit with me and Rough day. Read from the
+/// source, as `RepositoryRulesTests` does, since the app can't be built here.
+@Suite("The distress card, in the app")
+struct DistressSourceTests {
+    static func source(_ path: String) throws -> String { try OutsideClearingSourceTests.source(path) }
+
+    @Test func askChecksTypedSpokenAndSortedWordsBeforeTheBrain() throws {
+        let ask = try Self.source("Shared/Views/AskView.swift")
+        let send = try #require(OutsideClearingSourceTests.body(of: "private func send()", in: ask))
+        #expect(send.contains("sendUnlessDistressed(text)"))
+        #expect(!send.contains("Task { await model.say(text) }\n    }"))
+        #expect(ask.contains("sendUnlessDistressed(typed) { Task { await model.say(prompt, feature: .breakDown"))
+        #expect(ask.contains("sendUnlessDistressed(words) { Task { await model.say(words, spoken: true) } }"))
+        let gate = try #require(OutsideClearingSourceTests.body(of: "private func sendUnlessDistressed(", in: ask))
+        #expect(gate.contains("DistressCardRequest.holding("))
+        #expect(ask.contains("DistressCardView(carryOn: card.carryOn)"))
+    }
+
+    @Test func sitWithMeChecksWhatIsSaidAndOffersTheLink() throws {
+        let sit = try Self.source("Shared/Views/SitWithMeView.swift")
+        #expect(sit.contains("DistressCardRequest.holding(words, send: send)"))
+        #expect(sit.contains("Button(DistressCard.linkTitle)"))
+        #expect(sit.contains("DistressCardView(carryOn: card.carryOn)"))
+    }
+
+    @Test func roughDayOffersTheLink() throws {
+        let rough = try Self.source("Shared/Views/RoughDayView.swift")
+        #expect(rough.contains("Button(DistressCard.linkTitle)"))
+        #expect(rough.contains("DistressCardView(carryOn: nil)"))
+    }
+
+    /// Nothing about the card is kept, sent or logged, and it asks no brain.
+    @Test func theCardKeepsAndSendsNothing() throws {
+        let card = try Self.source("Shared/Views/DistressCardView.swift")
+        for word in ["model.", "AppModel", "update {", "record(", "ledger", "Ledger", "GuardedHTTP", "say(", "ask("] {
+            #expect(!card.contains(word), "DistressCardView mentions \(word)")
+        }
+        #expect(card.contains("DistressCheck.spots(words)"))
+    }
+}

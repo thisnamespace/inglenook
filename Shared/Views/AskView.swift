@@ -136,6 +136,8 @@ struct ConversationThread: View {
     /// What happened to each change confirmed or skipped under an answer.
     @State private var outcomes: [AppModel.PendingAction.ID: String] = [:]
     @State private var problem: String?
+    /// The distress card, holding back words meant for the brain until the person chooses.
+    @State private var distressCard: DistressCardRequest?
     /// Set after each Confirm: success when it ran, a warning when it was refused or failed.
     @State private var confirmFeedback: ConfirmFeedback?
     @FocusState private var typing: Bool
@@ -293,8 +295,9 @@ struct ConversationThread: View {
                 if model.brainAvailable(for: .breakDown), model.extraSupport.has(.breakDown),
                    let prompt = DayShaping.brainDump(question) {
                     Button {
+                        let typed = question
                         question = ""
-                        Task { await model.say(prompt, feature: .breakDown, handedOver: true) }
+                        sendUnlessDistressed(typed) { Task { await model.say(prompt, feature: .breakDown, handedOver: true) } }
                     } label: {
                         Label("Sort into tasks", systemImage: "list.bullet")
                     }
@@ -328,7 +331,7 @@ struct ConversationThread: View {
                             StopReadingButton()
                             #if os(iOS)
                             MicButton(text: $question) { words in
-                                Task { await model.say(words, spoken: true) }
+                                sendUnlessDistressed(words) { Task { await model.say(words, spoken: true) } }
                             }
                             #endif
                         }
@@ -361,6 +364,13 @@ struct ConversationThread: View {
                 }
                 .padding(.horizontal)
                 .padding(.vertical, 8)
+            }
+            // Before any brain is asked: clear words about wanting to die, self-harm or not being
+            // safe show a calm card, and the words go only if the person carries on.
+            .sheet(item: $distressCard) { card in DistressCardView(carryOn: card.carryOn) }
+            // Held words stay in memory only, and not past a lock.
+            .onChange(of: model.state) { _, state in
+                if state != .unlocked { distressCard = nil }
             }
             .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
                 Button("OK") { problem = nil }
@@ -545,7 +555,17 @@ struct ConversationThread: View {
         question = ""
         // The keyboard goes, so the answer and its Confirm and Skip are not behind it.
         typing = false
-        Task { await model.say(text) }
+        sendUnlessDistressed(text) { Task { await model.say(text) } }
+    }
+
+    /// Sends, unless `DistressCheck` spots the words: then the card shows, and sends only if the
+    /// person taps Send it anyway. Plain code on the device; nothing about it is kept or sent.
+    private func sendUnlessDistressed(_ words: String, send: @escaping () -> Void) {
+        if let card = DistressCardRequest.holding(words, send: send) {
+            distressCard = card
+        } else {
+            send()
+        }
     }
 }
 
