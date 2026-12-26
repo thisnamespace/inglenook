@@ -190,7 +190,12 @@ class FlowTestCase: XCTestCase {
         }
         var done = 0
         while !(element.waitForExistence(timeout: 3) && inReach()) && done < swipes {
-            app.swipeUp()
+            // Already scrolled past, as after putting the keyboard away: back down the list, not further on.
+            if element.exists, element.frame.maxY < app.frame.height * 0.15, element.frame.height > 0 {
+                app.swipeDown()
+            } else {
+                app.swipeUp()
+            }
             done += 1
         }
         return inReach()

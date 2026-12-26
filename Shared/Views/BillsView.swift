@@ -170,6 +170,20 @@ private struct BillRow: View {
         return parts.joined(separator: " · ")
     }
 
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(item.title)
+            Text(item.due.map { Bills.when($0, now: Date(), calendar: .current) } ?? "No date yet, so it can't remind you")
+                .foregroundStyle(Brand.inkMuted)
+            if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Brand.inkMuted) }
+            if let trip {
+                Label(trip, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Brand.emberInk)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             if let reminder {
@@ -183,21 +197,12 @@ private struct BillRow: View {
                 .sensoryFeedback(trigger: isTicked) { _, done in done ? .success : nil }
                 .accessibilityLabel(isTicked ? "Mark \(item.title) as not done" : "Mark \(item.title) as done")
             }
-            Button(action: open) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title)
-                    Text(item.due.map { Bills.when($0, now: Date(), calendar: .current) } ?? "No date yet, so it can't remind you")
-                        .foregroundStyle(Brand.inkMuted)
-                    if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Brand.inkMuted) }
-                    if let trip {
-                        Label(trip, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Brand.emberInk)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+            // A row that can't be changed is plain words, never a greyed-out button: it is there to be read.
+            if model.canWriteReminders {
+                Button(action: open) { words }.buttonStyle(.plain)
+            } else {
+                words
             }
-            .buttonStyle(.plain)
-            .disabled(!model.canWriteReminders)
             .accessibilityHint("Opens it to change")
         }
         .swipeActions(allowsFullSwipe: false) {

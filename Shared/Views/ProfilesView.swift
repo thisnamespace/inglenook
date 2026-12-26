@@ -136,6 +136,12 @@ struct AddRow: View {
             }
             .focused($focused)
             .onSubmit(add)
+            // A field that wraps takes Return as a new line, so one typed at the end adds instead.
+            .onChange(of: text) { _, new in
+                guard wraps, new.last?.isNewline == true, !new.dropLast().contains(where: \.isNewline) else { return }
+                text = String(new.dropLast())
+                if !text.trimmingCharacters(in: .whitespaces).isEmpty { add() }
+            }
             if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 // The button is for when the keyboard covers the list, so it puts the keyboard
                 // away and what was added shows. Return keeps it, for adding several.

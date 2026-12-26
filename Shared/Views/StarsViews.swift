@@ -307,6 +307,7 @@ struct ChildChoresView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("\(book.total(for: person)) \(Image(systemName: "star.fill"))")
                     .font(.largeTitle.bold())
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(StarWords.count(book.total(for: person)))
                 if let goal = book.goal(for: person) {
                     Text("Saving for \(goal.name)")
