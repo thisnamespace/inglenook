@@ -86,7 +86,7 @@ private struct NewDishPlace: Identifiable {
 
 /// The week on show, with a step to the week before and the week after. The title goes above the
 /// arrows at the largest text sizes, where the three side by side would break it mid-word.
-private struct WeekStepper: View {
+struct WeekStepper: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var widthClass
     let title: String
@@ -151,6 +151,9 @@ struct MealWeekView: View {
     @State private var reopening: KeptMealSlot?
     /// The slot a new dish is being added to, in a sheet.
     @State private var adding: NewDishPlace?
+    /// How much room each evening of the week on show has, from the calendar. Read as the week is
+    /// shown and kept nowhere.
+    @State private var rooms: [String: EveningRoom] = [:]
     private let reopenDish: KeptDish?
 
     /// `resuming` is the place kept when Inglenook locked: the week, and the slot and dish open in it.
@@ -174,6 +177,7 @@ struct MealWeekView: View {
             ForEach(days, id: \.self) { day in
                 let lines = book.lines(on: day, for: nil, people: model.mealPeople)
                 Section {
+                    if day >= today { EveningRow(day: day, worked: rooms[day]) }
                     // Only the meals that are planned: an empty day is one row, not one for each slot.
                     ForEach(MealSlot.allCases.filter { book.plan.meal(on: day, at: $0)?.dishes.isEmpty == false }, id: \.self) { slot in
                         NavigationLink {
@@ -208,13 +212,15 @@ struct MealWeekView: View {
 
             // Only with Meals shared with brains in Connections, and a brain that runs here.
             if model.vault.policy.allows(.read, on: .meals), model.brainAvailable(for: .mealIdeas),
-               let prompt = MealIdeas.prompt(days: days) {
+               let prompt = MealIdeas.prompt(days: days.filter { $0 >= today }, evenings: eveningsToSay) {
                 Section {
                     Button("Ask for meal ideas") {
                         IntentInbox.shared.pendingAsk = HandedAsk(prompt, for: .mealIdeas)
                     }
                 } footer: {
-                    FooterText("Asks \(model.brain(for: .mealIdeas).kind.noun) in Ask for dinners on the empty days. Each one waits for your Confirm.")
+                    FooterText("Asks \(model.brain(for: .mealIdeas).kind.noun) in Ask for dinners on the empty days. "
+                        + (eveningsToSay.isEmpty ? "" : "It is told only whether each evening is busy or free, never what is on. ")
+                        + "Each one waits for your Confirm.")
                 }
             }
 
@@ -240,6 +246,9 @@ struct MealWeekView: View {
             }
         }
         .navigationTitle("Meals")
+        // Again for another week, and when the calendar changes.
+        .onChange(of: days, initial: true) { _, days in readEvenings(days) }
+        .onChange(of: model.events) { _, _ in readEvenings(self.days) }
         .toolbar {
             if offset != 0 {
                 ToolbarItem(placement: .primaryAction) {
@@ -264,6 +273,22 @@ struct MealWeekView: View {
         }
     }
 
+    private func readEvenings(_ days: [String]) {
+        let calendar = Calendar.current
+        guard model.vault.policy.allows(.read, on: .calendar), !model.systemRefusesCalendars,
+              let start = days.first.flatMap({ MealDay.date($0, calendar: calendar) }),
+              let end = calendar.date(byAdding: .day, value: 7, to: start) else { return rooms = [:] }
+        rooms = EveningRules.rooms(days: days, events: model.events(from: start, to: end), calendar: calendar)
+    }
+
+    /// The words the question may carry: the family's own, and Inglenook's only where the brain
+    /// that will be asked may see something of the calendar they came from.
+    private var eveningsToSay: [String: EveningRoom] {
+        let brain = model.brain(for: .mealIdeas).kind
+        let mayKnow = !brain.leavesDevice || model.vault.policy.cloudVisibility(for: .calendar, yourKey: brain.usesYourKey) > .none
+        return (mayKnow ? rooms : [:]).merging(model.meals.evenings) { _, said in said }
+    }
+
     private func repeatWeek() {
         let from = MealDay.week(of: Date(), offset: offset - 1, calendar: .current)
         let onto = days
@@ -285,6 +310,41 @@ struct MealWeekView: View {
     static func dayTitle(_ day: String) -> String {
         guard let date = MealDay.date(day, calendar: .current) else { return day }
         return date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+    }
+}
+
+/// "Evening: Busy", from the calendar or as the family said it, with a menu to change it. Not there
+/// when Calendars are off and nobody has said.
+private struct EveningRow: View {
+    @Environment(AppModel.self) private var model
+    let day: String
+    /// Inglenook's own word, from the calendar.
+    let worked: EveningRoom?
+
+    var body: some View {
+        let said = model.meals.evenings[day]
+        if let room = said ?? worked {
+            Menu {
+                Picker("Evening", selection: Binding(
+                    get: { room },
+                    set: { new in
+                        model.setMeals { book in
+                            book.evenings = EveningRules.kept(book.evenings, now: Date(), calendar: .current)
+                            // The same as Inglenook's own word is nothing to keep.
+                            book.evenings[day] = new == worked ? nil : new
+                        }
+                    })) {
+                    ForEach(EveningRoom.allCases) { Text($0.label).tag($0) }
+                }
+            } label: {
+                ValueRow("Evening", value: room.label)
+                    .contentShape(Rectangle())
+            }
+            // In the row's own ink: as a button its words would take the tint.
+            .tint(.primary)
+            .accessibilityHint("Changes how busy it is, for meal ideas")
+            .accessibilityIdentifier("meal-evening-\(day)")
+        }
     }
 }
 

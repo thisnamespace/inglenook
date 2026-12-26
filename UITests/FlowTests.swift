@@ -4,6 +4,149 @@ import XCTest
 /// projects. None of it needs a brain (AGENTS.md rule 12), so every flow runs as on a phone that
 /// can't run Apple's model. Each keeps a screenshot of every step in the test report.
 final class FlowTests: FlowTestCase {
+    /// A day out: off until switched on, ideas for who is going, and one passed over.
+    @MainActor
+    func testADayOutSuitsWhoIsGoing() throws {
+        try launch(arguments: ["-InglenookSeedBoard"])
+        app.buttons["More"].firstMatch.tap()
+        let entry = app.buttons["Days out"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "Today's More menu has no Days out.")
+        entry.tap()
+        XCTAssertTrue(app.navigationBars["Days out"].waitForExistence(timeout: 5))
+        let on = app.buttons["Turn on Days out"].firstMatch
+        XCTAssertTrue(find(on, swipes: 6), "Days out doesn't start off.")
+        on.tap()
+        let look = app.buttons["Find ideas"].firstMatch
+        XCTAssertTrue(look.waitForExistence(timeout: 5))
+        look.tap()
+        // UI tests have no home area, so it says what is missing rather than finding nothing.
+        XCTAssertTrue(find(text(containing: "Inglenook doesn't know your area yet"), swipes: 6))
+        snap("Days out")
+    }
+
+    /// A gift idea in a sentence, checked, kept and marked bought.
+    @MainActor
+    func testAGiftIdeaIsKeptAndBought() throws {
+        try launch(arguments: ["-InglenookSeedBoard"])
+        app.buttons["More"].firstMatch.tap()
+        let entry = app.buttons["Gift ideas"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "Today's More menu has no Gift ideas.")
+        entry.tap()
+        XCTAssertTrue(app.navigationBars["Gift ideas"].waitForExistence(timeout: 5))
+        let field = app.descendants(matching: .any)["A gift idea"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Priya would like a blue scarf")
+        app.buttons["Read the idea"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Gift idea"].waitForExistence(timeout: 5))
+        snap("Gift idea to check")
+        app.navigationBars["Gift idea"].buttons["Add"].tap()
+        let person = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Priya")).firstMatch
+        XCTAssertTrue(person.waitForExistence(timeout: 5), "The idea has nobody to be for.")
+        person.tap()
+        let bought = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "I've bought")).firstMatch
+        XCTAssertTrue(bought.waitForExistence(timeout: 5))
+        bought.tap()
+        XCTAssertTrue(app.staticTexts["Bought and given"].waitForExistence(timeout: 5))
+        snap("Gift bought")
+    }
+
+    /// The Board's week: a summary, today marked, and the way to the week after.
+    @MainActor
+    func testTheBoardShowsAWeek() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedBills"])
+        open("Board")
+        let week = app.buttons["Week"].firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: 5), "The Board has no way to its week.")
+        week.tap()
+        XCTAssertTrue(app.staticTexts["This week"].waitForExistence(timeout: 5))
+        snap("The week")
+        app.buttons["Next week"].firstMatch.tap()
+        XCTAssertFalse(app.staticTexts["This week"].exists)
+        app.buttons["Day"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["On now"].waitForExistence(timeout: 5), "The Board didn't go back to the day.")
+    }
+
+    /// What is taken out before a brain off the device is asked: the list in Settings, with a word
+    /// of the family's own added to it, and contact details that can't be set to Keep.
+    @MainActor
+    func testAWordOfTheFamilysOwnIsTakenOut() throws {
+        try launch()
+        open("Settings")
+        let brain = button(startingWith: "Brain")
+        XCTAssertTrue(find(brain, swipes: 8))
+        brain.tap()
+        let rules = button(startingWith: "What is taken out first")
+        XCTAssertTrue(find(rules, swipes: 8), "Settings, Brain has no way to what is taken out.")
+        rules.tap()
+        XCTAssertTrue(app.navigationBars["What is taken out"].waitForExistence(timeout: 5))
+        snap("What is taken out")
+        let phones = button(startingWith: "Phone numbers")
+        XCTAssertTrue(find(phones, swipes: 4))
+        phones.tap()
+        XCTAssertTrue(app.buttons["Always remove"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Keep"].exists, "A phone number can be set to Keep.")
+        app.buttons["Always remove"].firstMatch.tap()
+        let field = app.textFields["Your own word"].firstMatch
+        XCTAssertTrue(find(field, swipes: 10))
+        field.tap()
+        field.typeText("Larch Grove\n")
+        XCTAssertTrue(button(startingWith: "Larch Grove").waitForExistence(timeout: 5), "The word isn't in the list.")
+        snap("A word of the family's own")
+    }
+
+    /// Bills and renewals, from Today and from To do: by date, the next one first, a price that went
+    /// up, and a form that opens on one.
+    @MainActor
+    func testBillsAreListedByDate() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedBills"])
+        let coming = button(startingWith: "Council tax is due in 2 days")
+        XCTAssertTrue(find(coming, swipes: 10), "Today doesn't say Council tax is coming up.")
+        XCTAssertFalse(text(containing: "£182.50").exists, "Today shows an amount.")
+        snap("Coming up on Today")
+        open("To do")
+        let row = button(startingWith: "Bills and renewals")
+        XCTAssertTrue(find(row, swipes: 10), "To do has no way into Bills and renewals.")
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Bills and renewals"].waitForExistence(timeout: 5))
+        XCTAssertTrue(text(containing: "£182.50 a month").waitForExistence(timeout: 5))
+        snap("Bills and renewals")
+        XCTAssertTrue(find(text(containing: "Up from £9.99 a month")), "The price that went up isn't said.")
+        try auditElements(labelled: ["Council tax", "Film service", "MOT", "passport"], on: "Bills and renewals")
+        XCTAssertTrue(find(text(containing: "About £")), "The list doesn't say what it comes to.")
+        snap("What it comes to")
+    }
+
+    /// A child's own screen, from the Board: today's chores, and stars traded for a reward the
+    /// parents made, then put back with Undo. Face ID isn't asked for in test mode.
+    @MainActor
+    func testAChildTradesStarsForAReward() throws {
+        try launch(arguments: ["-InglenookSeedBoard"])
+        open("Board")
+        let link = app.buttons["Pip's chores and rewards"].firstMatch
+        XCTAssertTrue(find(link, swipes: 12), "The Board has no way into Pip's chores and rewards.")
+        link.tap()
+        XCTAssertTrue(app.navigationBars["Pip"].waitForExistence(timeout: 5), "Pip's screen didn't open.")
+        XCTAssertTrue(text(containing: "17 stars").waitForExistence(timeout: 5), "Pip's stars aren't at the top.")
+        XCTAssertTrue(find(text(containing: "Feed the fish")), "Today's chore isn't on Pip's screen.")
+        snap("Pip's chores")
+        try auditElements(labelled: ["17 stars", "Feed the fish"], on: "a child's chores")
+
+        let trade = app.buttons["Trade for Choose the film"].firstMatch
+        XCTAssertTrue(find(trade, swipes: 8), "Choose the film can't be traded for, with stars to spare.")
+        XCTAssertFalse(app.buttons["Trade for Cinema trip"].exists, "Cinema trip can be traded for without enough stars.")
+        snap("Pip's rewards")
+        trade.tap()
+        let agree = app.buttons["Trade 5 stars"].firstMatch
+        XCTAssertTrue(agree.waitForExistence(timeout: 5), "Trading doesn't ask first.")
+        agree.tap()
+        XCTAssertTrue(text(containing: "Traded 5 stars for Choose the film").waitForExistence(timeout: 5))
+        snap("Traded")
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Trade for Choose the film"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Traded"].exists, "Undo left the trade in the list.")
+    }
+
     /// Calendars on, an event added by hand, changed, then deleted with its second tap.
     @MainActor
     func testAddChangeAndDeleteAnEvent() throws {

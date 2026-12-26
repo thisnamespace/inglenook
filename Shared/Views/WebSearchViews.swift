@@ -100,6 +100,9 @@ struct WebSearchSettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var perQuestion = 3
     @State private var perDay = 20
+    @State private var areaShown: String?
+    @State private var areaProblem: String?
+    @State private var findingArea = false
 
     private var ask: BrainKind { model.brain(for: .ask).kind }
 
@@ -115,6 +118,7 @@ struct WebSearchSettingsView: View {
                 } footer: {
                     FooterText("Searches go to \(WebSearch.provider(settings.kind) ?? settings.kind.name), charged to your own key. Switching off sends nothing more; the Sent log keeps what went for 30 days.")
                 }
+                nearbySection(settings)
                 capsSection(settings, kind: settings.kind, saved: true)
             } else if !WebSearch.supports(ask) {
                 Section {
@@ -153,6 +157,53 @@ struct WebSearchSettingsView: View {
         .onAppear {
             perQuestion = settings.perQuestion
             perDay = settings.perDay
+        }
+    }
+
+    /// What "near me" may say. Nothing until chosen, and it can show the exact words first.
+    private func nearbySection(_ settings: WebSearchSettings) -> some View {
+        Section {
+            Picker("Searches near me may say", selection: Binding(get: { settings.nearby }, set: { level in
+                model.setNearby(level)
+                forgetArea()
+            })) {
+                ForEach(SearchAreaLevel.allCases) { Text($0.label).tag($0) }
+            }
+            .tint(Brand.inkMuted)
+            if settings.nearby != .nothing {
+                Picker("Worked out from", selection: Binding(get: { settings.nearbyFrom }, set: { source in
+                    model.setNearby(from: source)
+                    forgetArea()
+                })) {
+                    ForEach(SearchAreaSource.allCases) { Text($0.label).tag($0) }
+                }
+                .tint(Brand.inkMuted)
+                Button(findingArea ? "Looking" : "Show me what it would say") { Task { await showArea() } }
+                    .disabled(findingArea)
+                if let areaShown { NoticeRow("\u{201C}Soft play near me\u{201D} would go as \u{201C}soft play near \(areaShown)\u{201D}.") }
+                if let areaProblem { NoticeRow(areaProblem, kind: .warning) }
+            }
+        } header: {
+            SectionHeader("Near me")
+        } footer: {
+            FooterText("Never your address, your full postcode or your exact location. Apple Maps works out the town from a point rounded to about a kilometre, and the search gets only the words you choose here. A search about a health need says your town at most.")
+        }
+    }
+
+    private func forgetArea() {
+        areaShown = nil
+        areaProblem = nil
+    }
+
+    private func showArea() async {
+        findingArea = true
+        forgetArea()
+        defer { findingArea = false }
+        do {
+            areaShown = try await model.searchArea().words(model.vault.webSearch.nearby)
+            if areaShown == nil { areaProblem = "Apple Maps gave no town for there, so a search would say nothing." }
+        } catch {
+            areaProblem = error.localizedDescription
         }
     }
 

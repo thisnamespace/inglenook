@@ -56,6 +56,18 @@ extension SearchShield {
     static func generalisingPlaces(in text: String) -> (text: String, found: [ShieldDetail]) {
         var text = text
         var found: [ShieldDetail] = []
+        for (range, general, detail) in namedPlaces(in: text) {
+            text.replaceSubrange(range, with: general)
+            found.append(detail)
+        }
+        // A name where someone works.
+        let (worked, foundWork) = removingWorkplaces(text)
+        if foundWork { found.append(.workplace) }
+        return (worked, found)
+    }
+
+    /// Each named place, last first, with the general words for it and its kind.
+    static func namedPlaces(in text: String) -> [(Range<String.Index>, String, ShieldDetail)] {
         // Right to left, so earlier ranges stay right as later ones change.
         let tokens = placeTokens(text)
         var consumedFrom = Int.max
@@ -105,20 +117,18 @@ extension SearchShield {
             consumedFrom = nameStart
             i = nameStart - 1
         }
-        for (range, general, detail) in replacements {
-            text.replaceSubrange(range, with: general)
-            found.append(detail)
-        }
-        // A name where someone works.
-        let (worked, foundWork) = removingWorkplaces(text)
-        if foundWork { found.append(.workplace) }
-        return (worked, found)
+        return replacements
     }
 
-    static func removingWorkplaces(_ text: String) -> (String, Bool) {
+    /// "works at Sample Bank": the words before it, then the name.
+    static let workplacePattern: String = {
         let contexts = workContexts.map { $0.replacingOccurrences(of: " ", with: #"\s+"#) }.joined(separator: "|")
         let name = #"(?:St\.?\s+)?[A-Z][\p{L}&'-]*(?:\s+(?:&\s+)?[A-Z][\p{L}&'-]*){0,3}"#
-        guard let regex = try? NSRegularExpression(pattern: #"\b(?i:("# + contexts + #"))\s+("# + name + #")"#) else { return (text, false) }
+        return #"\b(?i:("# + contexts + #"))\s+("# + name + #")"#
+    }()
+
+    static func removingWorkplaces(_ text: String) -> (String, Bool) {
+        guard let regex = try? NSRegularExpression(pattern: workplacePattern) else { return (text, false) }
         var result = text
         var found = false
         for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).reversed() {

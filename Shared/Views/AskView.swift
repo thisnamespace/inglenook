@@ -476,6 +476,11 @@ struct ConversationThread: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .bubbleRow()
+            if !result.removed.isEmpty {
+                TakenOutLine(details: result.removed)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .bubbleRow()
+            }
         } else if let error = exchange.error {
             Bubble(side: .inglenook) {
                 // One text with the symbol inline, so a reason of two lines or more wraps as a whole.
@@ -520,7 +525,9 @@ struct ConversationThread: View {
     private func hasRows(under exchange: AppModel.Exchange) -> Bool {
         if !exchange.pasted, let shortcut = AskShortcut.match(exchange.question),
            shortcut.isAvailable(policy: model.vault.policy) { return true }
-        guard let result = exchange.result else { return exchange.error != nil && !exchange.alternatives.isEmpty }
+        guard let result = exchange.result else {
+            return exchange.error != nil && (!exchange.alternatives.isEmpty || exchange.stoppedByShield)
+        }
         if let web = exchange.web, web.waits || !web.results.isEmpty || web.sent != nil { return true }
         if exchange.web == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id { return true }
         return !result.done.isEmpty || !result.doneForYou.isEmpty || !result.refused.isEmpty || !result.mentions.isEmpty
@@ -571,6 +578,14 @@ struct ConversationThread: View {
                 Text("\(result.proposedSkills) new skill\(result.proposedSkills == 1 ? "" : "s") proposed. Review in Settings, Skills.")
             }
         } else if exchange.error != nil {
+            if exchange.stoppedByShield {
+                // Back in the field, to change and send again. There is no way to send it as it is.
+                Button("Change the words") {
+                    question = exchange.question
+                    typing = true
+                }
+                .disabled(thinking)
+            }
             // Never switched without asking: each other brain set up, one tap each.
             ForEach(exchange.alternatives, id: \.self) { brain in
                 Button("Ask \(brain.kind.noun) instead") {

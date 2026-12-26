@@ -180,11 +180,16 @@ public enum MealProposal {
 /// brain chosen for Meal ideas. Each dish it proposes is a `meals.plan` action that waits for a tap.
 public enum MealIdeas {
     /// The question for a week shown as `MealDay` stamps, such as "2027-01-04". Nil for no days.
-    public static func prompt(days: [String]) -> String? {
+    /// - Parameter evenings: how much room each evening has, one word a day and nothing about why.
+    public static func prompt(days: [String], evenings: [String: EveningRoom] = [:]) -> String? {
         guard let first = days.first, let last = days.last else { return nil }
+        let words = days.compactMap { day in evenings[day].map { "\(day) \($0.label.lowercased())" } }
+        let room = words.isEmpty ? "" : " How the evenings look: " + words.joined(separator: ", ") + ". "
+            + "On a busy one choose something on the table in 25 minutes or less, or leftovers; a slower dish suits a free one. "
+            + "Where a dinner makes enough, propose its leftovers as the next day's lunch too, if that lunch is empty."
         return "Suggest a dinner for each day from \(first) to \(last) that has none planned, "
             + "using recipes from the book where they fit and varying them through the week. "
-            + "Propose each as a \(MealProposal.planTool) action for me to confirm, and say in one short line why it suits us."
+            + "Propose each as a \(MealProposal.planTool) action for me to confirm, and say in one short line why it suits us." + room
     }
 }
 

@@ -1,0 +1,83 @@
+import Foundation
+
+/// The Board's week (Michael, 26 Dec 2026): Monday to Sunday, everyone's events by day, with the
+/// evening's meal, what is due and what to pack. Worked out each time from what was read live;
+/// nothing is kept (rule 6). Plain code, no brain (rule 12).
+public struct WeekBoard: Sendable, Equatable {
+    public struct Day: Sendable, Equatable, Identifiable {
+        /// The start of the day.
+        public let date: Date
+        public let events: [FamilyEvent]
+        /// What is planned for dinner: "Cottage pie", or "Cottage pie and Fish fingers".
+        public let dinner: String?
+        /// Bills and renewals due that day. Titles only: the Board is on show to the room.
+        public let due: [String]
+        public let needs: [EventNeed]
+        public let isToday: Bool
+        public var id: Date { date }
+
+        public var isEmpty: Bool { events.isEmpty && dinner == nil && due.isEmpty && needs.isEmpty }
+    }
+
+    public let days: [Day]
+    /// The week in a few short sentences, for the top.
+    public let summary: [String]
+
+    /// - Parameter days: the week's days, each its start (`WeekBoard.week`).
+    public static func build(days: [Date], now: Date, events: [FamilyEvent], clashes: [Clash], meals: MealPlan = MealPlan(),
+                             due: [DueItem] = [], facts: [MemoryItem] = [], people: [String] = [], calendar: Calendar) -> WeekBoard {
+        let bills = Bills.only(due)
+        let built = days.map { day -> Day in
+            let dishes = meals.meal(on: MealDay.stamp(day, calendar: calendar), at: .dinner)?.dishes.map(\.title) ?? []
+            return Day(date: day, events: WeekStrip.events(events, on: day, calendar: calendar),
+                       dinner: dishes.isEmpty ? nil : Recipients.list(dishes),
+                       due: bills.filter { $0.due.map { calendar.isDate($0, inSameDayAs: day) } ?? false }.map(\.title),
+                       needs: EventNeeds.needs(on: day, events: events, facts: facts, people: people, calendar: calendar),
+                       isToday: calendar.isDate(day, inSameDayAs: now))
+        }
+        return WeekBoard(days: built, summary: sentences(built, now: now, clashes: clashes, calendar: calendar))
+    }
+
+    /// The week's seven days, moved on or back by whole weeks, from the calendar's first weekday.
+    public static func week(of now: Date, offset: Int, calendar: Calendar) -> [Date] {
+        MealDay.week(of: now, offset: offset, calendar: calendar).compactMap { MealDay.date($0, calendar: calendar) }
+    }
+
+    /// "8 events still to come, 1 clash. Thursday is the busiest, with 4. Council tax is due on Tuesday."
+    /// This week counts from today on: what has gone needs nothing from anyone.
+    static func sentences(_ days: [Day], now: Date, clashes: [Clash], calendar: Calendar) -> [String] {
+        let today = calendar.startOfDay(for: now)
+        let ahead = days.filter { $0.date >= today }
+        guard !ahead.isEmpty else { return [] }
+        let midWeek = ahead.count < days.count
+        var sentences: [String] = []
+
+        // An event over several days is one event.
+        let ids = Set(ahead.flatMap(\.events).map(\.id))
+        if ids.isEmpty {
+            sentences.append(midWeek ? "Nothing else on this week." : "Nothing on.")
+        } else {
+            var line = ids.count == 1 ? "1 event" : "\(ids.count) events"
+            if midWeek { line += " still to come" }
+            let clashing = clashes.filter { ids.contains($0.first.id) && ids.contains($0.second.id) }.count
+            if clashing > 0 { line += clashing == 1 ? ", 1 clash" : ", \(clashing) clashes" }
+            sentences.append(line + ".")
+        }
+
+        // Only a day that stands out: two level days say nothing.
+        let counts = ahead.map { (day: $0, count: $0.events.filter { !$0.isAllDay }.count) }.sorted { $0.count > $1.count }
+        if counts.count > 1, counts[0].count >= 3, counts[0].count > counts[1].count {
+            sentences.append("\(weekday(counts[0].day.date, calendar)) is the busiest, with \(counts[0].count).")
+        }
+
+        let due = ahead.flatMap { day in day.due.map { (title: $0, day: day.date) } }
+        if due.count == 1 {
+            sentences.append("\(due[0].title): \(weekday(due[0].day, calendar)).")
+        } else if due.count > 1 {
+            sentences.append("\(due.count) bills and renewals, the first \(due[0].title) on \(weekday(due[0].day, calendar)).")
+        }
+        return sentences
+    }
+
+    private static func weekday(_ date: Date, _ calendar: Calendar) -> String { WeekShapeRules.weekday(date, calendar) }
+}

@@ -19,6 +19,10 @@ public enum TodaySummary {
         case overdue
         /// The day's own to-dos, in the list below.
         case due
+        /// The week of meals.
+        case meals
+        /// Bills and renewals.
+        case bills
     }
 
     public struct Part: Sendable, Hashable, Identifiable {
@@ -41,9 +45,12 @@ public enum TodaySummary {
     /// The parts for one day, in the order they are said. Empty when there is nothing to say, and
     /// then the line is not shown at all.
     /// - Parameter time: how a time is written, so the device's 12 or 24 hour setting decides.
+    /// - Parameter needs: what the day's events need packing (`EventNeeds`).
+    /// - Parameter dinner: what is planned for the evening.
+    /// - Parameter bills: what is inside its notice, said on today only. No amounts.
     public static func parts(day: Date, now: Date, events: [FamilyEvent], clashes: [Clash],
-                             reminders: [FamilyReminder], calendar: Calendar,
-                             time: (Date) -> String) -> [Part] {
+                             reminders: [FamilyReminder], needs: [EventNeed] = [], dinner: String? = nil, bills: [DueLine] = [],
+                             calendar: Calendar, time: (Date) -> String) -> [Part] {
         let relative = WeekStrip.relative(day, now: now, calendar: calendar)
         guard relative != .earlier, relative != .yesterday else { return [] }
         let onDay = WeekStrip.events(events, on: day, calendar: calendar)
@@ -73,6 +80,18 @@ public enum TodaySummary {
             if due > 0 {
                 parts.append(Part(text: due == 1 ? "1 to-do due" : "\(due) to-dos due", target: .due))
             }
+        }
+        if let first = needs.first {
+            // One event's things in full; more than one, how many, since the line stays short.
+            parts.append(needs.count == 1
+                ? Part(text: "Pack \(Recipients.list(first.items)) for \(shortTitle(first.title) ?? "it")", target: .event(id: first.id))
+                : Part(text: "\(needs.count) events need packing for", target: .events))
+        }
+        if let dinner, let title = shortTitle(dinner) {
+            parts.append(Part(text: "\(title) for dinner", target: .meals))
+        }
+        if relative == .today, let first = bills.first {
+            parts.append(Part(text: bills.count == 1 ? first.text : "\(bills.count) bills or renewals coming up", target: .bills))
         }
         return parts
     }

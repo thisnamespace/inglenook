@@ -19,7 +19,7 @@ public struct StarAward: Codable, Sendable, Hashable, Identifiable {
     }
 }
 
-/// What a child is saving stars for, named by the parent.
+/// The reward a child is saving stars for, as it is named and priced in the list (`StarReward`).
 public struct StarGoal: Codable, Sendable, Hashable {
     public static let maxNameLength = 40
     public static let maxTarget = 999
@@ -55,8 +55,15 @@ public struct StarBook: Codable, Sendable, Equatable {
     public private(set) var goals: [StarGoal]
     /// Stars from awards that dropped off the list, by person, so a total doesn't shrink.
     public private(set) var carried: [String: Int]
-    /// Stars spent on goals, by person.
+    /// Stars spent on rewards, by person.
     public private(set) var spent: [String: Int]
+    /// What stars can be traded for. A child's goal is the one they are saving for.
+    public private(set) var rewards: [StarReward]
+    /// What was traded, newest last. At most `maxTrades`: an older one drops off the list, and the
+    /// stars it took stay spent.
+    public private(set) var trades: [StarTrade]
+    public static let maxRewards = 50
+    public static let maxTrades = 500
 
     public init(on: Bool = false, people: [String] = []) {
         self.on = on
@@ -66,6 +73,8 @@ public struct StarBook: Codable, Sendable, Equatable {
         goals = []
         carried = [:]
         spent = [:]
+        rewards = []
+        trades = []
     }
 
     public init(from decoder: Decoder) throws {
@@ -77,6 +86,10 @@ public struct StarBook: Codable, Sendable, Equatable {
         goals = try c.decodeIfPresent([StarGoal].self, forKey: .goals) ?? []
         carried = try c.decodeIfPresent([String: Int].self, forKey: .carried) ?? [:]
         spent = try c.decodeIfPresent([String: Int].self, forKey: .spent) ?? [:]
+        trades = try c.decodeIfPresent([StarTrade].self, forKey: .trades) ?? []
+        // Goals set before there was a list of rewards join it, so nothing a child was saving for is lost.
+        rewards = try c.decodeIfPresent([StarReward].self, forKey: .rewards)
+            ?? goals.map { StarReward(name: $0.name, stars: $0.target, person: $0.person) }
     }
 
     public static let off = StarBook()
@@ -124,16 +137,19 @@ public struct StarBook: Codable, Sendable, Equatable {
         awards.removeAll { $0.id == id }
     }
 
-    /// Clears one person's stars, or everyone's. Goals and who collects stay.
+    /// Clears one person's stars and what they traded, or everyone's. Rewards, goals and who
+    /// collects stay.
     public mutating func reset(_ person: String? = nil) {
         if let person {
             awards.removeAll { $0.person == person }
             carried[person] = nil
             spent[person] = nil
+            trades.removeAll { $0.person == person }
         } else {
             awards = []
             carried = [:]
             spent = [:]
+            trades = []
         }
     }
 
@@ -169,12 +185,80 @@ public struct StarBook: Codable, Sendable, Equatable {
         return "\(min(total(for: person), goal.target)) of \(goal.target)"
     }
 
-    /// Spends the goal's target and keeps the rest. False when there aren't enough stars yet.
+    // MARK: Rewards
+
+    /// What this person may trade for, the fewest stars first.
+    public func rewards(for person: String) -> [StarReward] {
+        rewards.filter { $0.person == nil || $0.person == person }
+            .sorted { ($0.stars, $0.name) < ($1.stars, $1.name) }
+    }
+
+    /// Adds a reward, or changes the one with its id. A child saving for it goes on saving for it,
+    /// at its new name and price. One with no name is not kept.
+    public mutating func setReward(_ reward: StarReward) {
+        guard !reward.name.isEmpty else { return }
+        guard let index = rewards.firstIndex(where: { $0.id == reward.id }) else {
+            if rewards.count < StarBook.maxRewards { rewards.append(reward) }
+            return
+        }
+        let old = rewards[index]
+        rewards[index] = reward
+        for goal in goals where StarBook.matches(goal, old) {
+            let stillTheirs = reward.person == nil || reward.person == goal.person
+            setGoal(stillTheirs ? StarGoal(person: goal.person, name: reward.name, target: reward.stars) : nil, for: goal.person)
+        }
+    }
+
+    /// Takes a reward off the list. Nobody is saving for it any more; what was traded stays.
+    public mutating func deleteReward(_ id: StarReward.ID) {
+        guard let reward = rewards.first(where: { $0.id == id }) else { return }
+        rewards.removeAll { $0.id == id }
+        goals.removeAll { StarBook.matches($0, reward) }
+    }
+
+    /// Whether this is the reward the person is saving for.
+    public func isSaving(_ person: String, for reward: StarReward) -> Bool {
+        goal(for: person).map { StarBook.matches($0, reward) } ?? false
+    }
+
+    /// Saves for a reward, or for nothing in particular.
+    public mutating func save(_ person: String, for reward: StarReward?) {
+        setGoal(reward.map { StarGoal(person: person, name: $0.name, target: $0.stars) }, for: person)
+    }
+
+    private static func matches(_ goal: StarGoal, _ reward: StarReward) -> Bool {
+        goal.name == reward.name && goal.target == reward.stars && (reward.person == nil || reward.person == goal.person)
+    }
+
+    /// How many more stars this person needs for it: 0 when they have enough.
+    public func needed(for reward: StarReward, by person: String) -> Int {
+        max(0, reward.stars - total(for: person))
+    }
+
+    /// Trades a person's stars for a reward: takes its stars off, keeps the rest and notes what was
+    /// traded. Nil when they don't collect stars, it isn't theirs, or they haven't enough yet.
     @discardableResult
-    public mutating func claim(goalFor person: String) -> Bool {
-        guard let goal = goal(for: person), total(for: person) >= goal.target else { return false }
-        spent[person, default: 0] += goal.target
-        return true
+    public mutating func trade(_ id: StarReward.ID, for person: String, on date: Date, calendar: Calendar) -> StarTrade? {
+        guard collects(person), let reward = rewards(for: person).first(where: { $0.id == id }),
+              needed(for: reward, by: person) == 0 else { return nil }
+        let trade = StarTrade(person: person, name: reward.name, stars: reward.stars, day: StarBook.stamp(date, calendar: calendar))
+        spent[person, default: 0] += trade.stars
+        trades.append(trade)
+        if trades.count > StarBook.maxTrades { trades.removeFirst(trades.count - StarBook.maxTrades) }
+        return trade
+    }
+
+    /// Gives back the stars a trade took, and forgets it.
+    public mutating func undoTrade(_ id: StarTrade.ID) {
+        guard let trade = trades.first(where: { $0.id == id }) else { return }
+        trades.removeAll { $0.id == id }
+        let left = max(0, (spent[trade.person] ?? 0) - trade.stars)
+        spent[trade.person] = left == 0 ? nil : left
+    }
+
+    /// What a person traded, newest first.
+    public func trades(for person: String) -> [StarTrade] {
+        trades.filter { $0.person == person }.reversed()
     }
 
     // MARK: Days

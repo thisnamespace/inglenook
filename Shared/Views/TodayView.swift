@@ -3,6 +3,9 @@ import SwiftUI
 
 struct TodayView: View {
     @Environment(AppModel.self) private var model
+    /// The week of meals, and Bills and renewals, opened from the line at the top.
+    @State private var showingMeals = false
+    @State private var showingBills = false
     @State private var message: String?
     /// Whether `message` is a refusal or a failure, for the banner's symbol.
     @State private var messageIsProblem = false
@@ -16,6 +19,8 @@ struct TodayView: View {
     @State private var showingNow = false
     @State private var sitting = false
     @State private var findingTime = false
+    @State private var findingDayOut = false
+    @State private var showingGifts = false
     @State private var sharingDay = false
     /// Set after each Confirm: success when it ran, a warning when it was refused or failed.
     @State private var confirmFeedback: ConfirmFeedback?
@@ -169,6 +174,9 @@ struct TodayView: View {
                 case .tidy: TidyView()
                 }
             }
+            .navigationDestination(isPresented: $showingMeals) { MealWeekView() }
+            .navigationDestination(isPresented: $showingBills) { BillsView() }
+            .navigationDestination(isPresented: $showingGifts) { GiftsView() }
             .asksFromHere()
             // Moves the now line and the countdowns along while Today is on screen.
             .task {
@@ -256,6 +264,7 @@ struct TodayView: View {
             .sheet(isPresented: $showingNow) { NowView() }
             .sheet(isPresented: $sharingDay) { DayShareSheet() }
             .sheet(isPresented: $sitting) { SitWithMeView() }
+            .sheet(isPresented: $findingDayOut) { DaysOutView() }
             .sheet(isPresented: $findingTime, onDismiss: { Task { await model.refresh() } }) { FindTimeView() }
             // "Read this in Inglenook": Capture picks the item up. If Capture is off, it is dropped unread.
             .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
@@ -342,12 +351,11 @@ struct TodayView: View {
             }
         }
         // The rest in one menu, as in Apple's apps, so the bar keeps to what's used most.
-        if model.captureOn || calendarOn || !tools.isEmpty {
-            ToolbarItem(placement: .primaryAction) {
-                moreMenu
-            }
-            .keptInBar(first: false)
+        // Always there: gift ideas need no source.
+        ToolbarItem(placement: .primaryAction) {
+            moreMenu
         }
+        .keptInBar(first: false)
         if calendarOn {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -372,6 +380,12 @@ struct TodayView: View {
                 }
                 .accessibilityHint("Finds when everyone is free")
                 Button {
+                    findingDayOut = true
+                } label: {
+                    Label("Days out", systemImage: "figure.walk")
+                }
+                .accessibilityHint("Ideas that suit who is going, with drive times")
+                Button {
                     sharingDay = true
                 } label: {
                     Label("Share the day", systemImage: "square.and.arrow.up")
@@ -383,6 +397,11 @@ struct TodayView: View {
                 } label: {
                     Label("Capture", systemImage: "text.viewfinder")
                 }
+            }
+            Button {
+                showingGifts = true
+            } label: {
+                Label("Gift ideas", systemImage: "gift")
             }
             // Clean up, Find and Tidy are things to do, so they are here and not in Settings.
             if !tools.isEmpty {
@@ -438,7 +457,12 @@ struct TodayView: View {
     @ViewBuilder private var summarySection: some View {
         let parts = TodaySummary.parts(day: selectedDay, now: now,
                                        events: calendarOn ? shownEvents : [], clashes: calendarOn ? shownClashes : [],
-                                       reminders: model.reminders, calendar: .current,
+                                       reminders: model.reminders,
+                                       needs: calendarOn ? EventNeeds.needs(on: selectedDay, events: shownEvents, facts: model.vault.memory,
+                                                                            people: model.vault.people, calendar: .current) : [],
+                                       dinner: model.meals.plan.meal(on: MealDay.stamp(selectedDay, calendar: .current), at: .dinner)?
+                                           .dishes.first?.title,
+                                       bills: model.billsComingUp, calendar: .current,
                                        time: { $0.formatted(date: .omitted, time: .shortened) })
         if !parts.isEmpty {
             // A header with no rows: a row has iOS's minimum row height, which pushed the first
@@ -470,6 +494,10 @@ struct TodayView: View {
             openTab(.toDo)
         case .due:
             scrollTarget = WeekStrip.reminders(model.reminders, on: selectedDay, calendar: .current).first?.id
+        case .meals:
+            showingMeals = true
+        case .bills:
+            showingBills = true
         }
     }
 
@@ -547,7 +575,13 @@ struct TodayView: View {
             }
         }
 
+        HowWasItSection()
+
+        GiftPromptSection()
+
         MealsTodaySection()
+
+        BillsTodaySection()
 
         if !model.extraSupport.asked {
             ExtraSupportQuestion()

@@ -113,6 +113,6 @@ struct ToDoTests {
     @Test func aChoreIsAReminderThatRepeats() {
         #expect(reminder("a", "Feed the cat", repeats: .daily).isChore)
         #expect(!reminder("g", "Buy stamps").isChore)
-        #expect(ReminderRepeat.choices.map(\.label) == ["Never", "Every day", "Every week", "Every 2 weeks", "Every month", "Every year"])
+        #expect(ReminderRepeat.choices.map(\.label) == ["Never", "Every day", "Every week", "Every 2 weeks", "Every month", "Every 3 months", "Every year"])
     }
 }

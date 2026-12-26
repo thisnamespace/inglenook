@@ -52,6 +52,16 @@ struct KeyVault {
         return try create()
     }
 
+    /// Asks for Face ID, Touch ID or the passcode again, for something only the phone's owner may
+    /// agree to while Inglenook is open, such as a child trading stars. Reads no key. False when it
+    /// was cancelled or can't be asked.
+    static func ownerAgrees(to reason: String) async -> Bool {
+        let context = LAContext()
+        context.localizedFallbackTitle = "Use Passcode"
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return false }
+        return (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
+    }
+
     /// Deletes the vault key and makes a new one, for Erase: whatever the old key sealed, a copy
     /// of the file included, can't be opened by this phone again. Deleting needs no Face ID; the
     /// new key is behind it as the old one was.

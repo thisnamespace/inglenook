@@ -16,6 +16,8 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
     /// Check-in history: the patterns Inglenook counts from it, and the changes it or a brain
     /// suggests. Never a fact in Memory; see `CheckInPatterns` and `CheckInTrials`.
     case checkIns
+    /// "How was it?" after a day out: likes offered for someone's profile (`OutingBook`).
+    case daysOut
 
     /// Who a fact was learned from, given who proposed it. An email wins over everything else.
     public init(proposer: Proposer, fromMail: Bool) {
@@ -40,6 +42,7 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
         case .family: "Family phones"
         case .capture: "Capture"
         case .checkIns: "Check-ins"
+        case .daysOut: "Days out"
         }
     }
 
@@ -54,6 +57,7 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
         case .family: "a family member's phone"
         case .capture: "a capture"
         case .checkIns: "your check-ins"
+        case .daysOut: "days out you rated"
         }
     }
 

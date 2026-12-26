@@ -15,6 +15,8 @@ public enum NudgeKind: String, Codable, Sendable, CaseIterable {
     case birthday
     /// Ten minutes before the time to leave for an event with a place. Needs Travel times on.
     case leaveBy
+    /// A bill or a renewal, as its notice begins (`BillNudges`).
+    case bills
 
     public var label: String {
         switch self {
@@ -22,6 +24,7 @@ public enum NudgeKind: String, Codable, Sendable, CaseIterable {
         case .choresOverdue: "Chores overdue"
         case .birthday: "Birthdays with nothing planned"
         case .leaveBy: "Time to leave"
+        case .bills: "Bills and renewals"
         }
     }
 }
@@ -32,8 +35,11 @@ public struct NudgeSettings: Codable, Sendable, Hashable {
     public var choresOverdue: Bool
     public var birthday: Bool
     public var leaveBy: Bool
+    public var bills: Bool
 
-    public init(newClash: Bool = false, choresOverdue: Bool = false, birthday: Bool = false, leaveBy: Bool = false) {
+    public init(newClash: Bool = false, choresOverdue: Bool = false, birthday: Bool = false, leaveBy: Bool = false,
+                bills: Bool = false) {
+        self.bills = bills
         self.newClash = newClash
         self.choresOverdue = choresOverdue
         self.birthday = birthday
@@ -47,6 +53,7 @@ public struct NudgeSettings: Codable, Sendable, Hashable {
         choresOverdue = try c.decodeIfPresent(Bool.self, forKey: .choresOverdue) ?? false
         birthday = try c.decodeIfPresent(Bool.self, forKey: .birthday) ?? false
         leaveBy = try c.decodeIfPresent(Bool.self, forKey: .leaveBy) ?? false
+        bills = try c.decodeIfPresent(Bool.self, forKey: .bills) ?? false
     }
 
     public static let off = NudgeSettings()
@@ -57,6 +64,7 @@ public struct NudgeSettings: Codable, Sendable, Hashable {
         case .choresOverdue: choresOverdue
         case .birthday: birthday
         case .leaveBy: leaveBy
+        case .bills: bills
         }
     }
 
@@ -66,6 +74,7 @@ public struct NudgeSettings: Codable, Sendable, Hashable {
         case .choresOverdue: choresOverdue = on
         case .birthday: birthday = on
         case .leaveBy: leaveBy = on
+        case .bills: bills = on
         }
     }
 

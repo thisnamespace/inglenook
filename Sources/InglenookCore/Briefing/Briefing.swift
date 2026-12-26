@@ -66,11 +66,15 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// place, so the widget, Siri and the background nudges leave them out as Today does. Calendar
     /// identifiers only, never a name or an event (Michael's decision, 26 Dec 2026). Nil when none.
     public var hiddenCalendars: [String: String]?
+    /// What is due next, for the bills widget: the days, and the titles only at `.details`. Never an
+    /// amount (Michael's decision, 26 Dec 2026). Nil when nothing is due or Reminders are off.
+    public var bills: [LockScreenBill]?
 
     public init(level: BriefingLevel = .off, hour: Int = 7, minute: Int = 0, personTags: [String: String] = [:],
                 remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil, checkIns: [LockScreenCheckIn]? = nil,
                 leaveBy: [String: Date]? = nil, weekCycle: WeekCycle? = nil, meals: LockScreenMeals? = nil,
-                hiddenCalendars: [String: String]? = nil) {
+                hiddenCalendars: [String: String]? = nil, bills: [LockScreenBill]? = nil) {
+        self.bills = bills
         self.meals = meals
         self.hiddenCalendars = hiddenCalendars?.isEmpty == false ? hiddenCalendars : nil
         self.leaveBy = leaveBy
@@ -98,6 +102,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         weekCycle = try? c.decodeIfPresent(WeekCycle.self, forKey: .weekCycle)
         meals = try? c.decodeIfPresent(LockScreenMeals.self, forKey: .meals)
         hiddenCalendars = try? c.decodeIfPresent([String: String].self, forKey: .hiddenCalendars)
+        bills = try? c.decodeIfPresent([LockScreenBill].self, forKey: .bills)
     }
 
     public static let off = LockScreenSettings()

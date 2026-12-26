@@ -14,6 +14,9 @@ struct ContinueInClaudeSection: View {
     let disabled: Bool
     @State private var prepared: PreparedHandover?
     @State private var pasting = false
+    @State private var cleaning = false
+    /// Why the shield left nothing to share.
+    @State private var stopped: String?
 
     struct PreparedHandover: Identifiable {
         let id = UUID()
@@ -24,7 +27,11 @@ struct ContinueInClaudeSection: View {
         Section {
             Button {
                 Task {
-                    if let handover = await model.handover() { prepared = PreparedHandover(handover: handover) }
+                    do {
+                        if let handover = try await model.handover() { prepared = PreparedHandover(handover: handover) }
+                    } catch {
+                        stopped = error.localizedDescription
+                    }
                 }
             } label: {
                 Label("Continue in Claude", systemImage: "arrow.up.right")
@@ -34,12 +41,23 @@ struct ContinueInClaudeSection: View {
             } label: {
                 Label("Paste Claude's answer", systemImage: "doc.on.clipboard")
             }
+            Button {
+                cleaning = true
+            } label: {
+                Label("Clean text for Claude", systemImage: "checkmark.shield")
+            }
         } footer: {
             FooterText("Continue in Claude shows you what it would share, then opens the share sheet for the Claude app. Only what you share with cloud brains goes.")
         }
         .disabled(disabled)
+        .alert("Nothing to share", isPresented: Binding(get: { stopped != nil }, set: { if !$0 { stopped = nil } })) {
+            Button("OK") { stopped = nil }
+        } message: {
+            Text(stopped ?? "")
+        }
         .sheet(item: $prepared) { HandoverPreview(handover: $0.handover) }
         .sheet(isPresented: $pasting) { PasteAnswerSheet() }
+        .sheet(isPresented: $cleaning) { CleanForClaudeView() }
     }
 }
 
@@ -64,6 +82,7 @@ struct HandoverPreview: View {
                 Section {
                     BoundaryBadge(leavesTo: "Claude app")
                     Text(shared)
+                    TakenOutLine(details: handover.removed)
                     if !handover.includesAnswers {
                         Text("Inglenook's answers are left out: they were worked out on this device and may use more than you share with cloud brains.")
                     }

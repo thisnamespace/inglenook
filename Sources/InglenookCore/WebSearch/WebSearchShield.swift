@@ -30,6 +30,8 @@ public struct CleanSearch: Sendable, Hashable, Codable {
     public var removed: [ShieldDetail]
     /// False when only plain code cleaned it, because you said "search anyway".
     public var byModel: Bool
+    /// The town or start of a postcode plain code put in after the shield (`SearchArea`), if any.
+    public var area: String?
 
     public init(text: String, removed: [ShieldDetail], byModel: Bool) {
         self.text = text

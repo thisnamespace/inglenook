@@ -73,13 +73,13 @@ public enum BrainKeyCheck {
     }
 
     /// What Settings says after a check that failed, in words that name the likely cause.
-    public static func problem(_ error: Error, kind: BrainKind) -> String {
+    public static func problem(_ error: Error, kind: BrainKind, address: String = "") -> String {
         if let error = error as? BrainError {
             switch error {
             case .missingAPIKey:
                 return "Type or save a key first."
             case .badHost:
-                return "That isn't an address Inglenook can use. Try something like 192.168.1.20:11434."
+                return HostName.problem(with: address) ?? "That isn't an address Inglenook can use. Try something like 192.168.1.20:11434."
             case .provider(let status, _) where status == 401 || status == 403:
                 return "\(kind.name) refused the key (\(status)). Check it was copied whole, and that it hasn't been deleted or run out of credit."
             case .provider(let status, _):
@@ -91,6 +91,7 @@ public enum BrainKeyCheck {
         if let error = error as? NetworkGuardError, case .hostNotAllowed(let host) = error {
             return "Inglenook may not contact \(host) with this brain chosen."
         }
+        if kind == .ollama { return "Couldn't reach \(kind.name). \(HostName.problem(with: address) ?? HostName.unreachable(address))" }
         return "Couldn't reach \(kind.name). \(error.localizedDescription)"
     }
 }

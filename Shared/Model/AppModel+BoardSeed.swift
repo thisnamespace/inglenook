@@ -41,8 +41,13 @@ enum BoardSeed {
                 vault.stars.award(for: chore, person: "Pip", on: then, calendar: .current)
             }
         }
-        vault.stars.setGoal(StarGoal(person: "Pip", name: "Cinema trip", target: 20), for: "Pip")
+        let trip = StarReward(name: "Cinema trip", stars: 20)
+        for reward in [StarReward(name: "Choose the film", stars: 5), StarReward(name: "Later bedtime", stars: 10, person: "Pip"), trip] {
+            vault.stars.setReward(reward)
+        }
+        vault.stars.save("Pip", for: trip)
         vault.weekCycle.on = true
+        if hasBills { vault.due = billNotes }
         return vault
     }
 
@@ -92,7 +97,28 @@ enum BoardSeed {
             item("form", "Sign the school trip form", who: "Ella", days: -1),
             item("milk", "Order the milk", who: nil),
             item("boiler", "Book the boiler service", who: nil, days: nil),
-        ]
+        ] + (hasBills ? bills(today: today, calendar: calendar) : [])
     }
+
+    /// "-InglenookSeedBills" beside the seed: two bills, an MOT and a passport, all invented.
+    static var hasBills: Bool { ProcessInfo.processInfo.arguments.contains("-InglenookSeedBills") }
+
+    private static func bills(today: Date, calendar: Calendar) -> [FamilyReminder] {
+        func bill(_ id: String, _ title: String, days: Int, repeats: ReminderRepeat = .never) -> FamilyReminder {
+            FamilyReminder(id: "seed-\(id)", title: title, due: calendar.date(byAdding: .day, value: days, to: today),
+                           listID: "seed-bills", listTitle: DueList.renewals.title, repeats: repeats)
+        }
+        return [bill("tax", "Council tax", days: 2, repeats: .monthly), bill("films", "Film service", days: 12, repeats: .monthly),
+                bill("mot", "MOT", days: 25, repeats: .yearly), bill("passport", "Pip's passport", days: 80)]
+    }
+
+    /// What Inglenook adds to them: the kind and, for some, a price.
+    private static let billNotes: [String: DueExtras] = [
+        "seed-tax": DueExtras(kind: .bill, price: Price(pence: 18_250, period: .monthly)),
+        "seed-films": DueExtras(kind: .subscription, price: Price(pence: 1_099, period: .monthly), service: "Film service",
+                                was: Price(pence: 999, period: .monthly)),
+        "seed-mot": DueExtras(kind: .mot),
+        "seed-passport": DueExtras(kind: .passport, people: [pip.id]),
+    ]
 }
 #endif

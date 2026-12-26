@@ -73,20 +73,112 @@ struct StarsTests {
         #expect(book.total(for: "Sam") == 4)
     }
 
-    @Test func claimingSpendsTheTargetAndKeepsTheRest() {
+    @Test func tradingTakesTheStarsAndKeepsTheRest() throws {
         var book = book
-        book.setGoal(StarGoal(person: "Sam", name: "Cinema trip", target: 3), for: "Sam")
+        let film = StarReward(name: "Choose the film", stars: 3)
+        book.setReward(film)
+        book.save("Sam", for: film)
         for day in 10...14 {
             book.award(for: "bins", person: "Sam", on: date("2026-12-\(day)T10:00:00Z"), calendar: london)
         }
         #expect(book.progress(for: "Sam") == "3 of 3")
-        let claimed = book.claim(goalFor: "Sam")
-        #expect(claimed)
+        #expect(book.needed(for: film, by: "Sam") == 0)
+        let made = book.trade(film.id, for: "Sam", on: date("2026-12-14T18:00:00Z"), calendar: london)
+        let trade = try #require(made)
+        #expect(trade.day == "2026-12-14")
         #expect(book.total(for: "Sam") == 2)
         #expect(book.progress(for: "Sam") == "2 of 3")
-        let again = book.claim(goalFor: "Sam")
-        #expect(!again)
+        #expect(book.trades(for: "Sam") == [trade])
+        // Not enough now, so nothing is taken.
+        let again = book.trade(film.id, for: "Sam", on: date("2026-12-14T18:01:00Z"), calendar: london)
+        #expect(again == nil)
+        #expect(book.total(for: "Sam") == 2)
+        #expect(book.needed(for: film, by: "Sam") == 1)
+        // Undo gives them back, once.
+        book.undoTrade(trade.id)
+        book.undoTrade(trade.id)
+        #expect(book.total(for: "Sam") == 5)
+        #expect(book.trades(for: "Sam").isEmpty)
         #expect(book.progress(for: "Ella") == nil)
+    }
+
+    @Test func aRewardForOneChildIsNotTheOthers() {
+        var book = book
+        book.setReward(StarReward(name: "Later bedtime", stars: 5, person: "Ella"))
+        book.setReward(StarReward(name: "Choose the film", stars: 2))
+        #expect(book.rewards(for: "Ella").map(\.name) == ["Choose the film", "Later bedtime"])
+        #expect(book.rewards(for: "Sam").map(\.name) == ["Choose the film"])
+        let hers = book.rewards(for: "Ella")[1]
+        for day in 10...16 {
+            book.award(for: "bins", person: "Sam", on: date("2026-12-\(day)T10:00:00Z"), calendar: london)
+        }
+        let taken = book.trade(hers.id, for: "Sam", on: date("2026-12-16T18:00:00Z"), calendar: london)
+        #expect(taken == nil)
+        // Someone who doesn't collect stars can't trade, whatever is on the list.
+        let alex = book.trade(book.rewards(for: "Alex")[0].id, for: "Alex", on: date("2026-12-16T18:00:00Z"), calendar: london)
+        #expect(alex == nil)
+    }
+
+    @Test func changingARewardKeepsWhoIsSavingForIt() {
+        var book = book
+        var trip = StarReward(name: "Cinema trip", stars: 20)
+        book.setReward(trip)
+        book.save("Sam", for: trip)
+        #expect(book.isSaving("Sam", for: trip))
+        trip = StarReward(id: trip.id, name: "Cinema and popcorn", stars: 25)
+        book.setReward(trip)
+        #expect(book.goal(for: "Sam")?.name == "Cinema and popcorn")
+        #expect(book.goal(for: "Sam")?.target == 25)
+        #expect(book.rewards.count == 1)
+        // Made Ella's, it is no longer what Sam is saving for.
+        book.setReward(StarReward(id: trip.id, name: "Cinema and popcorn", stars: 25, person: "Ella"))
+        #expect(book.goal(for: "Sam") == nil)
+        book.save("Ella", for: book.rewards[0])
+        book.deleteReward(trip.id)
+        #expect(book.rewards.isEmpty)
+        #expect(book.goal(for: "Ella") == nil)
+        // A reward with no name isn't kept.
+        book.setReward(StarReward(name: "  ", stars: 5))
+        #expect(book.rewards.isEmpty)
+    }
+
+    /// A book saved before there were rewards: its goals become them, once.
+    @Test func oldGoalsBecomeRewards() throws {
+        let old = #"{"on":true,"people":["Sam"],"goals":[{"person":"Sam","name":"Cinema trip","target":20}],"spent":{"Sam":4}}"#
+        let book = try JSONDecoder().decode(StarBook.self, from: Data(old.utf8))
+        #expect(book.rewards(for: "Sam").map(\.name) == ["Cinema trip"])
+        #expect(book.isSaving("Sam", for: book.rewards[0]))
+        let again = try JSONDecoder().decode(StarBook.self, from: JSONEncoder().encode(book))
+        #expect(again == book)
+    }
+
+    @Test func resettingAPersonForgetsTheirTrades() {
+        var book = book
+        let film = StarReward(name: "Choose the film", stars: 1)
+        book.setReward(film)
+        for person in ["Sam", "Ella"] {
+            book.award(for: "bins-\(person)", person: person, on: date("2026-12-15T10:00:00Z"), calendar: london)
+            book.trade(film.id, for: person, on: date("2026-12-15T11:00:00Z"), calendar: london)
+        }
+        book.reset("Sam")
+        #expect(book.trades(for: "Sam").isEmpty)
+        #expect(book.trades(for: "Ella").count == 1)
+        #expect(book.rewards.count == 1)
+    }
+
+    @Test func aChildsListIsTodayThenLaterThisWeek() {
+        let now = date("2026-12-15T16:00:00Z")
+        func item(_ id: String, _ due: String?, person: String? = "Sam", done: Bool = false) -> FamilyReminder {
+            FamilyReminder(id: id, title: id, due: due.map(date), listID: "list", person: person, repeats: .weekly, isDone: done)
+        }
+        let list = ChildChores.build([
+            item("next week", "2026-12-22T09:00:00Z"), item("saturday", "2026-12-19T09:00:00Z"),
+            item("tonight", "2026-12-15T19:00:00Z"), item("late", "2026-12-13T09:00:00Z"), item("any day", nil),
+            item("tomorrow", "2026-12-16T00:00:00Z"), item("Ella's", "2026-12-15T09:00:00Z", person: "Ella"),
+            item("done", "2026-12-15T09:00:00Z", done: true), item("no one's", "2026-12-15T09:00:00Z", person: nil),
+        ], person: "Sam", now: now, calendar: london)
+        #expect(list.today.map(\.id) == ["late", "tonight", "any day"])
+        #expect(list.later.map(\.id) == ["tomorrow", "saturday"])
     }
 
     @Test func goalsAreTidied() {

@@ -82,7 +82,7 @@ struct ConnectionsView: View {
         switch manifest.id {
         case .calendar, .reminders, .photos, .health, .messages, .mail, .invites, .shortcuts: return .apple
         // Apple Maps gets the start and end of each journey.
-        case .travel: return .beyond
+        case .travel, .weather, .daysOut: return .beyond
         default: return .own
         }
     }
@@ -103,6 +103,8 @@ struct ConnectionsView: View {
         case .checkIns: "checkmark.bubble"
         case .profiles: "person.crop.circle"
         case .travel: "car"
+        case .weather: "cloud.sun"
+        case .daysOut: "figure.walk"
         case .meals: "fork.knife"
         case .health: "heart"
         case .foodLabels: "barcode"
@@ -388,6 +390,15 @@ struct BrainSettingsView: View {
                 FooterText(footer(for: brain.kind) + " Used by every feature that hasn't a brain of its own below.")
             }
 
+            Section {
+                ValueRow("Your words go to", value: BrainSends.destination(of: brain))
+                NavigationLink("What is taken out first") { ShieldRulesView() }
+            } footer: {
+                FooterText(brain.kind.leavesDevice
+                    ? "Contact details, account numbers and family names are swapped for labels on this device before anything goes, and put back in the answer. If that can't finish, nothing is sent."
+                    : "Nothing leaves with this brain. A brain off this device gets labels in place of contact details, account numbers and family names.")
+            }
+
             // What it gives and what it risks, before a key or an address is asked for.
             Section {
                 ChoiceNoteText(line: brain.kind.benefitLine, note: brain.kind.note)
@@ -423,9 +434,15 @@ struct BrainSettingsView: View {
                         .urlKeyboard()
                     Button(checking ? "Checking" : "Check connection") { check() }
                         .disabled(checking || brain.ollamaHost.trimmingCharacters(in: .whitespaces).isEmpty)
-                    if let checkResult { NoticeRow(checkResult, kind: checkWorked ? .done : .problem) }
+                    if let checkResult {
+                        NoticeRow(checkResult, kind: checkWorked ? .done : .problem)
+                    } else if let problem = HostName.problem(with: brain.ollamaHost) {
+                        NoticeRow(problem, kind: .warning)
+                    }
                 } header: {
                     SectionHeader("Ollama address on your network")
+                } footer: {
+                    FooterText("At home, such as 192.168.1.20:11434. Over Tailscale, the server's 100. address with its port, or its full name ending in .ts.net, which needs HTTPS and Serve turned on in Tailscale. Check connection lists its models.")
                 }
             }
 
@@ -516,7 +533,7 @@ struct BrainSettingsView: View {
         case .claude, .openAI, .gemini:
             return "Uses your own API key and is billed by the provider. Questions, plus the sources you share with it, go to that company's servers."
         case .ollama:
-            return "A brain you run on a computer at home. Questions go over your home network only."
+            return "A brain you run on your own computer. Questions go only to the address you type, at home or over your own Tailscale network."
         }
     }
 }
@@ -873,6 +890,16 @@ struct ConnectorView: View {
                 }
             }
 
+            if manifest.id == .weather {
+                Section {
+                    if let problem = model.weatherProblem { NoticeRow(problem, kind: .warning) }
+                    AppleWeatherLink()
+                } footer: {
+                    FooterText("Shows on the Board, its week and Today. Apple gets your area, to about a kilometre, once an hour at most while Inglenook is open.")
+                }
+                .task(id: grant.access) { await model.syncWeather() }
+            }
+
             if manifest.id == .capture {
                 Section {
                     HowThisWorksLink(paragraphs: captureFacts)
@@ -1114,6 +1141,11 @@ struct PeopleView: View {
 
             Section {
                 NavigationLink {
+                    GiftsView()
+                } label: {
+                    ValueRow("Gift ideas, only for you", value: "\(model.vault.gifts.ideas.count)")
+                }
+                NavigationLink {
                     StarsSettingsView()
                 } label: {
                     ValueRow("Chore stars", value: model.vault.stars.on ? "On" : "Off")
@@ -1222,7 +1254,8 @@ struct BriefingSettingsView: View {
     private static let nudgeFacts = [
         "A clash that wasn't there before, chores past their date, or a birthday in the next 3 days with nothing else planned.",
         "Each comes once, at the morning notification time, and is worked out when you open Inglenook.",
-        "Time to leave comes 10 minutes before the leave-by time for an event with a place, and needs leave-by times on in Settings, Travel."
+        "Time to leave comes 10 minutes before the leave-by time for an event with a place, and needs leave-by times on in Settings, Travel.",
+        "Bills and renewals come when each one's notice starts, such as 3 days before a bill or 30 before an MOT. They never say an amount."
     ]
 
     /// How much a nudge says, which follows the briefing level.
@@ -1296,6 +1329,32 @@ struct KnowsView: View {
             CheckInsKnownSection()
             KnowsProfilesSections()
             EventOwnersKnownSection()
+            BillsKnownSection()
+
+            if model.vault.gifts != .empty || model.vault.collections != .empty {
+                Section {
+                    NavigationLink { GiftsView() } label: { ValueRow("Gift ideas", value: "\(model.vault.gifts.ideas.count)") }
+                    ForEach(model.vault.collections.collections) { collection in
+                        NavigationLink { CollectionView(collectionID: collection.id) } label: {
+                            ValueRow("\(collection.owner): \(collection.name)", value: "\(collection.items.count)")
+                        }
+                    }
+                } header: {
+                    SectionHeader("Gifts and collections")
+                } footer: {
+                    FooterText("What you typed, scanned or read from a catalogue. No AI sees these, and what you've bought is yours alone.")
+                }
+            }
+
+            if model.vault.outings != .empty {
+                Section {
+                    NavigationLink { OutingHistoryView() } label: {
+                        ValueRow("Days out", value: "\(model.vault.outings.outings.count)")
+                    }
+                } footer: {
+                    FooterText("Where you went, who went and how each person liked it, and ideas you passed over. No AI sees these.")
+                }
+            }
 
             // Where you were when Inglenook locked, waiting to be put back (Michael's decision, 23 Dec 2026).
             if let kept = model.vault.keptPlace {

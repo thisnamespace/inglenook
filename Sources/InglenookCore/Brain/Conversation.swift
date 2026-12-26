@@ -70,4 +70,12 @@ public struct Conversation: Codable, Sendable, Equatable {
         copy.turns = turns.map { ConversationTurn(role: $0.role, text: transform($0.text)) }
         return copy
     }
+
+    /// The same turns with these words, one for each turn: what the shield made of them.
+    func withTexts(_ texts: [String]) -> Conversation {
+        guard texts.count == turns.count else { return Conversation() }
+        var copy = self
+        copy.turns = zip(turns, texts).map { ConversationTurn(role: $0.role, text: $1) }
+        return copy
+    }
 }

@@ -246,9 +246,12 @@ public enum BrainRequest {
 
 /// Small helpers for user-typed hosts such as "192.168.1.20:11434" or "http://homeassistant.local:8123".
 public enum HostName {
-    /// "https" when the user typed it, otherwise "http", which iOS allows on the home network only.
+    /// "https" when the user typed it, and for a Tailscale name, which iOS allows over https only.
+    /// Otherwise "http", which iOS allows on the network the device is in.
     public static func scheme(of input: String) -> String {
-        input.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("https://") ? "https" : "http"
+        let typed = input.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if typed.hasPrefix("https://") { return "https" }
+        return !typed.contains("://") && place(of: typed) == .tailnetName ? "https" : "http"
     }
 
     public static func hostAndPort(of input: String) -> String? {

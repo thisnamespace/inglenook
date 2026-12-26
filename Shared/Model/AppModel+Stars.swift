@@ -25,6 +25,21 @@ extension AppModel {
         update { $0.stars = book }
     }
 
+    /// Trades a child's stars for a reward, once the phone's owner agrees with Face ID or the
+    /// passcode: the child may be the one holding it. Nil when they didn't, or there aren't enough.
+    func tradeStars(for reward: StarReward, by person: String) async -> StarTrade? {
+        guard vault.stars.needed(for: reward, by: person) == 0 else { return nil }
+        if !isUITest {
+            guard await KeyVault.ownerAgrees(to: "Let \(person) trade \(StarWords.count(reward.stars)) for \(reward.name)") else { return nil }
+        }
+        // It may have locked, or the list may have changed, while Face ID was asked for.
+        guard state == .unlocked else { return nil }
+        var book = vault.stars
+        guard let trade = book.trade(reward.id, for: person, on: Date(), calendar: .current) else { return nil }
+        update { $0.stars = book }
+        return trade
+    }
+
     /// "12 of 20: Cinema trip", "12", or nil when this person doesn't collect stars.
     func starLine(for person: String?) -> String? {
         guard let person, vault.stars.collects(person) else { return nil }

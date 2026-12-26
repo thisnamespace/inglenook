@@ -308,6 +308,10 @@ struct ProfileEditor: View {
                 tagSection(field, in: profile)
             }
 
+            PersonOutingsSection(person: profileID)
+
+            PersonCollectionsSection(profile: profile)
+
             Section {
                 TextField("Such as gets tired after 2 hours", text: $notes, axis: .vertical)
                     .onChange(of: notes) { _, value in
@@ -335,7 +339,10 @@ struct ProfileEditor: View {
         }
         .confirmationDialog("Delete \(profile.name)'s profile?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete profile", role: .destructive) {
-                model.update { $0.profiles.people.removeAll { $0.id == profileID } }
+                model.update {
+                    $0.profiles.people.removeAll { $0.id == profileID }
+                    $0.outings.forget(profileID)
+                }
                 dismiss()
             }
         } message: {

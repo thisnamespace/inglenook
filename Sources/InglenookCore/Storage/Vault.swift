@@ -104,6 +104,17 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Settings, People, Chore stars: awards, goals and who collects them. Off by default, and no
     /// brain sees it. Travels to a new phone.
     public var stars: StarBook = .off
+    /// Days out: where the family went, who went and how each liked it, and ideas passed over. No
+    /// brain sees it. Listed in What Inglenook knows and on each person's page (rule 6).
+    public var outings: OutingBook = .empty
+    /// Settings, Brain, What is taken out: what the shield does with each kind of detail and with the
+    /// family's own words before anything goes to a brain off the device (`CloudShield`).
+    public var shield: ShieldRules = .standard
+    /// Bills and renewals: what Inglenook adds to a reminder in its due lists, such as the kind, the
+    /// price and the notice, by the reminder's identifier. Never its title or date, which stay in
+    /// Reminders. No brain sees it. Listed in What Inglenook knows, and deleted once the reminder
+    /// is gone (rule 6).
+    public var due: [String: DueExtras] = [:]
     /// Meals and groceries: recipes, the week's meals, the grocery list, the cupboard and the shop
     /// rules. Empty by default. Listed in Settings, Meals and What Inglenook knows (rule 6).
     public var meals: MealBook
@@ -122,6 +133,11 @@ public struct Vault: Codable, Sendable, Equatable {
     /// identifier (with the day, for one day of a repeating event) and a profile, nothing else of
     /// the event. Listed in What Inglenook knows, and deleted once the event is gone (rule 6).
     public var eventOwners: EventOwners = .none
+    /// Gift ideas, yours alone: never shared with family joining or shown to a brain, and nothing of
+    /// them outside the lock (`GiftBook`).
+    public var gifts: GiftBook = .empty
+    /// What each person has and wants (`CollectionBook`). "Bought" marks are yours alone.
+    public var collections: CollectionBook = .empty
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -192,8 +208,8 @@ public struct Vault: Codable, Sendable, Equatable {
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
-        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners
-        case app, webSearch
+        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, shield, outings
+        case app, webSearch, collections, gifts
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -247,6 +263,10 @@ public struct Vault: Codable, Sendable, Equatable {
         weekCycle = (try? c.decodeIfPresent(WeekCycle.self, forKey: .weekCycle)) ?? .off
         stars = (try? c.decodeIfPresent(StarBook.self, forKey: .stars)) ?? .off
         meals = (try? c.decodeIfPresent(MealBook.self, forKey: .meals)) ?? .empty
+        outings = (try? c.decodeIfPresent(OutingBook.self, forKey: .outings)) ?? .empty
+        shield = (try? c.decodeIfPresent(ShieldRules.self, forKey: .shield)) ?? .standard
+        // A note this build can't read is dropped, not the rest.
+        due = ((try? c.decodeIfPresent([String: Lenient<DueExtras>].self, forKey: .due)) ?? [:]).compactMapValues(\.value)
         keptPlace = try? c.decodeIfPresent(KeptPlace.self, forKey: .keptPlace)
         keptThread = try? c.decodeIfPresent(KeptThread.self, forKey: .keptThread)
         ledgerClearedAt = try? c.decodeIfPresent(Date.self, forKey: .ledgerClearedAt)
@@ -254,6 +274,8 @@ public struct Vault: Codable, Sendable, Equatable {
         hiddenCalendars = (try? c.decodeIfPresent(HiddenCalendars.self, forKey: .hiddenCalendars)) ?? .none
         eventOwners = (try? c.decodeIfPresent(EventOwners.self, forKey: .eventOwners)) ?? .none
         webSearch = (try? c.decodeIfPresent(WebSearchSettings.self, forKey: .webSearch)) ?? .off
+        gifts = (try? c.decodeIfPresent(GiftBook.self, forKey: .gifts)) ?? .empty
+        collections = (try? c.decodeIfPresent(CollectionBook.self, forKey: .collections)) ?? .empty
         // A vault saved before there was an owner: whoever Settings, Meals said this device was
         // becomes the owner, so Apple Health stays with the same person.
         let ownerSaved = (try? c.nestedContainer(keyedBy: ProfileBook.CodingKeys.self, forKey: .profiles))?.contains(.owner) ?? false

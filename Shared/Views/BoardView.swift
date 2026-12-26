@@ -14,6 +14,8 @@ struct BoardView: View {
     @State private var keepAwake = false
     @State private var pageWidth: CGFloat = 0
     @State private var sharing: ShareTarget?
+    /// The week in place of the day. Starts on the day each time: that is the glance the Board is for.
+    @State private var showsWeek = false
     @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -81,11 +83,22 @@ struct BoardView: View {
         let meals = model.meals.lines(on: MealDay.stamp(now, calendar: .current), for: nil, people: model.mealPeople)
         return VStack(alignment: .leading, spacing: 24) {
             header(now)
-            if twoColumns {
+            if !showsWeek { weather(now) }
+            Picker("Show", selection: $showsWeek) {
+                Text("Day").tag(false)
+                Text("Week").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: 320)
+            .accessibilityIdentifier("board.show")
+            if showsWeek {
+                WeekBoardView(width: pageWidth, now: now)
+            } else if twoColumns {
                 HStack(alignment: .top, spacing: 24) {
                     VStack(alignment: .leading, spacing: 24) { dayColumn(day, now: now) }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if !meals.isEmpty || !day.people.isEmpty {
+                    if !meals.isEmpty || !day.people.isEmpty || !model.billsComingUp.isEmpty {
                         VStack(alignment: .leading, spacing: 24) { sideColumn(day, meals: meals, now: now) }
                             .frame(width: min(360, pageWidth * 0.38), alignment: .leading)
                     }
@@ -115,6 +128,16 @@ struct BoardView: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// Today's weather, under the date.
+    @ViewBuilder private func weather(_ now: Date) -> some View {
+        if model.weather(on: now) != nil {
+            HStack(spacing: 16) {
+                WeatherLine(day: now).font(.title3)
+                AppleWeatherLink()
+            }
+        }
     }
 
     // MARK: The day
@@ -207,6 +230,18 @@ struct BoardView: View {
         if !meals.isEmpty {
             BoardSection("Meals") { mealsCard(meals) }.id("meals")
         }
+        let due = model.billsComingUp
+        if !due.isEmpty {
+            BoardSection("Coming up") {
+                VStack(alignment: .leading, spacing: 12) {
+                    // No amounts: the Board is on show to anyone in the room.
+                    ForEach(due) { line in Text(line.text).font(.title3) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .boardCard()
+            }
+            .id("bills")
+        }
         if !day.people.isEmpty {
             BoardSection("People") {
                 VStack(alignment: .leading, spacing: 16) {
@@ -251,7 +286,7 @@ struct BoardView: View {
 }
 
 /// A heading on the page with what belongs to it underneath, as a grouped list's section has.
-private struct BoardSection<Content: View>: View {
+struct BoardSection<Content: View>: View {
     let title: String
     @ViewBuilder var content: Content
 
@@ -271,7 +306,7 @@ private struct BoardSection<Content: View>: View {
     }
 }
 
-private extension View {
+extension View {
     /// A card Inglenook draws: the grouped list's row colour, no border and no shadow.
     func boardCard() -> some View {
         padding(16)
@@ -449,6 +484,16 @@ private struct BoardPersonStrip: View {
                 Text("\(Image(systemName: "star.fill")) \(stars)")
                     .font(.title3.weight(.semibold))
                     .accessibilityLabel("Stars: \(stars)")
+                // Their own screen: chores to tick, and what the stars can be traded for.
+                NavigationLink {
+                    ChildChoresView(person: strip.name ?? "")
+                } label: {
+                    Text("Chores and rewards")
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("\(name)'s chores and rewards")
             }
             if let next = strip.next {
                 VStack(alignment: .leading, spacing: 2) {

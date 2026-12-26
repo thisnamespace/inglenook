@@ -94,6 +94,9 @@ final class AppModel {
         var proposed: [PendingAction.ID] = []
         /// The brain was shown something another person wrote, such as an invitation.
         var sawOthers = false
+        /// The kinds of detail the shield took out before the question went. Empty for a turn put
+        /// back after a lock.
+        var removed: [ShieldDetail] = []
 
         /// Notes a change `ActionValidator` refused, with the source to change if a grant is why.
         mutating func refuse(_ reason: String, changeIn source: ConnectorID?) {
@@ -134,6 +137,14 @@ final class AppModel {
     /// How long each journey takes, from Apple Maps, by event id. In memory only, cleared on lock:
     /// never written to the vault (rule 6).
     var travelEstimates: [String: TravelEstimate] = [:]
+    /// The forecast, in memory only (`AppModel+Weather.swift`), and why there is none.
+    var weatherDays: [WeatherDay] = []
+    var weatherProblem: String?
+    @ObservationIgnored var weatherAsked: Date?
+    /// The home area as Apple Maps found it, for the weather and days out. In memory only.
+    @ObservationIgnored var weatherAreaFound: (name: String, point: GeoPoint)?
+    /// The town a search "near me" may name, for 10 minutes. In memory only.
+    @ObservationIgnored var searchAreaFound: (source: SearchAreaSource, area: SearchArea, at: Date)?
     /// Where this device was at the last travel lookup. In memory only.
     var lastLocation: GeoPoint?
     /// Why there are no leave-by times, for Settings, Travel.
@@ -164,6 +175,8 @@ final class AppModel {
         var triedHost: String?
         /// After an error, the other brains set up that could answer, offered one tap each.
         var alternatives: [BrainSettings] = []
+        /// The shield stopped it: nothing was sent, and the words can be changed and sent again.
+        var stoppedByShield = false
         /// An answer the user pasted back from the Claude app, rather than a question.
         var pasted = false
         /// A turn web search answered, or that waits for "yes" or "skip". In memory only.
@@ -368,6 +381,8 @@ final class AppModel {
         let message: String
         let date: Date
         fileprivate let copy: DeviceSources.ReminderCopy
+        /// Inglenook's own note, when it was a bill or a renewal, so Undo brings its price back too.
+        fileprivate var billNote: DueExtras?
     }
 
     // MARK: Lock
@@ -445,6 +460,9 @@ final class AppModel {
         // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
         SitWithMeSession.shared.forgetConversation()
         forgetTravel()
+        forgetWeather()
+        weatherAreaFound = nil
+        searchAreaFound = nil
         lockWatch.locked()
         state = .locked
         syncConnector()
@@ -665,6 +683,9 @@ final class AppModel {
         reopenCapture = nil
         reopenSetUp = nil
         forgetTravel()
+        forgetWeather()
+        weatherAreaFound = nil
+        searchAreaFound = nil
         saveNow()
         // Back to Today, where a fresh Inglenook opens on the welcome.
         selectedTab = .today
@@ -936,7 +957,7 @@ final class AppModel {
             return (BrainKeyCheck.worked(settings.kind, models: models.count), models)
         } catch {
             // A refusal still reached the provider: its line in the Sent log says Refused.
-            return (BrainKeyCheck.problem(error, kind: settings.kind), [])
+            return (BrainKeyCheck.problem(error, kind: settings.kind, address: settings.ollamaHost), [])
         }
     }
 
@@ -954,6 +975,7 @@ final class AppModel {
         guard state == .unlocked, vault.policy.grant(for: .calendar).access >= .read else { return [] }
         #if DEBUG
         if isUITest, TodaySeed.isOn { return TodaySeed.events(now: Date()) }
+        if BoardSeed.isOn { return BoardSeed.events() }
         #endif
         return withOwners(sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden))
     }
@@ -1036,10 +1058,14 @@ final class AppModel {
     func captureShare(for text: String, brain: BrainSettings? = nil) -> Result<CaptureBrain.Share, CaptureBrain.Refusal> {
         let settings = brain ?? self.brain(for: .capture)
         do {
-            return .success(try CaptureBrain.share(text, policy: vault.policy, brain: settings.kind, people: vault.people,
-                                                   now: Date(), calendar: .current, detect: CaptureDetector.dates))
+            let share = try CaptureBrain.share(text, policy: vault.policy, brain: settings.kind, people: vault.people,
+                                               now: Date(), calendar: .current, detect: CaptureDetector.dates)
+            guard let shield = vault.cloudShield(for: settings.kind) else { return .success(share) }
+            return .success(try share.shielded(by: shield))
+        } catch let refusal as CaptureBrain.Refusal {
+            return .failure(refusal)
         } catch {
-            return .failure(error)
+            return .failure(.changed)
         }
     }
 
@@ -1060,7 +1086,7 @@ final class AppModel {
             let user = CaptureBrain.user(share.text)
             try checkConsentStillCovers(settings)
             reply = try await logged(EgressRecord(host: BrainKind.privateCloudDestination, purpose: BrainFeature.capture.purpose,
-                                                  sources: share.sources, bytesSent: (system + user).utf8.count)) {
+                                                  sources: share.sources, bytesSent: (system + user).utf8.count, removed: share.removed)) {
                 try await PrivateCloudBrain.respond(system: system, user: user)
             }
         } else {
@@ -1069,12 +1095,13 @@ final class AppModel {
             try checkConsentStillCovers(settings)
             let networkGuard = vault.networkGuard(sendingTo: settings)
             let sent = try await logged(EgressRecord(host: request.url?.host ?? "", purpose: BrainFeature.capture.purpose,
-                                                     sources: share.sources, bytesSent: request.httpBody?.count ?? 0)) {
+                                                     sources: share.sources, bytesSent: request.httpBody?.count ?? 0,
+                                                     removed: share.removed)) {
                 try await GuardedHTTP.send(request, networkGuard: networkGuard)
             }
             reply = try BrainRequest.text(from: sent.data, kind: settings.kind)
         }
-        return CaptureBrain.parse(reply, people: vault.people, now: now, calendar: .current, readBy: settings.kind.name)
+        return CaptureBrain.parse(share.restored(reply), people: vault.people, now: now, calendar: .current, readBy: settings.kind.name)
     }
 
     // MARK: Reminders and chores by hand, with no brain
@@ -1144,7 +1171,9 @@ final class AppModel {
         guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
         let copy = sources.copyOfReminder(id: reminder.id)
         try sources.deleteReminder(id: reminder.id)
-        deletedReminder = copy.map { DeletedReminder(message: "Deleted \(reminder.title)", date: Date(), copy: $0) }
+        let note = vault.due[reminder.noteKey] ?? vault.due[reminder.id]
+        deletedReminder = copy.map { DeletedReminder(message: "Deleted \(reminder.title)", date: Date(), copy: $0, billNote: note) }
+        if note != nil { update { $0.due[reminder.noteKey] = nil; $0.due[reminder.id] = nil } }
         Task { await refreshReminders() }
     }
 
@@ -1156,6 +1185,9 @@ final class AppModel {
         let message: String
         do {
             message = try sources.restoreReminder(deleted.copy)
+            await refreshReminders()
+            // It comes back as a new reminder, so Inglenook's own note on a bill moves to it.
+            if let note = deleted.billNote { attachBillNote(note, title: deleted.copy.title, listID: deleted.copy.listID) }
         } catch {
             message = error.localizedDescription
         }
@@ -1170,20 +1202,31 @@ final class AppModel {
         let message: String
         let date: Date
         let removed: ProfileBook.Removed
+        /// The days out as they were, with that person's ratings in them.
+        let outings: OutingBook
     }
 
     /// Deletes a profile, after the person's own second tap. What it held stays in memory for Undo.
     func deleteProfile(_ id: FamilyProfile.ID) {
         var removed: ProfileBook.Removed?
-        update { removed = $0.profiles.remove(id) }
-        deletedProfile = removed.map { DeletedProfile(message: "Deleted \($0.profile.name)'s profile", date: Date(), removed: $0) }
+        let outings = vault.outings
+        update {
+            removed = $0.profiles.remove(id)
+            $0.outings.forget(id)
+        }
+        deletedProfile = removed.map {
+            DeletedProfile(message: "Deleted \($0.profile.name)'s profile", date: Date(), removed: $0, outings: outings)
+        }
     }
 
     /// Puts back the profile just deleted, within `undoWindow`.
     func undoDeleteProfile(_ deleted: DeletedProfile) {
         deletedProfile = nil
         guard Date().timeIntervalSince(deleted.date) <= Self.undoWindow else { return }
-        update { $0.profiles.restore(deleted.removed) }
+        update {
+            $0.profiles.restore(deleted.removed)
+            $0.outings = deleted.outings
+        }
     }
 
     /// Puts the line about a deleted profile away, and what it held with it.
@@ -1214,6 +1257,7 @@ final class AppModel {
         // Locked while reading: nothing read stays in memory.
         guard stillOpen(mark) else { return }
         reminders = read
+        forgetGoneBills()
         #if DEBUG
         if BoardSeed.isOn { reminders = BoardSeed.reminders() }
         #endif
@@ -1335,7 +1379,9 @@ final class AppModel {
             history: vault.nudgeHistory, calendar: .current)
         // Leave-by nudges are worked out afresh each time from the travel times, so none is kept in the history.
         let leaving = leaveByNudges(level: vault.lockScreenSettings.level, now: now)
-        let added = await NudgeScheduler.reschedule(plan.nudges + leaving, now: now)
+        // So are the bills', from Reminders as they are now.
+        let bills = billNudges(level: vault.lockScreenSettings.level, now: now)
+        let added = await NudgeScheduler.reschedule(plan.nudges + leaving + bills, now: now)
         var history = plan.history
         // A nudge iOS didn't take, such as with notifications off, isn't remembered as sent.
         history.scheduled = history.scheduled.filter { $0.value <= now || added.contains($0.key) }
@@ -1375,6 +1421,8 @@ final class AppModel {
         await syncOutsideLists()
         guard stillOpen(mark) else { return }
         await checkPricesIfDue()
+        guard stillOpen(mark) else { return }
+        await syncWeather()
     }
 
     /// Something outside Inglenook changed the calendars or reminders: Apple's Calendar, or someone
@@ -1524,6 +1572,7 @@ final class AppModel {
             guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             let reason = error is ConsentError ? error.localizedDescription : BrainRouting.reason(error, brain: settings)
             exchanges[index].error = reason
+            exchanges[index].stoppedByShield = error is CloudShieldStop
             exchanges[index].triedHost = mark.host
             // Never switched without asking: the other brains set up are offered, one tap each.
             exchanges[index].alternatives = alternatives(after: error, tried: settings)
@@ -1592,6 +1641,7 @@ final class AppModel {
         threadSawOthers = false
         lastCleanSearch = nil
         threadTouchedAt = nil
+        handedOverLabels = [:]
     }
 
     // MARK: Keeping the thread across a lock (Michael's decision, 24 Dec 2026). See `KeptThread`.
@@ -1613,10 +1663,11 @@ final class AppModel {
             KeptPending(id: $0.id, action: $0.action, summary: $0.summary, from: $0.from, proposer: $0.proposer, by: $0.by)
         }
         // Kept with labels such as "Child B" in place of names, and the names put back on restore.
-        let thread = KeptThread(touchedAt: threadTouchedAt ?? now, conversation: conversation, exchanges: answered,
+        var thread = KeptThread(touchedAt: threadTouchedAt ?? now, conversation: conversation, exchanges: answered,
                                 sawOthers: threadSawOthers, pending: waiting)
             .labelled(with: NameMask(profiles: vault.profiles, people: vault.people))
         guard !thread.isEmpty else { return nil }
+        thread.handedOver = handedOverLabels.isEmpty ? nil : handedOverLabels
         // Changes waiting with no conversation are timed from when they were first kept.
         if threadTouchedAt == nil { threadTouchedAt = thread.touchedAt }
         return thread
@@ -1634,6 +1685,7 @@ final class AppModel {
         // Only into an Ask that is empty: a thread started since is never mixed with an older one.
         guard exchanges.isEmpty, conversation.isEmpty else { return }
         conversation = kept.conversation
+        handedOverLabels = kept.handedOver ?? [:]
         exchanges = kept.exchanges.map { turn in
             Exchange(question: turn.question, feature: turn.feature, handedOver: turn.handedOver, brain: turn.brain,
                      result: AskResult(reply: turn.reply, done: turn.done, refused: turn.refused,
@@ -1727,21 +1779,31 @@ final class AppModel {
             visible = ContextShare.fit(visible, limit: await PrivateCloudBrain.contextItemLimit(), keeping: namedIDs)
         }
         guard stillOpen(mark) else { throw LockedMeanwhile() }
+        // For a brain off the device, the shield takes out what slipped past the levels: contact
+        // details, names, named places and the like, for labels that are put back below. If a step
+        // fails it throws, and nothing is sent (`CloudShield`).
+        var shielded: CloudShielded?
+        if let shield = vault.cloudShield(for: kind) {
+            shielded = try await shield.clean(CloudWords(question: question, items: visible, history: history), model: shieldStep)
+            guard stillOpen(mark) else { throw LockedMeanwhile() }
+        }
+        let words = shielded?.words ?? CloudWords(question: question, items: visible, history: history)
 
         let guided = kind.runsOnAppleModels
         let instructions = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current,
                                                 guided: guided, seen: seen)
         // Apple's models take one prompt, so they get the earlier turns written into it.
-        let asked = PromptBuilder.user(question: question, context: visible,
-                                       history: kind.runsOnAppleModels ? history : [])
+        let asked = PromptBuilder.user(question: words.question, context: words.items,
+                                       history: kind.runsOnAppleModels ? words.history : [])
         // A brain off the device is sent labels such as "Child B" in place of family names, unless
         // Profiles is at Everything on the user's own key (rule 8). The names are put back below.
         let mask = NameMask.forBrain(kind, policy: vault.policy, profiles: vault.profiles, people: vault.people)
-        let system = mask?.masking(instructions) ?? instructions
+        let system = [mask?.masking(instructions) ?? instructions, shielded?.note].compactMap { $0 }.joined(separator: "\n\n")
         let user = mask?.masking(asked) ?? asked
-        let sentHistory = mask?.masking(history) ?? history
+        let sentHistory = words.history
 
         var result = AskResult(reply: "")
+        result.removed = shielded?.removed ?? []
         var reply: BrainReply
         // The provider stopped the answer for want of room: it says so (`CutOffReply`).
         var cutOff = false
@@ -1755,21 +1817,23 @@ final class AppModel {
             sendMark?.host = BrainKind.privateCloudDestination
             // In the Sent log as it goes, then marked with how it ended. No contents, only the sources.
             let record = EgressRecord(host: BrainKind.privateCloudDestination, purpose: purpose,
-                                      sources: ContextGate.sources(of: visible), bytesSent: (system + user).utf8.count)
+                                      sources: ContextGate.sources(of: words.items), bytesSent: (system + user).utf8.count,
+                                      removed: shielded?.removed)
             reply = try await logged(record, plainPurpose: feature.purpose) {
                 try await PrivateCloudBrain.reply(system: system, user: user)
             }
             result.sentTo = BrainKind.privateCloudDestination
-            result.sentSources = ContextGate.sources(of: visible)
+            result.sentSources = ContextGate.sources(of: words.items)
         } else {
             let request = try BrainRequest.make(
                 settings: settings, apiKey: vault.brainKey(for: kind), system: system, user: user,
                 history: sentHistory)
             try checkConsentStillCovers(settings)
             let networkGuard = vault.networkGuard(sendingTo: settings)
-            let sources = ContextGate.sources(of: visible)
+            let sources = ContextGate.sources(of: words.items)
             if let scripted = try scriptedCloudReply(to: request, prompt: user, networkGuard: networkGuard) {
-                recordSend(EgressRecord(host: scripted.host, purpose: purpose, sources: sources, bytesSent: scripted.bytesSent),
+                recordSend(EgressRecord(host: scripted.host, purpose: purpose, sources: sources, bytesSent: scripted.bytesSent,
+                                        removed: shielded?.removed),
                            plainPurpose: feature.purpose)
                 result.sentTo = scripted.host
                 reply = scripted.reply
@@ -1779,7 +1843,7 @@ final class AppModel {
                 // The guard allows this brain's host only, so the send can't reach another feature's brain.
                 // In the Sent log before it goes, then marked answered, refused, failed or timed out (rule 1).
                 let record = EgressRecord(host: request.url?.host ?? "", purpose: purpose, sources: sources,
-                                          bytesSent: request.httpBody?.count ?? 0)
+                                          bytesSent: request.httpBody?.count ?? 0, removed: shielded?.removed)
                 let sent = try await logged(record, plainPurpose: feature.purpose) {
                     try await GuardedHTTP.send(request, networkGuard: networkGuard)
                 }
@@ -1792,14 +1856,14 @@ final class AppModel {
         // Locked while the brain answered: nothing it proposed is queued or run, and nothing of its
         // answer stays in memory. The send is in the Sent log above, or from the next unlock.
         guard stillOpen(mark) else { throw LockedMeanwhile() }
-        reply = reply.unmasking(mask)
+        reply = reply.unmasking(shielded?.restoring ?? mask)
 
         // Words only: no ids or JSON copied from the context. The items it names show beneath it.
-        let words = reply.readable(shown: visible)
+        let said = reply.readable(shown: visible)
         // The brain may only have seen labels such as "Child B"; the family reads names.
         result.reply = visible.contains(where: { $0.source == .profiles })
-            ? vault.profiles.labels.restoringNames(in: words, people: vault.profiles.people)
-            : words
+            ? vault.profiles.labels.restoringNames(in: said, people: vault.profiles.people)
+            : said
         if cutOff { result.reply = CutOffReply.words(result.reply) }
         // A profile isn't an event or reminder to show under the answer, and its row would show the label.
         // Nor is the note that a source couldn't be read: Ask says that under the answer itself.
@@ -1941,16 +2005,55 @@ final class AppModel {
 
     /// The latest question and the conversation, cut to what a cloud brain may see, for the user to
     /// share into the Claude app. Nil before the first question.
-    func handover() async -> Handover? {
+    /// Throws a `CloudShieldStop`, with nothing to share, when the shield can't pass the words.
+    func handover() async throws -> Handover? {
         guard state == .unlocked, let question = exchanges.last(where: { !$0.pasted })?.question else { return nil }
-        return Handover.make(question: question, conversation: conversation, context: await context(for: question).items, policy: vault.policy)
+        let mark = openMark
+        let items = await context(for: question).items
+        guard stillOpen(mark) else { return nil }
+        let made = try await Handover.make(question: question, conversation: conversation, context: items, policy: vault.policy,
+                                           shield: vault.appShield(), model: shieldStep)
+        guard stillOpen(mark) else { return nil }
+        return made
     }
+
+    /// "Clean for Claude": words pasted or shared to Inglenook, with names, contact details and the
+    /// like swapped for labels, for the person to read and then copy or share. Lines with a security
+    /// code are left out first. Nothing goes anywhere until they do.
+    func cleanedForClaude(_ text: String) async throws -> (clean: CloudShielded, leftOut: Int) {
+        let screened = SecurityCodes.screen(text)
+        let mark = openMark
+        let clean = try await vault.appShield().clean(CloudWords(question: screened.text), model: shieldStep)
+        guard stillOpen(mark) else { throw LockedMeanwhile() }
+        return (clean, screened.leftOut)
+    }
+
+    /// The Sent log's line for cleaned words copied or shared. No contents.
+    func recordCleaned(_ clean: CloudShielded, to destination: String) {
+        recordSend(EgressRecord(host: destination, purpose: "Clean for Claude", sources: [], bytesSent: clean.words.question.utf8.count,
+                                outcome: .handedOver, removed: clean.removed))
+    }
+
+    /// Claude's answer with the real words back. Family names always; the other labels are this clean's own.
+    func restoredFromClaude(_ answer: String, _ clean: CloudShielded) -> String { clean.restoring.unmasking(answer) }
+
+    /// Apple's on-device model for the shield's second step. In a UI test it finds nothing, so a flow
+    /// runs the same on a simulator without the model.
+    private var shieldStep: (@Sendable (String) async throws -> ShieldModelResult)? {
+        isUITest ? { @Sendable _ in ShieldModelResult(found: []) } : ShieldOnDevice.cloudStep
+    }
+
+    /// The labels the last hand-over carried, each with the words it stands for, to put back in the
+    /// answer that is pasted. Kept across a lock with the conversation (`KeptThread.handedOver`):
+    /// going to the Claude app usually locks Inglenook.
+    @ObservationIgnored private var handedOverLabels: [String: String] = [:]
 
     /// Called once the share sheet says it shared. The Sent log gets where it went and the sources, no contents.
     /// If Inglenook locked while the share sheet was open, the line waits in memory until the next unlock.
     func recordHandover(_ handover: Handover, to destination: String) {
         let record = EgressRecord(host: destination, purpose: "Continue in Claude", sources: handover.sources,
-                                  bytesSent: handover.text.utf8.count, outcome: .handedOver)
+                                  bytesSent: handover.text.utf8.count, outcome: .handedOver, removed: handover.removed)
+        handedOverLabels = handover.labels
         recordSend(record)
     }
 
@@ -2094,7 +2197,9 @@ final class AppModel {
     /// every change it proposes waits under "Waiting for you" (`Proposer.pastedAnswer`).
     /// It is not added to the conversation the brain sees.
     func addPastedAnswer(_ text: String) {
-        let answer = PastedAnswer.parse(text)
+        // The Claude app was given labels for names, numbers and the like: the real words go back here.
+        let labels = handedOverLabels.merging(NameMask(profiles: vault.profiles, people: vault.people).labels) { own, _ in own }
+        let answer = PastedAnswer.parse(CloudShield.restoringInJSON(labels).unmasking(text))
         guard !answer.reply.isEmpty || !answer.actions.isEmpty else { return }
         // The Claude app saw profiles by label only, so names are put back here, on the device.
         var result = AskResult(reply: vault.policy.allows(.read, on: .profiles)
@@ -2572,7 +2677,7 @@ final class AppModel {
     func connectorSnapshot(days: Int) async -> ConnectorSnapshot? {
         guard state == .unlocked else { return nil }
         let policy = vault.policy
-        var snapshot = ConnectorSnapshot(enabled: vault.localConnectorEnabled, policy: policy)
+        var snapshot = ConnectorSnapshot(enabled: vault.localConnectorEnabled, policy: policy, shield: vault.appShield())
         guard snapshot.enabled else { return snapshot }
         // Not read is not free: the connector says so rather than "No events".
         if !sources.calendarAllowed { snapshot.unreadable.insert(.calendar) }
@@ -2596,7 +2701,13 @@ final class AppModel {
 
     /// An AI app's proposal always waits for you, whatever the approval choices say (rule 8).
     func queueFromConnector(_ action: ProposedAction) -> String {
-        let action = vault.profiles.resolvingLabels(in: action.keepingDeclaredArguments)
+        // Labels for people are put back here. One for a phone number or the like can't be: which one it
+        // stood for isn't kept between an app's questions.
+        guard !action.arguments.values.contains(where: CloudShield.holdsALabel) else {
+            return "Not queued: a label such as [phone number 1] stands for a detail Inglenook kept back. Leave it out and try again."
+        }
+        let named = NameMask(profiles: vault.profiles, people: vault.people).unmasking(action)
+        let action = vault.profiles.resolvingLabels(in: named.keepingDeclaredArguments)
         // An AI app can't bury "Waiting for you" under proposals.
         guard pending.filter({ $0.proposer == .macApp }).count < Self.maxWaitingFromConnector else {
             return "Not queued: too many changes from AI apps are already waiting in Inglenook. Ask the family to confirm or skip them first."

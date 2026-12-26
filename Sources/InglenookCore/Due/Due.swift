@@ -8,6 +8,8 @@ import Foundation
 /// Inglenook knows. The rules here work on plain values, so they are tested without EventKit and the
 /// core still builds on Linux.
 public enum DueKind: String, Codable, Sendable, CaseIterable, Identifiable {
+    /// Something paid on a date: Council tax, energy, rent.
+    case bill
     case mot
     case insurance
     case passport
@@ -24,6 +26,7 @@ public enum DueKind: String, Codable, Sendable, CaseIterable, Identifiable {
 
     public var label: String {
         switch self {
+        case .bill: "Bill"
         case .mot: "MOT"
         case .insurance: "Insurance"
         case .passport: "Passport"
@@ -40,7 +43,7 @@ public enum DueKind: String, Codable, Sendable, CaseIterable, Identifiable {
     /// The Reminders list this kind is kept in.
     public var list: DueList {
         switch self {
-        case .mot, .insurance, .passport, .renewal, .subscription, .trial: .renewals
+        case .bill, .mot, .insurance, .passport, .renewal, .subscription, .trial: .renewals
         case .library: .library
         case .lent, .borrowed: .lending
         case .waiting: .waiting
@@ -49,9 +52,11 @@ public enum DueKind: String, Codable, Sendable, CaseIterable, Identifiable {
 
     /// How many days before its date Inglenook starts saying so. Each can be changed per item.
     /// - MOT: a test up to a month, minus a day, before it runs out keeps the same date (gov.uk).
+    /// - Bill: three days, time enough to move money.
     /// - Passport: three months, since some countries want months left on it.
     public var leadDays: Int {
         switch self {
+        case .bill: 3
         case .mot: 30
         case .insurance: 28
         case .passport: 90
@@ -65,6 +70,7 @@ public enum DueKind: String, Codable, Sendable, CaseIterable, Identifiable {
     /// The verb for its date: a passport runs out, a trial ends, a book is due back.
     var verb: (ahead: String, past: String) {
         switch self {
+        case .bill: ("is due", "was due")
         case .mot, .insurance, .passport, .renewal: ("runs out", "ran out")
         case .subscription: ("renews", "renewed")
         case .trial: ("ends", "ended")
@@ -89,7 +95,7 @@ public enum DueList: String, Sendable, CaseIterable, Identifiable {
 
     public var title: String {
         switch self {
-        case .renewals: "Renewals and subscriptions"
+        case .renewals: "Bills and renewals"
         case .library: "Library"
         case .lending: "Lent and borrowed"
         case .waiting: "Waiting on"
@@ -140,7 +146,7 @@ public enum BillingPeriod: String, Codable, Sendable, CaseIterable, Identifiable
     }
 }
 
-/// What a subscription costs. Whole pence, so sums are exact.
+/// What a bill or a subscription costs. Whole pence, so sums are exact.
 public struct Price: Codable, Sendable, Hashable {
     public var pence: Int
     public var period: BillingPeriod
@@ -169,8 +175,12 @@ public struct DueExtras: Codable, Sendable, Hashable {
     public var kind: DueKind
     /// The person's own lead time, in place of the kind's.
     public var leadDays: Int?
-    /// For a subscription or a trial: what it costs, or will cost once the trial ends.
+    /// What it costs, or will cost once a trial ends. Never shown outside the lock or to a brain.
     public var price: Price?
+    /// What it cost before the price was last changed, so a rise can be shown.
+    public var was: Price?
+    /// "Compare prices" as it comes round. Nil follows the kind: on for insurance.
+    public var compareFirst: Bool?
     /// For a subscription: the service's own name, such as the name on the bill. The reminder's title
     /// may say whose it is; this never does, so it is what a brain may be shown.
     public var service: String?
@@ -178,12 +188,15 @@ public struct DueExtras: Codable, Sendable, Hashable {
     public var group: SubscriptionGroup?
     /// For a library loan or a loan to someone: how many things.
     public var count: Int?
-    /// For a subscription: who it is for, as `FamilyProfile` ids (Michael, 24 Dec 2026). Empty means
+    /// Who it is for, as `FamilyProfile` ids (Michael, 24 Dec 2026). Empty means
     /// the whole household.
     public var people: [UUID]
 
     public init(kind: DueKind, leadDays: Int? = nil, price: Price? = nil, service: String? = nil,
-                group: SubscriptionGroup? = nil, count: Int? = nil, people: [UUID] = []) {
+                group: SubscriptionGroup? = nil, count: Int? = nil, people: [UUID] = [], was: Price? = nil,
+                compareFirst: Bool? = nil) {
+        self.was = was
+        self.compareFirst = compareFirst
         self.kind = kind
         self.leadDays = leadDays
         self.price = price
@@ -193,7 +206,7 @@ public struct DueExtras: Codable, Sendable, Hashable {
         self.people = people
     }
 
-    enum CodingKeys: String, CodingKey { case kind, leadDays, price, service, group, count, people }
+    enum CodingKeys: String, CodingKey { case kind, leadDays, price, service, group, count, people, was, compareFirst }
 
     /// A kind from a newer build falls back to a plain renewal, so the item still shows.
     public init(from decoder: Decoder) throws {
@@ -205,6 +218,8 @@ public struct DueExtras: Codable, Sendable, Hashable {
         group = try? c.decodeIfPresent(SubscriptionGroup.self, forKey: .group)
         count = try? c.decodeIfPresent(Int.self, forKey: .count)
         people = (try? c.decodeIfPresent([UUID].self, forKey: .people)) ?? []
+        was = try? c.decodeIfPresent(Price.self, forKey: .was)
+        compareFirst = try? c.decodeIfPresent(Bool.self, forKey: .compareFirst)
     }
 }
 
@@ -296,8 +311,10 @@ public enum DueRules {
             return "A test from \(dayText(earliest, calendar)) keeps the same date for next year."
         case .trial:
             return item.extras.price.map { "\($0.text) after that." }
-        case .subscription:
+        case .subscription, .bill:
             return item.extras.price.map { "\($0.text)." }
+        case .insurance, .renewal:
+            return Bills.comparesFirst(item.extras) ? "Compare prices before it renews." : nil
         case .library, .lent, .borrowed:
             guard let count = item.extras.count, count > 1 else { return nil }
             return "\(count) things."
@@ -356,7 +373,7 @@ extension DueRules {
         reminders.compactMap { reminder in
             guard !reminder.isDone, let list = DueList.named(reminder.listTitle) else { return nil }
             return DueItem(id: reminder.id, title: reminder.title, due: reminder.due, since: created[reminder.id],
-                           extras: extras[reminder.id] ?? DueExtras(kind: list.assumedKind))
+                           extras: extras[reminder.noteKey] ?? extras[reminder.id] ?? DueExtras(kind: list.assumedKind))
         }
     }
 
@@ -367,12 +384,13 @@ extension DueRules {
         switch extras.kind {
         case .mot, .insurance:
             return .yearly
-        case .subscription:
+        case .bill, .subscription:
             switch extras.price?.period {
             case .weekly: return .weekly
             case .monthly: return .monthly
+            case .quarterly: return .quarterly
             case .yearly: return .yearly
-            case .quarterly, nil: return .never
+            case nil: return .never
             }
         case .passport, .renewal, .trial, .library, .lent, .borrowed, .waiting:
             return .never
@@ -381,7 +399,7 @@ extension DueRules {
 
     /// The notes to drop from the vault: those whose reminder no longer exists. Inglenook keeps
     /// nothing about a reminder that has gone.
-    /// - Parameter existing: the ids of every reminder still in Reminders, ticked off or not.
+    /// - Parameter existing: the note key of every reminder still in Reminders, ticked off or not.
     public static func stale(_ extras: [String: DueExtras], existing: Set<String>) -> Set<String> {
         Set(extras.keys).subtracting(existing)
     }
