@@ -323,13 +323,7 @@ struct HowThisWorksLink: View {
 /// The page and card colours of a grouped list, for a screen Inglenook lays out itself (the Board,
 /// Now), so it sits on the same ground as the lists beside it.
 enum Surface {
-    static var page: Color {
-        #if os(iOS)
-        Color(uiColor: .systemGroupedBackground)
-        #else
-        Color(nsColor: .windowBackgroundColor)
-        #endif
-    }
+    static var page: Color { Brand.page }
 
     static var card: Color {
         #if os(iOS)

@@ -526,7 +526,8 @@ struct TodayView: View {
                     }
                 }
             } header: {
-                WaitingForYouLabel()
+                // The colour of every other header (`SectionHeader`), not the system's paler grey.
+                WaitingForYouLabel().foregroundStyle(Brand.inkMuted)
             }
         }
 
@@ -542,7 +543,7 @@ struct TodayView: View {
         let elsewhere = WeekStrip.clashesElsewhere(
             model.clashes, shown: WeekStrip.events(model.events, on: selectedDay, calendar: .current))
         if calendarOn, !elsewhere.isEmpty {
-            Section("Clashes on other days") {
+            Section {
                 ForEach(elsewhere) { clash in
                     VStack(alignment: .leading, spacing: 4) {
                         Label {
@@ -554,6 +555,8 @@ struct TodayView: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
+            } header: {
+                SectionHeader("Clashes on other days")
             }
             .readingColumn(.first)
         }
@@ -561,7 +564,7 @@ struct TodayView: View {
         CheckInSection(open: $checkIn)
 
         if !toDoNow.isEmpty {
-            Section("To do") {
+            Section {
                 ForEach(toDoNow.prefix(maxToDo)) { reminder in
                     ReminderRow(reminder: reminder,
                                 onEdit: { editingReminder = ReminderSeed(existing: reminder) },
@@ -572,6 +575,8 @@ struct TodayView: View {
                         .foregroundStyle(Brand.inkMuted)
                         .contentTransition(.numericText())
                 }
+            } header: {
+                SectionHeader("To do")
             }
         }
 
@@ -633,12 +638,14 @@ struct TodayView: View {
         let _ = model.tickMoments
         let due = model.ticks.listed(WeekStrip.reminders(model.reminders, on: selectedDay, calendar: .current), now: Date())
         if !due.isEmpty {
-            Section("To do") {
+            Section {
                 ForEach(due) { reminder in
                     ReminderRow(reminder: reminder,
                                 onEdit: { editingReminder = ReminderSeed(existing: reminder) },
                                 onError: { showProblem($0) })
                 }
+            } header: {
+                SectionHeader("To do")
             }
         }
 

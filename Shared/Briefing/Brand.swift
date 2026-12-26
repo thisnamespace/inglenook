@@ -34,4 +34,14 @@ enum Brand {
     static func person(_ slot: Int) -> Color {
         Color("Person\(min(max(slot, 1), 6))")
     }
+    /// The page behind the cards and rows: the platform's grouped background, as `brand.md` says
+    /// backgrounds are. Every page colour Inglenook sets itself is this one, so a change to the
+    /// page is a change here and nowhere else.
+    static var page: Color {
+        #if os(iOS)
+        Color(uiColor: .systemGroupedBackground)
+        #else
+        Color(nsColor: .windowBackgroundColor)
+        #endif
+    }
 }
