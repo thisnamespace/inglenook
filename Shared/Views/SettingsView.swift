@@ -1306,7 +1306,8 @@ struct KnowsView: View {
             if let thread = model.vault.keptThread {
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
-                        ForEach(thread.listings, id: \.self) { Text($0) }
+                        // Kept with labels in place of names; shown with the names.
+                        ForEach(thread.named().listings, id: \.self) { Text($0) }
                         Text("Last used \(thread.touchedAt.formatted(Date.FormatStyle(date: .abbreviated).hour().minute()))")
                             .font(.footnote)
                             .foregroundStyle(Brand.inkMuted)

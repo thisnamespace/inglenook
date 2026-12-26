@@ -1633,20 +1633,17 @@ final class AppModel {
         guard stillOpen(mark) else { throw LockedMeanwhile() }
 
         let guided = kind.runsOnAppleModels
-        var system = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current,
-                                          guided: guided)
+        let instructions = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current,
+                                                guided: guided)
         // Apple's models take one prompt, so they get the earlier turns written into it.
-        var user = PromptBuilder.user(question: question, context: visible,
-                                      history: kind.runsOnAppleModels ? history : [])
+        let asked = PromptBuilder.user(question: question, context: visible,
+                                       history: kind.runsOnAppleModels ? history : [])
         // A brain off the device is sent labels such as "Child B" in place of family names, unless
         // Profiles is at Everything on the user's own key (rule 8). The names are put back below.
         let mask = NameMask.forBrain(kind, policy: vault.policy, profiles: vault.profiles, people: vault.people)
-        var sentHistory = history
-        if let mask {
-            system = mask.masking(system)
-            user = mask.masking(user)
-            sentHistory = mask.masking(history)
-        }
+        let system = mask?.masking(instructions) ?? instructions
+        let user = mask?.masking(asked) ?? asked
+        let sentHistory = mask?.masking(history) ?? history
 
         var result = AskResult(reply: "")
         var reply: BrainReply

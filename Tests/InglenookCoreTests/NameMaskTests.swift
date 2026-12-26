@@ -94,3 +94,14 @@ struct NameMaskTests {
         #expect(back.names == nil)
     }
 }
+
+extension NameMaskTests {
+    /// What Inglenook knows lists the kept conversation by its first question, with the names.
+    @Test func theListingInSettingsShowsNames() {
+        let thread = KeptThread(touchedAt: Date(timeIntervalSince1970: 1_800_000_000),
+                                exchanges: [KeptExchange(question: "When is Ottilie's party?", reply: "On Saturday.")])
+        let kept = thread.labelled(with: NameMask(profiles: book))
+        #expect(kept.listings.first?.contains("Child B") == true)
+        #expect(kept.named().listings == thread.listings)
+    }
+}
