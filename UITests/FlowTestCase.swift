@@ -123,6 +123,16 @@ class FlowTestCase: XCTestCase {
         top.press(forDuration: 0.1, thenDragTo: bottom)
     }
 
+    /// Swipes a row left until its action shows. The countdown on an event's row changes each minute, and
+    /// a row redrawn as it is swiped closes again: seen on 26 Dec 2026, as 14 minutes became 13.
+    @MainActor
+    func swipe(_ row: XCUIElement, toShow action: String) {
+        for _ in 0..<3 {
+            row.swipeLeft()
+            if app.buttons[action].firstMatch.waitForExistence(timeout: 2) { return }
+        }
+    }
+
     @MainActor
     func button(startingWith words: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch
