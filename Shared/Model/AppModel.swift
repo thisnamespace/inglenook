@@ -1487,8 +1487,11 @@ final class AppModel {
             exchanges[index].result = result
             conversation.record(question: text, reply: result.reply, brain: settings.kind, policy: policy)
             threadTouchedAt = Date()
-            // An empty reply is spoken as "No answer.", so a hands-free conversation still hears it end and listens again.
-            if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(result.reply.isEmpty ? "No answer." : result.reply, voice: vault.voice.identifier) }
+            // An empty reply is spoken as "No answer.", so a hands-free conversation still hears it end and
+            // listens again. A change waiting for a tap is said too (`SpokenAnswer`).
+            if spoken || vault.readAnswersAloud {
+                AnswerSpeaker.shared.speak(SpokenAnswer.words(result.reply, waiting: result.proposed.count), voice: vault.voice.identifier)
+            }
         } catch {
             guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             let reason = error is ConsentError ? error.localizedDescription : BrainRouting.reason(error, brain: settings)

@@ -112,3 +112,14 @@ struct CutOffReplyTests {
         #expect(CutOffReply.words("All done.") == "All done.\n\n" + CutOffReply.note)
     }
 }
+
+/// Hands-free says when a change waits for a tap.
+@Suite("Spoken answers")
+struct SpokenAnswerTests {
+    @Test func saysWhenAChangeIsWaiting() {
+        #expect(SpokenAnswer.words("Swimming is at six.", waiting: 0) == "Swimming is at six.")
+        #expect(SpokenAnswer.words("I can add that.", waiting: 1) == "I can add that. One change is waiting for your tap on the screen.")
+        #expect(SpokenAnswer.words("Both added.", waiting: 2) == "Both added. 2 changes are waiting for your tap on the screen.")
+        #expect(SpokenAnswer.words(" ", waiting: 0) == "No answer.")
+    }
+}

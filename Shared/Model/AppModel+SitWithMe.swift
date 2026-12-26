@@ -57,7 +57,7 @@ extension AppModel {
             guard state == .unlocked,
                   session.answer(id, question: question, with: result, brain: settings.kind, policy: policy) else { return }
             if session.phase == .running, plan.level.speaks, !isUITest {
-                AnswerSpeaker.shared.speak(result.reply.isEmpty ? "No answer." : result.reply, voice: vault.voice.identifier)
+                AnswerSpeaker.shared.speak(SpokenAnswer.words(result.reply, waiting: result.proposed.count), voice: vault.voice.identifier)
             }
         } catch {
             let reason = error is ConsentError ? error.localizedDescription : BrainRouting.reason(error, brain: settings)
