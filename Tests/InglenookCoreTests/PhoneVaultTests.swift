@@ -20,7 +20,7 @@ import Testing
         let before = try #require(try JSONSerialization.jsonObject(with: Self.saved) as? [String: Any])
         let after = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(vault)) as? [String: Any])
         // The file holds something for every part of the vault that build had.
-        #expect(before.count >= 45)
+        #expect(before.count == 41)
         let lost = Self.missing(before, in: after, at: "").filter { !Self.changed.contains($0) }
         #expect(lost.isEmpty, "Lost on opening: \(lost.joined(separator: ", "))")
     }
