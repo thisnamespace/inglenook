@@ -25,6 +25,10 @@ Renamed from Homebase on 10 Dec 2026, because Homebase is also a UK DIY chain. T
 - Offers questions to start from in an empty Ask, from what is switched on. They are fixed text.
 - Says so on the lock screen when what it stored can't be opened with this device's key, which happens if the key was removed, for example by turning the phone's passcode off. "Start again" there erases what can't be opened and starts empty. It reveals nothing, so it needs no Face ID.
 - Tells you on Today when a change couldn't be saved, with Try saving again.
+- Asks before it deletes a reminder or chore, and offers Undo straight after, with its repeats. Tags, pictures and subtasks don't come back: iOS lets no app read them
+- Saves only what you changed on a form. Changing every copy of an event leaves a place or title that differs on another copy, and a new title for a chore leaves its repeats and their end date
+- Sets an alarm at the time of a reminder it makes for a time, so Apple's Reminders notifies you
+- Reads your calendars again when something else changes them, and as a new day starts. If this device stops letting Inglenook read them, it says so and never shows a free day
 - Offers Undo straight after you delete an event from Today. The event's details are held in memory for 5 minutes and dropped on lock. Guests can't be added back: iOS lets no app set them.
 - Reads your calendars and reminders on the device, iCloud and Google accounts included, and shows the next 7 days with clashes per family member. Today pages a week at a time, back as well as on, and goes to any date: those days are read from the calendar as you ask for them, and never copied.
 - Answers questions with a brain you pick: Apple's on-device brain (the default), Apple's larger brain on Private Cloud Compute (iOS 27, no key needed), Claude, ChatGPT, Gemini with your own key, or Ollama on your home network.

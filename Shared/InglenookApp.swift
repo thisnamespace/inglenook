@@ -1,3 +1,4 @@
+import EventKit
 import InglenookCore
 import SwiftUI
 #if os(iOS)
@@ -20,6 +21,14 @@ struct InglenookApp: App {
                 // A confirmed message, email or invite opens in iOS's own sheet, from any tab.
                 .outboundSheet()
                 .environment(model)
+                // An event added elsewhere, or by someone the calendar is shared with, shows on an
+                // open Today or Board, and a new day is read as it starts.
+                .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: RunLoop.main)) { _ in
+                    model.calendarStoreChanged()
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+                    Task { await model.refresh() }
+                }
                 #if os(iOS)
                 // Hides content from the app switcher snapshot.
                 .overlay {

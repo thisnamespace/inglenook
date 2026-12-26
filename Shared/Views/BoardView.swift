@@ -121,6 +121,12 @@ struct BoardView: View {
         if !calendarOn {
             // Never asked: the choice, here. Off by choice: it says so (`SwitchOnInPlace.swift`).
             SourceOffCard(id: .calendar)
+        } else if model.systemRefusesCalendars {
+            // Not read is not free: say so, and never "Nothing on today or tomorrow".
+            VStack(alignment: .leading, spacing: 16) {
+                SystemRefusedRows(id: .calendar, chooseAgain: false)
+            }
+            .boardCard()
         } else if !day.hasEvents {
             EmptyState(title: "Nothing on today or tomorrow", systemImage: "sun.max", message: "Enjoy it.")
         } else {

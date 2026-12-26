@@ -198,7 +198,7 @@ struct TodayView: View {
             }
             // The week Inglenook holds was read again, after a change or a pull to refresh: a
             // week paged to is read again with it.
-            .onChange(of: model.events) { loadWeek(showing: selectedDay) }
+            .onChange(of: model.calendarReads) { loadWeek(showing: selectedDay) }
             // As Inglenook locks, a week paged to goes from memory with the rest: locked, it reads nothing.
             .onChange(of: model.state == .unlocked) { loadWeek(showing: selectedDay) }
             // Weeks are counted from today, so at midnight the day on show may be in another one.
@@ -307,6 +307,7 @@ struct TodayView: View {
             // What happened, at the foot of the screen, with Undo after a delete: Apple's Calendar
             // has no bin, so the moment after a delete is the chance to undo it.
             .resultBanner($message, problem: messageIsProblem, undo: undoDelete)
+            .undoesDeletedReminder()
         }
     }
 
@@ -636,7 +637,10 @@ struct TodayView: View {
         // No header: the title says the day.
         Section {
             let list = WeekStrip.events(shownEvents, on: day, calendar: .current)
-            if list.isEmpty {
+            if model.systemRefusesCalendars {
+                // Not read is not free: say so, and never "Nothing on today".
+                SystemRefusedRows(id: .calendar, chooseAgain: false)
+            } else if list.isEmpty {
                 Text(nothingOn(day, relative)).foregroundStyle(Brand.inkMuted)
             }
             let nowAt = DayTimeline.nowIndex(list, day: day, now: now, calendar: .current)

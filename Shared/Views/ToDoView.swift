@@ -106,7 +106,12 @@ struct ToDoView: View {
                     // Search is in the navigation bar, out of sight until the list is pulled down, and
                     // Show is in the View menu, so the first reminder is at the top.
 
-                    if board.sections.isEmpty {
+                    if model.systemRefusesReminders {
+                        // Not read is not done: say so, and never "Nothing to do".
+                        Section {
+                            SystemRefusedRows(id: .reminders, chooseAgain: false)
+                        }
+                    } else if board.sections.isEmpty {
                         Section {
                             EmptyState(
                                 title: "Nothing to do",
@@ -178,6 +183,7 @@ struct ToDoView: View {
             .animation(.default, value: model.lastStar?.id)
             .sensoryFeedback(trigger: model.lastStar?.id) { _, awarded in awarded == nil ? nil : .success }
             .asksFromHere()
+            .undoesDeletedReminder()
             .toolbar {
                 if model.remindersOn {
                     viewMenu(grouping, choices: choices, shown: shown)
@@ -330,6 +336,7 @@ struct ReminderRow: View {
     var onEdit: (() -> Void)?
     let onError: (String) -> Void
     @State private var choosingTimer = false
+    @State private var confirmingDelete = false
 
     private var detail: String {
         var parts: [String] = []
@@ -394,7 +401,9 @@ struct ReminderRow: View {
         // No full swipe: deleting a chore removes every repeat of it.
         .swipeActions(allowsFullSwipe: false) {
             if model.canWriteReminders {
-                Button("Delete", role: .destructive, action: delete)
+                // Not a destructive role: that takes the row off the list before the second tap.
+                Button("Delete") { confirmingDelete = true }
+                    .tint(.red)
             }
         }
         // The same actions as the swipes, for a long press or a right click.
@@ -408,7 +417,7 @@ struct ReminderRow: View {
                 if let onEdit, !reminder.isDone {
                     Button("Edit", systemImage: "pencil", action: onEdit)
                 }
-                Button("Delete", systemImage: "trash", role: .destructive, action: delete)
+                Button("Delete", systemImage: "trash", role: .destructive) { confirmingDelete = true }
             }
             // Part of Extra support, and only with an AI model: Ask drafts the steps as reminders,
             // each waiting for a tap.
@@ -418,6 +427,13 @@ struct ReminderRow: View {
                     IntentInbox.shared.pendingAsk = HandedAsk(prompt, for: .breakDown)
                 }
             }
+        }
+        // Deleting always takes a second tap, as it does for an event: a shared list loses it on
+        // every device too.
+        .confirmationDialog("Delete \(reminder.title)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete reminder", role: .destructive, action: delete)
+        } message: {
+            Text(deleteMessage)
         }
         // A timer is the person's own tap and changes nothing in Reminders.
         .confirmationDialog("Timer on \(reminder.title)", isPresented: $choosingTimer, titleVisibility: .visible) {
@@ -443,6 +459,12 @@ struct ReminderRow: View {
         do { try model.deleteReminder(reminder) } catch { onError(error.localizedDescription) }
     }
 
+    private var deleteMessage: String {
+        var text = "It goes from \(reminder.listTitle.isEmpty ? "its list" : reminder.listTitle), on every device that shares it."
+        if reminder.isChore { text += " It repeats, and every repeat goes with it." }
+        return text
+    }
+
     private var text: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(reminder.title)
@@ -455,6 +477,39 @@ struct ReminderRow: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
+}
+
+/// "Deleted Bins out", with Undo, after a reminder is deleted from its row, as for an event.
+private struct DeletedReminderBanner: ViewModifier {
+    @Environment(AppModel.self) private var model
+    /// What Undo did.
+    @State private var result: String?
+
+    func body(content: Content) -> some View {
+        let deleted = model.deletedReminder
+        content.resultBanner(
+            // Putting the banner away, by Dismiss or by Undo, lets go of what was deleted. Undo
+            // keeps its own hold on it below.
+            Binding(get: { deleted?.message ?? result },
+                    set: { new in
+                        guard new == nil else { return }
+                        result = nil
+                        model.dismissDeletedReminder()
+                    }),
+            undo: undo(deleted))
+    }
+
+    private func undo(_ deleted: AppModel.DeletedReminder?) -> (() -> Void)? {
+        guard let deleted else { return nil }
+        return {
+            Task { result = await model.undoDeleteReminder(deleted) }
+        }
+    }
+}
+
+extension View {
+    /// Shows what was just deleted from a reminder's row, with Undo.
+    func undoesDeletedReminder() -> some View { modifier(DeletedReminderBanner()) }
 }
 
 /// The form for a new reminder or chore, or for changing one.
@@ -510,6 +565,14 @@ struct ReminderEditorView: View {
 
     private var draft: ReminderDraft {
         ReminderDraft(title: title, due: hasDue ? due : nil, dueHasTime: hasDue && hasTime, repeats: repeats)
+    }
+
+    /// The reminder as it was when the form opened, so Save writes only what was changed. Nil for a
+    /// new one, and for a form put back after a lock.
+    private var original: ReminderDraft? {
+        guard existingID != nil, let started else { return nil }
+        return ReminderDraft(title: started.title, due: started.hasDue ? started.due : nil,
+                             dueHasTime: started.hasDue && started.hasTime, repeats: started.repeats)
     }
 
     /// The form as it stands, for keeping across a lock.
@@ -626,7 +689,7 @@ struct ReminderEditorView: View {
 
     private func save() {
         do {
-            _ = try model.saveReminder(draft, listID: listID.isEmpty ? nil : listID, id: existingID)
+            _ = try model.saveReminder(draft, from: original, listID: listID.isEmpty ? nil : listID, id: existingID)
             dismiss()
         } catch {
             self.error = error.localizedDescription

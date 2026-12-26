@@ -136,6 +136,14 @@ struct EventEditorView: View {
         EventDraft(title: title, start: start, end: end, isAllDay: isAllDay, person: person, location: location)
     }
 
+    /// The event as the calendar had it when the form opened, so Save writes only what was changed.
+    /// Nil for a new event, and for a form put back after a lock.
+    private var original: EventDraft? {
+        guard existingID != nil, let started else { return nil }
+        return EventDraft(title: started.title, start: started.start, end: started.end, isAllDay: started.isAllDay,
+                          person: started.person, location: started.location)
+    }
+
     /// The form as it stands, for keeping across a lock.
     private var kept: KeptEvent {
         KeptEvent(existingID: existingID, title: title, location: location, isAllDay: isAllDay, start: start, end: end,
@@ -299,7 +307,7 @@ struct EventEditorView: View {
     /// on the form applies to the event opened.
     private func save(allCopiesOf event: FamilyEvent) {
         do {
-            _ = try model.changeEventCopies(draft, calendarID: calendarID.isEmpty ? nil : calendarID, event: event)
+            _ = try model.changeEventCopies(draft, from: original ?? EditorSeed.draft(of: event), calendarID: calendarID.isEmpty ? nil : calendarID, event: event)
             onSaved?(draft.start)
             dismiss()
         } catch {
@@ -309,7 +317,7 @@ struct EventEditorView: View {
 
     private func save() {
         do {
-            _ = try model.addEvent(draft, calendarID: calendarID.isEmpty ? nil : calendarID, id: existingID)
+            _ = try model.addEvent(draft, from: original, calendarID: calendarID.isEmpty ? nil : calendarID, id: existingID)
             onSaved?(draft.start)
             dismiss()
         } catch {
