@@ -2311,7 +2311,7 @@ final class AppModel {
     func sentence(for action: ProposedAction) -> String {
         if let change = changeSentence(action) { return change }
         if let card = WaitingCard.sentence(for: action, in: sources.newItemCollection(action, personTags: vault.personTags)) {
-            return card
+            return card + (Self.repeatWords(action.arguments).map { ", \($0)" } ?? "")
         }
         var event: FamilyEvent?
         if action.tool == InviteFile.tool, vault.policy.allows(.read, on: .calendar), let id = action.arguments["eventID"] {
