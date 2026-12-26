@@ -1,7 +1,8 @@
 #!/bin/sh
 # Private voices live in VoiceModel/private/, which git ignores (see the top of
 # Sources/InglenookCore/Voice/MadeVoice.swift). Each is for one family's devices only: never in the
-# repository, a TestFlight build or the App Store.
+# repository, a TestFlight build or the App Store. Today there are two, family.json ("Family voice 1")
+# and family-male.json ("Family voice 2"); the check refuses any file at all, so a new one is covered.
 #
 #   scripts/private-voices.sh check [PLACE...]  fails if any file sits in a VoiceModel/private/ folder
 #                                               in these places (by default this checkout's own)
