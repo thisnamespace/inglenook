@@ -136,7 +136,7 @@ struct BoardView: View {
             // A clash is said once (item v of the 24 Dec review): on the lines of its events in
             // Today and Tomorrow below. Only one on a later day, which the Board doesn't list, is
             // summed up here.
-            let later = WeekStrip.clashesElsewhere(model.clashes, shown: day.today + day.tomorrow)
+            let later = WeekStrip.clashesElsewhere(model.clashes, shown: day.today + day.tomorrow, now: now)
             if !later.isEmpty { clashNotice(later) }
             if !day.today.isEmpty {
                 BoardSection("Today") { timeline(day.today, now: now, tomorrow: false) }.id("today")

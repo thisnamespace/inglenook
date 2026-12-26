@@ -128,6 +128,22 @@ struct WeekStripTests {
         #expect(WeekStrip.clashesElsewhere(clashes, shown: []).count == 2)
     }
 
+    @Test func aClashThatIsOverIsNotSummedUp() {
+        func timed(_ id: String, _ start: String, _ end: String) -> FamilyEvent {
+            FamilyEvent(id: id, title: "Event \(id)", start: date(start), end: date(end), calendarID: "c", person: "Sam")
+        }
+        let events = [
+            timed("football", "2026-12-10T12:00:00Z", "2026-12-10T13:00:00Z"),
+            timed("piano", "2026-12-10T12:30:00Z", "2026-12-10T13:15:00Z")
+        ]
+        let clashes = ClashDetector.clashes(in: events)
+        #expect(clashes.count == 1)
+        // Neither is on show, as on the Board once both have ended.
+        #expect(WeekStrip.clashesElsewhere(clashes, shown: [], now: date("2026-12-10T13:15:00Z")).isEmpty)
+        #expect(WeekStrip.clashesElsewhere(clashes, shown: [], now: date("2026-12-10T13:00:00Z")).count == 1)
+        #expect(WeekStrip.clashesElsewhere(clashes, shown: []).count == 1)
+    }
+
     @Test func aDaysEventsAreAllDayFirstThenByStart() {
         let events = [
             event("tea", "2026-12-10T17:30:00Z", "2026-12-10T18:00:00Z"),
