@@ -140,8 +140,8 @@ public struct NudgePlan: Sendable, Equatable {
 }
 
 /// Decides which nudges are due and words them. Plain code, no AI. Every nudge arrives at the
-/// morning notification time, so none comes in the middle of the night, and none is sent with
-/// the briefing level off.
+/// morning notification time, except a new clash that starts before then, which arrives at once.
+/// None is sent with the briefing level off.
 public enum NudgeBuilder {
     /// How far ahead a birthday counts: the morning it arrives and this many days after.
     public static let birthdayDaysAhead = 3
@@ -170,13 +170,17 @@ public enum NudgeBuilder {
             let clashes = ClashDetector.clashes(in: events)
             let keyed = clashes.map { (key: clashKey($0), clash: $0) }
             if let known = history.knownClashes.map(Set.init) {
+                // A clash that starts before the next morning is nudged now, or it would be known
+                // and never said. One already started, or about to, is past nudging.
+                let soon = soonFire(after: now, calendar: calendar)
                 let due = keyed.filter { item in
                     (!known.contains(item.key) || pending[item.key] != nil)
                         && sent[item.key] == nil
-                        && item.clash.second.start > fire
+                        && item.clash.second.start > soon
                 }
                 for item in due.prefix(maxClashNudges) {
-                    nudges.append(clashNudge(item.clash, key: item.key, fire: fire, level: briefing.level, calendar: calendar))
+                    let when = item.clash.second.start > fire ? fire : soon
+                    nudges.append(clashNudge(item.clash, key: item.key, fire: when, level: briefing.level, calendar: calendar))
                 }
             }
             knownClashes = keyed.map(\.key).sorted()
@@ -210,6 +214,13 @@ public enum NudgeBuilder {
         // A nudge this check scheduled on an earlier run is already with iOS.
         let fresh = result.nudges.filter { history.scheduled[$0.key] == nil }
         return NudgePlan(nudges: fresh, history: result.history)
+    }
+
+    /// The start of the minute after next: the soonest a notification set to the minute surely
+    /// fires, for a nudge that can't wait for the morning.
+    static func soonFire(after now: Date, calendar: Calendar) -> Date {
+        let next = calendar.dateInterval(of: .minute, for: now)?.end ?? now
+        return next.addingTimeInterval(60)
     }
 
     /// Today at the briefing time if that's still ahead, otherwise tomorrow.
