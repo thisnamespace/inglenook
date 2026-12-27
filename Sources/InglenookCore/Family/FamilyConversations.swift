@@ -92,8 +92,9 @@ public struct FamilyConversationCheck: Sendable, Equatable {
             }
         }
 
-        /// Never shared, whatever is chosen: Apple limits health details in iCloud, and a code is never passed on.
-        public var neverShared: Bool { self == .health || self == .securityCode }
+        /// Never shared, whatever is chosen: Apple limits health details in iCloud, a code is never passed on,
+        /// and a present may be for the adult it would go to (Michael's decisions 105 and 106, 27 Dec 2026).
+        public var neverShared: Bool { self == .health || self == .securityCode || self == .gift || self == .bought }
     }
 
     /// Something this phone knows that the other adult can't see, to look for in the turns.
@@ -201,7 +202,7 @@ public struct FamilyConversationCheck: Sendable, Equatable {
         guard !findings.isEmpty else { return "Nothing in this conversation names anything \(adult) can't see." }
         let count = findings.count
         let some = "\(count) of \(turns.count) \(turns.count == 1 ? "question names" : "questions name") something \(adult) can't see."
-        return canShareAll ? some : some + " A health detail or a security code is never shared, so share it without those."
+        return canShareAll ? some : some + " A health detail, a security code or a present is never shared, so share it without those."
     }
 
     /// The conversation to share for a choice, or nil: cancelled, nothing left, or all of it when a turn
@@ -303,5 +304,8 @@ extension FamilyItem {
 
 public enum FamilyConversationWords {
     public static let tooLong = "This conversation is too long to share. Start a new one with fewer questions, or shorter answers."
+    /// The dialog before a shared conversation is deleted (Michael's decision 107, 27 Dec 2026).
+    public static let deleteTitle = "Delete this shared conversation?"
+    public static let deleteMessage = "It comes out of iCloud, so an adult whose phone doesn't have it yet won't get it. A phone that already has it keeps its copy until that adult deletes it."
     public static let footer = "Shared conversations are on each adult's phone until they delete them. Only the questions and answers go: never a change waiting for your tap, or which AI answered."
 }
