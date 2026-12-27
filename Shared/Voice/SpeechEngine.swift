@@ -49,15 +49,14 @@ final class AnswerSpeaker {
     /// it is switched off there.
     /// - Parameter plainly: true for words that are said as they are: a failure, or a session's prompts.
     func speak(_ text: String, voice settings: VoiceSettings, plainly: Bool = false) {
-        let manner = plainly ? .plain : settings.manner(language: VoiceLibrary.language)
-        let words = manner.spoken(text, turn: turn)
-        if manner != .plain { turn += 1 }
-        speak(words, voice: settings.spoken, orPlainly: text)
+        let said = plainly ? (words: text, counts: false) : settings.said(text, turn: turn, language: VoiceLibrary.language)
+        if said.counts { turn += 1 }
+        speak(said.words, voice: settings.spoken, orPlainly: text)
     }
 
     /// A voice's sample, said its own way.
     func hear(_ text: String, by voice: MadeVoice, fallback: String?) {
-        speak(voice.speakingManner.spoken(text, turn: 0), voice: .made(voice, fallback: fallback), orPlainly: text)
+        speak(voice.says(text, turn: 0), voice: .made(voice, fallback: fallback), orPlainly: text)
     }
 
     /// With one of Apple's voices: the one saved in the vault, or nil for the best one installed.

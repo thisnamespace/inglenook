@@ -87,18 +87,20 @@ public enum VoiceManner: String, Codable, Sendable, CaseIterable, Identifiable {
     /// - Parameter turn: how many answers this voice has given since Inglenook opened, from 0. A phrase
     ///   comes with two answers in three, before one and after the next, so it stays a manner and
     ///   doesn't become a tic. The same turn always says the same thing.
-    public func spoken(_ words: String, turn: Int) -> String {
-        guard self != .plain, !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !Self.needsPlainWords(words) else { return words }
+    /// - Parameter phrases: a voice pack's own, used in place of this manner's (`VoicePack`).
+    public func spoken(_ words: String, turn: Int, phrases: VoicePhrases? = nil) -> String {
+        let openers = phrases?.openers ?? openers, closers = phrases?.closers ?? closers
+        guard !(openers.isEmpty && closers.isEmpty), !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !Self.needsPlainWords(words) else { return words }
         let turn = max(turn, 0)
         let round = turn / 3
         switch turn % 3 {
         case 0:
-            guard !Self.alreadyOpens(words) else { return words }
+            guard !openers.isEmpty, !Self.alreadyOpens(words) else { return words }
             return openers[round % openers.count] + " " + words
         case 1:
             // Nothing follows a question or a change waiting for a tap: the last thing heard is what is asked.
-            guard Self.mayClose(words) else { return words }
-            return words + " " + (fittingClose(words) ?? closers[round % closers.count])
+            guard !closers.isEmpty, Self.mayClose(words) else { return words }
+            return words + " " + ((phrases == nil ? fittingClose(words) : nil) ?? closers[round % closers.count])
         default:
             return words
         }
@@ -149,7 +151,7 @@ extension MadeVoice {
         case .family: return .crisp
         case .familyMale: return .courteous
         case .robot: return .crisp
-        case .mix: break
+        case .mix, .pack: break
         }
         return switch name {
         case Starter.crispAndCheerful: .crisp
