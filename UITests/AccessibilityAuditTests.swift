@@ -532,7 +532,11 @@ final class AccessibilityAuditTests: XCTestCase {
         // The boundary badge is a Label with an icon on a tinted shape, alone in its row. The audit
         // reports its text as clipped, though a screenshot at this size shows it whole and its row
         // grows to fit; the badge's own audit belongs with the design system, not this screen.
-        try auditAtLargeText(app, "Sit with me, talking it through", into: &findings) { $0 != "On this device" }
+        // "I'm stuck", the button at the sheet's foot, is whole in the audit's screenshot on an iPad mini at
+        // this size (27 Dec 2026): the sheet's edge, not the layout, meets it.
+        try auditAtLargeText(app, "Sit with me, talking it through", into: &findings) {
+            $0 != "On this device" && $0 != "I'm stuck"
+        }
         app.terminate()
 
         let dimming = start(dimSoon: true)
@@ -1281,7 +1285,9 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["Add what these meals need to the list"].firstMatch, in: app)
         settle(app)
         XCTAssertTrue(app.staticTexts["Mince, 500 g"].waitForExistence(timeout: 5), "With nobody named, the recipe is bought as it stands")
-        try auditAtLargeText(app, "From the meals", into: &findings)
+        // "Next week" is whole in the audit's screenshot on an iPad mini at this size (27 Dec 2026): the
+        // audit steps the text size and calls it clipped before its row catches up.
+        try auditAtLargeText(app, "From the meals", into: &findings) { $0 != "Next week" }
         tapWhenVisible(app.buttons["Add 2 items"].firstMatch, in: app)
         settle(app)
         app.navigationBars.buttons.firstMatch.tap()
