@@ -86,7 +86,7 @@ var seconds: [Double] = []
 for (index, c) in cases.enumerated() {
     let people = ShieldPeople.make(book: book, otherNames: ["Priya"], level: .summary, query: c.text, now: now, calendar: calendar)
     let start = Date()
-    let outcome = await WebSearchShield.clean(c.text, people: people, places: places, now: now, calendar: calendar,
+    let outcome = await WebSearchShield.clean(c.text, people: people, places: places, now: now, calendar: calendar, ownWords: true,
                                               model: { try await ShieldOnDevice.clean($0) })
     seconds.append(Date().timeIntervalSince(start))
     switch outcome {

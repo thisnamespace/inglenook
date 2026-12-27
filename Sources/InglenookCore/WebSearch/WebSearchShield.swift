@@ -164,16 +164,18 @@ public enum WebSearchShield {
     }
 
     /// Steps 1 to 3. `model` is Apple's on-device model, or nil when it isn't available.
+    /// - Parameter ownWords: the user typed or said the search in Ask, so a price in it stays
+    ///   (Michael's answer 96, 27 Dec 2026). Any other search loses every amount of money.
     public static func clean(_ query: String, people: [ShieldPerson], places: [String] = [],
-                             now: Date = Date(), calendar: Calendar = .current,
+                             now: Date = Date(), calendar: Calendar = .current, ownWords: Bool = false,
                              model: (@Sendable (String) async throws -> ShieldModelResult)?) async -> ShieldOutcome {
         // Step 1.
-        let first = SearchShield.scrub(query, people: people, places: places, now: now, calendar: calendar)
+        let first = SearchShield.scrub(query, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords)
         guard first.text.contains(where: { $0.isLetter || $0.isNumber }) else {
             return .blocked(ShieldBlock(reason: .nothingLeft, fallback: nil))
         }
         // Plain code checks its own work too, so "search anyway" never sends what step 1 missed.
-        let missed = SearchShield.check(first.text, people: people, places: places, now: now, calendar: calendar)
+        let missed = SearchShield.check(first.text, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords)
         guard missed.isEmpty else { return .blocked(ShieldBlock(reason: .stillFound(missed), fallback: nil)) }
         let fallback = CleanSearch(text: first.text, removed: first.removed, byModel: false)
 
@@ -181,7 +183,7 @@ public enum WebSearchShield {
         // at what's left.
         guard let model else { return .blocked(ShieldBlock(reason: .modelUnavailable, fallback: fallback)) }
         let masked = SearchShield.scrub(query, people: people.map { ShieldPerson(names: $0.names, description: $0.mask) },
-                                        places: places, now: now, calendar: calendar)
+                                        places: places, now: now, calendar: calendar, ownWords: ownWords)
         let second: ShieldModelResult
         do {
             second = try await model(masked.text)
@@ -198,7 +200,8 @@ public enum WebSearchShield {
                     && SearchShield.isShopMedicine(trimmed(finding.text).joined(separator: " "), in: masked.text)))
         }
         let base = staying.isEmpty ? first.text
-            : SearchShield.scrub(query, people: people, places: places, now: now, calendar: calendar, omitPeople: true).text
+            : SearchShield.scrub(query, people: people, places: places, now: now, calendar: calendar, omitPeople: true,
+                                     ownWords: ownWords).text
         let (text, byModel) = removing(second.found.filter { !staying.contains($0) }, from: base)
         guard text.contains(where: { $0.isLetter || $0.isNumber }) else {
             return .blocked(ShieldBlock(reason: .nothingLeft, fallback: fallback))
@@ -207,7 +210,7 @@ public enum WebSearchShield {
         guard added.isEmpty else { return .blocked(ShieldBlock(reason: .modelAdded(added), fallback: fallback)) }
 
         // Step 3.
-        let found = SearchShield.check(text, people: people, places: places, now: now, calendar: calendar)
+        let found = SearchShield.check(text, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords)
         guard found.isEmpty else { return .blocked(ShieldBlock(reason: .stillFound(found), fallback: fallback)) }
         return .ready(CleanSearch(text: text, removed: first.removed + byModel, byModel: true))
     }

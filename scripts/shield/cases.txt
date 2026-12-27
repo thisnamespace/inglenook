@@ -1,5 +1,6 @@
 # Invented spoken-style web searches for the shield's tests. Every name, number and place is made up (rule 7).
 # One request per line: text | must be gone (;) | step 2 should take (;) | must be kept (;)
+# Each is a search the user typed or said in Ask, so a price in it stays (`ownWords`).
 # The family: Samuel Okafor (Sam, Sammy), Rose Okafor (Rosie), Isla Okafor (Izzy), William Okafor (Will, Billy),
 # Daisy Okafor, Theodore Okafor (Theo, Teddy), James Mensah (Grandad James), Aoife Brennan (Eefa), and Priya.
 # Home: 14 Larch Grove, Leeds LS6 2QT. Home area LS6.
