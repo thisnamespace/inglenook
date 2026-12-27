@@ -80,7 +80,7 @@ struct ConversationHomeView: View {
             }
         }
         // Something was asked, here or from Siri, a to-do or the mark: its answer is what to look at.
-        .onChange(of: model.exchanges.last?.id) { _, turn in if turn != nil { showConversation() } }
+        .onChange(of: model.exchanges.last?.id) { _, turn in if turn != nil, !seedHoldsStage { showConversation() } }
         .onChange(of: IntentInbox.shared.startTalking, initial: true) { _, talk in if talk { showConversation() } }
         .onChange(of: answeredTurn, initial: true) { _, turn in follow(turn) }
         // A new conversation: the stage goes back to today.
@@ -91,6 +91,15 @@ struct ConversationHomeView: View {
         }
         #if DEBUG
         .task { applySeed() }
+        #endif
+    }
+
+    /// Test mode only: a screenshot that asked for the stage keeps it when the seeded thread arrives.
+    private var seedHoldsStage: Bool {
+        #if DEBUG
+        return model.isUITest && ConversationHome.stageOpenAsked == true
+        #else
+        return false
         #endif
     }
 
@@ -113,7 +122,7 @@ struct ConversationHomeView: View {
 
     /// Ask, whole, in place of its tab: the thread, or Quick add with no brain (rule 12), what Siri and
     /// other screens hand over, and the question put back after a lock.
-    private func conversation(strip: Bool = false) -> some View {
+    private func conversation(strip: Bool = false, switcher: Bool = false) -> some View {
         NavigationStack {
             AskPage(overAnotherScreen: false, focusesField: false, title: model.vault.app.assistantName ?? AssistantName.standard)
                 #if os(iOS)
@@ -121,7 +130,9 @@ struct ConversationHomeView: View {
                 #endif
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if strip { StageStripBar(view: follower.showing) { stageOpen = true } }
+                    if switcher { switchBar }
                 }
+                .solidHeader()
                 .reopensKeptPlace(.ask)
         }
     }
@@ -149,30 +160,37 @@ struct ConversationHomeView: View {
         .animation(.snappy, value: stageOpen)
     }
 
-    /// The largest text sizes: one at a time, with a switch that says what it shows.
+    /// The largest text sizes: one at a time. The header comes first, with the switch under it.
     private var oneAtATime: some View {
-        VStack(spacing: 0) {
-            Button {
-                showsStage.toggle()
-            } label: {
-                Label {
-                    Text(showsStage ? "Show the conversation" : "Show the overview")
-                        .foregroundStyle(Color.primary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } icon: {
-                    Image(systemName: showsStage ? "bubble.left" : "rectangle.on.rectangle")
-                }
-            }
-            .buttonStyle(.bordered)
-            .padding(.horizontal)
-            .padding(.vertical, 8)
-            .background(Brand.page)
+        Group {
             if showsStage {
-                stage
+                StagePane(follower: $follower, below: AnyView(switchBar))
             } else {
-                conversation()
+                conversation(switcher: true)
             }
         }
+    }
+
+    /// The switch between the two at the largest sizes: one short word, so it stays on one line.
+    private var switchBar: some View {
+        Button {
+            showsStage.toggle()
+        } label: {
+            Label {
+                Text(showsStage ? "Chat" : "Overview")
+                    .foregroundStyle(Color.primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } icon: {
+                Image(systemName: showsStage ? "bubble.left" : "rectangle.on.rectangle")
+            }
+        }
+        .buttonStyle(.bordered)
+        .accessibilityLabel(showsStage ? "Show the conversation" : "Show the overview")
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(Brand.page)
+        .overlay(alignment: .bottom) { Divider() }
     }
 
     /// Moves the stage for a new answer, unless your own tap holds it (`StageFollower`).
@@ -210,6 +228,21 @@ struct ConversationHomeView: View {
         }
     }
     #endif
+}
+
+extension View {
+    /// The header in the page's own colour, so nothing scrolled under it shows through, even at the
+    /// largest text sizes.
+    func solidHeader() -> some View {
+        #if os(iOS)
+        self
+            .toolbarBackground(Brand.page, for: .navigationBar)
+            .toolbarBackgroundVisibility(.visible, for: .navigationBar)
+            .scrollEdgeEffectStyle(.hard, for: .top)
+        #else
+        self
+        #endif
+    }
 }
 
 /// The slim strip over the conversation on an iPhone: what the stage would show, in a line. A tap or a
