@@ -8,6 +8,16 @@ struct PastConversationsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var choosing: Suggestion?
+    /// Mine or Family, once there is a family (stage 3, switched off in this build).
+    @State private var shelfShown: ConversationShelf.Shelf = .mine
+    @State private var sharing: SharingCheck?
+
+    private struct SharingCheck: Identifiable {
+        let id: PastConversation.ID
+        let check: FamilyConversationCheck
+    }
+
+    private var showsShelves: Bool { model.vault.conversations.hasFamily || model.maySharePastConversations }
 
     private struct Suggestion: Identifiable {
         let id = UUID()
@@ -16,9 +26,20 @@ struct PastConversationsView: View {
 
     var body: some View {
         let shelf = model.vault.conversations
-        let found = shelf.matching(query)
+        let found = showsShelves ? shelf.matching(query, on: shelfShown) : shelf.matching(query)
         let suggested = query.isEmpty ? shelf.suggestion(now: Date()) : []
         List {
+            if showsShelves {
+                Section {
+                    Picker("Conversations", selection: $shelfShown) {
+                        ForEach(ConversationShelf.Shelf.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                } footer: {
+                    if shelfShown == .family { FooterText(FamilyConversationWords.footer) }
+                }
+                .lookRows()
+            }
             if !suggested.isEmpty {
                 Section {
                     Text("\(suggested.count) old conversations look finished with.")
@@ -32,8 +53,9 @@ struct PastConversationsView: View {
             if found.isEmpty {
                 Section {
                     EmptyState(title: query.isEmpty ? "No past conversations" : "Nothing found", systemImage: "bubble.left.and.bubble.right",
-                               message: query.isEmpty ? "When you start a new conversation in Ask, the one before comes here."
-                                   : "No conversation has all of those words.")
+                               message: !query.isEmpty ? "No conversation has all of those words."
+                                   : showsShelves && shelfShown == .family ? "Conversations you or your family share come here."
+                                   : "When you start a new conversation in Ask, the one before comes here.")
                 }
                 .lookRows()
             }
@@ -65,6 +87,7 @@ struct PastConversationsView: View {
         .pushedTitle("Past conversations")
         .searchable(text: $query, prompt: "Search what was said")
         .sheet(item: $choosing) { TidyConversationsView(conversations: $0.conversations) }
+        .sheet(item: $sharing) { ShareConversationView(id: $0.id, check: $0.check) }
     }
 
     private func list(_ conversations: [PastConversation], title: String?) -> some View {
@@ -79,14 +102,19 @@ struct PastConversationsView: View {
                 .tint(.primary)
                 .accessibilityHint("Opens it in Ask, to carry on")
                 .swipeActions(edge: .trailing) {
-                    Button("Delete", role: .destructive) { model.update { $0.conversations.delete(conversation.id, now: Date()) } }
+                    Button("Delete", role: .destructive) { model.deletePastConversation(conversation.id) }
                 }
                 .swipeActions(edge: .leading) { pin(conversation) }
                 .contextMenu {
                     pin(conversation)
-                    Button("Delete", systemImage: "trash", role: .destructive) {
-                        model.update { $0.conversations.delete(conversation.id, now: Date()) }
+                    if conversation.family == nil, model.maySharePastConversations {
+                        Button("Share with the family", systemImage: "person.2") {
+                            if let check = model.familyConversationCheck(conversation.id) {
+                                sharing = SharingCheck(id: conversation.id, check: check)
+                            }
+                        }
                     }
+                    Button("Delete", systemImage: "trash", role: .destructive) { model.deletePastConversation(conversation.id) }
                 }
             }
         } header: {
@@ -121,7 +149,66 @@ private struct PastConversationRow: View {
 
     private var words: String {
         let count = conversation.thread.exchanges.count
-        return conversation.lastUsed.formatted(date: .abbreviated, time: .shortened) + ", \(count) \(count == 1 ? "question" : "questions")"
+        let shared = conversation.family.map { ", \($0.byLine.prefix(1).lowercased() + $0.byLine.dropFirst())" } ?? ""
+        return conversation.lastUsed.formatted(date: .abbreviated, time: .shortened) + ", \(count) \(count == 1 ? "question" : "questions")" + shared
+    }
+}
+
+/// Before a conversation is shared with the family: the questions that name something the other adult
+/// can't see, and the three choices (Michael's decision, 27 Dec 2026). Nothing is sent until a tap.
+private struct ShareConversationView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let id: PastConversation.ID
+    let check: FamilyConversationCheck
+    @State private var problem: String?
+    @State private var working = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(check.summary(to: model.familyOtherAdults))
+                    ForEach(check.findings) { finding in
+                        Text(finding.sentence)
+                    }
+                } footer: {
+                    FooterText(FamilyConversationWords.footer)
+                }
+                .lookRows()
+                Section {
+                    if check.isClear {
+                        Button("Share") { share(.shareAll) }
+                    } else {
+                        if check.canShareAll { Button("Share it all") { share(.shareAll) } }
+                        if check.turnsLeftWithout > 0 {
+                            Button("Start a new one without those") { share(.newWithout) }
+                        }
+                    }
+                    Button("Cancel", role: .cancel) { dismiss() }
+                    if let problem { NoticeRow(problem, kind: .problem) }
+                }
+                .disabled(working)
+                .lookRows()
+            }
+            .lookPage()
+            .navigationTitle("Share with the family")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+        }
+        #if os(macOS)
+        .frame(minWidth: 440, minHeight: 420)
+        #endif
+    }
+
+    private func share(_ choice: FamilyConversationCheck.Choice) {
+        working = true
+        Task {
+            problem = await model.shareConversation(id, check: check, choice: choice)
+            working = false
+            if problem == nil { dismiss() }
+        }
     }
 }
 
