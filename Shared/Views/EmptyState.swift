@@ -155,6 +155,19 @@ struct ValueRow: View {
     }
 }
 
+/// A server's host, such as api.anthropic.com, as a row of its own. A host is never put in a
+/// footer, where iOS may hyphenate it into a different address (Michael's answer 97, 27 Dec 2026).
+/// Kept whole at the accessibility sizes, as `ValueRow` keeps one, and heard as it is.
+struct HostRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let host: String
+
+    var body: some View {
+        Text(typeSize.isAccessibilitySize ? host.addressesKeptWhole : host)
+            .accessibilityLabel(host)
+    }
+}
+
 /// A label and an address, such as a Home Assistant's, on one line. A long address is shortened in
 /// the middle rather than wrapped, since iOS hyphenated one like a word at the largest text sizes
 /// ("homeassistant.loc-al:8123"), which reads as a different address (Michael, 27 Dec 2026: never

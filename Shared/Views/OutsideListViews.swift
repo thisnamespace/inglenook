@@ -167,7 +167,7 @@ private struct HomeAssistantListSection: View {
         } footer: {
             FooterText(ready
                 ? "Say \"Alexa, add milk to my shopping list\", and it appears here the next time Inglenook can reach your Home Assistant."
-                : "For Echo devices, with an address such as homeassistant.local:8123. Inglenook talks only to your Home Assistant, never to Amazon.")
+                : "For Echo devices, with your Home Assistant's address and a token. Inglenook talks only to your Home Assistant, never to Amazon.")
         }
         .task { if ready { await loadLists() } }
         .confirmationDialog("Disconnect Home Assistant?", isPresented: $confirmingDisconnect, titleVisibility: .visible) {
