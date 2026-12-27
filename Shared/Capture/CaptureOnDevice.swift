@@ -36,7 +36,7 @@ enum CaptureOnDevice {
     static func found(in text: String, people: [String], now: Date) async throws -> [CaptureBrain.Found] {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
-            let session = LanguageModelSession(
+            let session = OnDeviceModel.session(
                 instructions: CaptureBrain.system(people: people, now: now, timeZone: .current))
             let response = try await session.respond(to: CaptureBrain.user(text), generating: CaptureExtraction.self)
             return response.content.items.map { item in

@@ -94,6 +94,7 @@ struct EventRow: View {
                 if let place {
                     Text(place).font(.subheadline).foregroundStyle(Brand.inkMuted)
                 }
+                if let made = model.vault.madeByAI.made(calendarItem: event.id) { AIMark(item: made) }
                 if onlyMe { Label("Only me", systemImage: "lock").font(.subheadline).foregroundStyle(Brand.inkMuted) }
                 if let clash {
                     // Said in words; the colour and the symbol only support it.
@@ -149,6 +150,7 @@ struct EventRow: View {
             parts.append(event.start.formatted(.dateTime.hour().minute()))
         }
         parts.append(event.title)
+        if model.vault.madeByAI.made(calendarItem: event.id) != nil { parts.append("Made by AI") }
         if onlyMe { parts.append("Only me") }
         if showsPerson { parts.append(name) }
         if let place { parts.append(place) }

@@ -41,7 +41,7 @@ enum MailOnDevice {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
             // No tools are passed, so the model can only write the fields above.
-            let session = LanguageModelSession(instructions: instructions)
+            let session = OnDeviceModel.session(instructions: instructions)
             let response = try await session.respond(to: prompt, generating: MailExtractionGuided.self,
                                                      options: MailExtractionGuided.options)
             let item = response.content

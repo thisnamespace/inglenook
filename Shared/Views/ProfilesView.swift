@@ -376,6 +376,7 @@ struct ProfileEditor: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(tag.text)
+                        if let made = model.vault.madeByAI.made(tag.id) { AIMark(item: made) }
                         if tag.learned {
                             Text(tag.provenance)
                                 .font(.footnote)

@@ -6,7 +6,7 @@ import SwiftUI
 /// runs with (rule 7). The names:
 ///
 /// - `brain`, `connections` (or `grants`), `skills`
-/// - `sent`, `knows`, `done` (Done without asking)
+/// - `sent`, `knows`, `done` (Done without asking), `madebyai`
 /// - `keep`, `help`, `device`: no screen of their own, so Settings opens scrolled to Keep
 ///   conversations for, to Help (Show tips and Set-up guide), or to This device
 /// - `people`, `briefing` (or `lock`), `checkins`, `meals`, `weeknames`, `travel`, `support`, `voice`
@@ -18,7 +18,7 @@ import SwiftUI
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 enum SettingsScreen: Hashable {
     case brain, connections, skills
-    case sent, knows, done
+    case sent, knows, done, madeByAI
     case keep, help, device
     case people, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
@@ -32,6 +32,7 @@ enum SettingsScreen: Hashable {
         case "sent": self = .sent
         case "knows": self = .knows
         case "done": self = .done
+        case "madebyai": self = .madeByAI
         case "keep": self = .keep
         case "help": self = .help
         case "device": self = .device
@@ -98,6 +99,7 @@ enum SettingsScreen: Hashable {
         case .sent: LedgerView()
         case .knows: KnowsView()
         case .done: ActionLogView()
+        case .madeByAI: MadeByAIView()
         case .keep, .help, .device: EmptyView()
         case .people: PeopleView()
         case .briefing: BriefingSettingsView()

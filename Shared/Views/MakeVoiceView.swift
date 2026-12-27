@@ -1,5 +1,6 @@
 import InglenookCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Settings, Voice, first (design pass, round 2, item 2): the voices as a list, each with Hear it, then
 /// Make a voice. The voices made here come first, then the starters and any private voice in this build
@@ -12,6 +13,9 @@ struct MadeVoicesSection: View {
     /// The made voice to open in Make a voice. The screen's Form opens it, outside the list.
     @Binding var changing: MadeVoice?
     @State private var deleting: MadeVoice?
+    @State private var picking = false
+    @State private var found: MadeVoice?
+    @State private var problem: String?
 
     /// The made voices, then the voices that come with Inglenook that aren't made yet.
     private var listed: [MadeVoice] {
@@ -33,7 +37,12 @@ struct MadeVoicesSection: View {
             }
             if model.vault.voice.made.count < VoiceSettings.mostMade {
                 NavigationLink("Make a voice") { MakeVoiceView(editing: nil) }
+                Button("Add a voice pack") { picking = true }
+                    .accessibilityHint("Opens a file with a voice made outside Inglenook.")
+                    .fileImporter(isPresented: $picking, allowedContentTypes: [.json], onCompletion: read)
+                    .sheet(item: $found) { AddVoicePackView(voice: $0) }
             }
+            if let problem { NoticeRow(problem, kind: .problem) }
         } header: {
             SectionHeader("Voices")
         } footer: {
@@ -48,6 +57,22 @@ struct MadeVoicesSection: View {
         }
         // Loads the voice model in the background, so Hear it and the next answer start quickly.
         .task { AnswerSpeaker.shared.prepare() }
+    }
+
+    /// Reads the file on this device and shows what is in it. Nothing is kept until Add.
+    private func read(_ result: Result<URL, Error>) {
+        problem = nil
+        do {
+            let url = try result.get()
+            let opened = url.startAccessingSecurityScopedResource()
+            defer { if opened { url.stopAccessingSecurityScopedResource() } }
+            // The size first, so a recording picked by mistake is never read into memory.
+            let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            guard size <= VoicePack.maxFileBytes else { throw VoicePackProblem.tooBig }
+            found = try VoicePack.read(Data(contentsOf: url), family: model.vault.people + model.vault.profiles.people.map(\.name))
+        } catch {
+            problem = error.localizedDescription
+        }
     }
 
     private func isMade(_ voice: MadeVoice) -> Bool {
@@ -181,7 +206,7 @@ struct MakeVoiceView: View {
     /// The voice as it stands, with a placeholder name until one is typed.
     private var draft: MadeVoice? {
         MadeVoice(id: id, name: name.isEmpty ? (starter.isEmpty ? "My voice" : starter) : name, parts: parts,
-                  accent: accent, pace: pace, pitch: pitch, kind: kind, manner: manner)
+                  accent: accent, pace: pace, pitch: pitch, kind: kind, manner: manner, pack: editing?.pack)
     }
 
     var body: some View {
@@ -198,7 +223,14 @@ struct MakeVoiceView: View {
                 .lookRows()
             }
 
-            if kind.isPrivate {
+            if kind == .pack {
+                Section {
+                    Text("This voice came from a file you added, so it isn't a mix. Its numbers and phrases stay as they were.")
+                } header: {
+                    SectionHeader("Voice")
+                }
+                .lookRows()
+            } else if kind.isPrivate {
                 Section {
                     Text("This family voice is its own voice, not a mix. It is in this copy of Inglenook only, and if it is taken out, Crisp and cheerful speaks instead.")
                 } header: {
@@ -353,6 +385,7 @@ struct MakeVoiceView: View {
             .joined(separator: ", ")
         var line = switch voice.kind {
         case .mix: "\(mix). \(voice.accent.label)"
+        case .pack: "Added from a file. \(voice.accent.label)"
         case .robot: "Robot voices are out for now: Crisp and cheerful speaks instead"
         case .family, .familyMale: KokoroSpeechEngine.privateVoicesFound.contains(voice.kind)
             ? "Its own voice, in this copy only. \(voice.accent.label)"

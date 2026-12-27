@@ -513,6 +513,7 @@ struct ReminderRow: View {
             if !detail.isEmpty {
                 Text(detail).font(.footnote).foregroundStyle(Brand.inkMuted)
             }
+            if let made = model.vault.madeByAI.made(calendarItem: reminder.id) { AIMark(item: made) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())

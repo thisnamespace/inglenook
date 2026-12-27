@@ -79,7 +79,7 @@ enum ShieldOnDevice {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
             // A new session each time, so nothing from one question is in the next.
-            let session = LanguageModelSession(instructions: needInstructions)
+            let session = OnDeviceModel.session(instructions: needInstructions)
             var prompt = "Question: " + question
             if let lastSearch { prompt += "\nLast web search: " + lastSearch }
             let response = try await session.respond(to: prompt, generating: GuidedNeed.self,
@@ -120,7 +120,7 @@ enum ShieldOnDevice {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
             // A new session each time, so nothing from one search is in the next.
-            let session = LanguageModelSession(instructions: instructions)
+            let session = OnDeviceModel.session(instructions: instructions)
             // Greedy, so the same search is always cleaned the same way.
             let response = try await session.respond(to: prompt + text, generating: GuidedShield.self,
                                                      options: GenerationOptions(sampling: .greedy))

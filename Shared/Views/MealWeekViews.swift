@@ -7,6 +7,7 @@ import SwiftUI
 
 /// One meal as a line: its name, the shared mark, and who it is with.
 struct MealLineLabel: View {
+    @Environment(AppModel.self) private var model
     let line: MealLine
 
     var body: some View {
@@ -25,6 +26,7 @@ struct MealLineLabel: View {
                     .foregroundStyle(Brand.inkMuted)
             }
             if line.checkAllergies { AllergyMark() }
+            if let made = model.vault.madeByAI.made(line.dishID) { AIMark(item: made) }
         }
     }
 }

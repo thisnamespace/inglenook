@@ -54,6 +54,26 @@ struct RepositoryRulesTests {
         }
     }
 
+    /// Apple has one model on the device and one on its servers. Everything said to stay on the device
+    /// names the first, in one place, and the second is used only by the brain the user has to choose.
+    @Test func whatStaysOnTheDeviceNamesApplesOnDeviceModel() throws {
+        let named = "Shared/Brain/OnDeviceModel.swift", server = "Shared/Brain/BrainClients.swift"
+        let files = try Self.swiftFiles(in: Self.appFolders)
+        #expect(files.contains { $0.path.hasSuffix(named) && $0.source.contains("LanguageModelSession(model: SystemLanguageModel.default,") })
+        for file in files where !file.path.hasSuffix(named) {
+            let opens = file.source.components(separatedBy: "LanguageModelSession(").count - 1
+            #expect(opens == (file.path.hasSuffix(server) ? 1 : 0), "\(file.path) opens a session of its own: use OnDeviceModel.session")
+            if !file.path.hasSuffix(server) {
+                #expect(!file.source.contains("PrivateCloudComputeLanguageModel"), "\(file.path) names Apple's server model")
+            }
+        }
+        // The one session there is the server brain's own, never the on-device brain's.
+        let brains = try #require(files.first { $0.path.hasSuffix(server) }).source
+        let onDevice = try #require(brains.range(of: "enum OnDeviceBrain")), cloud = try #require(brains.range(of: "enum PrivateCloudBrain"))
+        let session = try #require(brains.range(of: "LanguageModelSession("))
+        #expect(onDevice.lowerBound < cloud.lowerBound && session.lowerBound > cloud.lowerBound)
+    }
+
     /// Rule 5: skills are data. No JavaScript engine, and no code loaded while the app runs.
     @Test func nothingRunsDownloadedOrGeneratedCode() throws {
         let files = try Self.swiftFiles(in: Self.appFolders)

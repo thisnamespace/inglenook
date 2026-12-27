@@ -388,7 +388,7 @@ public enum PromptBuilder {
     /// - Parameter seen: the days whose calendar events are in the context, read live for this
     ///   question (`AskDates`). Empty when the calendar isn't read.
     public static func system(policy: AccessPolicy, people: [String], now: Date, timeZone: TimeZone,
-                              guided: Bool = false, seen: [DateInterval] = [], assistant: String? = nil) -> String {
+                              guided: Bool = false, seen: [DateInterval] = [], assistant: String? = nil, lessons: [AILesson] = []) -> String {
         let tools = ToolDescriptor.all.filter { policy.allows($0.effect, on: $0.connector) }
         let toolLines = tools.isEmpty
             ? "You may not take any actions. Answer in words only."
@@ -421,7 +421,7 @@ public enum PromptBuilder {
         You may also propose a skill: a routine Inglenook runs on a schedule, such as checking next week for clashes
         every Sunday. A skill is an instruction to you plus the actions it may use. The family approves it first.
         \(skillScheduleRules)
-        You may propose short facts to remember, such as who drives on Tuesdays.\(profileLine(policy))\(mealsLine(policy))
+        You may propose short facts to remember, such as who drives on Tuesdays.\(profileLine(policy))\(mealsLine(policy))\(lessonLine(lessons))
 
         \(guided ? guidedFormat : jsonFormat)
         """
@@ -444,6 +444,11 @@ public enum PromptBuilder {
         line += " The calendar events in the context are for \(list). Events on any other day aren't in the context: "
             + "if asked about one, say you can't see that day rather than call it free."
         return line
+    }
+
+    /// What the family's reviews of its earlier work have taught, in our own words (`MadeByAIBook`).
+    private static func lessonLine(_ lessons: [AILesson]) -> String {
+        lessons.isEmpty ? "" : "\n" + lessons.map(\.words).joined(separator: " ")
     }
 
     /// Profiles may reach the brain as labels such as "Child B". It is told to keep to them, so the

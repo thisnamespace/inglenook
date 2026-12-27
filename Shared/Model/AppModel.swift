@@ -59,6 +59,8 @@ final class AppModel {
         let summary: String
         let undo: UndoStep?
         let record: ActionRecord.ID
+        /// Its line under Made by AI, so Undo counts as not wanting it.
+        var made: AIMade.ID?
         let date = Date()
     }
 
@@ -1050,7 +1052,7 @@ final class AppModel {
         if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .capture) {
             return (reason, false)
         }
-        do { return (try await perform(action).message, true) } catch { return (error.localizedDescription, false) }
+        do { return (try await performMarked(action, by: draft.readBy).message, true) } catch { return (error.localizedDescription, false) }
     }
 
     /// True when Apple's model is Capture's brain and ready, so it reads each capture too.
@@ -1941,7 +1943,8 @@ final class AppModel {
 
         let guided = kind.runsOnAppleModels
         let instructions = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current,
-                                                guided: guided, seen: seen, assistant: vault.app.assistantName)
+                                                guided: guided, seen: seen, assistant: vault.app.assistantName,
+                                                lessons: vault.madeByAI.lessons(vault.policy.learning.mode(for: .reviews)))
         // Apple's models take one prompt, so they get the earlier turns written into it.
         let asked = PromptBuilder.user(question: words.question, context: words.items,
                                        history: kind.runsOnAppleModels ? words.history : [])
@@ -2063,11 +2066,11 @@ final class AppModel {
                 do { result.done.append(try await perform(action, from: proposer, by: kind.name).message) } catch { result.refused.append(error.localizedDescription) }
             case .runAndTell:
                 do {
-                    let outcome = try await perform(action, from: proposer, by: kind.name)
+                    let outcome = try await performMarked(action, from: proposer, by: kind.name)
                     if let old = replacing[action.id] { pending.removeAll { $0.id == old } }
                     let record = ActionRecord(tool: action.tool, by: kind.name)
                     update { $0.record(record) }
-                    result.doneForYou.append(DoneForYou(summary: outcome.message, undo: outcome.undo, record: record.id))
+                    result.doneForYou.append(DoneForYou(summary: outcome.message, undo: outcome.undo, record: record.id, made: outcome.made))
                 } catch {
                     result.refused.append(error.localizedDescription)
                 }
@@ -2258,7 +2261,10 @@ final class AppModel {
 
     private func logUnloggedSends() {
         guard state == .unlocked else { return }
-        update { $0.dropOldSearchText() }
+        update {
+            $0.dropOldSearchText()
+            $0.madeByAI.dropOld()
+        }
         guard !unloggedSends.isEmpty else { return }
         var held = unloggedSends
         unloggedSends = UnloggedSends()
@@ -2401,7 +2407,7 @@ final class AppModel {
         if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: item.proposer) {
             return (reason, true)
         }
-        do { return (try await perform(action, from: item.proposer, by: item.by).message, false) } catch { return (error.localizedDescription, true) }
+        do { return (try await performMarked(action, from: item.proposer, by: item.by).message, false) } catch { return (error.localizedDescription, true) }
     }
 
     /// What a waiting change or delete may offer for a repeating event, read live: this one, this
@@ -2468,6 +2474,7 @@ final class AppModel {
         }
         undone.insert(item.id)
         update { $0.markUndone(item.record) }
+        if let made = item.made { decideMade(made, .removed(.notWanted)) }
         Task { await refresh() }
         return "Undone."
     }
@@ -2481,7 +2488,7 @@ final class AppModel {
     /// - Parameters:
     ///   - proposer: who proposed it, so a fact to remember keeps where it came from (rule 6).
     ///   - by: the brain or app behind it, for the same.
-    private func perform(_ action: ProposedAction, from proposer: Proposer = .onDeviceBrain,
+    func perform(_ action: ProposedAction, from proposer: Proposer = .onDeviceBrain,
                          by: String? = nil) async throws -> (message: String, undo: UndoStep?) {
         let message: String
         var undo: UndoStep?
