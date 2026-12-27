@@ -1043,7 +1043,9 @@ final class AccessibilityAuditTests: XCTestCase {
         // On an iPhone at this size iOS may report the link as a pop-up button, not a button.
         tapWhenVisible(app.descendants(matching: .any).matching(identifier: "Tracking for this week").firstMatch, in: app, reach: 20)
         settle(app)
-        XCTAssertTrue(reveal(app.staticTexts["Different fruit, veg and pulses"], in: app, below: true, reach: 12), "The week counts variety")
+        // At this size on an iPhone the row is one text, "Different fruit, veg and pulses, 3" (`ValueRow`).
+        XCTAssertTrue(reveal(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Different fruit, veg and pulses'")).firstMatch,
+                             in: app, below: true, reach: 12), "The week counts variety")
         XCTAssertFalse(app.staticTexts["Calories"].exists, "No figure is shown for a child")
         try auditAtLargeText(app, "Tracking for the week", into: &findings)
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
@@ -1114,6 +1116,9 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         let calories = app.switches["Calories"].firstMatch
         tapWhenVisible(calories.switches.firstMatch.exists ? calories.switches.firstMatch : calories, in: app)
+        // A tap on the words of a tall row can miss its switch, and the week then offers no tracking.
+        if calories.value as? String != "1" { calories.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        XCTAssertEqual(calories.value as? String, "1", "Calories is switched on")
         settle(app)
 
         backToSettings()
