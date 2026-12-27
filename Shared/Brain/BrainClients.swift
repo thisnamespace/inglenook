@@ -50,7 +50,7 @@ enum OnDeviceBrain {
     static func respond(system: String, user: String) async throws -> String {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
-            let session = LanguageModelSession(instructions: system)
+            let session = OnDeviceModel.session(instructions: system)
             let response = try await session.respond(to: user)
             return response.content
         }
@@ -65,7 +65,7 @@ enum OnDeviceBrain {
         #endif
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
-            let session = LanguageModelSession(instructions: system)
+            let session = OnDeviceModel.session(instructions: system)
             return try await session.respond(to: user, generating: GuidedReply.self, options: GuidedReply.options)
                 .content.brainReply
         }
