@@ -15,6 +15,9 @@ import Foundation
 /// A kind of detail the shield took out. The Sent log keeps these with the text that was sent.
 public enum ShieldDetail: String, Codable, Sendable, CaseIterable, Comparable {
     case name, address, postcode, phone, email, birthDate, accountNumber
+    /// An amount of money. Only Apple's on-device model may see one (Michael, 27 Dec 2026), so the
+    /// cloud shield always takes it out. Web search's shield leaves a typed search's price alone.
+    case amount
     // Found by plain code when it knows the words, and by Apple's on-device model, step 2.
     case otherName, school, club, medicalPlace, workplace, health, other
 
@@ -32,6 +35,7 @@ public enum ShieldDetail: String, Codable, Sendable, CaseIterable, Comparable {
         case .email: "an email address"
         case .birthDate: "a date of birth"
         case .accountNumber: "an account number"
+        case .amount: "an amount of money"
         case .otherName: "another name"
         case .school: "a school"
         case .club: "a club"
@@ -46,7 +50,7 @@ public enum ShieldDetail: String, Codable, Sendable, CaseIterable, Comparable {
     /// Schools, clubs, hospitals, workplaces and health words it finds when it knows the words.
     public var plainCode: Bool {
         switch self {
-        case .name, .address, .postcode, .phone, .email, .birthDate, .accountNumber: true
+        case .name, .address, .postcode, .phone, .email, .birthDate, .accountNumber, .amount: true
         case .otherName, .school, .club, .medicalPlace, .workplace, .health, .other: false
         }
     }

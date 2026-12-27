@@ -35,17 +35,18 @@ import Testing
         #expect(ToolDescriptor.descriptor(BuildTools.bill)?.connector == .reminders)
     }
 
-    /// Michael's defaults, 27 Dec 2026: no brain proposes a chore's stars or a bill's price, so
-    /// neither is declared, and a brain that sends one has it dropped unread.
-    @Test func noStarsAndNoPrice() throws {
+    /// Michael, 27 Dec 2026: a brain may suggest a chore's stars, 1 to 5, but never a bill's price,
+    /// so a price isn't declared, and a brain that sends one has it dropped unread.
+    @Test func starsButNoPrice() throws {
         let chore = try #require(ToolDescriptor.descriptor(BuildTools.chore))
         let bill = try #require(ToolDescriptor.descriptor(BuildTools.bill))
-        #expect(chore.arguments["stars"] == nil && bill.arguments["price"] == nil)
+        #expect(chore.arguments["stars"] != nil && bill.arguments["price"] == nil)
         let sent = ProposedAction(tool: BuildTools.bill, arguments: ["title": "Car insurance", "kind": "insurance",
                                                                     "due": "2027-03-03", "price": "420"])
         #expect(sent.keepingDeclaredArguments.arguments["price"] == nil)
         let chores = ProposedAction(tool: BuildTools.chore, arguments: ["title": "Bins", "repeats": "weekly", "stars": "5"])
-        #expect(chores.keepingDeclaredArguments.arguments["stars"] == nil)
+        #expect(chores.keepingDeclaredArguments.arguments["stars"] == "5")
+        #expect(try #require(AskToBuild.chores(person: nil).prompt("bins")).contains("in stars"))
     }
 
     @Test func everyArgumentHasAGuidedField() {

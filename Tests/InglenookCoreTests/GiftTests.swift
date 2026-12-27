@@ -271,15 +271,16 @@ struct GiftPlannerTests {
         #expect(found.map(\.what) == ["swimming", "drawing"])
     }
 
-    @Test func thePriceSearchIsTheItemAndBudgetOnly() throws {
+    /// Never the budget: only Apple's on-device model may see an amount (Michael, 27 Dec 2026).
+    @Test func thePriceSearchIsTheItemOnly() throws {
         let book = GiftFixtures.book()
         let priya = try #require(book.people(named: "Priya Shah").first)
         let suggestion = GiftSuggestion(kind: .idea(UUID()), what: "Priya's favourite green raincoat for her", pricePence: nil)
-        let query = try #require(GiftPriceQuery.make(suggestion, budgetPence: 4500, person: priya, size: "12"))
-        #expect(query.text == "favourite green raincoat size 12 under £45")
-        for word in ["Priya", "Shah", "her", "for"] { #expect(!query.text.contains(word), "\(word)") }
+        let query = try #require(GiftPriceQuery.make(suggestion, person: priya, size: "12"))
+        #expect(query.text == "favourite green raincoat size 12")
+        for word in ["Priya", "Shah", "her", "for", "£", "under"] { #expect(!query.text.contains(word), "\(word)") }
         let like = GiftSuggestion(kind: .like("swimming"), what: "swimming", pricePence: nil)
-        #expect(GiftPriceQuery.make(like, budgetPence: 3000, person: priya)?.text == "swimming gift under £30")
+        #expect(GiftPriceQuery.make(like, person: priya)?.text == "swimming gift")
     }
 }
 

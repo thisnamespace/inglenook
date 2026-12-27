@@ -113,7 +113,7 @@ private struct HomeAssistantListSection: View {
                     .disabled(busy || host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                               || token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             } else {
-                ValueRow("Address", value: model.vault.homeAssistantHost)
+                AddressRow("Address", address: model.vault.homeAssistantHost)
                 Picker("List", selection: Binding(
                     get: { entry?.listID ?? "" },
                     set: { id in

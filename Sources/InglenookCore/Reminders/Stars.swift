@@ -37,7 +37,8 @@ public struct StarGoal: Codable, Sendable, Hashable {
 }
 
 /// Chore stars: off until a parent turns them on, then only for the children chosen. Plain code;
-/// no brain sees stars, and Inglenook never suggests a reward or buys one.
+/// no brain sees a total, a reward or what was earned (a brain may suggest a new chore's stars, 1 to 5,
+/// through `ChoreBuild`), and Inglenook never suggests a reward or buys one.
 ///
 /// A repeating reminder moves to its next date when ticked, so it never stays done. That's why an
 /// award is keyed on the chore and the day, and why Undo removes the day's award.

@@ -28,10 +28,8 @@ public struct OwnDeviceSyncReport: Sendable {
         var parts: [String] = []
         if items > 0 { parts.append(items == 1 ? "1 sealed item" : "\(items) sealed items") }
         if others > 0 { parts.append(others == 1 ? "1 key record" : "\(others) key records") }
-        // No `ConnectorID` names this channel yet (the plan's `.ownDevices` is the lead's to add in
-        // Connectors.swift); the purpose says where it went.
         return EgressRecord(date: date, host: OwnDeviceSync.host, purpose: "Your devices: " + parts.joined(separator: " and "),
-                            sources: [], bytesSent: bytesSent, outcome: offline ? .failed : .answered)
+                            sources: [.ownDevices], bytesSent: bytesSent, outcome: offline ? .failed : .answered)
     }
 }
 

@@ -133,8 +133,10 @@ struct ValueRow: View {
             // Only where the row is narrow, an iPhone: an iPad or a Mac has room for both side by
             // side at any text size. The audit, which runs on an iPad, also reports a stacked
             // value as clipped whichever way it is stacked.
+            // A host in the value, such as an Ollama server's, is kept whole at the accessibility
+            // sizes, where iOS hyphenated it: never split a word with a hyphen (27 Dec 2026).
             if typeSize.isAccessibilitySize, widthClass == .compact {
-                Text("\(Text(label))\n\(Text(value).foregroundStyle(Brand.inkMuted))")
+                Text("\(Text(label))\n\(Text(value.addressesKeptWhole).foregroundStyle(Brand.inkMuted))")
                     // Read as it is side by side: "Name, value".
                     .accessibilityLabel("\(label), \(value)")
                     .fixedSize(horizontal: false, vertical: true)
@@ -143,11 +145,80 @@ struct ValueRow: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(label)
                     Spacer(minLength: 16)
-                    Text(value).foregroundStyle(Brand.inkMuted).multilineTextAlignment(.trailing)
+                    Text(typeSize.isAccessibilitySize ? value.addressesKeptWhole : value)
+                        .foregroundStyle(Brand.inkMuted).multilineTextAlignment(.trailing)
+                        .accessibilityLabel(value)
                 }
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A label and an address, such as a Home Assistant's, on one line. A long address is shortened in
+/// the middle rather than wrapped, since iOS hyphenated one like a word at the largest text sizes
+/// ("homeassistant.loc-al:8123"), which reads as a different address (Michael, 27 Dec 2026: never
+/// split a word with a hyphen). VoiceOver hears it whole, and the row leads to a screen with all of it.
+struct AddressRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var widthClass
+    let label: String
+    let address: String
+    init(_ label: String, address: String) {
+        self.label = label
+        self.address = address
+    }
+
+    var body: some View {
+        NavigationLink {
+            AddressScreen(title: label, address: address)
+        } label: {
+            Group {
+                // Stacked where a narrow row has too little room beside the label, as `ValueRow` is.
+                if typeSize.isAccessibilitySize, widthClass == .compact {
+                    VStack(alignment: .leading) {
+                        Text(label)
+                        shortened
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(label)
+                        Spacer(minLength: 16)
+                        shortened
+                    }
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(label), \(address)")
+        }
+    }
+
+    private var shortened: some View {
+        Text(address)
+            .foregroundStyle(Brand.inkMuted)
+            .lineLimit(1)
+            .truncationMode(.middle)
+    }
+}
+
+/// An address in full, where `AddressRow` leads. It wraps only at a dot, never hyphenated.
+struct AddressScreen: View {
+    let title: String
+    let address: String
+
+    var body: some View {
+        Form {
+            Section {
+                Text(address.addressesKeptWhole)
+                    .fixedSize(horizontal: false, vertical: true)
+                    // The invisible characters that keep it whole are for showing only.
+                    .accessibilityLabel(address)
+            }
+            .lookRows()
+        }
+        .pushedTitle(title)
+        .lookPage()
     }
 }
 
@@ -298,6 +369,7 @@ struct CloseToolbarItem: ToolbarContent {
 /// The longer explanation behind a setting, one tap away, so the screen itself keeps to a
 /// sentence. Privacy facts stay in full here: what is read, what is kept and what is sent.
 struct HowThisWorksLink: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: String
     let paragraphs: [String]
 
@@ -310,7 +382,10 @@ struct HowThisWorksLink: View {
         NavigationLink(title) {
             List {
                 ForEach(paragraphs, id: \.self) { paragraph in
-                    Text(paragraph)
+                    // An address in it, such as homeassistant.local:8123, kept whole at the
+                    // accessibility sizes, where iOS hyphenated it, as in Ask's answers.
+                    Text(typeSize.isAccessibilitySize ? paragraph.addressesKeptWhole : paragraph)
+                        .accessibilityLabel(paragraph)
                 }
             }
             .lookPage()

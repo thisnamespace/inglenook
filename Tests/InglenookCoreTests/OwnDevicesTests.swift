@@ -363,6 +363,20 @@ import Testing
         #expect(!line.purpose.contains("Ottilie"))
         #expect(!line.purpose.contains("memory"))
         #expect(phone.vault.ledger.first?.host == "iCloud (CloudKit)")
+        #expect(line.sources == [.ownDevices])
+    }
+
+    /// Your devices is a source of its own (Michael's answer 84, 27 Dec 2026): planned, so it can't
+    /// be switched on, off by default, with no host for `NetworkGuard`, and shown to no brain.
+    @Test func yourDevicesIsAPlannedSourceOfItsOwn() {
+        let manifest = ConnectorManifest.manifest(for: .ownDevices)
+        #expect(manifest.name == "Your devices")
+        #expect(manifest.status == .planned)
+        #expect(manifest.hosts.isEmpty && !manifest.userSuppliedHost)
+        #expect(manifest.maxCloudVisibility == .none && manifest.ownKeyMaxCloudVisibility == .none)
+        #expect(manifest.writes.contains("sealed") && manifest.writes.contains("iCloud"))
+        #expect(Vault().policy.grant(for: .ownDevices).access == .off)
+        #expect(!MultiDevice.inThisBuild)
     }
 
     @Test func aPartTooLargeIsRefusedWithAReasonAndKept() async throws {

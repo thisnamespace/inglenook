@@ -722,6 +722,32 @@ final class DeviceSources {
         return made.calendarIdentifier
     }
 
+    /// The names with a Reminders list of their own that Inglenook may write to, as tagged in
+    /// Settings, People. A name only on a calendar isn't one.
+    func reminderListPeople(personTags: [String: String]) -> [String] {
+        guard remindersAllowed else { return [] }
+        let names = store.calendars(for: .reminder).filter(\.allowsContentModifications)
+            .compactMap { personTags[$0.calendarIdentifier] }
+        return Array(Set(names)).sorted()
+    }
+
+    /// A list for someone's chores, "Pip's chores", made beside the usual list the first time. One
+    /// already called that is used rather than a second made. Only after the person confirmed a chore.
+    func choreListID(titled title: String) throws -> String {
+        guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }
+        if let found = store.calendars(for: .reminder).first(where: {
+            $0.title.caseInsensitiveCompare(title) == .orderedSame && $0.allowsContentModifications
+        }) {
+            return found.calendarIdentifier
+        }
+        guard let source = store.defaultCalendarForNewReminders()?.source else { throw DeviceSourceError.notFound }
+        let made = EKCalendar(for: .reminder, eventStore: store)
+        made.title = title
+        made.source = source
+        try store.saveCalendar(made, commit: true)
+        return made.calendarIdentifier
+    }
+
     /// Makes a calendar or a reminders list called Private, for what is Only me: an ordinary one, so
     /// it shows in Apple's apps and its alerts ring. In iCloud where there is an iCloud account, else
     /// beside the usual one. Only on the user's tap.

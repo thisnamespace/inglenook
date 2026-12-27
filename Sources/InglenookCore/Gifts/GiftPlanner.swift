@@ -2,8 +2,9 @@ import Foundation
 
 // "What can I get Mum under £30?", answered by plain code from what Inglenook keeps: their ideas
 // first, then gaps in their collection, then their likes. No brain sees any of it. A price is
-// looked up only through web search's shield, and the search carries the item and the budget and
-// never who it is for (`GiftPriceQuery`).
+// looked up only through web search's shield, and the search carries the item alone: never the
+// budget, since only Apple's on-device model may see an amount (Michael, 27 Dec 2026), and never
+// who it is for (`GiftPriceQuery`). What comes back is held against the budget on this device.
 
 /// A question about what to get someone.
 public struct GiftQuestion: Sendable, Hashable {
@@ -122,12 +123,12 @@ public enum GiftPlanner {
     }
 }
 
-/// What a price check sends, to go through web search's shield: the item and the budget, and
-/// nothing about who it is for.
+/// What a price check sends, to go through web search's shield: the item, and nothing about who it
+/// is for or the budget, which stays on this device.
 public struct GiftPriceQuery: Sendable, Hashable {
     public var text: String
 
-    public static func make(_ suggestion: GiftSuggestion, budgetPence: Int?, person: GiftPerson, size: String? = nil,
+    public static func make(_ suggestion: GiftSuggestion, person: GiftPerson, size: String? = nil,
                             otherNames: [String] = []) -> GiftPriceQuery? {
         var item: String
         switch suggestion.kind {
@@ -147,8 +148,7 @@ public struct GiftPriceQuery: Sendable, Hashable {
             .trimmingCharacters(in: CharacterSet(charactersIn: " ,.;:-"))
         guard item.contains(where: \.isLetter) else { return nil }
         if let size, !item.lowercased().contains("size") { item += " size " + size }
-        let budget = budgetPence.map { " under " + GiftPrice.text($0) } ?? ""
-        return GiftPriceQuery(text: item + budget)
+        return GiftPriceQuery(text: item)
     }
 }
 
