@@ -474,6 +474,15 @@ struct ConversationThread: View {
                 Text("\(Image(systemName: "exclamationmark.octagon")) \(error)")
                     .fixedSize(horizontal: false, vertical: true)
             }
+        } else if let partial = exchange.partial {
+            // The answer so far, as it is written. VoiceOver hears the whole of it once it is here.
+            Bubble(side: .inglenook) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(partial)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ThinkingRow(words: "Still writing")
+                }
+            }
         } else {
             Bubble(side: .inglenook) { ThinkingRow(words: model.askStep?.words) }
         }

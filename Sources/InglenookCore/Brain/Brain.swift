@@ -119,14 +119,16 @@ public enum BrainError: Error, Equatable, Sendable {
 public enum BrainRequest {
     /// - Parameter history: earlier turns of the conversation, oldest first. Only the latest
     ///   question carries the context block, read fresh.
+    /// - Parameter streaming: asks for the answer as it is written, read by `BrainStream`. The same
+    ///   words go to the same host either way.
     public static func make(settings: BrainSettings, apiKey: String?, system: String, user: String,
-                            history: [ConversationTurn] = []) throws -> URLRequest {
+                            history: [ConversationTurn] = [], streaming: Bool = false) throws -> URLRequest {
         let earlier: [[String: String]] = history.map { ["role": $0.role.rawValue, "content": $0.promptText] }
         let key = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if settings.kind.needsAPIKey && key.isEmpty { throw BrainError.missingAPIKey }
 
         var request: URLRequest
-        let body: [String: Any]
+        var body: [String: Any]
 
         switch settings.kind {
         case .onDevice:
@@ -157,7 +159,7 @@ public enum BrainRequest {
 
         case .gemini:
             let model = settings.model.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? settings.model
-            request = URLRequest(url: URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(model):generateContent")!)
+            request = URLRequest(url: URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(model):\(streaming ? "streamGenerateContent?alt=sse" : "generateContent")")!)
             request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
             body = [
                 // Google stores generateContent requests by default on new paid projects; this opts out.
@@ -181,6 +183,8 @@ public enum BrainRequest {
             ]
         }
 
+        // Gemini is asked by its address instead, above.
+        if streaming, settings.kind != .gemini { body["stream"] = true }
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
