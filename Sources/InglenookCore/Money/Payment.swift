@@ -32,13 +32,16 @@ public struct Payment: Sendable, Hashable, Identifiable {
     /// Below zero for money out.
     public let pence: Int
     public let kind: PaymentKind
+    /// The balance after it, when a statement gave one: two statements of one account agree on it.
+    public let balance: Int?
 
-    public init(origin: PaymentOrigin, day: StatementDay, payee: String, pence: Int, kind: PaymentKind) {
+    public init(origin: PaymentOrigin, day: StatementDay, payee: String, pence: Int, kind: PaymentKind, balance: Int? = nil) {
         self.origin = origin
         self.day = day
         self.payee = CardNumber.redact(payee)
         self.pence = pence
         self.kind = kind
+        self.balance = balance
     }
 
     public var id: String {
@@ -55,7 +58,7 @@ public struct Payment: Sendable, Hashable, Identifiable {
         let fingerprint = StatementFingerprint(statement)
         return statement.lines.map { line in
             Payment(origin: .statement(fingerprint, line: line.id), day: line.day, payee: line.description,
-                    pence: line.pence, kind: line.kind)
+                    pence: line.pence, kind: line.kind, balance: line.balance)
         }
     }
 }

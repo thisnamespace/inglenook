@@ -33,6 +33,50 @@ public struct StatementDay: Sendable, Hashable, Comparable, Codable, CustomStrin
         calendar.date(from: DateComponents(year: year, month: month, day: day))
     }
 
+    /// The day from this calendar date.
+    public init(_ date: Date, calendar: Calendar) {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        self.init(year: parts.year ?? 2000, month: parts.month ?? 1, day: parts.day ?? 1)!
+    }
+
+    /// Days from this one to `other`: above zero when `other` is later.
+    public func days(to other: StatementDay) -> Int { other.dayNumber - dayNumber }
+
+    public func adding(days: Int) -> StatementDay { StatementDay(dayNumber: dayNumber + days) }
+
+    /// The same day so many months on, or the month's last day when it is shorter: 31 January
+    /// and a month is 28 February.
+    public func adding(months: Int) -> StatementDay {
+        let index = year * 12 + (month - 1) + months
+        let newYear = index / 12, newMonth = index % 12 + 1
+        return StatementDay(year: newYear, month: newMonth, day: min(day, StatementDay.days(in: newMonth, year: newYear)))
+            ?? self
+    }
+
+    /// Days since a fixed day long ago, by the civil calendar: plain arithmetic, no time zone.
+    var dayNumber: Int {
+        let shifted = month <= 2 ? year - 1 : year
+        let era = (shifted >= 0 ? shifted : shifted - 399) / 400
+        let yearOfEra = shifted - era * 400
+        let dayOfYear = (153 * (month > 2 ? month - 3 : month + 9) + 2) / 5 + day - 1
+        let dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear
+        return era * 146_097 + dayOfEra
+    }
+
+    init(dayNumber: Int) {
+        let era = (dayNumber >= 0 ? dayNumber : dayNumber - 146_096) / 146_097
+        let dayOfEra = dayNumber - era * 146_097
+        let yearOfEra = (dayOfEra - dayOfEra / 1_460 + dayOfEra / 36_524 - dayOfEra / 146_096) / 365
+        let dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100)
+        let shiftedMonth = (5 * dayOfYear + 2) / 153
+        let day = dayOfYear - (153 * shiftedMonth + 2) / 5 + 1
+        let month = shiftedMonth < 10 ? shiftedMonth + 3 : shiftedMonth - 9
+        let year = yearOfEra + era * 400 + (month <= 2 ? 1 : 0)
+        self.year = year
+        self.month = month
+        self.day = day
+    }
+
     static func days(in month: Int, year: Int) -> Int {
         switch month {
         case 2: (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 ? 29 : 28
