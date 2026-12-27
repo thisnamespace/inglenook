@@ -11,6 +11,7 @@ struct VoiceSettingsView: View {
     var body: some View {
         Form {
             AssistantNameSection()
+            FamilyVoiceSection()
             // One order, whether or not the model runs: the answer comes a moment after the screen
             // opens, and swapping the sections then moved the rows under the user's finger.
             MadeVoicesSection(modelRuns: modelRuns, changing: $changing)
@@ -20,6 +21,63 @@ struct VoiceSettingsView: View {
         .navigationDestination(item: $changing) { MakeVoiceView(editing: $0) }
         .lookPage()
         .task { modelRuns = await KokoroSpeechEngine.shared.runs() }
+    }
+}
+
+/// Settings, Voice: the family's voice (stage 3, switched off in this build). On the organiser's phone,
+/// sharing the voice that reads; on another adult's, the organiser's voice offered, used only on a tap
+/// (rule 4). Nothing shows outside a family.
+private struct FamilyVoiceSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var problem: String?
+    @State private var working = false
+
+    var body: some View {
+        if let offer = model.familyVoiceOffer {
+            Section {
+                Text(offer.title)
+                Text(offer.detail)
+                    .font(.footnote)
+                    .foregroundStyle(Brand.inkMuted)
+                Button("Use this voice") { problem = model.useFamilyVoice(offer) }
+                Button("Not now") {
+                    problem = nil
+                    model.declineFamilyVoice(offer)
+                }
+                if let problem { NoticeRow(problem, kind: .warning) }
+            } header: {
+                SectionHeader("From your family")
+            }
+            .lookRows()
+        } else if let voice = model.familyVoiceToShare {
+            Section {
+                if let shared = model.familyVoiceShared {
+                    ValueRow("Shared", value: shared.name)
+                }
+                if model.familyVoiceShared.map({ !$0.isSame(as: voice) }) ?? true {
+                    Button("Share \(voice.name) with the family") { run { await model.shareFamilyVoice() } }
+                        .disabled(working)
+                }
+                if model.familyVoiceShared != nil {
+                    Button("Stop sharing") { run { await model.stopSharingFamilyVoice() } }
+                        .disabled(working)
+                }
+                if let problem { NoticeRow(problem, kind: .problem) }
+            } header: {
+                SectionHeader("Your family")
+            } footer: {
+                FooterText(FamilyVoiceWords.shareFooter)
+            }
+            .lookRows()
+        }
+    }
+
+    private func run(_ change: @escaping () async -> String?) {
+        working = true
+        Task {
+            problem = await change()
+            working = false
+        }
     }
 }
 

@@ -96,6 +96,17 @@ public enum FamilyShareGate {
             guard choices.meals else { return .refused(mealsOff) }
             guard byID[entry.memberID] != nil else { return .refused("They're not in the family.") }
             return aboutSomeonesHealth([entry.place], members: members)
+        case .voicePick(let pick):
+            guard pick.from == me else { return .refused("A voice is shared by the person who chose it.") }
+            // Only a recipe travels: never a voice made from someone's recording.
+            if pick.isRecorded { return FamilyRules.mayShare(.recordedVoice, by: .user) }
+        case .conversation(let conversation):
+            guard conversation.from == me else { return .refused("A conversation is shared by the person who had it.") }
+            guard !conversation.turns.isEmpty else { return .refused("There's nothing left to share.") }
+            // The check left these out, and the gate makes sure.
+            if conversation.turns.contains(where: { SearchShield.hasPersonalHealth($0.question + "\n" + $0.reply) }) {
+                return FamilyRules.mayShare(.health, by: .user)
+            }
         case .fact(let fact):
             // Plain code catches the common words; `factNote` says the rest is for the user to keep back.
             if fact.text.range(of: "allerg", options: [.caseInsensitive, .diacriticInsensitive]) != nil {

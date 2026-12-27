@@ -88,6 +88,8 @@ extension AppModel {
         update { vault in
             vault.family = family
             if mealsChanged { vault.meals = latest }
+            // Conversations the other adults shared, under Family in Past conversations.
+            if let replica = family.replica { vault.conversations.receive(from: replica, keep: vault.app.keepConversations, now: Date()) }
         }
         if mealsChanged { syncMealsOutside() }
     }
@@ -285,6 +287,102 @@ extension AppModel {
         await syncFamily()
     }
 
+    // MARK: The family's voice
+
+    /// The voice the organiser could share: the one Inglenook reads with on this phone. Nil off the
+    /// organiser's phone, or when one of Apple's voices reads.
+    var familyVoiceToShare: MadeVoice? {
+        guard let family = vault.family, family.isOrganiser, family.phase == .member else { return nil }
+        return vault.voice.readingVoice(language: VoiceLibrary.language)
+    }
+
+    /// The voice the organiser shares now, if any.
+    var familyVoiceShared: SharedVoicePick? { vault.family?.replica?.myVoicePick }
+
+    /// The organiser taps Share with the family. A voice made from a recording is refused at the gate.
+    func shareFamilyVoice() async -> String? {
+        guard let voice = familyVoiceToShare else { return FamilyWords.notInFamily }
+        return await changeFamily { try $0.replica?.shareVoice(voice) }
+    }
+
+    func stopSharingFamilyVoice() async -> String? {
+        await changeFamily { try $0.replica?.stopSharingVoice() }
+    }
+
+    /// The organiser's voice, offered here until the user answers it.
+    var familyVoiceOffer: FamilyVoiceOffer? { vault.family?.voiceOffer(current: vault.voice) }
+
+    /// The user taps Use this voice: only now does the voice on this phone change (rule 4). A pack this
+    /// phone hasn't got says so and changes nothing, and the offer stays.
+    func useFamilyVoice(_ offer: FamilyVoiceOffer) -> String? {
+        var voice = vault.voice
+        let result = voice.use(offer)
+        guard case .applied = result else { return result.message }
+        update { vault in
+            vault.voice = voice
+            vault.family?.answerVoiceOffer(offer)
+        }
+        return nil
+    }
+
+    /// Not now: it isn't offered again until the organiser changes their voice.
+    func declineFamilyVoice(_ offer: FamilyVoiceOffer) {
+        update { $0.family?.answerVoiceOffer(offer) }
+    }
+
+    // MARK: Conversations
+
+    /// Whether Past conversations offers Share with the family: in a family, and keeping conversations.
+    var maySharePastConversations: Bool {
+        vault.family?.phase == .member && vault.family?.endedNotice == nil && vault.app.keepConversations != .untilLock
+    }
+
+    /// The other adults, for "something Alex can't see".
+    var familyOtherAdults: String {
+        let names = (vault.family?.replica?.adults ?? []).filter { $0.id != vault.family?.replica?.memberID }.map(\.name)
+        guard let last = names.last else { return "the other adult" }
+        return names.count == 1 ? last : names.dropLast().joined(separator: ", ") + " and " + last
+    }
+
+    /// The check before a past conversation is shared: which turns name something the other adult
+    /// can't see. Read on this device from what it holds now, and never sent.
+    func familyConversationCheck(_ id: PastConversation.ID) -> FamilyConversationCheck? {
+        guard maySharePastConversations, let past = vault.conversations.conversation(id), past.family == nil else { return nil }
+        let things = FamilyConversationCheck.privateThings(events: events, reminders: reminders,
+                                                           sharedTags: vault.family?.replica?.personTags ?? [],
+                                                           onlyMe: vault.onlyMe, gifts: vault.gifts, collections: vault.collections.collections)
+        return FamilyConversationCheck(past.thread, privateThings: things, home: [vault.travel.home?.name].compactMap { $0 })
+    }
+
+    /// The user chose how to share it, after seeing the check. Sharing leaves the device, so it is
+    /// only ever this tap (rule 4).
+    func shareConversation(_ id: PastConversation.ID, check: FamilyConversationCheck,
+                           choice: FamilyConversationCheck.Choice) async -> String? {
+        guard let me = vault.family?.replica?.memberID else { return FamilyWords.notInFamily }
+        guard let shared = check.shared(choice, from: me) else {
+            return choice == .cancel ? nil : "There's nothing left to share."
+        }
+        if let problem = await changeFamily({ try $0.replica?.shareConversation(shared) }) { return problem }
+        let now = Date()
+        update { vault in
+            if choice == .shareAll {
+                vault.conversations.markShared(id, as: shared, now: now)
+            } else {
+                vault.conversations.addShared(shared, keep: vault.app.keepConversations, now: now)
+            }
+        }
+        return nil
+    }
+
+    /// Deletes a past conversation. One of the family's also goes from iCloud, so a phone that hasn't
+    /// fetched it never will; phones that have it keep theirs.
+    func deletePastConversation(_ id: PastConversation.ID) {
+        let shared = vault.conversations.familyIDs(of: [id])
+        update { $0.conversations.delete(id, now: Date()) }
+        guard !shared.isEmpty, vault.family?.phase == .member else { return }
+        Task { _ = await changeFamily { family in for id in shared { try family.replica?.takeBackConversation(id) } } }
+    }
+
     // MARK: Leaving
 
     /// Leaves the family, or on the organiser's phone stops it for everyone. The screen shows
@@ -302,9 +400,13 @@ extension AppModel {
         return nil
     }
 
-    /// The user has read why this phone is out of the family: everything of the family's goes.
+    /// The user has read why this phone is out of the family: everything of the family's goes,
+    /// including the conversations the others shared.
     func forgetEndedFamily() {
-        update { $0.family = nil }
+        update { vault in
+            vault.family = nil
+            vault.conversations.leftFamily()
+        }
     }
 }
 

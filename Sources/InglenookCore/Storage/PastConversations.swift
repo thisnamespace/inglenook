@@ -27,6 +27,8 @@ public struct PastConversation: Codable, Sendable, Equatable, Identifiable {
     public var tidiedAs: StaleKind?
     /// The person said to keep it when tidying suggested it, so it isn't suggested again.
     public var keepAsked: Bool
+    /// Set once it is shared with the family, by this phone or another (stage 3): it lists under Family.
+    public var family: FamilyShelfMark?
 
     public init(id: UUID = UUID(), thread: KeptThread, pinned: Bool = false) {
         self.id = id
@@ -35,7 +37,7 @@ public struct PastConversation: Codable, Sendable, Equatable, Identifiable {
         self.keepAsked = false
     }
 
-    enum CodingKeys: String, CodingKey { case id, thread, pinned, openedAt, deletedAt, tidiedAs, keepAsked }
+    enum CodingKeys: String, CodingKey { case id, thread, pinned, openedAt, deletedAt, tidiedAs, keepAsked, family }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -46,7 +48,11 @@ public struct PastConversation: Codable, Sendable, Equatable, Identifiable {
         deletedAt = try? c.decodeIfPresent(Date.self, forKey: .deletedAt)
         tidiedAs = try? c.decodeIfPresent(StaleKind.self, forKey: .tidiedAs)
         keepAsked = (try? c.decodeIfPresent(Bool.self, forKey: .keepAsked)) ?? false
+        family = try? c.decodeIfPresent(FamilyShelfMark.self, forKey: .family)
     }
+
+    /// Which list it is on.
+    public var shelf: ConversationShelf.Shelf { family == nil ? .mine : .family }
 
     /// When it was last of use: its last message, or when it was last opened again.
     public var lastUsed: Date { max(thread.touchedAt, openedAt ?? .distantPast) }
@@ -168,8 +174,33 @@ public struct ConversationTidying: Codable, Sendable, Equatable {
     public mutating func forget() { tallies = [:] }
 }
 
+/// A conversation shared with the family: which one, and who shared it.
+public struct FamilyShelfMark: Codable, Sendable, Equatable {
+    /// The `SharedConversation` it is, the same on every phone.
+    public var sharedID: UUID
+    /// Who shared it. Nil when it was this phone's adult.
+    public var fromName: String?
+    public var sharedAt: Date
+
+    public init(sharedID: UUID, fromName: String?, sharedAt: Date) {
+        self.sharedID = sharedID
+        self.fromName = fromName
+        self.sharedAt = sharedAt
+    }
+
+    /// "Shared by Alex" or "Shared by you".
+    public var byLine: String { "Shared by \(fromName ?? "you")" }
+}
+
 /// Every past conversation, in the vault.
 public struct ConversationShelf: Codable, Sendable, Equatable {
+    /// Past conversations' two lists (stage 3): your own, and those shared with the family.
+    public enum Shelf: String, Codable, Sendable, CaseIterable, Identifiable {
+        case mine, family
+        public var id: String { rawValue }
+        public var label: String { self == .mine ? "Mine" : "Family" }
+    }
+
     /// How many are held. At the limit the oldest that isn't pinned goes to Recently deleted.
     public static let most = 1000
     /// How long one waits in Recently deleted.
@@ -183,10 +214,13 @@ public struct ConversationShelf: Codable, Sendable, Equatable {
     public var tidying = ConversationTidying()
     /// Whether a question about something talked about before carries on from it (`pickUp`).
     public var picksUp = true
+    /// The family's shared conversations already taken in here, so one deleted here doesn't come back.
+    /// Only ids the family still holds a record for are kept.
+    var familyTaken: Set<UUID> = []
 
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case all, openID, tidying, picksUp }
+    enum CodingKeys: String, CodingKey { case all, openID, tidying, picksUp, familyTaken }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -194,12 +228,19 @@ public struct ConversationShelf: Codable, Sendable, Equatable {
         openID = try? c.decodeIfPresent(UUID.self, forKey: .openID)
         tidying = (try? c.decodeIfPresent(ConversationTidying.self, forKey: .tidying)) ?? ConversationTidying()
         picksUp = (try? c.decodeIfPresent(Bool.self, forKey: .picksUp)) ?? true
+        familyTaken = (try? c.decodeIfPresent(Set<UUID>.self, forKey: .familyTaken)) ?? []
     }
 
     /// The list, newest first, without the one open in Ask.
     public var listed: [PastConversation] {
         all.filter { $0.deletedAt == nil && $0.id != openID }.sorted { ($0.lastUsed, $0.id.uuidString) > ($1.lastUsed, $1.id.uuidString) }
     }
+
+    /// One of the two lists, newest first.
+    public func listed(on shelf: Shelf) -> [PastConversation] { listed.filter { $0.shelf == shelf } }
+
+    /// Whether any conversation, deleted or not, is the family's. Past conversations shows Mine and Family once one is.
+    public var hasFamily: Bool { all.contains { $0.family != nil } }
 
     public var recentlyDeleted: [PastConversation] {
         all.filter { $0.deletedAt != nil }.sorted { ($0.deletedAt ?? .distantPast) > ($1.deletedAt ?? .distantPast) }
@@ -211,6 +252,60 @@ public struct ConversationShelf: Codable, Sendable, Equatable {
     public func matching(_ query: String) -> [PastConversation] {
         let words = query.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).split(separator: " ").map(String.init)
         return words.isEmpty ? listed : listed.filter { $0.holds(words) }
+    }
+
+    /// The same, on one list.
+    public func matching(_ query: String, on shelf: Shelf) -> [PastConversation] {
+        matching(query).filter { $0.shelf == shelf }
+    }
+
+    public func conversation(_ id: UUID) -> PastConversation? { all.first { $0.id == id } }
+
+    // MARK: The family's
+
+    /// After the user shares all of one: it moves to Family, as shared by you.
+    public mutating func markShared(_ id: UUID, as shared: SharedConversation, now: Date) {
+        guard let index = all.firstIndex(where: { $0.id == id }) else { return }
+        all[index].family = FamilyShelfMark(sharedID: shared.id, fromName: nil, sharedAt: now)
+    }
+
+    /// After the user starts a new one without the private turns: the new one is under Family, and the
+    /// whole conversation stays under Mine.
+    public mutating func addShared(_ shared: SharedConversation, keep: ConversationKeep, now: Date) {
+        guard keep != .untilLock, !shared.turns.isEmpty else { return }
+        var past = PastConversation(thread: KeptThread(touchedAt: shared.at, exchanges: shared.turns.map {
+            KeptExchange(question: $0.question, pasted: $0.pasted, reply: $0.reply)
+        }))
+        past.family = FamilyShelfMark(sharedID: shared.id, fromName: nil, sharedAt: now)
+        all.append(past)
+    }
+
+    /// After a sync: takes in what the other adults shared, once each. One deleted here isn't taken in
+    /// again; and deleting one on another phone leaves the copy here alone. Returns how many came in.
+    @discardableResult
+    public mutating func receive(from family: FamilyReplica, keep: ConversationKeep, now: Date) -> Int {
+        guard keep != .untilLock, family.phase == .member else { return 0 }
+        var count = 0
+        for (shared, name) in family.conversationsFromOthers() where !familyTaken.contains(shared.id) {
+            familyTaken.insert(shared.id)
+            guard !all.contains(where: { $0.family?.sharedID == shared.id }) else { continue }
+            var past = PastConversation(thread: shared.thread())
+            past.family = FamilyShelfMark(sharedID: shared.id, fromName: name, sharedAt: now)
+            all.append(past)
+            count += 1
+        }
+        familyTaken.formIntersection(family.conversationIDs)
+        purge(keep: keep, now: now)
+        return count
+    }
+
+    /// Out of the family: what the others shared goes with the rest of the family's (`FamilyRules.departure`),
+    /// and what this phone's adult shared stays, under Mine.
+    public mutating func leftFamily() {
+        all.removeAll { $0.family?.fromName != nil }
+        for index in all.indices { all[index].family = nil }
+        if let openID, !all.contains(where: { $0.id == openID }) { self.openID = nil }
+        familyTaken = []
     }
 
     // MARK: To and from Ask
@@ -283,6 +378,11 @@ public struct ConversationShelf: Codable, Sendable, Equatable {
         all = []
         openID = nil
         tidying.forget()
+    }
+
+    /// The family conversations among these ids: deleting them here takes the family's copy out of iCloud.
+    public func familyIDs(of ids: [UUID]) -> [UUID] {
+        ids.compactMap { id in all.first { $0.id == id }?.family?.sharedID }
     }
 
     /// How many a shorter time would delete, to say before it is chosen.

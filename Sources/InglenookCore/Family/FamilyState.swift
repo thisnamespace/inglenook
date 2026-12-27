@@ -21,6 +21,9 @@ public struct FamilyState: Codable, Sendable, Equatable {
     /// Meals and recipes a brain changed under "Allow and tell me", by record name: they wait for
     /// the user's tap before the family sees them (rule 4).
     public var mealsHeld: Set<String> = []
+    /// The family voice offer last answered here, Use this voice or Not now (`FamilyVoiceOffer.id`), so
+    /// it isn't offered again until the organiser changes their voice.
+    public var voiceAnswered: String?
 
     public init(replica: FamilyReplica? = nil, sharing: FamilySharingChoices = FamilySharingChoices(),
                 zone: FamilyZone? = nil, lastOffline: Date? = nil) {
@@ -30,7 +33,7 @@ public struct FamilyState: Codable, Sendable, Equatable {
         self.lastOffline = lastOffline
     }
 
-    enum CodingKeys: String, CodingKey { case replica, sharing, zone, lastOffline, mealsBaseline, mealsHeld }
+    enum CodingKeys: String, CodingKey { case replica, sharing, zone, lastOffline, mealsBaseline, mealsHeld, voiceAnswered }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -40,6 +43,7 @@ public struct FamilyState: Codable, Sendable, Equatable {
         lastOffline = try? c.decodeIfPresent(Date.self, forKey: .lastOffline)
         mealsBaseline = try? c.decodeIfPresent(MealBook.self, forKey: .mealsBaseline)
         mealsHeld = (try? c.decodeIfPresent(Set<String>.self, forKey: .mealsHeld)) ?? []
+        voiceAnswered = try? c.decodeIfPresent(String.self, forKey: .voiceAnswered)
     }
 
     /// The replica isn't `Equatable`: two states are the same when they encode the same. Its
@@ -47,7 +51,8 @@ public struct FamilyState: Codable, Sendable, Equatable {
     /// which costs only an extra save.
     public static func == (lhs: FamilyState, rhs: FamilyState) -> Bool {
         guard lhs.sharing == rhs.sharing, lhs.zone == rhs.zone, lhs.lastOffline == rhs.lastOffline,
-              lhs.mealsBaseline == rhs.mealsBaseline, lhs.mealsHeld == rhs.mealsHeld else { return false }
+              lhs.mealsBaseline == rhs.mealsBaseline, lhs.mealsHeld == rhs.mealsHeld,
+              lhs.voiceAnswered == rhs.voiceAnswered else { return false }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         return (try? encoder.encode(lhs.replica)) == (try? encoder.encode(rhs.replica))
