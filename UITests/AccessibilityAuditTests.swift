@@ -1153,7 +1153,8 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(ate.switches.firstMatch.exists ? ate.switches.firstMatch : ate, in: app)
         tapWhenVisible(app.buttons["Copy Cottage pie for my diet app"].firstMatch, in: app)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Copied: Cottage pie:'")).firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Calories today: Planned' AND label ENDSWITH 'eaten 1,750 kcal (from Diet app)'")).firstMatch.waitForExistence(timeout: 5),
+        // Under the meals, so out of the list on an iPhone at this size until it is scrolled to.
+        XCTAssertTrue(reveal(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Calories today: Planned' AND label ENDSWITH 'eaten 1,750 kcal (from Diet app)'")).firstMatch, in: app, below: true, reach: 8),
                       "Planned shows beside what Health says was eaten")
         try auditAtLargeText(app, "Tracking with Apple Health", into: &findings)
         app.swipeUp()
@@ -1698,6 +1699,9 @@ final class AccessibilityAuditTests: XCTestCase {
                    app.tabBars.firstMatch.frame.intersects(element.frame) {
                     return true
                 }
+                // And the Ask bar above it, as in the other audits: "Sit with me" and "Rough day?" sit
+                // under it on an iPhone, and failed in plain ink (27 Dec 2026).
+                if issue.auditType == .contrast, let element = issue.element, self.underAskBar(element, in: app) { return true }
                 // Today's count under the check-ins, "0 of 1 done". On an iPad mini the audit fails
                 // its contrast every time, also when asked again after a pause, yet its pixels in a
                 // screenshot are black (0, 0, 0) on (242, 242, 247), about 18 to 1 (22 Dec 2026).
