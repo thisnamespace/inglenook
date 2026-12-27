@@ -14,7 +14,6 @@ struct ProfilesSection: View {
     var body: some View {
         let book = model.vault.profiles
         let untagged = model.vault.people.filter { book.resolve($0) == nil }
-        AskToBuildSection(build: .person(named: nil))
         Section {
             ForEach(book.people) { profile in
                 DeletableProfileRow(profile: profile, isOwner: profile.id == book.owner)
@@ -33,6 +32,8 @@ struct ProfilesSection: View {
             FooterText("Ages, likes, food, allergies and more, so suggestions suit everyone. Kept in Inglenook's vault on this device. What a brain may see of them is set in Settings, Connections, Profiles.")
         }
         .lookRows()
+        // Below the list, as on To do, so the people come first and adding one by name stays in view.
+        AskToBuildSection(build: .person(named: nil))
     }
 
     private func add(_ name: String) {
