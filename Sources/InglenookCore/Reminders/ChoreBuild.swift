@@ -14,6 +14,9 @@ public struct ChoreBuild: Sendable, Hashable {
     public var title: String
     /// The name on the person's list, as Inglenook tags it. Nil for the usual list, for everyone.
     public var person: String?
+    /// True when the person has no Reminders list of their own yet, so confirming it makes one,
+    /// named `listTitle`, and tags it with their name as Settings, People does (Michael, 27 Dec 2026).
+    public var makesList: Bool
     public var repeats: ReminderRepeat
     /// The first day it is due, at the start of that day.
     public var firstDay: Date
@@ -27,7 +30,7 @@ public struct ChoreBuild: Sendable, Hashable {
         public var reason: String {
             switch self {
             case .noTitle: "left out what the chore is"
-            case .noPerson(let name): "named \(ProposalSentence.clean(name)), who has no list of their own in Reminders. Settings, People says whose each list is"
+            case .noPerson(let name): "named \(ProposalSentence.clean(name)), who isn't one of the family in Settings, People"
             case .noRepeat(""): "left out how often the chore comes round"
             case .noRepeat(let words): "said it comes round \(ProposalSentence.clean(words)), not every day, week, 2 weeks or month"
             case .badDay(let words): "gave \(ProposalSentence.clean(words)) as its first day, which isn't today or a day to come"
@@ -39,9 +42,11 @@ public struct ChoreBuild: Sendable, Hashable {
 
     /// Reads a proposal.
     /// - Parameters:
-    ///   - people: the names that have a list of their own in Reminders (`Vault.people`).
+    ///   - people: the names that have a list of their own in Reminders, tagged in Settings, People.
+    ///   - family: other names Inglenook knows, such as those on a calendar (`Vault.people`). Someone
+    ///     here or in `profiles` with no list of their own has one made when the chore is confirmed.
     ///   - profiles: so a label a cloud brain was shown, such as "Child B", finds the person it stands for.
-    public init(from arguments: [String: String], people: [String], profiles: ProfileBook,
+    public init(from arguments: [String: String], people: [String], family: [String] = [], profiles: ProfileBook,
                 now: Date = Date(), calendar: Calendar = .current) throws {
         title = ReminderDraft(title: ProfileText.oneLine(arguments["title"] ?? "")).cleanTitle
         guard title.contains(where: { $0.isLetter || $0.isNumber }) else { throw Problem.noTitle }
@@ -50,10 +55,19 @@ public struct ChoreBuild: Sendable, Hashable {
             .trimmingCharacters(in: .whitespaces)
         if given.isEmpty {
             person = nil
+            makesList = false
         } else {
-            let wanted = ProfileText.folded(profiles.resolve(given)?.name ?? given)
-            guard let name = people.first(where: { ProfileText.folded($0) == wanted }) else { throw Problem.noPerson(given) }
-            person = name
+            let profile = profiles.resolve(given)
+            let wanted = ProfileText.folded(profile?.name ?? given)
+            if let name = people.first(where: { ProfileText.folded($0) == wanted }) {
+                person = name
+                makesList = false
+            } else if let name = profile?.name ?? family.first(where: { ProfileText.folded($0) == wanted }) {
+                person = name
+                makesList = true
+            } else {
+                throw Problem.noPerson(given)
+            }
         }
 
         let often = String(ProfileText.oneLine(arguments["repeats"] ?? "").prefix(40))
@@ -105,6 +119,17 @@ public struct ChoreBuild: Sendable, Hashable {
         }
     }
 
+    /// The list made for someone with none: "Pip's chores".
+    public static func listTitle(for person: String) -> String {
+        "\(Possessive.of(ProfileText.oneLine(person))) chores"
+    }
+
+    /// The list it goes in when one is made for it. Nil when it goes in a list already there.
+    public var newList: String? {
+        guard makesList, let person else { return nil }
+        return Self.listTitle(for: person)
+    }
+
     /// The stars it earns once added: the brain's suggestion, or the usual one.
     public var earns: Int { stars ?? 1 }
 
@@ -113,7 +138,10 @@ public struct ChoreBuild: Sendable, Hashable {
     ///   and where a chore's stars are set. A suggestion for someone who doesn't collect them is not kept.
     public func sentence(collectsStars: Bool = false, calendar: Calendar = .current) -> String {
         let whose = person.map { " for \(ProposalSentence.clean($0))" } ?? ""
-        let line = "Add a chore\(whose): \(ProposalSentence.clean(title)), \(repeats.label.lowercased()) from \(Self.day(firstDay, calendar))."
+        var line = "Add a chore\(whose): \(ProposalSentence.clean(title)), \(repeats.label.lowercased()) from \(Self.day(firstDay, calendar))."
+        if let newList {
+            line += " \(ProposalSentence.clean(person ?? "")) has no list in Reminders yet, so this makes one called \(ProposalSentence.clean(newList)), marked as theirs."
+        }
         guard collectsStars else { return line }
         let count = earns == 1 ? "1 star" : "\(earns) stars"
         return line + " It earns \(count). Settings, People, Chore stars changes that."

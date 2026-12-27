@@ -48,7 +48,6 @@ import Testing
 
     @Test func eachProblem() throws {
         #expect(throws: ChoreBuild.Problem.noTitle) { try build(["title": " - ", "repeats": "daily"]) }
-        #expect(throws: ChoreBuild.Problem.noPerson("Robin")) { try build(["title": "Hoover", "person": "Robin", "repeats": "daily"]) }
         #expect(throws: ChoreBuild.Problem.noPerson("Jo")) { try build(["title": "Hoover", "person": "Jo", "repeats": "daily"]) }
         #expect(throws: ChoreBuild.Problem.noRepeat("")) { try build(["title": "Hoover"]) }
         #expect(throws: ChoreBuild.Problem.noRepeat("yearly")) { try build(["title": "Hoover", "repeats": "yearly"]) }
@@ -58,6 +57,24 @@ import Testing
         for problem in [ChoreBuild.Problem.noTitle, .noPerson("Jo"), .noRepeat(""), .noRepeat("yearly"), .badDay("x"), .already] {
             #expect(!problem.reason.isEmpty)
         }
+    }
+
+    /// Robin has a profile but no list of their own, so confirming makes "Robin's chores" (Michael,
+    /// 27 Dec 2026). Jo is on a calendar only. Someone Inglenook doesn't know is still refused.
+    @Test func someoneWithNoListHasOneMade() throws {
+        let robins = try build(["title": "Hoover", "person": "robin", "repeats": "daily", "due": "2026-12-28"])
+        #expect(robins.person == "Robin" && robins.makesList && robins.newList == "Robin's chores")
+        #expect(robins.sentence(calendar: Self.calendar) == "Add a chore for Robin: Hoover, every day from Mon 28 Dec. "
+            + "Robin has no list in Reminders yet, so this makes one called Robin's chores, marked as theirs.")
+        let jos = try ChoreBuild(from: ["title": "Hoover", "person": "Jo", "repeats": "daily"], people: people, family: ["Jo", "Sam"],
+                                 profiles: profiles, now: Self.now, calendar: Self.calendar)
+        #expect(jos.person == "Jo" && jos.newList == "Jo's chores")
+        let sams = try build(["title": "Hoover", "person": "Sam", "repeats": "daily"])
+        #expect(!sams.makesList && sams.newList == nil && !sams.sentence().contains("makes one"))
+        let anyone = try build(["title": "Hoover", "repeats": "daily"])
+        #expect(!anyone.makesList && anyone.newList == nil)
+        #expect(ChoreBuild.listTitle(for: "James") == "James's chores")
+        #expect(throws: ChoreBuild.Problem.noPerson("Alex")) { try build(["title": "Hoover", "person": "Alex", "repeats": "daily"]) }
     }
 
     /// A cloud brain at Ages and interests knows Sam only as "Child A".
