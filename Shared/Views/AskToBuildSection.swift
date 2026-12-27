@@ -31,7 +31,7 @@ struct AskToBuildSection: View {
                     NavigationLink("Let AI add to \(manifest.name)") { ConnectorView(manifest: manifest) }
                 }
             } header: {
-                SectionHeader("Ask AI to build it")
+                SectionHeader(build.title)
             } footer: {
                 FooterText(allowed
                     ? "Say it in a sentence. \(model.brain(for: feature).kind.noun.capitalizedFirst) drafts it in Ask, and nothing is added until you confirm."

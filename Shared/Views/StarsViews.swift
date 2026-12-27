@@ -61,6 +61,8 @@ struct StarsSettingsView: View {
             }
             .lookRows()
 
+            AskToBuildSection(build: .chores)
+
             if book.on {
                 Section {
                     if model.vault.people.isEmpty {

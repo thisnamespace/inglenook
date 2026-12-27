@@ -712,6 +712,24 @@ final class DeviceSources {
         return made.calendarIdentifier
     }
 
+    /// A list for one person's chores, where none is tagged with their name. Made in the same account as
+    /// the device's usual list, only when they confirmed chores for that person.
+    func choreList(for person: String, personTags: [String: String]) throws -> (id: String, made: Bool) {
+        guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }
+        if let list = calendar(forPerson: person, personTags: personTags, type: .reminder) { return (list.calendarIdentifier, false) }
+        guard let source = store.defaultCalendarForNewReminders()?.source else { throw DeviceSourceError.notFound }
+        let made = EKCalendar(for: .reminder, eventStore: store)
+        made.title = "\(Possessive.of(person)) chores"
+        made.source = source
+        try store.saveCalendar(made, commit: true)
+        return (made.calendarIdentifier, true)
+    }
+
+    /// Adds one chore and gives back its id, for its stars and for Undo.
+    func addChore(_ draft: ReminderDraft, listID: String) throws -> String {
+        try writeReminder(draft, from: nil, listID: listID, id: nil).calendarItemIdentifier
+    }
+
     /// Makes a calendar or a reminders list called Private, for what is Only me: an ordinary one, so
     /// it shows in Apple's apps and its alerts ring. In iCloud where there is an iCloud account, else
     /// beside the usual one. Only on the user's tap.

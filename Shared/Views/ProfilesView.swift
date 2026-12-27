@@ -310,6 +310,8 @@ struct ProfileEditor: View {
 
             alsoCalledSection(profile)
 
+            AskToBuildSection(build: .person(named: profile.name))
+
             if let error {
                 Section { NoticeRow(error, kind: .problem) }
                 .lookRows()

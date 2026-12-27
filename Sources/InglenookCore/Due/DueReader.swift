@@ -112,16 +112,18 @@ public enum DueReader {
     static func price(in words: String) -> Price? {
         guard let m = CaptureReader.match("£\\s?(\\d{1,5})(?:\\.(\\d{2}))?", in: words), let pounds = m.int(1) else { return nil }
         let pence = pounds * 100 + (m.int(2) ?? 0)
-        let period: BillingPeriod
-        if CaptureReader.match("\\b(year|yearly|annual|annually)\\b", in: words) != nil {
-            period = .yearly
-        } else if CaptureReader.match("\\b(quarter|quarterly|3 months)\\b", in: words) != nil {
-            period = .quarterly
+        return Price(pence: pence, period: period(in: words) ?? .monthly)
+    }
+
+    /// How often something is paid, from the words around its price. Nil when none says.
+    static func period(in words: String) -> BillingPeriod? {
+        if CaptureReader.match("\\b(year|yearly|annual|annually|annum)\\b", in: words) != nil {
+            return .yearly
+        } else if CaptureReader.match("\\b(quarter|quarterly|3 months|three months)\\b", in: words) != nil {
+            return .quarterly
         } else if CaptureReader.match("\\b(week|weekly)\\b", in: words) != nil {
-            period = .weekly
-        } else {
-            period = .monthly
+            return .weekly
         }
-        return Price(pence: pence, period: period)
+        return CaptureReader.match("\\b(month|monthly)\\b", in: words) == nil ? nil : .monthly
     }
 }

@@ -49,6 +49,10 @@ final class AppModel {
         case removeGroceryItems(ids: [UUID])
         /// A collection as it was before a brain added to it, or gone if it was new.
         case restoreCollection(id: UUID, before: ItemCollection?)
+        /// A profile as it was before a brain filled it in, or gone if it was new.
+        case restoreProfile(id: UUID, before: FamilyProfile?)
+        /// Chores a brain added, and the list if Inglenook made it for them.
+        case removeChores(ids: [String], list: String?)
     }
 
     /// A change made under "Allow and tell me", shown in Ask with an Undo button.
@@ -2321,6 +2325,8 @@ final class AppModel {
             return .success(sentence(for: action))
         case MealProposal.planTool, MealProposal.recipeTool, MealProposal.shopTool:
             return mealProposal(action, askedBy: who)
+        case ProfileBuild.tool, ChoresBuild.tool:
+            return buildProposal(action, askedBy: who)
         case CollectionBuild.tool:
             do {
                 return .success(try CollectionBuild(from: a, profiles: vault.profiles).sentence)
@@ -2445,6 +2451,8 @@ final class AppModel {
                 update { vault in
                     if let before { vault.collections.update(before) } else { vault.collections.delete(id) }
                 }
+            case .restoreProfile(let id, let before): undoProfileBuild(id, before: before)
+            case .removeChores(let ids, let list): try await undoChores(ids, list: list)
             }
         } catch {
             return error.localizedDescription
@@ -2509,6 +2517,14 @@ final class AppModel {
             undo = added.undo
         case MealProposal.planTool, MealProposal.recipeTool, MealProposal.shopTool:
             let made = try performMeal(action, by: by)
+            message = made.message
+            undo = made.undo
+        case ProfileBuild.tool:
+            let made = try performProfileBuild(action, from: proposer, by: by)
+            message = made.message
+            undo = made.undo
+        case ChoresBuild.tool:
+            let made = try performChores(action)
             message = made.message
             undo = made.undo
         case CollectionBuild.tool:
@@ -2732,6 +2748,8 @@ final class AppModel {
             return "Plan \(clean(a["slot"])) on \(clean(a["day"])): \(clean(a["title"]))" + (a["person"].map { ", for \(clean($0))" } ?? "")
         case MealProposal.recipeTool: return "Save recipe: \(clean(a["title"]))"
         case CollectionBuild.tool: return "Build \(clean(a["person"]))'s collection: \(clean(a["name"]))"
+        case ProfileBuild.tool: return "Fill in a profile for \(clean(a["person"]))"
+        case ChoresBuild.tool: return "Set up chores for \(clean(a["person"]))"
         case MealProposal.shopTool:
             return (try? MealProposal.shopping(from: a)).map(MealProposal.shoppingSentence) ?? "Add to the shopping list"
         case "photos.find": return "Find photos: \(a["query"] ?? "?")"

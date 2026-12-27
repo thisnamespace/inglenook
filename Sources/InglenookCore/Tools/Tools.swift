@@ -26,7 +26,7 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
 
     /// True for an action that keeps something Inglenook learned: a fact, or a tag on a profile.
     /// It follows the learning switches in What Inglenook knows rather than an approval choice (rule 6).
-    public var learns: Bool { id == MemoryItem.saveTool || id == ProfileBook.addTool }
+    public var learns: Bool { id == MemoryItem.saveTool || id == ProfileBook.addTool || id == ProfileBuild.tool }
 
     /// True when the user may choose "Allow and tell me" for this action.
     public var mayRunWithoutAsking: Bool { effect == .write && !alwaysConfirm }
@@ -78,6 +78,11 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
                        arguments: ["title": "text",
                                    "due": "optional ISO 8601 date and time, or the date alone as yyyy-MM-dd for a day with no time",
                                    "list": "optional list name"]),
+        // Chores for one person, several at once (Michael, 26 Dec 2026). Only adds.
+        ToolDescriptor(id: ChoresBuild.tool, connector: .reminders, effect: .write,
+                       summary: "Set up someone's chores",
+                       arguments: ["person": "whose chores they are, as a name or label such as Child B",
+                                   "text": "one chore on each line as: title | how often | first day | stars. How often is daily, weekly, fortnightly, monthly, once, or the days of the week such as Mon, Thu. First day as yyyy-MM-dd and stars from 1 to 5 are optional"]),
         ToolDescriptor(id: "reminders.complete", connector: .reminders, effect: .write,
                        summary: "Tick off a reminder", arguments: ["reminderID": "id from the context"]),
         ToolDescriptor(id: "reminders.update", connector: .reminders, effect: .write,
@@ -102,6 +107,11 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
                        arguments: ["person": "a name or label from the profiles in the context, such as Child B",
                                    "field": "one of likes, dislikes, food, allergies, access, memberships",
                                    "text": "a word or two, such as climbing"]),
+        // A whole profile from a sentence (Michael, 26 Dec 2026). Follows the learning switches, as profiles.add does.
+        ToolDescriptor(id: ProfileBuild.tool, connector: .profiles, effect: .write,
+                       summary: "Add a family member, or fill in their profile",
+                       arguments: ["person": "one person, as a name or label such as Child B",
+                                   "text": "one line for each kind of thing they said, such as: stage: child / age: 6 / born: 2020-06 / allergies: nuts, eggs / food: vegetarian / likes: climbing / dislikes: loud places / access: step-free / memberships: National Trust. Only what was said; never guess"]),
         // Collections (Michael, 26 Dec 2026). Only adds: deleting a thing or a collection is the family's own tap.
         ToolDescriptor(id: CollectionBuild.tool, connector: .profiles, effect: .write,
                        summary: "Build or add to a family member's collection",

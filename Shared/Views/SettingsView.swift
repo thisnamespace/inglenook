@@ -1215,6 +1215,7 @@ struct PeopleView: View {
             .lookRows()
 
             OwnerSection()
+            AskToBuildSection(build: .person(named: nil))
             ProfilesSection()
             DaysOutSection()
 

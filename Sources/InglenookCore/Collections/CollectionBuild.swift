@@ -117,6 +117,9 @@ public enum AskToBuild: Sendable, Hashable {
     case collection(owner: String, named: String?)
     case recipe
     case mealWeek(days: [String])
+    /// One person's profile, or several people when nil.
+    case person(named: String?)
+    case chores
 
     public static let maxWords = 500
 
@@ -125,7 +128,15 @@ public enum AskToBuild: Sendable, Hashable {
         switch self {
         case .collection: .profiles
         case .recipe, .mealWeek: .meals
+        case .person: .profiles
+        case .chores: .reminders
         }
+    }
+
+    public var title: String {
+        // A profile's page has the collections' one lower down, so this one says what it does.
+        if case .person(.some) = self { return "Ask AI to fill it in" }
+        return "Ask AI to build it"
     }
 
     public var placeholder: String {
@@ -134,6 +145,9 @@ public enum AskToBuild: Sendable, Hashable {
         case .collection: "Such as: add the rest of the set"
         case .recipe: "Such as: a quick veggie chilli for four"
         case .mealWeek: "Such as: easy dinners, fish on Friday, pasta for the children"
+        case .person(nil): "Such as: Ella is 6, loves climbing and can't have nuts"
+        case .person: "Such as: loves dinosaurs, vegetarian, National Trust member"
+        case .chores: "Such as: Pip feeds the cat every day and tidies his room on Saturdays"
         }
     }
 
@@ -155,6 +169,13 @@ public enum AskToBuild: Sendable, Hashable {
             return "Plan our meals from \(first) to \(last) from this: \(words). Propose each dish as its own \(MealProposal.planTool) action. "
                 + "When some of us need something different at the same meal, propose a dish for each and name who it is for. "
                 + "Use recipes from the book where they fit."
+        case .person(let named):
+            let who = named.map { "Fill in \($0)'s profile from this: \(words). Propose one \(ProfileBuild.tool) action. " }
+                ?? "Add the people in this to our family: \(words). Propose one \(ProfileBuild.tool) action for each person. "
+            return who + "Put in every allergy I named, in my words, and only what I said. Never add or guess an allergy, an age or a like."
+        case .chores:
+            return "Set up chores from this: \(words). Propose one \(ChoresBuild.tool) action for each person, with every chore on its own line. "
+                + "Use the days and how often I said, and say once for anything I didn't say repeats."
         }
     }
 }
