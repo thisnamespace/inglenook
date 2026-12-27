@@ -22,7 +22,7 @@ enum SettingsScreen: Hashable {
     case keep, help, device
     case people, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
-    case bills, stars, starsHistory, chores, daysOut, outings, noticed, gifts, giftPerson, collection, onlyMe, shield, webSearch, mealWeek, look
+    case bills, stars, starsHistory, chores, daysOut, outings, noticed, gifts, giftPerson, collection, onlyMe, shield, webSearch, mealWeek, look, shopping
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -59,6 +59,7 @@ enum SettingsScreen: Hashable {
         case "websearch": self = .webSearch
         case "mealweek": self = .mealWeek
         case "look": self = .look
+        case "shopping": self = .shopping
         default:
             guard let id = ConnectorID.allCases.first(where: { $0.rawValue.lowercased() == name.lowercased() }) else { return nil }
             self = .source(id)
@@ -119,6 +120,7 @@ enum SettingsScreen: Hashable {
         case .webSearch: WebSearchSettingsView()
         case .mealWeek: MealWeekView()
         case .look: LookSettingsView()
+        case .shopping: GroceryListView()
         }
     }
 }

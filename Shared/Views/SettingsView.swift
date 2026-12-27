@@ -170,17 +170,23 @@ struct SettingsView: View {
                         SettingsRow("Done without asking", systemImage: "clock.arrow.circlepath", tint: .accentColor)
                     }
                     // How long Ask's conversation lasts across a lock (Michael's decision, 24 Dec 2026).
-                    Picker("Keep conversations for", selection: Binding(
-                        get: { model.vault.app.keepConversations },
-                        set: { keep in
-                            // A shorter time deletes what is older, so it says how many first.
-                            if model.vault.conversations.wouldGo(keeping: keep, now: Date()) > 0 { shorter = keep } else { model.setKeepConversations(keep) }
-                        })) {
-                        ForEach(ConversationKeep.allCases) { Text($0.label).tag($0) }
+                    // The label is its own text, so it grows and wraps: a menu picker's own label
+                    // measured 0 points high at an accessibility text size in the audit. The picker
+                    // keeps the name for VoiceOver.
+                    LabeledContent {
+                        Picker("Keep conversations for", selection: Binding(
+                            get: { model.vault.app.keepConversations },
+                            set: { keep in
+                                // A shorter time deletes what is older, so it says how many first.
+                                if model.vault.conversations.wouldGo(keeping: keep, now: Date()) > 0 { shorter = keep } else { model.setKeepConversations(keep) }
+                            })) {
+                            ForEach(ConversationKeep.allCases) { Text($0.label).tag($0) }
+                        }
+                        .labelsHidden()
+                    } label: {
+                        Text("Keep conversations for")
+                            .accessibilityHidden(true)
                     }
-                    // A menu picker's label measured 0 points high at an accessibility text size in the
-                    // audit; as a pushed list, the label is a full row that wraps, as in Apple's Settings.
-                    .pickerStyle(.navigationLink)
                     .id(SettingsScreen.keep.row)
                     .confirmationDialog("Delete older conversations?", isPresented: Binding(get: { shorter != nil }, set: { if !$0 { shorter = nil } }),
                                         titleVisibility: .visible, presenting: shorter) { keep in
