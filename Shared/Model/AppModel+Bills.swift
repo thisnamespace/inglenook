@@ -82,3 +82,22 @@ extension AppModel {
                                 now: now, calendar: .current)
     }
 }
+
+/// Bills and renewals from "Ask AI to build it" (Michael, 27 Dec 2026). Not built yet: each proposal
+/// is refused with a reason, so nothing runs. No price is declared, so a brain can't send one.
+extension AppModel {
+    /// The card's words for a proposed bill, or why it can't be added.
+    func billBuildSummary(_ action: ProposedAction, askedBy who: String) -> Result<String, PastedRefusal> {
+        .failure(PastedRefusal("Not ready yet"))
+    }
+
+    /// Adds a bill a brain proposed, once it was confirmed. Reached only after `ActionValidator` (rule 4).
+    func performBillBuild(_ action: ProposedAction) async throws -> (message: String, undo: UndoStep?) {
+        throw DeviceSourceError.invalid("Not ready yet")
+    }
+
+    /// The line for the action log.
+    static func describeBillBuild(_ arguments: [String: String]) -> String {
+        "Add a bill: \(ProposalSentence.clean(arguments["title"] ?? ""))"
+    }
+}

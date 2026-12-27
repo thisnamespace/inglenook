@@ -165,11 +165,13 @@ public enum PrivacyLines {
 
     /// Rule 4's four kinds, in plain words. `ActionValidator` decides; this only says what it does.
     /// Changing an event or reminder writes over what was there, and a skill's or a Mac app's
-    /// proposals wait too, so they are named with the kind they sit beside.
+    /// proposals wait too, so they are named with the kind they sit beside. A person built by AI
+    /// waits as well (Michael's default for question 72, 27 Dec 2026).
     public static let alwaysWaits =
         "Whatever you choose, four kinds of change always wait for your tap. "
         + "Anything that deletes, or writes over what is there. "
         + "Anything that leaves this device, such as a message, an email, an invite or a Shortcut. "
         + "Anything built from words someone else wrote, such as an email, a capture, a pasted answer or a shared list, and anything a skill or an AI app on the Mac proposes. "
-        + "Anything that changes what Inglenook does later by itself, such as a new skill or when a check-in asks."
+        + "Anything that changes what Inglenook does later by itself, such as a new skill or when a check-in asks. "
+        + "A person AI drafts for People waits too, since a wrong allergy matters."
 }

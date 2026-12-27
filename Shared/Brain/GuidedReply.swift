@@ -85,7 +85,7 @@ struct GuidedAction {
     var slot: String?
     @Guide(description: "For meals.saveRecipe only: how many it serves, as a number")
     var serves: String?
-    @Guide(description: "For calendar.create and calendar.update only: daily, weekly, fortnightly, monthly or yearly, or never on a change. Leave empty for a one-off.")
+    @Guide(description: "For calendar.create, calendar.update, chores.add and bills.add only: how often it comes round, as that action lists, or never on a change. Leave empty for a one-off.")
     var repeats: String?
     @Guide(description: "For calendar.create and calendar.update only: the last day it repeats, as yyyy-MM-dd. Only with repeats.")
     var repeatsUntil: String?
@@ -93,6 +93,20 @@ struct GuidedAction {
     var wants: String?
     @Guide(description: "For collections.build only: the other things in the range, one on each line. Only ones you are sure exist.")
     var needs: String?
+    @Guide(description: "For profiles.build only: adult or child")
+    var stage: String?
+    @Guide(description: "For profiles.build only: the month they were born, as yyyy-MM")
+    var born: String?
+    @Guide(description: "For profiles.build only: what they like, one on each line")
+    var likes: String?
+    @Guide(description: "For profiles.build only: what they dislike, one on each line")
+    var dislikes: String?
+    @Guide(description: "For profiles.build only: how they eat, such as vegetarian, one on each line")
+    var food: String?
+    @Guide(description: "For profiles.build only: allergies they were said to have, one on each line. Never guess one.")
+    var allergies: String?
+    @Guide(description: "For bills.add only: bill, mot, insurance, passport, renewal, subscription or trial")
+    var kind: String?
 
     var proposed: ProposedAction {
         let values: [(String, String?)] = [
@@ -102,7 +116,8 @@ struct GuidedAction {
             ("to", to), ("subject", subject), ("body", body), ("name", name), ("checkInID", checkInID),
             ("firstAsk", firstAsk), ("lastAsk", lastAsk), ("gap", gap), ("field", field),
             ("day", day), ("slot", slot), ("serves", serves), ("repeats", repeats), ("repeatsUntil", repeatsUntil),
-            ("wants", wants), ("needs", needs)
+            ("wants", wants), ("needs", needs), ("stage", stage), ("born", born), ("likes", likes),
+            ("dislikes", dislikes), ("food", food), ("allergies", allergies), ("kind", kind)
         ]
         var arguments: [String: String] = [:]
         for (name, value) in values {
