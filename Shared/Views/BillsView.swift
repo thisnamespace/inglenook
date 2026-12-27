@@ -14,6 +14,7 @@ struct BillsView: View {
     @State private var found: Found?
     @State private var notice: String?
     @State private var error: String?
+    @State private var readingStatement = false
 
     /// What was read in a picture, waiting for the person to choose.
     struct Found: Identifiable {
@@ -86,6 +87,9 @@ struct BillsView: View {
         .undoesDeletedReminder()
         .undoesTick()
         .sheet(item: $editing) { BillForm(subject: $0) }
+        .sheet(isPresented: $readingStatement) {
+            StatementView(bills: DueRules.items(in: model.ticks.listed(model.reminders, now: Date()), extras: model.vault.due))
+        }
         .sheet(item: $found) { found in
             FoundBillsView(proposals: found.proposals) { added in
                 notice = added == 1 ? "Added 1." : "Added \(added)."
@@ -147,9 +151,14 @@ struct BillsView: View {
             } else {
                 AllowWritingRows(id: .reminders)
             }
+            // A file handed over, as Capture reads one: read on the device and dropped when its
+            // sheet closes, with nothing kept and nothing sent.
+            if model.captureOn {
+                Button("Read a bank statement", systemImage: "doc.text.magnifyingglass") { readingStatement = true }
+            }
         } footer: {
             FooterText("Inglenook isn't connected to your bank, so it only knows what you add here"
-                + (model.captureOn ? ", or what it reads on this device from a letter or your phone's list of subscriptions." : ". Turn on Capture in Settings, Connections to read a letter or a screenshot.")
+                + (model.captureOn ? ", or what it reads on this device from a letter, your phone's list of subscriptions or a statement you share." : ". Turn on Capture in Settings, Connections to read a letter or a screenshot.")
                 + " Dates are kept in a Reminders list called \(DueList.renewals.title), which you can share. Prices stay in Inglenook, and no AI sees them.")
         }
         .lookRows()

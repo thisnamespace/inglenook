@@ -223,3 +223,22 @@ public struct MonthBreakdown: Sendable, Hashable {
         "\(day.day) " + Dates.months[day.month - 1].prefix(3).capitalized
     }
 }
+
+/// Words for the statement screen.
+public enum MoneyText {
+    /// "£1,234.56", "£12": always above zero.
+    public static func pounds(_ pence: Int) -> String { Bills.money(abs(pence)) }
+
+    /// "£12.40 out", "£2.40 in".
+    public static func payment(_ pence: Int) -> String { pounds(pence) + (pence < 0 ? " out" : " in") }
+
+    /// "2 Dec 2026".
+    public static func day(_ day: StatementDay) -> String { MonthBreakdown.dayText(day) + " \(day.year)" }
+
+    /// "2 Dec 2026 to 31 Dec 2026, 14 lines".
+    public static func span(_ statement: Statement) -> String {
+        guard let first = statement.first, let last = statement.last else { return "No lines" }
+        let count = "\(statement.lines.count) \(statement.lines.count == 1 ? "line" : "lines")"
+        return first == last ? "\(day(first)), \(count)" : "\(day(first)) to \(day(last)), \(count)"
+    }
+}

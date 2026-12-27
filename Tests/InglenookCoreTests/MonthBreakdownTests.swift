@@ -108,3 +108,14 @@ import Testing
         #expect(MoneyMonth(year: 2028, month: 2).days == 29)
     }
 }
+
+@Suite("Money: words for the screen") struct MoneyTextTests {
+    @Test func amountsDaysAndSpans() throws {
+        #expect(MoneyText.pounds(-123_456) == "£1,234.56")
+        #expect(MoneyText.payment(-1_240) == "£12.40 out")
+        #expect(MoneyText.payment(240) == "£2.40 in")
+        #expect(MoneyText.day(StatementDay(year: 2026, month: 12, day: 2)!) == "2 Dec 2026")
+        let statement = try StatementReader.read(csv: StatementReaderTests.hearthstoneCSV)
+        #expect(MoneyText.span(statement) == "1 Dec 2026 to 10 Dec 2026, 7 lines")
+    }
+}
