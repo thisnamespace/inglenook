@@ -290,7 +290,10 @@ public enum WebSearch {
                 "system": system,
                 "messages": messages,
                 // Only the country, so results are UK shops. Never a town or a time zone.
+                // Searched directly: by default this version writes and runs code to sift the pages
+                // first, which is a wait a short answer doesn't need (Michael, 27 Dec 2026).
                 "tools": [["type": "web_search_20260209", "name": "web_search", "max_uses": searches,
+                           "allowed_callers": ["direct"],
                            "user_location": ["type": "approximate", "country": "GB"]]]
             ]
         }
@@ -535,19 +538,30 @@ public enum WebSearch {
     /// one. What a page says about itself is someone else's words, so it is shown, not read out.
     public static func spoken(_ results: [WebResult]) -> String {
         guard !results.isEmpty else { return "I searched the web but didn't find anything I could show you." }
-        let lines = results.prefix(spokenCount).map { "\($0.shop), \($0.price ?? "no price shown")" }
+        // "No price shown" only where another shop has one: a forecast or a timetable never does.
+        let priced = results.contains { $0.price != nil }
+        let lines = results.prefix(spokenCount).map { $0.shop + (priced ? ", " + ($0.price ?? "no price shown") : "") }
         let count = results.count == 1 ? "one result" : "\(results.count) results"
         return "I found \(count). " + lines.joined(separator: ". ") + ". The links are on screen."
     }
 
-    /// The short answer first, with where it came from, then the shops and prices as before.
+    /// The short answer with where it came from, then the shops that gave a price. The other pages are
+    /// only links, on screen: nobody needs to hear that a forecast has no price (Michael, 27 Dec 2026).
     public static func spoken(_ results: [WebResult], answer: WebAnswer?) -> String {
         guard let answer else { return spoken(results) }
         let said = answer.text.hasSuffix(".") || answer.text.hasSuffix("?") || answer.text.hasSuffix("!")
             ? answer.text : answer.text + "."
         let source = "That's from \(answer.site)."
-        guard !results.isEmpty else { return "\(said) \(source)" }
-        return "\(said) \(source) " + spoken(results)
+        let priced = results.filter { $0.price != nil }
+        guard !priced.isEmpty else { return "\(said) \(source)" }
+        return "\(said) \(source) " + spoken(priced)
+    }
+
+    /// The links to show under a search. With an answer, its own page is already linked, so it isn't
+    /// shown twice unless it gave a price.
+    public static func links(_ results: [WebResult], answer: WebAnswer?) -> [WebResult] {
+        guard let answer else { return results }
+        return results.filter { $0.price != nil || pageKey($0.url) != pageKey(answer.url) }
     }
 
     /// The Sent log line's text and what was taken out, read back for "What did you send?".

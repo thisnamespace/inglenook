@@ -94,14 +94,22 @@ public struct VoiceOption: Sendable, Equatable, Identifiable {
     public var quality: VoiceQuality
     /// A Personal Voice the user made on this device. Listed only once they allow Inglenook to use it.
     public var isPersonal: Bool
+    /// A woman's or a man's, where the system says.
+    public var sex: VoiceSex?
 
-    public init(id: String, name: String, language: String, quality: VoiceQuality, isPersonal: Bool = false) {
+    public init(id: String, name: String, language: String, quality: VoiceQuality, isPersonal: Bool = false, sex: VoiceSex? = nil) {
         self.id = id
         self.name = name
         self.language = language
         self.quality = quality
         self.isPersonal = isPersonal
+        self.sex = sex
     }
+}
+
+/// So a voice that can't speak is stood in for by one like it.
+public enum VoiceSex: String, Codable, Sendable {
+    case woman, man
 }
 
 public enum VoiceRanking {
@@ -123,6 +131,17 @@ public enum VoiceRanking {
     public static func choose(saved identifier: String?, from voices: [VoiceOption], language: String) -> VoiceOption? {
         if let identifier, let saved = voices.first(where: { $0.id == identifier }) { return saved }
         return ranked(voices, language: language).first
+    }
+
+    /// Apple's voice that reads when a made voice can't. The best British one was often Daniel, so a
+    /// woman's voice was answered by a man's (Michael, 27 Dec 2026): it is now one of the same sex,
+    /// and the one saved only if it is too. Never a Personal Voice, which is a real person's, unless
+    /// it was the one saved.
+    public static func standIn(for sex: VoiceSex?, saved identifier: String?, from voices: [VoiceOption], language: String) -> VoiceOption? {
+        guard let sex else { return choose(saved: identifier, from: voices, language: language) }
+        if let identifier, let saved = voices.first(where: { $0.id == identifier }), saved.sex == nil || saved.sex == sex { return saved }
+        return ranked(voices.filter { !$0.isPersonal && $0.sex == sex }, language: language).first
+            ?? choose(saved: identifier, from: voices, language: language)
     }
 
     /// Smaller sorts first.

@@ -52,7 +52,7 @@ final class AppleSpeechEngine: NSObject, SpeechEngine, AVSpeechSynthesizerDelega
         let voice: AVSpeechSynthesisVoice? = switch spoken {
         case .system(let identifier): VoiceLibrary.voice(saved: identifier)
         case .made(let made, let fallback):
-            fallback == nil ? VoiceLibrary.voice(saved: nil, language: made.accent.language) : VoiceLibrary.voice(saved: fallback)
+            VoiceLibrary.standIn(for: made, saved: fallback)
         }
         VoicePresence.shared.startedSpeaking()
         #if os(iOS)
@@ -324,7 +324,8 @@ enum VoiceLibrary {
                 default: .standard
                 }
                 return VoiceOption(id: voice.identifier, name: voice.name, language: voice.language,
-                                   quality: quality, isPersonal: voice.voiceTraits.contains(.isPersonalVoice))
+                                   quality: quality, isPersonal: voice.voiceTraits.contains(.isPersonalVoice),
+                                   sex: voice.gender == .female ? .woman : voice.gender == .male ? .man : nil)
             }
     }
 
@@ -335,6 +336,16 @@ enum VoiceLibrary {
     static func voice(saved identifier: String?, language: String? = nil) -> AVSpeechSynthesisVoice? {
         let language = language ?? Self.language
         if let choice = VoiceRanking.choose(saved: identifier, from: installed(), language: language),
+           let voice = AVSpeechSynthesisVoice(identifier: choice.id) {
+            return voice
+        }
+        return AVSpeechSynthesisVoice(language: language)
+    }
+
+    /// Apple's voice in place of a made one that can't speak: the same sex and accent (`VoiceRanking.standIn`).
+    static func standIn(for made: MadeVoice, saved identifier: String?) -> AVSpeechSynthesisVoice? {
+        let language = made.accent.language
+        if let choice = VoiceRanking.standIn(for: made.sex, saved: identifier, from: installed(), language: language),
            let voice = AVSpeechSynthesisVoice(identifier: choice.id) {
             return voice
         }
@@ -363,6 +374,8 @@ final class VoicePresence {
     static let tuckDelay = Duration.milliseconds(2500)
 
     private(set) var speaking = false
+    /// What Inglenook is doing about the last question (`AskStep`), or nil when it isn't waiting.
+    var doing: String?
     /// From 0 to 1, while speaking.
     private(set) var level = 0.0
     /// The hands-free microphone is listening.

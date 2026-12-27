@@ -249,9 +249,9 @@ struct DaysOutSection: View {
                 ForEach(Budget.allCases, id: \.self) { Text($0.label).tag($0) }
             }
         } header: {
-            SectionHeader("Days out")
+            SectionHeader("Home and days out")
         } footer: {
-            FooterText("A town, or the first half of your postcode. Never your address: a full postcode is cut to its first half.")
+            FooterText("Home is a town, or the first half of your postcode. Never your address: a full postcode is cut to its first half. The weather and days out start from here, unless you save an address in Settings, Travel.")
         }
         .onAppear { area = book.homeArea }
         .onDisappear(perform: saveArea)

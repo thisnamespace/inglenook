@@ -17,7 +17,9 @@ struct WebTurnRows: View {
         switch turn.stage {
         case .found(let results):
             if let answer = turn.answer { WebAnswerRow(answer: answer) }
-            ForEach(results) { WebResultRow(result: $0) }
+            let links = WebSearch.links(results, answer: turn.answer)
+            // "No price shown" only where another result has one.
+            ForEach(links) { WebResultRow(result: $0, showsNoPrice: links.contains { $0.price != nil }) }
             if let sent = turn.sent {
                 // Exactly what went, so nobody has to ask.
                 Text("Searched for \u{201C}\(sent.text)\u{201D}" + (ShieldDetail.sentence(sent.removed).map { ". Names and contact details removed: \($0)." } ?? "."))
@@ -44,14 +46,13 @@ struct WebTurnRows: View {
     }
 }
 
-/// The short answer, with the page it came from and when it was seen. A page's words, read by the
-/// search's brain: shown, never acted on (rule 4).
+/// The page the short answer came from and when it was seen. The answer's words are in the bubble
+/// above, so they aren't said twice (Michael, 27 Dec 2026).
 struct WebAnswerRow: View {
     let answer: WebAnswer
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(answer.text)
             Text("From \(answer.site), seen \(answer.seenAt.formatted(date: .abbreviated, time: .shortened))")
                 .font(.footnote)
                 .foregroundStyle(Brand.inkMuted)
@@ -71,14 +72,17 @@ struct WebAnswerRow: View {
 /// about it are a web page's, so they are shown and never acted on.
 struct WebResultRow: View {
     let result: WebResult
+    var showsNoPrice = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(result.shop)
                 .font(.headline)
             Text(result.what)
-            Text(result.price ?? "No price shown")
-                .foregroundStyle(result.price == nil ? Brand.inkMuted : Color.primary)
+            if result.price != nil || showsNoPrice {
+                Text(result.price ?? "No price shown")
+                    .foregroundStyle(result.price == nil ? Brand.inkMuted : Color.primary)
+            }
             Text("Seen \(result.seenAt.formatted(date: .abbreviated, time: .shortened))" + (result.pageAge.map { ", page updated \($0)" } ?? ""))
                 .font(.footnote)
                 .foregroundStyle(Brand.inkMuted)

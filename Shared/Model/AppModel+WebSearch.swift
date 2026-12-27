@@ -141,7 +141,7 @@ extension AppModel {
 
     /// Cleans the search and sends what passes. `cleaned` is a search plain code cleaned, sent
     /// after "search anyway"; `kind` is a brain offered when Ask's can't search.
-    private func search(_ query: String, in id: Exchange.ID, spoken: Bool, cleaned: CleanSearch? = nil,
+    func search(_ query: String, in id: Exchange.ID, spoken: Bool, cleaned: CleanSearch? = nil,
                         with offered: BrainKind? = nil) async {
         let ask = brain(for: .ask)
         let kind = offered ?? ask.kind
@@ -162,6 +162,7 @@ extension AppModel {
         if let cleaned {
             search = cleaned
         } else {
+            doing(.checkingWords)
             let outcome = await WebSearchShield.clean(query, people: vault.webSearchPeople(query: query),
                                                       places: vault.webSearchPlaces, model: isUITest ? nil : ShieldOnDevice.step)
             switch outcome {
@@ -189,6 +190,7 @@ extension AppModel {
         let brainSettings = kind == ask.kind ? ask : BrainSettings(kind: kind)
         let name = WebSearch.searcher(kind) ?? kind.name
         let now = Date()
+        doing(.searching(name))
         if isUITest {
             // No network in UI tests: two invented shops, the second without a price.
             let results = [
