@@ -14,11 +14,15 @@ struct BillsView: View {
     @State private var found: Found?
     @State private var notice: String?
     @State private var error: String?
+    @State private var words = ""
+    /// The words plain code found no bill in, which may go to AI instead if they say so.
+    @State private var unread: String?
 
-    /// What was read in a picture, waiting for the person to choose.
+    /// What was read in a picture, or in what was typed, waiting for the person to choose.
     struct Found: Identifiable {
         let id = UUID()
         let proposals: [DueProposal]
+        var typed = false
     }
 
     var body: some View {
@@ -70,8 +74,7 @@ struct BillsView: View {
                     .lookRows()
                 }
                 sums(items)
-                // Bills from a sentence. No price: no brain sees one, so it is added here by hand.
-                AskToBuildSection(build: .bills)
+                typing
                 adding
             }
         }
@@ -87,7 +90,7 @@ struct BillsView: View {
         .undoesTick()
         .sheet(item: $editing) { BillForm(subject: $0) }
         .sheet(item: $found) { found in
-            FoundBillsView(proposals: found.proposals) { added in
+            FoundBillsView(proposals: found.proposals, typed: found.typed) { added in
                 notice = added == 1 ? "Added 1." : "Added \(added)."
             }
         }
@@ -116,6 +119,44 @@ struct BillsView: View {
             }
             .lookRows()
         }
+    }
+
+    /// A sentence read into bills on this device, by plain code: no AI sees a price. Only words it finds
+    /// no price or date in may go to AI, and only on a tap.
+    @ViewBuilder private var typing: some View {
+        if model.canWriteReminders {
+            Section {
+                TextField("Such as: Netflix £10.99 a month on the 14th, car insurance runs out 3 March", text: $words, axis: .vertical)
+                    .lineLimit(1...8)
+                    .accessibilityLabel("Bills and renewals to add")
+                    .accessibilityIdentifier("bills-words")
+                    .onChange(of: words) { unread = nil }
+                Button("Build the list", systemImage: "text.badge.plus", action: build)
+                    .disabled(words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("bills-build")
+                if let unread {
+                    NoticeRow("Inglenook found no price or date in that. Name each one with either, such as council tax £180 on the 1st.", kind: .warning)
+                    if model.brainAvailable(for: .ask), let prompt = AskToBuild.bills.prompt(unread) {
+                        Button("Ask AI instead", systemImage: "sparkles") {
+                            words = ""
+                            IntentInbox.shared.pendingAsk = HandedAsk(prompt, for: .ask)
+                        }
+                    }
+                }
+            } header: {
+                SectionHeader("Say them all at once")
+            } footer: {
+                FooterText("Type or dictate as many as you like. They are read on this device, without AI, and you check them before any is added.")
+            }
+            .lookRows()
+        }
+    }
+
+    private func build() {
+        let proposals = BillsTyped.read(words, now: Date(), calendar: .current)
+        guard !proposals.isEmpty else { return unread = words }
+        words = ""
+        found = Found(proposals: proposals, typed: true)
     }
 
     private var adding: some View {
@@ -431,6 +472,8 @@ private struct FoundBillsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let proposals: [DueProposal]
+    /// Typed or dictated, and not read from a picture.
+    var typed = false
     let onAdded: (Int) -> Void
     @State private var left: Set<DueProposal.ID> = []
     @State private var done: Set<DueProposal.ID> = []
@@ -454,7 +497,8 @@ private struct FoundBillsView: View {
                         }
                     }
                 } footer: {
-                    FooterText("Check each date and price against the picture. You can change them once they're added. The picture was read on this device and isn't kept.")
+                    FooterText(typed ? "Check each date and price. You can change them once they're added."
+                        : "Check each date and price against the picture. You can change them once they're added. The picture was read on this device and isn't kept.")
                 }
                 .lookRows()
                 if let error {
@@ -463,7 +507,7 @@ private struct FoundBillsView: View {
                 }
             }
             .lookPage()
-            .navigationTitle("Found in the picture")
+            .navigationTitle(typed ? "Check these" : "Found in the picture")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
