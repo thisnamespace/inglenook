@@ -70,6 +70,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var look: Look = .standard
     /// Light, dark or as the device is set.
     public var appearance: LookAppearance = .automatic
+    /// What the family calls the assistant (`AssistantName`). Nil is Inglenook.
+    public var assistantName: String?
 
     public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false,
                 keepConversations: ConversationKeep = .standard, welcomeSeen: Bool = false,
@@ -83,7 +85,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     public static let standard = AppSettings()
 
-    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered, outsideHintAt, look, appearance }
+    enum CodingKeys: String, CodingKey { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered, outsideHintAt, look, appearance, assistantName }
 
     /// A choice this build can't read, from a newer one, falls back to the stricter one: locking at
     /// once, and keeping no conversation. A vault saved before conversations could be kept has no
@@ -105,5 +107,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         // A look this build doesn't have is the standard one.
         look = (try? c.decodeIfPresent(Look.self, forKey: .look)) ?? .standard
         appearance = (try? c.decodeIfPresent(LookAppearance.self, forKey: .appearance)) ?? .automatic
+        // Checked again: a name from elsewhere is read into every brain's instructions.
+        assistantName = (try? c.decodeIfPresent(String.self, forKey: .assistantName)).flatMap { $0 }.flatMap { (try? AssistantName.checked($0, family: [])) ?? nil }
     }
 }

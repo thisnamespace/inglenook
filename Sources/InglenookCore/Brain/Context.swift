@@ -384,10 +384,11 @@ public enum PromptBuilder {
     /// The brain's standing instructions. It is only told about actions the user's grants allow.
     /// - Parameter guided: Apple's models fill `BrainReply`'s shape through guided generation, so
     ///   they are told what to put in each part rather than to write JSON.
+    /// - Parameter assistant: what the family calls the assistant, if not Inglenook.
     /// - Parameter seen: the days whose calendar events are in the context, read live for this
     ///   question (`AskDates`). Empty when the calendar isn't read.
     public static func system(policy: AccessPolicy, people: [String], now: Date, timeZone: TimeZone,
-                              guided: Bool = false, seen: [DateInterval] = []) -> String {
+                              guided: Bool = false, seen: [DateInterval] = [], assistant: String? = nil) -> String {
         let tools = ToolDescriptor.all.filter { policy.allows($0.effect, on: $0.connector) }
         let toolLines = tools.isEmpty
             ? "You may not take any actions. Answer in words only."
@@ -409,7 +410,7 @@ public enum PromptBuilder {
         let family = people.isEmpty ? "not set yet" : people.joined(separator: ", ")
 
         return """
-        You are Inglenook, a family assistant. You help one family keep on top of calendars, reminders and chores.
+        \(AssistantName.introduction(assistant)) You help one family keep on top of calendars, reminders and chores.
         Now: \(formatter.string(from: now)) (\(timeZone.identifier)). \(dayLine(now: now, timeZone: timeZone, seen: seen))
         Family members: \(family).
         Use British English. Be brief. Only use facts from the context; if something is missing, say so.

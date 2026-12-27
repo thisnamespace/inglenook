@@ -217,6 +217,8 @@ struct ConversationThread: View {
                     }
                 }
 
+                if let picked = model.pickedUp, picked.carriedOn { PickedUpRows(picked: picked, thinking: thinking) }
+
                 ForEach(model.exchanges) { exchange in
                     // The turn itself: your words on one side, the answer on the other.
                     Section {
@@ -272,6 +274,8 @@ struct ConversationThread: View {
                     }
                     .lookRows()
                 }
+
+                if let picked = model.pickedUp, !picked.carriedOn, !thinking { PickedUpRows(picked: picked, thinking: thinking) }
 
                 if !model.exchanges.isEmpty {
                     Section {

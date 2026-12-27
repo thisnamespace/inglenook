@@ -82,12 +82,14 @@ private struct AsksFromHere: ViewModifier {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var asking = false
 
+    private var name: String { model.vault.app.assistantName ?? AssistantName.standard }
+
     private var label: String {
         let waiting = model.pending.count
         if waiting > 0 {
-            return "Ask Inglenook. \(waiting) waiting for you"
+            return "Ask \(name). \(waiting) waiting for you"
         }
-        return model.exchanges.isEmpty ? "Ask Inglenook" : "Carry on in Ask"
+        return model.exchanges.isEmpty ? "Ask \(name)" : "Carry on in Ask"
     }
 
     /// True when the bar or the button shows: Ask has a brain to answer, or a thread under way.
