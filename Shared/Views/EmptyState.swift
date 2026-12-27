@@ -193,7 +193,7 @@ struct NoticeRow: View {
 
     var body: some View {
         Label {
-            Text(text)
+            Text(text).fixedSize(horizontal: false, vertical: true)
         } icon: {
             // The words say it; the symbol only supports them, so VoiceOver skips it.
             Image(systemName: kind.systemImage).foregroundStyle(kind.ink).accessibilityHidden(true)

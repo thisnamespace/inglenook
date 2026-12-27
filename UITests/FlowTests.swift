@@ -525,8 +525,9 @@ final class FlowTests: FlowTestCase {
         openSettings()
         reach(button(startingWith: "Briefing"))
         choose("Counts only", for: "Show")
-        XCTAssertTrue(find(app.staticTexts["Today's briefing"].firstMatch), "No briefing preview at Counts only.")
+        // In the order they are on the page: `find` only scrolls down, and the words are under Show.
         XCTAssertTrue(find(text(containing: "No titles or names")), "Counts only doesn't say what it leaves out.")
+        XCTAssertTrue(find(app.staticTexts["Today's briefing"].firstMatch), "No briefing preview at Counts only.")
         snap("Briefing at Counts only")
     }
 

@@ -793,6 +793,7 @@ struct BrainKeyView: View {
             if textSize.isAccessibilitySize {
                 Text(kind.name)
                     .font(.title.bold())
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))

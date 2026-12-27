@@ -235,11 +235,15 @@ struct GroceryBuildView: View {
                         ForEach(Span.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                     .pickerStyle(.inline)
+                    .labelsHidden()
                 } else {
                     Picker("Meals for", selection: $span) {
                         ForEach(Span.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                 }
+            } header: {
+                // The inline picker's own label is cut short at these sizes, so the section says it.
+                if textSize.isAccessibilitySize { SectionHeader("Meals for") }
             }
             .lookRows()
 
