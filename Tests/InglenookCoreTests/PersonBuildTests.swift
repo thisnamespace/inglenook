@@ -125,6 +125,28 @@ import Testing
         #expect(pip.sentence.contains("and 3 more"))
     }
 
+    @Test func anAllergyIsNeverCutShortOrDroppedWithoutAWord() throws {
+        let long = "nuts that grow on trees, but not the ones in the ground".replacingOccurrences(of: ",", with: "")
+        #expect(long.count > ProfileTag.maxLength)
+        #expect(throws: PersonBuild.Problem.allergy(long)) { try build(["name": "Pip", "stage": "child", "allergies": long]) }
+        // More than a profile has room for.
+        let many = (1...FamilyProfile.maxTagsPerField + 1).map { "Food \($0)" }
+        #expect(throws: PersonBuild.Problem.allergy("Food 21")) {
+            try build(["name": "Pip", "stage": "child", "allergies": many.joined(separator: "\n")])
+        }
+    }
+
+    @Test func noneIsNothingToAddAndNeverSaysThereAreNoAllergies() throws {
+        for words in ["None", "none.", "No known allergies", "N/A", "unknown", "no allergies"] {
+            let pip = try build(["name": "Pip", "stage": "child", "allergies": words, "likes": "trains"])
+            #expect(pip.tags[.allergies] == nil, "\(words)")
+            var book = profiles
+            let made = try pip.apply(to: &book, now: Self.now)
+            #expect(book.profile(made.id)?.noKnownAllergies == false)
+        }
+        #expect(throws: PersonBuild.Problem.noName) { try build(["name": "[name 1]", "stage": "child"]) }
+    }
+
     /// Michael's default for question 72: a person always waits for a tap, from anyone, whatever the grant.
     @Test func itAlwaysWaitsAndFollowsTheProfilesGrant() throws {
         let action = ProposedAction(tool: BuildTools.person, arguments: ["name": "Pip", "stage": "child"])

@@ -22,7 +22,7 @@ public struct PersonBuild: Sendable, Hashable {
     public var tags: [FamilyProfile.Field: [String]]
 
     public enum Problem: Error, Equatable, Sendable {
-        case noName, full, badStage(String), nothing
+        case noName, full, badStage(String), nothing, allergy(String)
 
         /// What went wrong, to follow "The brain".
         public var reason: String {
@@ -31,6 +31,8 @@ public struct PersonBuild: Sendable, Hashable {
             case .full: "added someone when People already has \(ProfileBook.maxProfiles), the most it keeps"
             case .badStage(""): "left out whether they are an adult or a child"
             case .badStage(let stage): "said they are \(ProposalSentence.clean(stage)), not an adult or a child"
+            // Never cut short or left out: a missing allergy is worse than no profile.
+            case .allergy(let text): "wrote an allergy Inglenook can't keep as it is: \(ProposalSentence.clean(text)). Add it by hand in Settings, People"
             case .nothing: "sent nothing that isn't on the profile already"
             }
         }
@@ -45,7 +47,7 @@ public struct PersonBuild: Sendable, Hashable {
             name = known.name
         } else {
             // A label for nobody would become someone called "Child C".
-            guard !given.isEmpty, !Self.isLabel(given) else { throw Problem.noName }
+            guard !given.isEmpty, !given.contains("["), !Self.isLabel(given) else { throw Problem.noName }
             guard profiles.people.count < ProfileBook.maxProfiles else { throw Problem.full }
             name = given
             let words = ProfileText.folded(arguments["stage"] ?? "")
@@ -65,7 +67,11 @@ public struct PersonBuild: Sendable, Hashable {
             let had = existing?.tags(field) ?? []
             var seen = Set(had.map { ProfileText.folded($0.text) })
             let room = max(0, FamilyProfile.maxTagsPerField - had.count)
-            let new = Self.lines(arguments[field.rawValue] ?? "").filter { seen.insert(ProfileText.folded($0)).inserted }.prefix(room)
+            let wanted = Self.lines(arguments[field.rawValue] ?? "").filter { seen.insert(ProfileText.folded($0)).inserted }
+            if field == .allergies, let lost = wanted.first(where: { $0.count > ProfileTag.maxLength }) ?? wanted.dropFirst(room).first {
+                throw Problem.allergy(lost)
+            }
+            let new = wanted.prefix(room).map { String($0.prefix(ProfileTag.maxLength)).trimmingCharacters(in: .whitespaces) }
             if !new.isEmpty { tags[field] = Array(new) }
         }
         self.tags = tags
@@ -93,8 +99,10 @@ public struct PersonBuild: Sendable, Hashable {
         return (year, month)
     }
 
+    private static let nothing: Set<String> = ["none", "no", "nothing", "n/a", "na", "nil", "unknown", "not given", "not known", "none known"]
+
     /// One tag on each line, or separated by commas when it is all on one. Each is a word or two,
-    /// cut to `ProfileTag.maxLength`. "Fish and chips" stays one.
+    /// cut to `ProfileTag.maxLength` by `init`. "Fish and chips" stays one.
     static func lines(_ text: String) -> [String] {
         let rows = text.split(whereSeparator: { $0.isNewline || $0 == ";" }).map(String.init)
         let parts = rows.count == 1 ? rows[0].split(separator: ",").map(String.init) : rows
@@ -103,7 +111,9 @@ public struct PersonBuild: Sendable, Hashable {
                 .replacingOccurrences(of: #"^(?:[-•*]|\d{1,3}[.)])\s+"#, with: "", options: .regularExpression)
                 .trimmingCharacters(in: CharacterSet(charactersIn: " ,."))
             guard tag.contains(where: { $0.isLetter || $0.isNumber }) else { return nil }
-            return String(tag.prefix(ProfileTag.maxLength)).trimmingCharacters(in: .whitespaces)
+            // "None" is nothing to add, and never says there are no allergies: only a person can say that.
+            let folded = ProfileText.folded(tag)
+            return nothing.contains(folded) || folded.hasPrefix("no known") || folded.hasPrefix("no allerg") ? nil : tag
         }
     }
 
