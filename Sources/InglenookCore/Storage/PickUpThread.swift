@@ -79,7 +79,9 @@ extension ConversationShelf {
         let returning = Self.goingBack.contains { text.contains(" " + $0) }
         let clear = ranked.count < 2 || best.share > ranked[1].share * 1.25
         let sure = clear && best.share >= 0.6 && (best.shared >= 2 || returning)
-        if sure, continues(best.conversation) { return .carryOn(best.conversation.id) }
+        // A family conversation has no brain of its own here, so it is only ever offered: carrying on
+        // would put words another adult's brain saw in front of this one.
+        if sure, best.conversation.family == nil, continues(best.conversation) { return .carryOn(best.conversation.id) }
         let likely = best.share >= 0.5 && (best.shared >= 2 || returning || best.share >= 0.99)
         return likely ? .offer(best.conversation.id) : .none
     }

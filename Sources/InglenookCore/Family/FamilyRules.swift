@@ -25,6 +25,9 @@ public enum FamilyRules {
         case voicePick
         /// A voice made from someone's recording. Never.
         case recordedVoice
+        /// A conversation's answered turns, after the user has seen what they name (Michael, 27 Dec 2026,
+        /// question 88).
+        case conversation
         /// When you are busy, with no title, place or calendar (`BusyTime`).
         case busyTime
         // Never, or not in version 1.
@@ -54,6 +57,7 @@ public enum FamilyRules {
         case .meal: .meal
         case .eatsElsewhere: .eatsElsewhere
         case .voicePick: .voicePick
+        case .conversation: .conversation
         }
     }
 
@@ -107,7 +111,7 @@ public enum FamilyRules {
             // The user's switch decides (`OnlyMe.showsBusy`), never a brain.
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")
         case .member, .personTag, .choreAssignee, .sharedFact, .request,
-             .requestAnswer, .starAward, .childCollection, .eventOwner, .recipe, .meal, .eatsElsewhere, .voicePick:
+             .requestAnswer, .starAward, .childCollection, .eventOwner, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation:
             // Sharing leaves the house, so it always takes the user's tap (rule 4).
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")
         }
