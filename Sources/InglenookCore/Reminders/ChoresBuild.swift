@@ -71,7 +71,7 @@ public struct ChoresBuild: Sendable, Hashable {
     /// One line. The title comes first and the rest may be in any order. A line for several days of
     /// the week is one chore for each, since Reminders is asked for one day at a time.
     static func read(_ line: String, now: Date, calendar: Calendar) -> [Chore] {
-        var parts = line.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+        var parts = line.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
         guard !parts.isEmpty else { return [] }
         let title = ReminderDraft(title: parts.removeFirst().replacingOccurrences(of: #"^(?:[-•*]|\d{1,2}[.)])\s+"#, with: "", options: .regularExpression)).cleanTitle
         guard title.contains(where: \.isLetter) else { return [] }
