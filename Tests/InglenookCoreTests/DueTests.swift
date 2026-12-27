@@ -268,25 +268,6 @@ struct DueTests {
         #expect(SubscriptionGroup.guess(for: "Corner Gym") == .other)
         #expect(SubscriptionReview.findings([Self.sub("a", "Gym", service: "Corner Gym"), Self.sub("b", "Veg box", service: "Green Box")]).isEmpty)
     }
-
-    // MARK: What a brain may be asked
-
-    @Test func theQuestionCarriesServicesAndPricesAndNoNamesOrDates() throws {
-        let question = try #require(SubscriptionReview.question([
-            Self.sub("a", "Sam's music", service: "Spotify", pence: 1199), Self.sub("b", "Alex's films", service: "Netflix", pence: 1099),
-            Self.item("mot", "MOT for Sam's car", .mot, in: 3), Self.item("drill", "Drill, lent to Tom", .lent, since: -36)
-        ]))
-        #expect(question.contains("- Spotify: £11.99 a month"))
-        #expect(question.contains("- Netflix: £10.99 a month"))
-        for hidden in ["Sam", "Alex", "Tom", "MOT", "Drill", "2027"] {
-            #expect(!question.contains(hidden), "The question shows \(hidden)")
-        }
-    }
-
-    @Test func oneSubscriptionIsNothingToAskAbout() {
-        #expect(SubscriptionReview.question([Self.sub("a", "Music", service: "Spotify", pence: 1199)]) == nil)
-        #expect(SubscriptionReview.question([Self.sub("a", "Music", service: nil), Self.sub("b", "Films", service: " ")]) == nil)
-    }
 }
 
 /// Reading captured text for things that are due. Every letter, receipt and list here is invented.

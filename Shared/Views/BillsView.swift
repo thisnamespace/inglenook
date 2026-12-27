@@ -107,15 +107,29 @@ struct BillsView: View {
     @ViewBuilder private func sums(_ items: [DueItem]) -> some View {
         let findings = SubscriptionReview.findings(items)
         let total = Bills.total(items)
-        if total != nil || !findings.isEmpty {
+        let subscriptions = SubscriptionReview.total(items)
+        let shares = SubscriptionReview.shares(items, people: model.vault.profiles.people.map(\.id))
+        if total != nil || subscriptions != nil || !findings.isEmpty {
             Section {
                 if let total { Text(total) }
+                if let subscriptions { Text(subscriptions) }
+                // Who each is for, only once one is for someone: all shared says no more than the line above.
+                if shares.contains(where: { $0.person != nil }) {
+                    ForEach(shares) { share in
+                        Text(shareName(share) + ": " + share.text)
+                    }
+                }
                 ForEach(findings) { NoticeRow($0.text) }
             } header: {
                 SectionHeader("What it comes to")
             }
             .lookRows()
         }
+    }
+
+    /// The person's name, or "Shared" for the household's.
+    private func shareName(_ share: SubscriptionShare) -> String {
+        share.person.flatMap { model.vault.profiles.profile($0)?.name } ?? "Shared"
     }
 
     private var adding: some View {
