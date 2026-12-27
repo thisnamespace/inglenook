@@ -285,6 +285,49 @@ extension AppModel {
         await syncFamily()
     }
 
+    // MARK: The family's voice
+
+    /// The voice the organiser could share: the one Inglenook reads with on this phone. Nil off the
+    /// organiser's phone, or when one of Apple's voices reads.
+    var familyVoiceToShare: MadeVoice? {
+        guard let family = vault.family, family.isOrganiser, family.phase == .member else { return nil }
+        return vault.voice.readingVoice(language: VoiceLibrary.language)
+    }
+
+    /// The voice the organiser shares now, if any.
+    var familyVoiceShared: SharedVoicePick? { vault.family?.replica?.myVoicePick }
+
+    /// The organiser taps Share with the family. A voice made from a recording is refused at the gate.
+    func shareFamilyVoice() async -> String? {
+        guard let voice = familyVoiceToShare else { return FamilyWords.notInFamily }
+        return await changeFamily { try $0.replica?.shareVoice(voice) }
+    }
+
+    func stopSharingFamilyVoice() async -> String? {
+        await changeFamily { try $0.replica?.stopSharingVoice() }
+    }
+
+    /// The organiser's voice, offered here until the user answers it.
+    var familyVoiceOffer: FamilyVoiceOffer? { vault.family?.voiceOffer(current: vault.voice) }
+
+    /// The user taps Use this voice: only now does the voice on this phone change (rule 4). A pack this
+    /// phone hasn't got says so and changes nothing, and the offer stays.
+    func useFamilyVoice(_ offer: FamilyVoiceOffer) -> String? {
+        var voice = vault.voice
+        let result = voice.use(offer)
+        guard case .applied = result else { return result.message }
+        update { vault in
+            vault.voice = voice
+            vault.family?.answerVoiceOffer(offer)
+        }
+        return nil
+    }
+
+    /// Not now: it isn't offered again until the organiser changes their voice.
+    func declineFamilyVoice(_ offer: FamilyVoiceOffer) {
+        update { $0.family?.answerVoiceOffer(offer) }
+    }
+
     // MARK: Leaving
 
     /// Leaves the family, or on the organiser's phone stops it for everyone. The screen shows
