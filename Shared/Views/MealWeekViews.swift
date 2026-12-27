@@ -119,6 +119,7 @@ struct WeekStepper: View {
 
     private var titleText: some View {
         Text(title)
+            .fixedSize(horizontal: false, vertical: true)
             .font(.headline)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
