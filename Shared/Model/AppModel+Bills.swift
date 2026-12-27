@@ -83,17 +83,40 @@ extension AppModel {
     }
 }
 
-/// Bills and renewals from "Ask AI to build it" (Michael, 27 Dec 2026). Not built yet: each proposal
-/// is refused with a reason, so nothing runs. No price is declared, so a brain can't send one.
+/// Bills and renewals from "Ask AI to build it" (Michael, 27 Dec 2026). Each is a reminder in Bills
+/// and renewals with Inglenook's note on its kind, written only after `ActionValidator` (rule 4). No
+/// price is declared, so a brain can't send one, and the note has none.
 extension AppModel {
     /// The card's words for a proposed bill, or why it can't be added.
     func billBuildSummary(_ action: ProposedAction, askedBy who: String) -> Result<String, PastedRefusal> {
-        .failure(PastedRefusal("Not ready yet"))
+        do {
+            return .success(try billBuild(action).sentence())
+        } catch {
+            return .failure(PastedRefusal("\(who) \((error as? BillBuild.Problem)?.reason ?? "sent a bill Inglenook can't read")"))
+        }
     }
 
     /// Adds a bill a brain proposed, once it was confirmed. Reached only after `ActionValidator` (rule 4).
     func performBillBuild(_ action: ProposedAction) async throws -> (message: String, undo: UndoStep?) {
-        throw DeviceSourceError.invalid("Not ready yet")
+        guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
+        do {
+            let bill = try billBuild(action)
+            let made = try sources.addDraftedReminder(bill.draft, listID: nil, in: .renewals)
+            update { $0.due[made.noteKey] = bill.extras }
+            Task { await refreshReminders() }
+            // Undo deletes the reminder; its note goes with the next look for gone ones (`forgetGoneBills`).
+            return ("Added \(made.title) to Bills and renewals. Add its price there if you want it counted.",
+                    .removeReminder(id: made.id))
+        } catch let problem as BillBuild.Problem {
+            throw DeviceSourceError.invalid("The brain \(problem.reason).")
+        }
+    }
+
+    /// Reads it, and refuses one already there.
+    private func billBuild(_ action: ProposedAction) throws -> BillBuild {
+        let bill = try BillBuild(from: action.arguments)
+        guard !bill.isAlready(in: reminders) else { throw BillBuild.Problem.already }
+        return bill
     }
 
     /// The line for the action log.
