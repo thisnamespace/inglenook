@@ -144,6 +144,12 @@ public struct Vault: Codable, Sendable, Equatable {
     public var gifts: GiftBook = .empty
     /// What each person has and wants (`CollectionBook`). "Bought" marks are yours alone.
     public var collections: CollectionBook = .empty
+    /// The family this device joined, and what it shares (stage 3, switched off in this build).
+    /// Nil until a family is started or joined. This device's own: a copy never carries it.
+    public var family: FamilyState?
+    /// This person's own devices kept in step through their own iCloud (stage 3, switched off in
+    /// this build). Nil until switched on. This device's own: a copy never carries it.
+    public var ownDevices: OwnDeviceState?
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -216,6 +222,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case captureInboxKey
         case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, shield, outings
         case app, webSearch, collections, gifts, onlyMe, conversations
+        case family, ownDevices
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -284,6 +291,8 @@ public struct Vault: Codable, Sendable, Equatable {
         webSearch = (try? c.decodeIfPresent(WebSearchSettings.self, forKey: .webSearch)) ?? .off
         gifts = (try? c.decodeIfPresent(GiftBook.self, forKey: .gifts)) ?? .empty
         collections = (try? c.decodeIfPresent(CollectionBook.self, forKey: .collections)) ?? .empty
+        family = try? c.decodeIfPresent(FamilyState.self, forKey: .family)
+        ownDevices = try? c.decodeIfPresent(OwnDeviceState.self, forKey: .ownDevices)
         // A vault saved before there was an owner: whoever Settings, Meals said this device was
         // becomes the owner, so Apple Health stays with the same person.
         let ownerSaved = (try? c.nestedContainer(keyedBy: ProfileBook.CodingKeys.self, forKey: .profiles))?.contains(.owner) ?? false
@@ -474,6 +483,10 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.keptPlace = nil
         copy.keptThread = nil
         copy.conversations = ConversationShelf()
+        // The family and the own-device zone hold this device's private key (Q52, built as
+        // suggested until Michael answers): a copy joins again rather than becoming this device.
+        copy.family = nil
+        copy.ownDevices = nil
         // Someone else's device agrees for itself, and counts its own searches.
         copy.webSearch.agreedAt = nil
         copy.webSearch.searchesToday = 0
@@ -496,6 +509,8 @@ public struct Vault: Codable, Sendable, Equatable {
         next.taskTimer = taskTimer
         // A copy never holds conversations, so restoring one leaves this device's alone.
         next.conversations = conversations
+        next.family = family
+        next.ownDevices = ownDevices
         // You stay you if your profile came in with the copy. If not, a new "Me" is marked, for the
         // person to pick themselves in Settings, People.
         if let owner = profiles.owner, next.profiles.profile(owner) != nil { next.profiles.owner = owner }

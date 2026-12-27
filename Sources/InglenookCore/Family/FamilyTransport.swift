@@ -18,6 +18,21 @@ public struct FamilyCloudRecord: Codable, Sendable, Hashable {
         case wrappedKey = "WrappedKey"
         case deviceKey = "DeviceKey"
         case joinRequest = "JoinRequest"
+        // One person's own devices, in their private "Devices" zone (`SealedZoneKind.ownDevices`).
+        // The family never reads these, and the record type is sealed into each item, so a box
+        // moved from one zone to the other fails to open.
+        case deviceItem = "DeviceItem"
+        case deviceWrappedKey = "DeviceWrappedKey"
+        case devicePublicKey = "DevicePublicKey"
+        case deviceJoin = "DeviceJoin"
+
+        /// The types each zone holds. Anything else found in a zone is ignored.
+        public static func held(in zone: SealedZoneKind) -> [RecordType] {
+            switch zone {
+            case .family: [.item, .wrappedKey, .deviceKey, .joinRequest]
+            case .ownDevices: [.deviceItem, .deviceWrappedKey, .devicePublicKey, .deviceJoin]
+            }
+        }
     }
 
     public var name: String
@@ -62,15 +77,8 @@ public enum FamilyTransportError: Error, Equatable, Sendable {
 /// The family's iCloud zone. CloudKit runs the network requests itself, so they pass no
 /// `NetworkGuard` host; each send is listed in the Sent log instead (`FamilySyncReport.sentLog`).
 /// An implementation exists only while Family is switched on.
-public protocol FamilyTransport: Sendable {
-    func fetchChanges(since token: Data?) async throws -> FamilyChanges
-    /// Saves the record if the server's copy still has `record.tag`, or, with no tag, only if there
-    /// is none. Returns it with its new tag, or throws `serverRecordChanged` with the server's copy.
-    func save(_ record: FamilyCloudRecord) async throws -> FamilyCloudRecord
-    func delete(recordNamed name: String) async throws
-    /// An opaque reference to this phone's iCloud account in the share, so the organiser can take
-    /// it off the share when the member is removed. Never shown.
-    func accountReference() async throws -> String
+/// The family's share adds removing, leaving and stopping to a sealed zone (`SealedZoneTransport`).
+public protocol FamilyTransport: SealedZoneTransport {
     /// The organiser takes an account off the share.
     func removeParticipant(_ accountReference: String) async throws
     /// This account leaves the share.
