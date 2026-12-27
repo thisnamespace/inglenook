@@ -191,13 +191,14 @@ struct StageNothing: View {
 }
 
 extension EnvironmentValues {
-    /// True on the stage while the conversation is beside it, where each change waits with its Confirm.
+    /// True on the home screen's stage, beside the conversation or one tap from it, where each change
+    /// waits with its Confirm.
     @Entry var conversationIsBeside = false
 }
 
 /// A change waiting for a tap, on the stage. Beside the conversation it is only marked, since Confirm and
-/// Skip are there, and asking twice reads as two changes (Michael, 27 Dec 2026). With the stage on its
-/// own, or no conversation to hold it (Quick add, with no brain), it is the card itself.
+/// Skip are there, and asking twice reads as two changes (Michael, 27 Dec 2026; answer 104). With no
+/// conversation to hold it (Quick add, with no brain), it is the card itself.
 struct StagePendingRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.conversationIsBeside) private var beside

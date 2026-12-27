@@ -70,7 +70,7 @@ struct ConversationHomeView: View {
                 oneAtATime
             } else if isWide(proxy.size.width) {
                 HStack(spacing: 0) {
-                    stage.environment(\.conversationIsBeside, true)
+                    stage
                     Divider().ignoresSafeArea()
                     conversation()
                         .frame(width: conversationWidth(proxy.size.width))
@@ -116,8 +116,10 @@ struct ConversationHomeView: View {
         min(max(width * 0.4, 340), 480)
     }
 
+    /// The stage in every layout. Confirm sits in the conversation (Michael's answer 104, 27 Dec 2026),
+    /// so the stage only marks a change, even when it is on its own, one tap from the conversation.
     private var stage: some View {
-        StagePane(follower: $follower)
+        StagePane(follower: $follower).environment(\.conversationIsBeside, true)
     }
 
     /// Ask, whole, in place of its tab: the thread, or Quick add with no brain (rule 12), what Siri and
@@ -164,7 +166,7 @@ struct ConversationHomeView: View {
     private var oneAtATime: some View {
         Group {
             if showsStage {
-                StagePane(follower: $follower, below: AnyView(switchBar))
+                StagePane(follower: $follower, below: AnyView(switchBar)).environment(\.conversationIsBeside, true)
             } else {
                 conversation(switcher: true)
             }
