@@ -30,6 +30,7 @@ struct WebSearchRequestTests {
         let tool = try #require((body["tools"] as? [[String: Any]])?.first)
         #expect(tool["type"] as? String == "web_search_20260209")
         #expect(tool["max_uses"] as? Int == 3)
+        #expect(tool["allowed_callers"] as? [String] == ["direct"])
         // Only the country: never a town, a time zone or a place.
         #expect(tool["user_location"] as? [String: String] == ["type": "approximate", "country": "GB"])
     }
@@ -310,7 +311,15 @@ struct WebSearchReplyTests {
         let results = WebSearch.results(from: reply, seenAt: ShieldFamily.now)
         #expect(results.map(\.shop) == ["Example Leisure"])
         #expect(WebSearch.spoken(results, answer: answer)
-                == "The pool is open 7am to 9pm on Saturdays. That's from example-leisure.co.uk. I found one result. Example Leisure, no price shown. The links are on screen.")
+                == "The pool is open 7am to 9pm on Saturdays. That's from example-leisure.co.uk.")
+        // Its page is linked by the answer, not twice.
+        #expect(WebSearch.links(results, answer: answer).isEmpty)
+        #expect(WebSearch.links(results, answer: nil) == results)
+        // No prices anywhere: none is missed.
+        #expect(WebSearch.spoken(results) == "I found one result. Example Leisure. The links are on screen.")
+        let shop = WebResult(shop: "Argos", what: "Goggles", price: "£5.00", url: "https://www.argos.co.uk/product/1", seenAt: ShieldFamily.now)
+        #expect(WebSearch.spoken(results + [shop], answer: answer)
+                == "The pool is open 7am to 9pm on Saturdays. That's from example-leisure.co.uk. I found one result. Argos, £5.00. The links are on screen.")
         #expect(WebSearch.spoken([], answer: answer) == "The pool is open 7am to 9pm on Saturdays. That's from example-leisure.co.uk.")
         #expect(WebSearch.spoken(results, answer: nil) == WebSearch.spoken(results))
     }

@@ -13,7 +13,7 @@ extension WebSearch {
         return [
             "Each search goes to \(company), on your own \(name) key, and \(company) searches the web for it. Only the search goes: nothing from your calendar, reminders, conversation or anything else Inglenook keeps.",
             "Before it goes, Inglenook's own checks and Apple's on-device model take out names, addresses, postcodes, phone numbers, email addresses, dates of birth and account numbers. A named school, club, hospital or workplace becomes a general one: \u{201C}Headingley swimming club\u{201D} is sent as \u{201C}a swimming club\u{201D}.",
-            "A search for something near you says nothing about where you are unless you choose your town or the start of your postcode, such as \u{201C}LS6\u{201D}. Never your address, your full postcode or your exact location.",
+            "A search for something near you says nothing about where you are unless you choose your town or the start of your postcode, such as \u{201C}LS6\u{201D}. Never your address, your full postcode or your exact location. A town you name in the question is sent as you said it, even when it is yours.",
             "Someone in the family becomes their age and, when it matters to the search, what they like, such as \u{201C}a 9-year-old who likes swimming\u{201D}. That is only when Profiles lets a cloud brain see ages and interests. Never their allergies, access needs, school or notes.",
             "A health word stays only when it describes a place or a product, such as \u{201C}autism friendly cinema\u{201D}, \u{201C}coeliac friendly cake\u{201D} or \u{201C}wheelchair accessible\u{201D}, or names a medicine you are shopping for, such as \u{201C}any offers on Calpol\u{201D}. Then the search leaves out the age, the likes and who it is for. A health word about a person, such as \u{201C}my son has autism\u{201D}, a condition, a medicine or a symptom, is taken out.",
             "Names and contact details removed is not the same as anonymous: \(company) knows the search came with your key.",
@@ -37,14 +37,12 @@ extension WebSearch {
 }
 
 extension Vault {
-    /// The home area and a saved home address, which the shield takes out of every search. Only
-    /// `SearchArea` may put back a town or the start of a postcode, when Settings lets it.
+    /// The parts of home the shield takes out of every search: the street, the house and the postcode.
+    /// The town stays when the question names it, since a search about a town is no use without it
+    /// (Michael, 27 Dec 2026). A question that names none still says nothing of where home is, unless
+    /// `SearchArea` may.
     public var webSearchPlaces: [String] {
-        [profiles.homeArea, travel.home?.name].compactMap { place in
-            guard let place else { return nil }
-            let text = place.trimmingCharacters(in: .whitespacesAndNewlines)
-            return text.isEmpty || text == "Where I was" ? nil : text
-        }
+        SearchShield.privateParts(area: profiles.homeArea, address: travel.home?.name)
     }
 
     /// The family as the shield replaces them in this search. Every name is replaced whatever

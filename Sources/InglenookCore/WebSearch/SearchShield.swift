@@ -453,6 +453,31 @@ public enum SearchShield {
         return (text, found)
     }
 
+    /// What of home is private: its street, house and postcode, never its town. The first part of an
+    /// address with several is the house or street, whatever it is called ("The Laurels, Leeds"),
+    /// unless it is the town the family gave as their home area.
+    static func privateParts(area: String, address: String?) -> [String] {
+        let area = area.trimmingCharacters(in: .whitespacesAndNewlines)
+        var found = !area.isEmpty && isHouseOrCode(area) ? [area] : []
+        // "Where I was on 27 December" is Inglenook's own name for a place, not an address.
+        guard let address, !address.hasPrefix("Where I was") else { return found }
+        let parts = address.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        for (index, part) in parts.enumerated() where folded(part) != folded(area) || isHouseOrCode(part) {
+            if (index == 0 && parts.count > 1) || isHouseOrCode(part), !found.contains(part) { found.append(part) }
+        }
+        return found
+    }
+
+    /// True for "14 Larch Grove", "Larch Grove", "Rose Cottage", "LS6" and "LS6 1AA", not for a town.
+    static func isHouseOrCode(_ text: String) -> Bool {
+        if text.contains(where: \.isNumber) { return true }
+        guard let last = words(in: text).last.map(folded), words(in: text).count > 1 else { return false }
+        return ["street", "st", "road", "rd", "avenue", "ave", "lane", "ln", "close", "drive", "dr", "way", "crescent", "cres",
+                "court", "ct", "place", "grove", "gardens", "gdns", "terrace", "square", "mews", "row", "walk", "view", "rise",
+                "parade", "wharf", "yard", "croft", "fold", "chase", "house", "cottage", "lodge", "farm", "barn", "flat", "flats",
+                "villa", "bungalow", "apartments"].contains(last)
+    }
+
     /// Where a detail was taken out, until `tidied` closes the gap.
     static let removedMark = "\u{1F}"
 

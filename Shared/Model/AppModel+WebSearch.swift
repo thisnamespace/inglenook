@@ -141,7 +141,7 @@ extension AppModel {
 
     /// Cleans the search and sends what passes. `cleaned` is a search plain code cleaned, sent
     /// after "search anyway"; `kind` is a brain offered when Ask's can't search.
-    private func search(_ query: String, in id: Exchange.ID, spoken: Bool, cleaned: CleanSearch? = nil,
+    func search(_ query: String, in id: Exchange.ID, spoken: Bool, cleaned: CleanSearch? = nil,
                         with offered: BrainKind? = nil) async {
         let ask = brain(for: .ask)
         let kind = offered ?? ask.kind

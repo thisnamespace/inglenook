@@ -221,7 +221,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .weather, name: "Weather",
-            reads: "The week's forecast for your area: home if you save it in Settings, Travel, or the home area in Settings, People",
+            reads: "The week's forecast for your area: home if you save it in Settings, Travel, or the home area in Settings, People. In Ask, any other place you ask about",
             writes: "Nothing. The forecast is kept in memory only, while Inglenook is open",
             // WeatherKit makes the request itself, as MapKit does, so there is no host for NetworkGuard
             // (rule 1 names Apple Weather). Apple gets the area, to about a kilometre. Each look-up goes

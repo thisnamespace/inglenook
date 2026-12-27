@@ -498,7 +498,10 @@ struct ConversationThread: View {
             // device. The badge names the brain, so no line above it says so again.
             // An answer pasted back from the Claude app was read here by plain code, so it has no badge.
             Group {
-                if exchange.brain != nil {
+                if exchange.weather != nil {
+                    // Apple Weather answered, or nothing did yet: no brain to name.
+                    BoundaryBadge(leavesTo: result.sentTo)
+                } else if exchange.brain != nil {
                     BoundaryBadge(leavesTo: result.sentTo, by: AskAttribution.written(exchange))
                 } else {
                     Text(AskAttribution.written(exchange))
@@ -562,6 +565,7 @@ struct ConversationThread: View {
         guard let result = exchange.result else {
             return exchange.error != nil && (!exchange.alternatives.isEmpty || exchange.stoppedByShield)
         }
+        if exchange.weather?.isOff == true || (exchange.weather != nil && result.sentTo != nil) { return true }
         if let web = exchange.web, web.waits || !web.results.isEmpty || web.sent != nil { return true }
         if exchange.web == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id { return true }
         return !result.done.isEmpty || !result.doneForYou.isEmpty || !result.refused.isEmpty || !result.mentions.isEmpty
@@ -574,6 +578,7 @@ struct ConversationThread: View {
             // A screen of Inglenook's own that does this, if the question asks for one.
             AskShortcutRow(question: exchange.question)
         }
+        if let weather = exchange.weather { WeatherTurnRows(exchange: exchange, turn: weather, disabled: thinking) }
         if let web = exchange.web {
             // Results, or Yes and Skip while web search waits for an answer.
             WebTurnRows(exchange: exchange, turn: web, disabled: thinking)
@@ -726,7 +731,7 @@ enum AskAttribution {
     /// For VoiceOver, before the reply: "Inglenook answered, by Claude (Anthropic)".
     static func spoken(_ exchange: AppModel.Exchange) -> String {
         if exchange.pasted { return "Claude answered, pasted by you" }
-        guard let brain = exchange.brain else { return "Inglenook answered" }
+        guard exchange.weather == nil, let brain = exchange.brain else { return "Inglenook answered" }
         return "Inglenook answered, by \(brain.kind.noun)"
     }
 }

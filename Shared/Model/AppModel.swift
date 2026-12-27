@@ -146,6 +146,8 @@ final class AppModel {
     /// The forecast, in memory only (`AppModel+Weather.swift`), and why there is none.
     var weatherDays: [WeatherDay] = []
     var weatherProblem: String?
+    /// Forecasts asked for in Ask, by area, so asking again a minute later is instant. In memory only.
+    @ObservationIgnored var weatherFound: [GeoPoint: FoundWeather] = [:]
     @ObservationIgnored var weatherAsked: Date?
     /// The home area as Apple Maps found it, for the weather and days out. In memory only.
     @ObservationIgnored var weatherAreaFound: (name: String, point: GeoPoint)?
@@ -190,6 +192,8 @@ final class AppModel {
         var pasted = false
         /// A turn web search answered, or that waits for "yes" or "skip". In memory only.
         var web: WebTurn?
+        /// A question Apple Weather answered, or would with Weather on. In memory only.
+        var weather: WeatherTurn?
     }
 
     /// The consent sheet waiting for an answer, before the first send to a brain off the device.
@@ -1579,6 +1583,8 @@ final class AppModel {
             if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice) }
             return
         }
+        // The weather, from Apple Weather: no brain, and no web search.
+        if feature == .ask, brain == nil, !handedOver, await answerWeather(asked, exchange: exchange.id, spoken: spoken) { return }
         // A question for the web, or an answer to "Shall I search the web?", goes to web search
         // instead of the brain. Only from Ask's own brain: a brain tapped after a failure answers as asked.
         if feature == .ask, brain == nil,
@@ -1618,13 +1624,14 @@ final class AppModel {
     /// Web search's answer to a turn (`AppModel+WebSearch.swift`). The words go in the bubble and,
     /// said aloud, are what hands-free hears; they are not history for the brain, since a web page
     /// is someone else's words.
-    func answer(_ id: Exchange.ID, reply: String, web: WebTurn?, sentTo: String? = nil) {
+    func answer(_ id: Exchange.ID, reply: String, web: WebTurn?, weather: WeatherTurn? = nil, sentTo: String? = nil) {
         guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
         var result = AskResult(reply: reply)
         result.sentTo = sentTo
-        if sentTo != nil { result.sentSources = [.webSearch] }
+        if sentTo != nil { result.sentSources = [weather == nil ? .webSearch : .weather] }
         exchanges[index].result = result
         exchanges[index].web = web
+        exchanges[index].weather = weather
         threadTouchedAt = Date()
     }
 

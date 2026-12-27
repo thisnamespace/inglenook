@@ -991,7 +991,7 @@ struct ConnectorView: View {
                     if let problem = model.weatherProblem { NoticeRow(problem, kind: .warning) }
                     AppleWeatherLink()
                 } footer: {
-                    FooterText("Shows on the Board, its week and Today. Apple gets your area, to about a kilometre, once an hour at most while Inglenook is open.")
+                    FooterText("Shows on the Board, its week and Today, and answers questions about the weather in Ask. Apple gets your area, to about a kilometre, once an hour at most while Inglenook is open, and any other place you ask about.")
                 }
                 .task(id: grant.access) { await model.syncWeather() }
                 .lookRows()

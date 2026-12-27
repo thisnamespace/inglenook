@@ -43,11 +43,7 @@ extension AppModel {
             finishSend(line, .answered)
             guard stillOpen(mark), weatherOn else { return }
             weatherProblem = nil
-            weatherDays = daily.forecast.map {
-                WeatherDay(date: Calendar.current.startOfDay(for: $0.date), symbol: $0.symbolName, words: $0.condition.description,
-                           high: $0.highTemperature.converted(to: .celsius).value, low: $0.lowTemperature.converted(to: .celsius).value,
-                           rainChance: $0.precipitationChance)
-            }
+            weatherDays = daily.forecast.map(WeatherDay.init)
         } catch {
             finishSend(line, SendOutcome.of(error))
             guard stillOpen(mark) else { return }
@@ -58,7 +54,17 @@ extension AppModel {
     /// Drops the forecast and the area, for lock, for erase and when it is switched off.
     func forgetWeather() {
         weatherDays = []
+        weatherFound = [:]
         weatherAsked = nil
         weatherProblem = nil
+    }
+}
+
+extension WeatherDay {
+    /// A day as Apple Weather gave it.
+    init(_ day: DayWeather) {
+        self.init(date: Calendar.current.startOfDay(for: day.date), symbol: day.symbolName, words: day.condition.description,
+                  high: day.highTemperature.converted(to: .celsius).value, low: day.lowTemperature.converted(to: .celsius).value,
+                  rainChance: day.precipitationChance)
     }
 }

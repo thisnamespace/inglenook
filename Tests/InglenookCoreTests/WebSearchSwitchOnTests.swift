@@ -59,9 +59,31 @@ struct WebSearchSwitchOnTests {
         var vault = Vault()
         vault.profiles.homeArea = "LS6"
         vault.travel.home = SavedPlace(name: "14 Larch Grove, Leeds", point: point)
-        #expect(vault.webSearchPlaces == ["LS6", "14 Larch Grove, Leeds"])
+        // The street and the postcode go. The town is only ever there because the question named it.
+        #expect(vault.webSearchPlaces == ["LS6", "14 Larch Grove"])
         vault.travel.home = SavedPlace(name: "Where I was", point: point)
         #expect(vault.webSearchPlaces == ["LS6"])
+    }
+
+    /// "What's the weather in West Wickham?" lost its town when that was the home area, and the
+    /// search answered for London (Michael, 27 Dec 2026).
+    @Test func aTownNamedInTheQuestionStaysEvenWhenItIsHome() throws {
+        let point = try #require(GeoPoint(latitude: 53.8, longitude: -1.57))
+        var vault = Vault()
+        vault.profiles.homeArea = "Thornbury"
+        vault.travel.home = SavedPlace(name: "The Laurels, Larch Grove, Thornbury, LS6 1AA", point: point)
+        #expect(vault.webSearchPlaces == ["The Laurels", "Larch Grove", "LS6 1AA"])
+        let search = SearchShield.scrub("swimming lessons in Thornbury near Larch Grove", people: [], places: vault.webSearchPlaces)
+        #expect(search.text.contains("Thornbury") && !search.text.contains("Larch"))
+        #expect(search.removed == [.address])
+        // Never put in by Inglenook: a question without it says nothing.
+        #expect(!SearchShield.scrub("swimming lessons near me", people: [], places: vault.webSearchPlaces).text.contains("Thornbury"))
+        // A home typed as only the town, and the town first when it is the home area.
+        vault.travel.home = SavedPlace(name: "Thornbury, Kent", point: point)
+        #expect(vault.webSearchPlaces.isEmpty)
+        // A street typed where the town should be is still private.
+        vault.profiles.homeArea = "Larch Grove"
+        #expect(vault.webSearchPlaces.contains("Larch Grove"))
     }
 
     @Test func everyNameIsReplacedWhateverProfilesAllows() {
