@@ -1555,9 +1555,11 @@ final class AppModel {
         let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         let settings = brain ?? self.brain(for: feature)
+        // "Hey Mary, what's on?" is a question for the assistant, not about someone called Mary.
+        let asked = AssistantName.removingAddress(from: text, name: vault.app.assistantName)
         // A question about something talked about before carries on from there. Not one from Siri or a
         // Shortcut, which could be anyone's words.
-        if picksUp, feature == .ask, brain == nil, !handedOver, exchanges.isEmpty { pickUpThread(for: text, brain: settings) }
+        if picksUp, feature == .ask, brain == nil, !handedOver, exchanges.isEmpty { pickUpThread(for: asked, brain: settings) }
         let exchange = Exchange(question: text, feature: feature, handedOver: handedOver, brain: settings)
         exchanges.append(exchange)
         let policy = vault.policy
@@ -1566,7 +1568,7 @@ final class AppModel {
         // Gift ideas and collections, answered by plain code: no brain is ever shown them, and the
         // answer isn't history for one. Words from Siri or a Shortcut could be anyone's, so not those.
         if feature == .ask, brain == nil, !handedOver,
-           let words = OwnAnswers.answer(text, gifts: vault.gifts, collections: vault.collections, profiles: vault.profiles,
+           let words = OwnAnswers.answer(asked, gifts: vault.gifts, collections: vault.collections, profiles: vault.profiles,
                                          aloud: spoken || vault.readAnswersAloud) {
             answer(exchange.id, reply: words, web: nil)
             if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice) }
@@ -1575,11 +1577,11 @@ final class AppModel {
         // A question for the web, or an answer to "Shall I search the web?", goes to web search
         // instead of the brain. Only from Ask's own brain: a brain tapped after a failure answers as asked.
         if feature == .ask, brain == nil,
-           await answerFromWeb(text, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+           await answerFromWeb(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         let mark = SendMark()
         do {
             // Earlier turns go only to the brain they were said to: another brain starts afresh.
-            var result = try await ask(text, feature: feature, using: settings,
+            var result = try await ask(asked, feature: feature, using: settings,
                                        history: conversation.history(brain: settings.kind, policy: policy),
                                        consentFrom: .ask, mustConfirm: handedOver, sendMark: mark)
             // A refused change never sits under the brain saying it was made ("Adding it now.").
@@ -1589,7 +1591,7 @@ final class AppModel {
             // Locked or started afresh while waiting: the thread is gone, so the answer is dropped too.
             guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             exchanges[index].result = result
-            conversation.record(question: text, reply: result.reply, brain: settings.kind, policy: policy)
+            conversation.record(question: asked, reply: result.reply, brain: settings.kind, policy: policy)
             threadTouchedAt = Date()
             // An empty reply is spoken as "No answer.", so a hands-free conversation still hears it end and
             // listens again. A change waiting for a tap is said too (`SpokenAnswer`).
@@ -1936,7 +1938,7 @@ final class AppModel {
 
         let guided = kind.runsOnAppleModels
         let instructions = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current,
-                                                guided: guided, seen: seen)
+                                                guided: guided, seen: seen, assistant: vault.app.assistantName)
         // Apple's models take one prompt, so they get the earlier turns written into it.
         let asked = PromptBuilder.user(question: words.question, context: words.items,
                                        history: kind.runsOnAppleModels ? words.history : [])

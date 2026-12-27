@@ -10,6 +10,7 @@ struct VoiceSettingsView: View {
 
     var body: some View {
         Form {
+            AssistantNameSection()
             if modelRuns {
                 MadeVoicesSection(modelRuns: true, changing: $changing)
                 VoiceSettingsSection(modelRuns: true)
@@ -22,6 +23,44 @@ struct VoiceSettingsView: View {
         .navigationDestination(item: $changing) { MakeVoiceView(editing: $0) }
         .lookPage()
         .task { modelRuns = await KokoroSpeechEngine.shared.runs() }
+    }
+}
+
+/// Settings, Voice: what the assistant is called. Checked as it is entered, and saved only if it passes.
+private struct AssistantNameSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var typed = ""
+    @State private var problem: String?
+
+    var body: some View {
+        Section {
+            AddRow(AssistantName.standard, text: $typed, addLabel: "Save the name", fieldLabel: "The assistant's name", add: save)
+            if let problem { NoticeRow(problem, kind: .warning) }
+            if model.vault.app.assistantName != nil {
+                Button("Go back to Inglenook") {
+                    model.update { $0.app.assistantName = nil }
+                    typed = ""
+                    problem = nil
+                }
+            }
+        } header: {
+            SectionHeader("Name")
+        } footer: {
+            FooterText("What you call the assistant in Ask, such as Mary. Siri still needs \u{201C}Inglenook\u{201D}, and every answer still says which AI gave it. A cloud AI is told the name.")
+        }
+        .lookRows()
+        .onAppear { typed = model.vault.app.assistantName ?? "" }
+    }
+
+    private func save() {
+        do {
+            let name = try AssistantName.checked(typed, family: model.vault.people + model.vault.profiles.people.map(\.name))
+            model.update { $0.app.assistantName = name }
+            typed = name ?? ""
+            problem = nil
+        } catch {
+            problem = (error as? AssistantName.Problem)?.message
+        }
     }
 }
 
