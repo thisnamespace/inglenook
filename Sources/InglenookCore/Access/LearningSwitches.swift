@@ -18,6 +18,8 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
     case checkIns
     /// "How was it?" after a day out: likes offered for someone's profile (`OutingBook`).
     case daysOut
+    /// What the family kept, corrected and removed of what AI made (`MadeByAIBook`).
+    case reviews
 
     /// Who a fact was learned from, given who proposed it. An email wins over everything else.
     public init(proposer: Proposer, fromMail: Bool) {
@@ -43,6 +45,7 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
         case .capture: "Capture"
         case .checkIns: "Check-ins"
         case .daysOut: "Days out"
+        case .reviews: "Reviews of what AI made"
         }
     }
 
@@ -58,12 +61,14 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
         case .capture: "a capture"
         case .checkIns: "your check-ins"
         case .daysOut: "days out you rated"
+        case .reviews: "your reviews of what AI made"
         }
     }
 
     /// Only your own questions may learn without asking. Everything else is someone else's words
-    /// or a proposal that always waits (rules 4 and 8), so its choices stop at Ask me.
-    public var mayLearnWithoutAsking: Bool { self == .ask }
+    /// or a proposal that always waits (rules 4 and 8), so its choices stop at Ask me. Reviews are your
+    /// own taps, and teach only our own words about how often you kept something.
+    public var mayLearnWithoutAsking: Bool { self == .ask || self == .reviews }
 
     public var modes: [LearningMode] {
         mayLearnWithoutAsking ? LearningMode.allCases : [.off, .askMe]

@@ -165,6 +165,12 @@ struct SettingsView: View {
                         SettingsRow("What Inglenook knows", systemImage: "book.closed", tint: .accentColor)
                     }
                     NavigationLink {
+                        MadeByAIView()
+                    } label: {
+                        SettingsRow("Made by AI", value: model.vault.madeByAI.waiting.isEmpty ? nil : "\(model.vault.madeByAI.waiting.count) to check",
+                                    systemImage: "sparkles", tint: .accentColor)
+                    }
+                    NavigationLink {
                         ActionLogView()
                     } label: {
                         SettingsRow("Done without asking", systemImage: "clock.arrow.circlepath", tint: .accentColor)

@@ -144,6 +144,8 @@ public struct Vault: Codable, Sendable, Equatable {
     public var gifts: GiftBook = .empty
     /// What each person has and wants (`CollectionBook`). "Bought" marks are yours alone.
     public var collections: CollectionBook = .empty
+    /// What AI added, to look over, and what the family's decisions teach it (`MadeByAIBook`).
+    public var madeByAI = MadeByAIBook()
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -215,7 +217,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
         case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, shield, outings
-        case app, webSearch, collections, gifts, onlyMe, conversations
+        case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -284,6 +286,7 @@ public struct Vault: Codable, Sendable, Equatable {
         webSearch = (try? c.decodeIfPresent(WebSearchSettings.self, forKey: .webSearch)) ?? .off
         gifts = (try? c.decodeIfPresent(GiftBook.self, forKey: .gifts)) ?? .empty
         collections = (try? c.decodeIfPresent(CollectionBook.self, forKey: .collections)) ?? .empty
+        madeByAI = (try? c.decodeIfPresent(MadeByAIBook.self, forKey: .madeByAI)) ?? MadeByAIBook()
         // A vault saved before there was an owner: whoever Settings, Meals said this device was
         // becomes the owner, so Apple Health stays with the same person.
         let ownerSaved = (try? c.nestedContainer(keyedBy: ProfileBook.CodingKeys.self, forKey: .profiles))?.contains(.owner) ?? false
@@ -467,6 +470,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.ledgerClearedAt = nil
         copy.lastEncryptedCopyAt = nil
         copy.actionLog = []
+        copy.madeByAI = madeByAI.forAnotherDevice
         copy.cloudConsents = []
         copy.captureInboxKey = nil
         copy.localConnectorEnabled = false
@@ -490,6 +494,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.ledgerClearedAt = ledgerClearedAt
         next.lastEncryptedCopyAt = lastEncryptedCopyAt
         next.actionLog = actionLog
+        next.madeByAI = madeByAI.items.isEmpty ? copy.madeByAI : madeByAI
         next.cloudConsents = cloudConsents
         next.captureInboxKey = captureInboxKey
         next.localConnectorEnabled = localConnectorEnabled
