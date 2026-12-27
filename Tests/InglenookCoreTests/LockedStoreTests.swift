@@ -94,15 +94,18 @@ struct LockedStoreTests {
     @Test func wrongTriesWaitLongerAndNeverErase() {
         var attempts = StoreAttempts()
         var now = Date(timeIntervalSince1970: 1_800_000_000)
-        for _ in 0..<5 { #expect(attempts.begin(now: now)) }
-        #expect(!attempts.begin(now: now) && attempts.wait(now: now) == 60)
+        /// Whether a try was let through.
+        func tries(at time: Date) -> Bool { attempts.begin(now: time) }
+        for _ in 0..<5 { #expect(tries(at: now)) }
+        #expect(!tries(at: now))
+        #expect(attempts.wait(now: now) == 60)
         #expect(attempts.words(now: now) == "Too many tries. Try again in 1 minute.")
         // A clock put back is no way round it.
-        #expect(!attempts.begin(now: now.addingTimeInterval(-86_400)))
+        #expect(!tries(at: now.addingTimeInterval(-86_400)))
         for pause in [60.0, 300, 900, 3_600, 3_600] {
             #expect(attempts.wait(now: now) == pause)
             now += pause
-            #expect(attempts.begin(now: now))
+            #expect(tries(at: now))
         }
         attempts.opened()
         #expect(attempts.wait(now: now) == 0 && attempts.wrong == 0)
