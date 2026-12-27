@@ -114,12 +114,6 @@ struct ToDoView: View {
                 } else {
                     TaskTimerSection(onError: { error = $0 })
 
-                    // Chores from a sentence, for whoever is shown. Never on a child's own screen
-                    // (`ChildChoresView`), which a child may be holding.
-                    if model.canWriteReminders, !model.systemRefusesReminders, search.isEmpty {
-                        AskToBuildSection(build: .chores(person: newPerson(shown)))
-                    }
-
                     // Search is in the navigation bar, out of sight until the list is pulled down, and
                     // Show is in the View menu, so the first reminder is at the top.
 
@@ -183,6 +177,12 @@ struct ToDoView: View {
                             TipText("Press Return to add it, with no date. The plus button has the rest.")
                         }
                         .lookRows()
+                    }
+
+                    // Chores from a sentence, for whoever is shown: below the list, so the first to-do stays
+                    // at the top. Never on a child's own screen (`ChildChoresView`), which a child may be holding.
+                    if model.canWriteReminders, !model.systemRefusesReminders, search.isEmpty {
+                        AskToBuildSection(build: .chores(person: newPerson(shown)))
                     }
 
                     // Their own list, by date, with prices: below the to-dos, so the first of those stays at the top.
