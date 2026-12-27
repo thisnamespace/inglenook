@@ -150,6 +150,8 @@ public struct VoicePhrases: Codable, Sendable, Hashable {
         guard text.count <= maxLength, text.contains(where: \.isLetter), !VoiceManner.needsPlainWords(text) else { return false }
         // No numbers, addresses, brackets or marks the speech model would read out, and never a question.
         guard text.allSatisfy({ $0.isLetter || " ,.!'\u{2019}-".contains($0) }) else { return false }
+        // Nor a web address, which has a full stop inside a word.
+        guard text.range(of: #"\.\p{L}"#, options: .regularExpression) == nil else { return false }
         let words = ProfileText.folded(text).replacingOccurrences(of: "\u{2019}", with: "'").split { !$0.isLetter && $0 != "'" }.map(String.init)
         return words.allSatisfy { !claims.contains($0) && !names.contains($0) && !names.contains($0.replacingOccurrences(of: "'s", with: "")) }
     }
