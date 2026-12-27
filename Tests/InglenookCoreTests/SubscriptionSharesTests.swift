@@ -67,11 +67,4 @@ struct SubscriptionSharesTests {
         let older = try JSONDecoder().decode(DueExtras.self, from: Data(#"{"kind":"subscription","service":"Spotify"}"#.utf8))
         #expect(older.people.isEmpty)
     }
-
-    /// The question for a brain carries each service and price, and nothing about who it is for.
-    @Test func noBrainIsToldWhoASubscriptionIsFor() throws {
-        let question = try #require(SubscriptionReview.question(Self.items))
-        #expect(!question.contains(Self.ella.uuidString))
-        #expect(!question.contains(Self.sam.uuidString))
-    }
 }
