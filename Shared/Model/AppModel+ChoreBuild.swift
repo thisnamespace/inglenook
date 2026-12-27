@@ -2,7 +2,8 @@ import Foundation
 import InglenookCore
 
 /// Chores from "Ask AI to build it" (Michael, 27 Dec 2026). Each is a repeating reminder in the
-/// person's own list, written only after `ActionValidator` (rule 4). No brain sets its stars.
+/// person's own list, written only after `ActionValidator` (rule 4). A brain may suggest its stars,
+/// 1 to 5, and is never shown a total, a reward or what was earned.
 extension AppModel {
     /// The card's words for a proposed chore, or why it can't be added.
     func choreBuildSummary(_ action: ProposedAction, askedBy who: String) -> Result<String, PastedRefusal> {
@@ -21,6 +22,10 @@ extension AppModel {
             let chore = try choreBuild(action)
             let listID = sources.reminderListID(forPerson: chore.person, personTags: vault.personTags)
             let made = try sources.addDraftedReminder(chore.draft, listID: listID)
+            // Kept only for someone who collects stars: the card said nothing about them otherwise.
+            if let stars = chore.stars, vault.stars.collects(chore.person) {
+                setStars { $0.setValue(stars, for: made.id) }
+            }
             Task { await refreshReminders() }
             let whose = chore.person.map { " for \($0)" } ?? ""
             return ("Added a chore\(whose): \(made.title), \(chore.repeats.label.lowercased()).", .removeReminder(id: made.id))

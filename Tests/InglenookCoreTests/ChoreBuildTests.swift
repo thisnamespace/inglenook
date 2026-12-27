@@ -85,13 +85,72 @@ import Testing
         #expect(chore.sentence(collectsStars: true, calendar: Self.calendar).hasSuffix("Settings, People, Chore stars changes that."))
     }
 
-    /// No stars and no list are declared, so a brain can't set either.
-    @Test func starsAreNotDeclared() throws {
+    /// A brain may suggest a chore's stars, 1 to 5 (Michael, 27 Dec 2026). No list is declared, so a
+    /// brain can't pick one.
+    @Test func starsAreDeclaredButNotAList() throws {
         let tool = try #require(ToolDescriptor.descriptor(BuildTools.chore))
         #expect(tool.connector == .reminders && tool.effect == .write)
-        let action = ProposedAction(tool: BuildTools.chore, arguments: ["title": "Feed the cat", "repeats": "daily", "stars": "50", "list": "Work"])
-        #expect(action.keepingDeclaredArguments.arguments["stars"] == nil)
+        #expect(tool.arguments["stars"] != nil)
+        let action = ProposedAction(tool: BuildTools.chore, arguments: ["title": "Feed the cat", "repeats": "daily", "stars": "3", "list": "Work"])
+        #expect(action.keepingDeclaredArguments.arguments["stars"] == "3")
         #expect(action.keepingDeclaredArguments.arguments["list"] == nil)
+    }
+
+    @Test func readsSuggestedStars() throws {
+        #expect(try build(["title": "Feed the cat", "repeats": "daily"]).stars == nil)
+        #expect(try build(["title": "Feed the cat", "repeats": "daily"]).earns == 1)
+        for count in 1...5 {
+            let chore = try build(["title": "Feed the cat", "repeats": "daily", "stars": " \(count) "])
+            #expect(chore.stars == count && chore.earns == count)
+        }
+    }
+
+    @Test func refusesStarsOutOfRange() throws {
+        for words in ["0", "6", "50", "-1", "2.5", "three", "1000000"] {
+            #expect(throws: ChoreBuild.Problem.badStars(words)) { try build(["title": "Hoover", "repeats": "daily", "stars": words]) }
+        }
+        let reason = ChoreBuild.Problem.badStars("50").reason
+        #expect(reason.contains("50") && reason.contains("1 to 5"))
+    }
+
+    @Test func theCardSaysTheSuggestedStars() throws {
+        let chore = try build(["title": "Hoover the stairs", "person": "Sam", "repeats": "weekly", "due": "2026-12-28", "stars": "3"])
+        #expect(chore.sentence(collectsStars: true, calendar: Self.calendar)
+            == "Add a chore for Sam: Hoover the stairs, every week from Mon 28 Dec. It earns 3 stars. Settings, People, Chore stars changes that.")
+        #expect(chore.sentence(collectsStars: false, calendar: Self.calendar) == "Add a chore for Sam: Hoover the stairs, every week from Mon 28 Dec.")
+    }
+
+    /// What a brain is given to suggest stars: the screen's question, its standing instructions and
+    /// the context. None of it holds a star total, a reward, or what was earned or traded.
+    @Test func theBrainNeverSeesTotalsRewardsOrHistory() throws {
+        var book = StarBook(on: true, people: ["Sam"])
+        book.setValue(4, for: "chore-hoover")
+        book.setReward(StarReward(name: "Cinema trip", stars: 37))
+        for day in 20...26 {
+            book.award(for: "chore-cat", person: "Sam", on: try #require(ProposedDate.parse("2026-12-\(day)", timeZone: Self.calendar.timeZone)),
+                       calendar: Self.calendar)
+        }
+        let reward = try #require(book.rewards(for: "Sam").first)
+        book.setReward(StarReward(id: "r2", name: "Extra story", stars: 3))
+        #expect(book.trade("r2", for: "Sam", on: Self.now, calendar: Self.calendar) != nil)
+        #expect(book.total(for: "Sam") == 4 && reward.name == "Cinema trip")
+
+        var policy = AccessPolicy()
+        policy.set(Grant(access: .readWrite), for: .reminders)
+        policy.set(Grant(access: .read), for: .profiles)
+        let question = try #require(AskToBuild.chores(person: "Sam").prompt("feeds the cat every day, hoovers on Saturdays"))
+        let context = ProfileBrief.items(profiles, level: .full, now: Self.now, calendar: Self.calendar)
+            + [ContextItem(id: "chore-cat", source: .reminders, title: "Feed the cat", when: "today", detail: "list: Sam; for Sam")]
+        let prompts = [PromptBuilder.system(policy: policy, people: ["Robin", "Sam"], now: Self.now, timeZone: Self.calendar.timeZone),
+                       PromptBuilder.system(policy: policy, people: ["Robin", "Sam"], now: Self.now, timeZone: Self.calendar.timeZone, guided: true),
+                       PromptBuilder.user(question: question, context: context)]
+        for prompt in prompts {
+            #expect(prompt.contains(BuildTools.chore) || prompt.contains("Feed the cat"))
+            for never in ["Cinema trip", "Extra story", "37", "reward", "Reward", "total", "earned", "traded", "spent", "saving"] {
+                #expect(!prompt.contains(never), "The prompt holds \(never)")
+            }
+        }
+        #expect(prompts[2].contains("stars") && prompts[0].contains("stars ("))
     }
 
     @Test func followsTheRemindersGrant() throws {

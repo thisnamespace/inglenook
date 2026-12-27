@@ -123,13 +123,15 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
                                    "food": "optional: how they eat, such as vegetarian, one on each line",
                                    "allergies": "optional: only allergies they were said to have, one on each line"],
                        alwaysConfirm: true),
-        // Chores and bills are reminders. No stars and no price: no brain sees either.
+        // Chores and bills are reminders. A brain may suggest a chore's stars, 1 to 5 (Michael,
+        // 27 Dec 2026), but never sees a total, a reward or what was earned. No price: no brain sees one.
         ToolDescriptor(id: BuildTools.chore, connector: .reminders, effect: .write,
                        summary: "Add a repeating chore",
                        arguments: ["title": "the chore, such as Empty the dishwasher",
                                    "person": "optional: who does it, as a name or label such as Child B",
                                    "repeats": "daily, weekly, fortnightly or monthly",
-                                   "due": "optional: the first day, as yyyy-MM-dd"]),
+                                   "due": "optional: the first day, as yyyy-MM-dd",
+                                   "stars": "optional: the stars for ticking it off, a whole number from 1 for a quick job to 5 for a big one"]),
         ToolDescriptor(id: BuildTools.bill, connector: .reminders, effect: .write,
                        summary: "Add a bill or renewal",
                        arguments: ["title": "what it is, such as Car insurance",
@@ -380,7 +382,7 @@ public enum ActionValidator {
 /// Every argument name an action takes. Apple's models propose actions through a guided type with
 /// one field per name (`GuidedAction` in the app), so a test keeps this list in step with the tools.
 public enum GuidedActionFields {
-    public static let names = ["title", "start", "end", "person", "eventID", "eventIDs", "calendarIDs", "due", "list", "reminderID", "reminderIDs", "listIDs", "text", "query", "photoIDs", "to", "subject", "body", "name", "checkInID", "firstAsk", "lastAsk", "gap", "field", "day", "slot", "serves", "repeats", "repeatsUntil", "wants", "needs", "stage", "born", "likes", "dislikes", "food", "allergies", "kind"]
+    public static let names = ["title", "start", "end", "person", "eventID", "eventIDs", "calendarIDs", "due", "list", "reminderID", "reminderIDs", "listIDs", "text", "query", "photoIDs", "to", "subject", "body", "name", "checkInID", "firstAsk", "lastAsk", "gap", "field", "day", "slot", "serves", "repeats", "repeatsUntil", "wants", "needs", "stage", "born", "likes", "dislikes", "food", "allergies", "kind", "stars"]
 }
 
 /// Small models sometimes propose adding what they were just shown. A proposal to add an event or

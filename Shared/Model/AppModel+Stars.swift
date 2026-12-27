@@ -1,7 +1,8 @@
 import Foundation
 import InglenookCore
 
-/// Chore stars. Plain code on the vault: no brain sees them (decision 4, 14 Dec 2026), and
+/// Chore stars. Plain code on the vault: no brain sees totals, rewards or awards (decision 4, 14 Dec
+/// 2026; a brain may suggest a new chore's stars, 27 Dec 2026), and
 /// Inglenook never suggests a reward or buys one.
 extension AppModel {
     /// Awards a ticked chore's stars, once a day, when its person collects them.

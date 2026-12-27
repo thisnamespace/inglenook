@@ -76,7 +76,8 @@ public enum AskToBuild: Sendable, Hashable {
             let whose = person.map { " for \($0)" } ?? ""
             let who = person.map { "with \($0) in person" } ?? "with who does it in person when I said"
             return "Set up chores\(whose) from this: \(words). Propose each chore as its own \(BuildTools.chore) action \(who), "
-                + "how often in repeats as daily, weekly, fortnightly or monthly, and the first day as yyyy-MM-dd in due if I said one."
+                + "how often in repeats as daily, weekly, fortnightly or monthly, the first day as yyyy-MM-dd in due if I said one, "
+                + "and in stars how big a job it is, 1 to 5."
         case .bills:
             return "Add our bills and renewals from this: \(words). Propose each as its own \(BuildTools.bill) action, with kind as "
                 + "bill, mot, insurance, passport, renewal, subscription or trial, the next day it is due as yyyy-MM-dd in due, "

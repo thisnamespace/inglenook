@@ -4,8 +4,9 @@ import Foundation
 /// dishwasher every day", becomes a repeating reminder in that person's list. The brain is shown only
 /// that sentence, and what it drafts passes `ActionValidator` before anything is written (rule 4).
 ///
-/// No stars: no brain sees them (decision of 14 Dec 2026), so a new chore earns the usual one, and
-/// the card says where to change that.
+/// Stars: a brain may suggest a chore's, 1 to 5 (Michael, 27 Dec 2026), and is never shown a star
+/// total, a reward or what was earned or traded, so it judges only the job. Left out, the chore earns
+/// the usual one, and the card says where to change that.
 public struct ChoreBuild: Sendable, Hashable {
     /// How often a chore may come round. Quarterly and yearly are bills, not chores.
     public static let repeatChoices: [ReminderRepeat] = [.daily, .weekly, .fortnightly, .monthly]
@@ -16,9 +17,11 @@ public struct ChoreBuild: Sendable, Hashable {
     public var repeats: ReminderRepeat
     /// The first day it is due, at the start of that day.
     public var firstDay: Date
+    /// The stars the brain suggested for ticking it, 1 to 5. Nil when it suggested none.
+    public var stars: Int?
 
     public enum Problem: Error, Equatable, Sendable {
-        case noTitle, noPerson(String), noRepeat(String), badDay(String), already
+        case noTitle, noPerson(String), noRepeat(String), badDay(String), badStars(String), already
 
         /// What went wrong, to follow "The brain".
         public var reason: String {
@@ -28,6 +31,7 @@ public struct ChoreBuild: Sendable, Hashable {
             case .noRepeat(""): "left out how often the chore comes round"
             case .noRepeat(let words): "said it comes round \(ProposalSentence.clean(words)), not every day, week, 2 weeks or month"
             case .badDay(let words): "gave \(ProposalSentence.clean(words)) as its first day, which isn't today or a day to come"
+            case .badStars(let words): "gave it \(ProposalSentence.clean(words)) stars, not a whole number from 1 to \(StarBook.maxStarsPerChore)"
             case .already: "proposed a chore that is already there"
             }
         }
@@ -66,6 +70,14 @@ public struct ChoreBuild: Sendable, Hashable {
             }
             firstDay = day
         }
+
+        let starWords = String(ProfileText.oneLine(arguments["stars"] ?? "").prefix(20)).trimmingCharacters(in: .whitespaces)
+        if starWords.isEmpty {
+            stars = nil
+        } else {
+            guard let count = Int(starWords), (1...StarBook.maxStarsPerChore).contains(count) else { throw Problem.badStars(starWords) }
+            stars = count
+        }
     }
 
     /// One of the four a chore may have, in the words a brain is told to use or Reminders' own.
@@ -93,12 +105,18 @@ public struct ChoreBuild: Sendable, Hashable {
         }
     }
 
+    /// The stars it earns once added: the brain's suggestion, or the usual one.
+    public var earns: Int { stars ?? 1 }
+
     /// The card: "Add a chore for Sam: Empty the dishwasher, every day from Mon 28 Dec."
-    /// - Parameter collectsStars: whether the person collects stars, so the card says where a chore's stars are set.
+    /// - Parameter collectsStars: whether the person collects stars, so the card says what it earns
+    ///   and where a chore's stars are set. A suggestion for someone who doesn't collect them is not kept.
     public func sentence(collectsStars: Bool = false, calendar: Calendar = .current) -> String {
         let whose = person.map { " for \(ProposalSentence.clean($0))" } ?? ""
         let line = "Add a chore\(whose): \(ProposalSentence.clean(title)), \(repeats.label.lowercased()) from \(Self.day(firstDay, calendar))."
-        return collectsStars ? line + " It earns 1 star. Settings, People, Chore stars changes that." : line
+        guard collectsStars else { return line }
+        let count = earns == 1 ? "1 star" : "\(earns) stars"
+        return line + " It earns \(count). Settings, People, Chore stars changes that."
     }
 
     private static func day(_ date: Date, _ calendar: Calendar) -> String {
