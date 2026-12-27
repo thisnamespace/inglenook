@@ -112,6 +112,7 @@ struct ConnectionsView: View {
         case .health: "heart"
         case .foodLabels: "barcode"
         case .webSearch: "magnifyingglass"
+        case .ownDevices: "laptopcomputer.and.iphone"
         }
     }
 }

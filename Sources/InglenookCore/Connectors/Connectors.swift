@@ -30,6 +30,9 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case weather
     /// Apple Maps, for ideas for a day out (26 Dec 2026).
     case daysOut
+    /// The parts of the vault kept in step between one person's own devices, sealed, through their own
+    /// iCloud (stage 3, Michael's answer 84, 27 Dec 2026). Planned: it can't be switched on yet.
+    case ownDevices
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -230,7 +233,15 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             writes: "In the vault: the days out you add or tap Add for, who went and how each person liked them, and ideas you passed over. All of it is in What Inglenook knows",
             // MapKit makes the request itself, as for travel times. Apple gets your area, a kind of
             // place such as "castle", and each place whose drive is asked for. Never who is going.
-            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read)
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+        ConnectorManifest(
+            id: .ownDevices, name: "Your devices",
+            reads: "The parts of the vault your own devices keep in step, as each of them sends them: memory, skills (each arrives as a proposal for your yes), profiles, whose calendar or list is whose, calendars hidden and who owns an event, Only me, check-ins, Sit with me sessions, stars, days out, bills, meals, gift ideas, collections, and your settings for voice, look, travel, the week, the briefing and nudges",
+            writes: "Those parts, sealed on this device with a key only your approved devices hold, in your own iCloud's private database. Never your grants, brain choices or keys, the Home Assistant token, the Sent log, conversations, where you were or which profile is you",
+            // Sent through iCloud (CloudKit), which iOS runs itself, so there is no host for NetworkGuard.
+            // Only sealed records go: Apple sees sizes and times, never the contents. Each sync is a
+            // Sent log line (`OwnDeviceSyncReport.sentLog`). No brain is shown it as a source.
+            hosts: [], userSuppliedHost: false, status: .planned, maxCloudVisibility: .none)
     ]
 
     /// Where a weather look-up goes, as the Sent log names it.
