@@ -4,19 +4,16 @@ import SwiftUI
 
 /// Settings, Voice: its own screen, under This device, since the voices are the device's own.
 struct VoiceSettingsView: View {
-    /// Where the speech model can't run, Apple's voices are the only ones that read, so they come first.
+    /// Where the speech model can't run, Apple's voices are the only ones that read.
     @State private var modelRuns = KokoroSpeechEngine.shared.mightRun
     @State private var changing: MadeVoice?
 
     var body: some View {
         Form {
-            if modelRuns {
-                MadeVoicesSection(modelRuns: true, changing: $changing)
-                VoiceSettingsSection(modelRuns: true)
-            } else {
-                VoiceSettingsSection(modelRuns: false)
-                MadeVoicesSection(modelRuns: false, changing: $changing)
-            }
+            // One order, whether or not the model runs: the answer comes a moment after the screen
+            // opens, and swapping the sections then moved the rows under the user's finger.
+            MadeVoicesSection(modelRuns: modelRuns, changing: $changing)
+            VoiceSettingsSection(modelRuns: modelRuns)
         }
         .navigationTitle("Voice")
         .navigationDestination(item: $changing) { MakeVoiceView(editing: $0) }
