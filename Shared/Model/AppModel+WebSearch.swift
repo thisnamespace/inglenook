@@ -162,6 +162,7 @@ extension AppModel {
         if let cleaned {
             search = cleaned
         } else {
+            doing(.checkingWords)
             let outcome = await WebSearchShield.clean(query, people: vault.webSearchPeople(query: query),
                                                       places: vault.webSearchPlaces, model: isUITest ? nil : ShieldOnDevice.step)
             switch outcome {
@@ -189,6 +190,7 @@ extension AppModel {
         let brainSettings = kind == ask.kind ? ask : BrainSettings(kind: kind)
         let name = WebSearch.searcher(kind) ?? kind.name
         let now = Date()
+        doing(.searching(name))
         if isUITest {
             // No network in UI tests: two invented shops, the second without a price.
             let results = [

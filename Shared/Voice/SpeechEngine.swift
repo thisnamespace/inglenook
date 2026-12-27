@@ -40,6 +40,10 @@ final class AnswerSpeaker {
     /// How many answers have been read since Inglenook opened, so a voice's phrases take turns.
     private var turn = 0
 
+    /// A few words while an answer is on its way (`wait(_:voice:)`), and the answer if it came meanwhile.
+    private var saysWait = false
+    private var held: (text: String, voice: SpokenVoice, orPlainly: String?)?
+
     /// Called when an answer has been read out in full, so a hands-free conversation can listen again.
     var onFinish: (() -> Void)? {
         didSet { VoicePresence.shared.handsFree = onFinish != nil }
@@ -66,11 +70,35 @@ final class AnswerSpeaker {
 
     /// - Parameter orPlainly: what Apple's voice says if the made voice can't speak. The words as written.
     func speak(_ text: String, voice: SpokenVoice, orPlainly: String? = nil) {
+        // "I'm searching the web" is finished first, not cut off by the answer.
+        if saysWait {
+            held = (text, voice, orPlainly)
+            return
+        }
         stop()
+        say(text, voice: voice, orPlainly: orPlainly) { [weak self] in self?.onFinish?() }
+    }
+
+    /// A few words while an answer is on its way. Not an answer: hands-free doesn't listen again after
+    /// them, and an answer that comes meanwhile follows them.
+    func wait(_ words: String, voice settings: VoiceSettings) {
+        guard !saysWait, !VoicePresence.shared.speaking else { return }
+        stop()
+        saysWait = true
+        say(words, voice: settings.spoken) { [weak self] in
+            guard let self else { return }
+            self.saysWait = false
+            guard let answer = self.held else { return }
+            self.held = nil
+            self.speak(answer.text, voice: answer.voice, orPlainly: answer.orPlainly)
+        }
+    }
+
+    private func say(_ text: String, voice: SpokenVoice, orPlainly: String? = nil, then: @escaping @MainActor () -> Void) {
         let generation = generation
         let finished: @MainActor (Bool) -> Void = { [weak self] _ in
             guard let self, generation == self.generation else { return }
-            self.onFinish?()
+            then()
         }
         guard case .made = voice else {
             apple.speak(text, voice: voice, done: finished)
@@ -88,6 +116,8 @@ final class AnswerSpeaker {
 
     func stop() {
         generation += 1
+        saysWait = false
+        held = nil
         kokoro.stop()
         apple.stop()
     }

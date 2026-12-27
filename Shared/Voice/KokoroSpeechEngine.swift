@@ -318,6 +318,11 @@ final class KokoroSpeechEngine: SpeechEngine {
     }
 
     private var state = State.idle
+    /// One slow start, such as while Inglenook opens, used to rule the model out until it was next
+    /// opened, and Apple's voice spoke instead. Now it is tried again after a minute, up to three times.
+    private var slowStarts = 0
+    private var tryAgain: Date?
+    private static let mostSlowStarts = 3
     private let player = KokoroPlayback()
     private var speaking: Task<Void, Never>?
     private var generation = 0
@@ -367,6 +372,10 @@ final class KokoroSpeechEngine: SpeechEngine {
 
     /// Loads the model in the background, once, and times one short phrase to see this device is quick enough.
     func prepare() {
+        if case .unavailable = state, let due = tryAgain, due <= Date() {
+            tryAgain = nil
+            state = .idle
+        }
         guard case .idle = state else { return }
         guard ProcessInfo.processInfo.physicalMemory >= Self.leastMemory, let files = KokoroFiles() else {
             state = .unavailable
@@ -386,10 +395,14 @@ final class KokoroSpeechEngine: SpeechEngine {
             guard let warm = try? model.render(tokens: tokens, style: style, speed: 1), !warm.isEmpty else { return nil }
             let took = Date().timeIntervalSince(started)
             let seconds = Double(warm.count) / KokoroModel.sampleRate
-            // The first pass pays for Core ML's set-up, so a second one is timed.
-            let again = Date()
-            _ = try? model.render(tokens: tokens, style: style, speed: 1)
-            let second = Date().timeIntervalSince(again)
+            // The first pass pays for Core ML's set-up, and the next may share the phone with an app
+            // still opening, so the best of up to four more is what counts.
+            var second = TimeInterval.infinity
+            for _ in 0..<4 where second > seconds * Self.slowestPerSecond {
+                let again = Date()
+                _ = try? model.render(tokens: tokens, style: style, speed: 1)
+                second = min(second, Date().timeIntervalSince(again))
+            }
             #if DEBUG
             print("[voice] warm-up: \(String(format: "%.2f", took)) s then \(String(format: "%.2f", second)) s for \(String(format: "%.2f", seconds)) s of sound")
             // "-InglenookVoiceAnySpeed", debug only: a simulator has no Neural Engine, so it fails the
@@ -401,7 +414,14 @@ final class KokoroSpeechEngine: SpeechEngine {
         state = .loading(loading)
         Task {
             let model = await loading.value
-            if case .loading = state { state = model.map { .ready($0) } ?? .unavailable }
+            guard case .loading = state else { return }
+            if let model {
+                state = .ready(model)
+            } else {
+                state = .unavailable
+                slowStarts += 1
+                tryAgain = slowStarts < Self.mostSlowStarts ? Date().addingTimeInterval(60) : nil
+            }
         }
     }
 
@@ -423,6 +443,12 @@ final class KokoroSpeechEngine: SpeechEngine {
     func speak(_ text: String, voice spoken: SpokenVoice, done: @escaping @MainActor (Bool) -> Void) {
         stop()
         guard case .made(let chosen, _) = spoken else {
+            done(false)
+            return
+        }
+        // Too slow a minute ago: Apple's voice says this one, and the model has another go meanwhile.
+        if case .unavailable = state {
+            prepare()
             done(false)
             return
         }

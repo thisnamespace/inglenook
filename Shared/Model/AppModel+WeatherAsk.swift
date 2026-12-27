@@ -58,6 +58,7 @@ extension AppModel {
     /// Finds the place, asks Apple Weather and answers. False only when web search should try instead.
     private func look(up question: WeatherQuestion, text: String, in id: Exchange.ID, spoken: Bool, opening: String = "") async -> Bool {
         let mark = openMark
+        doing(.weather)
         do {
             let point = try await point(for: question)
             guard stillOpen(mark) else { return true }

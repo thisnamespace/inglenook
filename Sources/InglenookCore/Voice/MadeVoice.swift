@@ -25,6 +25,8 @@ public enum BuiltInVoice: String, Codable, Sendable, CaseIterable, Identifiable 
     public var id: String { rawValue }
     public var name: String { String(describing: self).prefix(1).uppercased() + String(describing: self).dropFirst() }
     public var accent: VoiceAccent { rawValue.hasPrefix("b") ? .british : .american }
+    /// The second letter of the model's own name for it: "bf" is a British woman, "am" an American man.
+    public var sex: VoiceSex { rawValue.dropFirst().hasPrefix("f") ? .woman : .man }
 }
 
 /// How words are said: which pronunciations are used, whatever voices are in the mix.
@@ -138,6 +140,17 @@ public struct MadeVoice: Codable, Sendable, Hashable, Identifiable {
     public var shares: [(voice: BuiltInVoice, share: Double)] {
         let total = Double(parts.map(\.amount).reduce(0, +))
         return parts.map { ($0.voice, Double($0.amount) / total) }
+    }
+
+    /// Whose voice it sounds like: the larger share of the mix. Nil for a voice brought in a file, which
+    /// doesn't say.
+    public var sex: VoiceSex? {
+        switch kind {
+        case .mix: shares.filter { $0.voice.sex == .woman }.map(\.share).reduce(0, +) >= 0.5 ? .woman : .man
+        case .robot, .family: .woman
+        case .familyMale: .man
+        case .pack: nil
+        }
     }
 
     /// The numbers the speech model is given for this voice. Nil when a voice is missing, the sizes

@@ -136,6 +136,8 @@ final class AppModel {
     private(set) var conversation = Conversation()
     /// What happened on each of your turns, for the thread in Ask. Cleared with the conversation.
     private(set) var exchanges: [Exchange] = []
+    /// What is being done about the last question, shown while it waits.
+    private(set) var askStep: AskStep?
     /// When the last turn of the thread was answered, which is what its time in the vault runs from.
     @ObservationIgnored private var threadTouchedAt: Date?
     /// True while Ask is open in a sheet over another screen (`AskSheet`).
@@ -1571,6 +1573,13 @@ final class AppModel {
         if picksUp, feature == .ask, brain == nil, !handedOver, exchanges.isEmpty { pickUpThread(for: asked, brain: settings) }
         let exchange = Exchange(question: text, feature: feature, handedOver: handedOver, brain: settings)
         exchanges.append(exchange)
+        doing(.thinking)
+        let slow = spoken ? sayIfSlow(exchange.id) : nil
+        defer {
+            slow?.cancel()
+            // A question asked after this one says its own.
+            if exchanges.last.map({ $0.result != nil || $0.error != nil }) ?? true { doing(nil) }
+        }
         let policy = vault.policy
         // The rest of this conversation waits too: the brain's reply to it goes back as history.
         if handedOver { threadSawOthers = true }
@@ -1632,7 +1641,24 @@ final class AppModel {
         exchanges[index].result = result
         exchanges[index].web = web
         exchanges[index].weather = weather
+        doing(nil)
         threadTouchedAt = Date()
+    }
+
+    /// Says on screen, and on the hands-free bar, what is being done.
+    func doing(_ step: AskStep?) {
+        askStep = step
+        VoicePresence.shared.doing = step?.words
+    }
+
+    /// Says what is being done, once, when an answer to something you said is slow to come.
+    private func sayIfSlow(_ id: Exchange.ID) -> Task<Void, Never> {
+        Task { [weak self] in
+            try? await Task.sleep(for: AskStep.quietFor)
+            guard !Task.isCancelled, let self, self.state == .unlocked, let step = self.askStep,
+                  self.exchanges.contains(where: { $0.id == id && $0.result == nil && $0.error == nil }) else { return }
+            AnswerSpeaker.shared.wait(step.spoken, voice: self.vault.voice)
+        }
     }
 
     /// A turn of web search's own, such as a tap on Search anyway, which shows as yours.
@@ -1943,9 +1969,11 @@ final class AppModel {
         // fails it throws, and nothing is sent (`CloudShield`).
         var shielded: CloudShielded?
         if let shield = vault.cloudShield(for: kind) {
+            if ownThreadSawOthers == nil, skill == nil { doing(.checkingWords) }
             shielded = try await shield.clean(CloudWords(question: question, items: visible, history: history), model: shieldStep)
             guard stillOpen(mark) else { throw LockedMeanwhile() }
         }
+        if ownThreadSawOthers == nil, skill == nil { doing(.asking(kind.name)) }
         let words = shielded?.words ?? CloudWords(question: question, items: visible, history: history)
 
         let guided = kind.runsOnAppleModels

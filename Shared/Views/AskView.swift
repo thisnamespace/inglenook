@@ -525,7 +525,7 @@ struct ConversationThread: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         } else {
-            Bubble(side: .inglenook) { ThinkingRow() }
+            Bubble(side: .inglenook) { ThinkingRow(words: model.askStep?.words) }
         }
     }
 
@@ -756,10 +756,14 @@ struct RefusedChangeRow: View {
 
 /// "Thinking…" with its spinner beside the word, as a row reads, not stacked over it.
 struct ThinkingRow: View {
+    /// What is being done, such as "Checking Apple Weather…" (`AskStep`).
+    var words: String?
+
     var body: some View {
         HStack(spacing: 8) {
             ProgressView()
-            Text("Thinking…")
+            Text(words ?? AskStep.thinking.words)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }

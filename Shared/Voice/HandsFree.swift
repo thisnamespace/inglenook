@@ -138,7 +138,7 @@ struct HandsFreeCallScreen: View {
         switch mood {
         case .speaking: "Inglenook is speaking"
         case .listening: "Listening"
-        case .idle: "Thinking"
+        case .idle: presence.doing ?? "Thinking"
         }
     }
 
@@ -194,7 +194,7 @@ struct HandsFreeBar: View {
     private var status: String {
         if VoicePresence.shared.speaking { return "Inglenook is speaking" }
         if call.speech.phase == .listening { return "Listening" }
-        return "Thinking"
+        return VoicePresence.shared.doing ?? "Thinking"
     }
 
     var body: some View {
