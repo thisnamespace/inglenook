@@ -1707,6 +1707,7 @@ struct FactEditor: View {
 
 struct LedgerView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var confirmClear = false
 
     var body: some View {
@@ -1730,7 +1731,9 @@ struct LedgerView: View {
                 Section(day.day.formatted(.dateTime.weekday(.wide).day().month(.wide))) {
                     ForEach(day.records) { record in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(record.host).font(.headline)
+                            // Kept whole at the accessibility sizes: a host is never hyphenated.
+                            Text(typeSize.isAccessibilitySize ? record.host.addressesKeptWhole : record.host).font(.headline)
+                                .accessibilityLabel(record.host)
                             // MapKit and the Mac connector don't count bytes, so none is claimed.
                             Text(record.bytesSent > 0 ? "\(record.purpose), \(record.bytesSent) bytes" : record.purpose)
                             Text(record.sources.isEmpty ? "No sources shared" : "Shared: " + record.sources.map { ConnectorManifest.manifest(for: $0).name }.joined(separator: ", "))
