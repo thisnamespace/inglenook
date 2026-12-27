@@ -14,11 +14,14 @@ import Crypto
 //   password, stretched as an encrypted copy's passphrase is, and a secret in this device's Keychain.
 //   A 6-digit PIN has only a million values, so without the device's half anyone with a copy of the
 //   file could try them all. With it, a copy is no use away from the device.
-// - Wrong tries wait longer and longer (`StoreAttempts`), and never erase anything: a child with the
-//   iPad must not be able to delete the family's records.
+// - A recovery code, shown once when the PIN is set, wraps the same key again (`StoreRecovery`). It is
+//   120 random bits, too many to try, so it needs no stretching, no limit and no device's half.
+// - Wrong tries wait longer and longer, and after 10 the PIN stops and only the code will do
+//   (`StoreAttempts`). Nothing is ever erased: a child with the iPad must not be able to delete the
+//   family's records.
 //
-// There is no way back in without the PIN or password, except an encrypted copy. A way back in for
-// the family would be one for anyone else.
+// Without the PIN or password and without the code there is no way back in. Inglenook has no server to
+// ask, and a way back in for the family would be one for anyone else.
 
 /// Which store. The name is sealed into its files, so one can't be put in another's place.
 public enum LockedStoreID: String, Codable, Sendable, CaseIterable {
@@ -152,6 +155,98 @@ public struct StoreLock: Codable, Sendable, Hashable {
     }
 }
 
+/// The code that opens a store when its PIN is forgotten: "7KQ2M-4XW9R-…", 24 random characters and one
+/// that catches a slip in typing. Never kept: Inglenook shows it once, to print or put in a password
+/// manager, and holds only what it wraps.
+public struct RecoveryCode: Sendable, Hashable {
+    /// Crockford's 32: no I, L, O or U, so nothing in it is read as something else.
+    static let letters = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
+    static let randomLetters = 24
+    /// The 25 characters, with no dashes.
+    let text: String
+
+    public init() {
+        // 256 is a multiple of 32, so each letter is as likely as any other.
+        let bytes = SymmetricKey(size: .bits256).withUnsafeBytes { Array($0) }.prefix(Self.randomLetters)
+        let random = bytes.map { Int($0 % 32) }
+        text = String((random + [Self.check(random)]).map { Self.letters[$0] })
+    }
+
+    /// A code as typed: any case, with or without dashes and spaces, and with O for 0 and I or L for 1.
+    /// Nil when it isn't one, or a character is wrong or two next to each other are swapped.
+    public init?(typed: String) {
+        var values: [Int] = []
+        for character in typed.uppercased() where !character.isWhitespace && !"-\u{2010}\u{2011}\u{2012}\u{2013}\u{2014}".contains(character) {
+            let read: Character = switch character {
+            case "O": "0"
+            case "I", "L": "1"
+            default: character
+            }
+            guard let value = Self.letters.firstIndex(of: read) else { return nil }
+            values.append(value)
+        }
+        guard values.count == Self.randomLetters + 1, Self.check(Array(values.dropLast())) == values.last else { return nil }
+        text = String(values.map { Self.letters[$0] })
+    }
+
+    /// In fives, to read and to print.
+    public var shown: String {
+        stride(from: 0, to: text.count, by: 5).map { String(text.dropFirst($0).prefix(5)) }.joined(separator: "-")
+    }
+
+    /// Doubling and adding in the field of 32 values, so any one wrong letter, and any two neighbours
+    /// swapped, give a different answer.
+    static func check(_ values: [Int]) -> Int {
+        values.reduce(0) { sum, value in
+            var doubled = (sum ^ value) << 1
+            if doubled & 32 != 0 { doubled ^= 0b100101 }
+            return doubled
+        }
+    }
+}
+
+/// A store's key, wrapped by its recovery code. A new code is a new one of these, and the old code then
+/// opens nothing.
+public struct StoreRecovery: Codable, Sendable, Hashable {
+    public static let currentFormat = 1
+
+    public let format: Int
+    public let store: LockedStoreID
+    let salt: Data
+    let wrapped: Data
+
+    public init(_ key: Data, store: LockedStoreID, code: RecoveryCode) throws {
+        guard key.count == StoreLock.secretLength else { throw LockedStoreError.badKey }
+        let salt = SymmetricKey(size: .bits128).withUnsafeBytes { Data($0) }
+        let header = Self.header(format: Self.currentFormat, store: store, salt: salt)
+        guard let sealed = try AES.GCM.seal(key, using: Self.wrappingKey(code, salt: salt, header: header), authenticating: header).combined
+        else { throw LockedStoreError.badKey }
+        self.format = Self.currentFormat
+        self.store = store
+        self.salt = salt
+        self.wrapped = sealed
+    }
+
+    /// The store's key. A new PIN and a new code should follow.
+    public func key(code: RecoveryCode) throws -> Data {
+        guard format == Self.currentFormat else { throw LockedStoreError.newerFormat }
+        let header = Self.header(format: format, store: store, salt: salt)
+        guard let box = try? AES.GCM.SealedBox(combined: wrapped),
+              let key = try? AES.GCM.open(box, using: Self.wrappingKey(code, salt: salt, header: header), authenticating: header),
+              key.count == StoreLock.secretLength else { throw LockedStoreError.cannotOpen }
+        return key
+    }
+
+    private static func header(format: Int, store: LockedStoreID, salt: Data) -> Data {
+        Data("inglenook-store-recovery/\(format)/\(store.rawValue)/".utf8) + salt
+    }
+
+    private static func wrappingKey(_ code: RecoveryCode, salt: Data, header: Data) -> SymmetricKey {
+        HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: Data(code.text.utf8)), salt: salt, info: header,
+                               outputByteCount: StoreLock.secretLength)
+    }
+}
+
 /// A store's contents, sealed. Its name and format are sealed in too.
 public enum LockedStoreFile {
     static let magic = Data("IGNKSTR".utf8)
@@ -190,6 +285,12 @@ public struct StoreAttempts: Codable, Sendable, Hashable {
 
     /// Tries before there is any wait.
     public static let free = 5
+    /// Tries before the PIN or password stops, and only the recovery code opens it. Ten, as NIST's
+    /// SP 800-63B has it.
+    public static let most = 10
+
+    /// The PIN or password has stopped working.
+    public var isStopped: Bool { wrong >= Self.most }
 
     /// How long after a try the next may be made.
     static func pause(after wrong: Int) -> TimeInterval {
@@ -210,19 +311,22 @@ public struct StoreAttempts: Codable, Sendable, Hashable {
     }
 
     /// Counts a try before it is made, and must be saved before it is made, so closing Inglenook
-    /// part-way isn't a free one. False when it is too soon.
+    /// part-way isn't a free one. False when it is too soon, or there have been too many.
     public mutating func begin(now: Date) -> Bool {
-        guard wait(now: now) == 0 else { return false }
+        guard !isStopped, wait(now: now) == 0 else { return false }
         wrong += 1
         last = now
         return true
     }
 
-    /// The try opened it.
+    /// It was opened, by the PIN, the recovery code or Face ID.
     public mutating func opened() { self = StoreAttempts() }
 
     /// Under the field, once there is a wait: "Try again in 5 minutes."
-    public func words(now: Date) -> String? {
+    public func words(_ kind: StoreSecret.Kind = .pin, now: Date) -> String? {
+        if isStopped {
+            return "That's \(Self.most) wrong tries, so the \(kind == .pin ? "PIN" : "password") has stopped. Use your recovery code. Nothing has been deleted."
+        }
         let wait = wait(now: now)
         guard wait > 0 else { return nil }
         let minutes = Int((wait / 60).rounded(.up))

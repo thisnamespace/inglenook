@@ -91,7 +91,7 @@ struct LockedStoreTests {
         }
     }
 
-    @Test func wrongTriesWaitLongerAndNeverErase() {
+    @Test func wrongTriesWaitLongerThenStopAndNeverErase() throws {
         var attempts = StoreAttempts()
         var now = Date(timeIntervalSince1970: 1_800_000_000)
         /// Whether a try was let through.
@@ -105,9 +105,59 @@ struct LockedStoreTests {
         for pause in [60.0, 300, 900, 3_600, 3_600] {
             #expect(attempts.wait(now: now) == pause)
             now += pause
+            #expect(!attempts.isStopped)
             #expect(tries(at: now))
         }
+        // Ten: the PIN stops, however long anyone waits, and says nothing was deleted.
+        #expect(attempts.isStopped)
+        #expect(!tries(at: now.addingTimeInterval(365 * 86_400)))
+        #expect(attempts.words(now: now)?.contains("recovery code") == true)
+        #expect(attempts.words(.password, now: now)?.contains("the password has stopped") == true)
+        let kept = try JSONDecoder().decode(StoreAttempts.self, from: JSONEncoder().encode(attempts))
+        #expect(kept.isStopped)
         attempts.opened()
         #expect(attempts.wait(now: now) == 0 && attempts.wrong == 0)
+    }
+
+    @Test func theRecoveryCodeOpensItAndANewOneEndsTheOld() throws {
+        let key = StoreLock.newKey(), code = RecoveryCode()
+        let recovery = try StoreRecovery(key, store: .money, code: code)
+        let kept = try JSONDecoder().decode(StoreRecovery.self, from: JSONEncoder().encode(recovery))
+        #expect(try kept.key(code: try #require(RecoveryCode(typed: code.shown))) == key)
+        #expect(!String(decoding: try JSONEncoder().encode(recovery), as: UTF8.self).contains(code.text))
+        let next = try StoreRecovery(key, store: .money, code: RecoveryCode())
+        #expect(throws: LockedStoreError.cannotOpen) { try next.key(code: code) }
+        // One store's code is no use for another, even with its wrapping moved across.
+        let text = String(decoding: try JSONEncoder().encode(recovery), as: UTF8.self).replacingOccurrences(of: "money", with: "gifts")
+        let moved = try JSONDecoder().decode(StoreRecovery.self, from: Data(text.utf8))
+        #expect(throws: LockedStoreError.cannotOpen) { try moved.key(code: code) }
+    }
+
+    @Test func aCodeIsReadAsPeopleTypeIt() throws {
+        let code = RecoveryCode()
+        #expect(code.shown.count == 29 && code.shown.split(separator: "-").allSatisfy { $0.count == 5 })
+        #expect(RecoveryCode(typed: code.shown.lowercased()) == code)
+        #expect(RecoveryCode(typed: " " + code.shown.replacingOccurrences(of: "-", with: " ") + "\n") == code)
+        #expect(RecoveryCode(typed: code.text.replacingOccurrences(of: "0", with: "o").replacingOccurrences(of: "1", with: "l")) == code)
+        #expect(RecoveryCode(typed: String(code.text.dropLast())) == nil)
+        #expect(RecoveryCode(typed: "") == nil && RecoveryCode(typed: Self.pin) == nil)
+        #expect(Set((0..<200).map { _ in RecoveryCode().text }).count == 200)
+    }
+
+    /// A slip is caught before it is tried: any one character, or two neighbours swapped.
+    @Test func everySingleSlipIsCaught() {
+        let letters = Array(RecoveryCode().text)
+        for index in letters.indices {
+            for other in RecoveryCode.letters where other != letters[index] {
+                var slip = letters
+                slip[index] = other
+                #expect(RecoveryCode(typed: String(slip)) == nil)
+            }
+            if index + 1 < letters.count, letters[index] != letters[index + 1] {
+                var swapped = letters
+                swapped.swapAt(index, index + 1)
+                #expect(RecoveryCode(typed: String(swapped)) == nil)
+            }
+        }
     }
 }
