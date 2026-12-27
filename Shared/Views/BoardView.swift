@@ -105,11 +105,21 @@ struct BoardView: View {
         }
     }
 
+    private func boardDate(_ now: Date, style: Font.TextStyle) -> some View {
+        Text(now, format: .dateTime.weekday(.wide).day().month(.wide))
+            .font(BrandLook.shared.display(style, weight: .bold))
+            .accessibilityIdentifier("board.date")
+    }
+
     private func header(_ now: Date) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(now, format: .dateTime.weekday(.wide).day().month(.wide))
-                .font(BrandLook.shared.display(.largeTitle, weight: .bold))
-                .accessibilityIdentifier("board.date")
+            // The date on one line at the default text size (design pass, Round 2 item 4): the large
+            // title where it fits, as for "Saturday 26 December", and a size down for a longer one,
+            // such as "Wednesday 30 December". At larger sizes the smaller one wraps.
+            ViewThatFits(in: .horizontal) {
+                boardDate(now, style: .largeTitle).lineLimit(1)
+                boardDate(now, style: .title)
+            }
             Text(now, format: .dateTime.hour().minute())
                 .font(.title2.monospacedDigit())
                 .foregroundStyle(Brand.inkMuted)
