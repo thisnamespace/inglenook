@@ -500,3 +500,12 @@ import Testing
         #expect(try await mac.sync().sends.isEmpty)
     }
 }
+
+@Suite struct OwnDevicesBackupLineTests {
+    @Test func theBackupLineSaysSoOnlyWhenOn() {
+        #expect(EncryptedCopyReminder.vaultBackupLine(ownDevicesOn: false) == EncryptedCopyReminder.vaultBackupLine)
+        let on = EncryptedCopyReminder.vaultBackupLine(ownDevicesOn: true)
+        #expect(on.contains("sealed in your iCloud, opened only on your devices"))
+        #expect(!on.contains("—"))
+    }
+}

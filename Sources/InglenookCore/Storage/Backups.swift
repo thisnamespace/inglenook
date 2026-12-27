@@ -40,6 +40,16 @@ public enum EncryptedCopyReminder {
     public static let vaultBackupLine =
         "What Inglenook stores is in no iCloud or computer backup, and its key never leaves this device, so a backup can't bring it back. An encrypted copy is how you keep it."
 
+    /// Added while this device keeps in step with the person's other devices (stage 3, switched
+    /// off in this build): what travels between them is in their iCloud, sealed.
+    public static let ownDevicesLine =
+        "While your devices keep in step, what they share is also sealed in your iCloud, opened only on your devices. If you lose all of them, nothing can open it, so an encrypted copy is still how you keep it."
+
+    /// The line for Settings, with the own-devices line when that is switched on.
+    public static func vaultBackupLine(ownDevicesOn: Bool) -> String {
+        ownDevicesOn ? vaultBackupLine + " " + ownDevicesLine : vaultBackupLine
+    }
+
     /// True when a copy is worth suggesting: there is something to keep, and no copy yet, or the
     /// last is over `suggestAfterDays` old.
     public static func isDue(last: Date?, hasSomethingToKeep: Bool, now: Date = Date()) -> Bool {
