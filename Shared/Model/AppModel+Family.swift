@@ -1,0 +1,327 @@
+import Foundation
+import InglenookCore
+import Observation
+#if canImport(CloudKit)
+import CloudKit
+#endif
+#if os(iOS)
+import UIKit
+#endif
+
+// The family's devices, through the family's shared zone (stage 3, switched off in this build).
+// Joining, sealing, merging and keys are plain code in `FamilyState` and `FamilyReplica`; this moves
+// them over `FamilyCloudKitTransport`, which exists only while `MultiDevice` allows it and Family is
+// switched on. Every sync runs while Inglenook is unlocked, writes its Sent log line (rule 1) and
+// keeps the replica in the vault (rule 10). A request from the other adult is only ever run by the
+// user's tap, after `ActionValidator` (rule 4).
+
+/// What the Family screen shows while Inglenook is open. Held in memory only, never in the vault.
+@MainActor @Observable
+final class FamilyActivity {
+    static let shared = FamilyActivity()
+
+    var syncing = false
+    /// What went wrong last, in words for the screen.
+    var problem: String?
+    /// Why meals or recipes changed here weren't shared at the last sync, such as one about
+    /// someone's allergy. They stay on this phone.
+    var mealsKeptBack: [String] = []
+    #if canImport(CloudKit)
+    /// An invite the user tapped, waiting for them to choose to join. Tapping the link again brings it back.
+    var invite: CKShare.Metadata?
+    #endif
+}
+
+extension AppModel {
+    var familyActivity: FamilyActivity { .shared }
+
+    /// Only me, as the family's gate reads it: the marks, and the reminders in Only me lists.
+    var familyMarks: FamilyOnlyMe { FamilyOnlyMe(vault.onlyMe, reminders: reminders) }
+
+    /// "iPhone", "iPad" or "Mac", for the device's name in the family.
+    static var familyDeviceKind: String {
+        #if os(macOS)
+        "Mac"
+        #else
+        UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+        #endif
+    }
+
+    /// Called on unlock and on coming to the foreground.
+    func syncFamilyIfOn() {
+        guard MultiDevice.allows(.family, switchedOn: vault.family != nil && vault.policy.allows(.read, on: .family)) else { return }
+        Task { await syncFamily() }
+    }
+
+    // MARK: Syncing
+
+    /// One sync: pull, settle, push. Only while unlocked, one at a time. If the family changed on
+    /// this phone while the sync was out, the change stands and another sync follows.
+    func syncFamily() async {
+        guard state == .unlocked, !familyActivity.syncing, let before = vault.family, before.replica != nil,
+              before.endedNotice == nil, let transport = FamilyCloudKitTransport.make(policy: vault.policy, for: before) else { return }
+        familyActivity.syncing = true
+        let mark = openMark
+        var family = before
+        // While joining, the request is sent again sealed to the keys the family lists now.
+        if family.phase == .joining, family.safetyCode != nil { try? family.replica?.requestToJoin() }
+        // Meals changed here since the last sync, if meals are shared, except what waits for a tap.
+        let meals = vault.meals
+        let keptBack = family.shareMealChanges(meals, people: FamilyMealPeople(vault.profiles))
+        let report = await family.sync(over: transport, marks: familyMarks)
+        familyActivity.syncing = false
+        // CloudKit made the requests itself, so this line is how they are listed (rule 1). Held in
+        // memory if Inglenook locked meanwhile, and written at the next unlock.
+        if let line = report.sentLog(at: Date()) { recordSend(line) }
+        guard stillOpen(mark) else { return }
+        guard vault.family == before else {
+            Task { await syncFamily() }
+            return
+        }
+        familyActivity.problem = report.offline ? FamilyWords.offline : nil
+        familyActivity.mealsKeptBack = keptBack
+        // What the other phones changed, into the meals as they are now: anything changed here
+        // while the sync was out stays, and goes next time.
+        var latest = vault.meals
+        family.receiveMeals(into: &latest, sharedFrom: meals, people: FamilyMealPeople(vault.profiles))
+        let mealsChanged = latest != vault.meals
+        update { vault in
+            vault.family = family
+            if mealsChanged { vault.meals = latest }
+        }
+        if mealsChanged { syncMealsOutside() }
+    }
+
+    /// A change to the family on this phone, then a sync so the others see it.
+    private func changeFamily(_ change: (inout FamilyState) throws -> Void) async -> String? {
+        guard var family = vault.family else { return FamilyWords.notInFamily }
+        do {
+            try change(&family)
+        } catch {
+            return FamilyWords.words(for: error)
+        }
+        update { $0.family = family }
+        await syncFamily()
+        return nil
+    }
+
+    // MARK: Starting and inviting
+
+    /// The organiser starts the family on this phone. Their zone is made first, so the first sync finds it.
+    func startFamily(name: String, colour: FamilyColour, deviceName: String) async -> String? {
+        guard vault.family?.replica == nil || vault.family?.endedNotice != nil else { return "This phone is already in a family." }
+        guard let transport = FamilyCloudKitTransport.make(policy: vault.policy, side: .organiser) else { return FamilyWords.off }
+        do {
+            try await transport.makeZone()
+            let account = try? await transport.accountReference()
+            var family = try FamilyState.organiser(memberName: name, colour: colour, deviceName: deviceName, accountReference: account)
+            family.sharing = vault.family?.sharing ?? FamilySharingChoices()
+            update { $0.family = family }
+        } catch {
+            return FamilyWords.words(for: error)
+        }
+        await syncFamily()
+        return nil
+    }
+
+    /// What the Invite button hands to the share sheet, on the organiser's phone only.
+    var familyInvite: FamilyInvite? {
+        guard let family = vault.family, family.isOrganiser, family.phase == .member,
+              let transport = FamilyCloudKitTransport.make(policy: vault.policy, for: family) else { return nil }
+        return FamilyInvite(transport: transport)
+    }
+
+    // MARK: Accepting and joining
+
+    #if canImport(CloudKit)
+    /// The app delegate's `userDidAcceptCloudKitShareWith`: the invite waits on the Family screen
+    /// until the user chooses to join. Nothing is accepted and no container is made here.
+    func receiveFamilyInvite(_ metadata: CKShare.Metadata) {
+        guard metadata.containerIdentifier == FamilyCloudKitTransport.containerIdentifier else { return }
+        familyActivity.invite = metadata
+    }
+
+    /// The other adult taps Join: iOS accepts the share, this phone reads the family's keys and asks
+    /// to join. The safety code shows once the keys are read.
+    func joinFamily(name: String, deviceName: String) async -> String? {
+        guard let metadata = familyActivity.invite else { return "Open the invite again from Messages or Mail." }
+        guard vault.family?.replica == nil || vault.family?.endedNotice != nil else { return "This phone is already in a family." }
+        do {
+            guard let accepted = try await FamilyCloudKitTransport.accept(metadata, policy: vault.policy) else { return FamilyWords.off }
+            var family = FamilyState.member(memberName: name, deviceName: deviceName, accountReference: accepted.account, zone: accepted.zone)
+            family.sharing = vault.family?.sharing ?? FamilySharingChoices()
+            familyActivity.invite = nil
+            update { $0.family = family }
+        } catch {
+            return FamilyWords.words(for: error)
+        }
+        // The first sync reads the keys; the second sends the request sealed to them.
+        await syncFamily()
+        await syncFamily()
+        return nil
+    }
+    #endif
+
+    /// The joining person taps that the code on the other phone is the same. Only then does this
+    /// phone open a key from the family.
+    func confirmFamilyCode(_ code: String) async -> String? {
+        await changeFamily { family in
+            guard family.replica?.confirmSafetyCode(code) == true else { throw FamilyReplicaError.refused(FamilyWords.codeChanged) }
+        }
+    }
+
+    /// An approved phone lets a joining device in, after both people compared the code.
+    func approveFamilyJoin(_ join: FamilyPendingJoin, as approval: FamilyApproval, codeCompared: Bool) async -> String? {
+        await changeFamily { try $0.replica?.approve(join, as: approval, codeCompared: codeCompared) }
+    }
+
+    func declineFamilyJoin(_ join: FamilyPendingJoin) async -> String? {
+        await changeFamily { $0.replica?.decline(join) }
+    }
+
+    // MARK: People
+
+    func addFamilyChild(name: String, colour: FamilyColour) async -> String? {
+        await changeFamily { _ = try $0.replica?.addChild(name: name, colour: colour) }
+    }
+
+    /// A child goes from every phone; an adult only by the organiser, and the keys change.
+    func removeFromFamily(_ memberID: UUID) async -> String? {
+        await changeFamily { try $0.replica?.remove(memberID) }
+    }
+
+    func changeFamilyKeys() async -> String? {
+        await changeFamily { try $0.replica?.changeKeys() }
+    }
+
+    /// Each member, matched to People on this phone: never a second Ella.
+    var familyMatches: [FamilyMatchSuggestion] {
+        guard let replica = vault.family?.replica, replica.phase == .member else { return [] }
+        return FamilyMatch.suggestions(members: replica.members, profiles: vault.profiles, me: replica.memberID)
+    }
+
+    /// The user said yes: this member is that person on this phone.
+    func linkFamilyMember(_ member: FamilyMember, to profileID: FamilyProfile.ID) -> String? {
+        var book = vault.profiles
+        do { try FamilyMatch.link(member, to: profileID, in: &book) } catch { return FamilyWords.words(for: error) }
+        update { $0.profiles = book }
+        return nil
+    }
+
+    /// The user said yes: add them to People on this phone, linked.
+    func addFamilyMemberToPeople(_ member: FamilyMember) -> String? {
+        var book = vault.profiles
+        do { try FamilyMatch.add(member, to: &book) } catch { return FamilyWords.words(for: error) }
+        update { $0.profiles = book }
+        return nil
+    }
+
+    // MARK: Requests
+
+    /// "Please add this" requests waiting for this phone's adult. Each waits for a tap (rule 4).
+    var familyRequests: [FamilyIncomingRequest] { vault.family?.waitingRequests(policy: vault.policy) ?? [] }
+
+    /// The user taps Add on a request: checked again by `ActionValidator` against today's grants, as
+    /// any change is, then run, then answered so the other phone sees it was added.
+    func addFamilyRequest(_ id: UUID) async -> (message: String, refused: Bool) {
+        guard let family = vault.family, let waiting = family.waitingRequests(policy: vault.policy).first(where: { $0.id == id }),
+              let action = family.actionToConfirm(id, policy: vault.policy) else {
+            return ("This can't be added now. Check that Family and the calendar or list are switched on.", true)
+        }
+        let item = PendingAction(action: action, summary: sentence(for: action), from: "\(waiting.fromName), in your family", proposer: .family)
+        let result = await confirm(item)
+        guard !result.refused else { return result }
+        if let problem = await changeFamily({ try $0.replica?.answer(id, .accepted) }) { return (problem, true) }
+        return result
+    }
+
+    func declineFamilyRequest(_ id: UUID) async -> String? {
+        await changeFamily { try $0.replica?.answer(id, .declined) }
+    }
+
+    /// For Today's Waiting for you, once Confirm and Skip call `familyRequestAnswered`: queues each
+    /// waiting request once, as from the family, so it waits there too. Not called until then, or
+    /// a request confirmed on Today would be queued again.
+    func queueFamilyRequests() {
+        for waiting in familyRequests where !pending.contains(where: { $0.action.id == waiting.id }) {
+            pending.append(PendingAction(action: waiting.action, summary: sentence(for: waiting.action),
+                                         from: "\(waiting.fromName), in your family", proposer: .family))
+        }
+    }
+
+    /// Records the answer after Today's Confirm or Skip on a request from the family, so it isn't
+    /// queued again and the other phone sees it.
+    func familyRequestAnswered(_ item: PendingAction, accepted: Bool) {
+        guard item.proposer == .family else { return }
+        Task { _ = await changeFamily { try $0.replica?.answer(item.action.id, accepted ? .accepted : .declined) } }
+    }
+
+    // MARK: Meals
+
+    /// Switches sharing the meal week on or off on this phone, then syncs. On takes in the family's
+    /// meals and adds this phone's others.
+    func setFamilyMeals(_ on: Bool) async {
+        guard vault.family?.replica != nil else { return }
+        update { $0.family?.setSharingMeals(on) }
+        await syncFamily()
+    }
+
+    /// A brain changed the meals under "Allow and tell me" (or on a tap of Confirm): what changed
+    /// waits for the user's Share before the family sees it (rule 4).
+    func holdFamilyMeals(from old: MealBook) {
+        guard vault.family?.sharing.meals == true else { return }
+        let new = vault.meals
+        let people = FamilyMealPeople(vault.profiles)
+        update { $0.family?.holdMealChanges(from: old, to: new, people: people) }
+    }
+
+    /// The user taps Share on the meals a brain changed.
+    func shareHeldFamilyMeals() async {
+        let book = vault.meals
+        let people = FamilyMealPeople(vault.profiles)
+        var keptBack: [String] = []
+        update { keptBack = $0.family?.shareHeldMeals(book, people: people) ?? [] }
+        familyActivity.mealsKeptBack = keptBack
+        await syncFamily()
+    }
+
+    // MARK: Leaving
+
+    /// Leaves the family, or on the organiser's phone stops it for everyone. The screen shows
+    /// `FamilyRules.removeWarning` or `FamilyRules.stopWarning` first.
+    func leaveFamily() async -> String? {
+        guard state == .unlocked, var family = vault.family,
+              let transport = FamilyCloudKitTransport.make(policy: vault.policy, for: family) else { return FamilyWords.off }
+        do {
+            let report = try await family.leave(over: transport)
+            if let line = report.sentLog(at: Date()) { recordSend(line) }
+        } catch {
+            return FamilyWords.words(for: error)
+        }
+        update { $0.family = family }
+        return nil
+    }
+
+    /// The user has read why this phone is out of the family: everything of the family's goes.
+    func forgetEndedFamily() {
+        update { $0.family = nil }
+    }
+}
+
+/// The Family screens' words.
+enum FamilyWords {
+    static let off = "Family is switched off. Switch it on first."
+    static let offline = "Inglenook can't reach iCloud just now. What's waiting is sent next time."
+    static let notInFamily = "This phone isn't in a family."
+    static let codeChanged = "The code isn't the same, or the family's keys changed since it was shown. Don't join: ask the other person to check, and try again."
+
+    static func words(for error: Error) -> String {
+        switch error {
+        case FamilyReplicaError.refused(let words), FamilyReplicaError.notReady(let words): return words
+        case FamilyTransportError.offline: return offline
+        case FamilyTransportError.familyEnded: return "The family isn't there any more."
+        case let error as ProfileError: return error.localizedDescription
+        default: return "That didn't work. Try again in a moment."
+        }
+    }
+}

@@ -1,0 +1,143 @@
+import Foundation
+
+/// The family as this device holds it, in the vault (stage 3, switched off in this build): its copy
+/// of the family's zone and what the user chose to share. Nil on a vault that never joined a
+/// family. It belongs to this device, so an encrypted copy never carries it (`Vault.forAnotherDevice`).
+///
+/// The app starts, joins, syncs and leaves through this, so each step is plain code and tested with
+/// a fake iCloud. Every field decodes on its own, so a vault from an older build, or one with a part
+/// this build can't read, keeps the rest.
+public struct FamilyState: Codable, Sendable, Equatable {
+    public var replica: FamilyReplica?
+    public var sharing: FamilySharingChoices
+    /// Where this phone finds the family. Nil on the organiser's phone, whose family is in its own
+    /// iCloud; on anyone else's, the zone the invite opened in their shared database.
+    public var zone: FamilyZone?
+    /// When a sync last found no connection, or iCloud signed out. Cleared by the next one that works.
+    public var lastOffline: Date?
+    /// The meal week as it was after the last sync, so the next one finds what changed on this phone
+    /// since. Nil until meals are shared, and again once they are switched off (`FamilyMealSharing`).
+    public var mealsBaseline: MealBook?
+    /// Meals and recipes a brain changed under "Allow and tell me", by record name: they wait for
+    /// the user's tap before the family sees them (rule 4).
+    public var mealsHeld: Set<String> = []
+
+    public init(replica: FamilyReplica? = nil, sharing: FamilySharingChoices = FamilySharingChoices(),
+                zone: FamilyZone? = nil, lastOffline: Date? = nil) {
+        self.replica = replica
+        self.sharing = sharing
+        self.zone = zone
+        self.lastOffline = lastOffline
+    }
+
+    enum CodingKeys: String, CodingKey { case replica, sharing, zone, lastOffline, mealsBaseline, mealsHeld }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        replica = try? c.decodeIfPresent(FamilyReplica.self, forKey: .replica)
+        sharing = (try? c.decodeIfPresent(FamilySharingChoices.self, forKey: .sharing)) ?? FamilySharingChoices()
+        zone = try? c.decodeIfPresent(FamilyZone.self, forKey: .zone)
+        lastOffline = try? c.decodeIfPresent(Date.self, forKey: .lastOffline)
+        mealsBaseline = try? c.decodeIfPresent(MealBook.self, forKey: .mealsBaseline)
+        mealsHeld = (try? c.decodeIfPresent(Set<String>.self, forKey: .mealsHeld)) ?? []
+    }
+
+    /// The replica isn't `Equatable`: two states are the same when they encode the same. Its
+    /// dictionaries encode in no fixed order, so the same family read back may count as changed,
+    /// which costs only an extra save.
+    public static func == (lhs: FamilyState, rhs: FamilyState) -> Bool {
+        guard lhs.sharing == rhs.sharing, lhs.zone == rhs.zone, lhs.lastOffline == rhs.lastOffline,
+              lhs.mealsBaseline == rhs.mealsBaseline, lhs.mealsHeld == rhs.mealsHeld else { return false }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return (try? encoder.encode(lhs.replica)) == (try? encoder.encode(rhs.replica))
+    }
+
+    // MARK: Starting and joining
+
+    /// The organiser's phone makes the family. Nothing leaves until the first sync.
+    public static func organiser(memberName: String, colour: FamilyColour, deviceName: String,
+                                 accountReference: String? = nil, now: Date = Date()) throws -> FamilyState {
+        FamilyState(replica: try FamilyReplica.start(memberName: memberName, colour: colour, deviceName: deviceName,
+                                                     accountReference: accountReference, now: now))
+    }
+
+    /// The other adult's phone, once iOS has accepted the invite: it asks to join after its first sync.
+    public static func member(memberName: String, deviceName: String, accountReference: String? = nil,
+                              zone: FamilyZone) -> FamilyState {
+        FamilyState(replica: FamilyReplica.joining(memberName: memberName, deviceName: deviceName, accountReference: accountReference),
+                    zone: zone)
+    }
+
+    /// Whether this phone may reach the family's iCloud zone at all: only while the build allows more
+    /// than one device and the user has Family switched on. No transport is made otherwise.
+    public static func mayUseICloud(policy: AccessPolicy) -> Bool {
+        MultiDevice.allows(.family, switchedOn: policy.allows(.read, on: .family))
+    }
+
+    // MARK: What the screens show
+
+    public var isOrganiser: Bool { replica?.isOrganiser ?? false }
+    public var phase: FamilyReplica.Phase? { replica?.phase }
+    public var lastSynced: Date? { replica?.lastSynced }
+
+    /// Shown once this phone is out of the family: left, removed or stopped.
+    public var endedNotice: String? {
+        if case .ended(let notice)? = replica?.phase { return notice }
+        return nil
+    }
+
+    /// The code to compare while joining, on the joining phone.
+    public var safetyCode: String? { replica?.safetyCode }
+
+    /// "Alex's iPhone wants to join", on any approved phone.
+    public var pendingJoins: [FamilyPendingJoin] { replica?.pendingJoins ?? [] }
+
+    /// "Please add this" requests waiting for this phone's adult, checked against this phone's grants.
+    /// Each waits for a tap, whatever the grants say (rule 4).
+    public func waitingRequests(policy: AccessPolicy) -> [FamilyIncomingRequest] {
+        replica?.waitingRequests(policy: policy) ?? []
+    }
+
+    /// The request's action, only if it may be confirmed now with the user's tap: checked again
+    /// against today's grants, and never one that would run by itself. Nil means don't run it.
+    public func actionToConfirm(_ requestID: UUID, policy: AccessPolicy) -> ProposedAction? {
+        guard let waiting = waitingRequests(policy: policy).first(where: { $0.id == requestID }) else { return nil }
+        guard FamilyRules.decide(request: waiting.action, policy: policy) == .needsConfirmation else { return nil }
+        return waiting.action
+    }
+
+    // MARK: Syncing and leaving
+
+    /// One sync: anything now marked Only me is taken back first, so it is never sealed or sent,
+    /// then pull, settle and push.
+    public mutating func sync(over transport: some FamilyTransport, marks: FamilyOnlyMe, now: Date = Date()) async -> FamilySyncReport {
+        guard var replica else { return FamilySyncReport() }
+        replica.keepBack(marks, now: now)
+        let report = await FamilySync.run(&replica, over: transport, now: now)
+        self.replica = replica
+        lastOffline = report.offline ? now : nil
+        return report
+    }
+
+    /// Leaves the family. On the organiser's phone this stops it for everyone, so the screen shows
+    /// `FamilyRules.stopWarning` first; on anyone else's, `FamilyRules.removeWarning`.
+    public mutating func leave(over transport: some FamilyTransport, now: Date = Date()) async throws -> FamilySyncReport {
+        guard var replica else { return FamilySyncReport() }
+        let report = try await FamilySync.leave(&replica, over: transport, now: now)
+        self.replica = replica
+        return report
+    }
+}
+
+/// The family's zone as a member's phone finds it in its shared database: CloudKit's zone name and
+/// owner. Opaque ids, never shown.
+public struct FamilyZone: Codable, Sendable, Hashable {
+    public var zoneName: String
+    public var ownerName: String
+
+    public init(zoneName: String, ownerName: String) {
+        self.zoneName = zoneName
+        self.ownerName = ownerName
+    }
+}

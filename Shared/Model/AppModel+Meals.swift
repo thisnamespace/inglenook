@@ -88,6 +88,9 @@ extension AppModel {
 
     /// Puts a proposed dish on the plan, saves a proposed recipe, or adds to the shopping list.
     func performMeal(_ action: ProposedAction, by: String?) throws -> (message: String, undo: UndoStep?) {
+        // A meal shared with the family waits for the user's tap before the family sees a brain's change.
+        let before = vault.meals
+        defer { holdFamilyMeals(from: before) }
         do {
             if action.tool == MealProposal.shopTool {
                 let names = try MealProposal.shopping(from: action.arguments)

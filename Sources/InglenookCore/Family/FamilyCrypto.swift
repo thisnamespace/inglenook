@@ -9,7 +9,7 @@ import Crypto
 // shared data is only end-to-end encrypted when every participant has Advanced Data Protection
 // on, so Inglenook seals each item itself and only family devices hold the key.
 //
-// - Each device has a Curve25519 key pair. The private half stays in this device's Keychain.
+// - Each device has a Curve25519 key pair. The private half stays in this device's vault.
 // - The family key is 256 bits with an epoch number. It is wrapped with HPKE for each approved device,
 //   in HPKE's authenticated mode: the wrap proves which device made it, and the receiving device
 //   opens it only with the public key of a device it has already approved. Without that, anyone who
@@ -36,7 +36,7 @@ public enum FamilyCryptoError: Error, Equatable, Sendable {
     case cannotOpen
 }
 
-/// This device's key pair. Store `rawRepresentation` in the Keychain, this device only.
+/// This device's key pair. Store `rawRepresentation` in the vault, this device only.
 public struct FamilyDeviceKey: Sendable {
     let privateKey: Curve25519.KeyAgreement.PrivateKey
 
@@ -50,7 +50,7 @@ public struct FamilyDeviceKey: Sendable {
         }
     }
 
-    /// The private key, for the Keychain only. Never shared or synced.
+    /// The private key, for the vault only. Never shared or synced.
     public var rawRepresentation: Data { privateKey.rawRepresentation }
 
     /// The public key, 32 bytes, shared in the member's record.
@@ -101,19 +101,20 @@ public struct FamilyKey: Sendable {
     // by the test vectors. Nobody sees them; changing one breaks every family's keys.
     // v2: HPKE's authenticated mode, with the sender's device id in the associated data. v1 was
     // never used by a family.
-    static let wrapInfo = Data("homebase-family-key-v2".utf8)
+    static let wrapInfo = SealedKeyPurpose.family.wrapInfo
 
     /// Wraps this key for one approved device with HPKE, authenticated by the wrapping device's own
     /// key. Any approved device may do this, for a new device or one that lost its key.
     public func wrap(forDevice deviceID: UUID, publicKey: Data, by sender: FamilyDeviceKey,
-                     senderDeviceID: UUID) throws -> FamilyWrappedKey {
+                     senderDeviceID: UUID, purpose: SealedKeyPurpose = .family) throws -> FamilyWrappedKey {
         let recipient: Curve25519.KeyAgreement.PublicKey
         do { recipient = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: publicKey) } catch {
             throw FamilyCryptoError.badKey
         }
-        var hpke = try HPKE.Sender(recipientKey: recipient, ciphersuite: Self.wrapSuite, info: Self.wrapInfo,
+        var hpke = try HPKE.Sender(recipientKey: recipient, ciphersuite: Self.wrapSuite, info: purpose.wrapInfo,
                                    authenticatedBy: sender.privateKey)
-        let aad = FamilyWrappedKey.associatedData(epoch: epoch, deviceID: deviceID, senderDeviceID: senderDeviceID)
+        let aad = FamilyWrappedKey.associatedData(epoch: epoch, deviceID: deviceID, senderDeviceID: senderDeviceID,
+                                                  purpose: purpose)
         let ciphertext = try hpke.seal(rawRepresentation, authenticating: aad)
         return FamilyWrappedKey(epoch: epoch, deviceID: deviceID, senderDeviceID: senderDeviceID,
                                 encapsulatedKey: hpke.encapsulatedKey, ciphertext: ciphertext)
@@ -212,7 +213,8 @@ public struct FamilyWrappedKey: Codable, Sendable, Hashable {
     /// - Parameters:
     ///   - sender: the id of an approved device, as this device knows it.
     ///   - senderPublicKey: that device's public key, from the members compared by safety code.
-    public func unwrap(with deviceKey: FamilyDeviceKey, deviceID: UUID, sender: UUID, senderPublicKey: Data) throws -> FamilyKey {
+    public func unwrap(with deviceKey: FamilyDeviceKey, deviceID: UUID, sender: UUID, senderPublicKey: Data,
+                       purpose: SealedKeyPurpose = .family) throws -> FamilyKey {
         guard deviceID == self.deviceID else { throw FamilyCryptoError.notForThisDevice }
         guard sender == senderDeviceID else { throw FamilyCryptoError.notFromThatDevice }
         let senderKey: Curve25519.KeyAgreement.PublicKey
@@ -222,18 +224,19 @@ public struct FamilyWrappedKey: Codable, Sendable, Hashable {
         let raw: Data
         do {
             var recipient = try HPKE.Recipient(privateKey: deviceKey.privateKey, ciphersuite: FamilyKey.wrapSuite,
-                                               info: FamilyKey.wrapInfo, encapsulatedKey: encapsulatedKey,
+                                               info: purpose.wrapInfo, encapsulatedKey: encapsulatedKey,
                                                authenticatedBy: senderKey)
             raw = try recipient.open(ciphertext, authenticating: Self.associatedData(
-                epoch: epoch, deviceID: deviceID, senderDeviceID: senderDeviceID))
+                epoch: epoch, deviceID: deviceID, senderDeviceID: senderDeviceID, purpose: purpose))
         } catch {
             throw FamilyCryptoError.cannotOpen
         }
         return try FamilyKey(epoch: epoch, rawRepresentation: raw)
     }
 
-    static func associatedData(epoch: UInt32, deviceID: UUID, senderDeviceID: UUID) -> Data {
-        var data = Data("homebase-family-key-v2".utf8)
+    static func associatedData(epoch: UInt32, deviceID: UUID, senderDeviceID: UUID,
+                               purpose: SealedKeyPurpose = .family) -> Data {
+        var data = purpose.wrapInfo
         data.append(contentsOf: FamilyKey.bigEndian(epoch))
         data.append(Data(deviceID.uuidString.utf8))
         data.append(Data(senderDeviceID.uuidString.utf8))
@@ -249,15 +252,15 @@ public struct FamilyWrappedKey: Codable, Sendable, Hashable {
 /// would fall in seconds. Forty digits is 132 bits, so about 2^66 key pairs.
 public enum FamilySafetyCode {
     // v2: 40 digits from SHA-512. v1 was 8 digits and never used by a family.
-    static let label = Data("homebase-safety-code-v2".utf8)
+    static let label = SealedKeyPurpose.family.codeLabel
     public static let groupCount = 8
     public static let digitsPerGroup = 5
 
     /// Eight groups of five digits, such as ["40312", "59781", ...].
-    public static func groups(for publicKeys: [Data]) throws -> [String] {
+    public static func groups(for publicKeys: [Data], purpose: SealedKeyPurpose = .family) throws -> [String] {
         guard !publicKeys.isEmpty, publicKeys.allSatisfy({ $0.count == 32 }) else { throw FamilyCryptoError.badKey }
         let sorted = Set(publicKeys).sorted { $0.lexicographicallyPrecedes($1) }
-        var input = label
+        var input = purpose.codeLabel
         input.append(contentsOf: FamilyKey.bigEndian(UInt32(sorted.count)))
         for key in sorted { input.append(key) }
         let hash = Array(SHA512.hash(data: input))
@@ -271,12 +274,38 @@ public enum FamilySafetyCode {
     }
 
     /// Forty digits with no spaces.
-    public static func digits(for publicKeys: [Data]) throws -> String {
-        try groups(for: publicKeys).joined()
+    public static func digits(for publicKeys: [Data], purpose: SealedKeyPurpose = .family) throws -> String {
+        try groups(for: publicKeys, purpose: purpose).joined()
     }
 
     /// For the screen: "40312 59781 ...", read out a group at a time.
-    public static func display(for publicKeys: [Data]) throws -> String {
-        try groups(for: publicKeys).joined(separator: " ")
+    public static func display(for publicKeys: [Data], purpose: SealedKeyPurpose = .family) throws -> String {
+        try groups(for: publicKeys, purpose: purpose).joined(separator: " ")
+    }
+}
+
+/// Who a key is for. The family's keys and the keys that keep one person's own devices in step use
+/// the same sealing, under different labels, so a key wrapped for one never opens as the other and
+/// a code compared for one never matches the other. Items are kept apart too: their record type is
+/// in the associated data, and the two use different types.
+public enum SealedKeyPurpose: Sendable, Hashable, CaseIterable {
+    case family
+    case ownDevices
+
+    /// The HPKE info and the label at the start of a wrapped key's associated data. The family's
+    /// keeps the old name, Homebase: it is a protocol constant (AGENTS.md, The name).
+    var wrapInfo: Data {
+        switch self {
+        case .family: Data("homebase-family-key-v2".utf8)
+        case .ownDevices: Data("inglenook-own-devices-key-v1".utf8)
+        }
+    }
+
+    /// The label at the start of the safety code's hash.
+    var codeLabel: Data {
+        switch self {
+        case .family: Data("homebase-safety-code-v2".utf8)
+        case .ownDevices: Data("inglenook-own-devices-code-v1".utf8)
+        }
     }
 }

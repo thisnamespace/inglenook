@@ -46,7 +46,7 @@ struct BackupView: View {
                 Text(EncryptedCopyReminder.status(last: model.vault.lastEncryptedCopyAt,
                                                   hasSomethingToKeep: EncryptedCopyReminder.hasSomethingToKeep(model.vault)))
             } footer: {
-                FooterText(EncryptedCopyReminder.vaultBackupLine)
+                FooterText(EncryptedCopyReminder.vaultBackupLine(ownDevicesOn: model.vault.ownDevices != nil))
             }
             .lookRows()
             Section {

@@ -22,7 +22,7 @@ enum SettingsScreen: Hashable {
     case keep, help, device
     case people, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
-    case bills, stars, starsHistory, chores, daysOut, outings, noticed, gifts, giftPerson, collection, onlyMe, shield, webSearch, mealWeek, look, shopping
+    case bills, stars, starsHistory, chores, daysOut, outings, noticed, gifts, giftPerson, collection, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -61,6 +61,9 @@ enum SettingsScreen: Hashable {
         case "mealweek": self = .mealWeek
         case "look": self = .look
         case "shopping": self = .shopping
+        // Stage 3's screens, for looking at them in a Debug build with -InglenookMultiDevice YES.
+        case "devices": self = .devices
+        case "family": self = .family
         default:
             guard let id = ConnectorID.allCases.first(where: { $0.rawValue.lowercased() == name.lowercased() }) else { return nil }
             self = .source(id)
@@ -123,6 +126,8 @@ enum SettingsScreen: Hashable {
         case .mealWeek: MealWeekView()
         case .look: LookSettingsView()
         case .shopping: GroceryListView()
+        case .devices: OwnDevicesView()
+        case .family: FamilyView()
         }
     }
 }

@@ -84,6 +84,7 @@ struct InglenookApp: App {
             case .active:
                 model.cameToForeground()
                 model.sweepCaptureInbox()
+                model.syncDevicesIfOn()
                 Task { await model.refresh() }
             default: break
             }

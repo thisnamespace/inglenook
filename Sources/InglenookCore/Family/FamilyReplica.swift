@@ -400,7 +400,9 @@ public struct FamilyReplica: Codable, Sendable {
             held[name] = nil
         }
         let order: [FamilyCloudRecord.RecordType] = [.deviceKey, .joinRequest, .wrappedKey, .item]
-        for record in changes.records.sorted(by: { order.firstIndex(of: $0.type)! < order.firstIndex(of: $1.type)! }) {
+        // Own-device types never belong in the family's zone: ignored if found there.
+        let familyRecords = changes.records.filter { order.contains($0.type) }
+        for record in familyRecords.sorted(by: { order.firstIndex(of: $0.type)! < order.firstIndex(of: $1.type)! }) {
             switch record.type {
             case .deviceKey:
                 if let value = try? FamilyJSON.decoder.decode(FamilyDeviceKeyRecord.self, from: record.payload),
@@ -415,6 +417,8 @@ public struct FamilyReplica: Codable, Sendable {
                 if record.name.hasPrefix("key.") { heldKeys[record.name] = record }
             case .item:
                 ingestItem(record)
+            case .deviceItem, .deviceWrappedKey, .devicePublicKey, .deviceJoin:
+                continue
             }
         }
         openKeys()
@@ -521,6 +525,7 @@ public struct FamilyReplica: Codable, Sendable {
             case .deviceKey: return 2
             case .joinRequest: return 3
             case .item: return 4
+            case .deviceItem, .deviceWrappedKey, .devicePublicKey, .deviceJoin: return 5
             }
         }
         return outbox.values.sorted { (rank($0), $0.name) < (rank($1), $1.name) }

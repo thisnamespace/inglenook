@@ -320,6 +320,22 @@ struct SettingsView: View {
                                     systemImage: "lock.doc", tint: Brand.brass)
                     }
                     #endif
+                    // Stage 3, switched off in this build: shown only when `MultiDevice` allows it,
+                    // which a Release build never does until Michael says yes.
+                    if MultiDevice.inThisBuild || MultiDevice.debugOverride {
+                        NavigationLink {
+                            OwnDevicesView()
+                        } label: {
+                            SettingsRow("Your devices", value: model.vault.ownDevices == nil ? "Off" : "On",
+                                        systemImage: "laptopcomputer.and.iphone", tint: .gray)
+                        }
+                        NavigationLink {
+                            FamilyView()
+                        } label: {
+                            SettingsRow("Family", value: model.vault.family == nil ? "Off" : "On",
+                                        systemImage: "person.2", tint: .gray)
+                        }
+                    }
                     Picker("Lock when you leave", selection: Binding(
                         get: { model.vault.app.lockAfter },
                         set: { delay in model.update { $0.app.lockAfter = delay } })) {

@@ -437,6 +437,7 @@ final class AppModel {
             tidyConversations()
             logUnloggedSends()
             syncConnector()
+            syncDevicesIfOn()
             await refresh()
         } catch {
             state = .failed(error.localizedDescription)
