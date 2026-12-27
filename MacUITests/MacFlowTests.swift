@@ -137,6 +137,17 @@ final class MacFlowTests: XCTestCase {
         snap("Settings window")
     }
 
+    /// The conversation-first home screen (stage 5, debug only), with a seeded conversation: the
+    /// overview beside the conversation, saved from Inglenook's own window for the design review.
+    @MainActor
+    func testTheHomeScreenShowsTheOverviewBesideTheConversation() throws {
+        try launch(script: [:], extra: ["-InglenookConversationFirst", "YES", "-InglenookSeedToday", "-InglenookSeedToDo",
+                                        "-InglenookSeedAskThread"])
+        XCTAssertTrue(app.buttons["Confirm"].firstMatch.waitForExistence(timeout: 15),
+                      "The seeded change's Confirm isn't in the conversation.")
+        snap("Home, conversation first")
+    }
+
     // MARK: Helpers
 
     @MainActor
@@ -147,9 +158,9 @@ final class MacFlowTests: XCTestCase {
     /// - Parameter script: as in the iPhone flows: words to look for in a question, each with the
     ///   JSON reply the stand-in brain gives. With no script, there is no brain.
     @MainActor
-    private func launch(script: [String: [String: Any]]) throws {
+    private func launch(script: [String: [String: Any]], extra: [String] = []) throws {
         app = XCUIApplication()
-        app.launchArguments = ["-InglenookUITestMode"]
+        app.launchArguments = ["-InglenookUITestMode"] + extra
         app.launchEnvironment["InglenookUITestBrain"] = script.isEmpty ? "none" : "scripted"
         if !script.isEmpty {
             let replies = try script.mapValues { reply in
