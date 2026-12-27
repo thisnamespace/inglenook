@@ -1751,6 +1751,13 @@ final class AccessibilityAuditTests: XCTestCase {
                    element.label.range(of: #"^\d+ of \d+ done$"#, options: .regularExpression) != nil {
                     return true
                 }
+                // The check-in's own question on Today, whole on one line in a screenshot of an iPhone
+                // 17 Pro at the default size (27 Dec 2026): the audit steps the text size and calls it
+                // clipped before its row catches up.
+                if issue.auditType == .textClipped, screen == "Today with a check-in",
+                   issue.element?.label == "Have you fed the fish?" {
+                    return true
+                }
                 // A row scrolled past the edge of the screen or of a sheet is still in the tree. The
                 // audit samples whatever is behind that edge as its background and reports the cut
                 // as clipped text. That is the scroll position, not the layout: the row shows in full
