@@ -126,7 +126,7 @@ final class FlowTests: FlowTestCase {
         let link = app.buttons["Pip's chores and rewards"].firstMatch
         XCTAssertTrue(find(link, swipes: 12), "The Board has no way into Pip's chores and rewards.")
         link.tap()
-        XCTAssertTrue(app.navigationBars["Pip"].waitForExistence(timeout: 5), "Pip's screen didn't open.")
+        XCTAssertTrue(app.navigationBars["Pip's stars"].waitForExistence(timeout: 5), "Pip's screen didn't open.")
         XCTAssertTrue(text(containing: "17 stars").waitForExistence(timeout: 5), "Pip's stars aren't at the top.")
         XCTAssertTrue(find(text(containing: "Feed the fish")), "Today's chore isn't on Pip's screen.")
         snap("Pip's chores")
@@ -190,7 +190,7 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(opened.waitForNonExistence(timeout: 5))
 
         // Delete always takes a second tap (rule 4).
-        moved.swipeLeft()
+        swipe(moved, toShow: "Delete")
         app.buttons["Delete"].firstMatch.tap()
         let confirm = app.buttons["Delete event"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Delete did not ask first.")
@@ -525,8 +525,9 @@ final class FlowTests: FlowTestCase {
         openSettings()
         reach(button(startingWith: "Briefing"))
         choose("Counts only", for: "Show")
+        // In the order they are on the page: `find` only scrolls down, and the words are under Show.
+        XCTAssertTrue(find(text(containing: "No titles or names")), "Counts only doesn't say what it leaves out.")
         XCTAssertTrue(find(app.staticTexts["Today's briefing"].firstMatch), "No briefing preview at Counts only.")
-        XCTAssertTrue(text(containing: "No titles or names").exists, "Counts only doesn't say what it leaves out.")
         snap("Briefing at Counts only")
     }
 
@@ -680,8 +681,8 @@ final class FlowTests: FlowTestCase {
         addProfile("Pip")
         let allergy = app.textFields["Add an allergy"].firstMatch
         type("sesame", into: allergy)
-        hideKeyboard()
-        reach(app.buttons["Add to allergies"].firstMatch)
+        // Return adds it, as the add button does.
+        allergy.typeText("\n")
         XCTAssertTrue(app.staticTexts["sesame"].waitForExistence(timeout: 5), "The allergy isn't in the profile.")
         snap("Profile with an allergy")
 

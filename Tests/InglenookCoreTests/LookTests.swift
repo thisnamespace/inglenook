@@ -80,9 +80,6 @@ struct LookTests {
         #expect(Look.warm.colours.card == LookPair("#FFFEFC", "#26201B"))
         #expect(Look.future.colours.page == LookPair("#E8EEFB", "#070B18"))
         #expect(Look.future.colours.card == LookPair("#FFFFFF", "#141C32"))
-        #expect(Look.standard.displayTitles == .serif)
-        #expect(Look.warm.displayTitles == .serif)
-        #expect(Look.future.displayTitles == .expanded)
         #expect(Look.standard.suggestedVoices == LookVoices(woman: ["Emma"], man: ["George"], womanKeepsChosen: true))
         #expect(Look.warm.suggestedVoices == LookVoices(woman: ["Family voice 1", "Crisp and cheerful"],
                                                         man: ["Family voice 2", "Calm and deep"]))
@@ -368,4 +365,17 @@ enum SwiftScan {
 
     private static func isIdentifierStart(_ c: Character) -> Bool { c.isLetter || c == "_" }
     private static func isIdentifierPart(_ c: Character) -> Bool { c.isLetter || c.isNumber || c == "_" }
+}
+
+/// Light, dark or as the device is set.
+@Suite("Light or dark") struct LookAppearanceTests {
+    @Test func itStartsAutomaticIsKeptAndAnUnknownOneIsAutomatic() throws {
+        #expect(AppSettings.standard.appearance == .automatic)
+        var settings = AppSettings()
+        settings.look = .warm
+        settings.appearance = .dark
+        let read = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+        #expect(read.appearance == .dark && read.look == .warm)
+        #expect(try JSONDecoder().decode(AppSettings.self, from: Data(#"{"appearance":"sepia"}"#.utf8)).appearance == .automatic)
+    }
 }

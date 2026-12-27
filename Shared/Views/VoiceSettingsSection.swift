@@ -56,6 +56,9 @@ struct VoiceSettingsSection: View {
             Toggle("Read answers aloud", isOn: Binding(
                 get: { model.vault.readAnswersAloud },
                 set: { value in model.update { $0.readAnswersAloud = value } }))
+            Toggle("Its own way of speaking", isOn: Binding(
+                get: { model.vault.voice.ownManner },
+                set: { value in model.update { $0.voice.ownManner = value } }))
             Picker("Voice", selection: chosen) {
                 Text(automaticTitle).tag("")
                 ForEach(voices) { voice in
@@ -124,7 +127,7 @@ struct VoiceSettingsSection: View {
             : ""
         // Downloading one of Apple's voices helps only where the voices above can't run.
         let lead = modelRuns
-            ? "Choose one of Apple's voices here to read instead of the voices above."
+            ? "Its own way of speaking lets a voice above add a short phrase to some answers, such as Now then. The answer is said word for word, and the screen stays plain. Choose one of Apple's voices here to read instead of the voices above."
             : "Spoken by a voice on this device."
         return "\(lead) Speaking to Ask is turned into text on this device too: no audio leaves it.\(modelRuns ? "" : download)\(personal)"
     }

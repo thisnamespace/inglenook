@@ -86,11 +86,14 @@ public struct MadeVoice: Codable, Sendable, Hashable, Identifiable {
     public private(set) var pace: Double
     public private(set) var pitch: Double
     public var kind: Kind
+    /// How it carries itself, chosen in Make a voice. Nil uses the one its starter comes with (`speakingManner`).
+    public var manner: VoiceManner?
 
     /// Nil with no voice in it.
     public init?(id: UUID = UUID(), name: String, parts: [Part], accent: VoiceAccent? = nil, pace: Double = 1, pitch: Double = 1,
-                 kind: Kind = .mix) {
+                 kind: Kind = .mix, manner: VoiceManner? = nil) {
         self.kind = kind
+        self.manner = manner
         var seen: Set<BuiltInVoice> = []
         let kept = parts.filter { seen.insert($0.voice).inserted }.prefix(Self.mostParts).map { Part($0.voice, $0.amount) }
         guard let first = kept.first else { return nil }
@@ -103,7 +106,7 @@ public struct MadeVoice: Codable, Sendable, Hashable, Identifiable {
         self.pitch = pitch.isFinite ? min(max(pitch, Self.pitches.lowerBound), Self.pitches.upperBound) : 1
     }
 
-    enum CodingKeys: String, CodingKey { case id, name, parts, accent, pace, pitch, kind }
+    enum CodingKeys: String, CodingKey { case id, name, parts, accent, pace, pitch, kind, manner }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -114,7 +117,8 @@ public struct MadeVoice: Codable, Sendable, Hashable, Identifiable {
                                     pace: (try? c.decode(Double.self, forKey: .pace)) ?? 1,
                                     pitch: (try? c.decode(Double.self, forKey: .pitch)) ?? 1,
                                     // A kind from a newer build is a plain mix here.
-                                    kind: (try? c.decode(Kind.self, forKey: .kind)) ?? .mix) else {
+                                    kind: (try? c.decode(Kind.self, forKey: .kind)) ?? .mix,
+                                    manner: try? c.decodeIfPresent(VoiceManner.self, forKey: .manner)) else {
             throw DecodingError.dataCorruptedError(forKey: .parts, in: c, debugDescription: "No voice in the mix")
         }
         self = voice

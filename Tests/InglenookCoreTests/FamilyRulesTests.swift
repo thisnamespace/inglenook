@@ -96,7 +96,8 @@ struct FamilyRulesTests {
 
     @Test func onlyTheFirstSetIsSharedAndOnlyByTheUser() {
         let firstSet: Set<FamilyRules.Content> = [.member, .personTag, .choreAssignee, .sharedFact, .request,
-                                                  .requestAnswer, .starAward, .childCollection, .eventOwner, .busyTime]
+                                                  .requestAnswer, .starAward, .childCollection, .eventOwner, .busyTime,
+                                                  .recipe, .meal, .eatsElsewhere]
         for content in FamilyRules.Content.allCases {
             #expect((FamilyRules.mayShare(content, by: .user) == .allowed) == firstSet.contains(content), "\(content)")
             #expect(FamilyRules.mayShare(content, by: .assistant) != .allowed, "\(content)")

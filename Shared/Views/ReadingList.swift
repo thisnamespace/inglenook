@@ -75,12 +75,15 @@ struct ReadingList<Content: View>: View {
                         column(first + second)
                             .contentMargins(.horizontal, margin, for: .scrollContent)
                     } else {
+                        // Each list keeps the system's own margins, as Settings does, and the room
+                        // left over goes outside the pair. Margins set by hand on each list left the
+                        // first column against the edge of a 12.9-inch iPad (Michael, 26 Dec 2026).
                         HStack(spacing: 0) {
                             column(first)
-                                .contentMargins(.horizontal, pair(leading: true), for: .scrollContent)
                             column(second)
-                                .contentMargins(.horizontal, pair(leading: false), for: .scrollContent)
                         }
+                        .padding(.horizontal, ReadingListMetrics.outer(width: width, reading: readingWidth))
+                        .background { Brand.page.ignoresSafeArea() }
                     }
                 }
             } else {
@@ -116,19 +119,11 @@ struct ReadingList<Content: View>: View {
         .lookPage()
     }
 
-    /// The space each side of one list's rows that keeps them to the reading width, and never
-    /// less than the list's own margin.
-    private var margin: CGFloat {
-        max(ReadingListMetrics.edge, (width - readingWidth) / 2)
-    }
-
-    /// The margins of one of a pair of columns: the list's own margin on the side where they
-    /// meet, and the rest of the room on the outer side, so the two sit together in the middle of
-    /// a wide window rather than each in the middle of its half.
-    private func pair(leading: Bool) -> EdgeInsets {
-        let inner = ReadingListMetrics.edge
-        let outer = max(ReadingListMetrics.edge, width / 2 - readingWidth - inner)
-        return EdgeInsets(top: 0, leading: leading ? outer : inner, bottom: 0, trailing: leading ? inner : outer)
+    /// The space each side of one list's rows that keeps them to the reading width. Nil where that
+    /// would move them only a little: the list keeps the system's margin, in line with its title
+    /// and with Settings.
+    private var margin: CGFloat? {
+        ReadingListMetrics.single(width: width, reading: readingWidth)
     }
 
     private func columns(_ sections: [SectionConfiguration]) -> ([SectionConfiguration], [SectionConfiguration]) {
@@ -148,6 +143,18 @@ struct ReadingList<Content: View>: View {
 enum ReadingListMetrics {
     /// The margin an inset grouped list keeps at each side on its own.
     static let edge: CGFloat = 20
+
+    /// The room outside a pair of columns: what is left once each has its reading width and its own
+    /// margins, and never less than a little, so the pair doesn't sit against the screen's edge.
+    static func outer(width: CGFloat, reading: CGFloat) -> CGFloat {
+        max(12, (width - 2 * (reading + 2 * edge)) / 2)
+    }
+
+    /// The margin of one list kept to the reading width, or nil to leave the system's.
+    static func single(width: CGFloat, reading: CGFloat) -> CGFloat? {
+        let margin = (width - reading) / 2
+        return margin > 3 * edge ? margin : nil
+    }
 
     /// Where to split sections of these sizes, in order, so the two columns are as even as they
     /// can be. The first column takes the extra when they can't be even, as a newspaper's does.

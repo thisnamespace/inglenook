@@ -28,7 +28,13 @@ struct FamilyModelTests {
         .star(SharedStarAward(childID: ella, choreExternalID: "5E1B7C2A-EXTERNAL", day: "2027-01-14", stars: 2)),
         .collection(SharedCollection(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000C0")!, childID: ella, name: "Lego Botanical",
                                      items: [.init(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000C1")!, name: "Orchid", code: "10311", state: .want)])),
-        .eventOwner(SharedEventOwner(eventExternalID: "EVENT-EXTERNAL", day: "2027-01-14", memberID: ella))
+        .eventOwner(SharedEventOwner(eventExternalID: "EVENT-EXTERNAL", day: "2027-01-14", memberID: ella)),
+        .recipe(SharedRecipe(Recipe(title: "Soup", serves: 4, ingredients: [Ingredient(name: "carrot", amount: 4)], steps: ["Simmer."], minutes: 30))),
+        .meal(SharedMeal(day: "2027-01-14", slot: .dinner, dishes: [
+            .init(id: request.id, recipeID: nil, title: "Soup", eaters: [sam, ella],
+                  swaps: [.init(id: request.id, eaters: [ella], title: "Toast", recipeID: nil, without: [], with: [])], leftoverOf: nil)
+        ])),
+        .eatsElsewhere(SharedEatsElsewhere(EatsElsewhere(person: sam, place: "nursery", weekdays: [2, 3], slots: [.lunch]), memberID: ella))
     ]
 
     // MARK: Off by default, no host

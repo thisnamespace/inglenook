@@ -415,7 +415,7 @@ struct LockView: View {
         VStack(spacing: 24) {
             // The lock screen is one of the places the arch appears (docs/design/brand.md).
             StillMark()
-            // The brand's serif: the lock screen is one of the places the name is set in it.
+            // A display title: the lock screen is one of the places the name is set large.
             Text("Inglenook is locked")
                 .font(BrandLook.shared.display(.title, weight: .semibold))
                 .multilineTextAlignment(.center)

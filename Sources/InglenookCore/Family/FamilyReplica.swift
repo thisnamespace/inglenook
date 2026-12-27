@@ -104,6 +104,8 @@ public struct FamilyReplica: Codable, Sendable {
     /// Devices to leave out of the next key, when the organiser saw someone leave.
     var rotationExcluding: Set<UUID>?
     var changeToken: Data?
+    /// Meals and recipes changed here that couldn't be shared, by record name: the family's older copy must not replace them.
+    var keptHere: Set<String>?
     public private(set) var lastSynced: Date?
 
     // MARK: Starting and joining

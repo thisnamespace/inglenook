@@ -47,6 +47,8 @@ final class AppModel {
         case deleteRecipe(id: UUID)
         /// Lines a brain added to the shopping list, taken back unless ticked off since.
         case removeGroceryItems(ids: [UUID])
+        /// A collection as it was before a brain added to it, or gone if it was new.
+        case restoreCollection(id: UUID, before: ItemCollection?)
     }
 
     /// A change made under "Allow and tell me", shown in Ask with an Undo button.
@@ -428,6 +430,7 @@ final class AppModel {
             guard stillOpen(mark) else { return }
             // The conversation in Ask and the changes waiting for a tap, if their time isn't up.
             restoreKeptThread()
+            tidyConversations()
             logUnloggedSends()
             syncConnector()
             await refresh()
@@ -1598,7 +1601,7 @@ final class AppModel {
             exchanges[index].triedHost = mark.host
             // Never switched without asking: the other brains set up are offered, one tap each.
             exchanges[index].alternatives = alternatives(after: error, tried: settings)
-            if spoken { AnswerSpeaker.shared.speak("That didn't work. \(reason)", voice: vault.voice) }
+            if spoken { AnswerSpeaker.shared.speak("That didn't work. \(reason)", voice: vault.voice, plainly: true) }
         }
     }
 
@@ -1646,13 +1649,47 @@ final class AppModel {
         return ask.usesYourKey && vault.brainKey(for: ask) != nil
     }
 
-    /// Starts Ask afresh: the thread goes from memory and from the vault. Changes still waiting for
-    /// a tap stay, and stay kept.
-    func newConversation() {
+    /// Starts Ask afresh: the thread goes on the list of past conversations, for as long as Settings
+    /// says, or with "Until Inglenook locks" is dropped (Michael's decision, 26 Dec 2026). Changes still
+    /// waiting for a tap stay, and stay kept.
+    func newConversation(now: Date = Date()) {
+        let thread = exchanges.isEmpty ? nil : packKeptThread(now: now)
         clearThread()
-        guard state == .unlocked, vault.keptThread != nil else { return }
-        let left = packKeptThread()
-        update { $0.keptThread = left }
+        guard state == .unlocked, thread != nil || vault.keptThread != nil || vault.conversations.openID != nil else { return }
+        let left = packKeptThread(now: now)
+        update {
+            if let thread { $0.conversations.add(thread, keep: $0.app.keepConversations, now: now) } else { $0.conversations.closeOpen(deleting: false) }
+            $0.keptThread = left
+        }
+    }
+
+    // MARK: Past conversations (`ConversationShelf`)
+
+    /// Opens one again in Ask, where it carries on. What was in Ask goes on the list.
+    func openConversation(_ id: PastConversation.ID, now: Date = Date()) {
+        newConversation(now: now)
+        var opened: KeptThread?
+        update { opened = $0.conversations.open(id, now: now) }
+        guard let opened else { return }
+        putThread(opened.named())
+        threadTouchedAt = now
+    }
+
+    /// At each unlock: deletes those whose time is up, and clears away the kinds tidying has learned,
+    /// if the person chose that. What it cleared is said in Ask, with a way to put it back.
+    func tidyConversations(now: Date = Date()) {
+        var shelf = vault.conversations
+        shelf.purge(keep: vault.app.keepConversations, now: now)
+        tidiedConversations = shelf.tidyByItself(now: now)
+        guard shelf != vault.conversations else { return }
+        update { $0.conversations = shelf }
+    }
+
+    /// Puts back everything the last tidy cleared away by itself.
+    func putBackTidied(now: Date = Date()) {
+        let ids = tidiedConversations
+        tidiedConversations = []
+        update { vault in ids.forEach { vault.conversations.putBack($0, now: now) } }
     }
 
     /// Takes the thread out of memory and leaves the vault alone. A lock uses this: what it kept is
@@ -1701,11 +1738,19 @@ final class AppModel {
     func restoreKeptThread(now: Date = Date()) {
         guard let kept = vault.keptThread?.named() else { return }
         guard !kept.isExpired(keep: vault.app.keepConversations, now: now) else {
-            update { $0.keptThread = nil }
+            update {
+                $0.keptThread = nil
+                $0.conversations.closeOpen(deleting: false)
+            }
             return
         }
         // Only into an Ask that is empty: a thread started since is never mixed with an older one.
         guard exchanges.isEmpty, conversation.isEmpty else { return }
+        putThread(kept)
+    }
+
+    /// Puts a kept thread, with its names back in it, into Ask.
+    private func putThread(_ kept: KeptThread) {
         conversation = kept.conversation
         handedOverLabels = kept.handedOver ?? [:]
         exchanges = kept.exchanges.map { turn in
@@ -1737,7 +1782,17 @@ final class AppModel {
     func forgetKeptThread() {
         clearThread()
         pending = []
-        if vault.keptThread != nil { update { $0.keptThread = nil } }
+        guard vault.keptThread != nil || vault.conversations.openID != nil else { return }
+        update {
+            $0.keptThread = nil
+            $0.conversations.closeOpen(deleting: true)
+        }
+    }
+
+    /// Every past conversation goes, and what tidying learned from them. The one in Ask stays.
+    func forgetPastConversations() {
+        tidiedConversations = []
+        update { $0.conversations.clear() }
     }
 
     /// Settings: how long a conversation is kept. Choosing "Until Inglenook locks" deletes what the
@@ -1746,8 +1801,12 @@ final class AppModel {
         update {
             $0.app.keepConversations = keep
             if keep == .untilLock { $0.keptThread = nil }
+            $0.conversations.purge(keep: keep, now: Date())
         }
     }
+
+    /// Past conversations tidying cleared away by itself at this unlock, until it has been seen.
+    var tidiedConversations: [PastConversation.ID] = []
 
     /// True once a turn of this conversation was answered from something another person wrote,
     /// such as an invitation. The brain's own replies go back to it as history, so later turns
@@ -2196,6 +2255,12 @@ final class AppModel {
             return .success(sentence(for: action))
         case MealProposal.planTool, MealProposal.recipeTool, MealProposal.shopTool:
             return mealProposal(action, askedBy: who)
+        case CollectionBuild.tool:
+            do {
+                return .success(try CollectionBuild(from: a, profiles: vault.profiles).sentence)
+            } catch {
+                return .failure(PastedRefusal("\(who) \((error as? CollectionBuild.Problem)?.reason ?? "sent a collection Inglenook can't read")"))
+            }
         case "calendar.create", "calendar.update":
             // A repeat Inglenook doesn't offer is refused here, with its reason, never guessed.
             let start = DeviceSources.date(a["start"])
@@ -2310,6 +2375,10 @@ final class AppModel {
             case .removeDish(let id): setMeals { $0.plan.remove(dish: id) }
             case .deleteRecipe(let id): deleteRecipe(id)
             case .removeGroceryItems(let ids): setMeals { $0.list.removeUnticked(ids) }
+            case .restoreCollection(let id, let before):
+                update { vault in
+                    if let before { vault.collections.update(before) } else { vault.collections.delete(id) }
+                }
             }
         } catch {
             return error.localizedDescription
@@ -2374,6 +2443,10 @@ final class AppModel {
             undo = added.undo
         case MealProposal.planTool, MealProposal.recipeTool, MealProposal.shopTool:
             let made = try performMeal(action, by: by)
+            message = made.message
+            undo = made.undo
+        case CollectionBuild.tool:
+            let made = try performCollection(action)
             message = made.message
             undo = made.undo
         case "photos.find": message = try await photos.find(action.arguments)
@@ -2592,6 +2665,7 @@ final class AppModel {
         case MealProposal.planTool:
             return "Plan \(clean(a["slot"])) on \(clean(a["day"])): \(clean(a["title"]))" + (a["person"].map { ", for \(clean($0))" } ?? "")
         case MealProposal.recipeTool: return "Save recipe: \(clean(a["title"]))"
+        case CollectionBuild.tool: return "Build \(clean(a["person"]))'s collection: \(clean(a["name"]))"
         case MealProposal.shopTool:
             return (try? MealProposal.shopping(from: a)).map(MealProposal.shoppingSentence) ?? "Add to the shopping list"
         case "photos.find": return "Find photos: \(a["query"] ?? "?")"

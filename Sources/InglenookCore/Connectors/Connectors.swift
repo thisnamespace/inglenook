@@ -144,7 +144,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: true, status: .ready, maxCloudVisibility: .none),
         ConnectorManifest(
             id: .family, name: "Family",
-            reads: "What your family shares with you: members, adults and children, whose calendar or list is whose, who does each chore, children's stars, a child's collection if it is switched on, who an event is for, facts marked shared, and \"please add this\" requests",
+            reads: "What your family shares with you: members, adults and children, whose calendar or list is whose, who does each chore, children's stars, a child's collection if it is switched on, who an event is for, meals, recipes and who eats elsewhere if you both switch that on, facts marked shared, and \"please add this\" requests",
             writes: "The items you choose to share, sealed on this device with your family's own keys. Your personal memory is never shared, and neither are profiles, allergies, ages, health details, gift ideas, anything from email or anything marked Only me.",
             // Sent through iCloud (CloudKit), which iOS runs itself, so there is no host for NetworkGuard.
             // Only sealed items go: Apple sees sizes and times, never the contents. No Inglenook server.
@@ -201,7 +201,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         ConnectorManifest(
             id: .profiles, name: "Profiles",
             reads: "The family profiles you keep in Settings, People: ages, likes, dislikes, food, allergies, access needs, memberships and notes, and your home area, travel and budget for days out",
-            writes: "Adds a like, food, allergy or other tag to a profile when you say yes, or, if you choose, under Learn and show me. Each one is listed in What Inglenook knows",
+            writes: "Adds a like, food, allergy or other tag to a profile, or a collection you asked for, when you say yes, or, if you choose, under Learn and show me. Each one is listed in What Inglenook knows",
             // Kept in the vault, so no host. A cloud brain gets at most ages and interests under labels
             // such as "Child B, 9", with every allergy; names and notes go only to a brain on the
             // user's own key, and only if they choose Everything (Michael's decision, 13 Dec 2026).

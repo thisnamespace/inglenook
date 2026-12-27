@@ -35,7 +35,7 @@ struct MealLineLabel: View {
 struct AllergyMark: View {
     var body: some View {
         Label {
-            Text("Check for allergies")
+            Text("Check for allergies").fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: "exclamationmark.triangle").foregroundStyle(Brand.emberInk)
         }
@@ -119,6 +119,7 @@ struct WeekStepper: View {
 
     private var titleText: some View {
         Text(title)
+            .fixedSize(horizontal: false, vertical: true)
             .font(.headline)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
@@ -240,6 +241,8 @@ struct MealWeekView: View {
                 .lookRows()
             }
 
+            AskToBuildSection(build: .mealWeek(days: days.filter { $0 >= today }), feature: .mealIdeas)
+
             // Only with Meals shared with brains in Connections, and a brain that runs here.
             if model.vault.policy.allows(.read, on: .meals), model.brainAvailable(for: .mealIdeas),
                let prompt = MealIdeas.prompt(days: days.filter { $0 >= today }, evenings: eveningsToSay) {
@@ -322,6 +325,12 @@ struct MealWeekView: View {
         let book = model.meals
         let lines = book.lines(on: day, for: nil, people: model.mealPeople)
         if day >= today { EveningRow(day: day, worked: rooms[day]) }
+        ForEach(book.elsewhereLines(on: day, people: model.mealPeople, calendar: .current)) { line in
+            Text(line.text)
+                .font(.subheadline)
+                .foregroundStyle(Brand.inkMuted)
+                .accessibilityIdentifier("meal-elsewhere-\(day)-\(line.slot.rawValue)")
+        }
         ForEach(MealSlot.allCases.filter { book.plan.meal(on: day, at: $0)?.dishes.isEmpty == false }, id: \.self) { slot in
             NavigationLink {
                 MealSlotEditor(day: day, slot: slot)
@@ -504,7 +513,7 @@ struct MealSlotEditor: View {
                 }
                 Button(dishes.isEmpty ? "Add a dish" : "Add another dish") { adding = true }
             } footer: {
-                TipText("One dish for a meal everyone shares. Add another when someone is having something different.")
+                TipText("One dish for a meal everyone shares. Add another when someone is having something different, and choose who.")
             }
             .lookRows()
 
@@ -554,11 +563,18 @@ struct DishEditor: View {
     /// The dish as it was when the form opened, to tell whether anything has changed.
     @State private var original: Dish?
     @State private var confirmingDiscard = false
+    /// The "Instead of" switch, once it has been touched. Until then `insteadOfOthers` decides.
+    @State private var instead: Bool?
     /// After a lock: the swap form that was open, opened again as it was left.
     @State private var reopeningSwap: KeptSwap?
 
     private var saved: Dish? { dishID.flatMap { model.meals.plan.dish($0) } }
-    private var changed: Bool { original.map { $0 != draft } ?? false }
+    private var changed: Bool { original.map { $0 != draft } ?? false || instead != nil }
+    /// A new dish for some of the table is instead of what they were down for. One for everybody, such
+    /// as garlic bread, goes with it.
+    private var insteadOfOthers: Bool {
+        instead ?? (dishID == nil && model.meals.plan.looksDifferent(draft, on: day, at: slot))
+    }
 
     var body: some View {
         let people = model.mealPeople
@@ -609,9 +625,21 @@ struct DishEditor: View {
             } footer: {
                 FooterText(people.isEmpty
                     ? "Add the family in Settings, People to say who is eating. Until then a recipe is bought as it stands."
-                    : "Leave someone off when they're out. A child counts as half a portion.")
+                    : "Leave someone off when they're out. For the same days each week, such as nursery, use Eats elsewhere in Settings, Meals. A child counts as half a portion.")
             }
             .lookRows()
+
+            let others = model.meals.plan.others(than: draft, on: day, at: slot)
+            if !others.isEmpty {
+                Section {
+                    Toggle("Instead of \(others.map(\.title).formatted(.list(type: .and)))",
+                           isOn: Binding(get: { insteadOfOthers }, set: { instead = $0 }))
+                        .accessibilityIdentifier("dish-instead")
+                } footer: {
+                    FooterText("On when they're having this and not the other. Off when it goes with it, such as a side or a pudding.")
+                }
+                .lookRows()
+            }
 
             if !earlier.isEmpty || draft.leftoverOf != nil {
                 Section {
@@ -741,8 +769,8 @@ struct DishEditor: View {
             draft = saved
         } else {
             // A new dish starts with everyone who isn't already eating something else here.
-            let taken = model.meals.plan.meal(on: day, at: slot)?.eaters ?? []
-            draft.eaters = model.mealPeople.map(\.id).filter { !taken.contains($0) }
+            // Someone who usually has this meal somewhere else, such as nursery, starts off it.
+            draft.eaters = model.meals.usualEaters(on: day, at: slot, people: model.mealPeople.map(\.id), calendar: .current)
         }
         original = draft
         // A form kept across a lock carries on as it was left, and counts as changed.
@@ -763,15 +791,8 @@ struct DishEditor: View {
             return kept.eaters.isEmpty ? nil : kept
         }
         if dish.leftoverOf != nil { dish.recipeID = nil }
-        model.setMeals { book in
-            var dishes = book.plan.meal(on: day, at: slot)?.dishes ?? []
-            if let index = dishes.firstIndex(where: { $0.id == dish.id }) {
-                dishes[index] = dish
-            } else {
-                dishes.append(dish)
-            }
-            book.plan.set(dishes, on: day, at: slot)
-        }
+        let instead = insteadOfOthers
+        model.setMeals { $0.plan.put(dish, on: day, at: slot, instead: instead) }
         dismiss()
     }
 }

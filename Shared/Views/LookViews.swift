@@ -1,3 +1,4 @@
+import AVFoundation
 import InglenookCore
 import SwiftUI
 #if os(iOS)
@@ -42,7 +43,6 @@ extension BrandLook {
         accentInk = look.setsAccent ? Color(look: colours.accentInk) : nil
         onAccent = look.setsAccent ? Color(look: colours.onAccent) : nil
         accentWash = look.setsAccent ? Color(look: colours.accentWash) : nil
-        expandedTitles = look.displayTitles == .expanded
     }
 }
 
@@ -78,9 +78,19 @@ private struct LookRows: ViewModifier {
 private struct LookRoot: ViewModifier {
     @Environment(AppModel.self) private var model
 
+    /// Nil follows the device.
+    private var scheme: ColorScheme? {
+        switch model.vault.app.appearance {
+        case .automatic: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+
     func body(content: Content) -> some View {
         content
             .tint(BrandLook.shared.accent)
+            .preferredColorScheme(scheme)
             .onChange(of: model.vault.app.look, initial: true) { _, look in
                 BrandLook.shared.apply(look)
             }
@@ -113,8 +123,30 @@ struct LookSettingsView: View {
 
     private var chosen: Look { model.vault.app.look }
 
+    /// The voice that reads now, whichever kind it is.
+    private var voiceName: String {
+        let voice = model.vault.voice
+        if let made = voice.madeVoice { return made.name }
+        return voice.identifier.flatMap(AVSpeechSynthesisVoice.init(identifier:))?.name ?? "Standard"
+    }
+
     var body: some View {
         List {
+            Section {
+                Picker("Light or dark", selection: Binding(
+                    get: { model.vault.app.appearance },
+                    set: { new in model.update { $0.app.appearance = new } })) {
+                    ForEach(LookAppearance.allCases) { Text($0.name).tag($0) }
+                }
+                NavigationLink {
+                    VoiceSettingsView()
+                } label: {
+                    ValueRow("Voice", value: voiceName)
+                }
+            } footer: {
+                FooterText("Automatic follows this device. Any voice works with any look: one of Inglenook's, one you make, or one of Apple's.")
+            }
+            .lookRows()
             ForEach(Look.allCases) { look in
                 Section {
                     Button {
@@ -150,7 +182,7 @@ struct LookSettingsView: View {
                     useVoice(man)
                 }
             }
-            Button("Just the look") { use(look) }
+            Button("Just the look, and keep my voice") { use(look) }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("Any look works with any voice, and you can change it in Settings, Voice.")
@@ -227,7 +259,12 @@ struct LookSettingsView: View {
     }
 
     private func hear(_ voice: SpokenVoice) {
-        AnswerSpeaker.shared.speak(VoiceSettingsSection.sample, voice: voice)
+        // A made voice is heard in its own way of speaking, as it reads answers.
+        if case .made(let made, let fallback) = voice {
+            AnswerSpeaker.shared.hear(VoiceSettingsSection.sample, by: made, fallback: fallback)
+        } else {
+            AnswerSpeaker.shared.speak(VoiceSettingsSection.sample, voice: voice)
+        }
     }
 }
 
@@ -270,16 +307,10 @@ private struct LookPreview: View {
     private var accent: Color { look.setsAccent ? Color(look: look.colours.accent) : Color("AccentColor") }
     private var onAccent: Color { look.setsAccent ? Color(look: look.colours.onAccent) : Color("OnTile") }
 
-    private var titleFont: Font {
-        look.displayTitles == .expanded
-            ? .system(.title3, weight: .semibold).width(.expanded)
-            : .system(.title3, design: .serif, weight: .semibold)
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Tuesday 8 December")
-                .font(titleFont)
+                .font(.title3.weight(.semibold))
                 .foregroundStyle(Color.primary)
             HStack(spacing: 8) {
                 Text("17:00 Swimming")

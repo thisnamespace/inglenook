@@ -125,6 +125,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// as Settings says (`AppSettings.keepConversations`), then deleted. Never set with "Until
     /// Inglenook locks". Listed in What Inglenook knows, with Clear (rule 6).
     public var keptThread: KeptThread?
+    /// Past conversations in Ask, for as long as Settings says, and what tidying has learned about
+    /// them. Listed in Ask, Past conversations and What Inglenook knows, to open or delete (rule 6).
+    public var conversations = ConversationShelf()
     /// Settings, Calendars, Hidden in Inglenook: subscribed calendars that hold the same events as
     /// another, such as a second holiday calendar, shown only through the one kept. Calendar
     /// identifiers only, each with Show again there (rule 6). Nothing in Calendar changes.
@@ -212,7 +215,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
         case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, shield, outings
-        case app, webSearch, collections, gifts, onlyMe
+        case app, webSearch, collections, gifts, onlyMe, conversations
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -272,6 +275,7 @@ public struct Vault: Codable, Sendable, Equatable {
         due = ((try? c.decodeIfPresent([String: Lenient<DueExtras>].self, forKey: .due)) ?? [:]).compactMapValues(\.value)
         keptPlace = try? c.decodeIfPresent(KeptPlace.self, forKey: .keptPlace)
         keptThread = try? c.decodeIfPresent(KeptThread.self, forKey: .keptThread)
+        conversations = (try? c.decodeIfPresent(ConversationShelf.self, forKey: .conversations)) ?? ConversationShelf()
         ledgerClearedAt = try? c.decodeIfPresent(Date.self, forKey: .ledgerClearedAt)
         lastEncryptedCopyAt = try? c.decodeIfPresent(Date.self, forKey: .lastEncryptedCopyAt)
         hiddenCalendars = (try? c.decodeIfPresent(HiddenCalendars.self, forKey: .hiddenCalendars)) ?? .none
@@ -469,6 +473,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.taskTimer = nil
         copy.keptPlace = nil
         copy.keptThread = nil
+        copy.conversations = ConversationShelf()
         // Someone else's device agrees for itself, and counts its own searches.
         copy.webSearch.agreedAt = nil
         copy.webSearch.searchesToday = 0
@@ -489,6 +494,8 @@ public struct Vault: Codable, Sendable, Equatable {
         next.captureInboxKey = captureInboxKey
         next.localConnectorEnabled = localConnectorEnabled
         next.taskTimer = taskTimer
+        // A copy never holds conversations, so restoring one leaves this device's alone.
+        next.conversations = conversations
         // You stay you if your profile came in with the copy. If not, a new "Me" is marked, for the
         // person to pick themselves in Settings, People.
         if let owner = profiles.owner, next.profiles.profile(owner) != nil { next.profiles.owner = owner }

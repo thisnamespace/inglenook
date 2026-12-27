@@ -10,7 +10,7 @@ Inglenook should feel as though the maker of the phone could have shipped it. Th
 
 1. **The tint.** `tile` is the app's accent colour, so every system control picks it up.
 2. **Four meanings in colour.** Your decision, waiting for you, leaves this device, delete or denied.
-3. **The serif, in a few places.** The date on the Board, the briefing headline and the day number in the widget, the name itself on the lock screen and the welcome, each question in the walk-through, and the time on the two focus screens, Now and Sit with me.
+3. **A large display title, in a few places.** In the system's own font since 26 Dec 2026, when Michael asked for the standard iOS fonts in place of the serif. The date on the Board, the briefing headline and the day number in the widget, the name itself on the lock screen and the welcome, each question in the walk-through, and the time on the two focus screens, Now and Sit with me.
 4. **The arch.** The app icon, the lock screen, empty states and onboarding, and the speaking mark: the assistant's only face.
 5. **The voice.**
 
@@ -35,7 +35,7 @@ Everything else is the platform's: backgrounds, navigation bars and their titles
 - Say what happens, and to what. "Nothing is added until you tap Add."
 - State privacy as fact, never as a boast. "Nothing. iOS syncs your calendars as it does today."
 - Address the reader as "you". The product is "Inglenook", never "I" or "we".
-- The AI is "the brain" in general and its real name once chosen: "Claude", "Apple's on-device brain". It has no persona and no human face. Its only presence is the speaking mark: the arch, with the ember moving as it talks.
+- The AI is "the brain" in general and its real name once chosen: "Claude", "Apple's on-device brain". It has no persona and no human face. A voice may add a short phrase of its own when it reads an answer aloud (`VoiceManner`); the words on the screen never change. Its only presence is the speaking mark: the arch, with the ember moving as it talks.
 - The assistant answers to "Inglenook" and to "Ingle", whichever voice is chosen. In text it is "Inglenook". The name never stands in for the brain's: the boundary badge still says which model answered.
 - Use the product's own words: clash (not conflict), chore, briefing, brain, source, skill, Board, To do, "Waiting for you", Confirm and Skip.
 - Write a path to a setting with commas: "Settings, Connections".
@@ -73,13 +73,13 @@ Four colours carry meaning. Everything else is plaster and ink.
 
 ## Looks
 
-Settings, Look offers three looks (Michael, 26 Dec 2026). A look is data, not code (`Look` in InglenookCore): a name, page, card and accent colours for light and dark, how the display titles are set, and the two voices it suggests, a woman's and a man's. The choice is this device's own, kept in the vault with the app's settings. The widget and the share extension keep the standard look.
+Settings, Look offers three looks (Michael, 26 Dec 2026). A look is data, not code (`Look` in InglenookCore): a name, page, card and accent colours for light and dark, and the two voices it suggests, a woman's and a man's. The choice is this device's own, kept in the vault with the app's settings. The widget and the share extension keep the standard look.
 
 | Look | Page, light and dark | Card | Accent | Display titles | Voices it suggests, woman's and man's |
 | --- | --- | --- | --- | --- | --- |
-| **Standard** (default) | the system's | the system's | `tile` | New York | the voice chosen now, or Emma; George |
-| **Warm** | #F7F1E7, #16120E | #FFFEFC, #26201B | `tile` | New York | Family voice 1 and 2 in a build that has them, else Crisp and cheerful; Calm and deep |
-| **Future** | #E8EEFB, #070B18 | #FFFFFF, #141C32 | #1F4FC0, #7FA7FF | San Francisco, expanded width | Clear and bright; Steady and low |
+| **Standard** (default) | the system's | the system's | `tile` | San Francisco | the voice chosen now, or Emma; George |
+| **Warm** | #F7F1E7, #16120E | #FFFEFC, #26201B | `tile` | San Francisco | Family voice 1 and 2 in a build that has them, else Crisp and cheerful; Calm and deep |
+| **Future** | #E8EEFB, #070B18 | #FFFFFF, #141C32 | #1F4FC0, #7FA7FF | San Francisco | Clear and bright; Steady and low |
 
 - **Standard sets no colour at all.** The system draws every page, so a later iOS keeps it right. Everything else in this document describes Standard.
 - Warm and Future put their page behind every Form and List through one modifier, `lookPage()`, their card colour behind every Section's rows through another, `lookRows()`, and colour the cards Inglenook draws. A test finds any Form or List without the first and any Section without the second. Standard sets neither, so the system draws its own rows.
@@ -91,7 +91,7 @@ Settings, Look offers three looks (Michael, 26 Dec 2026). A look is data, not co
 ## Type
 
 - Use the **sans** family, the platform's own, for nearly everything: SF Pro on Apple platforms, Roboto on Android. Screen titles (`large-title`) are drawn by the navigation bar in this face. Leave them alone.
-- Use the **serif** family for `display`, `numeral` and `title-1` only (in the Future look, San Francisco in its expanded width takes its place): the date on the Board, the day number in the widget, the briefing headline, the name, and the time on Now and Sit with me. On Apple platforms this is New York, the system's own serif, so it still reads as native. Source Serif 4 stands in on the web and on Android.
+- `display`, `numeral` and `title-1` are the same family, larger and heavier, in every look: the date on the Board, the day number in the widget, the briefing headline, the name, and the time on Now and Sit with me. No serif anywhere in the app or the widget.
 - Use `code` for keys, model names and hosts.
 - The sizes are the iOS text styles at the default Dynamic Type size, and every one of them scales. Never fix a size, and let titles wrap rather than truncate.
 - Set times and counts in tabular figures.

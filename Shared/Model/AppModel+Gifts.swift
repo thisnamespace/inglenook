@@ -18,4 +18,18 @@ extension AppModel {
     func collections(for profile: FamilyProfile) -> [ItemCollection] {
         vault.collections.collections.filter { $0.profileID == profile.id || ($0.profileID == nil && $0.owner == profile.name) }
     }
+
+    /// Adds what a brain drafted for a collection, once it was confirmed. Reached only after
+    /// `ActionValidator` (rule 4).
+    func performCollection(_ action: ProposedAction) throws -> (message: String, undo: UndoStep?) {
+        do {
+            let build = try CollectionBuild(from: action.arguments, profiles: vault.profiles)
+            var book = vault.collections
+            let made = try build.apply(to: &book)
+            update { $0.collections = book }
+            return ("Added to \(build.owner.name)'s \(build.name). It's on their page in People.", .restoreCollection(id: made.id, before: made.before))
+        } catch let problem as CollectionBuild.Problem {
+            throw DeviceSourceError.invalid("The brain \(problem.reason).")
+        }
+    }
 }

@@ -107,12 +107,8 @@ struct BoardView: View {
 
     private func header(_ now: Date) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            // The brand's display serif: New York, the system's own. Future's expanded width is
-            // wider, so it is set a size down to keep the date on one line at the default text size;
-            // it still wraps at larger sizes.
             Text(now, format: .dateTime.weekday(.wide).day().month(.wide))
-                .font(BrandLook.shared.display(BrandLook.shared.expandedTitles ? .title : .largeTitle,
-                                               weight: .semibold))
+                .font(BrandLook.shared.display(.largeTitle, weight: .bold))
                 .accessibilityIdentifier("board.date")
             Text(now, format: .dateTime.hour().minute())
                 .font(.title2.monospacedDigit())

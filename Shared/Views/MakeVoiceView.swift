@@ -62,7 +62,7 @@ struct MadeVoicesSection: View {
     }
 
     private func hear(_ voice: MadeVoice) {
-        AnswerSpeaker.shared.speak(VoiceSettingsSection.sample, voice: .made(voice, fallback: model.vault.voice.identifier))
+        AnswerSpeaker.shared.hear(VoiceSettingsSection.sample, by: voice, fallback: model.vault.voice.identifier)
     }
 
     private var footer: String {
@@ -154,10 +154,9 @@ struct MakeVoiceView: View {
     @State private var pace: Double
     @State private var pitch: Double
     @State private var kind: MadeVoice.Kind
+    @State private var manner: VoiceManner
     @State private var starter: String
     @State private var confirmDelete = false
-
-    static let sample = "Good morning! Now then, swimming is at half past five on Tuesday, and Ella's party is on Saturday afternoon."
 
     /// The starters, and each private voice whose file is in this build (a debug build only).
     static let starters = KokoroSpeechEngine.offeredVoices
@@ -173,13 +172,14 @@ struct MakeVoiceView: View {
         _pitch = State(initialValue: start.pitch)
         // A Robot saved before it was taken out is edited, and saved, as its plain mix.
         _kind = State(initialValue: start.kind == .robot ? .mix : start.kind)
+        _manner = State(initialValue: start.speakingManner)
         _starter = State(initialValue: voice == nil ? start.name : "")
     }
 
     /// The voice as it stands, with a placeholder name until one is typed.
     private var draft: MadeVoice? {
         MadeVoice(id: id, name: name.isEmpty ? (starter.isEmpty ? "My voice" : starter) : name, parts: parts,
-                  accent: accent, pace: pace, pitch: pitch, kind: kind)
+                  accent: accent, pace: pace, pitch: pitch, kind: kind, manner: manner)
     }
 
     var body: some View {
@@ -211,6 +211,9 @@ struct MakeVoiceView: View {
                 Picker("Accent", selection: $accent) {
                     ForEach(VoiceAccent.allCases) { Text($0.label).tag($0) }
                 }
+                Picker("Way of speaking", selection: $manner) {
+                    ForEach(VoiceManner.allCases) { Text($0.label).tag($0) }
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Pace: \(pace.formatted(.number.precision(.fractionLength(2))))")
                     Slider(value: $pace, in: MadeVoice.paces, step: 0.01) {
@@ -234,7 +237,7 @@ struct MakeVoiceView: View {
             } header: {
                 SectionHeader("How it speaks")
             } footer: {
-                FooterText("The accent decides how words are said, whatever voices are in the mix.")
+                FooterText("The accent decides how words are said, whatever voices are in the mix. The way of speaking adds a short phrase to some answers, such as Now then. The answer is always said word for word, and the screen stays plain.")
             }
             .lookRows()
 
@@ -253,7 +256,7 @@ struct MakeVoiceView: View {
             Section {
                 Button("Hear it") {
                     guard let draft else { return }
-                    AnswerSpeaker.shared.speak(Self.sample, voice: .made(draft, fallback: model.vault.voice.identifier))
+                    AnswerSpeaker.shared.hear(VoiceSettingsSection.sample, by: draft, fallback: model.vault.voice.identifier)
                 }
                 Button(editing == nil ? "Save" : "Save changes") { save() }
                     .disabled(draft == nil)
@@ -328,6 +331,7 @@ struct MakeVoiceView: View {
         accent = starter.accent
         pace = starter.pace
         pitch = starter.pitch
+        manner = starter.speakingManner
     }
 
     private func save() {

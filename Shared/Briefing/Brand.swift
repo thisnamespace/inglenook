@@ -70,11 +70,9 @@ final class BrandLook: @unchecked Sendable {
     var accentInk: Color?
     var onAccent: Color?
     var accentWash: Color?
-    /// True when display titles are set in San Francisco's expanded width, not New York.
-    var expandedTitles = false
 
-    /// The font for a display title: New York, or the look's own.
+    /// The font for a display title: the system's own, in every look (Michael, 26 Dec 2026).
     func display(_ style: Font.TextStyle, weight: Font.Weight) -> Font {
-        expandedTitles ? .system(style, weight: weight).width(.expanded) : .system(style, design: .serif, weight: weight)
+        .system(style, weight: weight)
     }
 }

@@ -205,6 +205,31 @@ public struct MealPlan: Codable, Sendable, Hashable {
         set((meal(on: day, at: slot)?.dishes ?? []) + [dish], on: day, at: slot)
     }
 
+    /// The other dishes at a meal that someone eating this one is down for as well.
+    public func others(than dish: Dish, on day: String, at slot: MealSlot) -> [Dish] {
+        let eaters = Set(dish.eaters)
+        return (meal(on: day, at: slot)?.dishes ?? []).filter { $0.id != dish.id && !eaters.isDisjoint(with: $0.eaters) }
+    }
+
+    /// Whether a dish reads as something different for some of the table, rather than something to go
+    /// with the meal: every other dish its eaters are down for still has someone else having it.
+    public func looksDifferent(_ dish: Dish, on day: String, at slot: MealSlot) -> Bool {
+        let others = others(than: dish, on: day, at: slot)
+        return !others.isEmpty && others.allSatisfy { !Set($0.eaters).isSubset(of: dish.eaters) }
+    }
+
+    /// Adds a dish or saves a change to it. With `instead`, its eaters have it instead of the other
+    /// dishes at that meal, and a dish nobody is left having comes off the plan.
+    public mutating func put(_ dish: Dish, on day: String, at slot: MealSlot, instead: Bool) {
+        let replaced = instead ? others(than: dish, on: day, at: slot) : []
+        var dishes = meal(on: day, at: slot)?.dishes ?? []
+        if let index = dishes.firstIndex(where: { $0.id == dish.id }) { dishes[index] = dish } else { dishes.append(dish) }
+        let eaters = Set(dish.eaters)
+        let changed = Dictionary(replaced.map { ($0.id, $0.without(eaters)) }, uniquingKeysWith: { first, _ in first })
+        set(dishes.map { changed[$0.id] ?? $0 }, on: day, at: slot)
+        for other in changed.values where other.eaters.isEmpty { remove(dish: other.id) }
+    }
+
     /// Takes a dish off the plan, and unlinks any leftovers made from it.
     public mutating func remove(dish id: UUID) {
         for meal in meals where meal.dishes.contains(where: { $0.id == id }) {
@@ -296,5 +321,20 @@ public struct PortionSizes: Codable, Sendable, Hashable {
     public func size(for person: UUID, at dish: Dish) -> Double {
         if let own = dish.portions[person], own.isFinite, own > 0 { return own }
         return size(for: person)
+    }
+}
+
+extension Dish {
+    /// The dish without these people: their portions and swaps go too.
+    func without(_ people: Set<UUID>) -> Dish {
+        var copy = self
+        copy.eaters.removeAll { people.contains($0) }
+        for person in people { copy.portions[person] = nil }
+        copy.swaps = copy.swaps.compactMap { swap in
+            var kept = swap
+            kept.eaters.removeAll { people.contains($0) }
+            return kept.eaters.isEmpty ? nil : kept
+        }
+        return copy
     }
 }

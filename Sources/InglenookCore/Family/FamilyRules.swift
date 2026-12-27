@@ -19,6 +19,8 @@ public enum FamilyRules {
         /// Added to the first set with Michael's yes (26 Dec 2026): the answer to a request,
         /// children's stars, a child's collection once it is switched on, and who an event is for.
         case requestAnswer, starAward, childCollection, eventOwner
+        /// Shared meals (Michael, 26 Dec 2026): recipes, the week of meals and who eats elsewhere.
+        case recipe, meal, eatsElsewhere
         /// When you are busy, with no title, place or calendar (`BusyTime`).
         case busyTime
         // Never, or not in version 1.
@@ -44,6 +46,9 @@ public enum FamilyRules {
         case .star: .starAward
         case .collection: .childCollection
         case .eventOwner: .eventOwner
+        case .recipe: .recipe
+        case .meal: .meal
+        case .eatsElsewhere: .eatsElsewhere
         }
     }
 
@@ -95,7 +100,7 @@ public enum FamilyRules {
             // The user's switch decides (`OnlyMe.showsBusy`), never a brain.
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")
         case .member, .personTag, .choreAssignee, .sharedFact, .request,
-             .requestAnswer, .starAward, .childCollection, .eventOwner:
+             .requestAnswer, .starAward, .childCollection, .eventOwner, .recipe, .meal, .eatsElsewhere:
             // Sharing leaves the house, so it always takes the user's tap (rule 4).
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")
         }

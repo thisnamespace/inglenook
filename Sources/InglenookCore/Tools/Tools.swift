@@ -102,6 +102,14 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
                        arguments: ["person": "a name or label from the profiles in the context, such as Child B",
                                    "field": "one of likes, dislikes, food, allergies, access, memberships",
                                    "text": "a word or two, such as climbing"]),
+        // Collections (Michael, 26 Dec 2026). Only adds: deleting a thing or a collection is the family's own tap.
+        ToolDescriptor(id: CollectionBuild.tool, connector: .profiles, effect: .write,
+                       summary: "Build or add to a family member's collection",
+                       arguments: ["name": "what they collect, such as Lego Botanical",
+                                   "person": "whose it is, as a name or label such as Child B",
+                                   "text": "optional: the things they have, one on each line",
+                                   "wants": "optional: the things they want, one on each line",
+                                   "needs": "optional: the other things in the range, one on each line; only ones you are sure exist"]),
         // Meals (roadmap 2.14). Both add; taking a dish off the plan or deleting a recipe is the family's own tap.
         ToolDescriptor(id: MealProposal.planTool, connector: .meals, effect: .write,
                        summary: "Put a dish on the meal plan",
@@ -346,7 +354,7 @@ public enum ActionValidator {
 /// Every argument name an action takes. Apple's models propose actions through a guided type with
 /// one field per name (`GuidedAction` in the app), so a test keeps this list in step with the tools.
 public enum GuidedActionFields {
-    public static let names = ["title", "start", "end", "person", "eventID", "eventIDs", "calendarIDs", "due", "list", "reminderID", "reminderIDs", "listIDs", "text", "query", "photoIDs", "to", "subject", "body", "name", "checkInID", "firstAsk", "lastAsk", "gap", "field", "day", "slot", "serves", "repeats", "repeatsUntil"]
+    public static let names = ["title", "start", "end", "person", "eventID", "eventIDs", "calendarIDs", "due", "list", "reminderID", "reminderIDs", "listIDs", "text", "query", "photoIDs", "to", "subject", "body", "name", "checkInID", "firstAsk", "lastAsk", "gap", "field", "day", "slot", "serves", "repeats", "repeatsUntil", "wants", "needs"]
 }
 
 /// Small models sometimes propose adding what they were just shown. A proposal to add an event or

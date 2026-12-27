@@ -14,6 +14,7 @@ struct PersonCollectionsSection: View {
     @State private var newName = ""
 
     var body: some View {
+        AskToBuildSection(build: .collection(owner: profile.name, named: nil))
         Section {
             ForEach(model.collections(for: profile)) { collection in
                 NavigationLink { CollectionView(collectionID: collection.id) } label: {
@@ -29,7 +30,7 @@ struct PersonCollectionsSection: View {
         } header: {
             SectionHeader("Collections")
         } footer: {
-            FooterText("What \(profile.name) has, wants and still needs. No AI sees it.")
+            FooterText("What \(profile.name) has, wants and still needs. No AI sees what is in them: only what you type under Ask AI to build it.")
         }
         .lookRows()
     }
@@ -88,6 +89,7 @@ struct CollectionView: View {
             group("Wanted", collection.items.filter { $0.state == .want }, collection)
             group("Still needed", collection.items.filter { $0.state == .missing }, collection)
             group("Has", collection.items.filter { $0.state == .have }, collection)
+            AskToBuildSection(build: .collection(owner: collection.owner, named: collection.name))
             adding(collection)
             Section {
                 ShareLink("Export as a spreadsheet", item: CollectionBook(collections: [collection]).exportCSV())

@@ -32,7 +32,7 @@ struct NowView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 36) {
-                    // The serif, as on the Board's date (docs/design/brand.md).
+                    // A display title, as the Board's date is (docs/design/brand.md).
                     Text(now.formatted(.dateTime.hour().minute()))
                         .font(BrandLook.shared.display(.largeTitle, weight: .semibold))
                         .monospacedDigit()

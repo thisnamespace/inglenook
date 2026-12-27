@@ -859,8 +859,10 @@ final class AccessibilityAuditTests: XCTestCase {
         try auditAtLargeText(app, "A slot, with a dish", into: &findings)
 
         open("Today", in: app)
-        XCTAssertTrue(reveal(app.descendants(matching: .any)["Dinner: Takeaway, for everyone"], in: app, below: true),
-                      "Today shows the day's meals")
+        // Tonight's dish is on Meals' row, in Around the house, since the design pass (26 Dec 2026).
+        XCTAssertTrue(reveal(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals' AND label CONTAINS 'Takeaway'")).firstMatch,
+                             in: app, below: true),
+                      "Today shows tonight's meal")
         try auditAtLargeText(app, "Today, with meals", into: &findings)
 
         // The Board is the family's, so the dish says who it is for.
@@ -1037,10 +1039,13 @@ final class AccessibilityAuditTests: XCTestCase {
         // The new dish is a sheet, which closes back onto the week.
         tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
         settle(app)
+        // Under this week and next week, so a long way down an iPhone at this size.
         // On an iPhone at this size iOS may report the link as a pop-up button, not a button.
-        tapWhenVisible(app.descendants(matching: .any).matching(identifier: "Tracking for this week").firstMatch, in: app)
+        tapWhenVisible(app.descendants(matching: .any).matching(identifier: "Tracking for this week").firstMatch, in: app, reach: 20)
         settle(app)
-        XCTAssertTrue(reveal(app.staticTexts["Different fruit, veg and pulses"], in: app, below: true), "The week counts variety")
+        // At this size on an iPhone the row is one text, "Different fruit, veg and pulses, 3" (`ValueRow`).
+        XCTAssertTrue(reveal(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Different fruit, veg and pulses'")).firstMatch,
+                             in: app, below: true, reach: 12), "The week counts variety")
         XCTAssertFalse(app.staticTexts["Calories"].exists, "No figure is shown for a child")
         try auditAtLargeText(app, "Tracking for the week", into: &findings)
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
@@ -1111,6 +1116,9 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         let calories = app.switches["Calories"].firstMatch
         tapWhenVisible(calories.switches.firstMatch.exists ? calories.switches.firstMatch : calories, in: app)
+        // A tap on the words of a tall row can miss its switch, and the week then offers no tracking.
+        if calories.value as? String != "1" { calories.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        XCTAssertEqual(calories.value as? String, "1", "Calories is switched on")
         settle(app)
 
         backToSettings()
@@ -1139,13 +1147,14 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
         settle(app)
         // On an iPhone at this size iOS may report the link as a pop-up button, not a button.
-        tapWhenVisible(app.descendants(matching: .any).matching(identifier: "Tracking for this week").firstMatch, in: app)
+        tapWhenVisible(app.descendants(matching: .any).matching(identifier: "Tracking for this week").firstMatch, in: app, reach: 20)
         settle(app)
         let ate = app.switches["I ate Cottage pie"].firstMatch
         tapWhenVisible(ate.switches.firstMatch.exists ? ate.switches.firstMatch : ate, in: app)
         tapWhenVisible(app.buttons["Copy Cottage pie for my diet app"].firstMatch, in: app)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Copied: Cottage pie:'")).firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Calories today: Planned' AND label ENDSWITH 'eaten 1,750 kcal (from Diet app)'")).firstMatch.waitForExistence(timeout: 5),
+        // Under the meals, so out of the list on an iPhone at this size until it is scrolled to.
+        XCTAssertTrue(reveal(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Calories today: Planned' AND label ENDSWITH 'eaten 1,750 kcal (from Diet app)'")).firstMatch, in: app, below: true, reach: 8),
                       "Planned shows beside what Health says was eaten")
         try auditAtLargeText(app, "Tracking with Apple Health", into: &findings)
         app.swipeUp()
@@ -1690,6 +1699,9 @@ final class AccessibilityAuditTests: XCTestCase {
                    app.tabBars.firstMatch.frame.intersects(element.frame) {
                     return true
                 }
+                // And the Ask bar above it, as in the other audits: "Sit with me" and "Rough day?" sit
+                // under it on an iPhone, and failed in plain ink (27 Dec 2026).
+                if issue.auditType == .contrast, let element = issue.element, self.underAskBar(element, in: app) { return true }
                 // Today's count under the check-ins, "0 of 1 done". On an iPad mini the audit fails
                 // its contrast every time, also when asked again after a pause, yet its pixels in a
                 // screenshot are black (0, 0, 0) on (242, 242, 247), about 18 to 1 (22 Dec 2026).
@@ -1856,11 +1868,11 @@ final class AccessibilityAuditTests: XCTestCase {
     /// Finds text that may have scrolled out of a list: up a little, then back down. Unlike `bring`,
     /// it needs the element to exist, not to be tappable.
     @MainActor
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication, below: Bool = false) -> Bool {
-        for step in 0..<10 {
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication, below: Bool = false, reach: Int = 4) -> Bool {
+        for step in 0..<(reach * 2 + 2) {
             if element.waitForExistence(timeout: 1) { return true }
             // A swipe up shows what is below. `below` looks there first, as for a row on the last day.
-            if (step < 4) != below { app.swipeDown() } else { app.swipeUp() }
+            if (step < reach) != below { app.swipeDown() } else { app.swipeUp() }
         }
         return element.exists
     }
@@ -1875,10 +1887,10 @@ final class AccessibilityAuditTests: XCTestCase {
     /// Scrolls down the screen for a row, then back up it: on a short screen such as an iPad mini's
     /// the last tap may have left the list at its foot, with the next row above (22 Dec 2026).
     @MainActor
-    private func tapWhenVisible(_ element: XCUIElement, in app: XCUIApplication) {
+    private func tapWhenVisible(_ element: XCUIElement, in app: XCUIApplication, reach: Int = 8) {
         var swipes = 0
-        while !(element.waitForExistence(timeout: 1) && Self.canTap(element)) && swipes < 16 {
-            if swipes < 8 { app.swipeUp() } else { app.swipeDown() }
+        while !(element.waitForExistence(timeout: 1) && Self.canTap(element)) && swipes < reach * 2 {
+            if swipes < reach { app.swipeUp() } else { app.swipeDown() }
             swipes += 1
         }
         element.tap()
