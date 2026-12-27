@@ -309,7 +309,13 @@ private struct WindowTabs: View {
         // A tab bar on iPhone; a sidebar on iPad and Mac.
         TabView(selection: selection) {
             // Five tabs is the most an iPhone shows without a "More" tab. Skills live under Settings.
-            Tab("Today", systemImage: "calendar", value: AppTab.today) { TodayView() }
+            // "-InglenookConversationFirst YES" in a debug build: the conversation-first home screen
+            // in Today's place, to judge it by (`ConversationHome`). Today for everyone else.
+            if ConversationHome.isOn {
+                Tab("Home", systemImage: "house", value: AppTab.today) { ConversationHomeView() }
+            } else {
+                Tab("Today", systemImage: "calendar", value: AppTab.today) { TodayView() }
+            }
             Tab("To do", systemImage: "checklist", value: AppTab.toDo) { ToDoView(findRequest: findRequest) }
             Tab("Board", systemImage: "rectangle.grid.2x2", value: AppTab.board) { BoardView() }
             Tab("Ask", systemImage: "bubble.left", value: AppTab.ask) { AskView() }
