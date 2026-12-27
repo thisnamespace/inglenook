@@ -172,7 +172,7 @@ struct SettingsView: View {
                     // How long Ask's conversation lasts across a lock (Michael's decision, 24 Dec 2026).
                     // The label is its own text, so it grows and wraps: a menu picker's own label
                     // measured 0 points high at an accessibility text size in the audit. The picker
-                    // keeps the name for VoiceOver.
+                    // keeps the name too, so its button says what it changes.
                     LabeledContent {
                         Picker("Keep conversations for", selection: Binding(
                             get: { model.vault.app.keepConversations },
@@ -185,7 +185,6 @@ struct SettingsView: View {
                         .labelsHidden()
                     } label: {
                         Text("Keep conversations for")
-                            .accessibilityHidden(true)
                     }
                     .id(SettingsScreen.keep.row)
                     .confirmationDialog("Delete older conversations?", isPresented: Binding(get: { shorter != nil }, set: { if !$0 { shorter = nil } }),
