@@ -14,6 +14,7 @@ struct ProfilesSection: View {
     var body: some View {
         let book = model.vault.profiles
         let untagged = model.vault.people.filter { book.resolve($0) == nil }
+        AskToBuildSection(build: .person(named: nil))
         Section {
             ForEach(book.people) { profile in
                 DeletableProfileRow(profile: profile, isOwner: profile.id == book.owner)
@@ -289,6 +290,8 @@ struct ProfileEditor: View {
 
     private func form(_ profile: FamilyProfile) -> some View {
         Form {
+            AskToBuildSection(build: .person(named: profile.name))
+
             Section {
                 TextField("Name", text: $name)
                     .onSubmit(saveName)
