@@ -25,7 +25,9 @@ struct MadeVoicesSection: View {
     var body: some View {
         Section {
             ForEach(listed) { voice in
-                VoiceRow(voice: voice, made: isMade(voice), reads: reading?.id == voice.id,
+                // Where the model can't run, Apple's voice reads whatever is chosen, so no row is
+                // ticked: the tick would disagree with the Voice picker below.
+                VoiceRow(voice: voice, made: isMade(voice), reads: modelRuns && reading?.id == voice.id,
                          choose: { choose(voice) }, hear: { hear(voice) },
                          change: { changing = voice }, delete: { deleting = voice })
             }
