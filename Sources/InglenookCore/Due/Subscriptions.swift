@@ -162,18 +162,6 @@ public enum SubscriptionReview {
         return found
     }
 
-    /// The question to put to a brain about bringing subscriptions together. It carries each
-    /// service's name, price and period, and nothing else: no reminder title, so no one's name, and
-    /// no dates. Empty when there is nothing to ask about.
-    public static func question(_ items: [DueItem]) -> String? {
-        let lines = subscriptions(items).compactMap { item -> String? in
-            guard let service = item.extras.service?.trimmingCharacters(in: .whitespaces), !service.isEmpty else { return nil }
-            return "- \(service)" + (item.extras.price.map { ": \($0.text)" } ?? "")
-        }.sorted()
-        guard lines.count > 1 else { return nil }
-        return "These are a UK family's subscriptions. Which could be brought together into a bundle or a family plan, or swapped for a cheaper plan that does the same? Give today's UK prices and where each comes from, and say so when you aren't sure.\n" + lines.joined(separator: "\n")
-    }
-
     /// A service's name for comparing: lower case, no punctuation, single spaces.
     static func normalised(_ service: String) -> String {
         service.lowercased()

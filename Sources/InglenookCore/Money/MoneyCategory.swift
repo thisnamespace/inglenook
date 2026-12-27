@@ -1,0 +1,86 @@
+import Foundation
+
+/// What a payment was for, to add up a month. Plain code guesses it from the payee's words; the
+/// person can change one for the sitting, and nothing about it is kept.
+public enum MoneyCategory: String, Sendable, Hashable, CaseIterable, Identifiable, Codable {
+    case groceries
+    case eatingOut
+    case household
+    case subscriptions
+    case transport
+    case shopping
+    case health
+    case children
+    case leisure
+    case cash
+    case fees
+    case transfers
+    case moneyIn
+    case other
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .groceries: "Food shopping"
+        case .eatingOut: "Eating out"
+        case .household: "Home and bills"
+        case .subscriptions: "Subscriptions"
+        case .transport: "Getting about"
+        case .shopping: "Shopping"
+        case .health: "Health"
+        case .children: "Children"
+        case .leisure: "Days out and hobbies"
+        case .cash: "Cash"
+        case .fees: "Fees and interest"
+        case .transfers: "Between your accounts"
+        case .moneyIn: "Money in"
+        case .other: "Other"
+        }
+    }
+
+    /// Counted as spending in a month's total.
+    public var isSpending: Bool { ![.transfers, .moneyIn].contains(self) }
+}
+
+/// Guesses from the payee's words. Generic words, and a few household names any UK statement
+/// carries; never anything learned from the family.
+public enum PayeeRules {
+    static let words: [(MoneyCategory, [String])] = [
+        (.groceries, ["corner shop", "supermarket", "grocer", "greengrocer", "butcher", "baker", "bakery", "farm shop", "market", "food hall",
+                      "tesco", "sainsbury", "asda", "morrisons", "waitrose", "aldi", "lidl", "co op", "coop", "iceland", "ocado"]),
+        (.eatingOut, ["cafe", "coffee", "restaurant", "pizza", "pub", "inn", "bistro", "kitchen", "takeaway", "chippy",
+                      "fish and chips", "burger", "deli", "tea room", "bar"]),
+        (.household, ["energy", "electric", "gas", "water", "council", "insurance", "mobile", "broadband", "telecom",
+                      "rent", "mortgage", "letting", "tv licence", "hardware", "diy", "garden centre"]),
+        (.transport, ["fuel", "petrol", "garage", "rail", "railway", "trains", "bus", "coach", "taxi", "parking", "car park",
+                      "tfl", "toll", "charging", "ev charge"]),
+        (.health, ["pharmacy", "chemist", "dentist", "dental", "doctor", "surgery", "optician", "physio", "clinic"]),
+        (.children, ["school", "nursery", "childcare", "swimschool", "swim school", "toy", "toys", "scouts", "guides"]),
+        (.leisure, ["cinema", "theatre", "museum", "zoo", "leisure", "gym", "pool", "bowling", "tickets", "bookshop", "books"]),
+        (.shopping, ["shop", "store", "stores", "boutique", "clothing", "fashion", "online", "marketplace", "department"])
+    ]
+
+    /// The category for a payment, from its kind and then its payee's words. A subscription
+    /// service Inglenook knows by name counts as a subscription.
+    public static func guess(_ payment: Payment) -> MoneyCategory {
+        switch payment.kind {
+        case .transfer: return .transfers
+        case .cash: return .cash
+        case .fee: return .fees
+        case .moneyIn: return .moneyIn
+        default: break
+        }
+        return guess(payee: payment.payee)
+    }
+
+    /// From the payee's words alone.
+    public static func guess(payee: String) -> MoneyCategory {
+        if SubscriptionGroup.guess(for: payee) != .other { return .subscriptions }
+        let plain = " " + SubscriptionReview.normalised(payee) + " "
+        for (category, list) in words where list.contains(where: { plain.contains(" \($0) ") }) {
+            return category
+        }
+        return .other
+    }
+}
