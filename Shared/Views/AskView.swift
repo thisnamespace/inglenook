@@ -19,6 +19,9 @@ struct AskView: View {
 struct AskPage: View {
     /// True in the sheet the Ask bar opens over Today, To do or the Board.
     let overAnotherScreen: Bool
+    /// Whether the field takes the keyboard as it opens. Nil for the sheet's way, which does; the
+    /// home screen's conversation (`ConversationHomeView`) doesn't.
+    var focusesField: Bool? = nil
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editor: EditorSeed?
@@ -36,7 +39,7 @@ struct AskPage: View {
             // A turn handed over from Break this down or another feature with a brain of its own
             // shows here even when Ask's brain can't run on this phone.
             if model.brainAvailable || !model.exchanges.isEmpty {
-                ConversationThread(question: questionBinding, focusesOnAppear: overAnotherScreen)
+                ConversationThread(question: questionBinding, focusesOnAppear: focusesField ?? overAnotherScreen)
             } else {
                 quickAddForm
             }
