@@ -15,6 +15,12 @@ public struct FamilyState: Codable, Sendable, Equatable {
     public var zone: FamilyZone?
     /// When a sync last found no connection, or iCloud signed out. Cleared by the next one that works.
     public var lastOffline: Date?
+    /// The meal week as it was after the last sync, so the next one finds what changed on this phone
+    /// since. Nil until meals are shared, and again once they are switched off (`FamilyMealSharing`).
+    public var mealsBaseline: MealBook?
+    /// Meals and recipes a brain changed under "Allow and tell me", by record name: they wait for
+    /// the user's tap before the family sees them (rule 4).
+    public var mealsHeld: Set<String> = []
 
     public init(replica: FamilyReplica? = nil, sharing: FamilySharingChoices = FamilySharingChoices(),
                 zone: FamilyZone? = nil, lastOffline: Date? = nil) {
@@ -24,7 +30,7 @@ public struct FamilyState: Codable, Sendable, Equatable {
         self.lastOffline = lastOffline
     }
 
-    enum CodingKeys: String, CodingKey { case replica, sharing, zone, lastOffline }
+    enum CodingKeys: String, CodingKey { case replica, sharing, zone, lastOffline, mealsBaseline, mealsHeld }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -32,13 +38,16 @@ public struct FamilyState: Codable, Sendable, Equatable {
         sharing = (try? c.decodeIfPresent(FamilySharingChoices.self, forKey: .sharing)) ?? FamilySharingChoices()
         zone = try? c.decodeIfPresent(FamilyZone.self, forKey: .zone)
         lastOffline = try? c.decodeIfPresent(Date.self, forKey: .lastOffline)
+        mealsBaseline = try? c.decodeIfPresent(MealBook.self, forKey: .mealsBaseline)
+        mealsHeld = (try? c.decodeIfPresent(Set<String>.self, forKey: .mealsHeld)) ?? []
     }
 
     /// The replica isn't `Equatable`: two states are the same when they encode the same. Its
     /// dictionaries encode in no fixed order, so the same family read back may count as changed,
     /// which costs only an extra save.
     public static func == (lhs: FamilyState, rhs: FamilyState) -> Bool {
-        guard lhs.sharing == rhs.sharing, lhs.zone == rhs.zone, lhs.lastOffline == rhs.lastOffline else { return false }
+        guard lhs.sharing == rhs.sharing, lhs.zone == rhs.zone, lhs.lastOffline == rhs.lastOffline,
+              lhs.mealsBaseline == rhs.mealsBaseline, lhs.mealsHeld == rhs.mealsHeld else { return false }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         return (try? encoder.encode(lhs.replica)) == (try? encoder.encode(rhs.replica))
