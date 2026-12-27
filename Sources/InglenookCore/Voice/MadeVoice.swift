@@ -11,6 +11,9 @@ import Foundation
 // ships: it sits in the git-ignored `VoiceModel/private/`, only a debug build reads it, and
 // `scripts/private-voices.sh` stops a TestFlight or App Store build while it is there. Deleting the file
 // and building again takes it back, and a voice whose file is gone speaks as Crisp and cheerful.
+//
+// A voice pack (`Kind.pack`, `VoicePack`) is one the user brings in a file and confirms they may use.
+// Inglenook ships none, hosts none, and still can't make one from a recording.
 
 /// One of the voices that come with Inglenook. The four the model's own notes grade lowest are left out.
 public enum BuiltInVoice: String, Codable, Sendable, CaseIterable, Identifiable {
@@ -58,11 +61,13 @@ public struct MadeVoice: Codable, Sendable, Hashable, Identifiable {
         case family
         /// The second private voice, `VoiceModel/private/family-male.json`, "Family voice 2". The same rules.
         case familyMale
+        /// A voice brought in a file (`VoicePack`). It speaks with the pack's own numbers.
+        case pack
 
         /// The file in `VoiceModel/private/` this kind may use, without ".json".
         public var privateFile: String? {
             switch self {
-            case .mix, .robot: nil
+            case .mix, .robot, .pack: nil
             case .family: "family"
             case .familyMale: "family-male"
             }
@@ -88,11 +93,15 @@ public struct MadeVoice: Codable, Sendable, Hashable, Identifiable {
     public var kind: Kind
     /// How it carries itself, chosen in Make a voice. Nil uses the one its starter comes with (`speakingManner`).
     public var manner: VoiceManner?
+    /// What the pack holds, for a voice brought in a file. Deleted with the voice.
+    public internal(set) var pack: VoicePack?
 
     /// Nil with no voice in it.
     public init?(id: UUID = UUID(), name: String, parts: [Part], accent: VoiceAccent? = nil, pace: Double = 1, pitch: Double = 1,
-                 kind: Kind = .mix, manner: VoiceManner? = nil) {
+                 kind: Kind = .mix, manner: VoiceManner? = nil, pack: VoicePack? = nil) {
+        guard kind != .pack || pack != nil else { return nil }
         self.kind = kind
+        self.pack = kind == .pack ? pack : nil
         self.manner = manner
         var seen: Set<BuiltInVoice> = []
         let kept = parts.filter { seen.insert($0.voice).inserted }.prefix(Self.mostParts).map { Part($0.voice, $0.amount) }
@@ -106,7 +115,7 @@ public struct MadeVoice: Codable, Sendable, Hashable, Identifiable {
         self.pitch = pitch.isFinite ? min(max(pitch, Self.pitches.lowerBound), Self.pitches.upperBound) : 1
     }
 
-    enum CodingKeys: String, CodingKey { case id, name, parts, accent, pace, pitch, kind, manner }
+    enum CodingKeys: String, CodingKey { case id, name, parts, accent, pace, pitch, kind, manner, pack }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -118,7 +127,8 @@ public struct MadeVoice: Codable, Sendable, Hashable, Identifiable {
                                     pitch: (try? c.decode(Double.self, forKey: .pitch)) ?? 1,
                                     // A kind from a newer build is a plain mix here.
                                     kind: (try? c.decode(Kind.self, forKey: .kind)) ?? .mix,
-                                    manner: try? c.decodeIfPresent(VoiceManner.self, forKey: .manner)) else {
+                                    manner: try? c.decodeIfPresent(VoiceManner.self, forKey: .manner),
+                                    pack: try? c.decodeIfPresent(VoicePack.self, forKey: .pack)) else {
             throw DecodingError.dataCorruptedError(forKey: .parts, in: c, debugDescription: "No voice in the mix")
         }
         self = voice
@@ -139,6 +149,7 @@ public struct MadeVoice: Codable, Sendable, Hashable, Identifiable {
             guard let row = privateRows[kind], !row.isEmpty else { return nil }
             return row
         case .robot: return nil
+        case .pack: return pack?.style
         case .mix: return Self.mix(shares, of: styles)
         }
     }
@@ -159,7 +170,7 @@ public struct MadeVoice: Codable, Sendable, Hashable, Identifiable {
     /// - Parameter found: the kinds whose rows are in `VoiceModel/private/` in this build.
     public func speaking(with found: Set<Kind>) -> MadeVoice {
         switch kind {
-        case .mix: self
+        case .mix, .pack: self
         case .robot: Self.crispAndCheerful
         case .family, .familyMale: found.contains(kind) ? self : Self.crispAndCheerful
         }
