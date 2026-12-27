@@ -23,6 +23,9 @@ final class FamilyActivity {
     var syncing = false
     /// What went wrong last, in words for the screen.
     var problem: String?
+    /// Why meals or recipes changed here weren't shared at the last sync, such as one about
+    /// someone's allergy. They stay on this phone.
+    var mealsKeptBack: [String] = []
     #if canImport(CloudKit)
     /// An invite the user tapped, waiting for them to choose to join. Tapping the link again brings it back.
     var invite: CKShare.Metadata?
@@ -62,6 +65,9 @@ extension AppModel {
         var family = before
         // While joining, the request is sent again sealed to the keys the family lists now.
         if family.phase == .joining, family.safetyCode != nil { try? family.replica?.requestToJoin() }
+        // Meals changed here since the last sync, if meals are shared, except what waits for a tap.
+        let meals = vault.meals
+        let keptBack = family.shareMealChanges(meals, people: FamilyMealPeople(vault.profiles))
         let report = await family.sync(over: transport, marks: familyMarks)
         familyActivity.syncing = false
         // CloudKit made the requests itself, so this line is how they are listed (rule 1). Held in
@@ -73,7 +79,17 @@ extension AppModel {
             return
         }
         familyActivity.problem = report.offline ? FamilyWords.offline : nil
-        update { $0.family = family }
+        familyActivity.mealsKeptBack = keptBack
+        // What the other phones changed, into the meals as they are now: anything changed here
+        // while the sync was out stays, and goes next time.
+        var latest = vault.meals
+        family.receiveMeals(into: &latest, sharedFrom: meals, people: FamilyMealPeople(vault.profiles))
+        let mealsChanged = latest != vault.meals
+        update { vault in
+            vault.family = family
+            if mealsChanged { vault.meals = latest }
+        }
+        if mealsChanged { syncMealsOutside() }
     }
 
     /// A change to the family on this phone, then a sync so the others see it.
@@ -238,6 +254,35 @@ extension AppModel {
     func familyRequestAnswered(_ item: PendingAction, accepted: Bool) {
         guard item.proposer == .family else { return }
         Task { _ = await changeFamily { try $0.replica?.answer(item.action.id, accepted ? .accepted : .declined) } }
+    }
+
+    // MARK: Meals
+
+    /// Switches sharing the meal week on or off on this phone, then syncs. On takes in the family's
+    /// meals and adds this phone's others.
+    func setFamilyMeals(_ on: Bool) async {
+        guard vault.family?.replica != nil else { return }
+        update { $0.family?.setSharingMeals(on) }
+        await syncFamily()
+    }
+
+    /// A brain changed the meals under "Allow and tell me" (or on a tap of Confirm): what changed
+    /// waits for the user's Share before the family sees it (rule 4).
+    func holdFamilyMeals(from old: MealBook) {
+        guard vault.family?.sharing.meals == true else { return }
+        let new = vault.meals
+        let people = FamilyMealPeople(vault.profiles)
+        update { $0.family?.holdMealChanges(from: old, to: new, people: people) }
+    }
+
+    /// The user taps Share on the meals a brain changed.
+    func shareHeldFamilyMeals() async {
+        let book = vault.meals
+        let people = FamilyMealPeople(vault.profiles)
+        var keptBack: [String] = []
+        update { keptBack = $0.family?.shareHeldMeals(book, people: people) ?? [] }
+        familyActivity.mealsKeptBack = keptBack
+        await syncFamily()
     }
 
     // MARK: Leaving

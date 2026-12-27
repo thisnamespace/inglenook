@@ -186,6 +186,8 @@ struct MealWeekView: View {
             }
             .lookRows()
 
+            FamilyHeldMealsSection()
+
             // This week starts with today (design pass, 26 Dec 2026, `WeekFromToday`): the days gone
             // wait closed at the end, and with fewer than three days left next week's start follows.
             // Any other week is whole.

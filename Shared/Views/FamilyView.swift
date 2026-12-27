@@ -188,6 +188,7 @@ private struct FamilyMemberSections: View {
         requests
         people
         matches
+        FamilyMealsChoiceSection()
         invite
         sync
         leave
