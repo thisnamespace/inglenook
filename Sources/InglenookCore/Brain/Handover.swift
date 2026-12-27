@@ -20,15 +20,24 @@ public struct Handover: Sendable, Equatable {
 
     /// The hand-over once the shield has been through the question, the conversation and the context,
     /// as every cloud request's words are. Throws, with nothing to share, when a step fails.
+    /// - Parameter questionTyped: the user typed or said the question in Ask, so a price in it stays
+    ///   (`CloudWords.questionTyped`).
     public static func make(question: String, conversation: Conversation, context: [ContextItem], policy: AccessPolicy,
-                            shield: CloudShield, model: (@Sendable (String) async throws -> ShieldModelResult)?) async throws -> Handover {
+                            shield: CloudShield, questionTyped: Bool = false,
+                            model: (@Sendable (String) async throws -> ShieldModelResult)?) async throws -> Handover {
         // Cut to what a cloud brain may see first, so nothing it may not see reaches the shield's note.
         let visible = shared(context, policy: policy)
         let turns = conversation.turns
         let clean = try await shield.clean(CloudWords(question: question.trimmingCharacters(in: .whitespacesAndNewlines), items: visible,
-                                                      history: turns), model: model)
+                                                      history: turns, questionTyped: questionTyped), model: model)
         // A turn that held only a security code is left out, so the answers no longer pair up and none go.
-        let kept = clean.words.history.count == turns.count ? conversation.withTexts(clean.words.history.map(\.text)) : Conversation()
+        var texts = clean.words.history.map(\.text)
+        // Once answered, the question is also the last thing said, and goes the same way both times.
+        let asked = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        if questionTyped, texts.count == turns.count, let last = turns.lastIndex(where: { $0.role == .user }), turns[last].text == asked {
+            texts[last] = clean.words.question
+        }
+        let kept = texts.count == turns.count ? conversation.withTexts(texts) : Conversation()
         var handover = make(question: clean.words.question, conversation: kept, context: clean.words.items, policy: policy, note: clean.note)
         handover.removed = clean.removed
         handover.labels = clean.labels

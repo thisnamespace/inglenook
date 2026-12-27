@@ -460,7 +460,7 @@ struct BrainSettingsView: View {
                 NavigationLink("What is taken out first") { ShieldRulesView() }
             } footer: {
                 FooterText(brain.kind.leavesDevice
-                    ? "Contact details, account numbers, amounts of money and family names are swapped for labels on this device before anything goes, and put back in the answer. If that can't finish, nothing is sent."
+                    ? "Contact details, account numbers, amounts of money and family names are swapped for labels on this device before anything goes, and put back in the answer. If that can't finish, nothing is sent. A price you type in your question goes as you wrote it."
                     : "Nothing leaves with this brain. A brain off this device gets labels in place of contact details, account numbers and family names.")
             }
             .lookRows()

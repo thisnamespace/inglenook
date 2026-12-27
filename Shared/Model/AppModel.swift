@@ -1601,9 +1601,11 @@ final class AppModel {
         let mark = SendMark()
         do {
             // Earlier turns go only to the brain they were said to: another brain starts afresh.
+            // Only words typed or said in Ask are the user's own question: not Siri's, a Shortcut's
+            // or a screen's such as Break this down, whose price goes as a label (rule 4).
             var result = try await ask(asked, feature: feature, using: settings,
                                        history: conversation.history(brain: settings.kind, policy: policy),
-                                       consentFrom: .ask, mustConfirm: handedOver, sendMark: mark)
+                                       consentFrom: .ask, mustConfirm: handedOver, typed: feature == .ask && !handedOver, sendMark: mark)
             // A refused change never sits under the brain saying it was made ("Adding it now.").
             result.reply = RefusedChangeWords.reply(
                 result.reply, refused: result.refused.count,
@@ -1933,10 +1935,13 @@ final class AppModel {
     /// - Parameter ownThreadSawOthers: for a conversation held outside Ask, such as Sit with me's:
     ///   whether its earlier turns were answered from another person's words. That caller keeps
     ///   track from `AskResult.sawOthers`, and Ask's own thread is left alone.
+    /// - Parameter typed: the user typed or said the question in Ask, so a price in it goes to a
+    ///   brain off the device as written (Michael's answer 95, 27 Dec 2026). Every other amount,
+    ///   in the context, the earlier turns or words someone else wrote, is still taken out.
     func ask(_ question: String, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
              fromSkill skill: Skill? = nil, history: [ConversationTurn] = [],
              consentFrom origin: ConsentOrigin? = nil, mustConfirm: Bool = false,
-             ownThreadSawOthers: Bool? = nil, sendMark: SendMark? = nil) async throws -> AskResult {
+             ownThreadSawOthers: Bool? = nil, typed: Bool = false, sendMark: SendMark? = nil) async throws -> AskResult {
         let feature = skill != nil ? .skills : feature
         let settings = brain ?? self.brain(for: feature)
         let kind = settings.kind
@@ -1970,7 +1975,8 @@ final class AppModel {
         var shielded: CloudShielded?
         if let shield = vault.cloudShield(for: kind) {
             if ownThreadSawOthers == nil, skill == nil { doing(.checkingWords) }
-            shielded = try await shield.clean(CloudWords(question: question, items: visible, history: history), model: shieldStep)
+            shielded = try await shield.clean(CloudWords(question: question, items: visible, history: history,
+                                                         questionTyped: typed && skill == nil), model: shieldStep)
             guard stillOpen(mark) else { throw LockedMeanwhile() }
         }
         if ownThreadSawOthers == nil, skill == nil { doing(.asking(kind.name)) }
@@ -2195,12 +2201,14 @@ final class AppModel {
     /// share into the Claude app. Nil before the first question.
     /// Throws a `CloudShieldStop`, with nothing to share, when the shield can't pass the words.
     func handover() async throws -> Handover? {
-        guard state == .unlocked, let question = exchanges.last(where: { !$0.pasted })?.question else { return nil }
+        guard state == .unlocked, let last = exchanges.last(where: { !$0.pasted }) else { return nil }
+        let question = last.question
         let mark = openMark
         let items = await context(for: question).items
         guard stillOpen(mark) else { return nil }
         let made = try await Handover.make(question: question, conversation: conversation, context: items, policy: vault.policy,
-                                           shield: vault.appShield(), model: shieldStep)
+                                           shield: vault.appShield(), questionTyped: last.feature == .ask && !last.handedOver,
+                                           model: shieldStep)
         guard stillOpen(mark) else { return nil }
         return made
     }
