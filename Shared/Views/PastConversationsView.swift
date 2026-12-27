@@ -11,6 +11,8 @@ struct PastConversationsView: View {
     /// Mine or Family, once there is a family (stage 3, switched off in this build).
     @State private var shelfShown: ConversationShelf.Shelf = .mine
     @State private var sharing: SharingCheck?
+    /// A shared conversation waiting for the delete dialog's yes (Michael's decision 107, 27 Dec 2026).
+    @State private var deletingShared: PastConversation?
 
     private struct SharingCheck: Identifiable {
         let id: PastConversation.ID
@@ -88,6 +90,24 @@ struct PastConversationsView: View {
         .searchable(text: $query, prompt: "Search what was said")
         .sheet(item: $choosing) { TidyConversationsView(conversations: $0.conversations) }
         .sheet(item: $sharing) { ShareConversationView(id: $0.id, check: $0.check) }
+        .confirmationDialog(FamilyConversationWords.deleteTitle, isPresented: Binding(
+            get: { deletingShared != nil },
+            set: { if !$0 { deletingShared = nil } }), titleVisibility: .visible, presenting: deletingShared) { conversation in
+            Button("Delete", role: .destructive) { model.deletePastConversation(conversation.id) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text(FamilyConversationWords.deleteMessage)
+        }
+    }
+
+    /// A conversation of your own goes to Recently deleted at once. A shared one asks first, since
+    /// deleting it takes it out of iCloud for the family.
+    private func delete(_ conversation: PastConversation) {
+        if conversation.family == nil {
+            model.deletePastConversation(conversation.id)
+        } else {
+            deletingShared = conversation
+        }
     }
 
     private func list(_ conversations: [PastConversation], title: String?) -> some View {
@@ -102,7 +122,7 @@ struct PastConversationsView: View {
                 .tint(.primary)
                 .accessibilityHint("Opens it in Ask, to carry on")
                 .swipeActions(edge: .trailing) {
-                    Button("Delete", role: .destructive) { model.deletePastConversation(conversation.id) }
+                    Button("Delete", role: .destructive) { delete(conversation) }
                 }
                 .swipeActions(edge: .leading) { pin(conversation) }
                 .contextMenu {
@@ -114,7 +134,7 @@ struct PastConversationsView: View {
                             }
                         }
                     }
-                    Button("Delete", systemImage: "trash", role: .destructive) { model.deletePastConversation(conversation.id) }
+                    Button("Delete", systemImage: "trash", role: .destructive) { delete(conversation) }
                 }
             }
         } header: {

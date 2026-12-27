@@ -37,8 +37,10 @@ struct ConversationShelfFamilyTests {
         #expect(check.findings.first { $0.turn == 2 }?.reasons == [.money])
         #expect(check.findings.first { $0.turn == 3 }?.reasons == [.calendar])
         #expect(check.findings.first { $0.turn == 4 }?.reasons == [.others])
-        #expect(check.canShareAll)
-        #expect(check.summary(to: "Alex") == "4 of 5 questions name something Alex can't see.")
+        // A present is never shared, even with Share it all (Michael's decision 106, 27 Dec 2026).
+        #expect(!check.canShareAll)
+        #expect(check.shared(.shareAll, from: Self.sam) == nil)
+        #expect(check.summary(to: "Alex") == "4 of 5 questions name something Alex can't see. A health detail, a security code or a present is never shared, so share it without those.")
     }
 
     @Test func aPlainConversationIsClear() {
