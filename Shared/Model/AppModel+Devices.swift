@@ -7,11 +7,11 @@ import InglenookCore
 extension AppModel {
     /// After unlocking and on coming back to the foreground, never while locked (rule 10).
     func syncDevicesIfOn() {
-        guard !isUITest, state == .unlocked else { return }
         #if DEBUG
         // Only for the two-simulator test against CloudKit's development environment.
         if UserDefaults.standard.bool(forKey: "InglenookMultiDevice") { MultiDevice.debugOverride = true }
         #endif
+        guard !isUITest, state == .unlocked else { return }
         syncOwnDevicesIfOn()
         syncFamilyIfOn()
     }
