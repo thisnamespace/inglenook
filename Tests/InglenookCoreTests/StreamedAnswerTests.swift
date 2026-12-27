@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Testing
 @testable import InglenookCore
 
@@ -48,15 +51,20 @@ struct StreamedAnswerTests {
         }
     }
 
+    private func fields(_ request: URLRequest) throws -> [String: Any] {
+        let body = try #require(request.httpBody)
+        return try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+    }
+
     @Test func askingForAStreamChangesOnlyThat() throws {
         for kind in [BrainKind.claude, .openAI, .ollama] {
             let settings = BrainSettings(kind: kind, ollamaHost: "10.0.0.5:11434")
             let plain = try BrainRequest.make(settings: settings, apiKey: "k", system: "s", user: "u")
             let streamed = try BrainRequest.make(settings: settings, apiKey: "k", system: "s", user: "u", streaming: true)
             #expect(streamed.url == plain.url)
-            var body = try #require(JSONSerialization.jsonObject(with: #require(streamed.httpBody)) as? [String: Any])
+            var body = try fields(streamed)
             #expect(body["stream"] as? Bool == true)
-            var other = try #require(JSONSerialization.jsonObject(with: #require(plain.httpBody)) as? [String: Any])
+            var other = try fields(plain)
             body["stream"] = nil
             other["stream"] = nil
             #expect(NSDictionary(dictionary: body) == NSDictionary(dictionary: other))
