@@ -11,6 +11,8 @@ import SwiftUI
 struct StagePane: View {
     @Environment(AppModel.self) private var model
     @Binding var follower: StageFollower
+    /// A bar under the header, such as the switch at the largest text sizes.
+    var below: AnyView? = nil
     /// Today's own screen, whole, from the Show menu: the stage is in its place on the tab.
     @State private var showingToday = false
 
@@ -33,6 +35,8 @@ struct StagePane: View {
                         showMenu
                     }
                 }
+                .safeAreaInset(edge: .top, spacing: 0) { below }
+                .solidHeader()
                 .settingsWithinReach()
         }
         .sheet(isPresented: $showingToday) {
