@@ -134,6 +134,13 @@ struct BrainRoutingTests {
         #expect(offered.map(\.kind) == [.onDevice, .gemini, .ollama])
     }
 
+    @Test func aModelsIdentifierReadsAsWords() {
+        #expect(BrainRouting.readable("claude-opus-5-5-20270101") == "Claude Opus 5.5")
+        #expect(BrainRouting.readable("gpt-6.2-sol") == "GPT 6.2 Sol")
+        #expect(BrainRouting.readable("gemini-flash-latest") == "Gemini Flash Latest")
+        #expect(BrainRouting.shortLabel(BrainChoice(kind: .claude), in: Vault()) == "Claude")
+    }
+
     @Test func aBrainWithSeveralModelsOffersEach() {
         var vault = Self.vault(standard: .claude)
         vault.brain.model = "claude-opus-5"
@@ -142,6 +149,9 @@ struct BrainRoutingTests {
         #expect(BrainRouting.models(for: .claude, in: vault) == ["claude-opus-5", BrainKind.claude.defaultModel, "claude-haiku-5"])
         #expect(BrainRouting.label(BrainChoice(kind: .claude, model: "claude-haiku-5"), in: vault) == "Claude (Anthropic), claude-haiku-5")
         #expect(BrainRouting.label(BrainChoice(kind: .onDevice), in: vault) == "Apple's on-device brain")
+        // The chip in Ask's box has room for a word or two.
+        #expect(BrainRouting.shortLabel(BrainChoice(kind: .claude, model: "claude-haiku-5"), in: vault) == "Claude Haiku 5")
+        #expect(BrainRouting.shortLabel(BrainChoice(kind: .onDevice), in: vault) == "On device")
         // Removing the key forgets the models it listed.
         vault.setBrainKey(nil, for: .claude)
         #expect(vault.offeredModels(for: .claude).isEmpty)

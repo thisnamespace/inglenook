@@ -479,10 +479,13 @@ final class SpeechInput {
     var onPause: (() -> Void)?
     /// Nothing was said after listening began.
     var onSilence: (() -> Void)?
+    /// Each time more has been heard, with everything heard so far.
+    var onHeard: ((String) -> Void)?
     private var timer: Task<Void, Never>?
 
     private func heard(_ words: String) {
         text = words
+        onHeard?(words)
         guard !words.isEmpty else { return }
         timer?.cancel()
         timer = Task { [weak self] in
@@ -508,6 +511,11 @@ final class SpeechInput {
 
     static let noOnDevice = "This iPhone can't turn speech into text on the device, and Inglenook won't send your voice to Apple's servers. Type your question instead."
     static let noMicrophone = "Microphone access is off for Inglenook. Turn it on in the Settings app, under Privacy & Security, Microphone."
+
+    /// iOS asks once; after that this answers at once. `start` says what to do about a no.
+    func askForMicrophone() async {
+        _ = await AVAudioApplication.requestRecordPermission()
+    }
 
     func start() async {
         guard phase != .listening else { return }

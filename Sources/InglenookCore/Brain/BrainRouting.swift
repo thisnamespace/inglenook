@@ -150,6 +150,38 @@ public enum BrainRouting {
         models(for: choice.kind, in: vault).count > 1 ? "\(choice.kind.name), \(choice.model)" : choice.kind.name
     }
 
+    /// `label` in a word or two, for the chip in Ask's box, beside a symbol that says whether it
+    /// leaves the device: "On device", "Claude Opus 5.5". VoiceOver still reads `label`.
+    public static func shortLabel(_ choice: BrainChoice, in vault: Vault) -> String {
+        let several = models(for: choice.kind, in: vault).count > 1
+        return switch choice.kind {
+        case .onDevice: "On device"
+        case .privateCloud: "Private Cloud"
+        case .claude: several ? readable(choice.model) : "Claude"
+        case .openAI: several ? readable(choice.model) : "ChatGPT"
+        case .gemini: several ? readable(choice.model) : "Gemini"
+        case .ollama: several ? choice.model : "Ollama"
+        }
+    }
+
+    /// A model's identifier as words: "claude-opus-5-5-20270101" is "Claude Opus 5.5". A long number
+    /// is a date and is left out.
+    static func readable(_ model: String) -> String {
+        var words: [String] = []
+        var lastWasNumber = false
+        for part in model.split(separator: "-") {
+            let isNumber = part.allSatisfy(\.isNumber)
+            if isNumber, part.count > 2 { continue }
+            if isNumber, lastWasNumber, let last = words.popLast() {
+                words.append("\(last).\(part)")
+            } else {
+                words.append(part == "gpt" ? "GPT" : part.prefix(1).uppercased() + part.dropFirst())
+            }
+            lastWasNumber = isNumber
+        }
+        return words.isEmpty ? model : words.joined(separator: " ")
+    }
+
     /// The other brains set up that could answer instead, after `tried` couldn't, one for each brain.
     /// Each uses its model under Standard, or else its starting model. Nothing is chosen for the
     /// user: these are offered, one tap each.

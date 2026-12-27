@@ -234,7 +234,7 @@ final class DeviceFlowTests: FlowTestCase {
     func testTheMicSaysHowToAllowItWhenRefused() throws {
         try launch(brain: .scripted, resetting: [.microphone])
         open("Ask")
-        let mic = app.buttons["Speak"].firstMatch
+        let mic = app.buttons["Dictate"].firstMatch
         XCTAssertTrue(mic.waitForExistence(timeout: 5), "Ask has no mic button.")
         mic.tap()
         XCTAssertTrue(answerSystemAlert("Don't Allow"), "iOS didn't ask for the microphone.")

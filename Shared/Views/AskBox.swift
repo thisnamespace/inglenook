@@ -1,0 +1,277 @@
+import InglenookCore
+import SwiftUI
+
+/// Where you ask, at the foot of the conversation: one tall box with your words on top and
+/// everything you can do in a row under them (Michael, 27 Dec 2026: the one-line field felt too
+/// small). Adding something, who answers, dictating, talking, then Send. It grows with what you
+/// type, and it is the system's glass, with solid buttons so that each passes the contrast audit.
+struct AskBox: View {
+    @Binding var question: String
+    var typing: FocusState<Bool>.Binding
+    let placeholder: String
+    /// An answer is on its way, so nothing more can be sent yet.
+    let thinking: Bool
+    let send: () -> Void
+    /// What you said in a spoken conversation, once you pause.
+    let onSpoken: (String) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            TextField(placeholder, text: $question, axis: .vertical)
+                // Fewer lines at the accessibility sizes, where five took most of the screen and
+                // left the thread no room above the box. It scrolls inside itself past them.
+                .lineLimit(typeSize.isAccessibilitySize ? 1...2 : 1...6)
+                .focused(typing)
+                .submitLabel(.send)
+                // A box that grows to several lines turns Return into a new line instead of
+                // submitting, so a new line at the end is taken as Send.
+                // Only in the field being typed in: the Ask tab and the sheet over
+                // another screen share the draft, and one Return must send once.
+                .onChange(of: question) { _, text in
+                    #if os(iOS)
+                    HandsFreeCall.shared.boxChanged(to: text)
+                    #endif
+                    guard typing.wrappedValue, text.hasSuffix("\n") else { return }
+                    question = String(text.dropLast())
+                    send()
+                }
+                .textFieldStyle(.plain)
+                .padding(.horizontal, 18)
+                .padding(.top, 14)
+                .padding(.bottom, 6)
+                // The space round the words is the box too: a tap there starts typing.
+                .background {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { typing.wrappedValue = true }
+                        .accessibilityHidden(true)
+                }
+            HStack(spacing: 0) {
+                AskAddMenu()
+                // At the largest text sizes the name has no room here, so it is in the toolbar.
+                if !typeSize.isAccessibilitySize { AskBrainMenu(short: true) }
+                Spacer(minLength: 4)
+                #if os(iOS)
+                VoiceButtons(text: $question, onSpoken: onSpoken)
+                #endif
+                sendButton
+            }
+            .padding(.horizontal, 6)
+            .padding(.bottom, 6)
+        }
+        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+        // The whole box, for a UI test to know what floats over the thread.
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("ask-box")
+    }
+
+    private var sendButton: some View {
+        Button(action: send) {
+            AskRoundLabel(fill: canSend ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.secondary.opacity(0.25))) {
+                if thinking {
+                    ProgressView()
+                } else {
+                    Image(systemName: "arrow.up")
+                        .foregroundStyle(canSend ? Brand.onTile : Color.primary)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Send")
+        .accessibilityIdentifier("ask-send")
+        .disabled(!canSend)
+    }
+
+    private var canSend: Bool {
+        !thinking && !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+}
+
+/// A symbol in a solid circle, 36 points across and 44 to tap. It grows with the text up to 44, so
+/// that four of them fit in a row on the narrowest iPhone at the largest sizes.
+struct AskRoundLabel<Content: View>: View {
+    var fill = AnyShapeStyle(Brand.tileWash)
+    @ViewBuilder let content: Content
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 36
+    @ScaledMetric(relativeTo: .body) private var symbol: CGFloat = 17
+
+    var body: some View {
+        content
+            .font(.system(size: min(symbol, 24), weight: .medium))
+            .frame(width: min(side, 44), height: min(side, 44))
+            .background(fill, in: .circle)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+    }
+}
+
+/// What you can add from the box without asking a brain: an event, a reminder, or a letter or
+/// picture for Capture to read. Each opens the form it opens elsewhere, where Save is your own tap
+/// (rule 4), and only what is switched on is offered.
+private struct AskAddMenu: View {
+    @Environment(AppModel.self) private var model
+    @State private var opened: Adding?
+
+    private enum Adding: Identifiable {
+        case event(EditorSeed), reminder(ReminderSeed), capture
+        var id: String {
+            switch self {
+            case .event(let seed): "event \(seed.id)"
+            case .reminder(let seed): "reminder \(seed.id)"
+            case .capture: "capture"
+            }
+        }
+    }
+
+    private var addsEvents: Bool { model.vault.policy.allows(.write, on: .calendar) }
+
+    var body: some View {
+        if addsEvents || model.canWriteReminders || model.captureOn {
+            Menu {
+                if addsEvents {
+                    Button("Add event", systemImage: "calendar.badge.plus") {
+                        opened = .event(EditorSeed(draft: model.blankDraft()))
+                    }
+                }
+                if model.canWriteReminders {
+                    Button("Add reminder", systemImage: "checklist") { opened = .reminder(ReminderSeed()) }
+                }
+                if model.captureOn {
+                    Button("Read a letter or photo", systemImage: "text.viewfinder") { opened = .capture }
+                }
+            } label: {
+                AskRoundLabel { Image(systemName: "plus") }
+            }
+            .menuIndicator(.hidden)
+            .buttonStyle(.plain)
+            .tint(.primary)
+            .accessibilityLabel("Add")
+            .accessibilityIdentifier("ask-add")
+            .sheet(item: $opened) { adding in
+                switch adding {
+                case .event(let seed): EventEditorView(seed: seed)
+                case .reminder(let seed): ReminderEditorView(seed: seed)
+                case .capture: CaptureView()
+                }
+            }
+        }
+    }
+}
+
+#if os(iOS)
+/// The two ways to use your voice. Dictate puts what you say in the box, for you to read and send.
+/// Talk starts a hands-free conversation: a pause sends what you said, the answer is read aloud, and
+/// Inglenook listens again. Both are `HandsFreeCall`, which holds the one microphone, so a
+/// conversation carries on across tabs.
+private struct VoiceButtons: View {
+    @Binding var text: String
+    /// Called with what you said once you pause.
+    let onSpoken: (String) -> Void
+    @Environment(\.scenePhase) private var scenePhase
+    /// What was tapped, to start once Apple's speech model has been downloaded.
+    @State private var wanted = Use.talk
+
+    private enum Use { case dictate, talk }
+
+    private var call: HandsFreeCall { .shared }
+    private var speech: SpeechInput { call.speech }
+
+    private var talkTitle: String {
+        switch speech.phase {
+        case .listening where call.isOn: "Stop listening"
+        case _ where call.isOn: "End conversation"
+        case .downloading: "Downloading the speech model…"
+        default: "Talk"
+        }
+    }
+
+    private var talkIcon: String {
+        switch speech.phase {
+        case .listening where call.isOn: "stop.fill"
+        case _ where call.isOn: "waveform.slash"
+        case .downloading: "arrow.down"
+        default: "waveform"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button {
+                Task {
+                    if call.dictating { await call.end() } else { await begin(.dictate) }
+                }
+            } label: {
+                AskRoundLabel(fill: fill(when: call.dictating)) {
+                    Image(systemName: call.dictating ? "stop.fill" : "mic")
+                        .foregroundStyle(call.dictating ? Brand.onTile : Color.primary)
+                }
+            }
+            .accessibilityLabel(call.dictating ? "Stop dictating" : "Dictate")
+            .accessibilityHint(call.dictating ? "" : "Types what you say, for you to send")
+            .accessibilityIdentifier("ask-dictate")
+            Button {
+                Task {
+                    if call.isOn { await call.end() } else { await begin(.talk) }
+                }
+            } label: {
+                AskRoundLabel(fill: fill(when: call.isOn)) {
+                    Image(systemName: talkIcon)
+                        .foregroundStyle(call.isOn ? Brand.onTile : Color.primary)
+                }
+            }
+            .accessibilityLabel(talkTitle)
+            .accessibilityHint(call.isOn ? "" : "A conversation out loud: a pause sends what you said")
+            .accessibilityIdentifier("ask-talk")
+        }
+        .buttonStyle(.plain)
+        .disabled(speech.phase == .downloading)
+        .onChange(of: speech.text) { _, heard in
+            if call.isOn, speech.phase == .listening { text = heard }
+        }
+        // From Siri's "Talk to Inglenook": start listening once Inglenook is unlocked and in front.
+        .onChange(of: IntentInbox.shared.startTalking && scenePhase == .active, initial: true) { _, go in
+            guard go else { return }
+            IntentInbox.shared.startTalking = false
+            Task { await begin(.talk) }
+        }
+        .alert("Download Apple's speech model?", isPresented: Binding(
+            get: { speech.phase == .needsModel },
+            set: { if !$0 { speech.dismissProblem() } }
+        )) {
+            Button("Download") { Task { await speech.downloadModel(); await begin(wanted) } }
+            Button("Not now", role: .cancel) { speech.dismissProblem() }
+        } message: {
+            Text("To turn speech into text on this iPhone, iOS needs Apple's speech model for your language. iOS downloads it from Apple once. No audio or text is sent, and after that it works offline.")
+        }
+        .alert("Can't listen", isPresented: Binding(
+            get: { if case .unavailable = speech.phase { true } else { false } },
+            set: { if !$0 { speech.dismissProblem() } }
+        )) {
+            Button("OK") { speech.dismissProblem() }
+        } message: {
+            if case .unavailable(let message) = speech.phase { Text(message) }
+        }
+    }
+
+    private func fill(when on: Bool) -> AnyShapeStyle {
+        on ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Brand.tileWash)
+    }
+
+    private func begin(_ use: Use) async {
+        wanted = use
+        // The binding and the send outlive this tab being on screen, so the conversation goes on
+        // from any tab.
+        let text = $text
+        switch use {
+        case .dictate:
+            await call.dictate(after: text.wrappedValue) { text.wrappedValue = $0 }
+        case .talk:
+            await call.begin { words in
+                text.wrappedValue = ""
+                onSpoken(words)
+            }
+        }
+    }
+}
+#endif

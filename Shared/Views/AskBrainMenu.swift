@@ -8,6 +8,8 @@ struct AskBrainMenu: View {
     @Environment(AppModel.self) private var model
     /// Words beside the arrow, or only the symbol where there is no room for them.
     var symbolOnly = false
+    /// The name in a word or two, in Ask's box, where it shares a row with the buttons.
+    var short = false
     @State private var switching: BrainChoice?
     @State private var opened: Screen?
 
@@ -56,7 +58,7 @@ struct AskBrainMenu: View {
             } else {
                 HStack(spacing: 4) {
                     Image(systemName: Self.symbol(current.kind))
-                    Text(name).lineLimit(1)
+                    Text(short ? BrainRouting.shortLabel(current, in: vault) : name).lineLimit(1)
                     Image(systemName: "chevron.up.chevron.down").font(.caption2)
                 }
                 .font(.footnote.weight(.medium))

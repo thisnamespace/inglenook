@@ -52,7 +52,7 @@ struct AskPage: View {
         .toolbar {
             // In the sheet the trailing place is Done's, so these sit on the leading side.
             ToolbarItemGroup(placement: overAnotherScreen ? .cancellationAction : .primaryAction) {
-                // At the largest text sizes the name has no room over the field, so it is a symbol here.
+                // At the largest text sizes the name has no room in the box, so it is a symbol here.
                 if typeSize.isAccessibilitySize { AskBrainMenu(symbolOnly: true) }
                 if model.vault.app.keepConversations != .untilLock {
                     NavigationLink { PastConversationsView() } label: {
@@ -140,7 +140,6 @@ struct AskPage: View {
 /// and To do, with their swipes and menus.
 /// Held in memory while unlocked. A lock keeps it in the vault for as long as Settings says (`KeptThread`).
 struct ConversationThread: View {
-    @ScaledMetric(relativeTo: .body) private var sendSide: CGFloat = 30
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var question: String
@@ -331,11 +330,11 @@ struct ConversationThread: View {
             // A bar, not a plain inset: the thread fades out under it as it does under the tab bar,
             // so words scrolling past don't read through the glass and into the field.
             .safeAreaBar(edge: .bottom) {
-                // The field and Send float over the thread on the system's glass, as the tab bar
-                // below them does. The glass is the system's own: nothing here imitates it.
+                // The box floats over the thread on the system's glass, as the tab bar below it
+                // does. The glass is the system's own: nothing here imitates it.
                 VStack(alignment: .trailing, spacing: 8) {
                 // Part of Extra support: type or say everything on your mind, then sort it into
-                // tasks. In words, over the field, and only once there is something to sort: a
+                // tasks. In words, over the box, and only once there is something to sort: a
                 // list symbol in the toolbar didn't say what it opened, and a word there sits on
                 // glass and fails the contrast audit.
                 if model.brainAvailable(for: .breakDown), model.extraSupport.has(.breakDown),
@@ -353,65 +352,11 @@ struct ConversationThread: View {
                     .foregroundStyle(Brand.onTile)
                     .accessibilityHint("Turns what you have typed into separate tasks for you to confirm")
                 }
-                // Who this goes to, and which model, where you are about to send it.
-                if !typeSize.isAccessibilitySize {
-                    AskBrainMenu()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, -6)
-                }
-                GlassEffectContainer(spacing: 8) {
-                    HStack(alignment: .bottom, spacing: 8) {
-                        HStack(alignment: .bottom, spacing: 4) {
-                            TextField(model.exchanges.isEmpty ? "What's on this week?" : "Reply", text: $question, axis: .vertical)
-                                // Fewer lines at the accessibility sizes, where five took most of
-                                // the screen and left the thread no room above the field. The
-                                // field scrolls inside itself past them.
-                                .lineLimit(typeSize.isAccessibilitySize ? 1...2 : 1...5)
-                                .focused($typing)
-                                .submitLabel(.send)
-                                // A box that grows to several lines turns Return into a new line instead of
-                                // submitting, so a new line at the end is taken as Send.
-                                // Only in the field being typed in: the Ask tab and the sheet over
-                                // another screen share the draft, and one Return must send once.
-                                .onChange(of: question) { _, text in
-                                    guard typing, text.hasSuffix("\n") else { return }
-                                    question = String(text.dropLast())
-                                    send()
-                                }
-                                .textFieldStyle(.plain)
-                                .padding(.vertical, 11)
-                            StopReadingButton()
-                            #if os(iOS)
-                            MicButton(text: $question) { words in
-                                sendUnlessDistressed(words) { Task { await model.say(words, spoken: true) } }
-                            }
-                            #endif
-                        }
-                        .padding(.leading, 16)
-                        .padding(.trailing, 6)
-                        .frame(minHeight: 44)
-                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
-
-                        Button(action: send) {
-                            Group {
-                                if thinking {
-                                    ProgressView()
-                                } else {
-                                    Image(systemName: "arrow.up")
-                                        .font(.body.weight(.semibold))
-                                }
-                            }
-                            // With the button's own padding this comes to 44 points each way, and
-                            // it grows with the text beside it, up to a point.
-                            .frame(width: min(sendSide, 44), height: min(sendSide, 44))
-                        }
-                        // Solid, not glass: a symbol on glass fails the contrast audit.
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.circle)
-                        .foregroundStyle(Brand.onTile)
-                        .accessibilityLabel("Send")
-                        .disabled(thinking || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
+                StopReadingButton()
+                AskBox(question: $question, typing: $typing,
+                       placeholder: model.exchanges.isEmpty ? "What's on this week?" : "Reply",
+                       thinking: thinking, send: send) { words in
+                    sendUnlessDistressed(words) { Task { await model.say(words, spoken: true) } }
                 }
                 }
                 .padding(.horizontal)
@@ -773,97 +718,6 @@ struct ThinkingRow: View {
         .accessibilityElement(children: .combine)
     }
 }
-
-#if os(iOS)
-/// Starts a hands-free conversation: a pause sends what you said, the answer is read aloud, and
-/// Inglenook listens again. The conversation itself is `HandsFreeCall`, so it carries on across tabs.
-/// What's heard fills the question box while you speak.
-struct MicButton: View {
-    @Binding var text: String
-    /// Called with what you said once you pause.
-    let onSpoken: (String) -> Void
-    @Environment(\.scenePhase) private var scenePhase
-
-    private var call: HandsFreeCall { .shared }
-    private var speech: SpeechInput { call.speech }
-
-    private var title: String {
-        switch speech.phase {
-        case .listening: "Stop listening"
-        case _ where call.isOn: "End conversation"
-        case .downloading: "Downloading the speech model…"
-        default: "Speak"
-        }
-    }
-
-    private var icon: String {
-        switch speech.phase {
-        case .listening: "stop.circle.fill"
-        case _ where call.isOn: "waveform.circle.fill"
-        case .downloading: "arrow.down.circle"
-        default: "mic"
-        }
-    }
-
-    var body: some View {
-        Button {
-            Task {
-                if call.isOn {
-                    await call.end()
-                } else {
-                    await begin()
-                }
-            }
-        } label: {
-            // Full-contrast text, wrapping at large sizes: the accent colour on its own falls just under the threshold.
-            Image(systemName: icon)
-                .imageScale(.large)
-                .frame(minWidth: 36, minHeight: 44)
-                .contentShape(Rectangle())
-                .accessibilityLabel(title)
-        }
-        .buttonStyle(.borderless)
-        .tint(.primary)
-        .disabled(speech.phase == .downloading)
-        .onChange(of: speech.text) { _, heard in
-            if speech.phase == .listening { text = heard }
-        }
-        // From Siri's "Talk to Inglenook": start listening once Inglenook is unlocked and in front.
-        .onChange(of: IntentInbox.shared.startTalking && scenePhase == .active, initial: true) { _, go in
-            guard go else { return }
-            IntentInbox.shared.startTalking = false
-            Task { await begin() }
-        }
-        .alert("Download Apple's speech model?", isPresented: Binding(
-            get: { speech.phase == .needsModel },
-            set: { if !$0 { speech.dismissProblem() } }
-        )) {
-            Button("Download") { Task { await speech.downloadModel(); await begin() } }
-            Button("Not now", role: .cancel) { speech.dismissProblem() }
-        } message: {
-            Text("To turn speech into text on this iPhone, iOS needs Apple's speech model for your language. iOS downloads it from Apple once. No audio or text is sent, and after that it works offline.")
-        }
-        .alert("Can't listen", isPresented: Binding(
-            get: { if case .unavailable = speech.phase { true } else { false } },
-            set: { if !$0 { speech.dismissProblem() } }
-        )) {
-            Button("OK") { speech.dismissProblem() }
-        } message: {
-            if case .unavailable(let message) = speech.phase { Text(message) }
-        }
-    }
-
-    private func begin() async {
-        // The binding and the send outlive this tab being on screen, so the conversation goes on
-        // from any tab.
-        let text = $text
-        await call.begin { words in
-            text.wrappedValue = ""
-            onSpoken(words)
-        }
-    }
-}
-#endif
 
 /// One event, reminder or fact an answer talks about. Events and reminders are the real rows from
 /// Today and To do, found by id in what Inglenook has read, so the brain can't make one up or
