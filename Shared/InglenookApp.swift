@@ -124,10 +124,14 @@ struct OpenTabAction {
 @MainActor
 @Observable
 final class WindowTab {
-    var selected: AppTab
+    /// With the conversation-first home screen there is no Ask tab: whatever opens Ask opens Home,
+    /// where the conversation is.
+    var selected: AppTab {
+        didSet { if ConversationHome.isOn, selected == .ask { selected = .today } }
+    }
 
     init(_ selected: AppTab) {
-        self.selected = selected
+        self.selected = ConversationHome.isOn && selected == .ask ? .today : selected
     }
 }
 
@@ -180,8 +184,8 @@ struct InglenookCommands: Commands {
 
     var body: some Commands {
         CommandMenu("Go") {
-            ForEach(Array(AppTab.allCases.enumerated()), id: \.element) { index, tab in
-                Button(tab.title) { selectedTab?.wrappedValue = tab }
+            ForEach(Array(AppTab.shown.enumerated()), id: \.element) { index, tab in
+                Button(tab == .today && ConversationHome.isOn ? "Home" : tab.title) { selectedTab?.wrappedValue = tab }
                     .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
                     .disabled(selectedTab == nil)
             }
@@ -281,6 +285,11 @@ enum AppTab: Hashable, CaseIterable {
     }
 }
 
+extension AppTab {
+    /// The tabs there are. The conversation-first home screen does Ask's job, so Ask has none.
+    static var shown: [AppTab] { allCases.filter { !($0 == .ask && ConversationHome.isOn) } }
+}
+
 struct MainTabs: View {
     @Environment(AppModel.self) private var model
 
@@ -313,15 +322,19 @@ private struct WindowTabs: View {
             // in Today's place, to judge it by (`ConversationHome`). Today for everyone else.
             if ConversationHome.isOn {
                 Tab("Home", systemImage: "house", value: AppTab.today) { ConversationHomeView() }
+                    // As on Ask below, whose place it takes.
+                    .badge(model.pending.count)
             } else {
                 Tab("Today", systemImage: "calendar", value: AppTab.today) { TodayView() }
             }
             Tab("To do", systemImage: "checklist", value: AppTab.toDo) { ToDoView(findRequest: findRequest) }
             Tab("Board", systemImage: "rectangle.grid.2x2", value: AppTab.board) { BoardView() }
-            Tab("Ask", systemImage: "bubble.left", value: AppTab.ask) { AskView() }
-                // The changes waiting for a tap, so every tab says something waits, and Settings
-                // too, which has no Ask bar. Inside the app only: nothing shows while locked (rule 10).
-                .badge(model.pending.count)
+            if !ConversationHome.isOn {
+                Tab("Ask", systemImage: "bubble.left", value: AppTab.ask) { AskView() }
+                    // The changes waiting for a tap, so every tab says something waits, and Settings
+                    // too, which has no Ask bar. Inside the app only: nothing shows while locked (rule 10).
+                    .badge(model.pending.count)
+            }
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
         }
         .tabViewStyle(.sidebarAdaptable)

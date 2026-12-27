@@ -348,3 +348,21 @@ enum StageDays {
         return nil
     }
 }
+
+/// The slim strip over the conversation on an iPhone: a day in a few words, with no titles, since it
+/// has one line. "4 things on, 1 clash, 2 overdue". The stage says the rest when it is opened.
+public enum StageStrip {
+    public static func words(day: Date, now: Date, events: [FamilyEvent], clashes: [Clash], reminders: [FamilyReminder],
+                             calendar: Calendar) -> String {
+        let onDay = WeekStrip.events(events, on: day, calendar: calendar)
+        var parts = [onDay.isEmpty ? "Nothing on" : onDay.count == 1 ? "1 thing on" : "\(onDay.count) things on"]
+        let ids = Set(onDay.map(\.id))
+        let clashing = clashes.filter { ids.contains($0.first.id) && ids.contains($0.second.id) }.count
+        if clashing > 0 { parts.append(clashing == 1 ? "1 clash" : "\(clashing) clashes") }
+        if calendar.isDate(day, inSameDayAs: now) {
+            let overdue = ToDoBoardBuilder.build(now: now, reminders: reminders, calendar: calendar).overdueCount
+            if overdue > 0 { parts.append("\(overdue) overdue") }
+        }
+        return parts.joined(separator: ", ")
+    }
+}

@@ -22,6 +22,8 @@ struct AskPage: View {
     /// Whether the field takes the keyboard as it opens. Nil for the sheet's way, which does; the
     /// home screen's conversation (`ConversationHomeView`) doesn't.
     var focusesField: Bool? = nil
+    /// The home screen has the assistant's name here, since it is the whole conversation and not a tab.
+    var title = "Ask"
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editor: EditorSeed?
@@ -44,7 +46,7 @@ struct AskPage: View {
                 quickAddForm
             }
         }
-        .navigationTitle("Ask")
+        .navigationTitle(title)
         // Not in the sheet over another screen, which has its own buttons on the leading side.
         .settingsWithinReach(!overAnotherScreen)
         .toolbar {

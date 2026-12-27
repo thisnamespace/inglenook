@@ -186,6 +186,42 @@ struct StageNothing: View {
     }
 }
 
+extension EnvironmentValues {
+    /// True on the stage while the conversation is beside it, where each change waits with its Confirm.
+    @Entry var conversationIsBeside = false
+}
+
+/// A change waiting for a tap, on the stage. Beside the conversation it is only marked, since Confirm and
+/// Skip are there, and asking twice reads as two changes (Michael, 27 Dec 2026). With the stage on its
+/// own, or no conversation to hold it (Quick add, with no brain), it is the card itself.
+struct StagePendingRow: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.conversationIsBeside) private var beside
+    let item: AppModel.PendingAction
+    let onResult: (String, Bool) -> Void
+    var showsWaitingLabel = false
+
+    /// The conversation lists every change that waits, under its answer or at its foot, once it is a
+    /// conversation at all.
+    static func isOnlyMarked(beside: Bool, model: AppModel) -> Bool {
+        beside && (model.brainAvailable || !model.exchanges.isEmpty)
+    }
+
+    var body: some View {
+        if Self.isOnlyMarked(beside: beside, model: model) {
+            VStack(alignment: .leading, spacing: 4) {
+                if showsWaitingLabel { WaitingForYouLabel().font(.subheadline.weight(.semibold)) }
+                Text(item.summary)
+                Text("Confirm or skip it in the conversation").font(.footnote).foregroundStyle(Brand.inkMuted)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+        } else {
+            PendingRow(item: item, onResult: onResult, showsWaitingLabel: showsWaitingLabel)
+        }
+    }
+}
+
 /// The changes waiting for a tap that have no row of their own on show, above the rows. The same
 /// card, with the same Confirm and Skip, as under the answer.
 struct StageWaitingSection: View {
@@ -198,10 +234,10 @@ struct StageWaitingSection: View {
             Section {
                 if let outcome { Label(outcome, systemImage: "checkmark.circle") }
                 ForEach(items) { item in
-                    PendingRow(item: item) { message, refused in
+                    StagePendingRow(item: item, onResult: { message, refused in
                         feedback = ConfirmFeedback(refused: refused)
                         outcome = message
-                    }
+                    })
                 }
             } header: {
                 WaitingForYouLabel().foregroundStyle(Brand.inkMuted)
@@ -217,6 +253,7 @@ struct StageWaitingSection: View {
 struct StageWaitingAbove<Content: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.conversationIsBeside) private var beside
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -225,7 +262,7 @@ struct StageWaitingAbove<Content: View>: View {
                 List { StageWaitingSection(items: model.pending) }
                     .lookPage()
                     // Room for a card or two; more scroll inside it, so the screen below stays in view.
-                    .frame(maxHeight: typeSize.isAccessibilitySize ? 320 : 240)
+                    .frame(maxHeight: typeSize.isAccessibilitySize ? 320 : StagePendingRow.isOnlyMarked(beside: beside, model: model) ? 150 : 240)
                 Divider()
             }
             content
@@ -260,7 +297,7 @@ private struct StageRowWaiting: View {
     var body: some View {
         if let outcome { Label(outcome, systemImage: "checkmark.circle") }
         ForEach(items) { item in
-            PendingRow(item: item, onResult: { message, refused in
+            StagePendingRow(item: item, onResult: { message, refused in
                 feedback = ConfirmFeedback(refused: refused)
                 outcome = message
             }, showsWaitingLabel: true)

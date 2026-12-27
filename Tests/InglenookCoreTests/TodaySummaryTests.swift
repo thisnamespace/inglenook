@@ -114,4 +114,17 @@ struct TodaySummaryTests {
         #expect(TodaySummary.shortTitle("A title that is far too long to say") == nil)
         #expect(TodaySummary.shortTitle("  ") == nil)
     }
+
+    /// The strip over the conversation on an iPhone: numbers and no titles.
+    @Test func theStripSaysADayInAFewWords() {
+        let events = [event("1", "Swimming", "2026-12-11T07:30:00Z", "2026-12-11T08:15:00Z", who: "Sam"),
+                      event("2", "Piano", "2026-12-11T16:00:00Z", "2026-12-11T16:45:00Z", who: "Ella"),
+                      event("3", "Vet", "2026-12-11T16:30:00Z", "2026-12-11T17:00:00Z", who: "Ella")]
+        func words(_ day: String, _ events: [FamilyEvent]) -> String {
+            StageStrip.words(day: date(day), now: now, events: events, clashes: ClashDetector.clashes(in: events), reminders: [], calendar: utc)
+        }
+        #expect(words("2026-12-11T00:00:00Z", events) == "3 things on, 1 clash")
+        #expect(words("2026-12-11T00:00:00Z", [events[0]]) == "1 thing on")
+        #expect(words("2026-12-12T00:00:00Z", events) == "Nothing on")
+    }
 }

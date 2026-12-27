@@ -24,10 +24,9 @@ enum ConversationHome {
     /// `StageView.names`) opens the stage on that view in UI test mode, for a screenshot with no taps.
     static var stageAsked: String? { argument(after: "-InglenookStageShow") }
 
-    /// "-InglenookStageSplit all" or "conversation" opens the iPhone layout with all of the stage or
-    /// more of the conversation; "-InglenookStageSplit conversation" at the accessibility sizes opens
-    /// on the conversation.
-    static var splitAsked: StageSplit? { argument(after: "-InglenookStageSplit").flatMap(StageSplit.init(rawValue:)) }
+    /// "-InglenookStageSplit all" opens the stage over the conversation on an iPhone, and is what the
+    /// largest text sizes show first. "-InglenookStageSplit conversation" is the conversation.
+    static var stageOpenAsked: Bool? { argument(after: "-InglenookStageSplit").map { $0 == "all" } }
 
     private static func argument(after flag: String) -> String? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -37,46 +36,11 @@ enum ConversationHome {
     #endif
 }
 
-/// How the stage and the conversation share a narrow screen: the stage on top, the conversation
-/// under it. Swiping the stage up gives it all the screen; down gives the conversation more.
-enum StageSplit: String, CaseIterable {
-    case conversation, half, all
-
-    /// The stage's share of the height.
-    var stageShare: CGFloat {
-        switch self {
-        case .conversation: 0.3
-        case .half: 0.5
-        case .all: 1
-        }
-    }
-
-    var moreStage: StageSplit {
-        switch self {
-        case .conversation: .half
-        case .half, .all: .all
-        }
-    }
-
-    var moreConversation: StageSplit {
-        switch self {
-        case .all: .half
-        case .half, .conversation: .conversation
-        }
-    }
-
-    var spoken: String {
-        switch self {
-        case .conversation: "More of the conversation"
-        case .half: "Half and half"
-        case .all: "All of the overview"
-        }
-    }
-}
-
 /// The home screen: the stage and the conversation. Stage on the left and conversation on the right
-/// when wide, as on a call; stage above and conversation below when narrow; and at the largest text
-/// sizes one at a time, with a clear switch between them.
+/// when wide, as on a call. On an iPhone the conversation has the screen, with the stage as a slim strip
+/// over it that opens to the whole of it (Michael, 27 Dec 2026: half each left neither enough room).
+/// At the largest text sizes it is one at a time, with a clear switch between them. A change waits
+/// with its Confirm in the conversation; the stage beside it only marks it, so it isn't asked twice.
 struct ConversationHomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -87,9 +51,10 @@ struct ConversationHomeView: View {
     @State private var follower = StageFollower()
     /// The last answered turn the stage has followed, so each answer moves it once.
     @State private var followed: UUID?
-    @State private var split: StageSplit = .half
+    /// Narrow: whether the stage is open over the conversation.
+    @State private var stageOpen = false
     /// At the largest text sizes, whether the stage is the one on show.
-    @State private var showsStage = true
+    @State private var showsStage = false
     #if DEBUG
     @State private var seedApplied = false
     #endif
@@ -105,19 +70,18 @@ struct ConversationHomeView: View {
                 oneAtATime
             } else if isWide(proxy.size.width) {
                 HStack(spacing: 0) {
-                    stage
+                    stage.environment(\.conversationIsBeside, true)
                     Divider().ignoresSafeArea()
-                    conversation
+                    conversation()
                         .frame(width: conversationWidth(proxy.size.width))
                 }
             } else {
-                stacked(height: proxy.size.height)
+                narrow
             }
         }
-        // While the home screen is up, its conversation shows the consent sheet, not the Ask tab
-        // behind it: one request, one sheet, as with Ask over another screen.
-        .onAppear { model.askingOverAnotherScreen = true }
-        .onDisappear { model.askingOverAnotherScreen = false }
+        // Something was asked, here or from Siri, a to-do or the mark: its answer is what to look at.
+        .onChange(of: model.exchanges.last?.id) { _, turn in if turn != nil { showConversation() } }
+        .onChange(of: IntentInbox.shared.startTalking, initial: true) { _, talk in if talk { showConversation() } }
         .onChange(of: answeredTurn, initial: true) { _, turn in follow(turn) }
         // A new conversation: the stage goes back to today.
         .onChange(of: model.exchanges.isEmpty) { _, empty in
@@ -147,32 +111,42 @@ struct ConversationHomeView: View {
         StagePane(follower: $follower)
     }
 
-    /// Ask, as the tab shows it: the thread, or Quick add with no brain (rule 12).
-    private var conversation: some View {
+    /// Ask, whole, in place of its tab: the thread, or Quick add with no brain (rule 12), what Siri and
+    /// other screens hand over, and the question put back after a lock.
+    private func conversation(strip: Bool = false) -> some View {
         NavigationStack {
-            AskPage(overAnotherScreen: true, focusesField: false)
+            AskPage(overAnotherScreen: false, focusesField: false, title: model.vault.app.assistantName ?? AssistantName.standard)
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if strip { StageStripBar(view: follower.showing) { stageOpen = true } }
+                }
+                .reopensKeptPlace(.ask)
         }
     }
 
-    /// Narrow: the stage on top, the handle, and the conversation under it.
-    private func stacked(height: CGFloat) -> some View {
-        // Tall enough to be a target of its own (44 points), as the accessibility audit asks.
-        let handle: CGFloat = 44
-        let stageHeight = split == .all ? max(height - handle, 0) : max((height - handle) * split.stageShare, 0)
-        return VStack(spacing: 0) {
-            stage
-                .frame(height: stageHeight)
-            StageHandle(split: $split)
-                .frame(height: handle)
-            if split != .all {
-                conversation
-                    .frame(maxHeight: .infinity)
+    private func showConversation() {
+        stageOpen = false
+        showsStage = false
+    }
+
+    /// An iPhone: the conversation, with the stage over it when it is open. The conversation stays
+    /// where it is underneath, so nothing typed or scrolled to is lost.
+    private var narrow: some View {
+        ZStack {
+            conversation(strip: true)
+                .accessibilityHidden(stageOpen)
+            if stageOpen {
+                VStack(spacing: 0) {
+                    stage
+                    StageCloseBar { stageOpen = false }
+                }
+                .background(Brand.page)
+                .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .animation(.snappy, value: split)
+        .animation(.snappy, value: stageOpen)
     }
 
     /// The largest text sizes: one at a time, with a switch that says what it shows.
@@ -196,7 +170,7 @@ struct ConversationHomeView: View {
             if showsStage {
                 stage
             } else {
-                conversation
+                conversation()
             }
         }
     }
@@ -226,9 +200,9 @@ struct ConversationHomeView: View {
     private func applySeed() {
         guard model.isUITest, !seedApplied else { return }
         seedApplied = true
-        if let split = ConversationHome.splitAsked {
-            self.split = split
-            showsStage = split != .conversation
+        if let open = ConversationHome.stageOpenAsked {
+            stageOpen = open
+            showsStage = open
         }
         if let name = ConversationHome.stageAsked,
            let view = StagePicker.view(named: name, in: directory, now: Date(), calendar: .current) {
@@ -238,39 +212,79 @@ struct ConversationHomeView: View {
     #endif
 }
 
-/// The handle between the stage and the conversation on a narrow screen. Swipe up for all of the
-/// stage, down for more of the conversation. VoiceOver adjusts it, and a tap goes back to half.
-struct StageHandle: View {
-    @Binding var split: StageSplit
+/// The slim strip over the conversation on an iPhone: what the stage would show, in a line. A tap or a
+/// pull down opens it. One line at most, cut with an ellipsis, and whole for VoiceOver.
+struct StageStripBar: View {
+    @Environment(AppModel.self) private var model
+    let view: StageView
+    let open: () -> Void
 
     var body: some View {
-        Capsule()
-            .fill(Brand.inkMuted)
-            .frame(width: 40, height: 5)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Brand.page)
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 10)
-                    .onEnded { value in
-                        if value.translation.height < -24 {
-                            split = split.moreStage
-                        } else if value.translation.height > 24 {
-                            split = split.moreConversation
-                        }
-                    }
-            )
-            .onTapGesture { split = .half }
-            .accessibilityElement()
-            .accessibilityLabel("Overview and conversation")
-            .accessibilityValue(split.spoken)
-            .accessibilityHint("Swipe up or down to share the screen differently")
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment: split = split.moreStage
-                case .decrement: split = split.moreConversation
-                @unknown default: break
+        let title = StageTitle.words(view, model: model)
+        let detail = detail
+        Button(action: open) {
+            HStack(spacing: 8) {
+                Text(title)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Color.primary)
+                    .layoutPriority(1)
+                if let detail {
+                    Text(detail).foregroundStyle(Brand.inkMuted)
                 }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down")
+                    .foregroundStyle(Brand.inkMuted)
             }
+            .font(.subheadline)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .padding(.horizontal)
+            // A target of its own (44 points), as the accessibility audit asks.
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(Brand.page)
+        .overlay(alignment: .bottom) { Divider() }
+        .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height > 24 { open() } })
+        .accessibilityLabel([title, detail].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityHint("Shows it in full")
+    }
+
+    /// "4 things on, 1 clash". Only for a day: the rest say enough by their names.
+    private var detail: String? {
+        guard model.vault.policy.allows(.read, on: .calendar), !model.systemRefusesCalendars else { return nil }
+        let day: Date
+        switch view {
+        case .today: day = Date()
+        case .day(let stamp):
+            // Only the week Inglenook holds: another is read as its day comes on show.
+            guard let date = MealDay.date(stamp, calendar: .current),
+                  WeekStrip.page(of: date, now: Date(), calendar: .current) == 0 else { return nil }
+            day = date
+        default: return nil
+        }
+        return StageStrip.words(day: day, now: Date(), events: model.events, clashes: model.clashes, reminders: model.reminders,
+                                calendar: .current)
+    }
+}
+
+/// Under the open stage on an iPhone: back to the conversation, by a tap or a push up.
+struct StageCloseBar: View {
+    let close: () -> Void
+
+    var body: some View {
+        Button(action: close) {
+            Label("Back to the conversation", systemImage: "chevron.up")
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Brand.tileInk)
+        .background(Brand.page)
+        .overlay(alignment: .top) { Divider() }
+        .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height < -24 { close() } })
     }
 }
