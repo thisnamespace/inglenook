@@ -178,6 +178,9 @@ struct SettingsView: View {
                         })) {
                         ForEach(ConversationKeep.allCases) { Text($0.label).tag($0) }
                     }
+                    // A menu picker's label measured 0 points high at an accessibility text size in the
+                    // audit; as a pushed list, the label is a full row that wraps, as in Apple's Settings.
+                    .pickerStyle(.navigationLink)
                     .id(SettingsScreen.keep.row)
                     .confirmationDialog("Delete older conversations?", isPresented: Binding(get: { shorter != nil }, set: { if !$0 { shorter = nil } }),
                                         titleVisibility: .visible, presenting: shorter) { keep in
