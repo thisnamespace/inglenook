@@ -331,7 +331,22 @@ public struct CloudShield: Sendable {
     private static let health = Pattern(SearchShield.healthPattern)
     private static let ids = Pattern(#"\b[0-9A-F]{8}-(?:[0-9A-F]{4}-){3}[0-9A-F]{12}\b"#)
 
-    static let contactRules: [Rule] = [
+    /// Number words, for "twenty quid" and "a hundred and fifty pounds".
+    private static let numberWords = "a|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|and"
+
+    /// Amounts of money. Only Apple's on-device model may see one (Michael, 27 Dec 2026), so these
+    /// come first and are never kept, whatever the brain. "A pound of mince" and "2 pounds of
+    /// potatoes" are weights and stay, and so does "12.30", which may be a time.
+    static let amountRules: [Rule] = [
+        Rule(kind: .amount, pattern: Pattern(#"[£$€]\s?\d[\d,]*(?:\.\d{1,2})?(?:\s?(?:k|m|bn)\b)?"#)),
+        Rule(kind: .amount, pattern: Pattern(#"\b(?:GBP|USD|EUR)\s?\d[\d,]*(?:\.\d{1,2})?"#)),
+        Rule(kind: .amount, pattern: Pattern(#"\b\d[\d,]*(?:\.\d{1,2})?\s?(?:pounds?|quid|pence|dollars?|euros?|GBP|USD|EUR)\b(?!\s+of\b)"#)),
+        Rule(kind: .amount, pattern: Pattern(#"(?<![\d.,])\d{1,2}p\b"#)),
+        Rule(kind: .amount, pattern: Pattern(#"\b(?:"# + numberWords + #")(?:[\s-]+(?:"# + numberWords + #"))*\s+(?:pounds?|quid|pence|dollars?|euros?)\b(?!\s+of\b)"#)),
+        Rule(kind: .amount, pattern: Pattern(#"\b(?:fiver|tenner)s?\b"#))
+    ]
+
+    static let contactRules: [Rule] = amountRules + [
         Rule(kind: .email, pattern: Pattern(#"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#)),
         Rule(kind: .email, pattern: Pattern(#"\b[A-Z0-9._-]+ +at +[A-Z0-9-]+(?: +dot +[A-Z]{2,})+\b"#)),
         // "Pip's birthday is on 14 March" is a day to plan for, and stays: only what is said to be a
@@ -494,6 +509,7 @@ extension ShieldDetail {
         case .email: "email address"
         case .birthDate: "date"
         case .accountNumber: "account number"
+        case .amount: "amount"
         case .school: "school"
         case .club: "club"
         case .medicalPlace: "clinic"
@@ -515,6 +531,7 @@ extension ShieldDetail {
         case .birthDate: "Dates of birth"
         // Cards are named in the footer under the list, so the row stays on one line.
         case .accountNumber: "Account numbers"
+        case .amount: "Amounts of money"
         case .school: "Schools"
         case .club: "Clubs"
         case .medicalPlace: "Hospitals and surgeries"

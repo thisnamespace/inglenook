@@ -41,8 +41,9 @@ public struct ShieldWord: Codable, Sendable, Hashable, Identifiable {
 
 public struct ShieldRules: Codable, Sendable, Equatable {
     public static let maxWords = 100
-    /// Contact details and account numbers. No answer needs them, so they can't be set to Keep.
-    public static let neverKept: [ShieldDetail] = [.phone, .email, .address, .postcode, .birthDate, .accountNumber]
+    /// Contact details, account numbers and amounts of money. No answer needs them, so they can't be
+    /// set to Keep. Only Apple's on-device model may see an amount (Michael, 27 Dec 2026).
+    public static let neverKept: [ShieldDetail] = [.phone, .email, .address, .postcode, .birthDate, .accountNumber, .amount]
     /// The rest: kept or not as the level each brain has allows, until a rule is set here.
     public static let changeable: [ShieldDetail] = [.otherName, .school, .club, .workplace, .medicalPlace, .health]
 

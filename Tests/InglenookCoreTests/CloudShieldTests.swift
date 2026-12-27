@@ -53,7 +53,7 @@ struct CloudShieldTests {
 
     @Test func whatIsNotAContactDetailStays() throws {
         for words in ["Plan dinners from 2027-01-04 to 2027-01-10", "Is the 2026-2027 term calendar out?", "Party on 28 December 2026 at 17:30",
-                      "Is it 25 minutes to Leeds on the M6?", "Pip's birthday is on 14 March, what shall we do?", "Is there a flat screen for £299?",
+                      "Is it 25 minutes to Leeds on the M6?", "Pip's birthday is on 14 March, what shall we do?", "Is there a flat screen in the hall?",
                       "Tickets for 2 adults and 3 children in row 12", "Suggest for 0E1F2A3B-1234-4567-8901-123456789012"] {
             let clean = try plain(words, namesGo: true)
             #expect(clean.words.question == words)
