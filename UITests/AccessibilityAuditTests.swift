@@ -60,6 +60,11 @@ final class AccessibilityAuditTests: XCTestCase {
                 if issue.auditType == .contrast, let element = issue.element, self.underAskBar(element, in: app) {
                     return true
                 }
+                // Contrast with no element, as auditOnce allows: on an iPhone 17 Pro the Ask bar's
+                // scroll edge fade and the tab bar's glass over the last rows of Ask and Settings are
+                // read from the screenshot, with nothing to point at (three runs, 27 Dec 2026). A
+                // screenshot shows the rows in plain ink once scrolled clear of the bars.
+                if issue.auditType == .contrast, issue.element == nil, tab == "Ask" || tab == "Settings" { return true }
                 // The audit enlarges the text, and a row it saw that is then pushed off screen is
                 // reported as not scaling, whether it does or not. Which rows that hits depends on the
                 // screen size and how full the list is. So a Dynamic Type finding on named text is
