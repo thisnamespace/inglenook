@@ -49,7 +49,7 @@ public enum AssistantName {
     /// said to the assistant is never taken for a person, by a brain or the shield.
     public static func removingAddress(from question: String, name: String?) -> String {
         for called in [name, standard, "Ingle"].compactMap({ $0 }) {
-            let pattern = #"^\s*((?:hey|hi|hello|ok|okay)[\s,]+)?"# + NSRegularExpression.escapedPattern(for: called) + #"(?![\p{L}'\u{2019}])\s*([,.!?:]*)\s*"#
+            let pattern = #"^\s*((?:hey|hi|hello|ok|okay)[\s,]+)?"# + NSRegularExpression.escapedPattern(for: called) + #"(?![\p{L}'\x{2019}])\s*([,.!?:]*)\s*"#
             guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
                   let match = regex.firstMatch(in: question, range: NSRange(question.startIndex..., in: question)),
                   let whole = Range(match.range, in: question) else { continue }
