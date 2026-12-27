@@ -1,0 +1,131 @@
+import Foundation
+#if canImport(CryptoKit)
+import CryptoKit
+#else
+import Crypto
+#endif
+
+// One shape for a payment, wherever it was read: a statement line, or a bill or subscription the
+// family entered. Matching, counting once and the month's breakdown all work on this. Held in
+// memory for one sitting, never kept (rule 6: what may be kept waits for Michael, question 90).
+
+/// Where a payment was read.
+public enum PaymentOrigin: Sendable, Hashable {
+    /// A line of a statement read in this sitting, by the statement's fingerprint and the line's id.
+    case statement(StatementFingerprint, line: Int)
+    /// A bill or subscription in Bills and renewals, by its reminder's id: what is expected to be paid.
+    case bill(String)
+
+    public var isStatement: Bool {
+        if case .statement = self { return true }
+        return false
+    }
+}
+
+/// One payment, in or out.
+public struct Payment: Sendable, Hashable, Identifiable {
+    public let origin: PaymentOrigin
+    public let day: StatementDay
+    /// Who it was paid to or came from, as the statement or the bill says it. Any card number is
+    /// already cut to its last four digits.
+    public let payee: String
+    /// Below zero for money out.
+    public let pence: Int
+    public let kind: PaymentKind
+
+    public init(origin: PaymentOrigin, day: StatementDay, payee: String, pence: Int, kind: PaymentKind) {
+        self.origin = origin
+        self.day = day
+        self.payee = CardNumber.redact(payee)
+        self.pence = pence
+        self.kind = kind
+    }
+
+    public var id: String {
+        switch origin {
+        case let .statement(fingerprint, line): "statement:\(fingerprint.value.prefix(16)):\(line)"
+        case let .bill(id): "bill:\(id):\(day)"
+        }
+    }
+
+    public var key: PaymentKey { PaymentKey(self) }
+
+    /// Each line of a statement as a payment.
+    public static func from(_ statement: Statement) -> [Payment] {
+        let fingerprint = StatementFingerprint(statement)
+        return statement.lines.map { line in
+            Payment(origin: .statement(fingerprint, line: line.id), day: line.day, payee: line.description,
+                    pence: line.pence, kind: line.kind)
+        }
+    }
+}
+
+/// What makes two payments the same one: who, which day and how much. The payee is reduced to its
+/// plain words, so "DD HEARTHSTONE ENERGY REF 12345" and "Hearthstone Energy" agree.
+public struct PaymentKey: Sendable, Hashable {
+    public let payee: String
+    public let day: StatementDay
+    public let pence: Int
+
+    public init(_ payment: Payment) {
+        payee = PaymentKey.payee(payment.payee)
+        day = payment.day
+        pence = payment.pence
+    }
+
+    /// Words that say how it was paid or which branch, not who: left out when comparing payees.
+    static let noise: Set<String> = [
+        "dd", "so", "deb", "pos", "fpo", "fpi", "bgc", "bacs", "tfr", "cpt", "atm", "vis", "chq",
+        "direct", "debit", "standing", "order", "card", "payment", "payments", "to", "from", "ref", "reference",
+        "ltd", "limited", "plc", "llp", "co", "uk", "gb", "gbr", "london", "www", "com", "the", "ending",
+        "contactless", "online", "purchase", "on", "at", "and", "of", "for", "via", "))))"
+    ]
+
+    /// "DD HEARTHSTONE ENERGY LTD REF 12345" → "hearthstone energy". Digits, punctuation and the
+    /// words in `noise` go. Empty when nothing is left.
+    public static func payee(_ text: String) -> String {
+        let letters = String(text.lowercased().map { (character: Character) -> Character in character.isLetter ? character : " " })
+        let words: [String] = letters.split(separator: " ").map(String.init).filter { $0.count > 1 && !noise.contains($0) }
+        return words.prefix(4).joined(separator: " ")
+    }
+}
+
+/// A statement's fingerprint, so the same statement shared twice in one sitting is read once.
+/// A hash of every line's day, amount and payee: it says nothing about them by itself. It lives
+/// for the sitting only and is never kept, so a statement shared again next month is read again.
+public struct StatementFingerprint: Sendable, Hashable {
+    public let value: String
+
+    public init(_ statement: Statement) {
+        let lines = statement.lines
+            .map { "\($0.day)|\($0.pence)|\(PaymentKey.payee($0.description))" }
+            .sorted()
+            .joined(separator: "\n")
+        let digest = SHA256.hash(data: Data(("inglenook-statement-v1\n" + lines).utf8))
+        value = digest.map { byte in
+            let hex = String(byte, radix: 16)
+            return hex.count == 1 ? "0" + hex : hex
+        }.joined()
+    }
+}
+
+/// The statements read since the sheet opened. Dropped with the sheet.
+public struct StatementSitting: Sendable {
+    public private(set) var statements: [Statement] = []
+    private var seen: Set<StatementFingerprint> = []
+
+    public init() {}
+
+    /// Adds the statement unless the same one was read already in this sitting. True when added.
+    @discardableResult
+    public mutating func add(_ statement: Statement) -> Bool {
+        guard seen.insert(StatementFingerprint(statement)).inserted else { return false }
+        statements.append(statement)
+        return true
+    }
+
+    /// Every statement's lines as payments, in the order they were added.
+    public var payments: [Payment] { statements.flatMap(Payment.from) }
+
+    public var isEmpty: Bool { statements.isEmpty }
+}
