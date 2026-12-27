@@ -16,8 +16,9 @@ import Crypto
 //   file could try them all. With it, a copy is no use away from the device.
 // - A recovery code, shown once when the PIN is set, wraps the same key again (`StoreRecovery`). It is
 //   120 random bits, too many to try, so it needs no stretching, no limit and no device's half.
-// - Wrong tries wait longer and longer, and after 10 the PIN stops and only the code will do
-//   (`StoreAttempts`). Nothing is ever erased: a child with the iPad must not be able to delete the
+// - Wrong tries wait longer and longer, and after 10 the PIN stops and the recovery code is needed
+//   (`StoreAttempts`). Face ID still opens it where it is on (Michael, 27 Dec 2026), so a child guessing
+//   can't lock the owner out. Nothing is ever erased: a child with the iPad must not be able to delete the
 //   family's records.
 //
 // Without the PIN or password and without the code there is no way back in. Inglenook has no server to
@@ -285,7 +286,7 @@ public struct StoreAttempts: Codable, Sendable, Hashable {
 
     /// Tries before there is any wait.
     public static let free = 5
-    /// Tries before the PIN or password stops, and only the recovery code opens it. Ten, as NIST's
+    /// Tries before the PIN or password stops, and the recovery code or Face ID is needed. Ten, as NIST's
     /// SP 800-63B has it.
     public static let most = 10
 
@@ -323,9 +324,10 @@ public struct StoreAttempts: Codable, Sendable, Hashable {
     public mutating func opened() { self = StoreAttempts() }
 
     /// Under the field, once there is a wait: "Try again in 5 minutes."
-    public func words(_ kind: StoreSecret.Kind = .pin, now: Date) -> String? {
+    /// - Parameter biometrics: "Face ID" or "Touch ID" where it is on for the store, else nil.
+    public func words(_ kind: StoreSecret.Kind = .pin, biometrics: String? = nil, now: Date) -> String? {
         if isStopped {
-            return "That's \(Self.most) wrong tries, so the \(kind == .pin ? "PIN" : "password") has stopped. Use your recovery code. Nothing has been deleted."
+            return "That's \(Self.most) wrong tries, so the \(kind == .pin ? "PIN" : "password") has stopped. Use \(biometrics.map { $0 + " or " } ?? "")your recovery code. Nothing has been deleted."
         }
         let wait = wait(now: now)
         guard wait > 0 else { return nil }

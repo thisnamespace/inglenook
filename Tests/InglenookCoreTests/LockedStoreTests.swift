@@ -113,6 +113,7 @@ struct LockedStoreTests {
         #expect(!tries(at: now.addingTimeInterval(365 * 86_400)))
         #expect(attempts.words(now: now)?.contains("recovery code") == true)
         #expect(attempts.words(.password, now: now)?.contains("the password has stopped") == true)
+        #expect(attempts.words(biometrics: "Face ID", now: now)?.contains("Use Face ID or your recovery code.") == true)
         let kept = try JSONDecoder().decode(StoreAttempts.self, from: JSONEncoder().encode(attempts))
         #expect(kept.isStopped)
         attempts.opened()
