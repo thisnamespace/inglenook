@@ -1,0 +1,412 @@
+import InglenookCore
+import SwiftUI
+
+/// Settings, Devices and family, Family (stage 3, switched off in this build): start a family or join
+/// one from an invite, compare the 40-digit safety code, let a device in, ask who is who on this
+/// phone, answer requests from the other adult, and leave or stop. Nothing of the family's is
+/// shown until this phone is approved.
+struct FamilyView: View {
+    @Environment(AppModel.self) private var model
+    @State private var problem: String?
+
+    private var family: FamilyState? { model.vault.family }
+
+    var body: some View {
+        Form {
+            if !FamilyState.mayUseICloud(policy: model.vault.policy) {
+                Section {
+                    Text("Family is switched off. When it's on, the adults in your family share members, chores, requests and, if you both choose, meals, sealed with your family's own keys and sent through iCloud.")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .lookRows()
+            } else if let notice = family?.endedNotice {
+                Section {
+                    Text(notice).fixedSize(horizontal: false, vertical: true)
+                    Button("OK") { model.forgetEndedFamily() }
+                }
+                .lookRows()
+            } else if family?.replica == nil {
+                FamilyStartSection(problem: $problem)
+            } else if family?.phase == .joining {
+                FamilyJoiningSection(problem: $problem)
+            } else {
+                FamilyMemberSections(problem: $problem)
+            }
+            if let problem {
+                Section { NoticeRow(problem, kind: .problem) }.lookRows()
+            }
+        }
+        .navigationTitle("Family")
+        .lookPage()
+    }
+}
+
+// MARK: Starting and joining
+
+/// No family on this phone: join from an invite, or start one.
+private struct FamilyStartSection: View {
+    @Environment(AppModel.self) private var model
+    @Binding var problem: String?
+    @State private var name = ""
+    @State private var colour: FamilyColour = .teal
+    @State private var working = false
+
+    var body: some View {
+        Group {
+            if model.familyActivity.invite != nil {
+                Section {
+                    TextField("Your name", text: $name)
+                    Button("Join the family") {
+                        Task { await run { await model.joinFamily(name: name, deviceName: deviceName) } }
+                    }
+                    .disabled(trimmed.isEmpty || working)
+                } header: {
+                    SectionHeader("You've been invited")
+                } footer: {
+                    FooterText("Joining asks the family's phones to let this one in. You'll both see a code to compare before anything is shared.")
+                }
+                .lookRows()
+            } else {
+                Section {
+                    TextField("Your name", text: $name)
+                    FamilyColourPicker(colour: $colour)
+                    Button("Start a family") {
+                        Task { await run { await model.startFamily(name: name, colour: colour, deviceName: deviceName) } }
+                    }
+                    .disabled(trimmed.isEmpty || working)
+                } header: {
+                    SectionHeader("Start a family")
+                } footer: {
+                    FooterText("You'll invite the other adults by Messages or Mail. Children are added by name, with no phone. Profiles, allergies, ages, health details, gift ideas, your memory and anything marked Only me are never shared.")
+                }
+                .lookRows()
+            }
+        }
+        .onAppear { if name.isEmpty { name = model.vault.profiles.ownerProfile?.name ?? "" } }
+    }
+
+    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var deviceName: String { "\(trimmed)'s \(AppModel.familyDeviceKind)" }
+
+    private func run(_ step: () async -> String?) async {
+        working = true
+        problem = await step()
+        working = false
+    }
+}
+
+/// Waiting to be let in: the code to compare with the other phone.
+private struct FamilyJoiningSection: View {
+    @Environment(AppModel.self) private var model
+    @Binding var problem: String?
+
+    var body: some View {
+        Section {
+            if let code = model.vault.family?.safetyCode {
+                FamilySafetyCodeText(code: code)
+                Button("It's the same on both phones") { Task { problem = await model.confirmFamilyCode(code) } }
+                Button("Sync now") { Task { await model.syncFamily() } }
+                    .disabled(model.familyActivity.syncing)
+            } else {
+                Text("Reaching the family. This takes a moment.").foregroundStyle(Brand.inkMuted)
+                Button("Try again") { Task { await model.syncFamily() } }
+                    .disabled(model.familyActivity.syncing)
+            }
+        } header: {
+            SectionHeader("Compare the code")
+        } footer: {
+            FooterText("Look at the code on the phone that lets you in, side by side or on FaceTime. Tap only if every digit is the same. If it isn't, don't join: someone else may be in the way.")
+        }
+        .lookRows()
+    }
+}
+
+/// The 40 digits, in eight groups of five.
+struct FamilySafetyCodeText: View {
+    let code: String
+
+    var body: some View {
+        Text(code)
+            .font(.title3.monospacedDigit())
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel("Safety code: " + code.split(separator: " ").joined(separator: ", "))
+    }
+}
+
+/// The colours a member can have.
+struct FamilyColourPicker: View {
+    @Binding var colour: FamilyColour
+
+    var body: some View {
+        Picker("Colour", selection: $colour) {
+            ForEach(FamilyColour.allCases, id: \.self) { colour in
+                Label(colour.rawValue.capitalized, systemImage: "circle.fill")
+                    .foregroundStyle(colour.swatch)
+                    .tag(colour)
+            }
+        }
+    }
+}
+
+extension FamilyColour {
+    var swatch: Color {
+        switch self {
+        case .red: .red
+        case .orange: .orange
+        case .yellow: .yellow
+        case .green: .green
+        case .mint: .mint
+        case .teal: .teal
+        case .cyan: .cyan
+        case .blue: .blue
+        case .indigo: .indigo
+        case .purple: .purple
+        case .pink: .pink
+        case .brown: .brown
+        }
+    }
+}
+
+// MARK: In the family
+
+private struct FamilyMemberSections: View {
+    @Environment(AppModel.self) private var model
+    @Binding var problem: String?
+    @State private var childName = ""
+    @State private var childColour: FamilyColour = .pink
+    @State private var removing: FamilyMember?
+    @State private var confirmingLeave = false
+    @State private var confirmingKeys = false
+
+    private var replica: FamilyReplica? { model.vault.family?.replica }
+
+    var body: some View {
+        ForEach(model.vault.family?.pendingJoins ?? []) { join in
+            FamilyApproveSection(join: join, problem: $problem)
+        }
+        requests
+        people
+        matches
+        invite
+        sync
+        leave
+    }
+
+    // MARK: Requests
+
+    @ViewBuilder private var requests: some View {
+        let waiting = model.familyRequests
+        if !waiting.isEmpty {
+            Section {
+                ForEach(waiting) { request in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(model.sentence(for: request.action)).fixedSize(horizontal: false, vertical: true)
+                        Text(request.forName.map { "From \(request.fromName), for \($0)" } ?? "From \(request.fromName)")
+                            .font(.footnote).foregroundStyle(Brand.inkMuted)
+                        HStack {
+                            Button("Add") {
+                                Task {
+                                    let result = await model.addFamilyRequest(request.id)
+                                    problem = result.refused ? result.message : nil
+                                }
+                            }
+                                .buttonStyle(.borderedProminent)
+                            Button("Decline") { Task { problem = await model.declineFamilyRequest(request.id) } }
+                                .buttonStyle(.bordered)
+                        }
+                    }
+                }
+            } header: {
+                SectionHeader("Asked by your family")
+            } footer: {
+                FooterText("Nothing is added until you tap Add, whatever your choices for changes say.")
+            }
+            .lookRows()
+        }
+    }
+
+    // MARK: People
+
+    @ViewBuilder private var people: some View {
+        Section {
+            ForEach(replica?.members ?? []) { member in
+                HStack {
+                    Image(systemName: "circle.fill").foregroundStyle(member.colour.swatch).accessibilityHidden(true)
+                    VStack(alignment: .leading) {
+                        Text(member.id == replica?.memberID ? "\(member.name) (you)" : member.name)
+                        Text(member.role == .child ? "Child" : member.devices.map(\.name).joined(separator: ", "))
+                            .font(.footnote).foregroundStyle(Brand.inkMuted)
+                    }
+                    Spacer()
+                    if mayRemove(member) {
+                        Button("Remove") { removing = member }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Remove \(member.name)")
+                    }
+                }
+            }
+            TextField("Child's name", text: $childName)
+            FamilyColourPicker(colour: $childColour)
+            Button("Add child") {
+                Task {
+                    problem = await model.addFamilyChild(name: childName, colour: childColour)
+                    if problem == nil { childName = "" }
+                }
+            }
+            .disabled(childName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        } header: {
+            SectionHeader("People")
+        } footer: {
+            FooterText("Children have no phone in the family. They show on every adult's phone.")
+        }
+        .lookRows()
+        .confirmationDialog("Remove \(removing?.name ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                            titleVisibility: .visible) {
+            Button("Remove", role: .destructive) {
+                guard let member = removing else { return }
+                removing = nil
+                Task { problem = await model.removeFromFamily(member.id) }
+            }
+        } message: {
+            Text(removing?.role == .child ? "They go from every adult's phone." : FamilyRules.removeWarning)
+        }
+    }
+
+    private func mayRemove(_ member: FamilyMember) -> Bool {
+        guard member.id != replica?.memberID else { return false }
+        return member.role == .child || replica?.isOrganiser == true
+    }
+
+    // MARK: Who is who on this phone
+
+    @ViewBuilder private var matches: some View {
+        let open = model.familyMatches.filter { if case .linked = $0.proposal { false } else { true } }
+        let children = replica?.children ?? []
+        let notes = FamilyAllergies.notes(children: children, profiles: model.vault.profiles)
+        if !open.isEmpty || !notes.isEmpty {
+            Section {
+                ForEach(open) { suggestion in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(suggestion.question).fixedSize(horizontal: false, vertical: true)
+                        switch suggestion.proposal {
+                        case .same(let profile):
+                            Button("Yes, the same person") { problem = model.linkFamilyMember(suggestion.member, to: profile) }
+                                .buttonStyle(.bordered)
+                        case .add:
+                            Button("Add to People") { problem = model.addFamilyMemberToPeople(suggestion.member) }
+                                .buttonStyle(.bordered)
+                        case .linked:
+                            EmptyView()
+                        }
+                    }
+                }
+                ForEach(notes, id: \.self) { NoticeRow($0, kind: .warning) }
+            } header: {
+                SectionHeader("On this phone")
+            } footer: {
+                FooterText(FamilyAllergies.afterJoining)
+            }
+            .lookRows()
+        }
+    }
+
+    // MARK: Invite
+
+    @ViewBuilder private var invite: some View {
+        if let invite = model.familyInvite {
+            Section {
+                ShareLink(item: invite, preview: SharePreview("Join our family in Inglenook")) {
+                    Label("Invite an adult", systemImage: "person.badge.plus")
+                }
+            } footer: {
+                FooterText("Send it by Messages or Mail to the other adult. Only the people you send it to can join, and only after you both compare the code.")
+            }
+            .lookRows()
+        }
+    }
+
+    // MARK: Sync
+
+    @ViewBuilder private var sync: some View {
+        Section {
+            if let synced = model.vault.family?.lastSynced {
+                ValueRow("Last in step", value: synced.formatted(date: .abbreviated, time: .shortened))
+            }
+            if let waiting = replica?.waitingToSend, waiting > 0 {
+                ValueRow("Waiting to send", value: "\(waiting)")
+            }
+            if let note = replica?.updateNote { NoticeRow(note, kind: .note) }
+            if let offline = model.familyActivity.problem { NoticeRow(offline, kind: .warning) }
+            Button("Sync now") { Task { await model.syncFamily() } }
+                .disabled(model.familyActivity.syncing)
+            Button("Change the family's keys") { confirmingKeys = true }
+        } header: {
+            SectionHeader("iCloud")
+        } footer: {
+            FooterText("Everything is sealed on this phone with your family's own keys. Apple sees how much and when, never what. Each sync is in the Sent log.")
+        }
+        .lookRows()
+        .confirmationDialog("Change the family's keys?", isPresented: $confirmingKeys, titleVisibility: .visible) {
+            Button("Change keys") { Task { problem = await model.changeFamilyKeys() } }
+        } message: {
+            Text(FamilyRules.changeKeysNote)
+        }
+    }
+
+    // MARK: Leaving
+
+    @ViewBuilder private var leave: some View {
+        let organiser = model.vault.family?.isOrganiser == true
+        Section {
+            Button(organiser ? "Stop the family" : "Leave the family", role: .destructive) { confirmingLeave = true }
+        }
+        .lookRows()
+        .confirmationDialog(organiser ? "Stop the family?" : "Leave the family?", isPresented: $confirmingLeave, titleVisibility: .visible) {
+            Button(organiser ? "Stop the family" : "Leave", role: .destructive) { Task { problem = await model.leaveFamily() } }
+        } message: {
+            Text(organiser ? FamilyRules.stopWarning : FamilyRules.removeWarning)
+        }
+    }
+}
+
+/// "Alex's iPhone wants to join": the code to compare, then who they are.
+private struct FamilyApproveSection: View {
+    @Environment(AppModel.self) private var model
+    let join: FamilyPendingJoin
+    @Binding var problem: String?
+    @State private var compared = false
+    @State private var adult: UUID?
+    @State private var colour: FamilyColour = .blue
+
+    var body: some View {
+        Section {
+            if let code = model.vault.family?.replica?.safetyCode(for: join) {
+                FamilySafetyCodeText(code: code)
+            }
+            Toggle("The code is the same on both phones", isOn: $compared)
+            Picker("Who is it", selection: $adult) {
+                Text("Someone new: \(join.details.memberName)").tag(UUID?.none)
+                ForEach(model.vault.family?.replica?.adults ?? []) { member in
+                    Text("Another device of \(member.name)").tag(Optional(member.id))
+                }
+            }
+            if adult == nil { FamilyColourPicker(colour: $colour) }
+            Button("Let them in") {
+                let approval: FamilyApproval = adult.map { .deviceOf($0) } ?? .newAdult(colour)
+                Task { problem = await model.approveFamilyJoin(join, as: approval, codeCompared: compared) }
+            }
+            .disabled(!compared)
+            Button("Turn down", role: .destructive) { Task { problem = await model.declineFamilyJoin(join) } }
+        } header: {
+            SectionHeader(join.title)
+        } footer: {
+            FooterText("Compare every digit with the other phone, side by side or on FaceTime. If they differ, turn it down: someone else may be in the way.")
+        }
+        .lookRows()
+        .onAppear {
+            // Their own other device, such as an iPad, is suggested when the name matches.
+            adult = model.vault.family?.replica?.adults.first { $0.name == join.details.memberName }?.id
+        }
+    }
+}
