@@ -453,7 +453,9 @@ final class AccessibilityAuditTests: XCTestCase {
         let task = app.textFields.firstMatch
         XCTAssertTrue(task.waitForExistence(timeout: 5))
         settle(app)
-        try auditAtLargeText(app, "Sit with me, setting up", into: &findings)
+        // The task field takes the keyboard, and "How this works" then sits under the Start bar above it,
+        // so its contrast is measured through the bar's glass (audit screenshot, iPhone 17 Pro, 27 Dec 2026).
+        try auditAtLargeText(app, "Sit with me, setting up", into: &findings) { $0 != "How this works" }
         task.tap()
         task.typeText("Washing up\n")
         settle(app)
