@@ -243,7 +243,8 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertTrue(find(app.buttons["Undo"].firstMatch), "A change made without asking has no Undo.")
         snap("A cloud brain's change, done with Undo")
         // The footer says what went and where, and leads to the Sent log.
-        XCTAssertTrue(find(text(containing: "went to api.anthropic.com")), "The footer doesn't name the host.")
+        // In words: the host is on the answer's own line, never in a footer (Michael's answer 97).
+        XCTAssertTrue(find(text(containing: "went to Anthropic's servers")), "The footer doesn't say where it went.")
         XCTAssertTrue(find(app.buttons["Sent log"].firstMatch), "The footer doesn't lead to the Sent log.")
 
         XCTAssertTrue(findAbove(app.buttons["Undo"].firstMatch), "Undo can't be reached.")

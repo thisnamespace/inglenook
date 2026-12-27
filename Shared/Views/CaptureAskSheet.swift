@@ -37,12 +37,14 @@ struct CaptureAskSheet: View {
                         Text(share.text)
                             .font(.callout.monospaced())
                         TakenOutLine(details: share.removed)
+                        // The host is a row: a footer may hyphenate it (Michael's answer 97, 27 Dec 2026).
+                        if brain.kind != .privateCloud { ValueRow("Goes to", value: brain.hosts.first ?? brain.kind.name) }
                     } header: {
                         SectionHeader(share.visibility == .full ? "The text" : "Only the lines with a date")
                     } footer: {
                         FooterText(brain.kind == .privateCloud
                                    ? "Goes to Apple's Private Cloud Compute. Never the picture."
-                                   : "Goes to \(brain.hosts.first ?? brain.kind.name)\(brain.kind.usesYourKey ? " with your key" : ""). Never the picture.")
+                                   : "Goes to the address above\(brain.kind.usesYourKey ? " with your key" : ""). Never the picture.")
                     }
                     .lookRows()
                     Section {

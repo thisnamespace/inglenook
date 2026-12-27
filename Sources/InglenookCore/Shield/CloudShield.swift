@@ -17,11 +17,17 @@ public struct CloudWords: Sendable, Equatable {
     public var question: String
     public var items: [ContextItem]
     public var history: [ConversationTurn]
+    /// True when `question` is what the user typed or said in Ask just now. A price in it goes as
+    /// written (Michael's answer 95, 27 Dec 2026). False for anything else: a capture, a pasted or
+    /// shared text, a phrase from Siri or a Shortcut, words a screen of Inglenook's wrote. Amounts
+    /// in the context and the earlier turns always go, whichever it is.
+    public var questionTyped: Bool
 
-    public init(question: String, items: [ContextItem] = [], history: [ConversationTurn] = []) {
+    public init(question: String, items: [ContextItem] = [], history: [ConversationTurn] = [], questionTyped: Bool = false) {
         self.question = question
         self.items = items
         self.history = history
+        self.questionTyped = questionTyped
     }
 }
 
@@ -114,7 +120,7 @@ public struct CloudShield: Sendable {
             for part in parts where part.contains(where: \.isLetter) {
                 do { found += try await model(part).found } catch { throw CloudShieldStop.modelFailed }
             }
-            first = Self.map(first) { text, own in own ? text : taking(found, from: text, into: &swaps) }
+            first = Self.map(first) { text, part in part.contactOnly ? text : taking(found, from: text, into: &swaps) }
         }
         return try finish(first, swaps)
     }
@@ -156,14 +162,14 @@ public struct CloudShield: Sendable {
             item.detail = item.detail.flatMap(SecurityCodes.kept)
             return item
         }
-        return Self.map(words) { swapping($0, contactOnly: $1, into: &swaps) }
+        return Self.map(words) { swapping($0, $1, into: &swaps) }
     }
 
     private func finish(_ words: CloudWords, _ swaps: Swaps) throws -> CloudShielded {
         let written = Self.map(words) { text, _ in swaps.written(text) }
         var left = Set<ShieldDetail>()
-        _ = Self.map(written) { text, contactOnly in
-            left.formUnion(check(text, contactOnly: contactOnly))
+        _ = Self.map(written) { text, part in
+            left.formUnion(check(text, part))
             return text
         }
         guard left.isEmpty else { throw CloudShieldStop.stillFound(left.sorted()) }
@@ -174,37 +180,49 @@ public struct CloudShield: Sendable {
     }
 
     /// What plain code would still take out of these words: empty when they may go.
-    func check(_ text: String, contactOnly: Bool = false) -> [ShieldDetail] {
+    func check(_ text: String, _ part: Part = Part()) -> [ShieldDetail] {
         var again = Swaps()
         // The labels already put in are not details.
         let bare = text.replacingOccurrences(of: Swaps.labelPattern, with: " ", options: .regularExpression)
-        _ = swapping(bare, contactOnly: contactOnly, into: &again)
+        _ = swapping(bare, part, into: &again)
         return again.kinds.sorted()
     }
 
-    /// `change` is given true for a profile's own item: its label, likes and allergies are shared on
-    /// purpose at its level, so only contact details are looked for there.
-    private static func map(_ words: CloudWords, _ change: (String, Bool) -> String) -> CloudWords {
+    /// Which of a request's words some text is, for what may stay in it.
+    struct Part {
+        /// A profile's own item: its label, likes and allergies are shared on purpose at its level,
+        /// so only contact details are looked for there.
+        var contactOnly = false
+        /// The question the user typed: an amount in it is theirs and goes as written.
+        var amountsStay = false
+    }
+
+    private static func map(_ words: CloudWords, _ change: (String, Part) -> String) -> CloudWords {
         var words = words
-        words.question = change(words.question, false)
+        words.question = change(words.question, Part(amountsStay: words.questionTyped))
         for index in words.items.indices {
-            let own = words.items[index].source == .profiles
-            words.items[index].title = change(words.items[index].title, own)
-            if let detail = words.items[index].detail { words.items[index].detail = change(detail, own) }
+            let part = Part(contactOnly: words.items[index].source == .profiles)
+            words.items[index].title = change(words.items[index].title, part)
+            if let detail = words.items[index].detail { words.items[index].detail = change(detail, part) }
         }
-        for index in words.history.indices { words.history[index].text = change(words.history[index].text, false) }
+        for index in words.history.indices { words.history[index].text = change(words.history[index].text, Part()) }
         return words
     }
 
     // MARK: Step 1, plain code
 
-    private func swapping(_ text: String, contactOnly: Bool, into swaps: inout Swaps) -> String {
+    private func swapping(_ text: String, _ part: Part, into swaps: inout Swaps) -> String {
+        let contactOnly = part.contactOnly
         guard text.contains(where: { $0.isLetter || $0.isNumber }) else { return text }
         var text = Swaps.emptied(text)
         // Numbers said aloud are written as digits first, so a spoken phone number is one.
         if Self.saysNumbers(text) { text = SearchShield.spokenDetailsWritten(text) }
         // Inglenook's own ids, which a question may name, are not account numbers.
         text = Self.ids.replacing(in: text) { swaps.keep($0) }
+        // A price the user typed in the question goes as written, out of reach of every pattern.
+        if part.amountsStay {
+            for rule in Self.amountRules { text = rule.pattern.replacing(in: text) { swaps.keep($0) } }
+        }
         // The family's own words first: one they keep is then safe from the rest.
         if !contactOnly {
             for word in rules.words.sorted(by: { $0.text.count > $1.text.count }) {
@@ -331,20 +349,10 @@ public struct CloudShield: Sendable {
     private static let health = Pattern(SearchShield.healthPattern)
     private static let ids = Pattern(#"\b[0-9A-F]{8}-(?:[0-9A-F]{4}-){3}[0-9A-F]{12}\b"#)
 
-    /// Number words, for "twenty quid" and "a hundred and fifty pounds".
-    private static let numberWords = "a|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|and"
-
     /// Amounts of money. Only Apple's on-device model may see one (Michael, 27 Dec 2026), so these
-    /// come first and are never kept, whatever the brain. "A pound of mince" and "2 pounds of
-    /// potatoes" are weights and stay, and so does "12.30", which may be a time.
-    static let amountRules: [Rule] = [
-        Rule(kind: .amount, pattern: Pattern(#"[£$€]\s?\d[\d,]*(?:\.\d{1,2})?(?:\s?(?:k|m|bn)\b)?"#)),
-        Rule(kind: .amount, pattern: Pattern(#"\b(?:GBP|USD|EUR)\s?\d[\d,]*(?:\.\d{1,2})?"#)),
-        Rule(kind: .amount, pattern: Pattern(#"\b\d[\d,]*(?:\.\d{1,2})?\s?(?:pounds?|quid|pence|dollars?|euros?|GBP|USD|EUR)\b(?!\s+of\b)"#)),
-        Rule(kind: .amount, pattern: Pattern(#"(?<![\d.,])\d{1,2}p\b"#)),
-        Rule(kind: .amount, pattern: Pattern(#"\b(?:"# + numberWords + #")(?:[\s-]+(?:"# + numberWords + #"))*\s+(?:pounds?|quid|pence|dollars?|euros?)\b(?!\s+of\b)"#)),
-        Rule(kind: .amount, pattern: Pattern(#"\b(?:fiver|tenner)s?\b"#))
-    ]
+    /// come first and are never kept, whatever the brain, except in the question the user typed
+    /// (`CloudWords.questionTyped`). The patterns are web search's too (`SearchShield.amountPatterns`).
+    static let amountRules: [Rule] = SearchShield.amountPatterns.map { Rule(kind: .amount, pattern: Pattern($0)) }
 
     static let contactRules: [Rule] = amountRules + [
         Rule(kind: .email, pattern: Pattern(#"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#)),

@@ -34,10 +34,12 @@ struct NoticedView: View {
             if let shown {
                 Section {
                     Text(shown.text).font(.callout.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    // The host is a row: a footer may hyphenate it (Michael's answer 97, 27 Dec 2026).
+                    ValueRow("Goes to", value: model.noticingBrain.hosts.first ?? brain.name)
                 } header: {
                     SectionHeader("Exactly what goes")
                 } footer: {
-                    FooterText("With instructions to find patterns and treat this as data. It goes to \(model.noticingBrain.hosts.first ?? brain.name) with your key, and the send is in the Sent log.")
+                    FooterText("With instructions to find patterns and treat this as data. It goes to the address above with your key, and the send is in the Sent log.")
                 }
                 .lookRows()
                 Section {

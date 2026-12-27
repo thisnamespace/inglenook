@@ -16,9 +16,10 @@ final class PrivacyFlowTests: FlowTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Saved")).firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
         snap("Claude chosen with a key")
         goBack()
-        XCTAssertTrue(find(text(containing: "It goes to api.anthropic.com.")),
+        XCTAssertTrue(find(text(containing: "It goes to Anthropic's servers.")),
                       "Settings doesn't say where the chosen brain sends.")
-        XCTAssertTrue(find(app.staticTexts["Inglenook may contact only: api.anthropic.com."].firstMatch),
+        // The host is a row of its own, never in a footer (Michael's answer 97, 27 Dec 2026).
+        XCTAssertTrue(find(app.staticTexts["api.anthropic.com"].firstMatch),
                       "Settings doesn't list the one host the brain may reach.")
         snap("Only the brain's host is allowed")
 

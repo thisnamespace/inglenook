@@ -207,10 +207,21 @@ struct SettingsView: View {
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
                         FooterText(model.vault.app.keepConversations.footer)
-                        FooterText(hostsText)
+                        if allowedHosts.isEmpty { FooterText("Inglenook may not contact any server right now.") }
                     }
                 }
                 .lookRows()
+
+                // Each host on a row of its own, never in a footer, where iOS may hyphenate one into
+                // a different address (Michael's answer 97, 27 Dec 2026).
+                if !allowedHosts.isEmpty {
+                    Section {
+                        ForEach(allowedHosts, id: \.self) { HostRow(host: $0) }
+                    } header: {
+                        SectionHeader("The only servers Inglenook may contact")
+                    }
+                    .lookRows()
+                }
 
                 #if os(macOS)
                 Section {
@@ -409,12 +420,7 @@ struct SettingsView: View {
         return on == 0 ? "All off" : "\(on) on"
     }
 
-    private var hostsText: String {
-        let hosts = model.vault.networkGuard.allowedHosts.sorted()
-        return hosts.isEmpty
-            ? "Inglenook may not contact any server right now."
-            : "Inglenook may contact only: \(hosts.joined(separator: ", "))."
-    }
+    private var allowedHosts: [String] { model.vault.networkGuard.allowedHosts.sorted() }
 }
 
 struct BrainSettingsView: View {
@@ -460,7 +466,7 @@ struct BrainSettingsView: View {
                 NavigationLink("What is taken out first") { ShieldRulesView() }
             } footer: {
                 FooterText(brain.kind.leavesDevice
-                    ? "Contact details, account numbers, amounts of money and family names are swapped for labels on this device before anything goes, and put back in the answer. If that can't finish, nothing is sent."
+                    ? "Contact details, account numbers, amounts of money and family names are swapped for labels on this device before anything goes, and put back in the answer. If that can't finish, nothing is sent. A price you type in your question goes as you wrote it."
                     : "Nothing leaves with this brain. A brain off this device gets labels in place of contact details, account numbers and family names.")
             }
             .lookRows()
@@ -507,7 +513,7 @@ struct BrainSettingsView: View {
                 } header: {
                     SectionHeader("Ollama address on your network")
                 } footer: {
-                    FooterText("At home, such as 192.168.1.20:11434. Over Tailscale, the server's 100. address with its port, or its full name ending in .ts.net, which needs HTTPS and Serve turned on in Tailscale. Check connection lists its models.")
+                    FooterText("At home, the computer's address on your network and its port. Over Tailscale, its address starting with 100 and its port, or its full Tailscale name, which needs HTTPS and Serve turned on in Tailscale. Check connection lists its models.")
                 }
                 .lookRows()
             }
@@ -765,6 +771,7 @@ struct BrainKeySection: View {
             Button(checking ? "Checking" : "Check key") { check() }
                 .disabled(checking || (apiKey.isEmpty && !saved))
             if let checkResult { NoticeRow(checkResult, kind: checkWorked ? .done : .problem) }
+            ValueRow("Sent only to", value: hosts)
             HowThisWorksLink("How your key is used", paragraphs: [
                 "Kept in Inglenook's encrypted vault on this device only, behind Face ID.",
                 "It's sent to \(hosts) with each question, and nowhere else.",
@@ -779,7 +786,7 @@ struct BrainKeySection: View {
         } header: {
             SectionHeader("Your key")
         } footer: {
-            FooterText("Kept in Inglenook's encrypted vault on this device only, and sent only to \(hosts).")
+            FooterText("Kept in Inglenook's encrypted vault on this device only, and sent only to the address above.")
         }
         .onChange(of: kind) { _, _ in
             apiKey = ""

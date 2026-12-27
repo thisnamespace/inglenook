@@ -22,7 +22,7 @@ public enum AskFooterWords {
         public var outcome: Outcome
         /// The host a request was started to. Nil when no request was made, whatever the brain.
         public var sentTo: String?
-        /// The hosts this brain's requests go to, for the line before anything is asked.
+        /// The hosts this brain's requests go to. The footer says the place in words, never these.
         public var hosts: [String]
         /// False when the brain can't be asked as things stand, such as Claude with no key.
         public var ready: Bool
@@ -72,9 +72,11 @@ public enum AskFooterWords {
             }
         }
 
+        // In words, never a host: a footer may hyphenate one into a different address (Michael's
+        // answer 97, 27 Dec 2026). The host is on the answer's own line, "Leaves this device".
         let destination = brain == .privateCloud
             ? "Apple's servers, which Apple says keep nothing"
-            : (happened.sentTo ?? happened.hosts.joined(separator: ", "))
+            : BrainSends.inWords(brain)
         let keeps = ConsentBook.keepsInBrief(brain).map { " " + $0 } ?? ""
         switch happened.outcome {
         case .notAsked:

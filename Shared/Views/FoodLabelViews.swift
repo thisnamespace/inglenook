@@ -27,8 +27,10 @@ struct FoodLabelsView: View {
                 Toggle("Look barcodes up at Open Food Facts", isOn: Binding(
                     get: { model.foodLabelsOn },
                     set: { on in Task { await model.setGrant(Grant(access: on ? .read : .off), for: .foodLabels) } }))
+                // The host is a row: a footer may hyphenate it (Michael's answer 97, 27 Dec 2026).
+                ForEach(ConnectorManifest.manifest(for: .foodLabels).hosts, id: \.self) { ValueRow("Lookups go to", value: $0) }
             } footer: {
-                FooterText("Off until you switch it on. A lookup sends the barcode's digits to world.openfoodfacts.org and nothing else. Each one is in the Sent log, and a product is asked for once.")
+                FooterText("Off until you switch it on. A lookup sends the barcode's digits to Open Food Facts, at the address above, and nothing else. Each one is in the Sent log, and a product is asked for once.")
             }
             .lookRows()
 

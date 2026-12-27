@@ -4,7 +4,9 @@ import Foundation
 // that are searched for, cleaned on the device in three steps, and nothing else from the vault:
 //   1. Plain code (this file) replaces every known name and nickname with a description that
 //      Profiles' cloud setting allows ("a 9-year-old who likes swimming"), and removes addresses,
-//      postcodes, phone numbers, emails, dates of birth and account numbers.
+//      postcodes, phone numbers, emails, dates of birth and account numbers. An amount of money
+//      goes too, unless it is in words the user typed or said in Ask (`ownWords`): a price you
+//      search for stays, and one from anywhere else doesn't (Michael's answer 96, 27 Dec 2026).
 //      It also makes named schools, clubs, hospitals and workplaces general (`ShieldPlaces.swift`)
 //      and takes out health words unless they describe a place or a product (`ShieldHealth.swift`).
 //   2. Apple's on-device model points at anything left: other names, schools, workplaces, health
@@ -108,10 +110,15 @@ public enum SearchShield {
     /// home address, which are removed wherever they appear.
     /// - Parameter omitPeople: leave out who the search is for, because a health word stays in it.
     ///   Set by itself when plain code keeps a health word such as "autism friendly".
+    /// - Parameter ownWords: the user typed or said these words themselves in Ask, so a price in
+    ///   them is theirs to search for and stays. False for anything else, such as words from Siri
+    ///   or a Shortcut, and then every amount of money goes.
     public static func scrub(_ text: String, people: [ShieldPerson], places: [String] = [],
-                             now: Date = Date(), calendar: Calendar = .current, omitPeople: Bool = false) -> ShieldedText {
+                             now: Date = Date(), calendar: Calendar = .current, omitPeople: Bool = false,
+                             ownWords: Bool = false) -> ShieldedText {
         // Contact details first, so a name inside an email address doesn't break the address up.
-        let (cleaned, details) = removingDetails(from: normalised(text), places: places, now: now, calendar: calendar)
+        let (cleaned, details) = removingDetails(from: normalised(text), places: places, now: now, calendar: calendar,
+                                                 ownWords: ownWords)
         var removed = details
         // Named places before names, so "St James's Hospital" is "a hospital", not someone's.
         let (placed, kinds) = generalisingPlaces(in: cleaned)
@@ -129,12 +136,13 @@ public enum SearchShield {
     // MARK: Step 3
 
     /// Every kind of plain-code detail still in the text: empty when it may be sent.
+    /// - Parameter ownWords: as for `scrub`: an amount of money in the user's own words isn't found.
     public static func check(_ text: String, people: [ShieldPerson], places: [String] = [],
-                             now: Date = Date(), calendar: Calendar = .current) -> [ShieldDetail] {
+                             now: Date = Date(), calendar: Calendar = .current, ownWords: Bool = false) -> [ShieldDetail] {
         var found: [ShieldDetail] = []
         let text = normalised(text)
         if replacingNames(in: text, people: people).found { found.append(.name) }
-        found += removingDetails(from: text, places: places, now: now, calendar: calendar).found
+        found += removingDetails(from: text, places: places, now: now, calendar: calendar, ownWords: ownWords).found
         found += generalisingPlaces(in: text).found
         if hasPersonalHealth(text) { found.append(.health) }
         return Array(Set(found)).sorted()
@@ -390,8 +398,10 @@ public enum SearchShield {
 
     // MARK: Contact details
 
-    /// The text with contact details taken out, and the kinds found.
-    static func removingDetails(from text: String, places: [String], now: Date, calendar: Calendar) -> (text: String, found: [ShieldDetail]) {
+    /// The text with contact details taken out, and the kinds found. Amounts of money go too, with
+    /// "under" or "about" before them, unless they are in the user's own words.
+    static func removingDetails(from text: String, places: [String], now: Date, calendar: Calendar,
+                                ownWords: Bool = false) -> (text: String, found: [ShieldDetail]) {
         var text = spokenDetailsWritten(text)
         var found: [ShieldDetail] = []
         func remove(_ pattern: String, _ detail: ShieldDetail, options: NSRegularExpression.Options = [.caseInsensitive],
@@ -409,6 +419,9 @@ public enum SearchShield {
             let mutable = NSMutableString(string: text)
             for hit in hits.reversed() { mutable.replaceCharacters(in: hit, with: " \(removedMark) ") }
             text = mutable as String
+        }
+        if !ownWords {
+            for pattern in amountPatterns { remove(#"(?:\b"# + amountLeadIn + #"\s+)?"# + pattern, .amount) }
         }
         // Emails, written or as said: "sam at example dot com".
         remove(#"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#, .email)
@@ -477,6 +490,23 @@ public enum SearchShield {
                 "parade", "wharf", "yard", "croft", "fold", "chase", "house", "cottage", "lodge", "farm", "barn", "flat", "flats",
                 "villa", "bungalow", "apartments"].contains(last)
     }
+
+    /// Number words, for "twenty quid" and "a hundred and fifty pounds".
+    private static let numberWords = "a|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|and"
+
+    /// Amounts of money, for both shields. "A pound of mince" and "2 pounds of potatoes" are weights
+    /// and stay, and so does "12.30", which may be a time.
+    static let amountPatterns: [String] = [
+        #"[£$€]\s?\d[\d,]*(?:\.\d{1,2})?(?:\s?(?:k|m|bn)\b)?"#,
+        #"\b(?:GBP|USD|EUR)\s?\d[\d,]*(?:\.\d{1,2})?"#,
+        #"\b\d[\d,]*(?:\.\d{1,2})?\s?(?:pounds?|quid|pence|dollars?|euros?|GBP|USD|EUR)\b(?!\s+of\b)"#,
+        #"(?<![\d.,])\d{1,2}p\b"#,
+        #"\b(?:"# + numberWords + #")(?:[\s-]+(?:"# + numberWords + #"))*\s+(?:pounds?|quid|pence|dollars?|euros?)\b(?!\s+of\b)"#,
+        #"\b(?:fiver|tenner)s?\b"#
+    ]
+
+    /// The words that put a price on a search, taken out with it: "wellies under £20" is "wellies".
+    static let amountLeadIn = #"(?:under|below|over|above|about|around|roughly|approximately|less than|more than|up to|no more than|at most|costing|priced at|for|at)"#
 
     /// Where a detail was taken out, until `tidied` closes the gap.
     static let removedMark = "\u{1F}"

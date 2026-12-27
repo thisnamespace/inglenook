@@ -28,6 +28,9 @@ struct WebTurn {
     /// What was asked for, before the shield.
     var query: String
     var stage: Stage
+    /// The user typed or said the search in Ask, so a price in it stays (Michael's answer 96, 27 Dec
+    /// 2026). False for words from Siri or a Shortcut, which lose every amount.
+    var ownWords = false
     /// What was sent, after the shield. Nil when nothing was.
     var sent: CleanSearch?
     /// A short answer with the page it came from, when a page answered the search.
@@ -83,17 +86,20 @@ extension AppModel {
         case .whatWasSent:
             tell(WebSearch.sentReadBack(vault.lastWebSearch()), to: id, web: nil, spoken: spoken)
         case .maybe(let query):
-            tell(WebSearchIntent.askFirst, to: id, web: WebTurn(query: query, stage: .shallI), spoken: spoken)
+            tell(WebSearchIntent.askFirst, to: id, web: WebTurn(query: query, stage: .shallI, ownWords: !handedOver), spoken: spoken)
         case .search(let query):
-            // Words from Siri or a Shortcut could be anyone's, so they search only after a yes.
+            // Words from Siri or a Shortcut could be anyone's, so they search only after a yes, and
+            // never with an amount of money in them.
             if handedOver {
                 tell(WebSearchIntent.askFirst, to: id, web: WebTurn(query: query, stage: .shallI), spoken: spoken)
             } else {
-                await search(query, in: id, spoken: spoken)
+                await search(query, in: id, spoken: spoken, ownWords: true)
             }
         case .followUp(let words):
             guard let last = lastCleanSearch else { return false }
-            await search(WebSearchIntent.followUpQuery(words, lastSearch: SearchArea.withoutArea(last)), in: id, spoken: spoken)
+            // The last search has passed the shield already, so only the new words decide.
+            await search(WebSearchIntent.followUpQuery(words, lastSearch: SearchArea.withoutArea(last)), in: id, spoken: spoken,
+                         ownWords: !handedOver)
         }
         return true
     }
@@ -118,7 +124,8 @@ extension AppModel {
     func searchWeb(for exchange: Exchange) async {
         let turn = Exchange(question: "Search the web for this", brain: brain(for: .ask))
         appendExchange(turn)
-        await search(exchange.question, in: turn.id, spoken: false)
+        await search(exchange.question, in: turn.id, spoken: false,
+                     ownWords: exchange.feature == .ask && !exchange.handedOver && !exchange.pasted)
     }
 
     private func reply(to waiting: WebTurn, saying answer: WebSearchIntent.Answer, in id: Exchange.ID, spoken: Bool) async {
@@ -128,21 +135,22 @@ extension AppModel {
         }
         switch waiting.stage {
         case .shallI:
-            await search(waiting.query, in: id, spoken: spoken)
+            await search(waiting.query, in: id, spoken: spoken, ownWords: waiting.ownWords)
         case .blocked(let fallback):
             // Only what plain code cleaned and checked (`ShieldBlock.fallback`).
-            await search(waiting.query, in: id, spoken: spoken, cleaned: fallback)
+            await search(waiting.query, in: id, spoken: spoken, cleaned: fallback, ownWords: waiting.ownWords)
         case .otherBrain(let kind):
-            await search(waiting.query, in: id, spoken: spoken, with: kind)
+            await search(waiting.query, in: id, spoken: spoken, with: kind, ownWords: waiting.ownWords)
         case .found, .settled:
             break
         }
     }
 
     /// Cleans the search and sends what passes. `cleaned` is a search plain code cleaned, sent
-    /// after "search anyway"; `kind` is a brain offered when Ask's can't search.
+    /// after "search anyway"; `kind` is a brain offered when Ask's can't search. `ownWords` is true
+    /// when the user typed or said the search in Ask, so a price in it stays.
     func search(_ query: String, in id: Exchange.ID, spoken: Bool, cleaned: CleanSearch? = nil,
-                        with offered: BrainKind? = nil) async {
+                        with offered: BrainKind? = nil, ownWords: Bool = false) async {
         let ask = brain(for: .ask)
         let kind = offered ?? ask.kind
         let settings = vault.webSearch
@@ -151,7 +159,8 @@ extension AppModel {
             // Ask's brain can't search: offer one that can, never switched without asking.
             if offered == nil, !WebSearch.supports(kind),
                let other = WebSearch.alternative(to: kind, settings: settings, keys: keyedBrains), other == settings.kind {
-                tell(problem + " " + WebSearch.offer(other), to: id, web: WebTurn(query: query, stage: .otherBrain(other)), spoken: spoken)
+                tell(problem + " " + WebSearch.offer(other), to: id, web: WebTurn(query: query, stage: .otherBrain(other), ownWords: ownWords),
+                     spoken: spoken)
             } else {
                 tell(problem, to: id, web: WebTurn(query: query, stage: .settled), spoken: spoken)
             }
@@ -164,13 +173,14 @@ extension AppModel {
         } else {
             doing(.checkingWords)
             let outcome = await WebSearchShield.clean(query, people: vault.webSearchPeople(query: query),
-                                                      places: vault.webSearchPlaces, model: isUITest ? nil : ShieldOnDevice.step)
+                                                      places: vault.webSearchPlaces, ownWords: ownWords,
+                                                      model: isUITest ? nil : ShieldOnDevice.step)
             switch outcome {
             case .ready(let ready):
                 search = ready
             case .blocked(let block):
                 let stage: WebTurn.Stage = block.fallback.map { .blocked(fallback: $0) } ?? .settled
-                tell(block.spoken, to: id, web: WebTurn(query: query, stage: stage), spoken: spoken)
+                tell(block.spoken, to: id, web: WebTurn(query: query, stage: stage, ownWords: ownWords), spoken: spoken)
                 return
             }
         }

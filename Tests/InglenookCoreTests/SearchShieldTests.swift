@@ -48,8 +48,8 @@ enum ShieldFamily {
         return Set(all.flatMap { SearchShield.words(in: $0) }.map(SearchShield.folded)).subtracting(["grandad"])
     }()
 
-    static func scrub(_ text: String) -> ShieldedText {
-        SearchShield.scrub(text, people: people(query: text), places: places, now: now, calendar: calendar)
+    static func scrub(_ text: String, ownWords: Bool = false) -> ShieldedText {
+        SearchShield.scrub(text, people: people(query: text), places: places, now: now, calendar: calendar, ownWords: ownWords)
     }
 }
 
@@ -103,7 +103,7 @@ struct SearchShieldTests {
         for word in words.intersection(ShieldFamily.nameWords).subtracting(kept) { problems.append("kept the name \(word)") }
         for keep in c.keep where !SearchShield.folded(output).contains(SearchShield.folded(keep)) { problems.append("lost \(keep)") }
         let found = SearchShield.check(output, people: ShieldFamily.people(), places: ShieldFamily.places,
-                                       now: ShieldFamily.now, calendar: ShieldFamily.calendar)
+                                       now: ShieldFamily.now, calendar: ShieldFamily.calendar, ownWords: true)
         if !found.isEmpty { problems.append("step 3 found \(found)") }
         return problems
     }
@@ -115,7 +115,8 @@ struct SearchShieldTests {
     @Test func noKnownNameOrContactDetailGetsThrough() {
         var failures: [String] = []
         for c in ShieldCase.all {
-            let output = ShieldFamily.scrub(c.text).text
+            // Every case is a search the user typed or said, so a price in it stays.
+            let output = ShieldFamily.scrub(c.text, ownWords: true).text
             let found = Self.problems(c, output)
             if !found.isEmpty { failures.append("\"\(c.text)\" → \"\(output)\": \(found.joined(separator: ", "))") }
         }
@@ -255,7 +256,7 @@ struct SearchShieldTests {
     @Test func everydaySearchesAreUntouched() {
         for text in ["any deals on air fryers", "B12 vitamins at Boots", "A4 paper 500 sheets cheapest",
                      "look up the M25 roadworks", "find me a 4 slice toaster under £40", "size 10 11 12 football boots"] {
-            #expect(ShieldFamily.scrub(text).text == text)
+            #expect(ShieldFamily.scrub(text, ownWords: true).text == text)
         }
     }
 
@@ -422,5 +423,53 @@ struct WebSearchShieldTests {
         #expect(WebSearchShield.describesAThing("sensory friendly", in: "sensory friendly cinema"))
         #expect(!WebSearchShield.describesAThing("sensory", in: "sensory toys"))
         #expect(!WebSearchShield.describesAThing("sensory", in: "my child's sensory friendly routine"))
+    }
+}
+
+/// Web search's shield leaves a price the user typed or said in Ask, and takes out every other
+/// amount of money (Michael's answer 96, 27 Dec 2026). Every name and figure is invented.
+@Suite("Amounts in a web search")
+struct SearchAmountTests {
+    static func clean(_ query: String, ownWords: Bool) async -> ShieldOutcome {
+        await WebSearchShield.clean(query, people: ShieldFamily.people(query: query), places: ShieldFamily.places,
+                                    now: ShieldFamily.now, calendar: ShieldFamily.calendar, ownWords: ownWords) { _ in
+            ShieldModelResult(found: [])
+        }
+    }
+
+    @Test(arguments: ["wellies size 12 under £20", "Is £45 a good price for wellies?", "4 slice toaster under 40 quid",
+                      "school shoes for a tenner"])
+    func aPriceTypedInASearchStays(_ query: String) async throws {
+        let outcome = await Self.clean(query, ownWords: true)
+        guard case .ready(let search) = outcome else { Issue.record("blocked: \(outcome)"); return }
+        #expect(search.text == query.trimmingCharacters(in: .punctuationCharacters) || search.text == query)
+        #expect(!search.removed.contains(.amount))
+        #expect(SearchShield.check(search.text, people: [], ownWords: true).isEmpty)
+    }
+
+    /// A search from Siri, a Shortcut, the context or one a brain wrote: no amount goes, and the
+    /// words that priced it go with it.
+    @Test(arguments: [("wellies size 12 under £20", "wellies size 12"), ("4 slice toaster under 40 quid", "4 slice toaster"),
+                      ("school trip coach hire about £1,250.50 Leeds", "school trip coach hire Leeds"),
+                      ("raincoat for a tenner", "raincoat"), ("pay $40 for goggles", "pay for goggles")])
+    func anyOtherAmountGoes(_ query: String, _ sent: String) async throws {
+        let outcome = await Self.clean(query, ownWords: false)
+        guard case .ready(let search) = outcome else { Issue.record("blocked: \(outcome)"); return }
+        #expect(search.text == sent)
+        #expect(search.removed.contains(.amount))
+        #expect(!search.text.contains(where: { "£$€".contains($0) }))
+    }
+
+    /// Step 3 finds an amount left in a search that isn't the user's own, so it never goes.
+    @Test func stepThreeFindsAnAmount() {
+        #expect(SearchShield.check("wellies under £20", people: []) == [.amount])
+        #expect(SearchShield.check("wellies under £20", people: [], ownWords: true).isEmpty)
+    }
+
+    /// Weights and times are not amounts, in either.
+    @Test func weightsAndTimesStay() {
+        for text in ["a pound of mince", "2 pounds of potatoes", "swimming at 12.30", "size 10 11 12 football boots"] {
+            #expect(ShieldFamily.scrub(text).text == text)
+        }
     }
 }

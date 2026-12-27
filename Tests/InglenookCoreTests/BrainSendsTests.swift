@@ -19,7 +19,7 @@ struct BrainSendsTests {
     @Test func aCloudBrainWithAKeyNamesWhereItGoes() {
         let line = Self.line([BrainSettings(kind: .claude)], keys: [.claude])
         #expect(line.contains("Claude (Anthropic)"))
-        #expect(line.contains("api.anthropic.com"))
+        #expect(line.contains("It goes to Anthropic's servers."))
         #expect(line.contains("Sent log"))
         #expect(!line.contains("sends nothing"))
         #expect(!line.contains("runs on this device"))
@@ -33,12 +33,24 @@ struct BrainSendsTests {
         #expect(!line.contains("api.anthropic.com"))
     }
 
+    /// The reach names the host, for a row. The line, which is a footer, says the company instead:
+    /// a footer may hyphenate a host into a different address (Michael's answer 97, 27 Dec 2026).
     @Test(arguments: [BrainKind.claude, .openAI, .gemini])
-    func eachBrainOnYourKeyNamesItsOwnHost(kind: BrainKind) {
+    func eachBrainOnYourKeyNamesItsOwnPlace(kind: BrainKind) {
         let brain = BrainSettings(kind: kind)
         #expect(BrainSends.reach(of: brain, hasKey: false) == .noKey)
         #expect(BrainSends.reach(of: brain, hasKey: true) == .sends(to: brain.hosts[0]))
-        #expect(Self.line([brain], keys: [kind]).contains(brain.hosts[0]))
+        let line = Self.line([brain], keys: [kind])
+        #expect(line.contains("It goes to \(BrainSends.inWords(kind))."))
+        #expect(!line.contains(brain.hosts[0]))
+    }
+
+    /// No footer line names a host, for any brain.
+    @Test func noLineNamesAHost() {
+        let brains = BrainKind.allCases.map { BrainSettings(kind: $0, ollamaHost: "192.168.1.20:11434") }
+        let line = Self.line(brains, keys: Set(BrainKind.allCases))
+        for host in brains.flatMap(\.hosts) { #expect(!line.contains(host), "\(host) in \(line)") }
+        #expect(!line.contains(":11434") && !line.contains("192.168"))
     }
 
     @Test func privateCloudComputeNamesAppleAndNeedsNoKey() {
@@ -51,21 +63,22 @@ struct BrainSendsTests {
         let none = Self.line([BrainSettings(kind: .ollama)])
         #expect(none == "The brain sends nothing. Ollama on your network has no address yet, so nothing is sent to it.")
         let typed = Self.line([BrainSettings(kind: .ollama, ollamaHost: "192.168.1.20:11434")])
-        #expect(typed.contains("goes to 192.168.1.20 on your network."))
+        #expect(typed.contains("goes to your Ollama computer on your network."))
+        #expect(!typed.contains("192.168.1.20"))
     }
 
     /// Standard on the device and one feature on a cloud brain: the line still names the send.
     @Test func aFeaturesCloudBrainIsNamedBesideTheOnDeviceOne() {
         let line = Self.line([.onDevice, BrainSettings(kind: .openAI)], keys: [.openAI])
         #expect(line.contains("ChatGPT (OpenAI)"))
-        #expect(line.contains("api.openai.com"))
+        #expect(line.contains("OpenAI's servers"))
         #expect(!line.contains("sends nothing"))
     }
 
     /// One brain with a key and one without: the first is named, and the second is said to get nothing.
     @Test func aBrainWithAKeyAndOneWithoutAreBothSaid() {
         let line = Self.line([BrainSettings(kind: .claude), BrainSettings(kind: .gemini)], keys: [.claude])
-        #expect(line.contains("goes to api.anthropic.com."))
+        #expect(line.contains("goes to Anthropic's servers."))
         #expect(line.hasSuffix("Gemini (Google) has no key yet, so nothing is sent to it."))
         #expect(!line.contains("generativelanguage.googleapis.com"))
     }
@@ -73,6 +86,6 @@ struct BrainSendsTests {
     /// The same provider with two models is one place, said once.
     @Test func oneProviderWithTwoModelsIsSaidOnce() {
         let line = Self.line([BrainSettings(kind: .claude), BrainSettings(kind: .claude, model: "another-model")], keys: [.claude])
-        #expect(line.components(separatedBy: "api.anthropic.com").count == 2)
+        #expect(line.components(separatedBy: "Anthropic's servers").count == 2)
     }
 }

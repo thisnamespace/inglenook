@@ -37,29 +37,32 @@ struct AskFooterWordsTests {
         }
     }
 
-    @Test func aCloudAnswerNamesTheHostAndTheSentLog() {
+    /// The place in words, never the host: the footer may hyphenate a host into a different address,
+    /// and the answer's own line says it (Michael's answer 97, 27 Dec 2026).
+    @Test func aCloudAnswerNamesWhereItWentAndTheSentLog() {
         let answered = words(.claude, .answered, sentTo: "api.anthropic.com", sources: ["Calendars", "Reminders"])
         #expect(answered.text.contains("Answered by Claude (Anthropic)"))
-        #expect(answered.text.contains("from Calendars and Reminders went to api.anthropic.com"))
+        #expect(answered.text.contains("from Calendars and Reminders went to Anthropic's servers"))
+        #expect(!answered.text.contains("api.anthropic.com"))
         #expect(answered.text.contains("Sent log"))
         #expect(answered.listedInSentLog)
     }
 
-    @Test func aCloudAnswerPutBackAfterALockStillNamesTheHost() {
+    @Test func aCloudAnswerPutBackAfterALockStillNamesWhereItWent() {
         // The sources that went are not kept with the thread, so the words don't name them.
         let answered = words(.openAI, .answered, sentTo: "api.openai.com")
-        #expect(answered.text.contains("only the sources you've shared with cloud brains went to api.openai.com"))
+        #expect(answered.text.contains("only the sources you've shared with cloud brains went to OpenAI's servers"))
     }
 
     @Test func aCloudAnswerWithNoSourcesSaysOnlyTheQuestionWent() {
         let answered = words(.claude, .answered, sentTo: "api.anthropic.com", sources: [])
-        #expect(answered.text.contains("Your question, and nothing from your sources, went to api.anthropic.com"))
+        #expect(answered.text.contains("Your question, and nothing from your sources, went to Anthropic's servers"))
     }
 
     @Test func aSendThatFailedPartWayNeverSaysNothingWent() {
         let failed = words(.claude, .failed, sentTo: "api.anthropic.com")
         #expect(!failed.text.contains("Nothing was sent"))
-        #expect(failed.text.contains("api.anthropic.com"))
+        #expect(failed.text.contains("on its way to Anthropic's servers"))
         #expect(failed.text.contains("may have arrived"))
         // A failed send has no line in the Sent log today, so the words don't point there.
         #expect(!failed.listedInSentLog)
@@ -68,7 +71,18 @@ struct AskFooterWordsTests {
     @Test func beforeAQuestionACloudBrainSaysNothingHasGoneYet() {
         let text = words(.claude, .notAsked).text
         #expect(text.hasPrefix("Nothing has been sent."))
-        #expect(text.contains("api.anthropic.com"))
+        #expect(text.contains("at Anthropic's servers"))
+    }
+
+    /// No footer names a host, whatever happened and whichever brain.
+    @Test(arguments: BrainKind.allCases)
+    func noFooterNamesAHost(kind: BrainKind) {
+        let brain = BrainSettings(kind: kind, ollamaHost: "homeassistant.local:11434")
+        for outcome in [AskFooterWords.Outcome.notAsked, .asking, .answered, .failed] {
+            let text = AskFooterWords.words(.init(brain: kind, outcome: outcome, sentTo: brain.hosts.first, hosts: brain.hosts)).text
+            for host in brain.hosts { #expect(!text.contains(host), "\(host) in \(text)") }
+            #expect(!text.contains(".local") && !text.contains(":11434"))
+        }
     }
 
     @Test func privateCloudComputeNamesApplesServers() {
