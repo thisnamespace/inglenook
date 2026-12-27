@@ -1,14 +1,14 @@
 #if canImport(CloudKit)
 import CloudKit
+import CoreTransferable
 import Foundation
 import InglenookCore
 
 // The family's iCloud zone, as `FamilyTransport` (docs/plans/family.md, step 5.4). Thin on purpose:
 // joining, sealing, merging and keys are in `InglenookCore` and tested there with a fake iCloud.
 //
-// Not used yet. The app has no iCloud entitlement or container until Michael has set them up on
-// Apple's developer site, and Family is still `planned` in `ConnectorManifest`, so it can't be
-// switched on. When it is wired in:
+// Switched off in this build: `MultiDevice` says no until the app has its iCloud entitlement and
+// container, which wait for Michael's yes. `AppModel+Family` is the only caller. It keeps to this:
 // - make it only through `make(policy:...)`, which gives nothing while Family is off, so a fresh
 //   install contacts nothing and no transport exists until the user switches Family on;
 // - use the development CloudKit environment only, until Michael says yes to production;
@@ -30,7 +30,7 @@ final class FamilyCloudKitTransport: FamilyTransport, @unchecked Sendable {
 
     private let zone: SealedZoneCloudKit
     private let isOrganiser: Bool
-    private var container: CKContainer { zone.container }
+    var container: CKContainer { zone.container }
     private var database: CKDatabase { zone.database }
     private var zoneID: CKRecordZone.ID { zone.zoneID }
 
@@ -54,13 +54,31 @@ final class FamilyCloudKitTransport: FamilyTransport, @unchecked Sendable {
         return FamilyCloudKitTransport(side: side)
     }
 
+    /// The transport for the family this phone is in: the organiser's own zone, or the one the
+    /// invite opened in a member's shared database.
+    static func make(policy: AccessPolicy, for state: FamilyState) -> FamilyCloudKitTransport? {
+        if let zone = state.zone {
+            return make(policy: policy, side: .participant(CKRecordZone.ID(zoneName: zone.zoneName, ownerName: zone.ownerName)))
+        }
+        return state.isOrganiser ? make(policy: policy, side: .organiser) : nil
+    }
+
     // MARK: Making and joining the family
 
-    /// The organiser's zone and its share, made when they tap Invite. No one may join by the link
-    /// alone: the share's public permission is none, so only the people invited are added.
+    /// Makes the organiser's zone, before the first sync, so the sync finds it there.
+    func makeZone() async throws {
+        guard isOrganiser else { throw FamilyTransportError.familyEnded }
+        try await zone.makeZone()
+    }
+
+    /// The organiser's zone and its share, made when they tap Invite, or the share made last time.
+    /// No one may join by the link alone: the share's public permission is none, so only the people
+    /// invited are added.
     func prepareShare() async throws -> CKShare {
         guard isOrganiser else { throw FamilyTransportError.familyEnded }
         _ = try await database.modifyRecordZones(saving: [CKRecordZone(zoneID: zoneID)], deleting: [])
+        let shareID = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)
+        if let existing = try? await database.record(for: shareID) as? CKShare { return existing }
         let share = CKShare(recordZoneID: zoneID)
         share.publicPermission = .none
         share[CKShare.SystemFieldKey.title] = "Inglenook family" as CKRecordValue
@@ -71,11 +89,18 @@ final class FamilyCloudKitTransport: FamilyTransport, @unchecked Sendable {
         return saved
     }
 
-    /// Accepts the share the other adult tapped, and returns the zone their phone syncs.
-    static func accept(_ metadata: CKShare.Metadata) async throws -> CKRecordZone.ID {
+    /// Accepts the share the other adult tapped, and returns the zone their phone syncs and their
+    /// account's reference. Nil while Family is off or the build has more than one device switched
+    /// off: then no container is made and nothing is accepted.
+    static func accept(_ metadata: CKShare.Metadata, policy: AccessPolicy) async throws -> (zone: FamilyZone, account: String)? {
+        guard MultiDevice.allows(.family, switchedOn: policy.allows(.read, on: .family)) else { return nil }
+        // An invite for another app's container is not a family invite.
+        guard metadata.containerIdentifier == containerIdentifier else { throw FamilyTransportError.familyEnded }
         let container = CKContainer(identifier: containerIdentifier)
         let share = try await container.accept(metadata)
-        return share.recordID.zoneID
+        let zoneID = share.recordID.zoneID
+        let account = try await container.userRecordID().recordName
+        return (FamilyZone(zoneName: zoneID.zoneName, ownerName: zoneID.ownerName), account)
     }
 
     // MARK: FamilyTransport, through the sealed zone
@@ -108,6 +133,22 @@ final class FamilyCloudKitTransport: FamilyTransport, @unchecked Sendable {
     func stop() async throws {
         guard isOrganiser else { throw FamilyTransportError.familyEnded }
         do { _ = try await database.modifyRecordZones(saving: [], deleting: [zoneID]) } catch { throw zone.mapped(error) }
+    }
+}
+
+/// What the Invite button hands to the share sheet: iOS and macOS make the share when the organiser
+/// picks how to send it, by Messages or Mail. Only the people they send it to can join.
+struct FamilyInvite: Transferable, Sendable {
+    let transport: FamilyCloudKitTransport
+
+    static var transferRepresentation: some TransferRepresentation {
+        CKShareTransferRepresentation { invite in
+            .prepareShare(container: invite.transport.container,
+                          allowedSharingOptions: CKAllowedSharingOptions(allowedParticipantPermissionOptions: .readWrite,
+                                                                         allowedParticipantAccessOptions: .specifiedRecipientsOnly)) {
+                try await invite.transport.prepareShare()
+            }
+        }
     }
 }
 #endif

@@ -198,16 +198,18 @@ extension FamilyReplica {
     /// Shares what changed in this phone's meals, straight after the change, so a later sync can't
     /// put back what was just taken off. Anything the gate refuses stays on this phone, and its reason
     /// is returned to be shown.
+    /// - Parameter held: record names waiting for the user's tap (`FamilyState.mealsHeld`), left out.
     @discardableResult
     public mutating func shareMeals(from old: MealBook, to new: MealBook, people: FamilyMealPeople, choices: FamilySharingChoices,
-                                    now: Date = Date()) -> [String] {
+                                    except held: Set<String> = [], now: Date = Date()) -> [String] {
         guard choices.meals, phase == .member else { return [] }
         let before = people.items(of: old), after = people.items(of: new)
         var refused: [String] = []
-        for (name, item) in after.sorted(by: { $0.key < $1.key }) where before[name] != item {
+        for (name, item) in after.sorted(by: { $0.key < $1.key }) where before[name] != item && !held.contains(name) {
             attempt(name, &refused) { try $0.share($0.keepingUnknownEaters(item, name: name, people: people), choices: choices, now: now) }
         }
-        for (name, item) in before.sorted(by: { $0.key < $1.key }) where after[name] == nil && entries[name]?.record.deleted == false {
+        for (name, item) in before.sorted(by: { $0.key < $1.key })
+        where after[name] == nil && !held.contains(name) && entries[name]?.record.deleted == false {
             attempt(name, &refused) { try $0.unshare(item, now: now) }
         }
         return refused
@@ -221,6 +223,31 @@ extension FamilyReplica {
         var refused: [String] = []
         for (name, item) in people.items(of: book).sorted(by: { $0.key < $1.key }) where entries[name] == nil {
             attempt(name, &refused) { try $0.share(item, choices: choices, now: now) }
+        }
+        return refused
+    }
+
+    /// Shares these meals and recipes as they are on this phone now, whatever was shared before: the
+    /// changes held for the user's tap (`FamilyState.shareHeldMeals`). One that is gone here is taken
+    /// back from the family; one the family already has as it is here sends nothing.
+    @discardableResult
+    public mutating func shareMeals(named names: Set<String>, from book: MealBook, people: FamilyMealPeople,
+                                    choices: FamilySharingChoices, now: Date = Date()) -> [String] {
+        guard choices.meals, phase == .member else { return [] }
+        let items = people.items(of: book)
+        var refused: [String] = []
+        for name in names.sorted() {
+            let live = entries[name].flatMap { $0.record.deleted ? nil : $0.record.item }
+            if let item = items[name] {
+                let shared = keepingUnknownEaters(item, name: name, people: people)
+                if shared == live {
+                    keptHere?.remove(name)
+                    continue
+                }
+                attempt(name, &refused) { try $0.share(shared, choices: choices, now: now) }
+            } else if let live {
+                attempt(name, &refused) { try $0.unshare(live, now: now) }
+            }
         }
         return refused
     }
@@ -243,9 +270,10 @@ extension FamilyReplica {
     }
 
     /// What other phones last wrote about meals, live or taken back. What this phone wrote is already here.
-    var othersMeals: [FamilyRecord] {
+    /// - Parameter held: record names this phone changed and holds for a tap: the family's copy must not replace them.
+    func othersMeals(except held: Set<String> = []) -> [FamilyRecord] {
         entries.compactMap { name, entry in
-            guard entry.record.deviceID != deviceID, keptHere?.contains(name) != true else { return nil }
+            guard entry.record.deviceID != deviceID, keptHere?.contains(name) != true, !held.contains(name) else { return nil }
             switch entry.record.item {
             case .recipe, .meal, .eatsElsewhere: return entry.record
             default: return nil
@@ -257,8 +285,9 @@ extension FamilyReplica {
 extension MealBook {
     /// Takes in what the other adults' phones changed: recipes, meals and who eats elsewhere, added,
     /// changed or taken off. Nothing else in the book is touched.
-    public mutating func receive(from family: FamilyReplica, people: FamilyMealPeople, now: Date = Date()) {
-        for record in family.othersMeals {
+    /// - Parameter held: record names this phone holds for a tap, left as they are here.
+    public mutating func receive(from family: FamilyReplica, people: FamilyMealPeople, keeping held: Set<String> = [], now: Date = Date()) {
+        for record in family.othersMeals(except: held) {
             switch record.item {
             case .recipe(let shared):
                 let index = recipes.firstIndex { $0.id == shared.id }
