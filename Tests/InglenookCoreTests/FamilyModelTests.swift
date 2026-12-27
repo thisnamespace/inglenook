@@ -34,7 +34,8 @@ struct FamilyModelTests {
             .init(id: request.id, recipeID: nil, title: "Soup", eaters: [sam, ella],
                   swaps: [.init(id: request.id, eaters: [ella], title: "Toast", recipeID: nil, without: [], with: [])], leftoverOf: nil)
         ])),
-        .eatsElsewhere(SharedEatsElsewhere(EatsElsewhere(person: sam, place: "nursery", weekdays: [2, 3], slots: [.lunch]), memberID: ella))
+        .eatsElsewhere(SharedEatsElsewhere(EatsElsewhere(person: sam, place: "nursery", weekdays: [2, 3], slots: [.lunch]), memberID: ella)),
+        .voicePick(SharedVoicePick(MadeVoice.crispAndCheerful, from: sam))
     ]
 
     // MARK: Off by default, no host

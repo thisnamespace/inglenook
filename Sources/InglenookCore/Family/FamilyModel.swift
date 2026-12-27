@@ -415,6 +415,8 @@ public enum FamilyItemKind: String, Codable, Sendable, CaseIterable {
     case answer, star, collection, eventOwner
     // Added 26 Dec 2026 with Michael's yes: shared meals and recipes, and who eats elsewhere.
     case recipe, meal, eatsElsewhere
+    // Added 27 Dec 2026 with Michael's yes (question 89): the organiser's voice, as a recipe.
+    case voicePick
 }
 
 /// One shared item. Each is stored as its own record, so two phones editing different
@@ -432,6 +434,7 @@ public enum FamilyItem: Sendable, Hashable {
     case recipe(SharedRecipe)
     case meal(SharedMeal)
     case eatsElsewhere(SharedEatsElsewhere)
+    case voicePick(SharedVoicePick)
 
     public var kind: FamilyItemKind {
         switch self {
@@ -447,6 +450,7 @@ public enum FamilyItem: Sendable, Hashable {
         case .recipe: .recipe
         case .meal: .meal
         case .eatsElsewhere: .eatsElsewhere
+        case .voicePick: .voicePick
         }
     }
 
@@ -472,6 +476,8 @@ public enum FamilyItem: Sendable, Hashable {
         // The day and the slot, so both parents planning one dinner edit one record.
         case .meal(let meal): "meal." + Self.hashed(SharedMeal.nameKey(day: meal.day, slot: meal.slot))
         case .eatsElsewhere(let entry): "elsewhere.\(entry.id.uuidString)"
+        // One for each adult who shares one: sharing again changes it.
+        case .voicePick(let pick): "voice.\(pick.from.uuidString)"
         }
     }
 
@@ -489,6 +495,7 @@ public enum FamilyItem: Sendable, Hashable {
         case .recipe(let recipe): try recipe.validate()
         case .meal(let meal): try meal.validate()
         case .eatsElsewhere(let entry): try entry.validate()
+        case .voicePick(let pick): try pick.validate()
         }
     }
 }
@@ -590,6 +597,7 @@ public struct FamilyRecord: Sendable, Hashable {
         let recipe: SharedRecipe?
         let meal: SharedMeal?
         let eatsElsewhere: SharedEatsElsewhere?
+        let voicePick: SharedVoicePick?
         let author: UUID?
         let at: Date?
         let revivedFrom: UInt64?
@@ -615,6 +623,7 @@ public struct FamilyRecord: Sendable, Hashable {
             if case .recipe(let value) = record.item { recipe = value } else { recipe = nil }
             if case .meal(let value) = record.item { meal = value } else { meal = nil }
             if case .eatsElsewhere(let value) = record.item { eatsElsewhere = value } else { eatsElsewhere = nil }
+            if case .voicePick(let value) = record.item { voicePick = value } else { voicePick = nil }
         }
 
         func record(kind: FamilyItemKind) throws -> FamilyRecord {
@@ -631,6 +640,7 @@ public struct FamilyRecord: Sendable, Hashable {
             case .recipe: recipe.map(FamilyItem.recipe)
             case .meal: meal.map(FamilyItem.meal)
             case .eatsElsewhere: eatsElsewhere.map(FamilyItem.eatsElsewhere)
+            case .voicePick: voicePick.map(FamilyItem.voicePick)
             }
             guard let item else { throw FamilyModelError.invalid("No \(kind.rawValue) in the record") }
             return FamilyRecord(item: item, counter: counter, deviceID: device, deleted: deleted,

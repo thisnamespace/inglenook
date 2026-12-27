@@ -21,6 +21,10 @@ public enum FamilyRules {
         case requestAnswer, starAward, childCollection, eventOwner
         /// Shared meals (Michael, 26 Dec 2026): recipes, the week of meals and who eats elsewhere.
         case recipe, meal, eatsElsewhere
+        /// The organiser's voice, as a recipe (Michael, 27 Dec 2026, question 89).
+        case voicePick
+        /// A voice made from someone's recording. Never.
+        case recordedVoice
         /// When you are busy, with no title, place or calendar (`BusyTime`).
         case busyTime
         // Never, or not in version 1.
@@ -49,6 +53,7 @@ public enum FamilyRules {
         case .recipe: .recipe
         case .meal: .meal
         case .eatsElsewhere: .eatsElsewhere
+        case .voicePick: .voicePick
         }
     }
 
@@ -96,11 +101,13 @@ public enum FamilyRules {
             return .refused("Anything from your email stays on this phone.")
         case .onlyMe:
             return .refused("This is marked Only me, so it stays on this phone.")
+        case .recordedVoice:
+            return .refused(FamilyVoiceWords.recorded)
         case .busyTime:
             // The user's switch decides (`OnlyMe.showsBusy`), never a brain.
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")
         case .member, .personTag, .choreAssignee, .sharedFact, .request,
-             .requestAnswer, .starAward, .childCollection, .eventOwner, .recipe, .meal, .eatsElsewhere:
+             .requestAnswer, .starAward, .childCollection, .eventOwner, .recipe, .meal, .eatsElsewhere, .voicePick:
             // Sharing leaves the house, so it always takes the user's tap (rule 4).
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")
         }

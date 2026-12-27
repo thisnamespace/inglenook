@@ -45,7 +45,7 @@ public struct FamilyOnlyMe: FamilyPrivateMarks {
             return privateEvents.contains(owner.eventExternalID)
         case .collection(let collection):
             return collection.items.contains { !onlyMe.maySend(.listItem, $0.id.uuidString, to: adult) }
-        case .member, .request, .answer, .personTag, .recipe, .meal, .eatsElsewhere:
+        case .member, .request, .answer, .personTag, .recipe, .meal, .eatsElsewhere, .voicePick:
             return false
         }
     }
