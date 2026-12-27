@@ -1,0 +1,43 @@
+import Foundation
+import InglenookCore
+
+/// Chores from "Ask AI to build it" (Michael, 27 Dec 2026). Each is a repeating reminder in the
+/// person's own list, written only after `ActionValidator` (rule 4). No brain sets its stars.
+extension AppModel {
+    /// The card's words for a proposed chore, or why it can't be added.
+    func choreBuildSummary(_ action: ProposedAction, askedBy who: String) -> Result<String, PastedRefusal> {
+        do {
+            let chore = try choreBuild(action)
+            return .success(chore.sentence(collectsStars: vault.stars.collects(chore.person)))
+        } catch {
+            return .failure(PastedRefusal("\(who) \((error as? ChoreBuild.Problem)?.reason ?? "sent a chore Inglenook can't read")"))
+        }
+    }
+
+    /// Adds a chore a brain proposed, once it was confirmed. Reached only after `ActionValidator` (rule 4).
+    func performChoreBuild(_ action: ProposedAction) async throws -> (message: String, undo: UndoStep?) {
+        guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
+        do {
+            let chore = try choreBuild(action)
+            let listID = sources.reminderListID(forPerson: chore.person, personTags: vault.personTags)
+            let made = try sources.addDraftedReminder(chore.draft, listID: listID)
+            Task { await refreshReminders() }
+            let whose = chore.person.map { " for \($0)" } ?? ""
+            return ("Added a chore\(whose): \(made.title), \(chore.repeats.label.lowercased()).", .removeReminder(id: made.id))
+        } catch let problem as ChoreBuild.Problem {
+            throw DeviceSourceError.invalid("The brain \(problem.reason).")
+        }
+    }
+
+    /// Reads it against the names with a list of their own, and refuses one already there.
+    private func choreBuild(_ action: ProposedAction) throws -> ChoreBuild {
+        let chore = try ChoreBuild(from: action.arguments, people: vault.people, profiles: vault.profiles)
+        guard !chore.isAlready(in: reminders) else { throw ChoreBuild.Problem.already }
+        return chore
+    }
+
+    /// The line for the action log.
+    static func describeChoreBuild(_ arguments: [String: String]) -> String {
+        "Add a chore: \(ProposalSentence.clean(arguments["title"] ?? ""))"
+    }
+}

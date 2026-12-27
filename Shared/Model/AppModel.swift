@@ -49,6 +49,8 @@ final class AppModel {
         case removeGroceryItems(ids: [UUID])
         /// A collection as it was before a brain added to it, or gone if it was new.
         case restoreCollection(id: UUID, before: ItemCollection?)
+        /// A profile as it was before a brain's build added to it, or gone if it was new.
+        case restoreProfile(id: UUID, before: FamilyProfile?)
     }
 
     /// A change made under "Allow and tell me", shown in Ask with an Undo button.
@@ -2327,6 +2329,12 @@ final class AppModel {
             } catch {
                 return .failure(PastedRefusal("\(who) \((error as? CollectionBuild.Problem)?.reason ?? "sent a collection Inglenook can't read")"))
             }
+        case BuildTools.person:
+            return personBuildSummary(action, askedBy: who)
+        case BuildTools.chore:
+            return choreBuildSummary(action, askedBy: who)
+        case BuildTools.bill:
+            return billBuildSummary(action, askedBy: who)
         case "calendar.create", "calendar.update":
             // A repeat Inglenook doesn't offer is refused here, with its reason, never guessed.
             let start = DeviceSources.date(a["start"])
@@ -2445,6 +2453,14 @@ final class AppModel {
                 update { vault in
                     if let before { vault.collections.update(before) } else { vault.collections.delete(id) }
                 }
+            case .restoreProfile(let id, let before):
+                update { vault in
+                    if let before {
+                        if let index = vault.profiles.people.firstIndex(where: { $0.id == id }) { vault.profiles.people[index] = before }
+                    } else {
+                        _ = vault.profiles.remove(id)
+                    }
+                }
             }
         } catch {
             return error.localizedDescription
@@ -2513,6 +2529,18 @@ final class AppModel {
             undo = made.undo
         case CollectionBuild.tool:
             let made = try performCollection(action)
+            message = made.message
+            undo = made.undo
+        case BuildTools.person:
+            let made = try performPersonBuild(action)
+            message = made.message
+            undo = made.undo
+        case BuildTools.chore:
+            let made = try await performChoreBuild(action)
+            message = made.message
+            undo = made.undo
+        case BuildTools.bill:
+            let made = try await performBillBuild(action)
             message = made.message
             undo = made.undo
         case "photos.find": message = try await photos.find(action.arguments)
@@ -2732,6 +2760,9 @@ final class AppModel {
             return "Plan \(clean(a["slot"])) on \(clean(a["day"])): \(clean(a["title"]))" + (a["person"].map { ", for \(clean($0))" } ?? "")
         case MealProposal.recipeTool: return "Save recipe: \(clean(a["title"]))"
         case CollectionBuild.tool: return "Build \(clean(a["person"]))'s collection: \(clean(a["name"]))"
+        case BuildTools.person: return describePersonBuild(a)
+        case BuildTools.chore: return describeChoreBuild(a)
+        case BuildTools.bill: return describeBillBuild(a)
         case MealProposal.shopTool:
             return (try? MealProposal.shopping(from: a)).map(MealProposal.shoppingSentence) ?? "Add to the shopping list"
         case "photos.find": return "Find photos: \(a["query"] ?? "?")"

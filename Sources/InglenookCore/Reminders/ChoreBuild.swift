@@ -1,0 +1,112 @@
+import Foundation
+
+/// "Ask AI to build it" for a chore (Michael, 27 Dec 2026): a sentence, such as "Sam empties the
+/// dishwasher every day", becomes a repeating reminder in that person's list. The brain is shown only
+/// that sentence, and what it drafts passes `ActionValidator` before anything is written (rule 4).
+///
+/// No stars: no brain sees them (decision of 14 Dec 2026), so a new chore earns the usual one, and
+/// the card says where to change that.
+public struct ChoreBuild: Sendable, Hashable {
+    /// How often a chore may come round. Quarterly and yearly are bills, not chores.
+    public static let repeatChoices: [ReminderRepeat] = [.daily, .weekly, .fortnightly, .monthly]
+
+    public var title: String
+    /// The name on the person's list, as Inglenook tags it. Nil for the usual list, for everyone.
+    public var person: String?
+    public var repeats: ReminderRepeat
+    /// The first day it is due, at the start of that day.
+    public var firstDay: Date
+
+    public enum Problem: Error, Equatable, Sendable {
+        case noTitle, noPerson(String), noRepeat(String), badDay(String), already
+
+        /// What went wrong, to follow "The brain".
+        public var reason: String {
+            switch self {
+            case .noTitle: "left out what the chore is"
+            case .noPerson(let name): "named \(ProposalSentence.clean(name)), who has no list of their own in Reminders. Settings, People says whose each list is"
+            case .noRepeat(""): "left out how often the chore comes round"
+            case .noRepeat(let words): "said it comes round \(ProposalSentence.clean(words)), not every day, week, 2 weeks or month"
+            case .badDay(let words): "gave \(ProposalSentence.clean(words)) as its first day, which isn't today or a day to come"
+            case .already: "proposed a chore that is already there"
+            }
+        }
+    }
+
+    /// Reads a proposal.
+    /// - Parameters:
+    ///   - people: the names that have a list of their own in Reminders (`Vault.people`).
+    ///   - profiles: so a label a cloud brain was shown, such as "Child B", finds the person it stands for.
+    public init(from arguments: [String: String], people: [String], profiles: ProfileBook,
+                now: Date = Date(), calendar: Calendar = .current) throws {
+        title = ReminderDraft(title: ProfileText.oneLine(arguments["title"] ?? "")).cleanTitle
+        guard title.contains(where: { $0.isLetter || $0.isNumber }) else { throw Problem.noTitle }
+
+        let given = String(ProfileText.oneLine(arguments["person"] ?? "").prefix(FamilyProfile.maxNameLength))
+            .trimmingCharacters(in: .whitespaces)
+        if given.isEmpty {
+            person = nil
+        } else {
+            let wanted = ProfileText.folded(profiles.resolve(given)?.name ?? given)
+            guard let name = people.first(where: { ProfileText.folded($0) == wanted }) else { throw Problem.noPerson(given) }
+            person = name
+        }
+
+        let often = String(ProfileText.oneLine(arguments["repeats"] ?? "").prefix(40))
+        guard let repeats = Self.repeats(often) else { throw Problem.noRepeat(often) }
+        self.repeats = repeats
+
+        let today = calendar.startOfDay(for: now)
+        let due = String(ProfileText.oneLine(arguments["due"] ?? "").prefix(40))
+        if due.isEmpty {
+            firstDay = today
+        } else {
+            guard let day = ProposedDate.parse(due, timeZone: calendar.timeZone).map({ calendar.startOfDay(for: $0) }), day >= today else {
+                throw Problem.badDay(due)
+            }
+            firstDay = day
+        }
+    }
+
+    /// One of the four a chore may have, in the words a brain is told to use or Reminders' own.
+    static func repeats(_ words: String) -> ReminderRepeat? {
+        switch ProfileText.folded(words) {
+        case "daily", "every day", "each day": .daily
+        case "weekly", "every week", "each week": .weekly
+        case "fortnightly", "every 2 weeks", "every two weeks", "every fortnight", "biweekly": .fortnightly
+        case "monthly", "every month", "each month": .monthly
+        default: nil
+        }
+    }
+
+    /// The reminder it becomes: due on a day with no time, so it shows all that day.
+    public var draft: ReminderDraft {
+        ReminderDraft(title: title, due: firstDay, dueHasTime: false, repeats: repeats)
+    }
+
+    /// True when the same person already has an open chore with this title.
+    public func isAlready(in reminders: [FamilyReminder]) -> Bool {
+        let wanted = ProfileText.folded(title)
+        return reminders.contains { reminder in
+            !reminder.isDone && reminder.isChore && ProfileText.folded(reminder.title) == wanted
+                && ProfileText.folded(reminder.person ?? "") == ProfileText.folded(person ?? "")
+        }
+    }
+
+    /// The card: "Add a chore for Sam: Empty the dishwasher, every day from Mon 28 Dec."
+    /// - Parameter collectsStars: whether the person collects stars, so the card says where a chore's stars are set.
+    public func sentence(collectsStars: Bool = false, calendar: Calendar = .current) -> String {
+        let whose = person.map { " for \(ProposalSentence.clean($0))" } ?? ""
+        let line = "Add a chore\(whose): \(ProposalSentence.clean(title)), \(repeats.label.lowercased()) from \(Self.day(firstDay, calendar))."
+        return collectsStars ? line + " It earns 1 star. Settings, People, Chore stars changes that." : line
+    }
+
+    private static func day(_ date: Date, _ calendar: Calendar) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.dateFormat = "EEE d MMM"
+        return formatter.string(from: date)
+    }
+}

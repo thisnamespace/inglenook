@@ -9,13 +9,16 @@ struct AskToBuildSection: View {
     let build: AskToBuild
     var feature: BrainFeature = .ask
     @State private var words = ""
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if model.brainAvailable(for: feature) {
             let allowed = model.vault.policy.allows(.write, on: build.connector)
             Section {
                 if allowed {
-                    TextField(build.placeholder, text: $words, axis: .vertical)
+                    // At the accessibility sizes the example doesn't fit in the field, so the field says
+                    // "Describe it" and the example moves to the footer (design pass, group 6).
+                    TextField(typeSize.isAccessibilitySize ? "Describe it" : build.placeholder, text: $words, axis: .vertical)
                         .lineLimit(1...6)
                         .accessibilityLabel("What to build")
                         .accessibilityIdentifier("ask-to-build-words")
@@ -34,7 +37,7 @@ struct AskToBuildSection: View {
                 SectionHeader("Ask AI to build it")
             } footer: {
                 FooterText(allowed
-                    ? "Say it in a sentence. \(model.brain(for: feature).kind.noun.capitalizedFirst) drafts it in Ask, and nothing is added until you confirm."
+                    ? (typeSize.isAccessibilitySize ? "\(build.placeholder). " : "") + "Say it in a sentence. \(model.brain(for: feature).kind.noun.capitalizedFirst) drafts it in Ask, and nothing is added until you confirm."
                     : "AI can't add here yet. Choose Read and write to let it draft things for you to confirm.")
             }
             .lookRows()

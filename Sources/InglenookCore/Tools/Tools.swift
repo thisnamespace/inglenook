@@ -110,6 +110,32 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
                                    "text": "optional: the things they have, one on each line",
                                    "wants": "optional: the things they want, one on each line",
                                    "needs": "optional: the other things in the range, one on each line; only ones you are sure exist"]),
+        // Ask AI to build it (Michael, 27 Dec 2026). A person only adds: it never removes or renames,
+        // and never changes an age or stage already set. It always waits for a tap, since a wrong
+        // allergy is worse than none (rule 4). Its tags are the family's own words, not learned.
+        ToolDescriptor(id: BuildTools.person, connector: .profiles, effect: .write,
+                       summary: "Add a family member's profile, or more to one",
+                       arguments: ["name": "their name, or a label such as Child B for someone already there",
+                                   "stage": "adult or child",
+                                   "born": "optional: the month they were born, as yyyy-MM",
+                                   "likes": "optional: what they like, one on each line",
+                                   "dislikes": "optional: what they dislike, one on each line",
+                                   "food": "optional: how they eat, such as vegetarian, one on each line",
+                                   "allergies": "optional: only allergies they were said to have, one on each line"],
+                       alwaysConfirm: true),
+        // Chores and bills are reminders. No stars and no price: no brain sees either.
+        ToolDescriptor(id: BuildTools.chore, connector: .reminders, effect: .write,
+                       summary: "Add a repeating chore",
+                       arguments: ["title": "the chore, such as Empty the dishwasher",
+                                   "person": "optional: who does it, as a name or label such as Child B",
+                                   "repeats": "daily, weekly, fortnightly or monthly",
+                                   "due": "optional: the first day, as yyyy-MM-dd"]),
+        ToolDescriptor(id: BuildTools.bill, connector: .reminders, effect: .write,
+                       summary: "Add a bill or renewal",
+                       arguments: ["title": "what it is, such as Car insurance",
+                                   "kind": "bill, mot, insurance, passport, renewal, subscription or trial",
+                                   "due": "the next day it is due, as yyyy-MM-dd",
+                                   "repeats": "optional: weekly, monthly, quarterly or yearly"]),
         // Meals (roadmap 2.14). Both add; taking a dish off the plan or deleting a recipe is the family's own tap.
         ToolDescriptor(id: MealProposal.planTool, connector: .meals, effect: .write,
                        summary: "Put a dish on the meal plan",
@@ -354,7 +380,7 @@ public enum ActionValidator {
 /// Every argument name an action takes. Apple's models propose actions through a guided type with
 /// one field per name (`GuidedAction` in the app), so a test keeps this list in step with the tools.
 public enum GuidedActionFields {
-    public static let names = ["title", "start", "end", "person", "eventID", "eventIDs", "calendarIDs", "due", "list", "reminderID", "reminderIDs", "listIDs", "text", "query", "photoIDs", "to", "subject", "body", "name", "checkInID", "firstAsk", "lastAsk", "gap", "field", "day", "slot", "serves", "repeats", "repeatsUntil", "wants", "needs"]
+    public static let names = ["title", "start", "end", "person", "eventID", "eventIDs", "calendarIDs", "due", "list", "reminderID", "reminderIDs", "listIDs", "text", "query", "photoIDs", "to", "subject", "body", "name", "checkInID", "firstAsk", "lastAsk", "gap", "field", "day", "slot", "serves", "repeats", "repeatsUntil", "wants", "needs", "stage", "born", "likes", "dislikes", "food", "allergies", "kind"]
 }
 
 /// Small models sometimes propose adding what they were just shown. A proposal to add an event or

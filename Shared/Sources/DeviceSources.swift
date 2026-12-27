@@ -698,6 +698,16 @@ final class DeviceSources {
         return ReminderReader.reminder(from: saved, personTags: [:]).noteKey
     }
 
+    /// Adds a reminder a brain drafted and the person confirmed: in `listID`, or in its due list,
+    /// made the first time. Returns it as read back, so Undo has its id on this device and a bill's
+    /// note its key.
+    func addDraftedReminder(_ draft: ReminderDraft, listID: String?, in list: DueList? = nil) throws -> FamilyReminder {
+        guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }
+        let chosen = try list.map { try dueListID($0) } ?? listID
+        let saved = try writeReminder(draft, from: nil, listID: chosen, id: nil)
+        return ReminderReader.reminder(from: saved, personTags: [:])
+    }
+
     /// The list with this name that can be written to, or a new one in the same account as the
     /// device's usual list, so it syncs and can be shared as any list can.
     private func dueListID(_ list: DueList) throws -> String {

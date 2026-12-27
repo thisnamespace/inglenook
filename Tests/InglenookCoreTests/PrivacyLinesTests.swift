@@ -235,6 +235,7 @@ struct PrivacyLinesTests {
             else if tool.id.hasSuffix(".update") { words = "writes over what is there" }
             else if tool.leavesDeviceTo != nil { words = "leaves this device" }
             else if tool.connector == .checkIns { words = "when a check-in asks" }
+            else if tool.id == BuildTools.person { words = "A person AI drafts for People" }
             else { Issue.record("\(tool.id) always waits, and the line has no words for it"); continue }
             #expect(line.contains(words), "\(tool.id)")
             // And it does wait, whatever is chosen (rule 4).

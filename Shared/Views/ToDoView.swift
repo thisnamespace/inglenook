@@ -179,6 +179,12 @@ struct ToDoView: View {
                         .lookRows()
                     }
 
+                    // Chores from a sentence, for whoever is shown: below the list, so the first to-do stays
+                    // at the top. Never on a child's own screen (`ChildChoresView`), which a child may be holding.
+                    if model.canWriteReminders, !model.systemRefusesReminders, search.isEmpty {
+                        AskToBuildSection(build: .chores(person: newPerson(shown)))
+                    }
+
                     // Their own list, by date, with prices: below the to-dos, so the first of those stays at the top.
                     if search.isEmpty {
                         Section {

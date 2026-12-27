@@ -70,6 +70,8 @@ struct BillsView: View {
                     .lookRows()
                 }
                 sums(items)
+                // Bills from a sentence. No price: no brain sees one, so it is added here by hand.
+                AskToBuildSection(build: .bills)
                 adding
             }
         }
