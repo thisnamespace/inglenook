@@ -26,7 +26,7 @@ struct MealLineLabel: View {
                     .foregroundStyle(Brand.inkMuted)
             }
             if line.checkAllergies { AllergyMark() }
-            if let id = line.dishID, let made = model.vault.madeByAI.made(id) { AIMark(item: made) }
+            if let made = model.vault.madeByAI.made(line.dishID) { AIMark(item: made) }
         }
     }
 }
