@@ -11,6 +11,9 @@ struct AskToBuildSection: View {
     var feature: BrainFeature = .ask
     @State private var words = ""
     @State private var ask = InlineAsk()
+    /// Put away as Build it is tapped: nothing else on these screens puts the keyboard away, and it
+    /// covered the answer and the tab bar (28 Dec 2026).
+    @FocusState private var typing: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -24,6 +27,7 @@ struct AskToBuildSection: View {
                         .lineLimit(1...6)
                         .accessibilityLabel("What to build")
                         .accessibilityIdentifier("ask-to-build-words")
+                        .focused($typing)
                         .disabled(ask.isWorking)
                         .hosts(ask, model: model)
                         // Drafted: the field is ready for the next thing. After a failure the words stay.
@@ -33,6 +37,7 @@ struct AskToBuildSection: View {
                     if !ask.isWorking {
                         Button("Build it", systemImage: "sparkles") {
                             guard let prompt = build.prompt(words) else { return }
+                            typing = false
                             ask.start(prompt, for: feature, model: model)
                         }
                         .disabled(build.prompt(words) == nil)
