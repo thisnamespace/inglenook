@@ -19,8 +19,7 @@ extension View {
 
 /// A list for reading, as Today and To do are, that keeps its rows from stretching across a wide
 /// window. The rows stop at a reading width and sit in the middle, as Settings does on an iPad;
-/// the scroll indicator and the grouped background still reach the window's edges, since only
-/// the list's content margins change.
+/// the grouped background still reaches the window's edges.
 ///
 /// Where the window is wide enough for two, it shows two lists side by side, each kept to the
 /// reading width and the pair kept together in the middle. Today puts the day in the first and
@@ -73,7 +72,7 @@ struct ReadingList<Content: View>: View {
                     if first.isEmpty || second.isEmpty {
                         // Everything belongs in one column for now, such as Today with calendars off.
                         column(first + second)
-                            .contentMargins(.horizontal, margin, for: .scrollContent)
+                            .keptToReadingWidth(outside)
                     } else {
                         // Each list keeps the system's own margins, as Settings does, and the room
                         // left over goes outside the pair. Margins set by hand on each list left the
@@ -88,8 +87,8 @@ struct ReadingList<Content: View>: View {
                 }
             } else {
                 List { content }
-                    .contentMargins(.horizontal, margin, for: .scrollContent)
                     .lookPage()
+                    .keptToReadingWidth(outside)
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -119,11 +118,10 @@ struct ReadingList<Content: View>: View {
         .lookPage()
     }
 
-    /// The space each side of one list's rows that keeps them to the reading width. Nil where that
-    /// would move them only a little: the list keeps the system's margin, in line with its title
-    /// and with Settings.
-    private var margin: CGFloat? {
-        ReadingListMetrics.single(width: width, reading: readingWidth)
+    /// The room outside one list that keeps its rows to the reading width. None where that would move
+    /// them only a little: the list is then in line with its title and with Settings.
+    private var outside: CGFloat {
+        ReadingListMetrics.single(width: width, reading: readingWidth).map { $0 - ReadingListMetrics.edge } ?? 0
     }
 
     private func columns(_ sections: [SectionConfiguration]) -> ([SectionConfiguration], [SectionConfiguration]) {
@@ -137,6 +135,16 @@ struct ReadingList<Content: View>: View {
             let at = ReadingListMetrics.balancedSplit(sizes)
             return (Array(sections[..<at]), Array(sections[at...]))
         }
+    }
+}
+
+private extension View {
+    /// Room each side of a list, with the page's own colour in it. Outside the list and not its content
+    /// margins: beside the sidebar on a 12.9-inch iPad only the trailing one was kept, and the card sat
+    /// against the sidebar (Michael, 28 Dec 2026).
+    func keptToReadingWidth(_ outside: CGFloat) -> some View {
+        padding(.horizontal, outside)
+            .background { if outside > 0 { Brand.page.ignoresSafeArea() } }
     }
 }
 
