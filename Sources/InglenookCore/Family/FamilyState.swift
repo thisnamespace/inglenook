@@ -92,6 +92,20 @@ public struct FamilyState: Codable, Sendable, Equatable {
         return nil
     }
 
+    /// While the family's space in iCloud can't be found: what was shared is still here, and the screen
+    /// offers to clear it now (`clearGoneSpace`).
+    public var spaceGoneNotice: String? {
+        endedNotice == nil && replica?.spaceGoneSince != nil ? FamilyRules.spaceGoneNotice : nil
+    }
+
+    /// While iCloud wants to check who this person is.
+    public var verificationNotice: String? {
+        endedNotice == nil && replica?.needsVerification == true ? FamilyRules.verificationNotice : nil
+    }
+
+    /// On the organiser's phone, after someone was removed or left, until the new key has been sent.
+    public var keysNotice: String? { replica?.keysNotice }
+
     /// The code to compare while joining, on the joining phone.
     public var safetyCode: String? { replica?.safetyCode }
 
@@ -123,6 +137,21 @@ public struct FamilyState: Codable, Sendable, Equatable {
         self.replica = replica
         lastOffline = report.offline ? now : nil
         return report
+    }
+
+    /// The user chose to clear what was shared now, because the family's space has gone.
+    public mutating func clearGoneSpace() {
+        guard spaceGoneNotice != nil else { return }
+        replica?.end(FamilyRules.spaceClearedNotice)
+    }
+
+    /// At an unlock: clears what was shared once the space has been gone for
+    /// `FamilyRules.daysKeptWithoutSpace`. Returns whether it did.
+    @discardableResult
+    public mutating func clearIfSpaceLongGone(now: Date = Date()) -> Bool {
+        guard spaceGoneNotice != nil, replica?.spaceLongGone(at: now) == true else { return false }
+        clearGoneSpace()
+        return true
     }
 
     /// Leaves the family. On the organiser's phone this stops it for everyone, so the screen shows

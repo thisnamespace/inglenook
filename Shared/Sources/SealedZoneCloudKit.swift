@@ -116,7 +116,10 @@ final class SealedZoneCloudKit: SealedZoneTransport, @unchecked Sendable {
     func sealedRecord(_ record: CKRecord) -> FamilyCloudRecord? {
         guard let type = FamilyCloudRecord.RecordType(rawValue: record.recordType), kind.recordTypes.contains(type),
               let payload = record.encryptedValues[Self.field] as? Data else { return nil }
-        return FamilyCloudRecord(name: record.recordID.recordName, type: type, payload: payload, tag: Self.archiveSystemFields(record))
+        // Who wrote a family join request, as iCloud says, so the organiser's phone knows their account.
+        let creator = type == .joinRequest ? record.creatorUserRecordID?.recordName : nil
+        return FamilyCloudRecord(name: record.recordID.recordName, type: type, payload: payload, tag: Self.archiveSystemFields(record),
+                                 creator: creator)
     }
 
     func mapped(_ error: Error) -> Error {
@@ -128,8 +131,11 @@ final class SealedZoneCloudKit: SealedZoneTransport, @unchecked Sendable {
                 return FamilyTransportError.serverRecordChanged(record)
             }
             return FamilyTransportError.offline
-        case .zoneNotFound, .userDeletedZone, .participantMayNeedVerification:
+        case .zoneNotFound, .userDeletedZone:
             return FamilyTransportError.familyEnded
+        case .participantMayNeedVerification:
+            // The zone is still there. One person's own zone has no participants, and only waits.
+            return FamilyTransportError.needsVerification
         default:
             // Network, account, quota and rate limits: everything waits for the next sync.
             return FamilyTransportError.offline

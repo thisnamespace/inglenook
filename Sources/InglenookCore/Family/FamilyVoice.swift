@@ -178,7 +178,7 @@ extension FamilyReplica {
             .filter { pick, record in pick.from != memberID && record.author == pick.from && names[pick.from] != nil }
             .sorted { ($0.1.at ?? .distantPast) > ($1.1.at ?? .distantPast) }
             .map { pick, record in
-                FamilyVoiceOffer(pick: pick, fromName: names[pick.from] ?? "", id: "\(record.item.recordName)#\(record.counter)")
+                FamilyVoiceOffer(pick: pick, fromName: names[pick.from] ?? "", id: "\(record.name)#\(record.counter)")
             }
     }
 }

@@ -93,7 +93,7 @@ struct FamilyMealsWiringTests {
         #expect(meal.dishes.first?.eaters.contains(sam.profile("Ella")) == false)
         for record in records {
             let json = String(decoding: try record.encoded(), as: UTF8.self).lowercased()
-            #expect(!json.contains("allerg") && !json.contains("peanuts") && !json.contains("0.5"), "\(record.item.recordName)")
+            #expect(!json.contains("allerg") && !json.contains("peanuts") && !json.contains("0.5"), "\(record.name)")
         }
     }
 

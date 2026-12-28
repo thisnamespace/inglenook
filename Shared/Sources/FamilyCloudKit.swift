@@ -110,17 +110,56 @@ final class FamilyCloudKitTransport: FamilyTransport, @unchecked Sendable {
     func delete(recordNamed name: String) async throws { try await zone.delete(recordNamed: name) }
     func accountReference() async throws -> String { try await zone.accountReference() }
 
-    func removeParticipant(_ accountReference: String) async throws {
-        guard isOrganiser else { throw FamilyTransportError.familyEnded }
+    /// Who is on the share, read from the share itself. Who comes off it is decided in
+    /// `FamilyShareRules`. With no share yet, only the owner.
+    func participants() async throws -> [FamilyParticipant] {
+        guard let share = try await currentShare() else { return [FamilyParticipant(account: nil, standing: .owner)] }
+        return share.participants.compactMap(Self.participant)
+    }
+
+    func removeParticipants(_ accounts: Set<String>) async throws {
+        guard !accounts.isEmpty, let share = try await currentShare() else { return }
+        let leaving = share.participants.filter { participant in
+            guard participant.role != .owner, let account = participant.userIdentity.userRecordID?.recordName else { return false }
+            return accounts.contains(account)
+        }
+        guard !leaving.isEmpty else { return }
+        for participant in leaving { share.removeParticipant(participant) }
         do {
-            let shareID = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)
-            guard let share = try await database.record(for: shareID) as? CKShare else { return }
-            for participant in share.participants where participant.userIdentity.userRecordID?.recordName == accountReference {
-                share.removeParticipant(participant)
+            let results = try await database.modifyRecords(saving: [share], deleting: [], savePolicy: .ifServerRecordUnchanged)
+            // A record can fail while the request succeeds, so its own result is what counts.
+            switch results.saveResults[share.recordID] {
+            case .success?: return
+            case .failure(let error)?: throw error
+            case nil: throw FamilyTransportError.offline
             }
-            _ = try await database.modifyRecords(saving: [share], deleting: [], savePolicy: .ifServerRecordUnchanged)
         } catch {
             throw zone.mapped(error)
+        }
+    }
+
+    /// The zone's share, or nil when nobody has been invited yet.
+    private func currentShare() async throws -> CKShare? {
+        guard isOrganiser else { throw FamilyTransportError.offline }
+        do {
+            let shareID = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)
+            guard let share = try await database.record(for: shareID) as? CKShare else { throw FamilyTransportError.offline }
+            return share
+        } catch let error as CKError where error.code == .unknownItem {
+            return nil
+        } catch {
+            throw zone.mapped(error)
+        }
+    }
+
+    /// Nil for someone already off the share.
+    private static func participant(_ participant: CKShare.Participant) -> FamilyParticipant? {
+        let account = participant.userIdentity.userRecordID?.recordName
+        if participant.role == .owner { return FamilyParticipant(account: account, standing: .owner) }
+        switch participant.acceptanceStatus {
+        case .accepted: return FamilyParticipant(account: account, standing: .joined)
+        case .removed: return nil
+        default: return FamilyParticipant(account: account, standing: .invited)
         }
     }
 

@@ -31,16 +31,21 @@ public struct FamilyDevice: Codable, Sendable, Hashable, Identifiable {
     /// What the owner calls it, such as "Sam's iPhone".
     public var name: String
     public var publicKey: Data
+    /// The iCloud account that wrote its join request, as iCloud told the phone that approved it, so
+    /// the organiser's phone knows whom to take off the share. Opaque, sealed, and never shown.
+    public var account: String?
 
-    public init(id: UUID = UUID(), name: String, publicKey: Data) {
+    public init(id: UUID = UUID(), name: String, publicKey: Data, account: String? = nil) {
         self.id = id
         self.name = name
         self.publicKey = publicKey
+        self.account = account
     }
 
     func validate() throws {
         try FamilyLimits.text(name, max: Self.maxNameLength, what: "Device name")
         guard publicKey.count == Self.publicKeyLength else { throw FamilyModelError.invalid("Device key is not \(Self.publicKeyLength) bytes") }
+        if let account, account.count > FamilyMember.maxAccountReferenceLength { throw FamilyModelError.invalid("Account reference is too long") }
     }
 }
 
@@ -57,8 +62,8 @@ public struct FamilyMember: Codable, Sendable, Hashable, Identifiable {
     /// an adult adds them once, and they are never sent an invite, a request or a safety code.
     public var role: FamilyRules.Role
     public var devices: [FamilyDevice]
-    /// An adult's iCloud account in the share, as the transport names it, so the organiser can
-    /// take it off the share. Opaque, sealed with the rest of the record, and never shown.
+    /// The organiser's own iCloud account, as their phone names it. The other adults' accounts are on
+    /// their devices (`FamilyDevice.account`). Opaque, sealed with the rest of the record, and never shown.
     public var accountReference: String?
 
     public static let maxAccountReferenceLength = 200
@@ -476,15 +481,20 @@ public enum FamilyItem: Sendable, Hashable {
         case .star(let star): "star." + Self.hashed(star.choreExternalID + "|" + star.day)
         case .collection(let collection): "collection.\(collection.id.uuidString)"
         case .eventOwner(let owner): "owner." + Self.hashed(owner.eventExternalID + "|" + (owner.day ?? ""))
-        case .recipe(let recipe): "recipe.\(recipe.id.uuidString)"
-        // The day and the slot, so both parents planning one dinner edit one record.
-        case .meal(let meal): "meal." + Self.hashed(SharedMeal.nameKey(day: meal.day, slot: meal.slot))
-        case .eatsElsewhere(let entry): "elsewhere.\(entry.id.uuidString)"
+        case .recipe(let recipe): Self.recipeName(recipe.id)
+        case .meal(let meal): Self.mealName(day: meal.day, slot: meal.slot)
+        case .eatsElsewhere(let entry): Self.elsewhereName(entry.id)
         // One for each adult who shares one: sharing again changes it.
         case .voicePick(let pick): "voice.\(pick.from.uuidString)"
         case .conversation(let conversation): Self.conversationName(conversation.id)
         }
     }
+
+    // A taken-back meal, recipe or entry comes with only its name, so a phone finds its own copy by it.
+    static func recipeName(_ id: UUID) -> String { "recipe.\(id.uuidString)" }
+    /// The day and the slot, so both parents planning one dinner edit one record.
+    static func mealName(day: String, slot: MealSlot) -> String { "meal." + hashed(SharedMeal.nameKey(day: day, slot: slot)) }
+    static func elsewhereName(_ id: UUID) -> String { "elsewhere.\(id.uuidString)" }
 
     func validate() throws {
         switch self {
@@ -514,11 +524,21 @@ public struct FamilyRecord: Sendable, Hashable {
     /// Anything over this is refused unread.
     public static let maxEncodedBytes = 64 * 1024
 
+    /// Far more changes than anyone makes. A higher counter would leave no room for the next change.
+    static let maxCounter = UInt64.max / 2
+
+    /// The kind a taken-back item is sealed as.
+    static let tombstoneKind = "gone"
+
     public var version: Int
-    public var item: FamilyItem
+    /// The record's name, the same on every phone (`FamilyItem.recordName`).
+    public private(set) var name: String
+    /// What is shared. Nil once it has been taken back: the record then holds only its name and stamp,
+    /// so nothing of the item is kept or sent again.
+    public private(set) var item: FamilyItem?
     public var counter: UInt64
     public var deviceID: UUID
-    public var deleted: Bool
+    public private(set) var deleted: Bool
     /// The member who shared or last changed it, and when: "Shared by Sam, 14 January".
     public var author: UUID?
     public var at: Date?
@@ -528,14 +548,26 @@ public struct FamilyRecord: Sendable, Hashable {
 
     public init(item: FamilyItem, counter: UInt64, deviceID: UUID, deleted: Bool = false,
                 author: UUID? = nil, at: Date? = nil, revivedFrom: UInt64? = nil) {
-        self.version = Self.currentVersion
+        self.init(takenBack: item.recordName, counter: counter, deviceID: deviceID)
+        guard !deleted else { return }
         self.item = item
-        self.counter = counter
-        self.deviceID = deviceID
-        self.deleted = deleted
+        self.deleted = false
         self.author = author
         self.at = at
         self.revivedFrom = revivedFrom
+    }
+
+    /// The record that says an item has been taken back.
+    init(takenBack name: String, counter: UInt64, deviceID: UUID) {
+        version = Self.currentVersion
+        self.name = name
+        item = nil
+        self.counter = counter
+        self.deviceID = deviceID
+        deleted = true
+        author = nil
+        at = nil
+        revivedFrom = nil
     }
 
     /// What `FamilyMerge` compares.
@@ -545,8 +577,14 @@ public struct FamilyRecord: Sendable, Hashable {
 
     /// The bytes to seal. Refuses an item that breaks a limit, so a bad one never leaves the phone.
     public func encoded() throws -> Data {
-        try item.validate()
-        let data = try Self.encoder.encode(Wire(self))
+        let data: Data
+        if let item {
+            try item.validate()
+            data = try Self.encoder.encode(Wire(self, item: item))
+        } else {
+            try FamilyLimits.text(name, max: Tombstone.maxNameLength, what: "Record name")
+            data = try Self.encoder.encode(Tombstone(self))
+        }
         guard data.count <= Self.maxEncodedBytes else { throw FamilyModelError.tooLarge(data.count) }
         return data
     }
@@ -558,12 +596,21 @@ public struct FamilyRecord: Sendable, Hashable {
         let header: Header
         do { header = try decoder.decode(Header.self, from: data) } catch { throw FamilyModelError.invalid("Not a family record") }
         guard header.v == currentVersion else { throw FamilyModelError.unsupportedVersion(header.v) }
+        if header.kind == tombstoneKind {
+            guard let gone = try? decoder.decode(Tombstone.self, from: data) else { throw FamilyModelError.invalid("A taken-back record is malformed") }
+            guard gone.counter <= maxCounter else { throw FamilyModelError.invalid("A taken-back record's stamp can't be right") }
+            try FamilyLimits.text(gone.name, max: Tombstone.maxNameLength, what: "Record name")
+            return FamilyRecord(takenBack: gone.name, counter: gone.counter, deviceID: gone.device)
+        }
         guard let kind = FamilyItemKind(rawValue: header.kind) else { throw FamilyModelError.unknownKind(header.kind) }
         let record: FamilyRecord
         do { record = try decoder.decode(Wire.self, from: data).record(kind: kind) } catch {
             throw FamilyModelError.invalid("A \(kind.rawValue) record is malformed")
         }
-        try record.item.validate()
+        guard record.counter <= maxCounter, record.revivedFrom.map({ $0 < record.counter }) ?? true else {
+            throw FamilyModelError.invalid("A \(kind.rawValue) record's stamp can't be right")
+        }
+        try record.item?.validate()
         return record
     }
 
@@ -583,6 +630,26 @@ public struct FamilyRecord: Sendable, Hashable {
     private struct Header: Decodable {
         let v: Int
         let kind: String
+    }
+
+    /// All that is sealed once an item has been taken back.
+    private struct Tombstone: Codable {
+        /// CloudKit's own limit for a record's name.
+        static let maxNameLength = 255
+
+        let v: Int
+        let kind: String
+        let name: String
+        let counter: UInt64
+        let device: UUID
+
+        init(_ record: FamilyRecord) {
+            v = record.version
+            kind = FamilyRecord.tombstoneKind
+            name = record.name
+            counter = record.counter
+            device = record.deviceID
+        }
     }
 
     private struct Wire: Codable {
@@ -609,29 +676,29 @@ public struct FamilyRecord: Sendable, Hashable {
         let at: Date?
         let revivedFrom: UInt64?
 
-        init(_ record: FamilyRecord) {
+        init(_ record: FamilyRecord, item: FamilyItem) {
             v = record.version
-            kind = record.item.kind.rawValue
+            kind = item.kind.rawValue
             counter = record.counter
             device = record.deviceID
             deleted = record.deleted
             author = record.author
             at = record.at
             revivedFrom = record.revivedFrom
-            if case .member(let value) = record.item { member = value } else { member = nil }
-            if case .personTag(let value) = record.item { personTag = value } else { personTag = nil }
-            if case .chore(let value) = record.item { chore = value } else { chore = nil }
-            if case .fact(let value) = record.item { fact = value } else { fact = nil }
-            if case .request(let value) = record.item { request = value } else { request = nil }
-            if case .answer(let value) = record.item { answer = value } else { answer = nil }
-            if case .star(let value) = record.item { star = value } else { star = nil }
-            if case .collection(let value) = record.item { collection = value } else { collection = nil }
-            if case .eventOwner(let value) = record.item { eventOwner = value } else { eventOwner = nil }
-            if case .recipe(let value) = record.item { recipe = value } else { recipe = nil }
-            if case .meal(let value) = record.item { meal = value } else { meal = nil }
-            if case .eatsElsewhere(let value) = record.item { eatsElsewhere = value } else { eatsElsewhere = nil }
-            if case .voicePick(let value) = record.item { voicePick = value } else { voicePick = nil }
-            if case .conversation(let value) = record.item { conversation = value } else { conversation = nil }
+            if case .member(let value) = item { member = value } else { member = nil }
+            if case .personTag(let value) = item { personTag = value } else { personTag = nil }
+            if case .chore(let value) = item { chore = value } else { chore = nil }
+            if case .fact(let value) = item { fact = value } else { fact = nil }
+            if case .request(let value) = item { request = value } else { request = nil }
+            if case .answer(let value) = item { answer = value } else { answer = nil }
+            if case .star(let value) = item { star = value } else { star = nil }
+            if case .collection(let value) = item { collection = value } else { collection = nil }
+            if case .eventOwner(let value) = item { eventOwner = value } else { eventOwner = nil }
+            if case .recipe(let value) = item { recipe = value } else { recipe = nil }
+            if case .meal(let value) = item { meal = value } else { meal = nil }
+            if case .eatsElsewhere(let value) = item { eatsElsewhere = value } else { eatsElsewhere = nil }
+            if case .voicePick(let value) = item { voicePick = value } else { voicePick = nil }
+            if case .conversation(let value) = item { conversation = value } else { conversation = nil }
         }
 
         func record(kind: FamilyItemKind) throws -> FamilyRecord {

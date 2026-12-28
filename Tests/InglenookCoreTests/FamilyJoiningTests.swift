@@ -462,8 +462,10 @@ struct FamilyJoiningTests {
         #expect(family.sam.replica.children.count == 2)
         #expect(await !family.cloud.participants.contains("alex"))
         await family.alex.sync()
-        #expect(family.alex.replica.phase == .ended(FamilyRules.removedNotice))
-        #expect(family.alex.replica.keys.isEmpty && family.alex.replica.entries.isEmpty)
+        // Alex's account came off the share first, so to Alex's phone the space has gone. It gets no new
+        // key, and keeps what it had for 30 days (`FamilySpaceTests`).
+        #expect(family.alex.replica.spaceGoneSince != nil)
+        #expect(family.alex.replica.epoch == 1)
         // Nothing sealed from now on is in an epoch Alex ever had.
         try family.sam.replica.share(.fact(SharedFact(text: "New code for the gate", sharedBy: try #require(family.sam.replica.memberID))))
         await family.sam.sync()
@@ -500,7 +502,9 @@ struct FamilyJoiningTests {
         _ = try await FamilySync.leave(&family.sam.replica, over: family.sam.client)
         #expect(family.sam.replica.phase == .ended(FamilyRules.stoppedNotice))
         let report = await family.alex.sync()
-        #expect(report.ended)
+        #expect(report.spaceGone)
+        let later = Self.now.addingTimeInterval(31 * 86_400)
+        #expect(await family.alex.sync(at: later).ended)
         #expect(family.alex.replica.members.isEmpty)
     }
 

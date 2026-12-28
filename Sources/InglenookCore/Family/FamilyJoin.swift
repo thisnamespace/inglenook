@@ -36,6 +36,8 @@ public struct FamilyDeviceKeyRecord: Codable, Sendable, Hashable {
 public struct FamilyJoinDetails: Codable, Sendable, Hashable {
     public var memberName: String
     public var deviceName: String
+    /// The account as the joining phone gives it. Never used to decide who comes off the share: that
+    /// is the account iCloud says wrote the request (`FamilyShareRules`).
     public var accountReference: String?
 
     public init(memberName: String, deviceName: String, accountReference: String? = nil) {

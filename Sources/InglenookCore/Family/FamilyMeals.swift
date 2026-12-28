@@ -274,11 +274,8 @@ extension FamilyReplica {
     func othersMeals(except held: Set<String> = []) -> [FamilyRecord] {
         entries.compactMap { name, entry in
             guard entry.record.deviceID != deviceID, keptHere?.contains(name) != true, !held.contains(name) else { return nil }
-            switch entry.record.item {
-            case .recipe, .meal, .eatsElsewhere: return entry.record
-            default: return nil
-            }
-        }.sorted { $0.item.recordName < $1.item.recordName }
+            return ["recipe.", "meal.", "elsewhere."].contains { name.hasPrefix($0) } ? entry.record : nil
+        }.sorted { $0.name < $1.name }
     }
 }
 
@@ -288,23 +285,24 @@ extension MealBook {
     /// - Parameter held: record names this phone holds for a tap, left as they are here.
     public mutating func receive(from family: FamilyReplica, people: FamilyMealPeople, keeping held: Set<String> = [], now: Date = Date()) {
         for record in family.othersMeals(except: held) {
-            switch record.item {
+            guard let item = record.item else {
+                takeOff(record.name, people: people)
+                continue
+            }
+            switch item {
             case .recipe(let shared):
-                let index = recipes.firstIndex { $0.id == shared.id }
-                if record.deleted {
-                    if index != nil { deleteRecipe(shared.id) }
-                } else if let index {
+                if let index = recipes.firstIndex(where: { $0.id == shared.id }) {
                     recipes[index] = shared.recipe(keeping: recipes[index], now: now)
                 } else {
                     recipes.append(shared.recipe(keeping: nil, now: record.at ?? now))
                 }
             case .meal(let shared):
                 let old = plan.meal(on: shared.day, at: shared.slot)
-                let dishes = record.deleted ? old?.dishes.filter(people.isPrivate) ?? [] : people.planned(shared, keeping: old)
+                let dishes = people.planned(shared, keeping: old)
                 if dishes != old?.dishes ?? [] { plan.set(dishes, on: shared.day, at: shared.slot) }
             case .eatsElsewhere(let shared):
                 let index = eatsElsewhere.firstIndex { $0.id == shared.id }
-                guard !record.deleted, let person = people.profiles[shared.memberID] else {
+                guard let person = people.profiles[shared.memberID] else {
                     if let index { eatsElsewhere.remove(at: index) }
                     continue
                 }
@@ -313,6 +311,19 @@ extension MealBook {
             default:
                 continue
             }
+        }
+    }
+
+    /// Another adult took this recipe, meal or entry back. The record says only its name, so this
+    /// phone finds its own copy by it. A dish that is only this phone's stays.
+    private mutating func takeOff(_ name: String, people: FamilyMealPeople) {
+        if let recipe = recipes.first(where: { FamilyItem.recipeName($0.id) == name }) {
+            deleteRecipe(recipe.id)
+        } else if let meal = plan.meals.first(where: { FamilyItem.mealName(day: $0.day, slot: $0.slot) == name }) {
+            let kept = meal.dishes.filter(people.isPrivate)
+            if kept != meal.dishes { plan.set(kept, on: meal.day, at: meal.slot) }
+        } else {
+            eatsElsewhere.removeAll { FamilyItem.elsewhereName($0.id) == name }
         }
     }
 }
