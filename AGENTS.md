@@ -43,6 +43,8 @@ Each rule keeps its number: code comments and tests cite them. Rules 1, 6 and 10
    - **If it was learned, its source has a learning switch**: Off, Ask me, or Learn and show me. It starts at Ask me.
    - **It is not a copy of a source's contents.** Calendar, reminder, email and photo contents, and Apple Health's figures, are read live, never copied: learning keeps the fact ("Sam swims on Tuesdays"), not the event or the message.
 
+   Collection pictures are kept (Michael's decision, 27 Dec 2026): a photo you take or choose for something in a collection, and no other photo. A smaller copy, without where or when it was taken, is sealed in a file of its own beside the vault, with its key in the vault. It is seen, changed and deleted on the item's page, and its file is deleted when its item is. No AI is sent one, and none is shared with the family. See `ItemPicture` and `CollectionPictureStore`.
+
    One exception to "never copied": an item added to a shopping list the user connected in Settings, Meals, Add by voice (a Reminders list they picked) is copied onto Inglenook's shopping list, since that is what connecting it is for. The Writes column of the README's table is the list of what is kept.
 
    What AI added is marked and listed in Settings, Made by AI, to keep, put right or remove (Michael's decision, 27 Dec 2026). The list holds each thing's identifier, which brain and when, never its title or words, which are read live. What is decided teaches the next draft, under its own learning switch: a count for each kind of thing, turned into a sentence of ours that the user sees before or as it is used. See `MadeByAIBook`.

@@ -55,8 +55,16 @@ enum BoardSeed {
     /// "-InglenookSeedExtras" beside the seed: gift ideas, a collection and days out, all invented.
     static var hasExtras: Bool { ProcessInfo.processInfo.arguments.contains("-InglenookSeedExtras") }
 
+    /// With a picture, which a UI test draws (`AppModel.drawnPicture`).
+    private static func pictured(_ item: CollectionItem) -> CollectionItem {
+        var item = item
+        item.picture = ItemPicture(from: .yourPhoto, added: Date())
+        return item
+    }
+
     private static func extras(_ fresh: Vault, now: Date) -> Vault {
         var vault = fresh
+        vault.pictureKey = SealedPicture.newKey()
         let gran = GiftPerson(name: "Gran")
         let pipGifts = GiftPerson(name: "Pip", profileID: pip.id)
         vault.gifts = GiftBook(people: [pipGifts, gran], ideas: [
@@ -66,8 +74,8 @@ enum BoardSeed {
         ])
         vault.collections = CollectionBook(collections: [
             ItemCollection(name: "Train set", owner: "Pip", profileID: pip.id, items: [
-                CollectionItem(name: "Goods wagon", state: .have),
-                CollectionItem(name: "Signal box", pricePence: 1_850),
+                pictured(CollectionItem(name: "Goods wagon", code: ProductCode("4531"), state: .have)),
+                pictured(CollectionItem(name: "Signal box", code: ProductCode("4532"), pricePence: 1_850)),
                 CollectionItem(name: "Tunnel"),
             ]),
         ])

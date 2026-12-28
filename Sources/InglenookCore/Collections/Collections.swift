@@ -102,6 +102,13 @@ public struct CollectionItem: Codable, Sendable, Hashable, Identifiable {
     public var pricePence: Int?
     public var state: State
     public var bought: BoughtMark?
+    public var picture: ItemPicture?
+    /// How many they have, when it's more than one.
+    public var count: Int?
+    /// A line of your own about it.
+    public var note: String?
+
+    public static let maxNoteLength = 300
 
     public init(id: UUID = UUID(), name: String, code: ProductCode? = nil, pricePence: Int? = nil, state: State = .missing,
                 bought: BoughtMark? = nil, barcode: ProductCode? = nil) {
@@ -246,6 +253,13 @@ public struct CollectionBook: Codable, Sendable, Hashable {
 
     public mutating func delete(_ id: ItemCollection.ID) {
         collections.removeAll { $0.id == id }
+    }
+
+    /// Changes one item in place.
+    public mutating func change(_ item: CollectionItem.ID, in id: ItemCollection.ID, _ edit: (inout CollectionItem) -> Void) {
+        guard let index = collections.firstIndex(where: { $0.id == id }),
+              let at = collections[index].items.firstIndex(where: { $0.id == item }) else { return }
+        edit(&collections[index].items[at])
     }
 
     public mutating func deleteItem(_ item: CollectionItem.ID, from id: ItemCollection.ID) {

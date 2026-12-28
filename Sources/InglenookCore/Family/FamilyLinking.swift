@@ -115,13 +115,18 @@ public enum FamilyAllergies {
 
 extension CollectionBook {
     /// Takes in a child's collection another adult shared. What they have and want comes from the
-    /// family; this phone's own "Bought" marks and prices stay, and are never sent back.
+    /// family; this phone's own "Bought" marks, prices, pictures and notes stay, and are never sent back.
     public mutating func receive(_ shared: SharedCollection, owner: String, profileID: FamilyProfile.ID?) {
         let old = collections.first { $0.id == shared.id }
         let oldItems = Dictionary((old?.items ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let items = shared.items.map { item in
-            CollectionItem(id: item.id, name: item.name, code: item.code.flatMap(ProductCode.init(printed:)), pricePence: oldItems[item.id]?.pricePence,
-                           state: item.state, bought: oldItems[item.id]?.bought)
+        let items = shared.items.map { item -> CollectionItem in
+            let here = oldItems[item.id]
+            var next = CollectionItem(id: item.id, name: item.name, code: item.code.flatMap(ProductCode.init(printed:)), pricePence: here?.pricePence,
+                                      state: item.state, bought: here?.bought, barcode: here?.barcode)
+            next.picture = here?.picture
+            next.count = here?.count
+            next.note = here?.note
+            return next
         }
         let received = ItemCollection(id: shared.id, name: shared.name, owner: owner, profileID: profileID,
                                       items: items, catalogue: old?.catalogue)
