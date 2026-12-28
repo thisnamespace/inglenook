@@ -95,16 +95,16 @@ struct MoneyLockView: View {
 }
 
 /// At the top of Bills and renewals while the lock is on: open it, or lock it again.
+/// The sheet belongs to the screen, since this row goes as soon as money opens.
 struct MoneyLockedSection: View {
     @Environment(AppModel.self) private var model
-    @State private var sheet: MoneySheet?
+    @Binding var sheet: MoneySheet?
 
     var body: some View {
         Section {
             if model.moneyIsLocked {
                 Button("Unlock to see prices", systemImage: "lock") { sheet = .unlock }
                     .accessibilityIdentifier("money-unlock")
-                    .moneySheet($sheet)
             } else {
                 Button("Lock prices now", systemImage: "lock.open") { model.closeMoney() }
                     .accessibilityIdentifier("money-lock")
@@ -120,7 +120,7 @@ enum MoneySheet: Identifiable, Hashable {
     var id: Self { self }
 }
 
-private extension View {
+extension View {
     func moneySheet(_ sheet: Binding<MoneySheet?>) -> some View {
         self.sheet(item: sheet) { which in
             switch which {

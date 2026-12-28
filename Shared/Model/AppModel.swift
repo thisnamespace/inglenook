@@ -184,7 +184,7 @@ final class AppModel {
         var brain: BrainSettings?
         var result: AskResult?
         /// The words so far, while the answer is still being written (`StreamedWords`). In memory only,
-        /// and never kept, said to a brain or read aloud: the whole answer takes its place.
+        /// and never kept or said to a brain: the whole answer takes its place.
         var partial: String?
         var error: String?
         /// For a turn that failed: the host a request was started to. Nil when none was made.
@@ -1617,7 +1617,7 @@ final class AppModel {
             var result = try await ask(asked, feature: feature, using: settings,
                                        history: conversation.history(brain: settings.kind, policy: policy),
                                        consentFrom: .ask, mustConfirm: handedOver, typed: feature == .ask && !handedOver, sendMark: mark,
-                                       progress: { [weak self] words in self?.write(words, for: exchange.id) })
+                                       progress: { [weak self] words in self?.write(words, for: exchange.id, spoken: spoken) })
             // A refused change never sits under the brain saying it was made ("Adding it now.").
             result.reply = RefusedChangeWords.reply(
                 result.reply, refused: result.refused.count,
@@ -1631,7 +1631,7 @@ final class AppModel {
             // An empty reply is spoken as "No answer.", so a hands-free conversation still hears it end and
             // listens again. A change waiting for a tap is said too (`SpokenAnswer`).
             if spoken || vault.readAnswersAloud {
-                AnswerSpeaker.shared.speak(SpokenAnswer.words(result.reply, waiting: result.proposed.count), voice: vault.voice)
+                AnswerSpeaker.shared.finish(SpokenAnswer.words(result.reply, waiting: result.proposed.count), of: exchange.id, voice: vault.voice)
             }
         } catch {
             guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
@@ -1662,10 +1662,12 @@ final class AppModel {
     }
 
     /// The words so far of an answer still being written.
-    private func write(_ words: String, for id: Exchange.ID) {
+    private func write(_ words: String, for id: Exchange.ID, spoken: Bool) {
         guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }),
               exchanges[index].result == nil, exchanges[index].partial != words else { return }
         exchanges[index].partial = words
+        // Read out as it comes too, so a spoken question is answered from the first sentence.
+        if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.follow(words, of: id, voice: vault.voice) }
     }
 
     /// Says on screen, and on the hands-free bar, what is being done.

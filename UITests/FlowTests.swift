@@ -117,6 +117,43 @@ final class FlowTests: FlowTestCase {
         snap("What it comes to")
     }
 
+    /// The money lock: a PIN of its own takes the prices off the list, a wrong one opens nothing, and
+    /// the right one brings them back.
+    @MainActor
+    func testTheMoneyLockHidesPrices() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedBills"])
+        openSettings()
+        reach(button(startingWith: "Money lock"))
+        app.buttons["Set up the lock"].firstMatch.tap()
+        type("482915", into: app.secureTextFields["PIN"].firstMatch)
+        type("482915", into: app.secureTextFields["PIN again"].firstMatch)
+        app.buttons["Next"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["recovery-code"].waitForExistence(timeout: 15), "No recovery code was shown.")
+        snap("Recovery code")
+        app.switches["I've kept it somewhere safe"].firstMatch.switches.firstMatch.tap()
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Lock now"].waitForExistence(timeout: 5))
+        app.buttons["Lock now"].tap()
+        XCTAssertTrue(app.buttons["Unlock"].waitForExistence(timeout: 5))
+        snap("Money locked")
+
+        open("To do")
+        reach(button(startingWith: "Bills and renewals"))
+        let unlock = app.buttons["money-unlock"].firstMatch
+        XCTAssertTrue(unlock.waitForExistence(timeout: 5), "Bills doesn't say prices are locked.")
+        XCTAssertFalse(text(containing: "£").exists, "An amount shows while money is locked.")
+        XCTAssertTrue(text(containing: "Council tax").exists, "The bill itself should still be listed.")
+        snap("Bills with money locked")
+        unlock.tap()
+        type("736402", into: app.secureTextFields["PIN"].firstMatch)
+        app.buttons["Unlock"].firstMatch.tap()
+        XCTAssertTrue(text(containing: "That didn't open it.").waitForExistence(timeout: 15), "A wrong PIN wasn't refused.")
+        type("482915", into: app.secureTextFields["PIN"].firstMatch)
+        app.buttons["Unlock"].firstMatch.tap()
+        XCTAssertTrue(text(containing: "£182.50 a month").waitForExistence(timeout: 15), "The right PIN didn't bring the prices back.")
+        snap("Bills with money open")
+    }
+
     /// A child's own screen, from the Board: today's chores, and stars traded for a reward the
     /// parents made, then put back with Undo. Face ID isn't asked for in test mode.
     @MainActor

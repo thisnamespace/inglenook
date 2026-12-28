@@ -18,6 +18,7 @@ struct BillsView: View {
     /// The words plain code found no bill in, which may go to AI instead if they say so.
     @State private var unread: String?
     @State private var readingStatement = false
+    @State private var moneySheet: MoneySheet?
 
     /// What was read in a picture, or in what was typed, waiting for the person to choose.
     struct Found: Identifiable {
@@ -40,7 +41,7 @@ struct BillsView: View {
                 Section { SystemRefusedRows(id: .reminders, chooseAgain: false) }
                 .lookRows()
             } else {
-                if model.moneyLockIsOn { MoneyLockedSection() }
+                if model.moneyLockIsOn { MoneyLockedSection(sheet: $moneySheet) }
                 if page.isEmpty {
                     Section {
                         EmptyState(title: "No bills or renewals yet", systemImage: "calendar.badge.clock",
@@ -91,6 +92,7 @@ struct BillsView: View {
         .undoesDeletedReminder()
         .undoesTick()
         .sheet(item: $editing) { BillForm(subject: $0) }
+        .moneySheet($moneySheet)
         .sheet(isPresented: $readingStatement) {
             StatementView(bills: DueRules.items(in: model.ticks.listed(model.reminders, now: Date()), extras: model.billNotes))
         }
