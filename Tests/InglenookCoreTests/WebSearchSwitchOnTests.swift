@@ -65,7 +65,7 @@ struct WebSearchSwitchOnTests {
         #expect(vault.webSearchPlaces == ["LS6"])
     }
 
-    /// "What's the weather in West Wickham?" lost its town when that was the home area, and the
+    /// "What's the weather in East Grinstead?" lost its town when that was the home area, and the
     /// search answered for London (Michael, 27 Dec 2026).
     @Test func aTownNamedInTheQuestionStaysEvenWhenItIsHome() throws {
         let point = try #require(GeoPoint(latitude: 53.8, longitude: -1.57))

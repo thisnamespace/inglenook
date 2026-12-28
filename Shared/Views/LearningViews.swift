@@ -4,13 +4,14 @@ import SwiftUI
 // Learning what works (roadmap 8.9), part of Extra support: what was counted from a check-in's
 // history, the one change on offer, a 7 day trial with the counts before and after, a note and a
 // planned length on each day, and every day listed in What Inglenook knows (rule 6). Plain code;
-// a brain only proposes, through Ask, and its change waits for a tap (rules 4 and 12).
+// a brain only proposes, when asked, and its change waits for a tap (rules 4 and 12).
 
 /// What Inglenook has counted for one check-in, shown from five days up and always with the
 /// count, the one change it offers, and Ask for a suggestion when an AI model may see check-ins.
 struct CheckInNoticed: View {
     @Environment(AppModel.self) private var model
     let checkInID: String
+    @State private var suggesting = InlineAsk()
 
     var body: some View {
         // As saved now, so an accepted change shows at once.
@@ -43,9 +44,14 @@ struct CheckInNoticed: View {
                         Button("Not now") { model.skip(suggestion) }
                     }
                     if canAsk {
-                        Button("Ask for a suggestion") { model.askForSuggestion(checkIn) }
-                            .accessibilityHint("Asks your brain in Ask. Anything it suggests waits for you")
+                        Button("Ask for a suggestion") {
+                            suggesting.start(CheckInLearning.askPrompt(checkInID: checkIn.id), for: .checkInSuggestions, model: model)
+                        }
+                        .disabled(suggesting.isWorking)
+                        .hosts(suggesting, model: model)
+                        .accessibilityHint("Asks your brain. Anything it suggests waits here for you")
                     }
+                    InlineAskRows(ask: suggesting)
                 } header: {
                     SectionHeader("Noticed")
                 } footer: {
@@ -62,7 +68,7 @@ struct CheckInNoticed: View {
             ? " Nothing changes unless you choose it. A trial shows the counts before and after. Not now keeps the offer away for a month."
             : " Nothing changes by itself."
         if canAsk {
-            text += " Ask for a suggestion goes through Ask to \(model.brain(for: .checkInSuggestions).kind.noun), which sees this check-in as far as Settings, Connections allows. Anything it suggests waits under Waiting for you."
+            text += " Ask for a suggestion asks \(model.brain(for: .checkInSuggestions).kind.noun), which sees this check-in as far as Settings, Connections allows. Anything it suggests waits here for your tap."
         } else if model.brainAvailable(for: .checkInSuggestions), !model.vault.policy.allows(.write, on: .checkIns) {
             text += " To ask your brain as well, set Check-ins to Read and write in Settings, Connections."
         }

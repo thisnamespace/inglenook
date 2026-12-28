@@ -371,6 +371,7 @@ struct ReminderRow: View {
     let onError: (String) -> Void
     @State private var choosingTimer = false
     @State private var confirmingDelete = false
+    @State private var breakingDown = false
 
     private var detail: String {
         var parts: [String] = []
@@ -457,13 +458,17 @@ struct ReminderRow: View {
                 }
                 Button("Delete", systemImage: "trash", role: .destructive) { confirmingDelete = true }
             }
-            // Part of Extra support, and only with an AI model: Ask drafts the steps as reminders,
-            // each waiting for a tap.
+            // Part of Extra support, and only with an AI model: the steps are drafted as reminders in a
+            // sheet over this screen, each waiting for a tap.
             if model.brainAvailable(for: .breakDown), model.extraSupport.has(.breakDown), !reminder.isDone,
-               let prompt = DayShaping.breakDown(title: reminder.title) {
-                Button("Break this down", systemImage: "list.bullet.indent") {
-                    IntentInbox.shared.pendingAsk = HandedAsk(prompt, for: .breakDown)
-                }
+               DayShaping.breakDown(title: reminder.title) != nil {
+                Button("Break this down", systemImage: "list.bullet.indent") { breakingDown = true }
+            }
+        }
+        .sheet(isPresented: $breakingDown) {
+            if let prompt = DayShaping.breakDown(title: reminder.title) {
+                InlineAskSheet(title: "Break this down", about: reminder.title, prompt: prompt, feature: .breakDown)
+                    .environment(model)
             }
         }
         // Deleting always takes a second tap, as it does for an event: a shared list loses it on

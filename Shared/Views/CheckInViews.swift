@@ -200,10 +200,6 @@ struct CheckInSheet: View {
             }
             .lookPage()
             .navigationTitle("Check-in")
-            // Ask for a suggestion in History hands the question to Ask: close so Ask shows.
-            .onChange(of: IntentInbox.shared.pendingAsk) { _, ask in
-                if ask != nil { dismiss() }
-            }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

@@ -15,6 +15,8 @@ struct BillsView: View {
     @State private var notice: String?
     @State private var error: String?
     @State private var words = ""
+    /// Bills AI drafts from words no price or date was found in, here on this screen.
+    @State private var drafting = InlineAsk()
     /// The words plain code found no bill in, which may go to AI instead if they say so.
     @State private var unread: String?
     @State private var readingStatement = false
@@ -146,6 +148,7 @@ struct BillsView: View {
                     .lineLimit(1...8)
                     .accessibilityLabel("Bills and renewals to add")
                     .accessibilityIdentifier("bills-words")
+                    .hosts(drafting, model: model)
                     .onChange(of: words) { unread = nil }
                 Button("Build the list", systemImage: "text.badge.plus", action: build)
                     .disabled(words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -153,12 +156,11 @@ struct BillsView: View {
                 if let unread {
                     NoticeRow("Inglenook found no price or date in that. Name each one with either, such as council tax £180 on the 1st.", kind: .warning)
                     if model.brainAvailable(for: .ask), let prompt = AskToBuild.bills.prompt(unread) {
-                        Button("Ask AI instead", systemImage: "sparkles") {
-                            words = ""
-                            IntentInbox.shared.pendingAsk = HandedAsk(prompt, for: .ask)
-                        }
+                        Button("Ask AI instead", systemImage: "sparkles") { drafting.start(prompt, for: .ask, model: model) }
+                            .disabled(drafting.isWorking)
                     }
                 }
+                InlineAskRows(ask: drafting)
             } header: {
                 SectionHeader("Say them all at once")
             } footer: {

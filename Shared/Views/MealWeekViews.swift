@@ -151,6 +151,7 @@ struct MealWeekView: View {
     @Environment(AppModel.self) private var model
     @State private var offset: Int
     @State private var confirmingRepeat = false
+    @State private var mealIdeas = InlineAsk()
     /// After a lock: the slot that was open, opened again with the dish and swap in it.
     @State private var reopening: KeptMealSlot?
     /// The slot a new dish is being added to, in a sheet.
@@ -251,11 +252,12 @@ struct MealWeekView: View {
             if model.vault.policy.allows(.read, on: .meals), model.brainAvailable(for: .mealIdeas),
                let prompt = MealIdeas.prompt(days: days.filter { $0 >= today }, evenings: eveningsToSay) {
                 Section {
-                    Button("Ask for meal ideas") {
-                        IntentInbox.shared.pendingAsk = HandedAsk(prompt, for: .mealIdeas)
-                    }
+                    Button("Ask for meal ideas") { mealIdeas.start(prompt, for: .mealIdeas, model: model) }
+                        .disabled(mealIdeas.isWorking)
+                        .hosts(mealIdeas, model: model)
+                    InlineAskRows(ask: mealIdeas)
                 } footer: {
-                    FooterText("Asks \(model.brain(for: .mealIdeas).kind.noun) in Ask for dinners on the empty days. "
+                    FooterText("Asks \(model.brain(for: .mealIdeas).kind.noun) for dinners on the empty days. "
                         + (eveningsToSay.isEmpty ? "" : "It is told only whether each evening is busy or free, never what is on. ")
                         + "Each one waits for your Confirm.")
                 }

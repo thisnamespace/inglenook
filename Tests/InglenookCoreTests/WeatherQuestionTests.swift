@@ -21,7 +21,7 @@ struct WeatherQuestionTests {
     }
 
     @Test(arguments: [
-        ("What's the weather in West Wickham today?", "West Wickham"),
+        ("What's the weather in East Grinstead today?", "East Grinstead"),
         ("Ingle, what’s the weather like in Brighton", "Brighton"),
         ("what's the weather in leeds", "leeds"),
         ("London weather", "London"),
@@ -84,8 +84,8 @@ struct WeatherQuestionTests {
     }
 
     @Test func answersShortlyAndNamesThePlace() throws {
-        #expect(try Self.answer("What's the weather in West Wickham today?")
-                == "It's 10° in West Wickham now: cloudy. Today's high is 11° and the low is 9°. Rain isn't likely.")
+        #expect(try Self.answer("What's the weather in East Grinstead today?")
+                == "It's 10° in East Grinstead now: cloudy. Today's high is 11° and the low is 9°. Rain isn't likely.")
         #expect(try Self.answer("What's the weather?").hasPrefix("It's 10° in Leeds now: cloudy."))
         // A postcode district isn't read out.
         #expect(try Self.answer("What's the weather?", home: "LS6").hasPrefix("It's 10° at home now"))
@@ -101,7 +101,7 @@ struct WeatherQuestionTests {
     }
 
     @Test func homeIsReadFromTheFamilysOwnWords() {
-        #expect(HomeWords.town(in: "Home is West Wickham.") == "West Wickham")
+        #expect(HomeWords.town(in: "Home is East Grinstead.") == "East Grinstead")
         #expect(HomeWords.town(in: "We live in Stoke on Trent") == "Stoke on Trent")
         #expect(HomeWords.town(in: "I live in King's Lynn") == "King's Lynn")
         // Only once Inglenook has asked.
@@ -111,5 +111,15 @@ struct WeatherQuestionTests {
         for other in ["Home is where the heart is", "No", "Stop", "Thanks", "What's on today?", "Home is 14 Larch Grove", "Never mind"] {
             #expect(HomeWords.town(in: other, asked: true) == nil, "\(other)")
         }
+    }
+
+    /// Home's own town, named in full, is still a place to look up: the shield keeps house and street
+    /// names back, not the town (28 Dec 2026).
+    @Test func theHomeTownCanBeAskedAboutByName() throws {
+        let question = try #require(WeatherQuestion.read("What's the weather in East Grinstead today?"))
+        #expect(question.place == "East Grinstead")
+        #expect(question.isAbout(home: "East Grinstead"))
+        let kept = SearchShield.privateParts(area: "East Grinstead", address: "14 Larch Grove, East Grinstead")
+        #expect(SearchShield.check("East Grinstead", people: [], places: kept).isEmpty)
     }
 }

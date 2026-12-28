@@ -25,6 +25,28 @@ import Testing
         #expect(try build(["text": "Orchid, Sunflowers, Bonsai"]).has == ["Orchid", "Sunflowers", "Bonsai"])
     }
 
+    /// What was switched off on the list isn't added, and what is left reads back as it was.
+    @Test func thingsSwitchedOffAreLeftOut() throws {
+        let arguments = ["name": "Brickworld Botanical", "person": "Ella", "text": "Orchid\nFern, small", "wants": "Bonsai", "needs": "Tulips\nRoses"]
+        let draft = try CollectionBuild(from: arguments, profiles: profiles)
+        #expect(draft.all == ["Orchid", "Fern, small", "Bonsai", "Tulips", "Roses"])
+        let kept = try CollectionBuild(from: draft.arguments(leavingOut: ["Orchid", "Bonsai", "Roses"], from: arguments), profiles: profiles)
+        #expect(kept.has == ["Fern, small"])
+        #expect(kept.wants.isEmpty)
+        #expect(kept.needs == ["Tulips"])
+        #expect(kept.name == draft.name)
+    }
+
+    @Test func onlyDraftsThatAddMayBeAddedTogether() {
+        func action(_ tool: String) -> ProposedAction { ProposedAction(tool: tool, arguments: [:]) }
+        #expect(AddTogether.allows([action(BuildTools.chore), action(BuildTools.chore)]))
+        #expect(AddTogether.allows([action(MealProposal.planTool), action(MealProposal.recipeTool)]))
+        #expect(!AddTogether.allows([action(BuildTools.chore)]))
+        for tool in ["calendar.delete", "reminders.delete", "checkins.change", "messages.send"] {
+            #expect(!AddTogether.allows([action(BuildTools.chore), action(tool)]))
+        }
+    }
+
     @Test func aDraftThatCannotBeReadSaysWhy() {
         #expect(throws: CollectionBuild.Problem.nothing) { try build(["text": " \n - \n"]) }
         #expect(throws: CollectionBuild.Problem.noName) { try build(["name": " ", "text": "Orchid"]) }

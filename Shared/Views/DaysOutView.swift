@@ -20,7 +20,8 @@ struct DaysOutView: View {
     @State private var plan: OutingPlan?
     @State private var finding = false
     @State private var error: String?
-    @Environment(\.openTab) private var openTab
+    /// Ask, over this screen, with a search typed into it to read and send.
+    @State private var searching = false
     @State private var adding: Adding?
     @State private var notice: String?
 
@@ -102,6 +103,7 @@ struct DaysOutView: View {
             }
         }
         .resultBanner($notice)
+        .sheet(isPresented: $searching) { AskSheet().environment(model) }
         .sheet(item: $adding) { adding in
             EventEditorView(seed: adding.seed) { _ in added(adding) }
         }
@@ -199,8 +201,7 @@ struct DaysOutView: View {
                     ForEach(interests, id: \.self) { interest in
                         Button("\(interest) events") {
                             model.askDraft = SearchArea.whatsOn(interest, day: start)
-                            dismiss()
-                            openTab(.ask)
+                            searching = true
                         }
                     }
                     if model.vault.webSearch.nearby == .nothing {

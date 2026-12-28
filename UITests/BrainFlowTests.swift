@@ -277,7 +277,35 @@ final class BrainFlowTests: FlowTestCase {
         snap("Fact listed as the brain's")
     }
 
-    /// Ask for a suggestion on a check-in's History goes through Ask; the brain's change waits with
+    /// Something built with AI is drafted on the screen that asked for it, and never joins the
+    /// conversation in Ask (Michael, 28 Dec 2026).
+    @MainActor
+    func testBuildingWithAIStaysOnItsOwnScreen() throws {
+        try launch(brain: .scripted, script: [
+            "dinosaurs": ["reply": "Here is Pip to check.",
+                          "actions": [["tool": "profiles.build", "arguments": ["name": "Pip", "stage": "child", "likes": "dinosaurs"]]]]
+        ])
+        turnOn("Profiles")
+        open("Today")
+        openSettings()
+        reach(app.buttons["People"].firstMatch)
+        let field = app.descendants(matching: .any).matching(identifier: "ask-to-build-words").firstMatch
+        XCTAssertTrue(find(field), "People has no Ask AI to build it.")
+        type("Pip, a child who loves dinosaurs", into: field)
+        hideKeyboard()
+        reach(app.buttons["ask-to-build"].firstMatch)
+
+        XCTAssertTrue(text(containing: "Here is Pip to check.").waitForExistence(timeout: 10), "The draft didn't come back on People.")
+        snap("A person drafted on People")
+        reach(app.buttons["Confirm"].firstMatch)
+        XCTAssertTrue(button(startingWith: "Pip").waitForExistence(timeout: 5), "Confirm didn't add Pip.")
+
+        open("Ask")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "You asked")).firstMatch.exists,
+                       "The build joined the conversation in Ask.")
+    }
+
+    /// Ask for a suggestion on a check-in's History is answered there; the brain's change waits with
     /// the check-in named and Inglenook's own counts, and Confirm starts a 7 day trial (roadmap 8.9).
     @MainActor
     func testABrainsCheckInChangeWaitsThenRunsAsATrial() throws {
@@ -298,12 +326,12 @@ final class BrainFlowTests: FlowTestCase {
         snap("Ask for a suggestion on History")
         askFor.tap()
 
-        XCTAssertTrue(answer("It is usually done later than it first asks.").waitForExistence(timeout: 10),
-                      "Ask did not answer the suggestion.")
+        XCTAssertTrue(text(containing: "It is usually done later than it first asks.").waitForExistence(timeout: 10),
+                      "History did not show the suggestion.")
         XCTAssertTrue(text(containing: "Try for 7 days: Have you fed the fish?, first ask at 08:30, not 08:00").waitForExistence(timeout: 5),
                       "The change doesn't name the check-in and what it changes.")
         XCTAssertTrue(text(containing: "from 5 days").exists, "The change doesn't show Inglenook's own counts.")
-        snap("Check-in change waiting in Ask")
+        snap("Check-in change waiting on History")
         reach(app.buttons["Confirm"].firstMatch)
         XCTAssertTrue(text(containing: "Trying for 7 days: first ask at 08:30").waitForExistence(timeout: 5),
                       "Confirm didn't start the trial.")

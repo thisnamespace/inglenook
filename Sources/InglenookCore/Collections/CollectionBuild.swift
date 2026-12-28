@@ -49,6 +49,21 @@ public struct CollectionBuild: Sendable, Hashable {
         guard !has.isEmpty || !wants.isEmpty || !needs.isEmpty else { throw Problem.nothing }
     }
 
+    static let wholeLines = "\n;"
+
+    /// Everything it would add, each once.
+    public var all: [String] { has + wants + needs }
+
+    /// The proposal's arguments without the things the user switched off.
+    public func arguments(leavingOut names: Set<String>, from arguments: [String: String]) -> [String: String] {
+        var kept = arguments
+        for (key, list) in [("text", has), ("wants", wants), ("needs", needs)] {
+            let rest = list.filter { !names.contains($0) }
+            kept[key] = rest.isEmpty ? nil : rest.joined(separator: "\n") + Self.wholeLines
+        }
+        return kept
+    }
+
     /// The words that tell one thing from another, so "the Orchid" and "orchid" are one.
     private static func key(_ name: String) -> Set<String> {
         let words = CollectionWords.core(name)
@@ -57,9 +72,11 @@ public struct CollectionBuild: Sendable, Hashable {
 
     /// One thing on each line, or separated by commas when it is all on one. A product code a brain
     /// gives is left out: a wrong one would answer "has she got this?" wrongly in a shop.
+    /// - Note: a list Inglenook wrote itself ends in `wholeLines`, so a single name with a comma in it
+    ///   isn't split.
     static func lines(_ text: String) -> [String] {
         let rows = text.split(whereSeparator: { $0.isNewline || $0 == ";" }).map(String.init)
-        let parts = rows.count == 1 ? rows[0].split(separator: ",").map(String.init) : rows
+        let parts = rows.count == 1 && !text.hasSuffix(wholeLines) ? rows[0].split(separator: ",").map(String.init) : rows
         return parts.compactMap { part in
             let name = ProfileText.oneLine(part)
                 .replacingOccurrences(of: #"^(?:[-•*]|\d{1,3}[.)])\s+"#, with: "", options: .regularExpression)

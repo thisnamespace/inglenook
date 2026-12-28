@@ -211,7 +211,7 @@ final class AppModel {
     private(set) var consentRequest: ConsentRequest?
 
     /// Where a send that needs consent started, so only that screen shows the sheet.
-    enum ConsentOrigin { case ask, capture, sitWithMe }
+    enum ConsentOrigin { case ask, capture, sitWithMe, inPlace }
 
     struct ConsentRequest: Identifiable {
         let id = UUID()

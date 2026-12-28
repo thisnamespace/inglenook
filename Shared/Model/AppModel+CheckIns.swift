@@ -250,16 +250,10 @@ extension AppModel {
         await syncCheckIns()
     }
 
-    /// True when "Ask for a suggestion" can go through Ask: a brain is set up, learning from
+    /// True when "Ask for a suggestion" can be offered: a brain is set up, learning from
     /// check-ins is on, and Check-ins is set to Read and write in Connections.
     var canAskForCheckInSuggestion: Bool {
         brainAvailable(for: .checkInSuggestions) && checkInLearningOn && vault.policy.allows(.write, on: .checkIns)
-    }
-
-    /// Puts the question through Ask, like Break this down: the brain sees check-ins at the level
-    /// Connections allows, and any change it proposes waits under Waiting for you.
-    func askForSuggestion(_ checkIn: CheckIn) {
-        IntentInbox.shared.pendingAsk = HandedAsk(CheckInLearning.askPrompt(checkInID: checkIn.id), for: .checkInSuggestions)
     }
 
     /// What a brain may be shown of check-ins: nothing unless Check-ins can be read. `ContextGate`
