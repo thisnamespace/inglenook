@@ -40,6 +40,12 @@ class FlowTestCase: XCTestCase {
         if let size = ProcessInfo.processInfo.environment["INGLENOOK_TEXT_SIZE"], !size.isEmpty {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
         }
+        // "dark" for a flow's pictures, passed as TEST_RUNNER_INGLENOOK_APPEARANCE for the same
+        // reason, and put back to light when the test ends.
+        if ProcessInfo.processInfo.environment["INGLENOOK_APPEARANCE"] == "dark" {
+            XCUIDevice.shared.appearance = .dark
+            addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = .light }
+        }
         app.launchEnvironment["InglenookUITestBrain"] = brain.rawValue
         if !script.isEmpty {
             let replies = try script.mapValues { reply in
