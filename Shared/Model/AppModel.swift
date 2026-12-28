@@ -443,6 +443,7 @@ final class AppModel {
             }
             vaultCannotOpen = false
             self.key = key
+            HomeScreenChoice.shared.conversation = vault.conversationHome
             state = .unlocked
             moveKeysIntoVault()
             // One profile is always you on this device: "Me" until the person renames it or picks

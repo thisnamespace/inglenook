@@ -287,7 +287,7 @@ enum AppTab: Hashable, CaseIterable {
 
 extension AppTab {
     /// The tabs there are. The conversation-first home screen does Ask's job, so Ask has none.
-    static var shown: [AppTab] { allCases.filter { !($0 == .ask && ConversationHome.isOn) } }
+    @MainActor static var shown: [AppTab] { allCases.filter { !($0 == .ask && ConversationHome.isOn) } }
 }
 
 struct MainTabs: View {
@@ -318,8 +318,8 @@ private struct WindowTabs: View {
         // A tab bar on iPhone; a sidebar on iPad and Mac.
         TabView(selection: selection) {
             // Five tabs is the most an iPhone shows without a "More" tab. Skills live under Settings.
-            // "-InglenookConversationFirst YES" in a debug build: the conversation-first home screen
-            // in Today's place, to judge it by (`ConversationHome`). Today for everyone else.
+            // The conversation-first home screen in Today's place, for whoever switched it on in
+            // Settings (`ConversationHome`). Today for everyone else.
             if ConversationHome.isOn {
                 Tab("Home", systemImage: "house", value: AppTab.today) { ConversationHomeView() }
                     // As on Ask below, whose place it takes.

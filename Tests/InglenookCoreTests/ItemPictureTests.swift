@@ -40,3 +40,13 @@ struct ItemPictureTests {
         #expect(book.pictureIDs.isEmpty)
     }
 }
+
+struct NewHomeScreenTests {
+    @Test func itIsOffUntilSwitchedOnAndThenKept() throws {
+        #expect(!Vault.fresh.conversationHome)
+        var vault = Vault()
+        vault.conversationHome = true
+        let read = try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault))
+        #expect(read.conversationHome)
+    }
+}

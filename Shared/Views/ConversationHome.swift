@@ -2,20 +2,22 @@ import InglenookCore
 import SwiftUI
 
 // Conversation first (Michael, 26 Dec 2026; docs/plans/conversation-first.md, steps 1 to 3): one
-// home screen with the conversation and, beside it, the stage showing what it is about. Not for
-// anyone yet: it shows only with "-InglenookConversationFirst YES" in a debug build, in place of
-// Today on the first tab, so nothing changes for anyone by default. The Lock Screen control,
+// home screen with the conversation and, beside it, the stage showing what it is about. Off to start
+// with: it takes Today's place on the first tab only once "New home screen" is switched on in
+// Settings, or with "-InglenookConversationFirst YES" in a debug build. The Lock Screen control,
 // widgets opening it, and making it the first screen (steps 4 and 5) are not built.
 
 /// Whether the home screen shows in place of Today, and what a screenshot asks the stage to show.
 enum ConversationHome {
-    /// "-InglenookConversationFirst YES", in a debug build only.
-    static let isOn: Bool = {
+    /// Settings, New home screen, or what a debug run asked for, which wins.
+    @MainActor static var isOn: Bool { asked ?? HomeScreenChoice.shared.conversation }
+
+    /// "-InglenookConversationFirst YES" or "NO", in a debug build only.
+    private static let asked: Bool? = {
         #if DEBUG
-        guard let value = argument(after: "-InglenookConversationFirst") else { return false }
-        return ["yes", "true", "1"].contains(value.lowercased())
+        return argument(after: "-InglenookConversationFirst").map { ["yes", "true", "1"].contains($0.lowercased()) }
         #else
-        return false
+        return nil
         #endif
     }()
 
@@ -34,6 +36,14 @@ enum ConversationHome {
         return arguments[index + 1]
     }
     #endif
+}
+
+/// The choice in Settings, from the vault as it opens, so the tabs follow it as it changes.
+@MainActor
+@Observable
+final class HomeScreenChoice {
+    static let shared = HomeScreenChoice()
+    var conversation = false
 }
 
 /// The home screen: the stage and the conversation. Stage on the left and conversation on the right
