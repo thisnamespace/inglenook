@@ -58,6 +58,9 @@ struct CheckInRow: View {
                         }
                         Text(CheckInText.status(state, checkIn: checkIn)).font(.footnote).foregroundStyle(Brand.inkMuted)
                     }
+                    // Beside Done the words have little room: they wrap and grow down, never cut
+                    // ("Asks from 08:00 to 11:00", audit on iPhone, 28 Dec 2026).
+                    .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())

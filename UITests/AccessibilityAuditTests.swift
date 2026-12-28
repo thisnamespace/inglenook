@@ -1362,7 +1362,15 @@ final class AccessibilityAuditTests: XCTestCase {
         // The rules put each item on one shop's list.
         XCTAssertTrue(app.buttons["Waitrose, 1 to buy"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Tesco, 1 to buy"].exists)
+        // The keyboard away first, as a person puts it away to read the list: with it up, Apple's
+        // audit of this screen never finished ("Audit failed to complete in time", 26 to 28 Dec 2026).
+        if app.keyboards.firstMatch.exists {
+            let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.25))
+            top.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.98)))
+            _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 5)
+        }
         app.swipeUp()
+        settle(app)
         try auditAtLargeText(app, "Shopping list, by shop", into: &findings)
 
         tapWhenVisible(app.buttons["Waitrose, 1 to buy"].firstMatch, in: app)
