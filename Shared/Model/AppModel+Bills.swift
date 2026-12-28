@@ -56,20 +56,21 @@ extension AppModel {
         try? keepBillNote(note, for: back.noteKey)
     }
 
-    /// Drops the note of a reminder that has gone from Reminders: Inglenook keeps nothing about it.
+    /// Drops the note of a reminder that has gone from Reminders: Inglenook keeps nothing about it. Only
+    /// one this device has seen, and a week after it went: it may only be late to arrive, on a new phone or
+    /// after signing in to iCloud again (`Vault.forgetGoneBills`).
     func forgetGoneBills() {
-        guard state == .unlocked, !isUITest, !vault.due.isEmpty else { return }
-        let seen = Set(reminders.flatMap { [$0.id, $0.noteKey] })
+        guard state == .unlocked, !isUITest, !vault.due.isEmpty || vault.seenHere.hasAny(.bill) else { return }
+        let read = Set(reminders.flatMap { [$0.id, $0.noteKey] })
         // Only those not just read are looked for: ticked off before today, or gone.
-        let gone = sources.goneReminders(vault.due.keys.filter { !seen.contains($0) })
-        // A reminder may only be late to arrive, on a new phone or after signing in to iCloud again, so its
-        // note goes once it has been missing for a week.
-        let step = MissingFor.step(missing: Set(gone), since: vault.dueMissing)
-        guard !step.gone.isEmpty || step.since != vault.dueMissing else { return }
-        update { vault in
-            step.gone.forEach { vault.due[$0] = nil }
-            vault.dueMissing = step.since
+        let gone = sources.goneReminders(vault.due.keys.filter { !read.contains($0) }).map { Set($0) }
+        var next = vault
+        let changed = next.forgetGoneBills { key in
+            if read.contains(key) { return .here }
+            guard let gone else { return .cantTell }
+            return gone.contains(key) ? .gone : .here
         }
+        if changed { update { $0 = next } }
     }
 
     /// A trip in the next 18 months that ends too close to a passport's date, or after it. Read

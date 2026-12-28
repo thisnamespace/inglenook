@@ -103,4 +103,60 @@ public struct ShieldRules: Codable, Sendable, Equatable {
     }
 
     public mutating func deleteWord(_ id: ShieldWord.ID) { words.removeAll { $0.id == id } }
+
+    // MARK: Another device's rules
+
+    /// These rules and another device's as one, taking the stricter of the two for each kind and word, so
+    /// neither device lets out what the other holds back. Both devices come to the same rules, whichever
+    /// takes in the other's. Every word is kept, even past `maxWords`: leaving one out would let it go.
+    public func strictest(with other: ShieldRules) -> ShieldRules {
+        var out = ShieldRules()
+        for kind in Set(kinds.keys).union(other.kinds.keys) {
+            out.kinds[kind] = Self.stricter(kinds[kind], other.kinds[kind])
+        }
+        out.checksWithModel = checksWithModel || other.checksWithModel
+        let mine = Self.byText(words), theirs = Self.byText(other.words)
+        var joined: [ShieldWord] = []
+        for text in Set(mine.keys).union(theirs.keys).sorted() {
+            let both = [mine[text], theirs[text]].compactMap { $0 }
+            // A word set to Keep on one device alone is let out by that device only, so it isn't kept here.
+            guard let treatment = Self.stricter(mine[text]?.treatment, theirs[text]?.treatment),
+                  let word = both.min(by: { ($0.id.uuidString, $0.text) < ($1.id.uuidString, $1.text) }) else { continue }
+            joined.append(ShieldWord(id: word.id, text: word.text, treatment: treatment))
+        }
+        // One word changed to two different ones on the two devices: both stay, each with its own id.
+        var used: Set<ShieldWord.ID> = []
+        for index in joined.indices {
+            while !used.insert(joined[index].id).inserted { joined[index].id = Self.next(joined[index].id) }
+        }
+        // In the order they were in, where one device had them all.
+        let all = Set(joined)
+        out.words = all == Set(other.words) ? other.words : all == Set(words) ? words : joined
+        return out
+    }
+
+    /// Nil is the standard, which is stricter than Keep and never stricter than a label.
+    private static func stricter(_ a: ShieldTreatment?, _ b: ShieldTreatment?) -> ShieldTreatment? {
+        func rank(_ treatment: ShieldTreatment?) -> Int {
+            switch treatment {
+            case .keep?: 0
+            case nil: 1
+            case .label?: 2
+            case .remove?: 3
+            }
+        }
+        return rank(a) >= rank(b) ? a : b
+    }
+
+    private static func byText(_ words: [ShieldWord]) -> [String: ShieldWord] {
+        Dictionary(words.map { (ProfileText.folded($0.text), $0) }) { first, second in
+            stricter(first.treatment, second.treatment) == first.treatment ? first : second
+        }
+    }
+
+    private static func next(_ id: UUID) -> UUID {
+        var bytes = id.uuid
+        bytes.15 &+= 1
+        return UUID(uuid: bytes)
+    }
 }

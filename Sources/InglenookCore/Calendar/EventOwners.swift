@@ -4,7 +4,7 @@ import Foundation
 // decision under rule 6, 26 Dec 2026). Only the event's identifier, the day for one day of a
 // repeating event, and the profile are kept: never its title, time or anything else of it, so it
 // is not a copy of the calendar (rule 6's third test). Listed in Settings, What Inglenook knows,
-// where it can be changed and deleted, and deleted once the event is gone.
+// where it can be changed and deleted, and deleted once the event is gone (`Vault.forgetGoneEventOwners`).
 
 /// One choice: this event, or this day of it, is for this person.
 public struct EventOwner: Codable, Sendable, Hashable, Identifiable {
@@ -95,12 +95,6 @@ public struct EventOwners: Codable, Sendable, Equatable {
                 return day >= from
             }
         }
-    }
-
-    /// Without the choices whose person's profile is gone, or whose event `isGone` says is no longer
-    /// in the calendar. `isGone` answers false when it can't tell, such as with Calendars off.
-    public func pruned(profiles: ProfileBook, isGone: (EventOccurrenceRef) -> Bool) -> EventOwners {
-        EventOwners(entries: entries.filter { profiles.profile($0.profile) != nil && !isGone($0.reference) })
     }
 
     /// The events as read, each one whose calendar is no one's given to the person chosen for it.

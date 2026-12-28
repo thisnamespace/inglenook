@@ -120,7 +120,9 @@ import Testing
         #expect(all.contains("Ottilie swims on Tuesdays"))
         let never: Set<String> = ["policy", "brain", "brainChoices", "brainModels", "brainKeys", "homeAssistantToken", "ledger",
                                   "actionLog", "cloudConsents", "captureInboxKey", "localConnectorEnabled", "taskTimer",
-                                  "keptPlace", "keptThread", "conversations", "family", "ownDevices", "webSearch"]
+                                  "keptPlace", "keptThread", "conversations", "family", "ownDevices", "webSearch",
+                                  // What shows outside this device's lock, and what names its own calendars.
+                                  "briefing", "nudges", "nudgeHistory", "hiddenCalendars", "seenHere", "dueMissing", "eventOwnersMissing"]
         #expect(never.isDisjoint(with: OwnDeviceSection.allCases.map(\.rawValue)))
     }
 
@@ -165,6 +167,169 @@ import Testing
         let before = vault
         try vault.applyOwnDeviceRecords(vault.ownDeviceRecords())
         #expect(vault == before)
+    }
+
+    // MARK: What guards one device stays on it
+
+    @Test func onlyTheAssistantsNameAndTipsTravelFromTheAppsSettings() throws {
+        var from = Vault()
+        from.app.lockAfter = .fiveMinutes
+        from.app.keepConversations = .thirtyDays
+        from.app.setupHidden = true
+        from.app.welcomeSeen = true
+        from.app.answered = ["people"]
+        from.app.outsideHintAt = Date(timeIntervalSinceReferenceDate: 1)
+        from.app.appearance = .dark
+        from.app.showTips = false
+        from.app.assistantName = "Juniper"
+        let sent = try from.ownDeviceRecords()
+        let body = try #require(sent[.app])
+        let fields = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(Set(fields.keys) == ["assistantName", "showTips"])
+
+        var here = Vault()
+        here.app.keepConversations = .untilLock
+        let before = here.app
+        try here.applyOwnDeviceRecords(sent)
+        #expect(here.app.assistantName == "Juniper")
+        #expect(!here.app.showTips)
+        var expected = before
+        expected.assistantName = "Juniper"
+        expected.showTips = false
+        #expect(here.app == expected)
+
+        // The name taken away there goes here too.
+        from.app.assistantName = nil
+        try here.applyOwnDeviceRecords(from.ownDeviceRecords())
+        #expect(here.app.assistantName == nil)
+        #expect(here.app.lockAfter == .atOnce)
+    }
+
+    @Test func aRecordThatHoldsAGuardingSettingChangesNoneHere() throws {
+        var here = Vault()
+        let body = Data(#"{"lockAfter":"fiveMinutes","keepConversations":"thirtyDays","showTips":false}"#.utf8)
+        try here.applyOwnDeviceRecords([.app: body])
+        #expect(here.app.lockAfter == .atOnce)
+        #expect(here.app.keepConversations == .standard)
+        #expect(!here.app.showTips)
+        // A setting this version doesn't know is held for one that does, never dropped.
+        let before = here
+        #expect(throws: OwnDeviceSectionError.unreadable(.app)) {
+            try here.applyOwnDeviceRecords([.app: Data(#"{"showTips":true,"somethingNew":true}"#.utf8)])
+        }
+        #expect(here == before)
+    }
+
+    @Test func whatShowsOutsideTheLockIsEachDevicesOwn() throws {
+        var from = Vault()
+        from.briefing = BriefingSettings(level: .details, hour: 6, minute: 0)
+        from.nudges.newClash = true
+        from.hiddenCalendars.adopt(["there": "kept"])
+        var here = Vault()
+        here.hiddenCalendars.adopt(["here": "kept"])
+        let before = here
+        try here.applyOwnDeviceRecords(from.ownDeviceRecords())
+        #expect(here.briefing == before.briefing)
+        #expect(here.nudges == before.nudges)
+        #expect(here.hiddenCalendars == before.hiddenCalendars)
+    }
+
+    @Test func theMealsArriveAndTheDevicesOwnListsStay() throws {
+        let sam = UUID(), dish = UUID(), item = UUID()
+        var from = Vault()
+        from.meals.cupboard = ["salt"]
+        from.meals.eaten = [dish]
+        from.meals.thisPerson = sam
+        from.meals.outsideLists = [OutsideList(kind: .reminders, listID: "theirs", name: "Groceries", links: ["r-1": item])]
+        let sent = try from.ownDeviceRecords()
+        let body = try #require(sent[.meals])
+        let words = String(decoding: body, as: UTF8.self)
+        #expect(!words.contains("theirs"))
+        #expect(!words.contains(dish.uuidString))
+
+        var here = Vault()
+        let mine = OutsideList(kind: .reminders, listID: "mine", name: "Shopping", links: ["r-9": item])
+        here.meals.outsideLists = [mine]
+        here.meals.eaten = [item]
+        try here.applyOwnDeviceRecords(sent)
+        #expect(here.meals.cupboard == ["salt"])
+        #expect(here.meals.outsideLists == [mine])
+        #expect(here.meals.eaten == [item])
+        #expect(here.meals.thisPerson == nil)
+        // The part deleted there empties the meals here, and leaves this device's lists connected.
+        try here.applyOwnDeviceRecords([.meals: #require(Vault.fresh.ownDeviceRecords()[.meals])])
+        #expect(here.meals.cupboard.isEmpty)
+        #expect(here.meals.outsideLists == [mine])
+    }
+
+    @Test func whatIsTakenOutOnlyEverGetsStricter() throws {
+        var strict = Vault(), loose = Vault()
+        strict.shield.set(.remove, for: .school)
+        strict.shield.setWord(ShieldWord(text: "Project Heron", treatment: .remove))
+        loose.shield.set(.keep, for: .school)
+        loose.shield.set(.keep, for: .club)
+        loose.shield.set(.label, for: .workplace)
+        loose.shield.checksWithModel = false
+        loose.shield.setWord(ShieldWord(text: "project heron", treatment: .keep))
+        loose.shield.setWord(ShieldWord(text: "Hillside Primary", treatment: .keep))
+        loose.shield.setWord(ShieldWord(text: "Larch"))
+
+        var a = strict, b = loose
+        try a.applyOwnDeviceRecords([.shield: #require(loose.ownDeviceRecords()[.shield])])
+        try b.applyOwnDeviceRecords([.shield: #require(strict.ownDeviceRecords()[.shield])])
+        for vault in [a, b] {
+            #expect(vault.shield.chosen(.school) == .remove)
+            #expect(vault.shield.chosen(.club) == nil)
+            #expect(vault.shield.chosen(.workplace) == .label)
+            #expect(vault.shield.checksWithModel)
+            #expect(Dictionary(uniqueKeysWithValues: vault.shield.words.map { ($0.text.lowercased(), $0.treatment) })
+                    == ["project heron": .remove, "larch": .label])
+        }
+        // Both come to the same rules, so neither goes on sending its own back.
+        #expect(a.shield == b.shield)
+        // A reset there takes nothing away here.
+        try a.applyOwnDeviceRecords([.shield: #require(Vault.fresh.ownDeviceRecords()[.shield])])
+        #expect(a.shield == b.shield)
+    }
+
+    @Test func aWordChangedToTwoOthersKeepsBoth() {
+        let id = UUID()
+        var a = ShieldRules.standard, b = ShieldRules.standard
+        a.setWord(ShieldWord(id: id, text: "Elm Road"))
+        b.setWord(ShieldWord(id: id, text: "Oak Road"))
+        let both = a.strictest(with: b)
+        #expect(both.words.map(\.text) == ["Elm Road", "Oak Road"])
+        #expect(Set(both.words.map(\.id)).count == 2)
+        #expect(b.strictest(with: a) == both)
+        #expect(both.strictest(with: a) == both)
+        #expect(a.strictest(with: both) == both)
+    }
+
+    /// A set is written in no particular order. The same contents are the same bytes, and arrive.
+    @Test func setsTravelWhateverTheirOrder() throws {
+        let ids = (0..<20).map { "calendar-\($0)" }
+        var one = Vault(), other = Vault()
+        for id in ids {
+            one.onlyMe.calendars.insert(id)
+            one.sharedWithOthers.insert(id)
+        }
+        other.onlyMe.calendars.reserveCapacity(500)
+        for id in ids.reversed() {
+            other.onlyMe.calendars.insert(id)
+            other.sharedWithOthers.insert(id)
+        }
+        let sent = try one.ownDeviceRecords()
+        #expect(try other.ownDeviceRecords() == sent)
+        for section in [OwnDeviceSection.onlyMe, .sharedWithOthers] {
+            var here = Vault()
+            try here.applyOwnDeviceRecords([section: #require(sent[section])])
+            #expect(try here.ownDeviceRecords()[section] == sent[section])
+        }
+        // In the order they were sent, not the one this device would write.
+        var here = Vault()
+        let backwards = try JSONSerialization.data(withJSONObject: Array(ids.reversed()))
+        try here.applyOwnDeviceRecords([.sharedWithOthers: backwards])
+        #expect(here.sharedWithOthers == Set(ids))
     }
 
     @Test func thePrivateZoneFakeKeepsDevicesApart() async throws {
