@@ -10,13 +10,17 @@ import Foundation
 ///   switch, a running timer, where you were, kept and past conversations, which profile is you;
 /// - the grants (`policy`) and the brain choices, which each device sets for itself until Michael
 ///   says otherwise;
-/// - the family's state and this zone's own state, which hold this device's private key.
+/// - the family's state and this zone's own state, which hold this device's private key;
+/// - what guards one device: the briefing and the nudges, which decide what shows outside its lock, and
+///   when it locks, how long it keeps conversations and how it looks (`stays`);
+/// - what names this device's own calendars and reminders in a way no other device could use: calendars
+///   hidden because another holds the same events, and which reminder is which shopping item.
 public enum OwnDeviceSection: String, CaseIterable, Sendable, Codable {
     case memory, skills, personTags, sharedWithOthers, profiles
-    case hiddenCalendars, eventOwners, onlyMe
+    case eventOwners, onlyMe
     case checkIns, checkInHistory, extraSupport, sitSessions
     case stars, outings, due, meals, gifts, collections
-    case voice, readAnswersAloud, shield, app, travel, weekCycle, briefing, nudges, removeLocationWhenSharing
+    case voice, readAnswersAloud, shield, app, travel, weekCycle, removeLocationWhenSharing
 
     /// The record's name in the zone.
     public var recordName: String { "section." + rawValue }
@@ -25,6 +29,29 @@ public enum OwnDeviceSection: String, CaseIterable, Sendable, Codable {
         guard recordName.hasPrefix("section.") else { return nil }
         self.init(rawValue: String(recordName.dropFirst("section.".count)))
     }
+
+    /// The fields of a part that stay on each device: never sent, and left as they are here when the part
+    /// arrives from another.
+    var stays: Set<String> {
+        switch self {
+        case .app:
+            // Named by what may travel, so a new setting stays on the device until it is added here.
+            let travels: Set<AppSettings.CodingKeys> = [.assistantName, .showTips]
+            return Set(AppSettings.CodingKeys.allCases.filter { !travels.contains($0) }.map(\.rawValue))
+        case .meals:
+            // An outside list is a channel each device connects for itself, and its links name that device's
+            // reminders. The marks for meals eaten go with what this device wrote to Apple Health, and whose
+            // meals show is this device's choice.
+            return Set([MealBook.CodingKeys.outsideLists, .eaten, .thisPerson].map(\.rawValue))
+        default:
+            return []
+        }
+    }
+
+    /// Lists in the vault's JSON that are sets, by name: they hold the same whatever their order, and a set
+    /// is written in a different order each time.
+    static let sets: Set<String> = ["weekdays", "slots", "features", "picks", "sources", "declined", "dismissedPrompts", "calendars",
+                                    "sharedWithOthers"]
 }
 
 public enum OwnDeviceSectionError: Error, Equatable, Sendable {
@@ -40,22 +67,33 @@ extension Vault {
         let whole = try JSONSerialization.jsonObject(with: JSONEncoder().encode(forAnotherDevice())) as? [String: Any] ?? [:]
         var out: [OwnDeviceSection: Data] = [:]
         for section in OwnDeviceSection.allCases {
-            guard let value = whole[section.rawValue] else { continue }
+            guard let value = whole[section.rawValue].map({ Self.travelling($0, in: section) }) else { continue }
             out[section] = try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys, .fragmentsAllowed])
         }
         return out
     }
 
     /// Takes in sections from another of this person's devices, all or nothing: if one doesn't
-    /// decode, nothing changes and it is named. Which profile is you stays as it is on this device.
+    /// decode, nothing changes and it is named. Which profile is you stays as it is on this device, and so
+    /// does everything in `OwnDeviceSection.stays`. What is taken out before anything goes to a cloud brain
+    /// only ever gets stricter (`ShieldRules.strictest`).
     public mutating func applyOwnDeviceRecords(_ records: [OwnDeviceSection: Data]) throws {
         guard !records.isEmpty else { return }
         var whole = try JSONSerialization.jsonObject(with: JSONEncoder().encode(self)) as? [String: Any] ?? [:]
+        var sent: [OwnDeviceSection: Data] = [:]
         for (section, data) in records {
             guard let value = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else {
                 throw OwnDeviceSectionError.unreadable(section)
             }
-            whole[section.rawValue] = value
+            let arrived = Self.travelling(value, in: section)
+            sent[section] = try JSONSerialization.data(withJSONObject: arrived, options: [.sortedKeys, .fragmentsAllowed])
+            if !section.stays.isEmpty, var fields = arrived as? [String: Any] {
+                let here = whole[section.rawValue] as? [String: Any] ?? [:]
+                for field in section.stays { fields[field] = here[field] }
+                whole[section.rawValue] = fields
+            } else {
+                whole[section.rawValue] = arrived
+            }
         }
         let merged: Vault
         do {
@@ -66,7 +104,7 @@ extension Vault {
         // The vault decodes leniently, so a section that didn't fit falls back to its empty value.
         // Check each arrived as sent, and refuse rather than wipe.
         let check = try merged.ownDeviceRecords()
-        for (section, data) in records where section != .profiles {
+        for (section, data) in sent where section != .profiles {
             guard let back = check[section], Self.sameJSON(back, data) else { throw OwnDeviceSectionError.unreadable(section) }
         }
         var next = merged
@@ -75,7 +113,25 @@ extension Vault {
             if let owner = profiles.owner, next.profiles.profile(owner) == nil { next.profiles.owner = nil }
             _ = next.profiles.ensureOwner()
         }
+        if records[.shield] != nil { next.shield = shield.strictest(with: merged.shield) }
         self = next
+    }
+
+    /// A part's JSON without the fields that stay on each device, and with its sets in one order, so the
+    /// same contents are always the same bytes.
+    private static func travelling(_ value: Any, in section: OwnDeviceSection) -> Any {
+        let value = inOneOrder(value, named: section.rawValue)
+        guard !section.stays.isEmpty, let fields = value as? [String: Any] else { return value }
+        return fields.filter { !section.stays.contains($0.key) }
+    }
+
+    private static func inOneOrder(_ value: Any, named name: String?) -> Any {
+        if let fields = value as? [String: Any] {
+            return Dictionary(uniqueKeysWithValues: fields.map { ($0.key, inOneOrder($0.value, named: $0.key)) })
+        }
+        guard let list = value as? [Any] else { return value }
+        guard let name, OwnDeviceSection.sets.contains(name) else { return list.map { inOneOrder($0, named: nil) } }
+        return list.sorted { String(describing: $0) < String(describing: $1) }
     }
 
     /// Two pieces of JSON with the same contents, whatever their key order.
