@@ -313,7 +313,6 @@ struct SettingsView: View {
                 .lookRows()
 
                 Section {
-                    // This device's own look: Standard is Apple's, and sets no colour.
                     Toggle(isOn: Binding(get: { model.vault.conversationHome }, set: { on in
                         model.update { $0.conversationHome = on }
                         HomeScreenChoice.shared.conversation = on
@@ -324,6 +323,8 @@ struct SettingsView: View {
                             Text("The conversation and your day together, in place of Today and Ask").font(.footnote).foregroundStyle(Brand.inkMuted)
                         }
                     }
+                    .id(SettingsScreen.home.row)
+                    // This device's own look: Standard is Apple's, and sets no colour.
                     NavigationLink {
                         LookSettingsView()
                     } label: {
