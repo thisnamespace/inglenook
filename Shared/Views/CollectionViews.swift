@@ -30,9 +30,41 @@ struct PersonCollectionsSection: View {
         } header: {
             SectionHeader("Collections")
         } footer: {
-            FooterText("What \(profile.name) has, wants and still needs. No AI sees what is in them, except the names in one when you tap Build it on its page.")
+            FooterText("What \(profile.name) has, wants and still needs. No AI sees what is in them, except the names and numbers in one when you tap Fix on its page.")
         }
         .lookRows()
+    }
+}
+
+/// Fix: one tap and no words to think of (Michael, 28 Dec 2026). AI looks at what is there, puts the names
+/// right and adds the rest of the range, as a draft to read and confirm on this page.
+private struct FixCollectionSection: View {
+    @Environment(AppModel.self) private var model
+    let collection: ItemCollection
+    @State private var ask = InlineAsk()
+
+    var body: some View {
+        if model.brainAvailable(for: .ask) {
+            let allowed = model.vault.policy.allows(.write, on: .profiles)
+            Section {
+                if allowed {
+                    Button(collection.items.isEmpty ? "Fill it in" : "Fix", systemImage: "wand.and.sparkles") {
+                        ask.start(CollectionBuild.fixPrompt(collection), for: .ask, model: model)
+                    }
+                    .disabled(ask.isWorking)
+                    .accessibilityIdentifier("collection-fix")
+                    .hosts(ask, model: model)
+                    InlineAskRows(ask: ask, into: collection.name)
+                } else {
+                    NavigationLink("Let AI fix this") { ConnectorView(manifest: ConnectorManifest.manifest(for: .profiles)) }
+                }
+            } footer: {
+                FooterText(allowed
+                    ? "\(model.brain(for: .ask).kind.noun.capitalisedFirst) corrects the names and adds the rest of the range, for you to check first. It sees each thing's name and number, never prices, notes or what you've bought."
+                    : "Choose Read and write for Profiles, and AI can correct the names and add the rest of the range, for you to check first.")
+            }
+            .lookRows()
+        }
     }
 }
 
@@ -105,6 +137,7 @@ struct CollectionView: View {
                 FooterText("You can also ask what's missing under £25.")
             }
             .lookRows()
+            FixCollectionSection(collection: collection)
             let shown = collection.items(searching: search)
             if !collection.items.isEmpty, !typeSize.isAccessibilitySize {
                 Section {
@@ -124,7 +157,6 @@ struct CollectionView: View {
                 Section { Text("Nothing here called \u{201C}\(search)\u{201D}.").foregroundStyle(Brand.inkMuted) }
                 .lookRows()
             }
-            AskToBuildSection(build: .collection(owner: collection.owner, named: collection.name, holding: collection.items.map(\.name)))
             adding(collection)
             Section {
                 ShareLink("Export as a spreadsheet", item: CollectionBook(collections: [collection]).exportCSV())

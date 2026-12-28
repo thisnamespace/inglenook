@@ -13,9 +13,6 @@ struct AskToBuildSection: View {
     @State private var ask = InlineAsk()
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// On a collection's own page, that collection, whatever name comes back in the draft.
-    private var collectionName: String? { if case .collection(_, let named, _) = build { named } else { nil } }
-
     var body: some View {
         if model.brainAvailable(for: feature) {
             let allowed = model.vault.policy.allows(.write, on: build.connector)
@@ -41,7 +38,7 @@ struct AskToBuildSection: View {
                         .disabled(build.prompt(words) == nil)
                         .accessibilityIdentifier("ask-to-build")
                     }
-                    InlineAskRows(ask: ask, into: collectionName)
+                    InlineAskRows(ask: ask)
                 } else {
                     let manifest = ConnectorManifest.manifest(for: build.connector)
                     NavigationLink("Let AI add to \(manifest.name)") { ConnectorView(manifest: manifest) }
@@ -50,7 +47,7 @@ struct AskToBuildSection: View {
                 SectionHeader("Ask AI to build it")
             } footer: {
                 FooterText(allowed
-                    ? (typeSize.isAccessibilitySize ? "\(build.placeholder). " : "") + "Say it in a sentence. \(model.brain(for: feature).kind.noun.capitalisedFirst) drafts it here, and nothing is changed until you confirm." + (build.alsoShows.map { " " + $0 } ?? "")
+                    ? (typeSize.isAccessibilitySize ? "\(build.placeholder). " : "") + "Say it in a sentence. \(model.brain(for: feature).kind.noun.capitalisedFirst) drafts it here, and nothing is added until you confirm."
                     : "AI can't add here yet. Choose Read and write to let it draft things for you to confirm.")
             }
             .lookRows()

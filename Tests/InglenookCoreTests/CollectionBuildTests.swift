@@ -71,14 +71,24 @@ import Testing
         #expect(throws: CollectionBuild.Problem.nothing) { try build(["fixes": "Orkid => Orchid"]).apply(to: &none) }
     }
 
-    @Test func aCollectionsOwnPageGivesItsNamesAndNothingElse() throws {
-        let new = AskToBuild.collection(owner: "Ella", named: nil)
-        #expect(new.alsoShows == nil && !(try #require(new.prompt("stickers")).contains(CollectionBuild.arrow)))
-        let page = AskToBuild.collection(owner: "Ella", named: "Brickworld Botanical", holding: ["Orkid", "Bonsai"])
-        let prompt = try #require(page.prompt("fix the names and add the rest"))
-        #expect(prompt.contains("Orkid\nBonsai") && prompt.contains("fixes") && page.alsoShows?.contains("never prices") == true)
+    /// Fix needs no words, and shows a brain the names and numbers and nothing else.
+    @Test func fixGivesNamesAndNumbersAndNothingElse() throws {
+        var orchid = CollectionItem(name: "Orkid", code: ProductCode("10311"), pricePence: 4299, state: .have, bought: BoughtMark(on: Date(timeIntervalSince1970: 0)))
+        orchid.note = "From Gran"
+        var collection = ItemCollection(name: "Brickworld Botanical", owner: "Ella", profileID: ella.id, items: [orchid, CollectionItem(name: "Bonsai", state: .want)])
+        let prompt = CollectionBuild.fixPrompt(collection)
+        #expect(prompt.contains("Orkid (10311)\nBonsai") && prompt.contains("Brickworld Botanical") && prompt.contains(CollectionBuild.tool))
+        #expect(!prompt.contains("42") && !prompt.contains("Gran") && !prompt.lowercased().contains("bought"))
+        // A number copied back with the name still finds it.
+        var book = CollectionBook()
+        book.add(collection)
+        _ = try build(["fixes": "Orkid (10311) => Orchid"]).apply(to: &book)
+        #expect(book.collections[0].items[0].name == "Orchid")
+        // An empty one is filled in from its name alone.
+        collection.items = []
+        #expect(CollectionBuild.fixPrompt(collection).hasPrefix("Fill in Ella's collection called Brickworld Botanical"))
         // A long one is cut, and says so.
-        let many = try #require(CollectionBuild.shown((1...2000).map { "Card number \($0)" }))
+        let many = try #require(CollectionBuild.shown((1...2000).map { CollectionItem(name: "Card number \($0)") }))
         #expect(many.count < CollectionBuild.mostShown + 60 && many.contains("more that aren't listed"))
         #expect(CollectionBuild.shown([]) == nil)
     }
@@ -89,7 +99,7 @@ import Testing
         var grant = Grant(access: .readWrite)
         grant.approvals = [CollectionBuild.tool: .allowAndTell]
         policy.set(grant, for: .profiles)
-        func decide(_ arguments: [String: String]) -> ActionValidator.Decision {
+        func decide(_ arguments: [String: String]) -> ActionDecision {
             ActionValidator.decide(ProposedAction(tool: CollectionBuild.tool, arguments: arguments), policy: policy, from: .onDeviceBrain)
         }
         #expect(decide(["text": "Orchid"]) == .runAndTell)

@@ -1,10 +1,10 @@
 import Foundation
 
 /// "Ask AI to build it" for a collection (Michael, 26 Dec 2026): a sentence, such as "Lego Botanical,
-/// she has the orchid and wants the bonsai", becomes the whole list. The brain is shown only that
-/// sentence, unless it was typed on a collection's own page: then it is shown the names in that one too, so
-/// it can put them right and add what is missing (Michael, 28 Dec 2026). Never a price, a note or what was
-/// bought. What it drafts waits for a tap (rule 4).
+/// she has the orchid and wants the bonsai", becomes the whole list, and the brain is shown only that
+/// sentence. Fix, on a collection's own page, needs no words: the brain is shown that one collection's name
+/// and each thing's name and number, and works out what to put right and what is missing (Michael, 28 Dec
+/// 2026). Never a price, a note or what was bought. What it drafts waits for a tap (rule 4).
 public struct CollectionBuild: Sendable, Hashable {
     public static let tool = "collections.build"
     /// The most things one proposal may add.
@@ -92,17 +92,33 @@ public struct CollectionBuild: Sendable, Hashable {
         return kept
     }
 
-    /// The names in a collection, as they are given to a brain with what was typed on its page: names and
-    /// nothing else, up to `mostShown` characters, saying so when some are left out.
-    public static func shown(_ names: [String]) -> String? {
+    /// What Fix asks: the collection as it is, and to put it right and complete it without being told how.
+    public static func fixPrompt(_ collection: ItemCollection) -> String {
+        let whose = "\(ProfileText.oneLine(collection.owner))'s collection called \(ProfileText.oneLine(collection.name))"
+        let rest = "Work out which range or set it is from its name\(collection.items.isEmpty ? "" : " and what is in it"), and put everything else in that range "
+            + "in needs, one on each line, from what you know. Leave out any you aren't sure exist. Leave text and wants out: only the family says what they have or want. "
+            + "In your reply, say in a sentence or two what you did, and which range you took it to be."
+        guard let things = shown(collection.items) else {
+            return "Fill in \(whose), which is empty. Propose one \(tool) action. " + rest
+        }
+        return "Put right and complete \(whose). Propose one \(tool) action. Look at each thing in it, below, with its maker's number when there is one. "
+            + "Where a name is misspelt, vague, shortened or not the real product's name, and you are sure which it is, put it right in fixes: the name exactly as it is below, "
+            + "without the number, then \(arrow), then the full right name, one on each line. Don't change one that is already right, and never guess. "
+            + rest + " Don't add anything that is below already.\nIn the collection now:\n" + things
+    }
+
+    /// Each thing's name, with its maker's number, up to `mostShown` characters, saying so when some are left
+    /// out. A price, a note, a barcode and what was bought never are.
+    static func shown(_ items: [CollectionItem]) -> String? {
         var room = mostShown, shown: [String] = []
-        for name in names.map(ProfileText.oneLine) where !name.isEmpty {
-            guard name.count + 1 <= room else { break }
-            room -= name.count + 1
-            shown.append(name)
+        for item in items {
+            let line = ProfileText.oneLine(item.name) + (item.code.map { " (\($0.value))" } ?? "")
+            guard line.count + 1 <= room else { break }
+            room -= line.count + 1
+            shown.append(line)
         }
         guard !shown.isEmpty else { return nil }
-        let left = names.count - shown.count
+        let left = items.count - shown.count
         return shown.joined(separator: "\n") + (left > 0 ? "\n(and \(left) more that aren't listed here)" : "")
     }
 
