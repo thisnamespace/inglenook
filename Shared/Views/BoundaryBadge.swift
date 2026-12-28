@@ -21,16 +21,35 @@ struct BoundaryBadge: View {
 
     var body: some View {
         let leaves = destination != nil
-        let words = (by.map { $0 + " \u{00B7} " } ?? "") + (destination.map { "Leaves this device: \($0)" } ?? "On this device")
+        let lead = (by.map { $0 + " \u{00B7} " } ?? "") + (destination == nil ? "On this device" : "Leaves this device:")
+        let words = lead + (destination.map { " " + $0 } ?? "")
         // The symbol and the words a fixed step apart, `space-1`, at every size.
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Image(systemName: leaves ? "arrow.up.right" : "lock")
                 .foregroundStyle(leaves ? Brand.brassInk : Brand.tileInk)
                 .accessibilityHidden(true)
-            // The host whole, never hyphenated at the largest text sizes.
-            Text(words.addressesKeptWhole)
+            if let destination {
+                // Where it goes is never split: not hyphenated, and not broken at a dot ("api." then
+                // "anthropic.com" read as two things at the largest sizes on iPad, 28 Dec 2026). Beside
+                // the words when it fits, else on a line of its own under them, shortened in the
+                // middle if even that is too narrow (Michael's answer 76). VoiceOver hears all of it.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(lead)
+                        Text(destination).fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(lead)
+                        Text(destination).lineLimit(1).truncationMode(.middle)
+                    }
+                }
                 .foregroundStyle(Color.primary)
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(words)
+            } else {
+                Text(lead)
+                    .foregroundStyle(Color.primary)
+            }
         }
         .font(.caption.weight(.medium))
         .padding(.horizontal, 8)
