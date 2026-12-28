@@ -92,7 +92,7 @@ import Testing
     }
 
     @Test func aSchoolInAProfileIsNotSent() async throws {
-        var shield = CloudShield(names: nil)
+        var shield = CloudShield(names: NameMask(profiles: ProfileBook(people: [FamilyProfile(name: "Ella", stage: .child)])))
         shield.rules.checksWithModel = false
         let item = ContextItem(id: "P1", source: .profiles, title: "Child B, 9. Memberships: Larch Lane Primary School. Allergies: nuts")
         let sent = try shield.plainClean(CloudWords(question: "Ideas for Saturday?", items: [item], history: [])).words.items[0].title

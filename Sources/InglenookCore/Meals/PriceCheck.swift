@@ -316,8 +316,8 @@ public enum PriceCheck {
             guard parts.count >= 4, parts[0].uppercased() == "PRICE",
                   let number = Int(parts[1]), queries.indices.contains(number - 1),
                   let amount = Double(parts[3]), (1...50_000).contains(amount),
-                  // Pence, as asked for. "3.50" is pounds, and would be kept as 4p.
-                  amount == amount.rounded() else { continue }
+                  // Pence, as asked for, and sometimes part of one. "3.50" is pounds, and would be kept as 4p.
+                  amount == amount.rounded() || amount >= 100 else { continue }
             let query = queries[number - 1]
             let pence = Int(amount.rounded())
             guard let shop = query.shops.first(where: { $0.rawValue == parts[2].lowercased() }),
