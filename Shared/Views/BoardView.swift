@@ -467,6 +467,7 @@ private struct BoardPanel: View {
 /// One line of the day: the time, whose it is, and the title with anything to know under it.
 /// Today's rows are the same line in the list's type (`DayEventLine`).
 private struct BoardEventRow: View {
+    @Environment(AppModel.self) private var model
     let event: FamilyEvent
     let now: Date
     let tomorrow: Bool

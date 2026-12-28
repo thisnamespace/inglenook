@@ -228,6 +228,8 @@ targets:
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
+        # Files the person picks: a catalogue, a statement, a voice pack, an export, an encrypted copy.
+        com.apple.security.files.user-selected.read-write: true
         com.apple.security.personal-information.calendars: true
         com.apple.security.personal-information.photos-library: true
         # Leave-by times from where the Mac is, only if Travel times is on and no home is saved (2.11).
