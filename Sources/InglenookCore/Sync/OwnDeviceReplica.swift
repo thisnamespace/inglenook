@@ -14,7 +14,8 @@ import Crypto
 // labels (`SealedKeyPurpose.ownDevices`) and record types, so nothing opens across the two:
 // - The first device to switch on makes the zone's key (epoch 1, or the next after an old one).
 // - A new device writes a `DeviceJoin`: its public key, with its name sealed to each approved
-//   device. Both devices show a 40-digit code from every approved device's key and the new one.
+//   device. The new device shows a 40-digit code from every approved device's key and its own; an
+//   approved one shows all but the last ten digits, which are typed there.
 //   Once the person has compared them, an approved device lists the new one (a sealed
 //   `approved.<id>` item), wraps the key for it and lists its public key (`DevicePublicKey`).
 //   The new device opens the wrapped key only from a device whose key it compared.
@@ -723,6 +724,18 @@ extension OwnDeviceState {
         entry.localDigest = inStep ? OwnDeviceMerge.digest(here) : nil
         if inStep { entry.changedAt = nil }
         sections[section.recordName] = entry
+    }
+
+    /// With the money lock on this device compares its bills as if neither copy had a price.
+    mutating func holdBackPrices() {
+        let name = OwnDeviceSection.due.recordName
+        guard let entry = sections[name], let held = entry.view ?? entry.zone,
+              let value = try? JSONSerialization.jsonObject(with: held),
+              let plain = try? JSONSerialization.data(withJSONObject: Vault.withoutPrices(value), options: [.sortedKeys]),
+              !Vault.sameJSON(plain, held) else { return }
+        sections[name]?.view = plain
+        // Compared again, whatever it was before.
+        if !entry.pending { sections[name]?.localDigest = nil }
     }
 
     /// Something was combined here that the other devices haven't seen, so another sync is due.

@@ -55,7 +55,9 @@ extension AppModel {
 
     #if canImport(CloudKit)
     private func runOwnDevicesSync(over transport: OwnDevicesCloudKit) async {
-        guard state == .unlocked, var own = vault.ownDevices, let local = try? vault.ownDeviceRecords() else { return }
+        guard state == .unlocked, let ready = vault.readyToSync() else { return }
+        var own = ready.state
+        let local = ready.local
         if own.phase == .starting { try? await transport.makeZone() }
         var report = await OwnDeviceSync.run(&own, local: local, over: transport)
         if report.zoneMissing {

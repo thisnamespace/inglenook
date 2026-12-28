@@ -68,6 +68,7 @@ extension Vault {
         var out: [OwnDeviceSection: Data] = [:]
         for section in OwnDeviceSection.allCases {
             guard var value = whole[section.rawValue].map({ Self.travelling($0, in: section) }) else { continue }
+            if section == .due, moneyLock != nil { value = Self.withoutPrices(value) }
             if section == .profiles, let owner = profiles.owner, var book = value as? [String: Any] {
                 // Which person this device says is you, for a new device of theirs to start from.
                 book[Self.ownerHint] = owner.uuidString
@@ -90,12 +91,15 @@ extension Vault {
             guard let value = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else {
                 throw OwnDeviceSectionError.unreadable(section)
             }
-            let arrived = Self.travelling(value, in: section)
+            var arrived = Self.travelling(value, in: section)
+            if section == .due, moneyLock != nil { arrived = Self.withoutPrices(arrived) }
             sent[section] = try JSONSerialization.data(withJSONObject: arrived, options: [.sortedKeys, .fragmentsAllowed])
             if !section.stays.isEmpty, var fields = arrived as? [String: Any] {
                 let here = whole[section.rawValue] as? [String: Any] ?? [:]
                 for field in section.stays { fields[field] = here[field] }
                 whole[section.rawValue] = fields
+            } else if section == .due, moneyLock != nil {
+                whole[section.rawValue] = Self.withPrices(arrived, from: whole[section.rawValue])
             } else {
                 whole[section.rawValue] = arrived
             }
@@ -124,7 +128,38 @@ extension Vault {
             _ = next.profiles.ensureOwner()
         }
         if records[.shield] != nil { next.shield = shield.strictest(with: merged.shield) }
+        if records[.removeLocationWhenSharing] != nil { next.removeLocationWhenSharing = removeLocationWhenSharing || merged.removeLocationWhenSharing }
         self = next
+    }
+
+    /// This device's copy of the zone and what to compare with it, ready for a sync. Nil when keeping
+    /// in step is off. With the money lock on, prices are neither sent nor taken in, and their absence
+    /// here isn't a change: another device keeps the ones it has.
+    public func readyToSync() -> (state: OwnDeviceState, local: [OwnDeviceSection: Data])? {
+        guard var state = ownDevices, let local = try? ownDeviceRecords() else { return nil }
+        if moneyLock != nil { state.holdBackPrices() }
+        return (state, local)
+    }
+
+    static let prices: Set<String> = ["price", "was"]
+
+    static func withoutPrices(_ value: Any) -> Any {
+        guard let notes = value as? [String: Any] else { return value }
+        return notes.mapValues { note -> Any in
+            guard let fields = note as? [String: Any] else { return note }
+            return fields.filter { !prices.contains($0.key) }
+        }
+    }
+
+    /// A price given to a bill while the lock was on waits here until money is opened, and stays.
+    private static func withPrices(_ value: Any, from here: Any?) -> Any {
+        guard var notes = value as? [String: Any], let mine = here as? [String: Any] else { return value }
+        for (key, note) in notes {
+            guard var fields = note as? [String: Any], let own = mine[key] as? [String: Any] else { continue }
+            for price in prices { fields[price] = own[price] }
+            notes[key] = fields
+        }
+        return notes
     }
 
     static let ownerHint = "you"

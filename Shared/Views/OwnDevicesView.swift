@@ -55,7 +55,7 @@ struct OwnDevicesView: View {
             Button("Keep in step") { model.switchOnOwnDevices() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("If another of your devices is in step already, what this device holds is replaced by what that one holds. To keep what is here, make an encrypted copy first.")
+            Text("If another of your devices is in step already, what the two hold is combined. Something changed on both keeps what the other device has.")
         }
         .confirmationDialog("Stop keeping this device in step?", isPresented: $confirmOff, titleVisibility: .visible) {
             Button("Stop", role: .destructive) { Task { await model.switchOffOwnDevices() } }
@@ -201,7 +201,7 @@ struct OwnDevicesView: View {
         noticeKind = kind
     }
 
-    static let whatTravels = "Your settings, people, skills, check-ins, meals, gifts and what Inglenook knows go to your other devices, sealed in your iCloud so only they can open it. Apple sees only sizes and times. Your brain keys, grants, the Sent log, conversations and which person is you stay on each device. A skill from another device waits for your approval here."
+    static let whatTravels = "Your settings, people, skills, check-ins, meals, gifts and what Inglenook knows go to your other devices, sealed in your iCloud so only they can open it. Apple sees only sizes and times. Your brain keys, grants, the Sent log, conversations and which person is you stay on each device. A skill from another device waits for your approval here. With Money lock on, prices stay on that device. Pictures in collections don't travel yet."
 }
 
 /// "Sam's iPad wants to keep in step": six groups to compare, the last two to type, then approve.

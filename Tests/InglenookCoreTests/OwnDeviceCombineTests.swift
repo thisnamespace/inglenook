@@ -210,6 +210,34 @@ import Testing
         #expect(pad.vault.skills.first { $0.id == kit.id }?.status == .proposed)
     }
 
+    @Test func pricesStayWithEachDeviceWhileTheMoneyLockIsOn() async throws {
+        let zone = FakePrivateZone(account: "sam")
+        var vault = OwnDevicesTests.samsVault()
+        vault.due["council"] = DueExtras(kind: .renewal, price: Price(pence: 12000, period: .monthly))
+        var (phone, pad) = try await OwnDevicesTests.inStep(zone, phone: vault)
+        #expect(pad.vault.due["council"]?.price?.pence == 12000)
+
+        // Locked on the iPhone: its prices leave the vault, and the iPad keeps its own.
+        let key = StoreLock.newKey()
+        phone.vault.moneyLock = MoneyLock(lock: try StoreLock(key, store: .money, kind: .pin, secret: "482915", deviceSecret: StoreLock.newKey(), rounds: 10),
+                                          recovery: try StoreRecovery(key, store: .money, code: RecoveryCode()), biometrics: false)
+        phone.vault.due["council"]?.price = nil
+        phone.vault.due["council"]?.leadDays = 5
+        try await Self.settle(&phone, &pad)
+        #expect(pad.vault.due["council"]?.price?.pence == 12000)
+        #expect(pad.vault.due["council"]?.leadDays == 5)
+
+        // A price waiting to go behind the lock isn't sent, and one that arrives isn't shown there.
+        phone.vault.due["gym"] = DueExtras(kind: .renewal, price: Price(pence: 900, period: .monthly))
+        pad.vault.due["council"]?.price = Price(pence: 13000, period: .monthly)
+        try await Self.settle(&phone, &pad)
+        #expect(pad.vault.due["gym"] != nil)
+        #expect(pad.vault.due["gym"]?.price == nil)
+        #expect(phone.vault.due["gym"]?.price?.pence == 900)
+        #expect(phone.vault.due["council"]?.price == nil)
+        #expect(pad.vault.due["council"]?.price?.pence == 13000)
+    }
+
     @Test func anOlderCopyPutBackInTheZoneIsNotTaken() async throws {
         let zone = FakePrivateZone(account: "sam")
         var (phone, pad) = try await OwnDevicesTests.inStep(zone)

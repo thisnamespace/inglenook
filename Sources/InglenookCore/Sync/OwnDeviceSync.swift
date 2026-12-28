@@ -105,6 +105,7 @@ public enum OwnDeviceSync {
     @discardableResult
     public static func applyArrivals(to vault: inout Vault, now: Date = Date()) -> [OwnDeviceSection] {
         guard var state = vault.ownDevices else { return [] }
+        if vault.moneyLock != nil { state.holdBackPrices() }
         let arrivals = state.arrivals
         guard !arrivals.isEmpty, let fresh = try? Vault.fresh.ownDeviceRecords() else { return [] }
         // Left out while the parts go in: each one reads and writes the whole vault.

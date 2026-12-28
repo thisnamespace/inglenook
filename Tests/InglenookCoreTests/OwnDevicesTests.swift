@@ -28,8 +28,9 @@ import Testing
 
         /// One sync: take in what arrived, and write the Sent log line.
         mutating func syncOnce(now: Date) async throws -> OwnDeviceSyncReport {
-            var state = try #require(vault.ownDevices)
-            let local = try vault.ownDeviceRecords()
+            let ready = try #require(vault.readyToSync())
+            var state = ready.state
+            let local = ready.local
             let report = await OwnDeviceSync.run(&state, local: local, over: client, now: now)
             vault.ownDevices = state
             OwnDeviceSync.applyArrivals(to: &vault, now: now)
