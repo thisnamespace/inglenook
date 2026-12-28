@@ -283,6 +283,10 @@ private struct MoneySecretSheet: View {
                     Text("Password").tag(StoreSecret.Kind.password)
                 }
                 MoneySecretField(title: kind == .pin ? "PIN" : "Password", kind: kind, text: $secret, isNew: true)
+                    // Pasted or filled in whole, so there is no slip in typing for the second box to catch.
+                    .onChange(of: secret) { before, now in
+                        if kind == .password, now.count - before.count >= 8 { again = now }
+                    }
                 MoneySecretField(title: kind == .pin ? "PIN again" : "Password again", kind: kind, text: $again, isNew: true)
                 if let problem { NoticeRow(problem, kind: .problem) }
             } footer: {
@@ -362,6 +366,7 @@ private struct RecoveryCodeView: View {
                     // Letter by letter, so it can be written down from VoiceOver.
                     .accessibilityLabel("Recovery code: " + code.shown.map(String.init).joined(separator: " "))
                     .accessibilityIdentifier("recovery-code")
+                CopySecretButton(secret: code.shown)
             } header: {
                 SectionHeader("Your recovery code")
             } footer: {

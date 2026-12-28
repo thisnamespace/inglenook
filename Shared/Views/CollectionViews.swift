@@ -51,6 +51,10 @@ struct CollectionView: View {
     @State private var error: String?
     @State private var confirmingDelete = false
     @State private var search = ""
+    /// Pictures or a list. Pictures to start with once anything has one.
+    @State private var asPictures: Bool?
+    @State private var opened: CollectionItem.ID?
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// The collection as it was before the last scan, for one Undo.
     @State private var before: ItemCollection?
     /// A barcode nothing here knows, waiting for the name on the box.
@@ -100,6 +104,17 @@ struct CollectionView: View {
             }
             .lookRows()
             let shown = collection.items(searching: search)
+            if !collection.items.isEmpty, !typeSize.isAccessibilitySize {
+                Section {
+                    Picker("Show as", selection: Binding(get: { showsPictures(collection) }, set: { asPictures = $0 })) {
+                        Text("Pictures").tag(true)
+                        Text("List").tag(false)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+                .lookRows()
+            }
             group("Wanted", shown.filter { $0.state == .want }, collection)
             group("Still needed", shown.filter { $0.state == .missing }, collection)
             group("Has", shown.filter { $0.state == .have }, collection)
@@ -119,6 +134,7 @@ struct CollectionView: View {
         }
         .lookPage()
         .pushedTitle(collection.name)
+        .navigationDestination(item: $opened) { CollectionItemView(itemID: $0, collectionID: collectionID) }
         .searchable(text: $search, prompt: "A name or a code")
         .alert("What does the box say?", isPresented: Binding(get: { unknown != nil }, set: { if !$0 { unknown = nil } }), presenting: unknown) { code in
             TextField("The name on the box", text: $boxName)
@@ -153,6 +169,7 @@ struct CollectionView: View {
         .confirmationDialog("Delete \(collection.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 model.update { $0.collections.delete(collectionID) }
+                model.dropUnusedPictures()
                 dismiss()
             }
         } message: {
@@ -163,8 +180,19 @@ struct CollectionView: View {
     @ViewBuilder private func group(_ title: String, _ items: [CollectionItem], _ collection: ItemCollection) -> some View {
         if !items.isEmpty {
             Section {
+                if showsPictures(collection) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 180), spacing: 12, alignment: .top)], alignment: .leading, spacing: 16) {
+                        ForEach(items) { item in
+                            Button { opened = item.id } label: { CollectionTile(item: item, detail: detail(item)) }
+                                .buttonStyle(.plain)
+                                .accessibilityHint("Opens it")
+                        }
+                    }
+                    .padding(.vertical, 4)
+                } else {
                 ForEach(items) { item in
                     Menu {
+                        Button("Open", systemImage: "photo") { opened = item.id }
                         Button("Has it") { set(.have, item) }
                         Button("Wants it") { set(.want, item) }
                         Button("Still needs it") { set(.missing, item) }
@@ -186,6 +214,8 @@ struct CollectionView: View {
                 .onDelete { offsets in
                     let ids = offsets.map { items[$0].id }
                     model.update { vault in ids.forEach { vault.collections.deleteItem($0, from: collectionID) } }
+                    model.dropUnusedPictures()
+                }
                 }
             } header: {
                 SectionHeader(title)
@@ -195,7 +225,7 @@ struct CollectionView: View {
     }
 
     private func detail(_ item: CollectionItem) -> String {
-        [item.code?.value, item.pricePence.map(GiftPrice.text), item.bought == nil ? nil : "Bought by you"].compactMap { $0 }.joined(separator: ", ")
+        [item.code?.value, item.count.flatMap { $0 > 1 ? "\($0) of them" : nil }, item.pricePence.map(GiftPrice.text), item.bought == nil ? nil : "Bought by you"].compactMap { $0 }.joined(separator: ", ")
     }
 
     private func adding(_ collection: ItemCollection) -> some View {
@@ -220,6 +250,11 @@ struct CollectionView: View {
             FooterText("Pictures and catalogues are read on this device and not kept. A photo is matched against the list, so make the checklist first.")
         }
         .lookRows()
+    }
+
+    /// The largest text sizes always have the list, where a name has the whole width.
+    private func showsPictures(_ collection: ItemCollection) -> Bool {
+        !typeSize.isAccessibilitySize && (asPictures ?? collection.items.contains { $0.picture != nil })
     }
 
     // MARK: Doing
@@ -287,7 +322,7 @@ struct CollectionView: View {
         } else {
             guard changed.items.count < ItemCollection.maxItems else { return error = "This collection is full." }
             changed.items.append(CollectionItem(name: name, state: .have, barcode: code))
-            answer = "Added \(name)."
+            answer = "Added \(name). Open it to add a picture."
         }
         before = collection
         model.update { $0.collections.update(changed) }

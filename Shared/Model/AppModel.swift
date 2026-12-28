@@ -351,6 +351,8 @@ final class AppModel {
     var moneyOpen: OpenMoney?
     @ObservationIgnored var moneyCloses: Task<Void, Never>?
     @ObservationIgnored var testMoney = TestMoney()
+    /// A UI test's collection pictures, sealed, in place of files.
+    @ObservationIgnored var testPictures: [ItemPicture.ID: Data] = [:]
     /// The event just deleted from Today, held so the delete can be undone. In memory only, for
     /// `undoWindow`, and dropped on lock (rule 6).
     private(set) var deletedEvent: DeletedEvent?
@@ -446,6 +448,7 @@ final class AppModel {
             // One profile is always you on this device: "Me" until the person renames it or picks
             // themselves in Settings, People.
             if vault.profiles.ensureOwner() { persist() }
+            dropUnusedPictures()
             // Opens what the share extension sealed, deletes it, and hands it to Capture.
             syncCaptureInbox()
             // Where you were when it locked: put back, then deleted from the vault.
@@ -703,6 +706,8 @@ final class AppModel {
         CheckInLedgerStore.erase()
         eraseCaptureInbox()
         eraseMoney()
+        testPictures = [:]
+        CollectionPictureStore().eraseAll()
         SitWithMeSession.shared.cancel()
         clearOutsideNow()
         vault = .fresh
