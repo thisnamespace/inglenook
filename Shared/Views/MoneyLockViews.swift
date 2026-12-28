@@ -353,6 +353,7 @@ private struct RecoveryCodeView: View {
                     // Letter by letter, so it can be written down from VoiceOver.
                     .accessibilityLabel("Recovery code: " + code.shown.map(String.init).joined(separator: " "))
                     .accessibilityIdentifier("recovery-code")
+                CopySecretButton(secret: code.shown)
             } header: {
                 SectionHeader("Your recovery code")
             } footer: {

@@ -19,12 +19,41 @@ struct EncryptedCopyDocument: FileDocument {
     }
 }
 
+/// Copies a passphrase or a recovery code, for a password manager. Not passed to the person's other devices,
+/// and on iPhone and iPad gone from the clipboard after two minutes.
+struct CopySecretButton: View {
+    let secret: String
+    @State private var copied = false
+    #if os(iOS)
+    private static let copiedWords = "Copied for 2 minutes"
+    #else
+    // A Mac's clipboard has no time limit.
+    private static let copiedWords = "Copied"
+    #endif
+
+    var body: some View {
+        Button(copied ? Self.copiedWords : "Copy it", systemImage: copied ? "checkmark" : "doc.on.doc") {
+            #if os(iOS)
+            UIPasteboard.general.setItems([[UTType.plainText.identifier: secret]],
+                                          options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
+            #else
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(secret, forType: .string)
+            #endif
+            copied = true
+        }
+    }
+}
+
 /// Settings, Encrypted copy: make a copy of what Inglenook has stored, sealed with a passphrase,
 /// and restore from one. For moving to a new phone, since the vault is in no backup.
 struct BackupView: View {
     @Environment(AppModel.self) private var model
     @State private var passphrase = ""
     @State private var again = ""
+    /// A passphrase Inglenook made, shown until the copy is saved. iOS offers its own strong passwords only
+    /// to an app tied to a website, which Inglenook isn't.
+    @State private var made: String?
     @State private var working = false
     @State private var document: EncryptedCopyDocument?
     @State private var saving = false
@@ -54,6 +83,23 @@ struct BackupView: View {
                     .plainInput()
                 SecureField("Passphrase again", text: $again)
                     .plainInput()
+                if let made, made == passphrase {
+                    Text(made)
+                        .font(.body.monospaced())
+                        .textSelection(.enabled)
+                        .privacySensitive()
+                        .accessibilityLabel("The passphrase: " + made.map(String.init).joined(separator: " "))
+                    CopySecretButton(secret: made)
+                    NoticeRow("Save this in your password manager before you make the copy. Inglenook doesn't keep it.", kind: .warning)
+                } else {
+                    Button("Make a strong passphrase for me", systemImage: "key") {
+                        let phrase = RecoveryCode().shown
+                        made = phrase
+                        passphrase = phrase
+                        again = phrase
+                        madeResult = nil
+                    }
+                }
                 Button(working ? "Sealing the copy" : "Make an encrypted copy") { make() }
                     .disabled(working || passphrase.isEmpty || again.isEmpty)
                     // On the button, not the form: two file sheets on one view and only the last works.
@@ -130,6 +176,7 @@ struct BackupView: View {
                 document = EncryptedCopyDocument(data: try await model.makeEncryptedCopy(passphrase: phrase))
                 passphrase = ""
                 again = ""
+                made = nil
                 saving = true
             } catch {
                 madeResult = "The copy couldn't be made. \(error.localizedDescription)"
@@ -164,7 +211,11 @@ struct BackupView: View {
         restoreResult = nil
         let phrase = restorePassphrase
         Task {
-            let result = await model.restoreEncryptedCopy(file, passphrase: phrase)
+            var result = await model.restoreEncryptedCopy(file, passphrase: phrase)
+            // One Inglenook made, typed by hand without its dashes or in small letters.
+            if !result.restored, let code = RecoveryCode(typed: phrase), code.shown != phrase {
+                result = await model.restoreEncryptedCopy(file, passphrase: code.shown)
+            }
             restoreResult = result.message
             restoreWorked = result.restored
             if result.restored {
