@@ -28,7 +28,7 @@ extension AppModel {
     func setEventOwner(_ profile: FamilyProfile.ID?, for event: FamilyEvent, wholeSeries: Bool) {
         update { vault in
             if let profile {
-                vault.eventOwners.set(profile, for: event.id, wholeSeries: wholeSeries)
+                vault.chooseEventOwner(profile, for: event.id, wholeSeries: wholeSeries)
             } else {
                 vault.eventOwners.clear(for: event.id)
             }
@@ -47,6 +47,7 @@ extension AppModel {
         update { vault in
             guard let index = vault.eventOwners.entries.firstIndex(where: { $0.id == id }) else { return }
             vault.eventOwners.entries[index].profile = profile
+            vault.seenHere.saw(.profile, profile.uuidString)
         }
         Task { await refresh() }
     }
@@ -57,12 +58,15 @@ extension AppModel {
         update { $0.eventOwners.forget(deleted: id, span: span, repeats: repeats) }
     }
 
-    /// Deletes each choice whose event is gone from the calendar, or whose profile is gone. Asked
-    /// live, as the calendar is read; one it can't tell about is kept.
+    /// Deletes each choice whose event went from the calendar a week ago, or whose profile is gone. Asked
+    /// live, as the calendar is read; one it can't tell about, or that this device never saw, is kept
+    /// (`Vault.forgetGoneEventOwners`).
     func pruneEventOwners() {
-        guard state == .unlocked, !vault.eventOwners.entries.isEmpty, !isUITest else { return }
-        let pruned = vault.eventOwners.pruned(profiles: vault.profiles) { sources.eventIsGone($0) }
-        if pruned != vault.eventOwners { update { $0.eventOwners = pruned } }
+        guard state == .unlocked, !isUITest,
+              !vault.eventOwners.entries.isEmpty || vault.seenHere.hasAny(.event) else { return }
+        var next = vault
+        let changed = next.forgetGoneEventOwners { sources.lookForEvent($0) }
+        if changed { update { $0 = next } }
     }
 
     /// One line of What Inglenook knows, Who events are for: the event's title read live, or "An

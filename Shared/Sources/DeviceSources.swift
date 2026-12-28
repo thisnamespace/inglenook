@@ -506,17 +506,16 @@ final class DeviceSources {
         return (Self.repeatRule(of: event), EventAlert.reading(Self.alarmFacts(event)), event.notes ?? "")
     }
 
-    /// Whether the event a kept choice names is no longer in the calendar. False when it can't
-    /// tell, such as with Calendars not allowed, so nothing is deleted on a guess.
-    func eventIsGone(_ ref: EventOccurrenceRef) -> Bool {
-        guard calendarAllowed else { return false }
-        guard store.event(withIdentifier: ref.identifier) != nil else { return true }
-        guard ref.day != nil else { return false }
-        if case .failure(let refusal) = OccurrenceResolver.resolve(ref, in: EventKitOccurrences(store: store)),
-           refusal.reason == .gone {
-            return true
+    /// Whether the event a kept choice names is in the calendar. `cantTell` with Calendars not
+    /// allowed, or when its day can't be told apart, so nothing is deleted on a guess.
+    func lookForEvent(_ ref: EventOccurrenceRef) -> SeenHere.Look {
+        guard calendarAllowed else { return .cantTell }
+        guard store.event(withIdentifier: ref.identifier) != nil else { return .gone }
+        guard ref.day != nil else { return .here }
+        switch OccurrenceResolver.resolve(ref, in: EventKitOccurrences(store: store)) {
+        case .success: return .here
+        case .failure(let refusal): return refusal.reason == .gone ? .gone : .cantTell
         }
-        return false
     }
 
     /// The title of the event a kept choice names, read live for What Inglenook knows.
@@ -775,10 +774,10 @@ final class DeviceSources {
             .sorted { ($0.account, $0.title) < ($1.account, $1.title) }
     }
 
-    /// Which of these notes have no reminder left on this device. Empty when that can't be told:
+    /// Which of these notes have no reminder left on this device. Nil when that can't be told:
     /// Reminders can't be read, or none of the due lists is here, as after signing out of iCloud.
-    func goneReminders(_ keys: [String]) -> [String] {
-        guard remindersAllowed, store.calendars(for: .reminder).contains(where: { DueList.named($0.title) != nil }) else { return [] }
+    func goneReminders(_ keys: [String]) -> [String]? {
+        guard remindersAllowed, store.calendars(for: .reminder).contains(where: { DueList.named($0.title) != nil }) else { return nil }
         return keys.filter { key in
             store.calendarItem(withIdentifier: key) == nil && store.calendarItems(withExternalIdentifier: key).isEmpty
         }

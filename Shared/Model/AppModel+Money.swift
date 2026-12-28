@@ -54,6 +54,8 @@ extension AppModel {
         update { vault in
             if let old { vault.due[old] = nil }
             vault.due[key] = kept
+            // Its reminder was made or read on this device.
+            vault.seenHere.saw(.bill, key)
         }
     }
 

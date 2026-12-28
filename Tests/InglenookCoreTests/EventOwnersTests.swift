@@ -86,10 +86,21 @@ struct EventOwnersTests {
         // Earlier days are still there, so the choice for the series stays.
         #expect(deleted.entries.map(\.event) == ["swim", "fete"])
 
-        let gone = owners.pruned(profiles: Self.profiles) { $0.identifier == "fete" }
-        #expect(!gone.entries.contains { $0.event == "fete" })
-        let withoutElla = owners.pruned(profiles: ProfileBook(people: [Self.sam])) { _ in false }
-        #expect(withoutElla.entries.map(\.event) == ["swim"])
+        // Gone from the calendar by another way: the choice goes a week later.
+        let start = Self.date("2027-01-10T09:00:00Z")
+        var vault = Vault()
+        vault.profiles = Self.profiles
+        vault.eventOwners = owners
+        _ = vault.forgetGoneEventOwners(now: start) { _ in .here }
+        _ = vault.forgetGoneEventOwners(now: start) { $0.identifier == "fete" ? .gone : .here }
+        #expect(vault.eventOwners == owners)
+        _ = vault.forgetGoneEventOwners(now: start.addingTimeInterval(MissingFor.week)) { $0.identifier == "fete" ? .gone : .here }
+        #expect(!vault.eventOwners.entries.contains { $0.event == "fete" })
+        // Someone whose profile is deleted takes their choices with them at once.
+        vault.eventOwners = owners
+        vault.profiles.people.removeAll { $0.id == Self.ella.id }
+        _ = vault.forgetGoneEventOwners(now: start) { _ in .here }
+        #expect(vault.eventOwners.entries.map(\.event) == ["swim"])
     }
 
     @Test func clearTakesAwayTheChoiceThatApplies() {
