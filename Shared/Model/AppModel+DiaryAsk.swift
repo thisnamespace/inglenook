@@ -1,8 +1,8 @@
 import Foundation
 import InglenookCore
 
-/// "What's on on Saturday?" and "What's left to do?" in Ask and hands-free, answered by plain code from
-/// what Inglenook reads on the device (`DiaryQuestion`): no brain, nothing sent, and no wait. Only when a
+/// "What's on on Saturday?", "What's left to do?", "What's for tea?" and "What's on the shopping list?" in Ask and hands-free, answered by plain code from
+/// what Inglenook reads on the device (`DiaryQuestion`, `MealQuestion`): no brain, nothing sent, and no wait. Only when a
 /// question is wholly understood. The rest goes to the brain as before.
 extension AppModel {
     func answerDiary(_ text: String, exchange id: Exchange.ID, spoken: Bool) -> Bool {
@@ -14,8 +14,14 @@ extension AppModel {
         let before = index > 0 ? exchanges[index - 1].diary : nil
         let names = Dictionary(vault.profiles.people.map { ($0.name, $0.alsoCalled) }, uniquingKeysWith: { first, _ in first })
         let now = Date(), calendar = Calendar.current
-        guard let question = DiaryQuestion.read(text, after: before, people: names, now: now, calendar: calendar) else { return false }
         let aloud = spoken || vault.readAnswersAloud
+        // The meal plan and the shopping list are Inglenook's own, so there is no source to be off.
+        if let meal = MealQuestion.read(text, now: now, calendar: calendar) {
+            let people = Dictionary(vault.profiles.people.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+            finishPlainly(text, words: MealAnswer.words(meal, meals: vault.meals, names: people, now: now, calendar: calendar), exchange: id, aloud: aloud)
+            return true
+        }
+        guard let question = DiaryQuestion.read(text, after: before, people: names, now: now, calendar: calendar) else { return false }
         let written: String, said: String, items: [ContextItem]
         switch question.about {
         case .events:
@@ -35,12 +41,17 @@ extension AppModel {
             // The rows are the real reminders, found by id (`MentionedItemRow`).
             items = found.map { ContextItem(id: $0.id, source: .reminders, title: $0.title) }
         }
-        answer(id, reply: written, web: nil, diary: question, showing: Array(items.prefix(6)))
+        finishPlainly(text, words: written, said: said, exchange: id, diary: question, items: Array(items.prefix(6)), aloud: aloud)
+        return true
+    }
+
+    private func finishPlainly(_ text: String, words: String, said: String? = nil, exchange id: Exchange.ID,
+                               diary: DiaryQuestion? = nil, items: [ContextItem] = [], aloud: Bool) {
+        answer(id, reply: words, web: nil, diary: diary, showing: items, plainly: true)
         // So that "move it to Sunday" is understood next. Only by Apple's on-device brain: what a cloud
         // brain may see of the calendar is less than this says (rule 8).
         let brain = brain(for: .ask).kind
-        if brain == .onDevice { remember(question: text, reply: written, for: brain) }
-        if aloud { AnswerSpeaker.shared.speak(said, voice: vault.voice) }
-        return true
+        if brain == .onDevice { remember(question: text, reply: words, for: brain) }
+        if aloud { AnswerSpeaker.shared.speak(said ?? words, voice: vault.voice) }
     }
 }
