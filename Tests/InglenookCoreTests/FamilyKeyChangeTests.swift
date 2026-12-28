@@ -193,6 +193,7 @@ struct FamilyKeyChangeTests {
         let name = "member.\(try #require(family.alex.replica.memberID).uuidString)"
         let late = try #require(changes.records.first { $0.name == name })
         changes.records.removeAll { $0.name == name }
+        robin.replica.held[name] = nil
         robin.replica.ingest(changes)
         #expect(robin.replica.adults.map(\.name) == ["Robin", "Sam"])
         robin.replica.ingest(FamilyChanges(records: [late], token: changes.token))
