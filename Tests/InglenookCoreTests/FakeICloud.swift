@@ -15,8 +15,20 @@ actor FakeICloud {
     private var deletedAt: [String: Int] = [:]
     private var sequence = 0
     private(set) var participants: Set<String> = []
+    private(set) var invited: Set<String> = []
     private var offline: Set<String> = []
     private(set) var stopped = false
+    /// Whether iCloud says the zone isn't there, with everything still in it.
+    private var hidden = false
+    /// Accounts iCloud wants to check first.
+    private var unverified: Set<String> = []
+    /// Whether reading the share fails, or comes back without its owner.
+    private var shareUnreadable = false
+    private var shareWithoutOwner = false
+    /// Saves of records whose names start with these fail, as a lost connection does.
+    private var failingSaves: [String] = []
+    /// What happened, in order: "off alex", "save epoch.2".
+    private(set) var log: [String] = []
 
     init(owner: String) {
         self.owner = owner
@@ -25,7 +37,21 @@ actor FakeICloud {
     nonisolated func client(_ account: String) -> Client { Client(cloud: self, account: account) }
 
     /// The other adult taps the invite link and iOS accepts the share.
-    func accept(_ account: String) { participants.insert(account) }
+    func accept(_ account: String) {
+        invited.remove(account)
+        participants.insert(account)
+    }
+
+    /// Sent the invite, and not opened yet.
+    func invite(_ account: String) { invited.insert(account) }
+    func setHidden(_ value: Bool) { hidden = value }
+    func setUnverified(_ account: String, _ value: Bool) {
+        if value { unverified.insert(account) } else { unverified.remove(account) }
+    }
+    func setShareUnreadable(_ value: Bool) { shareUnreadable = value }
+    func setShareWithoutOwner(_ value: Bool) { shareWithoutOwner = value }
+    func failSaves(of prefixes: [String]) { failingSaves = prefixes }
+    func clearLog() { log = [] }
     func setOffline(_ account: String, _ value: Bool) {
         if value { offline.insert(account) } else { offline.remove(account) }
     }
@@ -41,7 +67,8 @@ actor FakeICloud {
     var payloads: [Data] { records.values.map(\.record.payload) }
 
     private func check(_ account: String) throws {
-        guard !stopped, account == owner || participants.contains(account) else { throw FamilyTransportError.familyEnded }
+        guard !unverified.contains(account) else { throw FamilyTransportError.needsVerification }
+        guard !stopped, !hidden, account == owner || participants.contains(account) else { throw FamilyTransportError.familyEnded }
         guard !offline.contains(account) else { throw FamilyTransportError.offline }
     }
 
@@ -55,12 +82,16 @@ actor FakeICloud {
 
     func save(_ account: String, _ record: FamilyCloudRecord) throws -> FamilyCloudRecord {
         try check(account)
+        guard !failingSaves.contains(where: { record.name.hasPrefix($0) }) else { throw FamilyTransportError.offline }
         if let existing = records[record.name], existing.record.tag != record.tag {
             throw FamilyTransportError.serverRecordChanged(existing.record)
         }
         sequence += 1
         var saved = record
         saved.tag = "tag-\(sequence)"
+        // iCloud says who wrote a join request, whatever the request says.
+        saved.creator = record.type == .joinRequest ? records[record.name]?.record.creator ?? account : nil
+        log.append("save \(record.name)")
         records[record.name] = Stored(record: saved, sequence: sequence)
         deletedAt[record.name] = nil
         return saved
@@ -73,10 +104,20 @@ actor FakeICloud {
         deletedAt[name] = sequence
     }
 
-    func removeParticipant(_ account: String, _ reference: String) throws {
+    func share(_ account: String) throws -> [FamilyParticipant] {
         try check(account)
-        guard account == owner else { throw FamilyTransportError.familyEnded }
-        participants.remove(reference)
+        guard account == owner, !shareUnreadable else { throw FamilyTransportError.offline }
+        let others = participants.sorted().map { FamilyParticipant(account: $0, standing: .joined) }
+            + invited.sorted().map { FamilyParticipant(account: $0, standing: .invited) }
+        return shareWithoutOwner ? others : [FamilyParticipant(account: owner, standing: .owner)] + others
+    }
+
+    func takeOff(_ account: String, _ others: Set<String>) throws {
+        try check(account)
+        guard account == owner, !shareUnreadable else { throw FamilyTransportError.offline }
+        for other in others.sorted() { log.append("off \(other)") }
+        participants.subtract(others)
+        invited.subtract(others)
     }
 
     func leave(_ account: String) throws {
@@ -99,7 +140,8 @@ actor FakeICloud {
         func save(_ record: FamilyCloudRecord) async throws -> FamilyCloudRecord { try await cloud.save(account, record) }
         func delete(recordNamed name: String) async throws { try await cloud.delete(account, name) }
         func accountReference() async throws -> String { account }
-        func removeParticipant(_ accountReference: String) async throws { try await cloud.removeParticipant(account, accountReference) }
+        func participants() async throws -> [FamilyParticipant] { try await cloud.share(account) }
+        func removeParticipants(_ accounts: Set<String>) async throws { try await cloud.takeOff(account, accounts) }
         func leave() async throws { try await cloud.leave(account) }
         func stop() async throws { try await cloud.stop(account) }
     }

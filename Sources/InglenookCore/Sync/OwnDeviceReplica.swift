@@ -381,7 +381,8 @@ extension OwnDeviceState {
                 continue
             }
             let deleted = data == nil
-            let revives = entry.flatMap { $0.deleted && !deleted ? $0.counter : nil }
+            // Kept by later edits, for a device that has only seen the delete.
+            let revives: UInt64? = deleted ? nil : entry?.deleted == true ? entry?.counter : entry?.revivedFrom
             sections[name] = SectionEntry(counter: (entry?.counter ?? 0) + 1, deviceID: deviceID, deleted: deleted,
                                           revivedFrom: revives, serverTag: entry?.serverTag, pending: true, body: body,
                                           localDigest: digest)

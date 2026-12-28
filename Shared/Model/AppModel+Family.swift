@@ -49,6 +49,9 @@ extension AppModel {
 
     /// Called on unlock and on coming to the foreground.
     func syncFamilyIfOn() {
+        // Whether or not Family is still switched on: what was shared doesn't outstay its 30 days.
+        var family = vault.family
+        if family?.clearIfSpaceLongGone() == true { update { $0.family = family } }
         guard MultiDevice.allows(.family, switchedOn: vault.family != nil && vault.policy.allows(.read, on: .family)) else { return }
         Task { await syncFamily() }
     }
@@ -78,7 +81,7 @@ extension AppModel {
             Task { await syncFamily() }
             return
         }
-        familyActivity.problem = report.offline ? FamilyWords.offline : nil
+        familyActivity.problem = report.offline ? FamilyWords.offline : family.verificationNotice
         familyActivity.mealsKeptBack = keptBack
         // What the other phones changed, into the meals as they are now: anything changed here
         // while the sync was out stays, and goes next time.
@@ -128,7 +131,8 @@ extension AppModel {
 
     /// What the Invite button hands to the share sheet, on the organiser's phone only.
     var familyInvite: FamilyInvite? {
-        guard let family = vault.family, family.isOrganiser, family.phase == .member,
+        // Inviting makes the zone if it isn't there, so not while the family's own has gone.
+        guard let family = vault.family, family.isOrganiser, family.phase == .member, family.spaceGoneNotice == nil,
               let transport = FamilyCloudKitTransport.make(policy: vault.policy, for: family) else { return nil }
         return FamilyInvite(transport: transport)
     }
@@ -412,6 +416,12 @@ extension AppModel {
         return nil
     }
 
+    /// The family's space in iCloud has gone, and the user chose not to wait for it: what was shared goes
+    /// from this phone now.
+    func clearGoneFamily() {
+        update { $0.family?.clearGoneSpace() }
+    }
+
     /// The user has read why this phone is out of the family: everything of the family's goes,
     /// including the conversations the others shared.
     func forgetEndedFamily() {
@@ -434,6 +444,7 @@ enum FamilyWords {
         case FamilyReplicaError.refused(let words), FamilyReplicaError.notReady(let words): return words
         case FamilyTransportError.offline: return offline
         case FamilyTransportError.familyEnded: return "The family isn't there any more."
+        case FamilyTransportError.needsVerification: return FamilyRules.verificationNotice
         case let error as ProfileError: return error.localizedDescription
         default: return "That didn't work. Try again in a moment."
         }

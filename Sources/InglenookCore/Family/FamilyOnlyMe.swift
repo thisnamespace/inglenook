@@ -62,7 +62,7 @@ extension FamilyReplica {
     /// Takes back what this phone shared that is now marked Only me. Run before every sync, so a
     /// mark made after sharing still keeps the item out of what is sealed and sent:
     /// - not yet sent: dropped, and nothing about it leaves;
-    /// - already in iCloud: taken back, with its words left out of the record that says so;
+    /// - already in iCloud: taken back, and the record that says so holds only its name;
     /// - a child's collection: shared again without the marked items.
     /// Only what this phone's adult shared is checked. Returns how many items were taken back.
     @discardableResult
@@ -73,10 +73,10 @@ extension FamilyReplica {
         var count = 0
         for (name, entry) in entries.sorted(by: { $0.key < $1.key }) {
             let record = entry.record
-            guard !record.deleted, record.author == me,
-                  others.contains(where: { marks.hides(record.item, from: $0) }) else { continue }
+            guard let item = record.item, record.author == me,
+                  others.contains(where: { marks.hides(item, from: $0) }) else { continue }
             count += 1
-            if case .collection(let collection) = record.item {
+            if case .collection(let collection) = item {
                 let kept = marks.stripped(collection, from: others)
                 if (try? FamilyItem.collection(kept).validate()) != nil {
                     write(.collection(kept), now: now)
@@ -87,24 +87,9 @@ extension FamilyReplica {
                 // Never reached iCloud: nothing to take back, so nothing is sent.
                 entries[name] = nil
             } else {
-                write(Self.wordless(record.item), deleted: true, now: now)
+                write(item, deleted: true, now: now)
             }
         }
         return count
-    }
-
-    /// The item as the record that takes it back carries it: a fact's words replaced, since the
-    /// other phones only need to know it is gone.
-    static func wordless(_ item: FamilyItem) -> FamilyItem {
-        switch item {
-        case .fact(var fact):
-            fact.text = "Taken back"
-            return .fact(fact)
-        case .collection(var collection):
-            collection.items = []
-            return .collection(collection)
-        default:
-            return item
-        }
     }
 }

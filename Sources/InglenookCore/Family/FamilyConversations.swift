@@ -270,13 +270,12 @@ extension FamilyReplica {
     /// Takes the family's copy out of iCloud, without its words. Phones that already have it keep theirs.
     public mutating func takeBackConversation(_ id: UUID, now: Date = Date()) throws {
         let name = FamilyItem.conversationName(id)
-        guard let entry = entries[name], !entry.record.deleted, case .conversation(var conversation) = entry.record.item else { return }
+        guard let entry = entries[name], case .conversation(let conversation)? = entry.record.item else { return }
         if entry.serverTag == nil, entry.record.author == memberID {
             // Never reached iCloud: nothing to take back, so nothing is sent.
             entries[name] = nil
             return
         }
-        conversation.turns = []
         try guardNewer(name)
         write(.conversation(conversation), deleted: true, now: now)
     }
@@ -292,14 +291,16 @@ extension FamilyReplica {
 
     /// Every conversation record this phone holds, live or taken back, by id.
     var conversationIDs: Set<UUID> {
-        Set(entries.values.compactMap { $0.record.item.asConversation?.id })
+        let prefix = FamilyItem.conversationPrefix
+        return Set(entries.keys.filter { $0.hasPrefix(prefix) }.compactMap { UUID(uuidString: String($0.dropFirst(prefix.count))) })
     }
 }
 
 extension FamilyItem {
     var asConversation: SharedConversation? { if case .conversation(let value) = self { return value }; return nil }
 
-    static func conversationName(_ id: UUID) -> String { "conversation.\(id.uuidString)" }
+    static let conversationPrefix = "conversation."
+    static func conversationName(_ id: UUID) -> String { conversationPrefix + id.uuidString }
 }
 
 public enum FamilyConversationWords {

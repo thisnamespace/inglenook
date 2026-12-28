@@ -206,11 +206,24 @@ public enum FamilyRules {
         notice: "You've left the family. Inglenook has deleted what your family shared and the family keys from this phone. Your own calendars, reminders and memory stay. Inglenook can't take back what your family already saw.")
 
     /// Shown to the organiser before they stop the family.
-    public static let stopWarning = "Stopping the family ends it for everyone. Each phone deletes what was shared. This can't be handed to someone else."
+    public static let stopWarning = "Stopping the family ends it for everyone. Nothing more is shared, and each phone clears what was shared within 30 days. This can't be handed to someone else."
 
     /// Shown on a phone that was taken out of the family, or whose family was stopped.
     public static let removedNotice = "You're no longer in the family. Inglenook has deleted what your family shared and the family keys from this phone. Your own calendars, reminders, people and memory stay."
     public static let stoppedNotice = "The family has been stopped. Inglenook has deleted what your family shared and the family keys from this phone. Your own calendars, reminders, people and memory stay."
+
+    /// How long a phone keeps what was shared once the family's space in iCloud has gone.
+    public static let daysKeptWithoutSpace = 30
+
+    /// Shown while the family's space in iCloud can't be found. iCloud doesn't say whether it was
+    /// stopped or this account was taken off it, so this says neither for certain.
+    public static let spaceGoneNotice = "The family's space in iCloud has gone, so nothing is being shared. It was stopped, or this phone was taken out of it. What was shared stays here for now. If the space comes back, Inglenook carries on. If it doesn't, Inglenook clears what was shared from this phone after \(daysKeptWithoutSpace) days, or you can clear it now."
+    /// Shown once what was shared has been cleared, by itself or with the button.
+    public static let spaceClearedNotice = "Inglenook has cleared what your family shared and the family keys from this phone, because the family's space in iCloud has gone. Your own calendars, reminders, people and memory stay."
+    /// Shown while iCloud wants to check who this person is.
+    public static let verificationNotice = "iCloud needs to check it's you before this phone can reach your family. Open the family's invite again from Messages or Mail and follow what iCloud asks. Nothing has been lost, and what's waiting goes once that's done."
+    /// Shown until a new key that leaves someone out has been sent.
+    public static let keysWaitingNotice = "The keys haven't changed yet."
 
     /// Shown before an adult is removed or leaves. Children stay.
     public static let removeWarning = "They'll stop getting anything new, and Inglenook changes the family's keys. What they already saw stays on their phone, and Inglenook can't take it back. The children stay in the family."

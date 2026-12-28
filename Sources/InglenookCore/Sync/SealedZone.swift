@@ -47,7 +47,8 @@ public typealias SealedCloudRecord = FamilyCloudRecord
 /// What changed in a zone since a token.
 public typealias SealedChanges = FamilyChanges
 /// `offline`, `serverRecordChanged`, and `familyEnded`, which for a private zone means the zone is
-/// gone (deleted from another device, or the account changed).
+/// gone (deleted from another device, or the account changed). `needsVerification` is about a share,
+/// so one person's own devices only wait on it, as they do offline.
 public typealias SealedTransportError = FamilyTransportError
 
 /// A sealed zone in iCloud. CloudKit runs the network requests itself, so they pass no

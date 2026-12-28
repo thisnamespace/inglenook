@@ -3,11 +3,12 @@ import SwiftUI
 
 /// Settings, Devices and family, Family (stage 3, switched off in this build): start a family or join
 /// one from an invite, compare the 40-digit safety code, let a device in by typing the last ten of
-/// its digits, ask who is who on this phone, answer requests from the other adult, and leave or stop. Nothing of the family's is
-/// shown until this phone is approved.
+/// its digits, ask who is who on this phone, answer requests from the other adult, and leave or stop.
+/// Nothing of the family's is shown until this phone is approved.
 struct FamilyView: View {
     @Environment(AppModel.self) private var model
     @State private var problem: String?
+    @State private var clearingGone = false
 
     private var family: FamilyState? { model.vault.family }
 
@@ -31,6 +32,22 @@ struct FamilyView: View {
                 FamilyJoiningSection(problem: $problem)
             } else {
                 FamilyMemberSections(problem: $problem)
+            }
+            if let gone = family?.spaceGoneNotice {
+                Section {
+                    NoticeRow(gone, kind: .warning)
+                    Button("Clear it now", role: .destructive) { clearingGone = true }
+                }
+                .lookRows()
+                .confirmationDialog("Clear what the family shared?", isPresented: $clearingGone, titleVisibility: .visible) {
+                    Button("Clear it now", role: .destructive) { model.clearGoneFamily() }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("It goes from this device. What you entered yourself stays.")
+                }
+            }
+            if let waiting = family?.keysNotice {
+                Section { NoticeRow(waiting, kind: .note) }.lookRows()
             }
             if let problem {
                 Section { NoticeRow(problem, kind: .problem) }.lookRows()
