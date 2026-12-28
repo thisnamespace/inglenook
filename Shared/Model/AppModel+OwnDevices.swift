@@ -72,9 +72,11 @@ extension AppModel {
         let settled = own
         update { vault in
             vault.ownDevices = settled
-            OwnDeviceSync.applyArrivals(to: &vault, syncedFrom: local)
+            OwnDeviceSync.applyArrivals(to: &vault)
             if let line = report.sentLog(at: Date()) { vault.record(line) }
         }
+        // Changes made on two devices were combined here: the others get the result now.
+        if !report.offline, vault.ownDevices?.hasCombined == true { OwnDevicesActivity.shared.again = true }
         OwnDevicesActivity.shared.problem = report.offline
             ? "Inglenook couldn't reach iCloud. Check you're signed in to iCloud and online. Your changes wait here and go next time."
             : nil

@@ -18,14 +18,21 @@ import Testing
 
         var state: OwnDeviceState { vault.ownDevices! }
 
-        /// What the app does: sync, take in what arrived, write the Sent log line.
+        /// What the app does: sync, and again at once if something was combined here.
         @discardableResult
-        mutating func sync() async throws -> OwnDeviceSyncReport {
+        mutating func sync(now: Date = Date()) async throws -> OwnDeviceSyncReport {
+            var report = try await syncOnce(now: now)
+            for _ in 0..<3 where !report.offline && state.hasCombined { report.sends += try await syncOnce(now: now).sends }
+            return report
+        }
+
+        /// One sync: take in what arrived, and write the Sent log line.
+        mutating func syncOnce(now: Date) async throws -> OwnDeviceSyncReport {
             var state = try #require(vault.ownDevices)
             let local = try vault.ownDeviceRecords()
-            let report = await OwnDeviceSync.run(&state, local: local, over: client)
+            let report = await OwnDeviceSync.run(&state, local: local, over: client, now: now)
             vault.ownDevices = state
-            OwnDeviceSync.applyArrivals(to: &vault, syncedFrom: local)
+            OwnDeviceSync.applyArrivals(to: &vault, now: now)
             if let line = report.sentLog(at: Date()) { vault.record(line) }
             return report
         }
@@ -192,7 +199,7 @@ import Testing
 
     // MARK: Merging
 
-    @Test func offlineEditsToDifferentPartsBothSurviveAndTheSamePartSettlesTheSame() async throws {
+    @Test func offlineEditsBothSurviveInDifferentPartsAndInTheSameOne() async throws {
         let zone = FakePrivateZone(account: "sam")
         var (phone, pad) = try await Self.inStep(zone)
         await zone.setOffline("Sam's iPhone", true)
@@ -210,7 +217,7 @@ import Testing
         #expect(pad.memory == phone.memory)
         #expect(phone.vault.personTags["Ottilie"] == "swimming")
 
-        // The same part changed on both while offline: both end with the same one.
+        // The same part changed on both while offline: both end with both changes.
         await zone.setOffline("Sam's iPhone", true)
         await zone.setOffline("Sam's iPad", true)
         phone.remember("Ottilie has a cold")
@@ -223,7 +230,7 @@ import Testing
         try await phone.sync()
         try await pad.sync()
         #expect(phone.memory == pad.memory)
-        #expect(phone.memory.contains("Ottilie has a cold") != phone.memory.contains("Ottilie's goggles are in the car"))
+        #expect(phone.memory.contains("Ottilie has a cold") && phone.memory.contains("Ottilie's goggles are in the car"))
         #expect(try await phone.sync().sends.isEmpty)
         #expect(try await pad.sync().sends.isEmpty)
     }

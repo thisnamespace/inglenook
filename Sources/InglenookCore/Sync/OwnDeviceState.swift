@@ -33,10 +33,24 @@ public struct OwnDeviceState: Codable, Sendable, Equatable {
         /// What the vault held for this part when it was last noted or taken in, as a digest, so
         /// a change made here shows as a different digest. Nil until noted.
         var localDigest: Data?
-        /// Another device's change that won, waiting to go into the vault. `arrivedWaiting` with
-        /// no body is a delete: the part goes back to empty.
+        /// This part as the zone last had it, sent from here or taken in, and that copy's stamp.
+        var zone: Data?
+        var zoneCounter: UInt64?
+        var zoneDevice: UUID?
+        /// What this vault held when it was last in step with `zone`, where that differs, as a skill
+        /// approved on one device and waiting on another does. What is here now is compared with
+        /// it, so only what was changed here is sent.
+        var view: Data?
+        /// What the vault held when the waiting change was noted, which is its `view` once it is sent.
+        var noted: Data?
+        /// When this device noted its change, so the later of two changes to one detail is kept.
+        var changedAt: Date?
+        /// Another device's change, waiting to be combined with what the vault holds. `arrivedWaiting`
+        /// with no body is a delete: the part goes back to empty.
         var arrived: Data?
         var arrivedWaiting: Bool
+        /// When the other device noted what arrived.
+        var arrivedAt: Date?
         /// The vault refused what arrived (`OwnDeviceSectionError`): held, never lost, tried again
         /// at each sync, and changes made here to this part wait rather than replace it.
         var unreadable: Bool
@@ -59,6 +73,30 @@ public struct OwnDeviceState: Codable, Sendable, Equatable {
 
         var stamp: FamilyMerge.Stamp {
             FamilyMerge.Stamp(counter: counter, deviceID: deviceID, deleted: deleted, revivedFrom: revivedFrom)
+        }
+
+        /// The newest copy this device has seen: what waits to be taken in, or what it is in step with.
+        var newestSeen: FamilyMerge.Stamp? {
+            if arrivedWaiting { return stamp }
+            guard let zoneCounter, let zoneDevice else { return nil }
+            return FamilyMerge.Stamp(counter: zoneCounter, deviceID: zoneDevice)
+        }
+
+        /// The zone has this device's copy, as it was sent.
+        mutating func wasSaved() {
+            guard pending else { return }
+            // Sealed again under a new key while something newer waits to go into the vault: that
+            // is still compared with what the vault was last in step with.
+            if !arrivedWaiting {
+                zone = body
+                zoneCounter = counter
+                zoneDevice = deviceID
+                if deleted { view = nil } else if let noted { view = noted == body ? nil : noted }
+            }
+            noted = nil
+            pending = false
+            body = nil
+            changedAt = nil
         }
     }
 
