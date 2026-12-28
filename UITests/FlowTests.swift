@@ -134,7 +134,11 @@ final class FlowTests: FlowTestCase {
         app.buttons["Next"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["recovery-code"].waitForExistence(timeout: 15), "No recovery code was shown.")
         snap("Recovery code")
-        app.switches["I've kept it somewhere safe"].firstMatch.switches.firstMatch.tap()
+        // At the largest text size the switch sits under its words and has no switch inside it to tap.
+        let kept = app.switches["I've kept it somewhere safe"].firstMatch
+        XCTAssertTrue(find(kept, swipes: 6), "The recovery code has no switch to say it was kept.")
+        let knob = kept.switches.firstMatch
+        (knob.exists ? knob : kept).tap()
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(find(app.buttons["Lock now"].firstMatch, swipes: 8), "Money lock has no Lock now.")
         app.buttons["Lock now"].firstMatch.tap()
