@@ -3,7 +3,7 @@ import PhotosUI
 import SwiftUI
 
 // One thing in a collection, with its picture (Michael, 27 Dec 2026): the tile in the grid and the page it
-// opens. Pictures are the family's own photos, kept encrypted on this device and deleted with the item.
+// opens. Pictures are the family's own photos, kept encrypted on this device and deleted a week after the item.
 
 /// A picture from the sealed files, or a quiet stand-in while there is none.
 struct CollectionPicture: View {
@@ -218,7 +218,6 @@ struct CollectionItemView: View {
         .confirmationDialog("Delete \(item.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 model.update { $0.collections.deleteItem(itemID, from: collectionID) }
-                model.dropUnusedPictures()
                 dismiss()
             }
         } message: {

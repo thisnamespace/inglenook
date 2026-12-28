@@ -169,7 +169,6 @@ struct CollectionView: View {
         .confirmationDialog("Delete \(collection.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 model.update { $0.collections.delete(collectionID) }
-                model.dropUnusedPictures()
                 dismiss()
             }
         } message: {
@@ -216,7 +215,6 @@ struct CollectionView: View {
                 .onDelete { offsets in
                     let ids = offsets.map { items[$0].id }
                     model.update { vault in ids.forEach { vault.collections.deleteItem($0, from: collectionID) } }
-                    model.dropUnusedPictures()
                 }
                 }
             } header: {

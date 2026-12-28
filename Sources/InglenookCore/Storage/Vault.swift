@@ -122,6 +122,8 @@ public struct Vault: Codable, Sendable, Equatable {
     public var moneyLock: MoneyLock?
     /// Opens the collection pictures kept beside the vault (`SealedPicture`). Made with the first one.
     public var pictureKey: Data?
+    /// When each picture file no item has was first seen, so it goes a week later (`PictureTidying`).
+    public var unusedPictures: [UUID: Date] = [:]
     /// Meals and groceries: recipes, the week's meals, the grocery list, the cupboard and the shop
     /// rules. Empty by default. Listed in Settings, Meals and What Inglenook knows (rule 6).
     public var meals: MealBook
@@ -229,7 +231,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
-        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, pictureKey, conversationHome, shield, outings
+        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, pictureKey, unusedPictures, conversationHome, shield, outings
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI
         case family, ownDevices
     }
@@ -293,6 +295,7 @@ public struct Vault: Codable, Sendable, Equatable {
         moneyLock = try c.decodeIfPresent(MoneyLock.self, forKey: .moneyLock)
         conversationHome = (try? c.decodeIfPresent(Bool.self, forKey: .conversationHome)) ?? false
         pictureKey = try? c.decodeIfPresent(Data.self, forKey: .pictureKey)
+        unusedPictures = (try? c.decodeIfPresent([UUID: Date].self, forKey: .unusedPictures)) ?? [:]
         keptPlace = try? c.decodeIfPresent(KeptPlace.self, forKey: .keptPlace)
         keptThread = try? c.decodeIfPresent(KeptThread.self, forKey: .keptThread)
         conversations = (try? c.decodeIfPresent(ConversationShelf.self, forKey: .conversations)) ?? ConversationShelf()
@@ -504,6 +507,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.ownDevices = nil
         copy.moneyLock = nil
         copy.pictureKey = nil
+        copy.unusedPictures = [:]
         // Someone else's device agrees for itself, and counts its own searches.
         copy.webSearch.agreedAt = nil
         copy.webSearch.searchesToday = 0
@@ -531,6 +535,7 @@ public struct Vault: Codable, Sendable, Equatable {
         // The lock stays on. Prices the copy holds are out of sight until money is next opened.
         next.moneyLock = moneyLock
         next.pictureKey = pictureKey
+        next.unusedPictures = unusedPictures
         next.ownDevices = ownDevices
         // You stay you if your profile came in with the copy. If not, a new "Me" is marked, for the
         // person to pick themselves in Settings, People.

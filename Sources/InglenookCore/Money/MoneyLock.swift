@@ -11,6 +11,9 @@ public struct MoneyLock: Codable, Sendable, Hashable {
     public var recovery: StoreRecovery
     /// Face ID or Touch ID opens it too.
     public var biometrics: Bool
+    /// "I can't open it": the lock is out of use and its file is still there, sealed as it was, to bring
+    /// back or delete for good. Optional, so a lock made before this opens.
+    public var setAside: Bool?
 
     public init(lock: StoreLock, recovery: StoreRecovery, biometrics: Bool) {
         self.lock = lock
@@ -30,6 +33,12 @@ public struct MoneyStore: Codable, Sendable, Hashable {
     }
 
     public private(set) var bills: [UUID: Amounts] = [:]
+    /// When each amount no bill has was first seen to be, so it goes a month later.
+    private var unusedSince: [UUID: Date]?
+
+    /// How long an amount outlives its bill's note, which Undo, a restored copy or another device can
+    /// bring back (Fable's review, 28 Dec 2026).
+    public static let keepsUnused: TimeInterval = 30 * 24 * 60 * 60
 
     public init() {}
 
@@ -52,12 +61,18 @@ public struct MoneyStore: Codable, Sendable, Hashable {
 
     /// As the store opens: takes in any price still in the vault, from before the lock, from an
     /// encrypted copy or from a bill added while it was locked, then drops the amounts of bills that
-    /// have gone. A note with no price keeps what the store has for it.
+    /// went `keepsUnused` ago. A note with no price keeps what the store has for it.
     /// - Returns: the notes for the vault, with no amount in any of them.
-    public mutating func absorb(_ notes: [String: DueExtras]) -> [String: DueExtras] {
+    public mutating func absorb(_ notes: [String: DueExtras], now: Date = Date()) -> [String: DueExtras] {
         let bare = notes.mapValues { $0.price == nil && $0.was == nil ? $0 : take($0) }
         let used = Set(bare.values.compactMap(\.amountsID))
-        bills = bills.filter { used.contains($0.key) }
+        var unused: [UUID: Date] = [:]
+        for id in bills.keys where !used.contains(id) {
+            // A clock put back starts the month again rather than ending it.
+            let first = min(unusedSince?[id] ?? now, now)
+            if now.timeIntervalSince(first) >= Self.keepsUnused { bills[id] = nil } else { unused[id] = first }
+        }
+        unusedSince = unused.isEmpty ? nil : unused
         return bare
     }
 

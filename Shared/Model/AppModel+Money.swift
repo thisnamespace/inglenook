@@ -13,18 +13,21 @@ extension AppModel {
     }
 
     enum MoneyProblem: LocalizedError {
-        case wait(String), wrong(String), missing, notOpen
+        case wait(String), wrong(String), missing, notOpen, notSaved
 
         var errorDescription: String? {
             switch self {
             case .wait(let words), .wrong(let words): words
-            case .missing: "The locked file isn't on this device, so there is nothing to open. Turn the lock off to start again: the prices in it are gone."
+            case .missing: "The locked file isn't on this device, so there is nothing to open. In Settings, Money lock, choose I can't open it to start again."
+            case .notSaved: "Inglenook couldn't save that on this device, so nothing was changed. Try again."
             case .notOpen: "Money is locked. Unlock it first."
             }
         }
     }
 
-    var moneyLockIsOn: Bool { vault.moneyLock != nil }
+    var moneyLockIsOn: Bool { vault.moneyLock != nil && !moneyIsSetAside }
+    /// "I can't open it": the lock is out of use, and its file waits to be brought back.
+    var moneyIsSetAside: Bool { vault.moneyLock?.setAside == true }
     /// On, and not open now: no amount shows anywhere.
     var moneyIsLocked: Bool { moneyLockIsOn && moneyOpen == nil }
 
@@ -81,10 +84,11 @@ extension AppModel {
     /// Opens it with the PIN or password. The try is counted and saved before it is made.
     func openMoney(with secret: String) async throws {
         guard let lock = vault.moneyLock else { return }
+        // Looked for first: without it no PIN could work, so no try is used up.
+        guard let device = try moneyDeviceSecret() else { throw LockedStoreError.badKey }
         var attempts = try moneyAttempts()
         guard attempts.begin(now: Date()) else { throw MoneyProblem.wait(moneyWait ?? "Wait a moment, then try again.") }
         try saveMoneyAttempts(attempts)
-        guard let device = try moneyDeviceSecret() else { throw LockedStoreError.badKey }
         let mark = openMark
         do {
             // Slow on purpose, so off the main thread.
@@ -148,7 +152,9 @@ extension AppModel {
 
     /// Puts the prices behind a PIN or password. Gives back the recovery code, to show once.
     func lockMoney(_ kind: StoreSecret.Kind, secret: String, biometrics: Bool) async throws -> RecoveryCode {
-        guard !moneyLockIsOn else { throw MoneyProblem.notOpen }
+        // One set aside is brought back or deleted first: a new lock would write over its file.
+        guard vault.moneyLock == nil else { throw MoneyProblem.notOpen }
+        let before = vault.due
         let device = try makeMoneyDeviceSecret()
         let key = StoreLock.newKey(), code = RecoveryCode(), mark = openMark
         let lock = try await Task.detached(priority: .userInitiated) {
@@ -158,9 +164,10 @@ extension AppModel {
             return lock
         }.value
         let recovery = try StoreRecovery(key, store: .money, code: code)
-        guard stillOpen(mark), !moneyLockIsOn else { throw LockedMeanwhile() }
+        guard stillOpen(mark), vault.moneyLock == nil else { throw LockedMeanwhile() }
         try saveMoneyAttempts(StoreAttempts())
-        if biometrics, !isUITest { try moneyKeychain.allowBiometrics(key: key) }
+        // Off, it also clears one an earlier install left: the Keychain outlives the app.
+        if !isUITest { if biometrics { try moneyKeychain.allowBiometrics(key: key) } else { try moneyKeychain.stopBiometrics() } }
         // An empty store, then the lock: the prices move in as it opens, file first.
         try saveMoney(OpenMoney(key: key, store: MoneyStore()))
         update { $0.moneyLock = MoneyLock(lock: lock, recovery: recovery, biometrics: biometrics) }
@@ -171,6 +178,15 @@ extension AppModel {
             throw error
         }
         saveNow()
+        // Never a code for a lock that isn't on the disk: the prices go back as they were.
+        guard saveProblem == nil else {
+            update {
+                $0.due = before
+                $0.moneyLock = nil
+            }
+            closeMoney()
+            throw MoneyProblem.notSaved
+        }
         return code
     }
 
@@ -184,8 +200,13 @@ extension AppModel {
         let recovery = try StoreRecovery(key, store: .money, code: code)
         guard stillOpen(mark), vault.moneyLock != nil else { throw LockedMeanwhile() }
         update { $0.moneyLock = MoneyLock(lock: lock, recovery: recovery, biometrics: before.biometrics) }
-        try? saveMoneyAttempts(StoreAttempts())
         saveNow()
+        // The old PIN is still the one on the disk, so no new code is shown.
+        guard saveProblem == nil else {
+            update { $0.moneyLock = before }
+            throw MoneyProblem.notSaved
+        }
+        try? saveMoneyAttempts(StoreAttempts())
         return code
     }
 
@@ -215,19 +236,43 @@ extension AppModel {
         eraseMoney()
     }
 
-    /// Turns the lock off when its file or its keys are gone, or all three ways in are: the prices are lost,
-    /// and everything else about each bill stays.
-    func giveUpLockedMoney() {
+    /// "I can't open it": puts the lock out of use, so bills can have prices again, and deletes nothing. The
+    /// file, the device's half of its key and the count of tries stay as they were. The phone's owner agrees
+    /// first: whoever is holding an open Inglenook may not be them (Fable's review, 28 Dec 2026).
+    func setLockedMoneyAside() async {
+        guard moneyIsLocked, await ownerAgrees(to: "Put the money lock aside"), moneyIsLocked else { return }
+        update { $0.moneyLock?.setAside = true }
+        saveNow()
+    }
+
+    /// Puts it back in use, locked. A price given to a bill since is kept over the one in the file.
+    func bringLockedMoneyBack() {
+        guard moneyIsSetAside else { return }
+        update { $0.moneyLock?.setAside = nil }
+        saveNow()
+    }
+
+    /// Deletes a file set aside, once the phone's owner agrees. The only way locked prices are ever deleted
+    /// without opening them, apart from erasing Inglenook. Everything else about each bill stays.
+    func deleteLockedMoney() async {
+        guard moneyIsSetAside, await ownerAgrees(to: "Delete the locked prices for good"), moneyIsSetAside else { return }
         update { vault in
             vault.moneyLock = nil
-            vault.due = MoneyStore.hiding(vault.due).mapValues { note in
+            vault.due = vault.due.mapValues { note in
                 var note = note
                 note.amountsID = nil
                 return note
             }
         }
         saveNow()
+        // Not saved: the lock is still on the disk, so its file stays too.
+        guard saveProblem == nil else { return }
         eraseMoney()
+    }
+
+    private func ownerAgrees(to reason: String) async -> Bool {
+        if isUITest { return true }
+        return await KeyVault.ownerAgrees(to: reason)
     }
 
     /// The locked file, this device's half of its key, and what is open.

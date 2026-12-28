@@ -11,11 +11,22 @@ struct MoneyLockView: View {
     @State private var sheet: MoneySheet?
     @State private var problem: String?
     @State private var turningOff = false
-    @State private var givingUp = false
+    @State private var settingAside = false
+    @State private var deleting = false
 
     var body: some View {
         List {
-            if !model.moneyLockIsOn {
+            if model.moneyIsSetAside {
+                Section {
+                    Button("Bring it back", systemImage: "lock") { model.bringLockedMoneyBack() }
+                    Button("Delete for good", role: .destructive) { deleting = true }
+                } header: {
+                    SectionHeader("Set aside")
+                } footer: {
+                    FooterText("The locked prices are still on this device, and nobody can read them. Bring the lock back if you remember the PIN or find the recovery code. To set up a new lock, bring this one back or delete it first.")
+                }
+                .lookRows()
+            } else if !model.moneyLockIsOn {
                 Section {
                     EmptyState(title: "Put money behind its own lock", systemImage: "lock",
                                message: "What your bills and subscriptions cost can have a PIN or password of its own, so opening Inglenook doesn't show it.")
@@ -32,7 +43,7 @@ struct MoneyLockView: View {
                 }
                 .lookRows()
                 Section {
-                    Button("I can't open it") { givingUp = true }
+                    Button("I can't open it") { settingAside = true }
                 } footer: {
                     FooterText("Without the PIN or password, \(model.moneyBiometrics.map { $0 + " " } ?? "")or the recovery code, nobody can open it, Inglenook included.")
                 }
@@ -67,7 +78,8 @@ struct MoneyLockView: View {
                 HowThisWorksLink("What this protects", paragraphs: [
                     "Prices and totals are kept in a file of their own, sealed with a key that needs both your PIN or password and this device. Your passcode doesn't open it.",
                     "A bill's name and date are in Apple's Reminders, so anyone who can open Reminders can still see those.",
-                    "After 5 wrong tries you wait longer each time. After 10 the PIN or password stops and you need the recovery code\(AppModel.biometricsName.map { " or " + $0 } ?? ""). Nothing is ever deleted.",
+                    "A deleted bill's price goes a month after the bill does, in case the bill comes back.",
+                    "After 5 wrong tries you wait longer each time. After 10 the PIN or password stops and you need the recovery code\(AppModel.biometricsName.map { " or " + $0 } ?? ""). Wrong tries never delete anything.",
                     "It can't protect against someone looking over your shoulder, or against a device that has been hacked while it is open."
                 ])
             }
@@ -81,10 +93,15 @@ struct MoneyLockView: View {
         } message: {
             Text("Prices go back with the rest of what Inglenook keeps, and show whenever Inglenook is open.")
         }
-        .confirmationDialog("Clear the locked prices?", isPresented: $givingUp, titleVisibility: .visible) {
-            Button("Clear them", role: .destructive) { model.giveUpLockedMoney() }
+        .confirmationDialog("Set the lock aside?", isPresented: $settingAside, titleVisibility: .visible) {
+            Button("Set it aside") { Task { await model.setLockedMoneyAside() } }
         } message: {
-            Text("This deletes every price behind the lock, for good, and turns the lock off. Your bills, their dates and everything else stay.")
+            Text("Nothing is deleted. The locked prices stay sealed on this device, and you can give your bills new prices in the meantime.")
+        }
+        .confirmationDialog("Delete the locked prices?", isPresented: $deleting, titleVisibility: .visible) {
+            Button("Delete for good", role: .destructive) { Task { await model.deleteLockedMoney() } }
+        } message: {
+            Text("Every price behind the lock goes and can't be brought back. Your bills, their dates and everything else stay.")
         }
     }
 

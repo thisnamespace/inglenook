@@ -49,4 +49,18 @@ struct NewHomeScreenTests {
         let read = try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault))
         #expect(read.conversationHome)
     }
+
+    /// A file no item has waits a week, and one an item has again is left alone.
+    @Test func anUnusedPictureWaitsAWeek() {
+        let used = UUID(), gone = UUID(), start = Date()
+        let first = PictureTidying.step(files: [used, gone], kept: [used], since: [:], now: start)
+        #expect(first.delete.isEmpty && first.since == [gone: start])
+        // Collections that couldn't be read for a day don't take every picture with them.
+        let empty = PictureTidying.step(files: [used, gone], kept: [], since: first.since, now: start.addingTimeInterval(86_400))
+        #expect(empty.delete.isEmpty)
+        let later = PictureTidying.step(files: [used, gone], kept: [used], since: empty.since, now: start.addingTimeInterval(PictureTidying.waits))
+        #expect(later.delete == [gone] && later.since.isEmpty)
+        // A clock put back doesn't end the wait.
+        #expect(PictureTidying.step(files: [gone], kept: [], since: [gone: start.addingTimeInterval(86_400)], now: start).since == [gone: start])
+    }
 }

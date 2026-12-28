@@ -47,14 +47,30 @@ struct MoneyLockTests {
         #expect(cleared.amountsID == nil && store.bills.isEmpty)
     }
 
-    @Test func openingTakesInWhatWaitedAndDropsWhatHasGone() {
+    @Test func openingTakesInWhatWaitedAndDropsWhatWentAMonthAgo() {
         var store = MoneyStore()
         let bare = store.absorb(["a": DueExtras(kind: .bill, price: Self.price), "b": DueExtras(kind: .bill, price: Self.before)])
         // While it was locked, b was deleted and c was added with a price.
-        let next = store.absorb(["a": bare["a"]!, "c": DueExtras(kind: .bill, price: Price(pence: 500, period: .weekly))])
+        let start = Date()
+        let next = store.absorb(["a": bare["a"]!, "c": DueExtras(kind: .bill, price: Price(pence: 500, period: .weekly))], now: start)
+        // b's note could still come back, from Undo or a copy, so its price waits a month.
+        #expect(store.bills.count == 3)
+        var undone = store
+        let back = undone.absorb(next.merging(["b": bare["b"]!]) { $1 }, now: start.addingTimeInterval(86_400))
+        #expect(undone.showing(back)["b"]?.price == Self.before)
+        _ = store.absorb(next, now: start.addingTimeInterval(MoneyStore.keepsUnused - 60))
+        #expect(store.bills.count == 3)
+        _ = store.absorb(next, now: start.addingTimeInterval(MoneyStore.keepsUnused))
         #expect(store.bills.count == 2)
         #expect(next.values.allSatisfy { $0.price == nil })
         #expect(store.showing(next)["a"]?.price == Self.price && store.showing(next)["c"]?.price?.pence == 500)
+    }
+
+    @Test func aLockMadeBeforeItCouldBeSetAsideStillReads() throws {
+        var lock = try Self.lock()
+        #expect(!String(decoding: try JSONEncoder().encode(lock), as: UTF8.self).contains("setAside"))
+        lock.setAside = true
+        #expect(try JSONDecoder().decode(MoneyLock.self, from: JSONEncoder().encode(lock)).setAside == true)
     }
 
     @Test func theLockIsKeptButNeverTravels() throws {

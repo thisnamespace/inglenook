@@ -34,13 +34,13 @@ struct CollectionPictureStore {
 
     func load(_ id: ItemPicture.ID) -> Data? { try? Data(contentsOf: file(id)) }
 
-    /// Deletes every file but these.
-    func keepOnly(_ ids: Set<ItemPicture.ID>) {
+    /// The picture each file here is of.
+    func all() -> Set<ItemPicture.ID> {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        for url in files where !ids.contains(where: { url.lastPathComponent == "\($0.uuidString).sealed" }) {
-            try? FileManager.default.removeItem(at: url)
-        }
+        return Set(files.filter { $0.pathExtension == "sealed" }.compactMap { UUID(uuidString: $0.deletingPathExtension().lastPathComponent) })
     }
+
+    func delete(_ id: ItemPicture.ID) { try? FileManager.default.removeItem(at: file(id)) }
 
     func eraseAll() { try? FileManager.default.removeItem(at: folder) }
 }

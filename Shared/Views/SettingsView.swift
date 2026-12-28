@@ -168,7 +168,7 @@ struct SettingsView: View {
                     NavigationLink {
                         MoneyLockView()
                     } label: {
-                        SettingsRow("Money lock", value: !model.moneyLockIsOn ? "Off" : model.moneyIsLocked ? "Locked" : "Open",
+                        SettingsRow("Money lock", value: model.moneyIsSetAside ? "Set aside" : !model.moneyLockIsOn ? "Off" : model.moneyIsLocked ? "Locked" : "Open",
                                     systemImage: "lock", tint: .accentColor)
                     }
                     NavigationLink {

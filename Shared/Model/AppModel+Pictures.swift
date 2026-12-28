@@ -22,12 +22,10 @@ extension AppModel {
             vault.pictureKey = key
             vault.collections.change(item, in: collection) { $0.picture = picture }
         }
-        dropUnusedPictures()
     }
 
     func removePicture(from item: CollectionItem.ID, in collection: ItemCollection.ID) {
         update { vault in vault.collections.change(item, in: collection) { $0.picture = nil } }
-        dropUnusedPictures()
     }
 
     /// The picture, decoded no larger than it will be shown. Nil when it isn't on this device.
@@ -46,11 +44,15 @@ extension AppModel {
         return stillOpen(mark) ? decoded?.image : nil
     }
 
-    /// Deletes the file of every picture no item has. After a delete, and as Inglenook opens.
+    /// Deletes the file of each picture no item has had for a week (`PictureTidying`). Only as Inglenook
+    /// opens, never straight after a change: until that is saved, the vault on the disk still points
+    /// at the old picture.
     func dropUnusedPictures() {
-        guard state == .unlocked, !vaultCannotOpen else { return }
-        let kept = vault.collections.pictureIDs
-        if isUITest { testPictures = testPictures.filter { kept.contains($0.key) } } else { CollectionPictureStore().keepOnly(kept) }
+        guard state == .unlocked, !vaultCannotOpen, !isUITest else { return }
+        let store = CollectionPictureStore()
+        let step = PictureTidying.step(files: store.all(), kept: vault.collections.pictureIDs, since: vault.unusedPictures)
+        step.delete.forEach(store.delete)
+        if step.since != vault.unusedPictures { update { $0.unusedPictures = step.since } }
     }
 
     #if DEBUG
