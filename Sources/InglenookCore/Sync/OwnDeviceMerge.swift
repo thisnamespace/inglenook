@@ -95,7 +95,7 @@ struct OwnDeviceItem: Codable, Sendable, Equatable {
     static func decode(_ data: Data) throws -> OwnDeviceItem {
         guard let version = try? JSONDecoder().decode(VersionOnly.self, from: data).version else { throw Problem.unreadable }
         guard version <= currentVersion else { throw Problem.newerVersion }
-        guard let item = try? JSONDecoder().decode(OwnDeviceItem.self, from: data) else { throw Problem.unreadable }
+        guard let item = try? FamilyJSON.decoder.decode(OwnDeviceItem.self, from: data) else { throw Problem.unreadable }
         return item
     }
 
