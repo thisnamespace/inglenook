@@ -190,12 +190,12 @@ class FlowTestCase: XCTestCase {
                element.frame.maxY > askBar.frame.minY, element.frame.minY < askBar.frame.maxY {
                 return false
             }
-            // Ask's field floats over the thread: a row under it would take the field's tap.
-            // The field's own Send, not the keyboard's key, and not the field's own mic beside it.
-            let send = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier == %@", "Send", "arrow.up")).firstMatch
-            if send.exists, element.elementType == .button, element.label != "Send", element.identifier != "mic",
-               element.frame.minX < send.frame.minX {
-                return element.frame.maxY <= send.frame.minY || element.frame.minY >= send.frame.maxY
+            // Ask's box floats over the thread: a row under it would give its tap to the box. The
+            // box's own buttons are inside it, so they are left out.
+            let box = app.otherElements["ask-box"].firstMatch
+            if box.exists, element.elementType == .button, element.frame.intersects(box.frame),
+               element.identifier.isEmpty || !box.buttons.matching(identifier: element.identifier).firstMatch.exists {
+                return false
             }
             return true
         }

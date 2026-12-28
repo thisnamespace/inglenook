@@ -60,7 +60,7 @@ struct ConversationShelfFamilyTests {
         let shared = try #require(check.shared(.newWithout, from: Self.sam))
         #expect(shared.turns.map(\.question) == ["When is swimming?"])
         let bytes = String(decoding: try FamilyRecord(item: .conversation(shared), counter: 1, deviceID: UUID()).encoded(), as: UTF8.self)
-        for words in ["Lego Orchid", "45", "Northgate", "packed lunch"] { #expect(!bytes.contains(words), "\(words)") }
+        for words in ["Lego Orchid", "£45", "Northgate", "packed lunch"] { #expect(!bytes.contains(words), "\(words)") }
         #expect(check.shared(.cancel, from: Self.sam) == nil)
     }
 

@@ -59,13 +59,24 @@ enum OnDeviceBrain {
     }
 
     /// An answer in `BrainReply`'s shape through guided generation, so it can't be malformed.
-    static func reply(system: String, user: String) async throws -> BrainReply {
+    /// - Parameter progress: given the words so far each time there are more, to show as they are written.
+    @MainActor
+    static func reply(system: String, user: String, progress: ((String) -> Void)? = nil) async throws -> BrainReply {
         #if DEBUG
         if UITestBrain.mode == .scripted { return UITestBrain.reply(to: user) }
         #endif
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
             let session = OnDeviceModel.session(instructions: system)
+            if let progress {
+                var latest: GeneratedContent?
+                for try await snapshot in session.streamResponse(to: user, generating: GuidedReply.self, options: GuidedReply.options) {
+                    latest = snapshot.rawContent
+                    if let words = snapshot.content.reply { progress(words) }
+                }
+                guard let latest else { throw BrainError.unreadableResponse("no text in reply") }
+                return try GuidedReply(latest).brainReply
+            }
             return try await session.respond(to: user, generating: GuidedReply.self, options: GuidedReply.options)
                 .content.brainReply
         }
@@ -198,5 +209,27 @@ enum GuardedHTTP {
             throw BrainError.provider(status: http.statusCode, message: message)
         }
         return Result(data: data, host: host, bytesSent: request.httpBody?.count ?? 0)
+    }
+
+    /// Like `send`, for an answer that comes a line at a time. The same guard, the same refusal of
+    /// redirects and the same errors; only the reading differs. Returns the host it went to.
+    @MainActor
+    static func stream(_ request: URLRequest, networkGuard: NetworkGuard, line: (String) throws -> Void) async throws -> String {
+        guard let url = request.url, let host = url.host else { throw NetworkGuardError.noHost }
+        try networkGuard.check(url)
+        let session = URLSession(configuration: .ephemeral)
+        // Stops the connection too when the reading stops early, as when Inglenook locks.
+        defer { session.invalidateAndCancel() }
+        let (bytes, response) = try await session.bytes(for: request, delegate: NoRedirects())
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            var body = Data()
+            for try await byte in bytes {
+                body.append(byte)
+                if body.count == 300 { break }
+            }
+            throw BrainError.provider(status: http.statusCode, message: String(data: body, encoding: .utf8) ?? "")
+        }
+        for try await text in bytes.lines { try line(text) }
+        return host
     }
 }

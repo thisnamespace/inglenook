@@ -183,6 +183,9 @@ final class AppModel {
         /// The brain the turn was sent to.
         var brain: BrainSettings?
         var result: AskResult?
+        /// The words so far, while the answer is still being written (`StreamedWords`). In memory only,
+        /// and never kept, said to a brain or read aloud: the whole answer takes its place.
+        var partial: String?
         var error: String?
         /// For a turn that failed: the host a request was started to. Nil when none was made.
         var triedHost: String?
@@ -1605,7 +1608,8 @@ final class AppModel {
             // or a screen's such as Break this down, whose price goes as a label (rule 4).
             var result = try await ask(asked, feature: feature, using: settings,
                                        history: conversation.history(brain: settings.kind, policy: policy),
-                                       consentFrom: .ask, mustConfirm: handedOver, typed: feature == .ask && !handedOver, sendMark: mark)
+                                       consentFrom: .ask, mustConfirm: handedOver, typed: feature == .ask && !handedOver, sendMark: mark,
+                                       progress: { [weak self] words in self?.write(words, for: exchange.id) })
             // A refused change never sits under the brain saying it was made ("Adding it now.").
             result.reply = RefusedChangeWords.reply(
                 result.reply, refused: result.refused.count,
@@ -1613,6 +1617,7 @@ final class AppModel {
             // Locked or started afresh while waiting: the thread is gone, so the answer is dropped too.
             guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             exchanges[index].result = result
+            exchanges[index].partial = nil
             conversation.record(question: asked, reply: result.reply, brain: settings.kind, policy: policy)
             threadTouchedAt = Date()
             // An empty reply is spoken as "No answer.", so a hands-free conversation still hears it end and
@@ -1624,6 +1629,7 @@ final class AppModel {
             guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             let reason = error is ConsentError ? error.localizedDescription : BrainRouting.reason(error, brain: settings)
             exchanges[index].error = reason
+            exchanges[index].partial = nil
             exchanges[index].stoppedByShield = error is CloudShieldStop
             exchanges[index].triedHost = mark.host
             // Never switched without asking: the other brains set up are offered, one tap each.
@@ -1645,6 +1651,13 @@ final class AppModel {
         exchanges[index].weather = weather
         doing(nil)
         threadTouchedAt = Date()
+    }
+
+    /// The words so far of an answer still being written.
+    private func write(_ words: String, for id: Exchange.ID) {
+        guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }),
+              exchanges[index].result == nil, exchanges[index].partial != words else { return }
+        exchanges[index].partial = words
     }
 
     /// Says on screen, and on the hands-free bar, what is being done.
@@ -1938,10 +1951,13 @@ final class AppModel {
     /// - Parameter typed: the user typed or said the question in Ask, so a price in it goes to a
     ///   brain off the device as written (Michael's answer 95, 27 Dec 2026). Every other amount,
     ///   in the context, the earlier turns or words someone else wrote, is still taken out.
+    /// - Parameter progress: given the words that may show so far, with names put back, as the answer
+    ///   is written. Changes are never in it: they are read from the whole answer below.
     func ask(_ question: String, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
              fromSkill skill: Skill? = nil, history: [ConversationTurn] = [],
              consentFrom origin: ConsentOrigin? = nil, mustConfirm: Bool = false,
-             ownThreadSawOthers: Bool? = nil, typed: Bool = false, sendMark: SendMark? = nil) async throws -> AskResult {
+             ownThreadSawOthers: Bool? = nil, typed: Bool = false, sendMark: SendMark? = nil,
+             progress: ((String) -> Void)? = nil) async throws -> AskResult {
         let feature = skill != nil ? .skills : feature
         let settings = brain ?? self.brain(for: feature)
         let kind = settings.kind
@@ -2002,9 +2018,25 @@ final class AppModel {
         // The provider stopped the answer for want of room: it says so (`CutOffReply`).
         var cutOff = false
         let purpose = skill.map { "Skill: " + $0.draft.name } ?? feature.purpose
+        let shownToBrain = visible
+        let labels = shielded?.restoring ?? mask
+        let show: ((PartialReply) -> Void)? = progress.map { progress in
+            { [weak self] partial in
+                // Locked while it was being written: nothing more of it is kept in memory.
+                guard let self, self.stillOpen(mark) else { return }
+                let safe = StreamedWords.safe(partial)
+                guard !safe.isEmpty else { return }
+                let said = BrainReply(reply: safe).unmasking(labels).readable(shown: shownToBrain)
+                guard !said.isEmpty, said != BrainReply.unreadable else { return }
+                progress(shownToBrain.contains(where: { $0.source == .profiles })
+                    ? self.vault.profiles.labels.restoringNames(in: said, people: self.vault.profiles.people) : said)
+            }
+        }
         if kind == .onDevice {
             guard OnDeviceBrain.isAvailable else { throw BrainError.unreadableResponse(OnDeviceBrain.unavailableReason) }
-            reply = try await OnDeviceBrain.reply(system: system, user: user)
+            reply = try await OnDeviceBrain.reply(system: system, user: user, progress: show.map { show in
+                { show(PartialReply(words: $0, finished: false)) }
+            })
         } else if kind == .privateCloud {
             guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
             try checkConsentStillCovers(settings)
@@ -2021,7 +2053,7 @@ final class AppModel {
         } else {
             let request = try BrainRequest.make(
                 settings: settings, apiKey: vault.brainKey(for: kind), system: system, user: user,
-                history: sentHistory)
+                history: sentHistory, streaming: show != nil)
             try checkConsentStillCovers(settings)
             let networkGuard = vault.networkGuard(sendingTo: settings)
             let sources = ContextGate.sources(of: words.items)
@@ -2038,19 +2070,34 @@ final class AppModel {
                 // In the Sent log before it goes, then marked answered, refused, failed or timed out (rule 1).
                 let record = EgressRecord(host: request.url?.host ?? "", purpose: purpose, sources: sources,
                                           bytesSent: request.httpBody?.count ?? 0, removed: shielded?.removed)
-                let sent = try await logged(record, plainPurpose: feature.purpose) {
-                    try await GuardedHTTP.send(request, networkGuard: networkGuard)
+                if let show {
+                    var stream = BrainStream(kind: kind)
+                    let (host, whole) = try await logged(record, plainPurpose: feature.purpose) {
+                        let host = try await GuardedHTTP.stream(request, networkGuard: networkGuard) { line in
+                            // Locked: stop reading, which closes the connection.
+                            guard stillOpen(mark) else { throw LockedMeanwhile() }
+                            if try stream.read(line), let partial = PartialReply(in: stream.text) { show(partial) }
+                        }
+                        return (host, try stream.whole())
+                    }
+                    result.sentTo = host
+                    reply = BrainReply.parse(whole)
+                    cutOff = stream.cutOff
+                } else {
+                    let sent = try await logged(record, plainPurpose: feature.purpose) {
+                        try await GuardedHTTP.send(request, networkGuard: networkGuard)
+                    }
+                    result.sentTo = sent.host
+                    reply = BrainReply.parse(try BrainRequest.text(from: sent.data, kind: kind))
+                    cutOff = BrainRequest.wasCutOff(sent.data, kind: kind)
                 }
-                result.sentTo = sent.host
-                reply = BrainReply.parse(try BrainRequest.text(from: sent.data, kind: kind))
-                cutOff = BrainRequest.wasCutOff(sent.data, kind: kind)
             }
             result.sentSources = sources
         }
         // Locked while the brain answered: nothing it proposed is queued or run, and nothing of its
         // answer stays in memory. The send is in the Sent log above, or from the next unlock.
         guard stillOpen(mark) else { throw LockedMeanwhile() }
-        reply = reply.unmasking(shielded?.restoring ?? mask)
+        reply = reply.unmasking(labels)
 
         // Words only: no ids or JSON copied from the context. The items it names show beneath it.
         let said = reply.readable(shown: visible)

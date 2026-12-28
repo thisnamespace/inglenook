@@ -28,7 +28,7 @@ Each rule keeps its number: code comments and tests cite them. Rules 1, 6 and 10
    - Apple's frameworks (MapKit, WeatherKit, Private Cloud Compute) make their own requests, so they pass no `NetworkGuard` host. List each lookup in the Sent log instead.
    - Apple Health makes no request at all. Its figures are read and written on the device, and only for the adult whose device it is.
    - A link the user taps, which opens another app or its website (Directions, Find at a shop), is the user's own act and not a channel. The source's row says what the link carries, and nothing goes until the tap.
-2. Every network request goes through `NetworkGuard` (`GuardedHTTP.send` in the app). Never call `URLSession` anywhere else.
+2. Every network request goes through `NetworkGuard` (`GuardedHTTP.send`, or `GuardedHTTP.stream` for an answer shown as it is written). Never call `URLSession` anywhere else.
 3. A new source is a `ConnectorManifest` entry with its hosts declared. Its default is off.
 4. The brain proposes; Inglenook decides. Every action passes `ActionValidator` against the user's grant. Never add a path where model output runs without that check. Four kinds of action always wait for the user's tap, whatever the grant says:
    - **Anything destructive**: a delete, or moving photos to Recently Deleted.

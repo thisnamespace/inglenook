@@ -25,8 +25,16 @@ final class HandsFreeCall {
     private(set) var isOn = false
     /// The screen is dimmed and the call screen covers the app. `ScreenDimmer` does the dimming.
     var dimmed: Bool { isOn && ScreenDimmer.shared.dimmed }
-    /// The microphone, shared with the Ask tab's button so it shows what's being heard.
+    /// The microphone, shared with the buttons in Ask's box so they show what's being heard.
     let speech = SpeechInput()
+
+    /// The mic is turning speech into text in Ask's box. Not a conversation: nothing is sent and
+    /// nothing is read aloud. Here because there is one microphone, so starting either ends the other.
+    private(set) var dictating = false
+    private var dictated: DictatedText?
+    private var write: ((String) -> Void)?
+    /// How long a pause ends dictation. Longer than a turn's, since you may be thinking.
+    static let pauseToEndDictation = Duration.seconds(5)
 
     private var send: ((String) -> Void)?
     private var watchdog: Task<Void, Never>?
@@ -34,6 +42,9 @@ final class HandsFreeCall {
     /// Starts listening. Each pause sends what was said to `send`; the answer is read aloud, then
     /// Inglenook listens again.
     func begin(send: @escaping (String) -> Void) async {
+        // First, since iOS's question puts Inglenook out of front for a moment, which ends a conversation.
+        await speech.askForMicrophone()
+        if dictating { await end() }
         AnswerSpeaker.shared.stop()
         self.send = send
         speech.onPause = { [weak self] in
@@ -68,8 +79,66 @@ final class HandsFreeCall {
         speech.onSilence = nil
         AnswerSpeaker.shared.onFinish = nil
         if wasOn { AnswerSpeaker.shared.stop() }
+        // The last words settle as listening stops, so dictation is let go of only after it.
         await speech.stop()
+        letGoOfDictation()
         sleepAgain()
+    }
+
+    // MARK: Dictation
+
+    /// Turns speech into text after what is already typed. `write` puts the words in the box, and
+    /// they stay there until you send them. A second tap, a long pause, typing or Send ends it.
+    func dictate(after typed: String, write: @escaping (String) -> Void) async {
+        await speech.askForMicrophone()
+        await end()
+        AnswerSpeaker.shared.stop()
+        dictated = DictatedText(before: typed)
+        self.write = write
+        dictating = true
+        speech.onHeard = { [weak self] words in
+            guard let self, self.dictating, let shown = self.dictated?.heard(words) else { return }
+            self.write?(shown)
+        }
+        speech.onPause = { [weak self] in self?.endDictationIfStillQuiet() }
+        speech.onSilence = { [weak self] in
+            Task { await self?.end() }
+        }
+        await speech.start()
+        // Not listening, or let go of while it was starting.
+        if speech.phase != .listening || !dictating { await end() }
+    }
+
+    /// The box holds other words now, typed or sent: stop, and leave them alone.
+    func boxChanged(to text: String) {
+        guard dictating, dictated?.wasChanged(to: text) == true else { return }
+        dropDictation()
+        Task { await speech.stop() }
+    }
+
+    /// Lets go before listening stops, so the last words heard aren't written. For typing over them,
+    /// and for a lock, after which nothing may be written to the question.
+    func dropDictation() {
+        guard dictating else { return }
+        letGoOfDictation()
+        speech.onPause = nil
+        speech.onSilence = nil
+    }
+
+    private func letGoOfDictation() {
+        dictating = false
+        dictated = nil
+        write = nil
+        speech.onHeard = nil
+    }
+
+    private func endDictationIfStillQuiet() {
+        let heard = speech.text
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.pauseToEndDictation)
+            guard let self, self.dictating, self.speech.text == heard else { return }
+            await self.end()
+        }
     }
 
     /// A touch on the call screen: brightness back, the app back, and the dimming clock restarted.
@@ -236,10 +305,15 @@ private struct HandsFreeCallChrome: ViewModifier {
             }
             // Only while Inglenook is in front: a call, Control Centre or the app switcher ends it.
             .onChange(of: scenePhase) { _, phase in
-                if phase != .active { Task { await HandsFreeCall.shared.end() } }
+                guard phase != .active else { return }
+                HandsFreeCall.shared.dropDictation()
+                Task { await HandsFreeCall.shared.end() }
             }
             // Locking replaces the tabs with the lock screen, which ends it too.
-            .onDisappear { Task { await HandsFreeCall.shared.end() } }
+            .onDisappear {
+                HandsFreeCall.shared.dropDictation()
+                Task { await HandsFreeCall.shared.end() }
+            }
     }
 
     private func bar(_ content: Content) -> some View {

@@ -294,16 +294,18 @@ struct StopReadingButton: View {
                 AnswerSpeaker.shared.stop()
             } label: {
                 // With Reduce Motion the ember holds still, so the words say what's happening.
-                if reduceMotion {
-                    Label("Reading aloud. Stop", systemImage: "speaker.slash.fill")
-                } else {
-                    Image(systemName: "speaker.slash.fill")
-                        .imageScale(.large)
-                        .accessibilityLabel("Stop reading aloud")
-                }
+                Label(reduceMotion ? "Reading aloud. Stop" : "Stop reading", systemImage: "speaker.slash.fill")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Color.primary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    // Solid, not glass: small words on glass fail the contrast audit.
+                    .background(Brand.tileWash, in: .capsule)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
-            .tint(.primary)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Stop reading aloud")
         }
     }
 }
