@@ -33,9 +33,10 @@ import Testing
     @Test func addingToOneCollectionOnBothKeepsBoth() async throws {
         let zone = FakePrivateZone(account: "sam")
         var vault = OwnDevicesTests.samsVault()
-        let set = try #require(vault.collections.add(ItemCollection(name: "Garden builds", owner: "Ottilie", items: [
+        let set = ItemCollection(name: "Garden builds", owner: "Ottilie", items: [
             CollectionItem(name: "Rose"), CollectionItem(name: "Tulip"), CollectionItem(name: "Fern")
-        ])))
+        ])
+        vault.collections.add(set)
         var (phone, pad) = try await OwnDevicesTests.inStep(zone, phone: vault)
         #expect(pad.vault.collections.collections.first?.items.map(\.name) == ["Rose", "Tulip", "Fern"])
 
