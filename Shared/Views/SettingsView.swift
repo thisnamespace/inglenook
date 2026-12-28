@@ -399,7 +399,11 @@ struct SettingsView: View {
             .opensAskedSettingsScreen()
             .navigationTitle("Settings")
             .sheet(isPresented: $showGuide) { OnboardingView(fromSettings: true) }
-            .confirmationDialog("Erase everything Inglenook has stored on this device?", isPresented: $confirmErase, titleVisibility: .visible) {
+            // An alert, not a confirmation dialog: on an iPhone the dialog opened as a popover with
+            // no Cancel, its arrow at the row above (simulator check, 28 Dec 2026). The way out of
+            // erasing everything should be a button.
+            .alert("Erase everything Inglenook has stored on this device?", isPresented: $confirmErase) {
+                Button("Cancel", role: .cancel) {}
                 Button("Erase", role: .destructive) { Task { await model.eraseEverythingIfOwnerAgrees() } }
             } message: {
                 Text("People, meals, collections, gift ideas, stars, check-ins, conversations, settings and AI keys are all deleted. If you want to keep them, make an encrypted copy first. Your calendars, reminders and photos are not touched.")
