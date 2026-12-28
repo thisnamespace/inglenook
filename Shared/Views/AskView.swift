@@ -610,10 +610,13 @@ struct ConversationThread: View {
     private func send() {
         let text = question
         guard !thinking, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        // Pasted words go as handed over, like a capture: amounts out, changes wait (answer 109).
+        let pasted = model.askDraftPasted
         question = ""
+        model.askDraftPasted = false
         // The keyboard goes, so the answer and its Confirm and Skip are not behind it.
         typing = false
-        sendUnlessDistressed(text) { Task { await model.say(text) } }
+        sendUnlessDistressed(text) { Task { await model.say(text, handedOver: pasted) } }
     }
 
     /// Sends, unless `DistressCheck` spots the words: then the card shows, and sends only if the

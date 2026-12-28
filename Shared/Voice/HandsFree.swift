@@ -110,6 +110,11 @@ final class HandsFreeCall {
     }
 
     /// The box holds other words now, typed or sent: stop, and leave them alone.
+    /// Whether the box's words are what dictation or a spoken conversation just put there.
+    func wrote(_ text: String) -> Bool {
+        isOn || (dictating && dictated?.wasChanged(to: text) == false)
+    }
+
     func boxChanged(to text: String) {
         guard dictating, dictated?.wasChanged(to: text) == true else { return }
         dropDictation()
