@@ -172,9 +172,21 @@ extension AppModel {
         }
     }
 
-    /// An approved phone lets a joining device in, after both people compared the code.
-    func approveFamilyJoin(_ join: FamilyPendingJoin, as approval: FamilyApproval, codeCompared: Bool) async -> String? {
-        await changeFamily { try $0.replica?.approve(join, as: approval, codeCompared: codeCompared) }
+    /// An approved phone lets a joining device in, given the last ten digits of its code as typed
+    /// here. Not through `changeFamily`, which drops a change that was refused: a wrong try is kept in
+    /// the vault, so closing Inglenook doesn't give more of them, and the fifth is sent as a refusal.
+    func approveFamilyJoin(_ join: FamilyPendingJoin, as approval: FamilyApproval, typed: String) async -> String? {
+        guard var family = vault.family else { return FamilyWords.notInFamily }
+        var refusal: String?
+        do {
+            try family.replica?.approve(join, as: approval, typed: typed)
+        } catch {
+            refusal = FamilyWords.words(for: error)
+        }
+        let settled = family
+        update { $0.family = settled }
+        if !settled.pendingJoins.contains(where: { $0.id == join.id }) { await syncFamily() }
+        return refusal
     }
 
     func declineFamilyJoin(_ join: FamilyPendingJoin) async -> String? {

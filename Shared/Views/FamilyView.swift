@@ -2,8 +2,8 @@ import InglenookCore
 import SwiftUI
 
 /// Settings, Devices and family, Family (stage 3, switched off in this build): start a family or join
-/// one from an invite, compare the 40-digit safety code, let a device in, ask who is who on this
-/// phone, answer requests from the other adult, and leave or stop. Nothing of the family's is
+/// one from an invite, compare the 40-digit safety code, let a device in by typing the last ten of
+/// its digits, ask who is who on this phone, answer requests from the other adult, and leave or stop. Nothing of the family's is
 /// shown until this phone is approved.
 struct FamilyView: View {
     @Environment(AppModel.self) private var model
@@ -99,12 +99,13 @@ private struct FamilyStartSection: View {
 private struct FamilyJoiningSection: View {
     @Environment(AppModel.self) private var model
     @Binding var problem: String?
+    @State private var confirmingStop = false
 
     var body: some View {
         Section {
             if let code = model.vault.family?.safetyCode {
-                FamilySafetyCodeText(code: code)
-                Button("It's the same on both phones") { Task { problem = await model.confirmFamilyCode(code) } }
+                SafetyCodeText(code: code)
+                Button("The codes match") { Task { problem = await model.confirmFamilyCode(code) } }
                 Button("Sync now") { Task { await model.syncFamily() } }
                     .disabled(model.familyActivity.syncing)
             } else {
@@ -112,25 +113,20 @@ private struct FamilyJoiningSection: View {
                 Button("Try again") { Task { await model.syncFamily() } }
                     .disabled(model.familyActivity.syncing)
             }
+            Button("Stop joining", role: .destructive) { confirmingStop = true }
+                .disabled(model.familyActivity.syncing)
         } header: {
             SectionHeader("Compare the code")
         } footer: {
-            FooterText("Look at the code on the phone that lets you in, side by side or on FaceTime. Tap only if every digit is the same. If it isn't, don't join: someone else may be in the way.")
+            FooterText("The phone that lets you in shows the first six groups of this code. Compare them side by side or on FaceTime, and read out the last two for them to type. Tap The codes match only if all six are the same. If they aren't, don't join: someone else may be in the way.")
         }
         .lookRows()
-    }
-}
-
-/// The 40 digits, in eight groups of five.
-struct FamilySafetyCodeText: View {
-    let code: String
-
-    var body: some View {
-        Text(code)
-            .font(.title3.monospacedDigit())
-            .textSelection(.enabled)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityLabel("Safety code: " + code.split(separator: " ").joined(separator: ", "))
+        .confirmationDialog("Stop joining?", isPresented: $confirmingStop, titleVisibility: .visible) {
+            Button("Stop joining", role: .destructive) { Task { problem = await model.leaveFamily() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("To ask again, open the invite again from Messages or Mail. You may need a new one.")
+        }
     }
 }
 
@@ -269,6 +265,7 @@ private struct FamilyMemberSections: View {
                 removing = nil
                 Task { problem = await model.removeFromFamily(member.id) }
             }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text(removing?.role == .child ? "They go from every adult's phone." : FamilyRules.removeWarning)
         }
@@ -350,6 +347,7 @@ private struct FamilyMemberSections: View {
         .lookRows()
         .confirmationDialog("Change the family's keys?", isPresented: $confirmingKeys, titleVisibility: .visible) {
             Button("Change keys") { Task { problem = await model.changeFamilyKeys() } }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text(FamilyRules.changeKeysNote)
         }
@@ -365,27 +363,30 @@ private struct FamilyMemberSections: View {
         .lookRows()
         .confirmationDialog(organiser ? "Stop the family?" : "Leave the family?", isPresented: $confirmingLeave, titleVisibility: .visible) {
             Button(organiser ? "Stop the family" : "Leave", role: .destructive) { Task { problem = await model.leaveFamily() } }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text(organiser ? FamilyRules.stopWarning : FamilyRules.removeWarning)
         }
     }
 }
 
-/// "Alex's iPhone wants to join": the code to compare, then who they are.
+/// "Alex's iPhone wants to join": six groups to compare, the last two to type, then who they are.
 private struct FamilyApproveSection: View {
     @Environment(AppModel.self) private var model
     let join: FamilyPendingJoin
     @Binding var problem: String?
-    @State private var compared = false
+    @State private var typed = ""
+    /// Said beside the field while the request is here, and in `problem` once it was turned down.
+    @State private var refusal: String?
     @State private var adult: UUID?
     @State private var colour: FamilyColour = .blue
 
     var body: some View {
         Section {
-            if let code = model.vault.family?.replica?.safetyCode(for: join) {
-                FamilySafetyCodeText(code: code)
+            if let shown = model.vault.family?.replica?.codeToCompare(for: join) {
+                SafetyCodeEntry(shown: shown, deviceName: join.details.deviceName, typed: $typed)
             }
-            Toggle("The code is the same on both phones", isOn: $compared)
+            if let refusal { NoticeRow(refusal, kind: .problem) }
             Picker("Who is it", selection: $adult) {
                 Text("Someone new: \(join.details.memberName)").tag(UUID?.none)
                 ForEach(model.vault.family?.replica?.adults ?? []) { member in
@@ -395,19 +396,29 @@ private struct FamilyApproveSection: View {
             if adult == nil { FamilyColourPicker(colour: $colour) }
             Button("Let them in") {
                 let approval: FamilyApproval = adult.map { .deviceOf($0) } ?? .newAdult(colour)
-                Task { problem = await model.approveFamilyJoin(join, as: approval, codeCompared: compared) }
+                let digits = typed
+                // Cleared, so a second tap can't use up another try on the same digits.
+                typed = ""
+                Task { show(await model.approveFamilyJoin(join, as: approval, typed: digits)) }
             }
-            .disabled(!compared)
+            .disabled(!TypedCode.isComplete(typed))
             Button("Turn down", role: .destructive) { Task { problem = await model.declineFamilyJoin(join) } }
         } header: {
             SectionHeader(join.title)
         } footer: {
-            FooterText("Compare every digit with the other phone, side by side or on FaceTime. If they differ, turn it down: someone else may be in the way.")
+            FooterText("Compare the six groups with the other phone, side by side or on FaceTime, and ask them to read out the last two. If any differ, turn it down: someone else may be in the way. Five wrong tries at the last ten digits turn it down too.")
         }
         .lookRows()
         .onAppear {
             // Their own other device, such as an iPad, is suggested when the name matches.
             adult = model.vault.family?.replica?.adults.first { $0.name == join.details.memberName }?.id
         }
+    }
+
+    private func show(_ words: String?) {
+        let waiting = model.vault.family?.pendingJoins.contains { $0.id == join.id } == true
+        refusal = waiting ? words : nil
+        problem = waiting ? nil : words
+        if let words { AccessibilityNotification.Announcement(words).post() }
     }
 }

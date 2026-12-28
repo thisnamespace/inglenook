@@ -156,6 +156,8 @@ public struct OwnDeviceState: Codable, Sendable, Equatable {
     /// Parts that couldn't be sent, by section, with the reason (too large).
     public internal(set) var refused: [String: String] = [:]
     public internal(set) var lastSynced: Date?
+    /// Wrong tries at typing a new device's code (`TypedCode`).
+    var codeTries = CodeTries()
     /// Set while this device's claim to found the zone is on its way. Not kept: a claim that
     /// outlives a sync went through.
     var founding = false
@@ -171,7 +173,7 @@ public struct OwnDeviceState: Codable, Sendable, Equatable {
     enum CodingKeys: String, CodingKey {
         case deviceID, deviceKeyRaw, changeToken, deviceName, phase, keys, highestEpoch, trusted, zoneDeviceKeys, joins, joinSealedTo
         case heldKeys, devices, sections, held, newerVersion, outbox, deletions, rotationExcluding, claimedExcluding
-        case seenSelf, adopted, refused, lastSynced
+        case seenSelf, adopted, refused, lastSynced, codeTries
     }
 
     public init(from decoder: Decoder) throws {
@@ -200,6 +202,7 @@ public struct OwnDeviceState: Codable, Sendable, Equatable {
         adopted = (try? c.decodeIfPresent(Bool.self, forKey: .adopted)) ?? false
         refused = (try? c.decodeIfPresent([String: String].self, forKey: .refused)) ?? [:]
         lastSynced = try? c.decodeIfPresent(Date.self, forKey: .lastSynced)
+        codeTries = (try? c.decodeIfPresent(CodeTries.self, forKey: .codeTries)) ?? CodeTries()
         // A device that thought it was in step but has no key would sync nothing: it asks again
         // instead, from the start, and the zone's copy wins over nothing.
         if phase == .member, keys.isEmpty {
@@ -238,6 +241,7 @@ public struct OwnDeviceState: Codable, Sendable, Equatable {
         try c.encode(adopted, forKey: .adopted)
         try c.encode(refused, forKey: .refused)
         try c.encodeIfPresent(lastSynced, forKey: .lastSynced)
+        try c.encode(codeTries, forKey: .codeTries)
     }
 }
 
