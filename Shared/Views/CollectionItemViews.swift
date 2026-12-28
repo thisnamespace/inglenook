@@ -187,12 +187,13 @@ struct CollectionItemView: View {
     /// left as it was.
     private func saveWords() {
         guard let item else { return }
-        let typedName = ProfileText.oneLine(name), typedCode = code.trimmingCharacters(in: .whitespaces)
+        // One line, and no longer than a name may be.
+        let typedName = CollectionItem(name: name).name, typedCode = code.trimmingCharacters(in: .whitespaces)
         let typedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
         let read = ProductCode(printed: typedCode)
         codeProblem = !typedCode.isEmpty && read == nil
         var next = item
-        if !typedName.isEmpty { next.name = String(typedName.prefix(CollectionItem.maxNameLength)) }
+        if !typedName.isEmpty { next.name = typedName }
         if !codeProblem { next.code = read }
         next.note = typedNote.isEmpty ? nil : String(typedNote.prefix(CollectionItem.maxNoteLength))
         guard next != item else { return }
