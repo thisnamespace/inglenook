@@ -18,8 +18,9 @@ import Crypto
 //   so a sealed item moved to another record, or replayed under another epoch, fails to open.
 // - The safety code is 40 digits worked out from every device's public key. Two people compare it
 //   in person or on FaceTime, so no one, Apple included, can slip in a key. It is that long because
-//   someone in the middle can try key after key until two short codes match; 40 digits puts that
-//   out of reach.
+//   someone in the middle can try key after key until two short codes match; 40 digits, each code
+//   taking 5,200 rounds of hashing, puts that out of reach. The approving device asks for the last
+//   ten digits to be typed, so it checks what the person read and not only a tap (`TypedCode`).
 //
 // CryptoKit on Apple platforms; swift-crypto's `Crypto` on Linux, which has the same API and HPKE.
 
@@ -244,26 +245,52 @@ public struct FamilyWrappedKey: Codable, Sendable, Hashable {
     }
 }
 
-/// The 40 digits both phones show when a device joins. Worked out from every device's public key,
-/// sorted, so the order doesn't matter and changing any key changes the code.
+/// The 40 digits worked out when a device joins, from every device's public key, sorted, so the
+/// order doesn't matter and changing any key changes the code. The new device shows them all. The
+/// device that approves it shows the first six groups and asks for the rest (`TypedCode`).
 ///
 /// Someone between the two phones can make key pairs until two codes match, and with two codes
 /// to play with that takes about the square root of the number of possible codes. Eight digits
-/// would fall in seconds. Forty digits is 132 bits, so about 2^66 key pairs.
+/// would fall in seconds. Forty digits is 132 bits, so about 2^66 key pairs, and `rounds` makes
+/// each one cost 5,200 hashes to try.
 public enum FamilySafetyCode {
-    // v2: 40 digits from SHA-512. v1 was 8 digits and never used by a family.
+    // v3: 40 digits from 5,200 rounds of SHA-512. v2 was one round and v1 was 8 digits. Neither was
+    // ever used by a family.
     static let label = SealedKeyPurpose.family.codeLabel
     public static let groupCount = 8
     public static let digitsPerGroup = 5
+    /// As many as Signal's safety numbers take: a few milliseconds once, for the person comparing.
+    static let rounds = 5_200
+
+    /// Codes already worked out. The screens ask for one each time they redraw.
+    private static let cache = SafetyCodeCache()
 
     /// Eight groups of five digits, such as ["40312", "59781", ...].
     public static func groups(for publicKeys: [Data], purpose: SealedKeyPurpose = .family) throws -> [String] {
         guard !publicKeys.isEmpty, publicKeys.allSatisfy({ $0.count == 32 }) else { throw FamilyCryptoError.badKey }
         let sorted = Set(publicKeys).sorted { $0.lexicographicallyPrecedes($1) }
+        return cache.groups(for: SafetyCodeCache.Question(purpose: purpose, sortedKeys: sorted)) {
+            derive(from: sorted, purpose: purpose)
+        }
+    }
+
+    /// The first round hashes the label, how many keys there are and the keys. Each later round
+    /// hashes the last one's result with the keys again, so no part of the work can be done ahead
+    /// for keys not yet chosen.
+    static func derive(from sortedKeys: [Data], purpose: SealedKeyPurpose) -> [String] {
+        var keys = Data()
+        for key in sortedKeys { keys.append(key) }
         var input = purpose.codeLabel
-        input.append(contentsOf: FamilyKey.bigEndian(UInt32(sorted.count)))
-        for key in sorted { input.append(key) }
-        let hash = Array(SHA512.hash(data: input))
+        input.append(contentsOf: FamilyKey.bigEndian(UInt32(sortedKeys.count)))
+        input.append(keys)
+        var digest = SHA512.hash(data: input)
+        for _ in 1..<rounds {
+            var hasher = SHA512()
+            digest.withUnsafeBytes { hasher.update(bufferPointer: $0) }
+            hasher.update(data: keys)
+            digest = hasher.finalize()
+        }
+        let hash = Array(digest)
         // Five bytes a group, as Signal's safety numbers do: 2^40 is so much larger than 100,000
         // that the remainder is as good as evenly spread.
         return (0..<groupCount).map { group in
@@ -281,6 +308,38 @@ public enum FamilySafetyCode {
     /// For the screen: "40312 59781 ...", read out a group at a time.
     public static func display(for publicKeys: [Data], purpose: SealedKeyPurpose = .family) throws -> String {
         try groups(for: publicKeys, purpose: purpose).joined(separator: " ")
+    }
+}
+
+/// The last few safety codes worked out, by their keys and purpose. Public keys and the digits made
+/// from them, in memory only.
+final class SafetyCodeCache: @unchecked Sendable {
+    struct Question: Hashable {
+        var purpose: SealedKeyPurpose
+        var sortedKeys: [Data]
+    }
+
+    private let limit: Int
+    // Everything below is read and written only while holding the lock.
+    private let lock = NSLock()
+    private var known: [Question: [String]] = [:]
+    private var oldestFirst: [Question] = []
+
+    init(limit: Int = 16) { self.limit = limit }
+
+    /// The groups for these keys, worked out only if they aren't known. The work is done outside
+    /// the lock, so one slow code never holds up another.
+    func groups(for question: Question, work: () -> [String]) -> [String] {
+        lock.lock()
+        let found = known[question]
+        lock.unlock()
+        if let found { return found }
+        let groups = work()
+        lock.lock()
+        defer { lock.unlock() }
+        if known.updateValue(groups, forKey: question) == nil { oldestFirst.append(question) }
+        if oldestFirst.count > limit { known[oldestFirst.removeFirst()] = nil }
+        return groups
     }
 }
 
@@ -304,8 +363,8 @@ public enum SealedKeyPurpose: Sendable, Hashable, CaseIterable {
     /// The label at the start of the safety code's hash.
     var codeLabel: Data {
         switch self {
-        case .family: Data("homebase-safety-code-v2".utf8)
-        case .ownDevices: Data("inglenook-own-devices-code-v1".utf8)
+        case .family: Data("homebase-safety-code-v3".utf8)
+        case .ownDevices: Data("inglenook-own-devices-code-v2".utf8)
         }
     }
 }

@@ -47,9 +47,9 @@ struct FamilyCryptoTests {
     }
 
     @Test func safetyCodeVector() throws {
-        #expect(try FamilySafetyCode.digits(for: [Self.alicePublic, Self.bobPublic]) == "5738384204525532291516185931677517220848")
-        #expect(try FamilySafetyCode.display(for: [Self.alicePublic]) == "84006 55906 99412 45717 71240 85156 37935 38096")
-        #expect(try FamilySafetyCode.display(for: [Self.alicePublic, Self.bobPublic]) == "57383 84204 52553 22915 16185 93167 75172 20848")
+        #expect(try FamilySafetyCode.digits(for: [Self.alicePublic, Self.bobPublic]) == "8889880847886057586654247066584006186888")
+        #expect(try FamilySafetyCode.display(for: [Self.alicePublic]) == "97815 05136 12990 76297 14860 24090 93235 75396")
+        #expect(try FamilySafetyCode.display(for: [Self.alicePublic, Self.bobPublic]) == "88898 80847 88605 75866 54247 06658 40061 86888")
         // 40 digits: long enough that nobody in the middle can make two codes match by trying keys.
         #expect(try FamilySafetyCode.digits(for: [Self.alicePublic]).count == 40)
     }
