@@ -345,10 +345,19 @@ private struct RecoveryCodeView: View {
     var body: some View {
         Form {
             Section {
-                Text(code.shown)
+                // On one line where it fits, else two groups or one to a line: the text's own
+                // wrapping broke a group in two at the largest size ("4WS" / "4C", 28 Dec 2026),
+                // and a code copied down wrong locks the family out.
+                ViewThatFits(in: .horizontal) {
+                    Text(code.shown)
+                    lines(of: 2)
+                    lines(of: 1)
+                }
                     .font(.title3.monospaced())
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isStaticText)
                     .privacySensitive()
                     // Letter by letter, so it can be written down from VoiceOver.
                     .accessibilityLabel("Recovery code: " + code.shown.map(String.init).joined(separator: " "))
@@ -369,6 +378,18 @@ private struct RecoveryCodeView: View {
         .lookPage()
         .navigationTitle("Keep this code")
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: done).disabled(!kept) } }
+    }
+
+    /// The code's groups, `each` to a line, joined as they are on one line.
+    private func lines(of each: Int) -> some View {
+        let groups = code.shown.split(separator: "-").map(String.init)
+        let rows = stride(from: 0, to: groups.count, by: each).map { start in
+            groups[start..<min(start + each, groups.count)].joined(separator: "-")
+                + (start + each < groups.count ? "-" : "")
+        }
+        return VStack(alignment: .leading, spacing: 2) {
+            ForEach(rows, id: \.self) { Text($0).fixedSize() }
+        }
     }
 }
 
