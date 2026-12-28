@@ -1374,7 +1374,9 @@ final class AccessibilityAuditTests: XCTestCase {
         }
         app.swipeUp()
         settle(app)
-        try auditAtLargeText(app, "Shopping list, by shop", into: &findings)
+        // One check at a time: on an iPhone at this size the four together still didn't finish in
+        // the audit's time with the keyboard away (28 Dec 2026).
+        try auditAtLargeText(app, "Shopping list, by shop", into: &findings, oneAtATime: true)
 
         tapWhenVisible(app.buttons["Waitrose, 1 to buy"].firstMatch, in: app)
         settle(app)
@@ -1662,10 +1664,14 @@ final class AccessibilityAuditTests: XCTestCase {
     /// for the same reason.
     @MainActor
     private func auditAtLargeText(_ app: XCUIApplication, _ screen: String, into findings: inout [String],
-                                  only: ((String) -> Bool)? = nil) throws {
+                                  only: ((String) -> Bool)? = nil, oneAtATime: Bool = false) throws {
         findings += try auditOnce(app, screen, for: .contrast, only: only)
-        findings += try auditOnce(app, screen, for: [.hitRegion, .sufficientElementDescription, .textClipped, .elementDetection],
-                                  only: only)
+        let rest: [XCUIAccessibilityAuditType] = [.hitRegion, .sufficientElementDescription, .textClipped, .elementDetection]
+        if oneAtATime {
+            for type in rest { findings += try auditOnce(app, screen, for: type, only: only) }
+        } else {
+            findings += try auditOnce(app, screen, for: XCUIAccessibilityAuditType(rest), only: only)
+        }
     }
 
     /// One audit of the screen as it is now, with the findings Inglenook can't act on left out.
