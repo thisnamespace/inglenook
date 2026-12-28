@@ -182,7 +182,7 @@ public struct FamilyReplica: Codable, Sendable {
         case deviceID, deviceKeyRaw, memberID, isOrganiser, phase, joinDetails, keys, highestEpoch, claimWaits, trusted, removedDevices
         case seenSelf, leaving, claimedExcluding, entries, held, newerVersion, zoneDeviceKeys, joinRecords, heldKeys, outbox, deletions
         case accounts, joinCreators, leavingShare, rotationExcluding, vouched, vouchedEpoch, spaceGoneSince, needsVerification
-        case changeToken, keptHere, lastSynced
+        case changeToken, keptHere, lastSynced, codeTries
     }
 
     /// Only what makes this phone who it is has to be there. Everything else decodes on its own, so a
@@ -234,6 +234,7 @@ public struct FamilyReplica: Codable, Sendable {
         needsVerification = (try? c.decodeIfPresent(Bool.self, forKey: .needsVerification)) ?? false
         keptHere = try? c.decodeIfPresent(Set<String>.self, forKey: .keptHere)
         lastSynced = try? c.decodeIfPresent(Date.self, forKey: .lastSynced)
+        codeTries = try? c.decodeIfPresent(CodeTries.self, forKey: .codeTries)
         // In the family with no key: the next sync reads its wrapped keys again.
         if phase == .member, storedKeys.isEmpty { whole = false }
         if whole {
