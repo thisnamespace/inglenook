@@ -127,13 +127,17 @@ extension AppModel {
         return matched
     }
 
-    /// Approves a new device once the codes matched. Throws `OwnDeviceError` with the words to show.
-    func approveOwnDevice(_ join: OwnDevicePendingJoin, code: String) throws {
+    /// Approves a new device, given the last ten digits of its code as typed here. Throws
+    /// `OwnDeviceError` with the words to show. A wrong try is kept in the vault, so closing
+    /// Inglenook doesn't give more of them, and the fifth sends the refusal to the other devices.
+    func approveOwnDevice(_ join: OwnDevicePendingJoin, typed: String) throws {
         guard var own = editableOwnDevices else { throw OwnDeviceError.notReady(Self.waitForSync) }
-        try own.approve(join, code: code)
-        let approved = own
-        update { $0.ownDevices = approved }
-        syncOwnDevicesIfOn()
+        var refusal: (any Error)?
+        do { try own.approve(join, typed: typed) } catch { refusal = error }
+        let settled = own
+        update { $0.ownDevices = settled }
+        if !settled.pendingJoins.contains(where: { $0.id == join.id }) { syncOwnDevicesIfOn() }
+        if let refusal { throw refusal }
     }
 
     func declineOwnDevice(_ join: OwnDevicePendingJoin) {

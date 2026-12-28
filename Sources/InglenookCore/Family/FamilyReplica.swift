@@ -107,6 +107,8 @@ public struct FamilyReplica: Codable, Sendable {
     /// Meals and recipes changed here that couldn't be shared, by record name: the family's older copy must not replace them.
     var keptHere: Set<String>?
     public private(set) var lastSynced: Date?
+    /// Wrong tries at typing a new phone's code (`TypedCode`).
+    var codeTries: CodeTries?
 
     // MARK: Starting and joining
 
@@ -177,23 +179,27 @@ public struct FamilyReplica: Codable, Sendable {
         guard phase == .member, let key = try? deviceKey() else { return [] }
         let approved = liveDeviceKeys
         return joinRecords.values.compactMap { request in
-            guard approved[request.deviceID] == nil, let details = request.open(with: key, as: deviceID) else { return nil }
+            guard approved[request.deviceID] == nil, hasTriesLeft(request.deviceID), let details = request.open(with: key, as: deviceID) else { return nil }
             return FamilyPendingJoin(deviceID: request.deviceID, publicKey: request.publicKey, details: details)
         }.sorted { $0.details.deviceName < $1.details.deviceName }
     }
 
-    /// The code this phone shows beside a request, from every approved device's key and the new one.
-    public func safetyCode(for join: FamilyPendingJoin) -> String? {
+    /// The whole code for a request, from every approved device's key and the new one. Not public:
+    /// the screen shows only part of it (`codeToCompare`).
+    func safetyCode(for join: FamilyPendingJoin) -> String? {
         try? FamilySafetyCode.display(for: Array(liveDeviceKeys.values) + [join.publicKey])
     }
 
     /// Approves a joining device, once both people have compared the code. Any approved device may.
-    public mutating func approve(_ join: FamilyPendingJoin, as approval: FamilyApproval, codeCompared: Bool, now: Date = Date()) throws {
+    /// `typed` is the last ten digits, read from the new phone. A wrong try is counted here, so keep
+    /// this replica when it throws too (`checkTyped`).
+    public mutating func approve(_ join: FamilyPendingJoin, as approval: FamilyApproval, typed: String, now: Date = Date()) throws {
         guard phase == .member, let key = currentKey else { throw FamilyReplicaError.notReady("This phone isn't in the family yet.") }
         let decision = FamilyRules.mayApprove(joining: join.deviceID, role: .adult, by: deviceID,
                                               approvedDevices: Set(liveDeviceKeys.keys), removedDevices: removedDevices,
-                                              safetyCodeCompared: codeCompared)
+                                              safetyCodeCompared: !TypedCode.digits(typed).isEmpty)
         if case .refused(let reason) = decision { throw FamilyReplicaError.refused(reason) }
+        try checkTyped(typed, for: join)
         let device = FamilyDevice(id: join.deviceID, name: Self.clipped(join.details.deviceName, FamilyDevice.maxNameLength), publicKey: join.publicKey)
         var member: FamilyMember
         switch approval {

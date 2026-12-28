@@ -207,27 +207,27 @@ extension OwnDeviceState {
         guard phase == .member, let key = try? deviceKey() else { return [] }
         let approved = liveDevices
         return joins.values.compactMap { join in
-            guard approved[join.deviceID] == nil, join.publicKey.count == FamilyDevice.publicKeyLength,
+            guard approved[join.deviceID] == nil, !codeTries.isSpent(for: join.deviceID), join.publicKey.count == FamilyDevice.publicKeyLength,
                   let name = join.open(with: key, as: deviceID) else { return nil }
             return OwnDevicePendingJoin(deviceID: join.deviceID, publicKey: join.publicKey, name: name.isEmpty ? "A device" : name)
         }.sorted { ($0.name, $0.deviceID.uuidString) < ($1.name, $1.deviceID.uuidString) }
     }
 
-    /// The code this device shows beside a request, from every approved device's key and the new one.
-    public func safetyCode(for join: OwnDevicePendingJoin) -> String? {
+    /// The whole code for a request, from every approved device's key and the new one. Not public:
+    /// the screen shows only part of it (`codeToCompare`).
+    func safetyCode(for join: OwnDevicePendingJoin) -> String? {
         try? FamilySafetyCode.display(for: Array(liveDevices.values) + [join.publicKey], purpose: .ownDevices)
     }
 
-    /// Approves a new device once the person has compared the code on both. `code` is the code
-    /// they compared; it must be this device's code for that request, or nothing changes.
-    public mutating func approve(_ join: OwnDevicePendingJoin, code: String) throws {
+    /// Approves a new device once the person has compared the code on both. `typed` is the last ten
+    /// digits, read from the new device: they must end this device's code for that request. A wrong
+    /// try is counted here, so keep this state when it throws too (`checkTyped`).
+    public mutating func approve(_ join: OwnDevicePendingJoin, typed: String) throws {
         guard phase == .member, let key = currentKey else { throw OwnDeviceError.notReady("This device isn't in step yet.") }
         guard join.deviceID != deviceID, liveDevices[join.deviceID] == nil else {
             throw OwnDeviceError.refused("That device is in step already.")
         }
-        guard let expected = safetyCode(for: join), Self.digits(expected) == Self.digits(code) else {
-            throw OwnDeviceError.refused("The codes don't match, so the device wasn't added. Check you're looking at your own device, and try again.")
-        }
+        try checkTyped(typed, for: join)
         guard liveDevices.count < Self.maxDevices else {
             throw OwnDeviceError.refused("You have \(Self.maxDevices) devices in step already. Remove one first.")
         }
