@@ -233,22 +233,22 @@ import Testing
         var combine = OwnDeviceCombine(mineWins: true)
         let spent = combine.combine(base: try Self.value("{\"spent\":{\"Ella\":10}}"), mine: try Self.value("{\"spent\":{\"Ella\":15}}"),
                                     theirs: try Self.value("{\"spent\":{\"Ella\":12,\"Pip\":3}}"))
-        #expect(spent == (try Self.value("{\"spent\":{\"Ella\":17,\"Pip\":3}}")))
+        #expect(try spent == Self.value("{\"spent\":{\"Ella\":17,\"Pip\":3}}"))
         // Two different choices, each with its details, can't be both.
         var whole = OwnDeviceCombine(mineWins: false, whole: true)
         let start = whole.combine(base: try Self.value("{\"start\":{\"home\":{}}}"), mine: try Self.value("{\"start\":{\"ask\":{}}}"),
                                   theirs: try Self.value("{\"start\":{\"place\":{\"name\":\"Gran's\"}}}"))
-        #expect(start == (try Self.value("{\"start\":{\"place\":{\"name\":\"Gran's\"}}}")))
+        #expect(try start == Self.value("{\"start\":{\"place\":{\"name\":\"Gran's\"}}}"))
     }
 
     @Test func anOrderChangedOnOneDeviceIsKeptWithTheOthersAdditions() throws {
         func list(_ words: [String]) throws -> JSONValue { try Self.value(String(decoding: JSONEncoder().encode(words), as: UTF8.self)) }
         var combine = OwnDeviceCombine(mineWins: true)
-        #expect(combine.combine(base: try list(["a", "b", "c"]), mine: try list(["c", "a", "b"]), theirs: try list(["a", "b", "x", "c"]))
-            == (try list(["c", "a", "b", "x"])))
+        let moved = combine.combine(base: try list(["a", "b", "c"]), mine: try list(["c", "a", "b"]), theirs: try list(["a", "b", "x", "c"]))
+        #expect(try moved == list(["c", "a", "b", "x"]))
         var other = OwnDeviceCombine(mineWins: true)
-        #expect(other.combine(base: try list(["a", "b"]), mine: try list(["a", "b", "y"]), theirs: try list(["b", "a"]))
-            == (try list(["b", "y", "a"])))
+        let movedThere = other.combine(base: try list(["a", "b"]), mine: try list(["a", "b", "y"]), theirs: try list(["b", "a"]))
+        #expect(try movedThere == list(["b", "y", "a"]))
     }
 
     @Test func aVaultSaysTheSameWhateverOrderItsSetsComeOut() throws {
