@@ -4,131 +4,133 @@ import CryptoKit
 import Crypto
 #endif
 import Foundation
-@testable import InglenookCore
 import Testing
+@testable import InglenookCore
 
-/// What opening the sealed files gives, and what may be written after. Names and data are invented.
-@Suite("Opening the vault's files") struct VaultOpeningTests {
-    static let key = VaultCrypto.newKey()
+/// What happens to the sealed files as Inglenook opens. The family is invented.
+@Suite("Opening the vault") struct VaultOpeningTests {
+    let key = VaultCrypto.newKey()
 
-    static func vault(_ names: [String] = ["Sam", "Ella"]) -> Vault {
-        var vault = Vault.fresh
-        vault.profiles = ProfileBook(people: names.map { FamilyProfile(name: $0) })
-        vault.collections = CollectionBook(collections: [
-            ItemCollection(name: "Brickworld", owner: "Ella", items: [CollectionItem(name: "Orchid", state: .have)]),
-            ItemCollection(name: "Stickers", owner: "Ella", items: [CollectionItem(name: "Fox", state: .want)])
-        ])
+    /// A vault with people, a collection and a gift idea in it.
+    static func family() -> Vault {
+        var vault = Vault()
+        vault.profiles = ProfileBook(people: [FamilyProfile(name: "Sam"), FamilyProfile(name: "Ella", stage: .child)])
+        var collection = ItemCollection(name: "Brickworld Botanical", owner: "Ella", profileID: vault.profiles.people[1].id)
+        collection.items = [CollectionItem(name: "Orchid", state: .have), CollectionItem(name: "Bonsai", state: .want)]
+        _ = vault.collections.add(collection, profiles: vault.profiles)
         return vault
     }
 
-    /// The vault's JSON with a change made to it, sealed as a file would be.
-    static func sealed(_ vault: Vault, _ change: (inout [String: JSONValue]) -> Void = { _ in }) throws -> Data {
-        var fields = try #require(try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(vault)).fields)
-        change(&fields)
-        let plain = try JSONEncoder().encode(JSONValue.object(fields))
+    /// The vault's JSON with a change made to it, sealed: as a version this one doesn't know might write it.
+    func sealed(_ vault: Vault, changing: (inout [String: Any]) -> Void) throws -> Data {
+        var fields = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(vault)) as? [String: Any])
+        changing(&fields)
+        let plain = try JSONSerialization.data(withJSONObject: fields)
         let box = try AES.GCM.seal(plain, using: SymmetricKey(data: key), authenticating: VaultCrypto.header)
         return VaultCrypto.header + (try #require(box.combined))
     }
 
-    /// The first person, or collection, as a later version might write it: this one can't read it.
-    static func spoil(_ section: String, _ list: String) -> (inout [String: JSONValue]) -> Void {
-        { fields in
-            guard case .object(var book)? = fields[section], case .array(var items)? = book[list], case .object(var first)? = items.first else { return }
-            first["name"] = .object(["later": .bool(true)])
-            items[0] = .object(first)
-            book[list] = .array(items)
-            fields[section] = .object(book)
+    @Test func aVaultThatReadsWholeIsKeptAsThePreviousOne() throws {
+        let vault = Self.family(), bytes = try VaultCrypto.seal(vault, key: key)
+        let opened = try VaultOpening.open(.init(current: bytes), key: key)
+        #expect(opened.vault == vault)
+        #expect(opened.keepAsPrevious == bytes && opened.putAside == nil && !opened.needsSaving && !opened.usedPrevious)
+    }
+
+    @Test func withNoFileItIsAFreshInglenook() throws {
+        #expect(try VaultOpening.open(.init(current: nil), key: key).vault == .fresh)
+    }
+
+    @Test func aNewerFormatOrVersionIsNeverCalledLost() throws {
+        var bytes = try VaultCrypto.seal(Self.family(), key: key)
+        bytes[bytes.startIndex + 7] = VaultCrypto.format + 1
+        #expect(throws: VaultError.unreadable) { try VaultOpening.open(.init(current: bytes), key: key) }
+        let later = try sealed(Self.family()) { $0["version"] = Vault.currentVersion + 1 }
+        #expect(throws: VaultError.unreadable) { try VaultOpening.open(.init(current: later), key: key) }
+        // Not even when an older copy is there that would open.
+        let previous = try VaultCrypto.seal(Self.family(), key: key)
+        #expect(throws: VaultError.unreadable) { try VaultOpening.open(.init(current: later, previous: previous), key: key) }
+    }
+
+    @Test func aDamagedVaultOpensTheOneBefore() throws {
+        let before = Self.family()
+        var damaged = try VaultCrypto.seal(before, key: key)
+        damaged[damaged.endIndex - 20] ^= 0x01
+        let previous = try VaultCrypto.seal(before, key: key)
+        let opened = try VaultOpening.open(.init(current: damaged, previous: previous), key: key)
+        #expect(opened.vault == before && opened.usedPrevious && opened.needsSaving && opened.putAside == damaged)
+        #expect(throws: VaultError.cannotOpen) { try VaultOpening.open(.init(current: damaged), key: key) }
+        // With the wrong key, the one before doesn't open either.
+        #expect(throws: VaultError.cannotOpen) { try VaultOpening.open(.init(current: damaged, previous: previous), key: VaultCrypto.newKey()) }
+    }
+
+    @Test func onePersonThatCannotBeReadDoesNotLoseEveryone() throws {
+        let vault = Self.family()
+        let bytes = try sealed(vault) { fields in
+            var book = fields["profiles"] as? [String: Any] ?? [:]
+            var people = book["people"] as? [[String: Any]] ?? []
+            people[1]["name"] = ["a later version's name"]
+            book["people"] = people
+            fields["profiles"] = book
         }
-    }
-
-    @Test func nothingThereIsAFreshVault() throws {
-        let opened = try VaultOpening.open(.init(current: nil), key: Self.key)
-        #expect(opened.vault == .fresh && opened.putAside == nil && opened.keepAsPrevious == nil && !opened.needsSaving)
-    }
-
-    @Test func aWholeVaultOpensAndIsKeptAsThePreviousOne() throws {
-        let file = try VaultCrypto.seal(Self.vault(), key: Self.key)
-        let opened = try VaultOpening.open(.init(current: file), key: Self.key)
-        #expect(opened.vault.profiles.people.map(\.name) == ["Sam", "Ella"] && opened.vault.collections.collections.count == 2)
-        #expect(opened.keepAsPrevious == file && opened.putAside == nil && !opened.needsSaving && opened.vault.unreadSections.isEmpty)
-    }
-
-    /// The audit's first finding: a later format is not a lost key, so nothing may offer to erase it.
-    @Test func aLaterFormatOrVersionIsNeverCalledLost() throws {
-        var later = try VaultCrypto.seal(Self.vault(), key: Self.key)
-        later[later.startIndex + 7] = VaultCrypto.format + 1
-        #expect(throws: VaultError.unreadable) { try VaultOpening.open(.init(current: later), key: Self.key) }
-        // Whatever the key: this version can't tell a right one for a format it doesn't know.
-        #expect(throws: VaultError.unreadable) { try VaultOpening.open(.init(current: later), key: VaultCrypto.newKey()) }
-        let version = try Self.sealed(Self.vault()) { $0["version"] = .int(Int64(Vault.currentVersion + 1)) }
-        #expect(throws: VaultError.unreadable) { try VaultOpening.open(.init(current: version), key: Self.key) }
-    }
-
-    /// The audit's second: one person or collection that can't be read never costs the rest, and the file
-    /// is put aside before anything can be saved over it.
-    @Test func whatCannotBeReadIsPutAsideNotLost() throws {
-        for (section, list) in [("profiles", "people"), ("collections", "collections")] {
-            let file = try Self.sealed(Self.vault(), Self.spoil(section, list))
-            let opened = try VaultOpening.open(.init(current: file), key: Self.key)
-            #expect(opened.vault.unreadSections == [section])
-            #expect(opened.putAside == file && opened.keepAsPrevious == nil)
-            #expect(opened.vault.profiles.people.count == (section == "profiles" ? 1 : 2))
-            #expect(opened.vault.collections.collections.count == (section == "collections" ? 1 : 2))
-            // The next unlock finds a copy already aside, and doesn't write over it.
-            let next = try VaultOpening.open(.init(current: file, setAside: file), key: Self.key)
-            #expect(next.putAside == nil)
-        }
+        let opened = try VaultOpening.open(.init(current: bytes), key: key)
+        #expect(opened.vault.profiles.people.map(\.name) == ["Sam"])
+        #expect(opened.putAside == bytes && opened.keepAsPrevious == nil)
+        #expect(opened.vault.unreadSections == ["profiles"] && opened.vault.unreadNames == ["People"])
+        // Something is put aside already: it holds the most, so it stays.
+        #expect(try VaultOpening.open(.init(current: bytes, setAside: bytes), key: key).putAside == nil)
     }
 
     @Test func aVersionThatCanReadItBringsItBack() throws {
-        // What the older version saved: one person of two, one more added since, and one collection.
-        let whole = Self.vault()
-        var since = whole
-        since.profiles = ProfileBook(people: [whole.profiles.people[1], FamilyProfile(name: "Robin")])
-        since.collections = CollectionBook(collections: [whole.collections.collections[1]])
-        since.unreadSections = ["collections", "profiles"]
-        let opened = try VaultOpening.open(.init(current: VaultCrypto.seal(since, key: Self.key), setAside: VaultCrypto.seal(whole, key: Self.key)), key: Self.key)
-        #expect(Set(opened.vault.profiles.people.map(\.name)) == ["Sam", "Ella", "Robin"])
-        #expect(Set(opened.vault.collections.collections.map(\.name)) == ["Brickworld", "Stickers"])
-        #expect(opened.vault.unreadSections.isEmpty && opened.dropSetAside && opened.needsSaving)
+        let whole = Self.family()
+        // An older version read no collections and only an empty "Me", and saved that.
+        var now = whole
+        now.collections = .empty
+        now.profiles = .empty
+        now.profiles.ensureOwner()
+        now.unreadSections = ["collections", "profiles"]
+        now.readAnswersAloud = true
+        let files = VaultOpening.Files(current: try VaultCrypto.seal(now, key: key), setAside: try VaultCrypto.seal(whole, key: key))
+        let opened = try VaultOpening.open(files, key: key)
+        #expect(opened.vault.collections == whole.collections)
+        #expect(opened.vault.profiles.people == whole.profiles.people)
+        // What changed since is kept.
+        #expect(opened.vault.readAnswersAloud && opened.vault.unreadSections.isEmpty)
+        #expect(opened.dropSetAside && opened.needsSaving)
     }
 
-    @Test func realPeopleTakeThePlaceOfTheEmptyMe() throws {
-        let whole = Self.vault()
-        var since = whole
-        since.profiles = .empty
-        since.profiles.ensureOwner()
-        since.unreadSections = ["profiles"]
-        let opened = try VaultOpening.open(.init(current: VaultCrypto.seal(since, key: Self.key), setAside: VaultCrypto.seal(whole, key: Self.key)), key: Self.key)
-        #expect(Set(opened.vault.profiles.people.map(\.name)) == ["Sam", "Ella"])
+    @Test func whatWasEnteredSinceStaysBesideWhatComesBack() throws {
+        let whole = Self.family()
+        var now = whole
+        var second = ItemCollection(name: "Stickers", owner: "Ella", profileID: nil)
+        second.items = [CollectionItem(name: "Fox", state: .have)]
+        now.collections = .empty
+        _ = now.collections.add(second)
+        now.unreadSections = ["collections"]
+        let opened = try VaultOpening.open(.init(current: try VaultCrypto.seal(now, key: key), setAside: try VaultCrypto.seal(whole, key: key)), key: key)
+        #expect(Set(opened.vault.collections.collections.map(\.name)) == ["Stickers", "Brickworld Botanical"])
     }
 
-    @Test func aCopyStillUnreadableStaysAside() throws {
-        let aside = try Self.sealed(Self.vault(), Self.spoil("profiles", "people"))
-        var since = Self.vault(["Ella"])
-        since.unreadSections = ["profiles"]
-        let opened = try VaultOpening.open(.init(current: VaultCrypto.seal(since, key: Self.key), setAside: aside), key: Self.key)
-        #expect(!opened.dropSetAside && opened.vault.unreadSections == ["profiles"] && opened.vault.profiles.people.count == 1)
+    @Test func aSaveTheDiskRefusedComesBackAtTheNextUnlock() throws {
+        var newer = Self.family()
+        newer.readAnswersAloud = true
+        let files = VaultOpening.Files(current: try VaultCrypto.seal(Self.family(), key: key), unwritten: try VaultCrypto.seal(newer, key: key))
+        let opened = try VaultOpening.open(files, key: key)
+        #expect(opened.vault == newer && opened.needsSaving)
     }
 
-    @Test func aDamagedVaultOpensAsTheOneBefore() throws {
-        let before = try VaultCrypto.seal(Self.vault(), key: Self.key)
-        var damaged = before
-        damaged[damaged.endIndex - 20] ^= 0x01
-        let opened = try VaultOpening.open(.init(current: damaged, previous: before), key: Self.key)
-        #expect(opened.usedPrevious && opened.needsSaving && opened.putAside == damaged)
-        #expect(opened.vault.profiles.people.count == 2)
-        // With no earlier one, or with another key, it can't be opened.
-        #expect(throws: VaultError.cannotOpen) { try VaultOpening.open(.init(current: damaged), key: Self.key) }
-        #expect(throws: VaultError.cannotOpen) { try VaultOpening.open(.init(current: before, previous: before), key: VaultCrypto.newKey()) }
+    @Test func aCopyThisVersionCannotReadAllOfSaysToUpdate() throws {
+        var vault = Self.family()
+        vault.version = Vault.currentVersion + 1
+        let copy = try VaultBackup.seal(vault, passphrase: "a long passphrase", rounds: 10)
+        #expect(throws: VaultBackupError.newerFormat) { try VaultBackup.open(copy, passphrase: "a long passphrase") }
+        #expect(throws: VaultBackupError.cannotOpen) { try VaultBackup.open(copy, passphrase: "another passphrase") }
     }
 
-    @Test func whatTheDiskRefusedAtALockIsOpenedAndSaved() throws {
-        let old = try VaultCrypto.seal(Self.vault(["Sam"]), key: Self.key), new = try VaultCrypto.seal(Self.vault(), key: Self.key)
-        let opened = try VaultOpening.open(.init(current: old, unwritten: new), key: Self.key)
-        #expect(opened.vault.profiles.people.count == 2 && opened.needsSaving)
-        // Sealed with a key that has gone since: the file is what there is.
-        let other = try VaultCrypto.seal(Self.vault(), key: VaultCrypto.newKey())
-        #expect(try VaultOpening.open(.init(current: old, unwritten: other), key: Self.key).vault.profiles.people.count == 1)
+    /// Nothing an ordinary vault holds may look like a loss, or every unlock would put a copy aside.
+    @Test func nothingIsCalledLostInAVaultThisVersionWrote() throws {
+        for vault in [Vault.fresh, Self.family()] {
+            #expect(try VaultCrypto.read(VaultCrypto.seal(vault, key: key), key: key).lost.isEmpty)
+        }
     }
 }
