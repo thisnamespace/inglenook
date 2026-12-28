@@ -350,7 +350,10 @@ final class AccessibilityAuditTests: XCTestCase {
         // mini at this size shows it whole (25 Dec 2026), as with Continue above.
         try auditAtLargeText(app, "What was chosen", into: &findings) {
             // And the calendars-off line, seen whole on an iPhone 17 Pro at this size (26 Dec 2026).
-            $0 != "Today is ready." && !$0.hasPrefix("Calendars are off, so Inglenook has no day")
+            // And Open Today, the same button as Continue under another label, seen whole on the
+            // 13-inch iPad at this size (28 Dec 2026).
+            $0 != "Today is ready." && $0 != "Open Today"
+                && !$0.hasPrefix("Calendars are off, so Inglenook has no day")
         }
 
         // Back one, and out without finishing. Every question was answered by Continue, so Today
