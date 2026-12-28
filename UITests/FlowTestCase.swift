@@ -34,6 +34,12 @@ class FlowTestCase: XCTestCase {
         app = XCUIApplication()
         for resource in resetting { app.resetAuthorizationStatus(for: resource) }
         app.launchArguments = ["-InglenookUITestMode"] + arguments
+        // A text size for a flow's pictures, such as "UICTContentSizeCategoryAccessibilityXXXL",
+        // passed to xcodebuild as TEST_RUNNER_INGLENOOK_TEXT_SIZE. The simulator's own setting
+        // doesn't reach a run on a simulator picked by name when two share it (28 Dec 2026).
+        if let size = ProcessInfo.processInfo.environment["INGLENOOK_TEXT_SIZE"], !size.isEmpty {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", size]
+        }
         app.launchEnvironment["InglenookUITestBrain"] = brain.rawValue
         if !script.isEmpty {
             let replies = try script.mapValues { reply in
