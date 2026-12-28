@@ -7,22 +7,22 @@ import SwiftUI
 ///
 /// - `brain`, `connections` (or `grants`), `skills`
 /// - `sent`, `knows`, `done` (Done without asking), `madebyai`
-/// - `keep`, `help`, `device`: no screen of their own, so Settings opens scrolled to Keep
-///   conversations for, to Help (Show tips and Set-up guide), or to This device
+/// - `keep`, `help`, `device`, `home`: no screen of their own, so Settings opens scrolled to Keep
+///   conversations for, to Help (Show tips and Set-up guide), to This device, or to New home screen
 /// - `people`, `briefing` (or `lock`), `checkins`, `meals`, `weeknames`, `travel`, `support`, `voice`
 /// - a source by its id, which opens its screen in Connections: `calendars`, `reminders`,
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
 /// - screens opened from elsewhere, for the design review's shots: `bills`, `stars`, `starshistory`,
 ///   `chores` (Pip's), `daysout`, `outings`, `noticed`, `gifts`, `giftperson` (the first person),
-///   `collection` (the first), `onlyme`, `shield`, `websearch`, `mealweek`, `look`. Use with "-InglenookSeedBoard" and
+///   `collection` (the first), `collectionitem` (its first thing with a picture), `onlyme`, `shield`, `websearch`, `mealweek`, `look`. Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 enum SettingsScreen: Hashable {
     case brain, connections, skills
     case sent, knows, done, madeByAI
-    case keep, help, device
+    case keep, help, device, home
     case people, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
-    case bills, stars, starsHistory, chores, daysOut, outings, noticed, gifts, giftPerson, collection, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family
+    case bills, stars, starsHistory, chores, daysOut, outings, noticed, gifts, giftPerson, collection, collectionItem, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -36,6 +36,7 @@ enum SettingsScreen: Hashable {
         case "keep": self = .keep
         case "help": self = .help
         case "device": self = .device
+        case "home": self = .home
         case "people": self = .people
         case "briefing", "lock": self = .briefing
         case "checkins": self = .checkIns
@@ -55,6 +56,7 @@ enum SettingsScreen: Hashable {
         case "gifts": self = .gifts
         case "giftperson": self = .giftPerson
         case "collection": self = .collection
+        case "collectionitem": self = .collectionItem
         case "onlyme": self = .onlyMe
         case "shield": self = .shield
         case "websearch": self = .webSearch
@@ -87,6 +89,7 @@ enum SettingsScreen: Hashable {
         case .keep: "keep-conversations"
         case .help: "show-tips"
         case .device: "lock-when-you-leave"
+        case .home: "new-home-screen"
         default: nil
         }
     }
@@ -100,7 +103,7 @@ enum SettingsScreen: Hashable {
         case .knows: KnowsView()
         case .done: ActionLogView()
         case .madeByAI: MadeByAIView()
-        case .keep, .help, .device: EmptyView()
+        case .keep, .help, .device, .home: EmptyView()
         case .people: PeopleView()
         case .briefing: BriefingSettingsView()
         case .checkIns: CheckInsSettingsView()
@@ -120,6 +123,7 @@ enum SettingsScreen: Hashable {
         case .gifts: GiftsView()
         case .giftPerson: GiftPersonScreen()
         case .collection: FirstCollectionScreen()
+        case .collectionItem: FirstCollectionItemScreen()
         case .onlyMe: OnlyMeView()
         case .shield: ShieldRulesView()
         case .webSearch: WebSearchSettingsView()
@@ -145,6 +149,17 @@ private struct FirstCollectionScreen: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         if let collection = model.vault.collections.collections.first { CollectionView(collectionID: collection.id) }
+    }
+}
+
+/// The first thing with a picture in the first collection, or its first thing, for a shot.
+private struct FirstCollectionItemScreen: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        if let collection = model.vault.collections.collections.first,
+           let item = collection.items.first(where: { $0.picture != nil }) ?? collection.items.first {
+            CollectionItemView(itemID: item.id, collectionID: collection.id)
+        }
     }
 }
 
