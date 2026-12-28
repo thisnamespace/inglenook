@@ -292,10 +292,13 @@ final class BrainFlowTests: FlowTestCase {
         let field = app.descendants(matching: .any).matching(identifier: "ask-to-build-words").firstMatch
         XCTAssertTrue(find(field), "People has no Ask AI to build it.")
         type("Pip, a child who loves dinosaurs", into: field)
-        hideKeyboard()
+        // As a person does it: the keyboard stays up and Build it is scrolled above it. Putting the
+        // keyboard away first left the tap with nothing to do (28 Dec 2026).
         reach(app.buttons["ask-to-build"].firstMatch)
 
-        XCTAssertTrue(text(containing: "Here is Pip to check.").waitForExistence(timeout: 10), "The draft didn't come back on People.")
+        // The answer comes in under the button, which may be at the foot of the screen: scroll to it.
+        _ = app.buttons["ask-to-build"].firstMatch.waitForExistence(timeout: 10)
+        XCTAssertTrue(find(text(containing: "Here is Pip to check.")), "The draft didn't come back on People.")
         snap("A person drafted on People")
         reach(app.buttons["Confirm"].firstMatch)
         XCTAssertTrue(button(startingWith: "Pip").waitForExistence(timeout: 5), "Confirm didn't add Pip.")
@@ -326,7 +329,10 @@ final class BrainFlowTests: FlowTestCase {
         snap("Ask for a suggestion on History")
         askFor.tap()
 
-        XCTAssertTrue(text(containing: "It is usually done later than it first asks.").waitForExistence(timeout: 10),
+        // The answer comes in under the button, below the fold on an iPhone: scroll to it once
+        // the button is back, which is when the answer is in.
+        _ = app.buttons["Ask for a suggestion"].firstMatch.waitForExistence(timeout: 10)
+        XCTAssertTrue(find(text(containing: "It is usually done later than it first asks.")),
                       "History did not show the suggestion.")
         XCTAssertTrue(text(containing: "Try for 7 days: Have you fed the fish?, first ask at 08:30, not 08:00").waitForExistence(timeout: 5),
                       "The change doesn't name the check-in and what it changes.")
@@ -336,10 +342,8 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertTrue(text(containing: "Trying for 7 days: first ask at 08:30").waitForExistence(timeout: 5),
                       "Confirm didn't start the trial.")
 
-        open("Today")
-        reach(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "fed the fish")).firstMatch)
-        reach(app.buttons["History"].firstMatch)
-        XCTAssertTrue(find(app.staticTexts["On a 7 day trial"].firstMatch), "History doesn't show the trial.")
+        // Confirmed on History itself, in the check-in's sheet, so the trial shows on the same screen.
+        XCTAssertTrue(findAbove(app.staticTexts["On a 7 day trial"].firstMatch), "History doesn't show the trial.")
         XCTAssertTrue(text(containing: "Suggested by Apple's on-device brain").exists, "The trial doesn't say who suggested it.")
         snap("Trial on History")
     }

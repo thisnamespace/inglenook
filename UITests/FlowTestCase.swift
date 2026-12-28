@@ -204,6 +204,10 @@ class FlowTestCase: XCTestCase {
             }
             // Ask's box floats over the thread: a row under it would give its tap to the box. The
             // box's own buttons are inside it, so they are left out.
+            // The keyboard covers the rows under it, though they still count as hittable: a tap
+            // there types a letter. Seen on People's Build it, 28 Dec 2026.
+            let keyboard = app.keyboards.firstMatch
+            if keyboard.exists, element.frame.maxY > keyboard.frame.minY { return false }
             let box = app.otherElements["ask-box"].firstMatch
             if box.exists, element.elementType == .button, element.frame.intersects(box.frame),
                element.identifier.isEmpty || !box.buttons.matching(identifier: element.identifier).firstMatch.exists {
@@ -213,8 +217,14 @@ class FlowTestCase: XCTestCase {
         }
         var done = 0
         while !(element.waitForExistence(timeout: 3) && inReach()) && done < swipes {
+            // Under the keyboard: a short drag up the left margin, so it stops between the top and
+            // the keyboard. A whole swipe carries it past the top, and back down puts it under again.
+            let keyboard = app.keyboards.firstMatch
+            if element.exists, keyboard.exists, element.frame.maxY > keyboard.frame.minY {
+                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5))
+                from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.25)))
             // Already scrolled past, as after putting the keyboard away: back down the list, not further on.
-            if element.exists, element.frame.maxY < app.frame.height * 0.15, element.frame.height > 0 {
+            } else if element.exists, element.frame.maxY < app.frame.height * 0.15, element.frame.height > 0 {
                 app.swipeDown()
             } else {
                 app.swipeUp()
