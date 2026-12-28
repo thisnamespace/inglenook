@@ -199,6 +199,9 @@ final class AppModel {
         var web: WebTurn?
         /// A question Apple Weather answered, or would with Weather on. In memory only.
         var weather: WeatherTurn?
+        /// A question about what's on or what's left to do that plain code answered, so "And Sunday?"
+        /// can follow it. In memory only.
+        var diary: DiaryQuestion?
     }
 
     /// The consent sheet waiting for an answer, before the first send to a brain off the device.
@@ -1603,6 +1606,8 @@ final class AppModel {
             if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice) }
             return
         }
+        // What's on and what's left to do, read here by plain code: no brain, and no wait.
+        if feature == .ask, brain == nil, !handedOver, answerDiary(asked, exchange: exchange.id, spoken: spoken) { return }
         // The weather, from Apple Weather: no brain, and no web search.
         if feature == .ask, brain == nil, !handedOver, await answerWeather(asked, exchange: exchange.id, spoken: spoken) { return }
         // A question for the web, or an answer to "Shall I search the web?", goes to web search
@@ -1649,10 +1654,13 @@ final class AppModel {
     /// Web search's answer to a turn (`AppModel+WebSearch.swift`). The words go in the bubble and,
     /// said aloud, are what hands-free hears; they are not history for the brain, since a web page
     /// is someone else's words.
-    func answer(_ id: Exchange.ID, reply: String, web: WebTurn?, weather: WeatherTurn? = nil, sentTo: String? = nil) {
+    func answer(_ id: Exchange.ID, reply: String, web: WebTurn?, weather: WeatherTurn? = nil, sentTo: String? = nil,
+                diary: DiaryQuestion? = nil, showing items: [ContextItem] = []) {
         guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
         var result = AskResult(reply: reply)
         result.sentTo = sentTo
+        result.mentions = items
+        exchanges[index].diary = diary
         if sentTo != nil { result.sentSources = [weather == nil ? .webSearch : .weather] }
         exchanges[index].result = result
         exchanges[index].web = web

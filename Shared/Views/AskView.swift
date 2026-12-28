@@ -448,8 +448,8 @@ struct ConversationThread: View {
             // device. The badge names the brain, so no line above it says so again.
             // An answer pasted back from the Claude app was read here by plain code, so it has no badge.
             Group {
-                if exchange.weather != nil {
-                    // Apple Weather answered, or nothing did yet: no brain to name.
+                if exchange.weather != nil || exchange.diary != nil {
+                    // Apple Weather answered, or plain code here did, or nothing yet: no brain to name.
                     BoundaryBadge(leavesTo: result.sentTo)
                 } else if exchange.brain != nil {
                     BoundaryBadge(leavesTo: result.sentTo, by: AskAttribution.written(exchange))
@@ -690,7 +690,7 @@ enum AskAttribution {
     /// For VoiceOver, before the reply: "Inglenook answered, by Claude (Anthropic)".
     static func spoken(_ exchange: AppModel.Exchange) -> String {
         if exchange.pasted { return "Claude answered, pasted by you" }
-        guard exchange.weather == nil, let brain = exchange.brain else { return "Inglenook answered" }
+        guard exchange.weather == nil, exchange.diary == nil, let brain = exchange.brain else { return "Inglenook answered" }
         return "Inglenook answered, by \(brain.kind.noun)"
     }
 }
