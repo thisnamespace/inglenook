@@ -30,7 +30,7 @@ struct BillsView: View {
         // Read, so one ticked off leaves the list when its moment is over.
         let _ = model.tickMoments
         let open = model.ticks.listed(model.reminders, now: Date())
-        let items = DueRules.items(in: open, extras: model.vault.due)
+        let items = DueRules.items(in: open, extras: model.billNotes)
         let page = BillsPage.build(items, now: Date(), calendar: .current)
         List {
             if !model.remindersOn {
@@ -40,6 +40,7 @@ struct BillsView: View {
                 Section { SystemRefusedRows(id: .reminders, chooseAgain: false) }
                 .lookRows()
             } else {
+                if model.moneyLockIsOn { MoneyLockedSection() }
                 if page.isEmpty {
                     Section {
                         EmptyState(title: "No bills or renewals yet", systemImage: "calendar.badge.clock",
@@ -91,7 +92,7 @@ struct BillsView: View {
         .undoesTick()
         .sheet(item: $editing) { BillForm(subject: $0) }
         .sheet(isPresented: $readingStatement) {
-            StatementView(bills: DueRules.items(in: model.ticks.listed(model.reminders, now: Date()), extras: model.vault.due))
+            StatementView(bills: DueRules.items(in: model.ticks.listed(model.reminders, now: Date()), extras: model.billNotes))
         }
         .sheet(item: $found) { found in
             FoundBillsView(proposals: found.proposals, typed: found.typed) { added in
@@ -194,7 +195,7 @@ struct BillsView: View {
             }
             // A file handed over, as Capture reads one: read on the device and dropped when its
             // sheet closes, with nothing kept and nothing sent.
-            if model.captureOn {
+            if model.captureOn, !model.moneyIsLocked {
                 Button("Read a bank statement", systemImage: "doc.text.magnifyingglass") { readingStatement = true }
             }
         } footer: {
@@ -350,6 +351,8 @@ struct BillForm: View {
 
     private var name: String { fields.title.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var typedPrice: String { fields.price.trimmingCharacters(in: .whitespaces) }
+    /// A bill already there, while money is locked: whether it has a price isn't known here.
+    private var priceIsLocked: Bool { subject.item != nil && model.moneyIsLocked }
     private var priceIsWrong: Bool { !typedPrice.isEmpty && Bills.pence(from: typedPrice) == nil }
 
     private var extras: DueExtras {
@@ -382,6 +385,14 @@ struct BillForm: View {
                 }
                 .lookRows()
 
+                if priceIsLocked {
+                    Section {
+                        Label("The price is locked, and stays as it is", systemImage: "lock")
+                    } footer: {
+                        FooterText("Unlock money on the Bills and renewals screen to see it or change it.")
+                    }
+                    .lookRows()
+                } else {
                 Section {
                     TextField("Such as 9.99", text: $fields.price)
                         .accessibilityLabel("Price in pounds")
@@ -395,9 +406,10 @@ struct BillForm: View {
                 } header: {
                     SectionHeader("Price in pounds")
                 } footer: {
-                    FooterText(repeatLine)
+                    FooterText(repeatLine + (model.moneyIsLocked ? " Money is locked, so the price won't show until you unlock it." : ""))
                 }
                 .lookRows()
+                }
 
                 Section {
                     Stepper(value: Binding(get: { fields.leadDays ?? fields.kind.leadDays },
@@ -594,7 +606,7 @@ struct BillsKnownSection: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let notes = model.vault.due.sorted { $0.key < $1.key }
+        let notes = model.billNotes.sorted { $0.key < $1.key }
         if !notes.isEmpty {
             Section {
                 ForEach(notes, id: \.key) { key, note in
@@ -613,7 +625,8 @@ struct BillsKnownSection: View {
             } header: {
                 SectionHeader("Bills and renewals")
             } footer: {
-                FooterText("The kind, price, notice and who it's for. Names and dates stay in Reminders. No AI sees these. Deleting one here clears its price and leaves the reminder.")
+                FooterText((model.moneyIsLocked ? "Prices are behind the money lock. Unlock it in Bills and renewals to see them. " : "")
+                    + "The kind, price, notice and who it's for. Names and dates stay in Reminders. No AI sees these. Deleting one here clears its price and leaves the reminder.")
             }
             .lookRows()
         }

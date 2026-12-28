@@ -8,7 +8,10 @@ extension AppModel {
     /// belongs to this device stay behind (`Vault.forAnotherDevice`). Stretching the passphrase
     /// takes a second or two, so it runs off the main thread.
     func makeEncryptedCopy(passphrase: String) async throws -> Data {
-        let travelling = vault.forAnotherDevice()
+        var travelling = vault.forAnotherDevice()
+        // With the money lock on, prices go in only while it is open: the passphrase guards them then.
+        // Each note keeps where its amounts are, so a copy restored on this device finds them again.
+        travelling.due = billNotes
         return try await Task.detached(priority: .userInitiated) {
             try VaultBackup.seal(travelling, passphrase: passphrase)
         }.value

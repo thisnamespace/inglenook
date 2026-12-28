@@ -340,6 +340,10 @@ final class AppModel {
     var toDoShowsOverdue = false
     /// When Inglenook left the foreground with a grace before locking, on a clock that can't be set back.
     @ObservationIgnored private var leftForegroundAt: ContinuousClock.Instant?
+    /// Money while its own lock is open (`AppModel+Money.swift`). In memory only.
+    var moneyOpen: OpenMoney?
+    @ObservationIgnored var moneyCloses: Task<Void, Never>?
+    @ObservationIgnored var testMoney = TestMoney()
     /// The event just deleted from Today, held so the delete can be undone. In memory only, for
     /// `undoWindow`, and dropped on lock (rule 6).
     private(set) var deletedEvent: DeletedEvent?
@@ -465,6 +469,7 @@ final class AppModel {
         saveNow()
         // An answer isn't read out once Inglenook is locked.
         AnswerSpeaker.shared.stop()
+        closeMoney()
         leftForegroundAt = nil
         deletedEvent = nil
         deletedReminder = nil
@@ -560,7 +565,7 @@ final class AppModel {
     }
 
     /// Writes the vault now, taking in any save that was waiting.
-    private func saveNow() {
+    func saveNow() {
         saves.cancel()
         guard let key, !isUITest else { return }
         do {
@@ -589,6 +594,8 @@ final class AppModel {
     func leftForeground() {
         staysLocked = false
         guard state == .unlocked else { return }
+        // Whatever the grace says: money has a lock of its own.
+        closeMoney()
         if vault.app.lockAfter == .atOnce {
             lock()
             return
@@ -688,6 +695,7 @@ final class AppModel {
         oldKeychainKeys.deleteAll()
         CheckInLedgerStore.erase()
         eraseCaptureInbox()
+        eraseMoney()
         SitWithMeSession.shared.cancel()
         clearOutsideNow()
         vault = .fresh
@@ -1197,7 +1205,7 @@ final class AppModel {
         guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
         let copy = sources.copyOfReminder(id: reminder.id)
         try sources.deleteReminder(id: reminder.id)
-        let note = vault.due[reminder.noteKey] ?? vault.due[reminder.id]
+        let note = billNotes[reminder.noteKey] ?? billNotes[reminder.id]
         deletedReminder = copy.map { DeletedReminder(message: "Deleted \(reminder.title)", date: Date(), copy: $0, billNote: note) }
         if note != nil { update { $0.due[reminder.noteKey] = nil; $0.due[reminder.id] = nil } }
         Task { await refreshReminders() }

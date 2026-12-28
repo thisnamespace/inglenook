@@ -2,25 +2,26 @@ import Foundation
 import InglenookCore
 
 /// Bills and renewals (Michael, 26 Dec 2026). Each one is a reminder in Apple's Reminders, read
-/// live. Its kind, price and notice are Inglenook's own note, in the vault. No brain, web search,
+/// live. Its kind, price and notice are Inglenook's own note, in the vault, or with the money lock on
+/// its price is in a locked file apart (`AppModel+Money.swift`). No brain, web search,
 /// widget or Mac app is given a price (rule 6, and `BillsBoard` for the widget).
 extension AppModel {
     /// Every open reminder in the due lists, with Inglenook's note on it.
-    var dueItems: [DueItem] { DueRules.items(in: reminders, extras: vault.due) }
+    var dueItems: [DueItem] { DueRules.items(in: reminders, extras: billNotes) }
 
     /// The same without any list that is Only me, for nudges and the widget.
-    var dueItemsForOthers: [DueItem] { DueRules.items(in: remindersForOthers, extras: vault.due) }
+    var dueItemsForOthers: [DueItem] { DueRules.items(in: remindersForOthers, extras: billNotes) }
 
     /// What is inside its notice now, for Today and the Board. The words carry no amount.
     var billsComingUp: [DueLine] {
         let open = ticks.listed(reminders, now: Date())
-        return DueRules.comingUp(Bills.only(DueRules.items(in: open, extras: vault.due)), now: Date(), calendar: .current)
+        return DueRules.comingUp(Bills.only(DueRules.items(in: open, extras: billNotes)), now: Date(), calendar: .current)
     }
 
     /// The same for the Board, which is on show: nothing from a list that is Only me.
     var billsForBoard: [DueLine] {
         let open = ticks.listed(remindersForOthers, now: Date())
-        return DueRules.comingUp(Bills.only(DueRules.items(in: open, extras: vault.due)), now: Date(), calendar: .current)
+        return DueRules.comingUp(Bills.only(DueRules.items(in: open, extras: billNotes)), now: Date(), calendar: .current)
     }
 
     /// "Council tax, Tomorrow", for the row on To do. Nil with nothing ahead.
@@ -39,23 +40,20 @@ extension AppModel {
         if let existing {
             original = ReminderDraft(title: existing.title, due: existing.due, dueHasTime: existing.dueHasTime, repeats: existing.repeats)
             // A repeat set in Reminders stays unless how often it is paid was changed here.
-            let before = vault.due[existing.noteKey] ?? vault.due[existing.id]
+            let before = billNotes[existing.noteKey] ?? billNotes[existing.id]
             if due != nil, before?.kind == extras.kind, before?.price?.period == extras.price?.period { draft.repeats = existing.repeats }
         }
         var note = extras
         note.service = note.kind == .subscription ? draft.cleanTitle : nil
         let key = try sources.saveDueReminder(draft, from: original, in: .renewals, id: existing?.id)
-        update { vault in
-            if let existing { vault.due[existing.id] = nil }
-            vault.due[key] = note
-        }
+        try keepBillNote(note, for: key, replacing: existing?.id)
         Task { await refreshReminders() }
     }
 
     /// Undo of a delete: the reminder is back under a new identifier, and its note goes with it.
     func attachBillNote(_ note: DueExtras, title: String, listID: String) {
         guard let back = reminders.first(where: { $0.title == title && $0.listID == listID && vault.due[$0.noteKey] == nil }) else { return }
-        update { $0.due[back.noteKey] = note }
+        try? keepBillNote(note, for: back.noteKey)
     }
 
     /// Drops the note of a reminder that has gone from Reminders: Inglenook keeps nothing about it.
@@ -102,7 +100,7 @@ extension AppModel {
         do {
             let bill = try billBuild(action)
             let made = try sources.addDraftedReminder(bill.draft, listID: nil, in: .renewals)
-            update { $0.due[made.noteKey] = bill.extras }
+            try keepBillNote(bill.extras, for: made.noteKey)
             Task { await refreshReminders() }
             // Undo deletes the reminder; its note goes with the next look for gone ones (`forgetGoneBills`).
             return ("Added \(made.title) to Bills and renewals. Add its price there if you want it counted.",

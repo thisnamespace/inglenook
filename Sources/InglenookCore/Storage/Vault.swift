@@ -115,6 +115,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Reminders. No brain sees it. Listed in What Inglenook knows, and deleted once the reminder
     /// is gone (rule 6).
     public var due: [String: DueExtras] = [:]
+    /// Settings, Money lock: with it, what each bill costs is in a locked file of its own and not in
+    /// `due`. Nil when it is off. Belongs to this device, whose Keychain has half of the key.
+    public var moneyLock: MoneyLock?
     /// Meals and groceries: recipes, the week's meals, the grocery list, the cupboard and the shop
     /// rules. Empty by default. Listed in Settings, Meals and What Inglenook knows (rule 6).
     public var meals: MealBook
@@ -222,7 +225,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
-        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, shield, outings
+        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, shield, outings
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI
         case family, ownDevices
     }
@@ -282,6 +285,8 @@ public struct Vault: Codable, Sendable, Equatable {
         shield = (try? c.decodeIfPresent(ShieldRules.self, forKey: .shield)) ?? .standard
         // A note this build can't read is dropped, not the rest.
         due = ((try? c.decodeIfPresent([String: Lenient<DueExtras>].self, forKey: .due)) ?? [:]).compactMapValues(\.value)
+        // Not lenient: with a lock that can't be read, the prices would be lost without a word.
+        moneyLock = try c.decodeIfPresent(MoneyLock.self, forKey: .moneyLock)
         keptPlace = try? c.decodeIfPresent(KeptPlace.self, forKey: .keptPlace)
         keptThread = try? c.decodeIfPresent(KeptThread.self, forKey: .keptThread)
         conversations = (try? c.decodeIfPresent(ConversationShelf.self, forKey: .conversations)) ?? ConversationShelf()
@@ -491,6 +496,7 @@ public struct Vault: Codable, Sendable, Equatable {
         // suggested until Michael answers): a copy joins again rather than becoming this device.
         copy.family = nil
         copy.ownDevices = nil
+        copy.moneyLock = nil
         // Someone else's device agrees for itself, and counts its own searches.
         copy.webSearch.agreedAt = nil
         copy.webSearch.searchesToday = 0
@@ -515,6 +521,8 @@ public struct Vault: Codable, Sendable, Equatable {
         // A copy never holds conversations, so restoring one leaves this device's alone.
         next.conversations = conversations
         next.family = family
+        // The lock stays on. Prices the copy holds are out of sight until money is next opened.
+        next.moneyLock = moneyLock
         next.ownDevices = ownDevices
         // You stay you if your profile came in with the copy. If not, a new "Me" is marked, for the
         // person to pick themselves in Settings, People.

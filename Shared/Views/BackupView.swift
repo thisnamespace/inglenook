@@ -70,10 +70,14 @@ struct BackupView: View {
                             madeWorked = false
                         }
                     }
+                if model.moneyIsLocked {
+                    NoticeRow("Money is locked, so what your bills cost won't be in this copy. To include it, unlock money in Settings, Money lock first.", kind: .warning)
+                }
                 if let madeResult { NoticeRow(madeResult, kind: madeWorked ? .done : .problem) }
                 HowThisWorksLink("What the copy holds", paragraphs: [
                     "The copy holds what Inglenook has stored: your settings, people and profiles, skills, check-ins and their history, and what Inglenook knows.",
                     "It leaves out your brain keys, the Sent log and the list of changes made without asking.",
+                    "With the money lock on, what your bills cost goes in only while money is unlocked. In the copy, the passphrase guards it, not the lock.",
                     "It is sealed with your passphrase and saved where you choose.",
                     "Inglenook keeps no copy of the file or the passphrase, and sends it nowhere."
                 ])

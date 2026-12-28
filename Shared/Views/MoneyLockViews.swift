@@ -1,0 +1,391 @@
+import InglenookCore
+import SwiftUI
+
+// The money lock's screens (Michael, 27 Dec 2026): Settings, Money lock, the sheet that opens it, the
+// one that sets a PIN or password, and the recovery code, shown once. What they do is in
+// `AppModel+Money.swift`. The PIN, the password and the code are typed here and kept nowhere.
+
+/// Settings, Money lock.
+struct MoneyLockView: View {
+    @Environment(AppModel.self) private var model
+    @State private var sheet: MoneySheet?
+    @State private var problem: String?
+    @State private var turningOff = false
+    @State private var givingUp = false
+
+    var body: some View {
+        List {
+            if !model.moneyLockIsOn {
+                Section {
+                    EmptyState(title: "Put money behind its own lock", systemImage: "lock",
+                               message: "What your bills and subscriptions cost can have a PIN or password of its own, so opening Inglenook doesn't show it.")
+                    Button("Set up the lock") { sheet = .setUp(changing: false) }
+                }
+                .lookRows()
+            } else if model.moneyIsLocked {
+                Section {
+                    Button("Unlock", systemImage: "lock.open") { sheet = .unlock }
+                } header: {
+                    SectionHeader("Locked")
+                } footer: {
+                    FooterText("Unlock it to change the PIN or password, make a new recovery code or turn the lock off.")
+                }
+                .lookRows()
+                Section {
+                    Button("I can't open it") { givingUp = true }
+                } footer: {
+                    FooterText("Without the PIN or password, \(model.moneyBiometrics.map { $0 + " " } ?? "")or the recovery code, nobody can open it, Inglenook included.")
+                }
+                .lookRows()
+            } else {
+                Section {
+                    Button("Lock now", systemImage: "lock") { model.closeMoney() }
+                } header: {
+                    SectionHeader("Open")
+                } footer: {
+                    FooterText("It locks by itself when you leave Inglenook, and 5 minutes after you unlocked it.")
+                }
+                .lookRows()
+                Section {
+                    if let name = AppModel.biometricsName {
+                        Toggle("Open with \(name)", isOn: Binding(
+                            get: { model.vault.moneyLock?.biometrics == true },
+                            set: { on in attempt { try model.setMoneyBiometrics(on) } }))
+                    }
+                    Button("Change the PIN or password") { sheet = .setUp(changing: true) }
+                    Button("Turn the lock off") { turningOff = true }
+                } footer: {
+                    FooterText("Changing it makes a new recovery code too, and the old one stops working.")
+                }
+                .lookRows()
+            }
+            if let problem {
+                Section { NoticeRow(problem, kind: .problem) }
+                .lookRows()
+            }
+            Section {
+                HowThisWorksLink("What this protects", paragraphs: [
+                    "Prices and totals are kept in a file of their own, sealed with a key that needs both your PIN or password and this device. Your passcode doesn't open it.",
+                    "A bill's name and date are in Apple's Reminders, so anyone who can open Reminders can still see those.",
+                    "After 5 wrong tries you wait longer each time. After 10 the PIN or password stops and you need the recovery code\(AppModel.biometricsName.map { " or " + $0 } ?? ""). Nothing is ever deleted.",
+                    "It can't protect against someone looking over your shoulder, or against a device that has been hacked while it is open."
+                ])
+            }
+            .lookRows()
+        }
+        .pushedTitle("Money lock")
+        .lookPage()
+        .moneySheet($sheet)
+        .confirmationDialog("Turn the money lock off?", isPresented: $turningOff, titleVisibility: .visible) {
+            Button("Turn off") { attempt { try model.unlockMoneyForGood() } }
+        } message: {
+            Text("Prices go back with the rest of what Inglenook keeps, and show whenever Inglenook is open.")
+        }
+        .confirmationDialog("Clear the locked prices?", isPresented: $givingUp, titleVisibility: .visible) {
+            Button("Clear them", role: .destructive) { model.giveUpLockedMoney() }
+        } message: {
+            Text("This deletes every price behind the lock, for good, and turns the lock off. Your bills, their dates and everything else stay.")
+        }
+    }
+
+    private func attempt(_ change: () throws -> Void) {
+        problem = nil
+        do { try change() } catch { problem = error.localizedDescription }
+    }
+}
+
+/// At the top of Bills and renewals while the lock is on: open it, or lock it again.
+struct MoneyLockedSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var sheet: MoneySheet?
+
+    var body: some View {
+        Section {
+            if model.moneyIsLocked {
+                Button("Unlock to see prices", systemImage: "lock") { sheet = .unlock }
+                    .accessibilityIdentifier("money-unlock")
+                    .moneySheet($sheet)
+            } else {
+                Button("Lock prices now", systemImage: "lock.open") { model.closeMoney() }
+                    .accessibilityIdentifier("money-lock")
+            }
+        }
+        .lookRows()
+    }
+}
+
+enum MoneySheet: Identifiable, Hashable {
+    case unlock
+    case setUp(changing: Bool)
+    var id: Self { self }
+}
+
+private extension View {
+    func moneySheet(_ sheet: Binding<MoneySheet?>) -> some View {
+        self.sheet(item: sheet) { which in
+            switch which {
+            case .unlock: MoneyUnlockSheet()
+            case .setUp(let changing): MoneySecretSheet(changing: changing)
+            }
+        }
+    }
+}
+
+/// Opens money: Face ID first where it is on, then the PIN or password, or the recovery code.
+private struct MoneyUnlockSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var secret = ""
+    @State private var code = ""
+    @State private var usingCode = false
+    @State private var working = false
+    @State private var problem: String?
+    /// Opened with the recovery code: a new PIN comes next, since the old one is forgotten.
+    @State private var choosesAgain = false
+
+    private var kind: StoreSecret.Kind { model.vault.moneyLock?.lock.kind ?? .pin }
+
+    var body: some View {
+        if choosesAgain {
+            MoneySecretSheet(changing: true)
+        } else {
+            NavigationStack {
+                Form {
+                    if usingCode {
+                        Section {
+                            TextField("Recovery code", text: $code, axis: .vertical)
+                                .plainInput()
+                                .font(.body.monospaced())
+                            Button("Open with the code", action: openWithCode).disabled(code.isEmpty)
+                        } footer: {
+                            FooterText("25 letters and numbers, in fives. Dashes and spaces don't matter. You'll choose a new PIN or password next.")
+                        }
+                        .lookRows()
+                    } else {
+                        Section {
+                            MoneySecretField(title: kind == .pin ? "PIN" : "Password", kind: kind, text: $secret)
+                                .onSubmit(open)
+                            Button(working ? "Opening" : "Unlock", action: open)
+                                .disabled(working || secret.isEmpty || model.moneyWait != nil)
+                            if let name = model.moneyBiometrics {
+                                Button("Use \(name)") { Task { await openWithBiometrics() } }
+                            }
+                        } footer: {
+                            // Counts down by the minute, so Unlock comes back by itself.
+                            TimelineView(.periodic(from: .now, by: 15)) { _ in
+                                FooterText(model.moneyWait ?? "This is the \(kind == .pin ? "PIN" : "password") you chose for money, not your phone's passcode.")
+                            }
+                        }
+                        .lookRows()
+                        Section {
+                            Button("Use the recovery code") {
+                                problem = nil
+                                usingCode = true
+                            }
+                        }
+                        .lookRows()
+                    }
+                    if let problem {
+                        Section { NoticeRow(problem, kind: .problem) }
+                        .lookRows()
+                    }
+                }
+                .lookPage()
+                .navigationTitle("Unlock money")
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            }
+            .task { if model.moneyBiometrics != nil { await openWithBiometrics() } }
+            #if os(macOS)
+            .frame(minWidth: 420, minHeight: 320)
+            #endif
+        }
+    }
+
+    private func open() {
+        guard !working, !secret.isEmpty else { return }
+        let typed = secret
+        secret = ""
+        working = true
+        problem = nil
+        Task {
+            defer { working = false }
+            do {
+                try await model.openMoney(with: typed)
+                dismiss()
+            } catch {
+                problem = error.localizedDescription
+            }
+        }
+    }
+
+    private func openWithBiometrics() async {
+        do {
+            if try await model.openMoneyWithBiometrics() { dismiss() }
+        } catch KeyVaultError.cancelled {
+            // They chose not to: the field is there.
+        } catch {
+            problem = error.localizedDescription
+        }
+    }
+
+    private func openWithCode() {
+        problem = nil
+        guard let typed = RecoveryCode(typed: code) else {
+            return problem = "That isn't a recovery code, or one character is wrong. Check it and try again."
+        }
+        do {
+            try model.openMoney(with: typed)
+            code = ""
+            choosesAgain = true
+        } catch {
+            problem = error.localizedDescription
+        }
+    }
+}
+
+/// Chooses the PIN or password, the first time or a new one, then shows the recovery code.
+private struct MoneySecretSheet: View {
+    let changing: Bool
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var kind = StoreSecret.Kind.pin
+    @State private var secret = ""
+    @State private var again = ""
+    @State private var biometrics = true
+    @State private var working = false
+    @State private var problem: String?
+    @State private var code: RecoveryCode?
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let code { RecoveryCodeView(code: code) { dismiss() } } else { form }
+            }
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+        }
+        // Swiped away with the code unseen, there would be no way back in.
+        .interactiveDismissDisabled(code != nil || working)
+        #if os(macOS)
+        .frame(minWidth: 440, minHeight: 420)
+        #endif
+    }
+
+    private var form: some View {
+        Form {
+            Section {
+                Picker("Lock with", selection: $kind) {
+                    Text("PIN").tag(StoreSecret.Kind.pin)
+                    Text("Password").tag(StoreSecret.Kind.password)
+                }
+                MoneySecretField(title: kind == .pin ? "PIN" : "Password", kind: kind, text: $secret, isNew: true)
+                MoneySecretField(title: kind == .pin ? "PIN again" : "Password again", kind: kind, text: $again, isNew: true)
+                if let problem { NoticeRow(problem, kind: .problem) }
+            } footer: {
+                FooterText(kind == .pin
+                    ? "6 to 12 digits. Don't use your phone's passcode, a birthday or a pattern."
+                    : "At least 10 characters. Three or four unrelated words are easy to remember and hard to guess.")
+            }
+            .lookRows()
+            .onChange(of: kind) {
+                secret = ""
+                again = ""
+                problem = nil
+            }
+            if !changing, let name = AppModel.biometricsName {
+                Section {
+                    Toggle("Open with \(name) too", isOn: $biometrics)
+                } footer: {
+                    FooterText("\(name) opens it day to day, and the PIN or password is there when it can't. A face or finger added to this device later won't open it.")
+                }
+                .lookRows()
+            }
+        }
+        .lookPage()
+        .navigationTitle(changing ? "New PIN or password" : "Money lock")
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(working) }
+            ToolbarItem(placement: .confirmationAction) {
+                Button(working ? "Saving" : "Next", action: save).disabled(working || secret.isEmpty || again.isEmpty)
+            }
+        }
+    }
+
+    private func save() {
+        problem = StoreSecret.problem(secret, again: again, kind: kind, avoiding: model.moneyDigitsToAvoid)
+        guard problem == nil else { return }
+        let chosen = secret
+        working = true
+        Task {
+            defer { working = false }
+            do {
+                let made = changing
+                    ? try await model.changeMoneySecret(kind, secret: chosen)
+                    : try await model.lockMoney(kind, secret: chosen, biometrics: biometrics && AppModel.biometricsName != nil)
+                secret = ""
+                again = ""
+                code = made
+            } catch {
+                problem = error.localizedDescription
+            }
+        }
+    }
+}
+
+/// The recovery code, shown this once.
+private struct RecoveryCodeView: View {
+    let code: RecoveryCode
+    let done: () -> Void
+    @State private var kept = false
+
+    var body: some View {
+        Form {
+            Section {
+                Text(code.shown)
+                    .font(.title3.monospaced())
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .privacySensitive()
+                    // Letter by letter, so it can be written down from VoiceOver.
+                    .accessibilityLabel("Recovery code: " + code.shown.map(String.init).joined(separator: " "))
+                    .accessibilityIdentifier("recovery-code")
+            } header: {
+                SectionHeader("Your recovery code")
+            } footer: {
+                FooterText("Write it down, or keep it in your password manager. It opens money if you forget the PIN or password. Inglenook shows it this once and doesn't keep it.")
+            }
+            .lookRows()
+            Section {
+                Toggle("I've kept it somewhere safe", isOn: $kept)
+            } footer: {
+                FooterText("Not in a photo or a note on this phone: anyone who can open the phone could read it.")
+            }
+            .lookRows()
+        }
+        .lookPage()
+        .navigationTitle("Keep this code")
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: done).disabled(!kept) } }
+    }
+}
+
+private struct MoneySecretField: View {
+    let title: String
+    let kind: StoreSecret.Kind
+    @Binding var text: String
+    var isNew = false
+
+    var body: some View {
+        SecureField(title, text: $text)
+            .plainInput()
+            #if os(iOS)
+            .keyboardType(kind == .pin ? .numberPad : .default)
+            // Not offered as this app's saved password: it isn't one, and iOS would fill it for anyone
+            // who can unlock the phone.
+            .textContentType(isNew ? .oneTimeCode : nil)
+            #endif
+    }
+}
