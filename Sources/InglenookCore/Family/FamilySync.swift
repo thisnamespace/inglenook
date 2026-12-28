@@ -16,6 +16,10 @@ public struct FamilySyncReport: Sendable {
     public var offline = false
     /// This phone is no longer in a family.
     public var ended = false
+    /// The family's space in iCloud isn't there. What was shared is kept for now.
+    public var spaceGone = false
+    /// iCloud wants to check who this person is first. What is waiting stays waiting.
+    public var needsVerification = false
 
     public init() {}
 
@@ -31,7 +35,7 @@ public struct FamilySyncReport: Sendable {
         if items > 0 { parts.append(items == 1 ? "1 sealed item" : "\(items) sealed items") }
         if others > 0 { parts.append(others == 1 ? "1 key record" : "\(others) key records") }
         return EgressRecord(date: date, host: FamilySync.host, purpose: "Family: " + parts.joined(separator: " and "),
-                            sources: [.family], bytesSent: bytesSent, outcome: offline ? .failed : .answered)
+                            sources: [.family], bytesSent: bytesSent, outcome: offline || spaceGone || needsVerification ? .failed : .answered)
     }
 }
 
@@ -43,27 +47,38 @@ public enum FamilySync {
 
     /// Pulls what changed, settles it with this phone's changes, and pushes what is waiting.
     /// Never throws for a lost connection: the report says so, and everything waits for next time.
+    ///
+    /// When someone is removed or leaves, the order is fixed: their account comes off the share, then
+    /// the new key goes to the devices that stay, then anything else. Nothing is sent before the new
+    /// key, since they hold the old one. Each step stays in the replica until it is done.
+    ///
+    /// While the family's space is gone this only looks for it, and carries on if it is back.
     public static func run(_ replica: inout FamilyReplica, over transport: some FamilyTransport, now: Date = Date()) async -> FamilySyncReport {
         var report = FamilySyncReport()
         if case .ended = replica.phase { report.ended = true; return report }
+        if replica.spaceLongGone(at: now) {
+            replica.end(FamilyRules.spaceClearedNotice)
+            report.ended = true
+            return report
+        }
         do {
             for _ in 0..<3 {
                 try await pull(&replica, transport)
                 if case .ended = replica.phase { report.ended = true; return report }
-                if let excluding = replica.rotationExcluding, replica.phase == .member {
-                    try? replica.rotate(excluding: excluding)
-                }
+                try await settleShare(&replica, transport)
+                if let excluding = replica.rotationDue { try? replica.rotate(excluding: excluding) }
+                if replica.mustLeaveSomeoneOut { break }
                 guard try await push(&replica, transport, &report) else { continue }
                 break
             }
-            for reference in replica.participantsToRemove {
-                try await transport.removeParticipant(reference)
-                replica.participantRemoved(reference)
-            }
             replica.synced(at: now)
+            replica.verificationNeeded(false)
         } catch FamilyTransportError.familyEnded {
-            replica.end(FamilyRules.removedNotice)
-            report.ended = true
+            replica.spaceWent(at: now)
+            report.spaceGone = true
+        } catch FamilyTransportError.needsVerification {
+            replica.verificationNeeded(true)
+            report.needsVerification = true
         } catch {
             report.offline = true
         }
@@ -74,7 +89,8 @@ public enum FamilySync {
     /// screen shows `FamilyRules.stopWarning` first; anyone else's shows `removeWarning`.
     public static func leave(_ replica: inout FamilyReplica, over transport: some FamilyTransport, now: Date = Date()) async throws -> FamilySyncReport {
         if replica.isOrganiser {
-            try await transport.stop()
+            // A space that has gone already is as stopped as it can be.
+            do { try await transport.stop() } catch FamilyTransportError.familyEnded {}
             replica.end(FamilyRules.stoppedNotice)
             var report = FamilySyncReport()
             report.ended = true
@@ -83,15 +99,35 @@ public enum FamilySync {
         replica.prepareLeave(now: now)
         var report = await run(&replica, over: transport, now: now)
         if report.offline { throw FamilyTransportError.offline }
-        try await transport.leave()
+        if report.needsVerification { throw FamilyTransportError.needsVerification }
+        do { try await transport.leave() } catch FamilyTransportError.familyEnded {}
         replica.end(FamilyRules.departure.notice)
         report.ended = true
         return report
     }
 
     static func pull(_ replica: inout FamilyReplica, _ transport: some FamilyTransport) async throws {
-        let changes = try await transport.fetchChanges(since: replica.changeToken)
+        let looking = replica.spaceGoneSince != nil
+        let changes = try await transport.fetchChanges(since: looking ? nil : replica.changeToken)
+        if looking, !replica.spaceCameBack(changes) { throw FamilyTransportError.familyEnded }
         replica.ingest(changes)
+    }
+
+    /// On the organiser's phone: reads who is on the share when someone is to come off it, or when a
+    /// device was approved, to check the account it came in with (`FamilyShareRules`).
+    static func settleShare(_ replica: inout FamilyReplica, _ transport: some FamilyTransport) async throws {
+        guard replica.mustReadShare else { return }
+        do {
+            let participants = try await transport.participants()
+            // A list with no owner wasn't read properly.
+            guard FamilyShareRules.isWhole(participants) else { throw FamilyTransportError.offline }
+            let off = replica.readShare(participants)
+            if !off.isEmpty { try await transport.removeParticipants(off) }
+            replica.tookOffShare(off, from: participants)
+        } catch {
+            // Tried again at each sync. Only a new key that leaves someone out has to wait for it.
+            if replica.mustLeaveSomeoneOut { throw error }
+        }
     }
 
     /// Returns false when another phone changed the keys at the same moment, so the caller pulls
@@ -103,6 +139,11 @@ public enum FamilySync {
                 report.sends.append(FamilySend(type: record.type, bytes: record.payload.count))
                 replica.outboxSaved(saved)
             } catch FamilyTransportError.serverRecordChanged(let server) {
+                if server.payload == record.payload {
+                    // It went through last time, and only the answer was lost.
+                    replica.outboxSaved(server)
+                    continue
+                }
                 if record.name.hasPrefix("epoch.") {
                     replica.lostRotation(record.name)
                     return false
@@ -121,8 +162,10 @@ public enum FamilySync {
             replica.deleted(name)
         }
         // Items: a conflict is settled and, if this phone's change wins, sent again on the server's tag.
+        // One sealed with a key this phone hasn't got yet can't be settled, so its change waits for the key.
+        var waiting: Set<String> = []
         for _ in 0..<5 {
-            let outgoing = try replica.outgoingItems()
+            let outgoing = try replica.outgoingItems().filter { !waiting.contains($0.record.name) }
             if outgoing.isEmpty { break }
             for (record, stamp) in outgoing {
                 do {
@@ -131,6 +174,7 @@ public enum FamilySync {
                     replica.itemSaved(saved, stamp: stamp)
                 } catch FamilyTransportError.serverRecordChanged(let server) {
                     replica.ingestItem(server)
+                    if replica.entries[record.name]?.serverTag != server.tag { waiting.insert(record.name) }
                 }
             }
         }

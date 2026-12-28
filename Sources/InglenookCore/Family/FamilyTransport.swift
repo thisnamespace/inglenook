@@ -42,12 +42,16 @@ public struct FamilyCloudRecord: Codable, Sendable, Hashable {
     /// The server's change tag as this phone last saw it. Nil to create a record that must not
     /// exist yet.
     public var tag: String?
+    /// On a join request, the iCloud account that wrote it, as the server says (never as the phone
+    /// that wrote it says). Nil on everything else.
+    public var creator: String?
 
-    public init(name: String, type: RecordType, payload: Data, tag: String? = nil) {
+    public init(name: String, type: RecordType, payload: Data, tag: String? = nil, creator: String? = nil) {
         self.name = name
         self.type = type
         self.payload = payload
         self.tag = tag
+        self.creator = creator
     }
 }
 
@@ -70,8 +74,12 @@ public enum FamilyTransportError: Error, Equatable, Sendable {
     case serverRecordChanged(FamilyCloudRecord)
     /// No connection, or iCloud is signed out. Nothing is lost: changes wait for the next sync.
     case offline
-    /// The family's zone is gone for this account: it left, was removed, or the organiser stopped it.
+    /// The zone isn't there for this account: it was stopped or deleted, or this account was taken
+    /// off it. iCloud can say so for a moment by mistake too, so nothing is wiped on it alone.
     case familyEnded
+    /// iCloud wants to check who this person is before it lets them reach the share. Nothing is
+    /// lost: everything waits until they have.
+    case needsVerification
 }
 
 /// The family's iCloud zone. CloudKit runs the network requests itself, so they pass no
@@ -79,8 +87,11 @@ public enum FamilyTransportError: Error, Equatable, Sendable {
 /// An implementation exists only while Family is switched on.
 /// The family's share adds removing, leaving and stopping to a sealed zone (`SealedZoneTransport`).
 public protocol FamilyTransport: SealedZoneTransport {
-    /// The organiser takes an account off the share.
-    func removeParticipant(_ accountReference: String) async throws
+    /// The organiser reads who is on the share, its owner included, from the share itself. Throws
+    /// when it can't be read, so nobody is ever taken off on a guess.
+    func participants() async throws -> [FamilyParticipant]
+    /// The organiser takes these accounts off the share. Never its owner.
+    func removeParticipants(_ accounts: Set<String>) async throws
     /// This account leaves the share.
     func leave() async throws
     /// The organiser deletes the family's zone, which ends it for everyone.

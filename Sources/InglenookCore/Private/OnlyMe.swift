@@ -155,10 +155,13 @@ public struct OnlyMe: Codable, Sendable, Hashable {
         return joined
     }
 
-    /// Drops calendars and lists that are gone from the device. Nothing is dropped when none could be
-    /// read, since an account may only be signed out.
-    public mutating func keepOnly(calendarIDs: Set<String>) {
+    /// Drops calendars and lists that this device has seen and that are gone from it. One marked on
+    /// another device stays marked (`SeenHere`). Nothing is dropped when none could be read, since an
+    /// account may only be signed out.
+    public mutating func keepOnly(calendarIDs: Set<String>, seen: inout SeenHere) {
         guard !calendarIDs.isEmpty, !calendars.isDisjoint(with: calendarIDs) else { return }
-        calendars.formIntersection(calendarIDs)
+        let gone = seen.gone(.calendar, named: calendars) { calendarIDs.contains($0) ? .here : .gone }
+        calendars.subtract(gone)
+        seen.forget(.calendar, gone)
     }
 }

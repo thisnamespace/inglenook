@@ -55,7 +55,9 @@ extension AppModel {
 
     #if canImport(CloudKit)
     private func runOwnDevicesSync(over transport: OwnDevicesCloudKit) async {
-        guard state == .unlocked, var own = vault.ownDevices, let local = try? vault.ownDeviceRecords() else { return }
+        guard state == .unlocked, let ready = vault.readyToSync() else { return }
+        var own = ready.state
+        let local = ready.local
         if own.phase == .starting { try? await transport.makeZone() }
         var report = await OwnDeviceSync.run(&own, local: local, over: transport)
         if report.zoneMissing {
@@ -72,9 +74,11 @@ extension AppModel {
         let settled = own
         update { vault in
             vault.ownDevices = settled
-            OwnDeviceSync.applyArrivals(to: &vault, syncedFrom: local)
+            OwnDeviceSync.applyArrivals(to: &vault)
             if let line = report.sentLog(at: Date()) { vault.record(line) }
         }
+        // Changes made on two devices were combined here: the others get the result now.
+        if !report.offline, vault.ownDevices?.hasCombined == true { OwnDevicesActivity.shared.again = true }
         OwnDevicesActivity.shared.problem = report.offline
             ? "Inglenook couldn't reach iCloud. Check you're signed in to iCloud and online. Your changes wait here and go next time."
             : nil
@@ -127,13 +131,17 @@ extension AppModel {
         return matched
     }
 
-    /// Approves a new device once the codes matched. Throws `OwnDeviceError` with the words to show.
-    func approveOwnDevice(_ join: OwnDevicePendingJoin, code: String) throws {
+    /// Approves a new device, given the last ten digits of its code as typed here. Throws
+    /// `OwnDeviceError` with the words to show. A wrong try is kept in the vault, so closing
+    /// Inglenook doesn't give more of them, and the fifth sends the refusal to the other devices.
+    func approveOwnDevice(_ join: OwnDevicePendingJoin, typed: String) throws {
         guard var own = editableOwnDevices else { throw OwnDeviceError.notReady(Self.waitForSync) }
-        try own.approve(join, code: code)
-        let approved = own
-        update { $0.ownDevices = approved }
-        syncOwnDevicesIfOn()
+        var refusal: (any Error)?
+        do { try own.approve(join, typed: typed) } catch { refusal = error }
+        let settled = own
+        update { $0.ownDevices = settled }
+        if !settled.pendingJoins.contains(where: { $0.id == join.id }) { syncOwnDevicesIfOn() }
+        if let refusal { throw refusal }
     }
 
     func declineOwnDevice(_ join: OwnDevicePendingJoin) {

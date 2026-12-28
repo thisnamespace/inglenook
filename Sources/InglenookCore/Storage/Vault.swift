@@ -119,6 +119,12 @@ public struct Vault: Codable, Sendable, Equatable {
     public var due: [String: DueExtras] = [:]
     /// When each bill's reminder was first not found, so its note goes a week later (`MissingFor`).
     public var dueMissing: [String: Date] = [:]
+    /// The same for each event someone was chosen for, by `EventOwner.event`.
+    public var eventOwnersMissing: [String: Date] = [:]
+    /// The bills' reminders, chosen events and people this device has seen for itself, as identifiers, so
+    /// it never forgets an entry only because its reminder or event hasn't come here (`SeenHere`).
+    /// Belongs to this device, and each goes with the entry it is for.
+    public var seenHere: SeenHere = .nothing
     /// Settings, Money lock: with it, what each bill costs is in a locked file of its own and not in
     /// `due`. Nil when it is off. Belongs to this device, whose Keychain has half of the key.
     public var moneyLock: MoneyLock?
@@ -150,7 +156,8 @@ public struct Vault: Codable, Sendable, Equatable {
     public var hiddenCalendars: HiddenCalendars = .none
     /// Who an event is for, chosen on its screen when its calendar is no one's: the event's
     /// identifier (with the day, for one day of a repeating event) and a profile, nothing else of
-    /// the event. Listed in What Inglenook knows, and deleted once the event is gone (rule 6).
+    /// the event. Listed in What Inglenook knows, and deleted with the event in Inglenook, or a week
+    /// after it has gone from the calendar (rule 6).
     public var eventOwners: EventOwners = .none
     /// Calendars, lists and single things that are Only me (`OnlyMe`): identifiers and marks, never
     /// words. Listed in Settings, Only me, to change or delete (rule 6).
@@ -240,7 +247,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case captureInboxKey
         case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, pictureKey, unusedPictures, unreadSections, dueMissing, conversationHome, shield, outings
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI
-        case family, ownDevices
+        case family, ownDevices, eventOwnersMissing, seenHere
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -303,6 +310,8 @@ public struct Vault: Codable, Sendable, Equatable {
         conversationHome = (try? c.decodeIfPresent(Bool.self, forKey: .conversationHome)) ?? false
         pictureKey = try? c.decodeIfPresent(Data.self, forKey: .pictureKey)
         dueMissing = (try? c.decodeIfPresent([String: Date].self, forKey: .dueMissing)) ?? [:]
+        eventOwnersMissing = (try? c.decodeIfPresent([String: Date].self, forKey: .eventOwnersMissing)) ?? [:]
+        seenHere = (try? c.decodeIfPresent(SeenHere.self, forKey: .seenHere)) ?? .nothing
         unreadSections = (try? c.decodeIfPresent([String].self, forKey: .unreadSections)) ?? []
         unusedPictures = (try? c.decodeIfPresent([UUID: Date].self, forKey: .unusedPictures)) ?? [:]
         keptPlace = try? c.decodeIfPresent(KeptPlace.self, forKey: .keptPlace)
@@ -519,6 +528,13 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.unusedPictures = [:]
         copy.unreadSections = []
         copy.dueMissing = [:]
+        copy.eventOwnersMissing = [:]
+        copy.seenHere = .nothing
+        // Which reminder is which item names this device's own reminders. On another, every one would look
+        // ticked off. The list is matched by name there instead.
+        for index in copy.meals.outsideLists.indices where copy.meals.outsideLists[index].kind == .reminders {
+            copy.meals.outsideLists[index].links = [:]
+        }
         // Someone else's device agrees for itself, and counts its own searches.
         copy.webSearch.agreedAt = nil
         copy.webSearch.searchesToday = 0
@@ -550,6 +566,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.pictureKey = pictureKey
         next.unusedPictures = unusedPictures
         next.unreadSections = unreadSections
+        next.seenHere = seenHere
         next.ownDevices = ownDevices
         // You stay you if your profile came in with the copy. If not, a new "Me" is marked, for the
         // person to pick themselves in Settings, People.

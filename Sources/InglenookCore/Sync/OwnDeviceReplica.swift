@@ -14,7 +14,8 @@ import Crypto
 // labels (`SealedKeyPurpose.ownDevices`) and record types, so nothing opens across the two:
 // - The first device to switch on makes the zone's key (epoch 1, or the next after an old one).
 // - A new device writes a `DeviceJoin`: its public key, with its name sealed to each approved
-//   device. Both devices show a 40-digit code from every approved device's key and the new one.
+//   device. The new device shows a 40-digit code from every approved device's key and its own; an
+//   approved one shows all but the last ten digits, which are typed there.
 //   Once the person has compared them, an approved device lists the new one (a sealed
 //   `approved.<id>` item), wraps the key for it and lists its public key (`DevicePublicKey`).
 //   The new device opens the wrapped key only from a device whose key it compared.
@@ -207,27 +208,27 @@ extension OwnDeviceState {
         guard phase == .member, let key = try? deviceKey() else { return [] }
         let approved = liveDevices
         return joins.values.compactMap { join in
-            guard approved[join.deviceID] == nil, join.publicKey.count == FamilyDevice.publicKeyLength,
+            guard approved[join.deviceID] == nil, !codeTries.isSpent(for: join.deviceID), join.publicKey.count == FamilyDevice.publicKeyLength,
                   let name = join.open(with: key, as: deviceID) else { return nil }
             return OwnDevicePendingJoin(deviceID: join.deviceID, publicKey: join.publicKey, name: name.isEmpty ? "A device" : name)
         }.sorted { ($0.name, $0.deviceID.uuidString) < ($1.name, $1.deviceID.uuidString) }
     }
 
-    /// The code this device shows beside a request, from every approved device's key and the new one.
-    public func safetyCode(for join: OwnDevicePendingJoin) -> String? {
+    /// The whole code for a request, from every approved device's key and the new one. Not public:
+    /// the screen shows only part of it (`codeToCompare`).
+    func safetyCode(for join: OwnDevicePendingJoin) -> String? {
         try? FamilySafetyCode.display(for: Array(liveDevices.values) + [join.publicKey], purpose: .ownDevices)
     }
 
-    /// Approves a new device once the person has compared the code on both. `code` is the code
-    /// they compared; it must be this device's code for that request, or nothing changes.
-    public mutating func approve(_ join: OwnDevicePendingJoin, code: String) throws {
+    /// Approves a new device once the person has compared the code on both. `typed` is the last ten
+    /// digits, read from the new device: they must end this device's code for that request. A wrong
+    /// try is counted here, so keep this state when it throws too (`checkTyped`).
+    public mutating func approve(_ join: OwnDevicePendingJoin, typed: String) throws {
         guard phase == .member, let key = currentKey else { throw OwnDeviceError.notReady("This device isn't in step yet.") }
         guard join.deviceID != deviceID, liveDevices[join.deviceID] == nil else {
             throw OwnDeviceError.refused("That device is in step already.")
         }
-        guard let expected = safetyCode(for: join), Self.digits(expected) == Self.digits(code) else {
-            throw OwnDeviceError.refused("The codes don't match, so the device wasn't added. Check you're looking at your own device, and try again.")
-        }
+        try checkTyped(typed, for: join)
         guard liveDevices.count < Self.maxDevices else {
             throw OwnDeviceError.refused("You have \(Self.maxDevices) devices in step already. Remove one first.")
         }
@@ -309,7 +310,7 @@ extension OwnDeviceState {
             var resealed = entry
             if !entry.pending, !entry.deleted {
                 guard let section = OwnDeviceSection(recordName: name),
-                      let body = entry.arrivedWaiting ? entry.arrived : local[section] else { continue }
+                      let body = entry.arrivedWaiting ? entry.arrived : entry.zone ?? local[section] else { continue }
                 resealed.body = body
             }
             resealed.pending = true
@@ -340,8 +341,9 @@ extension OwnDeviceState {
     // MARK: Noting what changed here
 
     /// Notes each part of the vault that changed here since it was last noted or taken in, with a
-    /// counter one past the last this device saw. Parts held from a newer version wait.
-    mutating func noteLocal(_ local: [OwnDeviceSection: Data]) {
+    /// counter one past the last this device saw. Only what was changed here goes: the rest is as
+    /// the zone has it. Parts held from a newer version wait.
+    mutating func noteLocal(_ local: [OwnDeviceSection: Data], now: Date = Date()) {
         guard phase == .member, adopted else { return }
         for section in OwnDeviceSection.allCases {
             let name = section.recordName
@@ -352,18 +354,44 @@ extension OwnDeviceState {
             if let entry {
                 if entry.localDigest != nil, entry.localDigest == digest { continue }
                 if data == nil, entry.deleted { continue }
-                if entry.pending, entry.body == data {
-                    sections[name]?.localDigest = digest
-                    continue
-                }
             } else if data == nil {
                 continue
             }
+            var body = data
+            if let data, let entry, !entry.deleted, let zone = entry.zone {
+                let sending = OwnDeviceMerge.sending(data, view: entry.view ?? zone, zone: zone)
+                if Vault.sameJSON(sending, zone) {
+                    // The zone has it all: in step, whatever was waiting before.
+                    sections[name]?.localDigest = digest
+                    sections[name]?.view = data == zone ? nil : data
+                    sections[name]?.pending = false
+                    sections[name]?.body = nil
+                    sections[name]?.noted = nil
+                    if let counter = entry.zoneCounter, let device = entry.zoneDevice {
+                        sections[name]?.counter = counter
+                        sections[name]?.deviceID = device
+                    }
+                    continue
+                }
+                body = sending
+            }
+            if let entry, entry.pending, entry.body == body {
+                sections[name]?.localDigest = digest
+                sections[name]?.noted = data
+                continue
+            }
             let deleted = data == nil
-            let revives = entry.flatMap { $0.deleted && !deleted ? $0.counter : nil }
+            // Kept by later edits, for a device that has only seen the delete.
+            let revives: UInt64? = deleted ? nil : entry?.deleted == true ? entry?.counter : entry?.revivedFrom
             sections[name] = SectionEntry(counter: (entry?.counter ?? 0) + 1, deviceID: deviceID, deleted: deleted,
-                                          revivedFrom: revives, serverTag: entry?.serverTag, pending: true, body: data,
+                                          revivedFrom: revives, serverTag: entry?.serverTag, pending: true, body: body,
                                           localDigest: digest)
+            sections[name]?.zone = entry?.zone
+            sections[name]?.zoneCounter = entry?.zoneCounter
+            sections[name]?.zoneDevice = entry?.zoneDevice
+            sections[name]?.view = entry?.view
+            sections[name]?.noted = data
+            sections[name]?.changedAt = now
         }
     }
 
@@ -513,30 +541,55 @@ extension OwnDeviceState {
         if devices[record.name] != nil { devices[record.name]?.serverTag = record.tag }
     }
 
+    /// Settles a copy of one part from the zone. A newer one waits to be combined with what the vault
+    /// holds (`OwnDeviceSync.applyArrivals`), and a change waiting to be sent from here is noted again
+    /// after that, on top of it.
     mutating func mergeSection(_ name: String, _ item: OwnDeviceItem, tag: String?) {
         guard var local = sections[name] else {
             sections[name] = SectionEntry(counter: item.counter, deviceID: item.deviceID, deleted: item.deleted,
                                           revivedFrom: item.revivedFrom, serverTag: tag, arrived: item.body, arrivedWaiting: true)
+            sections[name]?.arrivedAt = item.at
             return
         }
+        local.serverTag = tag
         if local.stamp == item.stamp {
-            local.serverTag = tag
+            local.wasSaved()
+            sections[name] = local
+            return
+        }
+        let isNewer: Bool
+        if local.deleted || item.deleted {
+            isNewer = OwnDeviceMerge.resolve(local: local.stamp, server: item.stamp) == .server
+        } else if let seen = local.newestSeen {
+            isNewer = seen != item.stamp && OwnDeviceMerge.resolve(local: seen, server: item.stamp) == .server
+            // The zone went back to an older copy: what it had last is sent again.
+            if !isNewer, seen != item.stamp, !local.pending, !local.arrivedWaiting {
+                if let zone = local.zone {
+                    local.pending = true
+                    local.body = zone
+                } else {
+                    local.localDigest = nil
+                }
+            }
+        } else {
+            isNewer = true
+        }
+        if isNewer {
+            local.counter = item.counter
+            local.deviceID = item.deviceID
+            local.deleted = item.deleted
+            local.revivedFrom = item.revivedFrom
             local.pending = false
             local.body = nil
-            sections[name] = local
-            return
+            local.noted = nil
+            local.arrived = item.body
+            local.arrivedWaiting = true
+            local.arrivedAt = item.at
+            local.unreadable = false
+        } else if local.deleted, !local.pending, !local.arrivedWaiting {
+            local.pending = true
         }
-        switch OwnDeviceMerge.resolve(local: local.stamp, server: item.stamp) {
-        case .server:
-            sections[name] = SectionEntry(counter: item.counter, deviceID: item.deviceID, deleted: item.deleted,
-                                          revivedFrom: item.revivedFrom, serverTag: tag, localDigest: local.localDigest,
-                                          arrived: item.body, arrivedWaiting: true)
-        case .local:
-            local.serverTag = tag
-            // The zone lost this device's change: it is noted again at the next sync.
-            if !local.pending, !local.arrivedWaiting { local.localDigest = nil }
-            sections[name] = local
-        }
+        sections[name] = local
     }
 
     mutating func mergeDevice(_ name: String, _ item: OwnDeviceItem, tag: String?) {
@@ -620,7 +673,7 @@ extension OwnDeviceState {
         }
         for (name, entry) in sections.filter(\.value.pending).sorted(by: { $0.key < $1.key }) {
             let item = OwnDeviceItem(counter: entry.counter, deviceID: entry.deviceID, deleted: entry.deleted,
-                                     revivedFrom: entry.revivedFrom, body: entry.deleted ? nil : entry.body)
+                                     revivedFrom: entry.revivedFrom, body: entry.deleted ? nil : entry.body, at: entry.changedAt)
             guard let box = try? key.seal(item.encoded(), recordName: name, recordType: Self.itemType) else { continue }
             guard box.count <= OwnDeviceItem.maxSealedBytes else {
                 let size = ByteCountFormatter.string(fromByteCount: Int64(box.count), countStyle: .file)
@@ -642,10 +695,7 @@ extension OwnDeviceState {
         }
         if var entry = sections[saved.name] {
             entry.serverTag = saved.tag
-            if entry.stamp == stamp {
-                entry.pending = false
-                entry.body = nil
-            }
+            if entry.stamp == stamp { entry.wasSaved() }
             sections[saved.name] = entry
         }
     }
@@ -659,26 +709,45 @@ extension OwnDeviceState {
         }
     }
 
-    mutating func arrivalApplied(_ section: OwnDeviceSection, localDigest: Data?) {
+    /// What arrived is in the vault. `view` is how the vault would hold it with nothing changed here,
+    /// and `here` is what it holds. Where the two differ, the difference is sent at the next sync.
+    mutating func arrivalApplied(_ section: OwnDeviceSection, view: Data?, here: Data?) {
         guard var entry = sections[section.recordName] else { return }
+        entry.zone = entry.arrived
+        entry.zoneCounter = entry.counter
+        entry.zoneDevice = entry.deviceID
+        entry.view = view == entry.arrived ? nil : view
         entry.arrivedWaiting = false
         entry.arrived = nil
+        entry.arrivedAt = nil
         entry.unreadable = false
-        entry.localDigest = localDigest
+        let inStep = view == here || view.flatMap { view in here.map { Vault.sameJSON(view, $0) } } ?? false
+        entry.localDigest = inStep ? OwnDeviceMerge.digest(here) : nil
+        if inStep { entry.changedAt = nil }
         sections[section.recordName] = entry
+    }
+
+    /// With the money lock on this device compares its bills as if neither copy had a price.
+    mutating func holdBackPrices() {
+        let name = OwnDeviceSection.due.recordName
+        guard let entry = sections[name], let held = entry.view ?? entry.zone,
+              let value = try? JSONSerialization.jsonObject(with: held),
+              let plain = try? JSONSerialization.data(withJSONObject: Vault.withoutPrices(value), options: [.sortedKeys]),
+              !Vault.sameJSON(plain, held) else { return }
+        sections[name]?.view = plain
+        // Compared again, whatever it was before.
+        if !entry.pending { sections[name]?.localDigest = nil }
+    }
+
+    /// Something was combined here that the other devices haven't seen, so another sync is due.
+    public var hasCombined: Bool {
+        phase == .member && sections.contains { name, entry in
+            entry.localDigest == nil && !entry.arrivedWaiting && !entry.pending && !entry.deleted && !newerVersion.contains(name)
+        }
     }
 
     mutating func arrivalRefused(_ section: OwnDeviceSection) {
         sections[section.recordName]?.unreadable = true
-    }
-
-    /// The person changed this part while the sync was out: their change stands, and is sent next.
-    mutating func changedDuringSync(_ section: OwnDeviceSection) {
-        guard var entry = sections[section.recordName] else { return }
-        entry.arrivedWaiting = false
-        entry.arrived = nil
-        entry.localDigest = nil
-        sections[section.recordName] = entry
     }
 
     // MARK: Keys

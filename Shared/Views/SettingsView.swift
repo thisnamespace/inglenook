@@ -1664,7 +1664,7 @@ struct EventOwnersKnownSection: View {
             } header: {
                 SectionHeader("Who events are for")
             } footer: {
-                FooterText("Chosen on an event's screen when its calendar is no one's. Inglenook keeps the event's id and the person, nothing else of the event, and deletes the choice once the event is gone.")
+                FooterText("Chosen on an event's screen when its calendar is no one's. Inglenook keeps the event's id and the person, nothing else of the event, and deletes the choice with the event, or a week after it goes from the calendar.")
             }
             .lookRows()
         }

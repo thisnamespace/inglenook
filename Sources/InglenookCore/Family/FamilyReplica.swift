@@ -46,20 +46,26 @@ public struct FamilyReplica: Codable, Sendable {
         var record: FamilyRecord
         var serverTag: String?
         var pending: Bool
+        /// The key iCloud's copy is sealed with, as this phone last saw it. Behind the current one,
+        /// the item is sealed again and sent, so it gets across a key change whoever changed the key.
+        var sealedEpoch: UInt32?
 
-        init(record: FamilyRecord, serverTag: String?, pending: Bool) {
+        init(record: FamilyRecord, serverTag: String?, pending: Bool, sealedEpoch: UInt32?) {
             self.record = record
             self.serverTag = serverTag
             self.pending = pending
+            self.sealedEpoch = sealedEpoch
         }
 
-        enum CodingKeys: String, CodingKey { case record, serverTag, pending }
+        enum CodingKeys: String, CodingKey { case record, serverTag, pending, sealedEpoch }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             record = try FamilyRecord.decode(c.decode(Data.self, forKey: .record))
             serverTag = try c.decodeIfPresent(String.self, forKey: .serverTag)
             pending = try c.decode(Bool.self, forKey: .pending)
+            // Not there before 28 Dec 2026: sent once more, which changes nothing.
+            sealedEpoch = try? c.decodeIfPresent(UInt32.self, forKey: .sealedEpoch)
         }
 
         func encode(to encoder: Encoder) throws {
@@ -67,10 +73,16 @@ public struct FamilyReplica: Codable, Sendable {
             try c.encode(record.encoded(), forKey: .record)
             try c.encodeIfPresent(serverTag, forKey: .serverTag)
             try c.encode(pending, forKey: .pending)
+            try c.encodeIfPresent(sealedEpoch, forKey: .sealedEpoch)
         }
     }
 
     static let itemType = FamilyCloudRecord.RecordType.item.rawValue
+    /// How many syncs a change of keys waits for a key someone else has claimed and not sent.
+    static let claimPatience = 2
+    /// The furthest ahead a claim may be. One further can't come from a family's own phones, and
+    /// taking it in would leave no epoch to move to.
+    static let maxClaimLead: UInt32 = 1_000
 
     public let deviceID: UUID
     var deviceKeyRaw: Data
@@ -81,6 +93,10 @@ public struct FamilyReplica: Codable, Sendable {
     /// A joining phone's own names, sealed into its request.
     var joinDetails: FamilyJoinDetails?
     var keys: [UInt32: Data] = [:]
+    /// The highest epoch claimed in the zone, so a new key takes the next free one.
+    var highestEpoch: UInt32 = 0
+    /// Syncs in a row that saw an epoch claimed and its key not there.
+    var claimWaits = 0
     /// Approved devices' public keys: from the safety code while joining, then from the members.
     var trusted: [UUID: Data] = [:]
     var removedDevices: Set<UUID> = []
@@ -100,13 +116,28 @@ public struct FamilyReplica: Codable, Sendable {
     /// Plain records to write: epoch claims, wrapped keys, device keys and a join request.
     var outbox: [String: FamilyCloudRecord] = [:]
     var deletions: Set<String> = []
-    var participantsToRemove: [String] = []
-    /// Devices to leave out of the next key, when the organiser saw someone leave.
+    /// On the organiser's phone: the iCloud account each approved device came in with
+    /// (`FamilyShareRules.match`).
+    var accounts: [UUID: String] = [:]
+    /// The account iCloud says wrote each join request.
+    var joinCreators: [UUID: String] = [:]
+    /// Devices that went, whose accounts are still to come off the share.
+    var leavingShare: Set<UUID> = []
+    /// Devices to leave out of the next key. Empty for a change by hand, nil when none is due.
     var rotationExcluding: Set<UUID>?
+    /// On the organiser's phone: the devices it has wrapped the key of `vouchedEpoch` for.
+    var vouched: Set<UUID> = []
+    var vouchedEpoch: UInt32?
+    /// When the family's space in iCloud was first found gone. What was shared is kept meanwhile.
+    public private(set) var spaceGoneSince: Date?
+    /// iCloud wants to check who this person is before it lets this phone reach the share.
+    public private(set) var needsVerification = false
     var changeToken: Data?
     /// Meals and recipes changed here that couldn't be shared, by record name: the family's older copy must not replace them.
     var keptHere: Set<String>?
     public private(set) var lastSynced: Date?
+    /// Wrong tries at typing a new phone's code (`TypedCode`).
+    var codeTries: CodeTries?
 
     // MARK: Starting and joining
 
@@ -117,6 +148,8 @@ public struct FamilyReplica: Codable, Sendable {
         var replica = FamilyReplica(deviceID: UUID(), deviceKeyRaw: deviceKey.rawRepresentation, isOrganiser: true, phase: .member)
         let key = FamilyKey(epoch: 1)
         replica.keys[1] = key.rawRepresentation
+        replica.highestEpoch = 1
+        replica.vouchedEpoch = 1
         let device = FamilyDevice(id: replica.deviceID, name: Self.clipped(deviceName, FamilyDevice.maxNameLength), publicKey: deviceKey.publicKey)
         let member = FamilyMember(name: Self.clipped(memberName, FamilyMember.maxNameLength), colour: colour, role: .adult,
                                   devices: [device], accountReference: accountReference)
@@ -143,6 +176,74 @@ public struct FamilyReplica: Codable, Sendable {
         self.deviceKeyRaw = deviceKeyRaw
         self.isOrganiser = isOrganiser
         self.phase = phase
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case deviceID, deviceKeyRaw, memberID, isOrganiser, phase, joinDetails, keys, highestEpoch, claimWaits, trusted, removedDevices
+        case seenSelf, leaving, claimedExcluding, entries, held, newerVersion, zoneDeviceKeys, joinRecords, heldKeys, outbox, deletions
+        case accounts, joinCreators, leavingShare, rotationExcluding, vouched, vouchedEpoch, spaceGoneSince, needsVerification
+        case changeToken, keptHere, lastSynced, codeTries
+    }
+
+    /// Only what makes this phone who it is has to be there. Everything else decodes on its own, so a
+    /// family saved before a field was added opens, and a part this build can't read costs only that
+    /// part: the next sync then fetches everything again.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        var whole = true
+        func values<V: Decodable>(_ key: CodingKeys, _: V.Type) -> [String: V] {
+            guard c.contains(key) else { return [:] }
+            guard let stored = try? c.decode([String: Lenient<V>].self, forKey: key) else {
+                whole = false
+                return [:]
+            }
+            let read = stored.compactMapValues(\.value)
+            if read.count < stored.count { whole = false }
+            return read
+        }
+        deviceID = try c.decode(UUID.self, forKey: .deviceID)
+        deviceKeyRaw = try c.decode(Data.self, forKey: .deviceKeyRaw)
+        isOrganiser = try c.decode(Bool.self, forKey: .isOrganiser)
+        let storedKeys = (try? c.decodeIfPresent([UInt32: Data].self, forKey: .keys)) ?? [:]
+        keys = storedKeys
+        phase = (try? c.decodeIfPresent(Phase.self, forKey: .phase)) ?? (storedKeys.isEmpty ? .joining : .member)
+        memberID = try? c.decodeIfPresent(UUID.self, forKey: .memberID)
+        joinDetails = try? c.decodeIfPresent(FamilyJoinDetails.self, forKey: .joinDetails)
+        highestEpoch = max((try? c.decodeIfPresent(UInt32.self, forKey: .highestEpoch)) ?? 0, storedKeys.keys.max() ?? 0)
+        claimWaits = (try? c.decodeIfPresent(Int.self, forKey: .claimWaits)) ?? 0
+        trusted = (try? c.decodeIfPresent([UUID: Data].self, forKey: .trusted)) ?? [:]
+        removedDevices = (try? c.decodeIfPresent(Set<UUID>.self, forKey: .removedDevices)) ?? []
+        seenSelf = (try? c.decodeIfPresent(Bool.self, forKey: .seenSelf)) ?? false
+        leaving = (try? c.decodeIfPresent(Bool.self, forKey: .leaving)) ?? false
+        claimedExcluding = (try? c.decodeIfPresent(Set<UUID>.self, forKey: .claimedExcluding)) ?? []
+        entries = values(.entries, Entry.self)
+        held = values(.held, FamilyCloudRecord.self)
+        heldKeys = values(.heldKeys, FamilyCloudRecord.self)
+        outbox = values(.outbox, FamilyCloudRecord.self)
+        newerVersion = (try? c.decodeIfPresent(Set<String>.self, forKey: .newerVersion)) ?? []
+        zoneDeviceKeys = (try? c.decodeIfPresent([UUID: Data].self, forKey: .zoneDeviceKeys)) ?? [:]
+        joinRecords = ((try? c.decodeIfPresent([UUID: Lenient<FamilyJoinRequest>].self, forKey: .joinRecords)) ?? [:]).compactMapValues(\.value)
+        deletions = (try? c.decodeIfPresent(Set<String>.self, forKey: .deletions)) ?? []
+        accounts = (try? c.decodeIfPresent([UUID: String].self, forKey: .accounts)) ?? [:]
+        joinCreators = (try? c.decodeIfPresent([UUID: String].self, forKey: .joinCreators)) ?? [:]
+        leavingShare = (try? c.decodeIfPresent(Set<UUID>.self, forKey: .leavingShare)) ?? []
+        rotationExcluding = try? c.decodeIfPresent(Set<UUID>.self, forKey: .rotationExcluding)
+        vouched = (try? c.decodeIfPresent(Set<UUID>.self, forKey: .vouched)) ?? []
+        vouchedEpoch = try? c.decodeIfPresent(UInt32.self, forKey: .vouchedEpoch)
+        spaceGoneSince = try? c.decodeIfPresent(Date.self, forKey: .spaceGoneSince)
+        needsVerification = (try? c.decodeIfPresent(Bool.self, forKey: .needsVerification)) ?? false
+        keptHere = try? c.decodeIfPresent(Set<String>.self, forKey: .keptHere)
+        lastSynced = try? c.decodeIfPresent(Date.self, forKey: .lastSynced)
+        codeTries = try? c.decodeIfPresent(CodeTries.self, forKey: .codeTries)
+        // In the family with no key: the next sync reads its wrapped keys again.
+        if phase == .member, storedKeys.isEmpty { whole = false }
+        if whole {
+            changeToken = try? c.decodeIfPresent(Data.self, forKey: .changeToken)
+        } else {
+            // This phone's own member record may be among what couldn't be read: not finding it before
+            // the next fetch doesn't mean this phone was removed.
+            seenSelf = false
+        }
     }
 
     func deviceKey() throws -> FamilyDeviceKey { try FamilyDeviceKey(rawRepresentation: deviceKeyRaw) }
@@ -177,29 +278,34 @@ public struct FamilyReplica: Codable, Sendable {
         guard phase == .member, let key = try? deviceKey() else { return [] }
         let approved = liveDeviceKeys
         return joinRecords.values.compactMap { request in
-            guard approved[request.deviceID] == nil, let details = request.open(with: key, as: deviceID) else { return nil }
+            guard approved[request.deviceID] == nil, hasTriesLeft(request.deviceID), let details = request.open(with: key, as: deviceID) else { return nil }
             return FamilyPendingJoin(deviceID: request.deviceID, publicKey: request.publicKey, details: details)
         }.sorted { $0.details.deviceName < $1.details.deviceName }
     }
 
-    /// The code this phone shows beside a request, from every approved device's key and the new one.
-    public func safetyCode(for join: FamilyPendingJoin) -> String? {
+    /// The whole code for a request, from every approved device's key and the new one. Not public:
+    /// the screen shows only part of it (`codeToCompare`).
+    func safetyCode(for join: FamilyPendingJoin) -> String? {
         try? FamilySafetyCode.display(for: Array(liveDeviceKeys.values) + [join.publicKey])
     }
 
     /// Approves a joining device, once both people have compared the code. Any approved device may.
-    public mutating func approve(_ join: FamilyPendingJoin, as approval: FamilyApproval, codeCompared: Bool, now: Date = Date()) throws {
+    /// `typed` is the last ten digits, read from the new phone. A wrong try is counted here, so keep
+    /// this replica when it throws too (`checkTyped`).
+    public mutating func approve(_ join: FamilyPendingJoin, as approval: FamilyApproval, typed: String, now: Date = Date()) throws {
         guard phase == .member, let key = currentKey else { throw FamilyReplicaError.notReady("This phone isn't in the family yet.") }
         let decision = FamilyRules.mayApprove(joining: join.deviceID, role: .adult, by: deviceID,
                                               approvedDevices: Set(liveDeviceKeys.keys), removedDevices: removedDevices,
-                                              safetyCodeCompared: codeCompared)
+                                              safetyCodeCompared: !TypedCode.digits(typed).isEmpty)
         if case .refused(let reason) = decision { throw FamilyReplicaError.refused(reason) }
-        let device = FamilyDevice(id: join.deviceID, name: Self.clipped(join.details.deviceName, FamilyDevice.maxNameLength), publicKey: join.publicKey)
+        try checkTyped(typed, for: join)
+        let device = FamilyDevice(id: join.deviceID, name: Self.clipped(join.details.deviceName, FamilyDevice.maxNameLength), publicKey: join.publicKey,
+                                  account: joinCreators[join.deviceID])
         var member: FamilyMember
         switch approval {
         case .newAdult(let colour):
             member = FamilyMember(name: Self.clipped(join.details.memberName, FamilyMember.maxNameLength), colour: colour,
-                                  role: .adult, devices: [device], accountReference: join.details.accountReference)
+                                  role: .adult, devices: [device])
         case .deviceOf(let id):
             guard let existing = members.first(where: { $0.id == id }), existing.role == .adult else {
                 throw FamilyReplicaError.refused(FamilyRules.childrenHaveNoDevice)
@@ -212,6 +318,7 @@ public struct FamilyReplica: Codable, Sendable {
         }
         write(.member(member), now: now)
         queue(Self.cloudRecord(try key.wrap(forDevice: device.id, publicKey: device.publicKey, by: deviceKey(), senderDeviceID: deviceID)))
+        if isOrganiser, vouchedEpoch == key.epoch { vouched.insert(device.id) }
         queue(FamilyDeviceKeyRecord(deviceID: device.id, publicKey: device.publicKey).cloudRecord)
         deletions.insert(FamilyJoinRequest.recordName(join.deviceID))
         joinRecords[join.deviceID] = nil
@@ -282,10 +389,11 @@ public struct FamilyReplica: Codable, Sendable {
         let name = item.recordName
         let existing = entries[name]
         let counter = (existing?.record.counter ?? 0) + 1
-        let revives = existing.flatMap { $0.record.deleted && !deleted ? $0.record.counter : nil }
+        // Later edits carry it on, or a phone still holding that delete would take the item away again.
+        let revives = existing.flatMap { $0.record.deleted ? $0.record.counter : $0.record.revivedFrom }
         let record = FamilyRecord(item: item, counter: counter, deviceID: deviceID, deleted: deleted,
                                   author: memberID, at: now, revivedFrom: revives)
-        entries[name] = Entry(record: record, serverTag: existing?.serverTag, pending: true)
+        entries[name] = Entry(record: record, serverTag: existing?.serverTag, pending: true, sealedEpoch: existing?.sealedEpoch)
         if case .member = item { recomputeTrust() }
     }
 
@@ -308,8 +416,9 @@ public struct FamilyReplica: Codable, Sendable {
     // MARK: Removing, leaving and changing keys
 
     /// Takes someone out. A child goes from every phone; nothing else changes. An adult can only be
-    /// removed by the organiser, who owns the share: their account comes off it, and the family
-    /// moves to a new key their devices never get. Children stay.
+    /// removed by the organiser, who owns the share: at the next sync their account comes off it, and
+    /// only then does the family move to a new key, which their devices never get. Both are kept here
+    /// until they are done, so a sync that stops half way is finished by the next. Children stay.
     public mutating func remove(_ memberID: UUID, now: Date = Date()) throws {
         guard phase == .member, let member = members.first(where: { $0.id == memberID }) else {
             throw FamilyReplicaError.notReady("They're not in the family.")
@@ -322,7 +431,8 @@ public struct FamilyReplica: Codable, Sendable {
         guard isOrganiser else { throw FamilyReplicaError.refused("Only the person who made the family can remove an adult.") }
         write(.member(member), deleted: true, now: now)
         for device in member.devices { deletions.insert(FamilyDeviceKeyRecord.recordName(device.id)) }
-        if let reference = member.accountReference { participantsToRemove.append(reference) }
+        noteAccounts(of: member.devices)
+        leavingShare.formUnion(member.devices.map(\.id))
         planRotation(excluding: Set(member.devices.map(\.id)))
     }
 
@@ -356,17 +466,30 @@ public struct FamilyReplica: Codable, Sendable {
 
     mutating func rotate(excluding gone: Set<UUID>) throws {
         guard let current = currentKey else { throw FamilyReplicaError.notReady("This phone has no family key.") }
+        // The next free epoch: past any that was claimed, whether or not its key ever came.
+        let last = max(current.epoch, highestEpoch)
         let devices = liveDeviceKeys.filter { !gone.contains($0.key) }
         let plan = FamilyRules.keyPlan(after: gone.isEmpty ? .deviceReplacedKey(deviceID) : .removed(gone.sorted { $0.uuidString < $1.uuidString }),
-                                       epoch: current.epoch, devices: Set(liveDeviceKeys.keys))
+                                       epoch: last, devices: Set(liveDeviceKeys.keys))
         if case .end = plan { throw FamilyReplicaError.refused("No device would be left in the family.") }
-        let (next, wrapped) = try current.rotated(for: devices, by: deviceKey(), senderDeviceID: deviceID)
+        guard !devices.isEmpty, last < .max else { throw FamilyReplicaError.refused("No device would be left in the family.") }
+        let next = FamilyKey(epoch: last + 1)
+        let mine = try deviceKey()
+        let wrapped = try devices.sorted { $0.key.uuidString < $1.key.uuidString }.map {
+            try next.wrap(forDevice: $0.key, publicKey: $0.value, by: mine, senderDeviceID: deviceID)
+        }
         keys[next.epoch] = next.rawRepresentation
+        highestEpoch = next.epoch
+        // What an earlier change left unsent is replaced: its key may be wrapped for a device that has gone.
+        outbox = outbox.filter { $0.value.type != .wrappedKey }
         // Claim the epoch first: if another phone changed the keys at the same moment, its claim
-        // wins and this phone takes its key instead (`lostRotation`).
-        queue(FamilyCloudRecord(name: Self.epochClaimName(next.epoch), type: .wrappedKey, payload: Data("{}".utf8)))
+        // wins and this phone takes its key instead (`lostRotation`). The random id is how this phone
+        // knows its own claim when it went through and the answer was lost.
+        queue(FamilyCloudRecord(name: Self.epochClaimName(next.epoch), type: .wrappedKey, payload: FamilyJSON.encode(["claim": UUID()])))
         for wrap in wrapped { queue(Self.cloudRecord(wrap)) }
-        for name in entries.keys { entries[name]?.pending = true }
+        vouchedEpoch = next.epoch
+        vouched = Set(devices.keys)
+        // Every item is now sealed with an older key than this one, so each goes again (`mustSend`).
         for (name, record) in held where newerVersion.contains(name) {
             guard let epoch = try? FamilyKey.epoch(of: record.payload), let old = key(for: epoch),
                   let box = try? next.reseal(record.payload, from: old, recordName: name, recordType: Self.itemType) else { continue }
@@ -378,11 +501,133 @@ public struct FamilyReplica: Codable, Sendable {
         claimedExcluding = gone
     }
 
+    /// The devices to leave out of a new key now, or nil when the keys needn't change yet. Leaving
+    /// someone out never waits. A change by hand does while someone else's new key is on its way, for
+    /// `claimPatience` syncs: after that their phone isn't going to send it, so this one moves past it.
+    var rotationDue: Set<UUID>? {
+        guard phase == .member, let excluding = rotationExcluding else { return nil }
+        if excluding.isEmpty, claimAhead, claimWaits < Self.claimPatience { return nil }
+        return excluding
+    }
+
+    /// An epoch is claimed that this phone has no key for.
+    var claimAhead: Bool { highestEpoch > (epoch ?? 0) }
+
+    /// Whether someone is waiting to be left out of the keys. Nothing is sealed until they are, since
+    /// their devices hold the key this phone would seal it with.
+    var mustLeaveSomeoneOut: Bool { rotationExcluding?.isEmpty == false }
+
+    /// Until a new key that leaves someone out has been sent, for the Family screen.
+    public var keysNotice: String? {
+        let sending = !claimedExcluding.isEmpty && outbox.values.contains { $0.type == .wrappedKey }
+        return phase == .member && (mustLeaveSomeoneOut || sending) ? FamilyRules.keysWaitingNotice : nil
+    }
+
+    /// The organiser's phone wraps the current key for each approved device it hasn't yet: one someone
+    /// else approved, or, when someone else changed the keys, all of them. That phone may not have known
+    /// of every device, and a device takes a key only from one it trusts already, which the organiser's
+    /// always is. So nobody who stays is left without the key.
+    mutating func vouch() {
+        guard isOrganiser, phase == .member, !mustLeaveSomeoneOut, !claimAhead || claimWaits >= Self.claimPatience,
+              let key = currentKey, let mine = try? deviceKey() else { return }
+        if vouchedEpoch != key.epoch {
+            vouchedEpoch = key.epoch
+            vouched = []
+        }
+        for (id, publicKey) in liveDeviceKeys where id != deviceID && !vouched.contains(id) {
+            guard let wrap = try? key.wrap(forDevice: id, publicKey: publicKey, by: mine, senderDeviceID: deviceID) else { continue }
+            var record = Self.cloudRecord(wrap)
+            // Beside the one its approver or the key's maker wrote, not over it.
+            record.name += ".\(deviceID.uuidString)"
+            queue(record)
+            vouched.insert(id)
+        }
+    }
+
+    // MARK: Who is on the share
+
+    /// Keeps the account of each of these devices while their records still say it.
+    mutating func noteAccounts(of devices: [FamilyDevice]) {
+        guard isOrganiser else { return }
+        for device in devices where joinCreators[device.id] == nil { joinCreators[device.id] = device.account }
+    }
+
+    /// Approved devices other than this one, each with the account it came in with, if known.
+    private var stayingDevices: [FamilyDeviceAccount] {
+        liveDeviceKeys.keys.filter { $0 != deviceID }.map { FamilyDeviceAccount(id: $0, account: accounts[$0]) }
+    }
+
+    private var leavingDevices: [FamilyDeviceAccount] {
+        leavingShare.map { FamilyDeviceAccount(id: $0, account: accounts[$0]) }
+    }
+
+    /// Accounts with a join request nobody has answered.
+    private var askingAccounts: Set<String> {
+        let approved = liveDeviceKeys
+        return Set(joinRecords.keys.filter { approved[$0] == nil }.compactMap { joinCreators[$0] })
+    }
+
+    /// Whether the organiser's phone has to read the share: someone is to come off it, or an approved
+    /// device's account hasn't been checked against it.
+    var mustReadShare: Bool {
+        guard isOrganiser, phase == .member else { return false }
+        return !leavingShare.isEmpty || stayingDevices.contains { $0.account == nil }
+    }
+
+    /// Takes in the share's list, and returns the accounts to take off it.
+    mutating func readShare(_ participants: [FamilyParticipant]) -> Set<String> {
+        let devices = (stayingDevices + leavingDevices).map { FamilyDeviceAccount(id: $0.id, account: joinCreators[$0.id]) }
+        accounts = FamilyShareRules.match(devices, known: accounts, participants: participants, asking: askingAccounts)
+        return FamilyShareRules.toTakeOff(participants, staying: stayingDevices, leaving: leavingDevices, asking: askingAccounts)
+    }
+
+    mutating func tookOffShare(_ off: Set<String>, from participants: [FamilyParticipant]) {
+        for id in FamilyShareRules.settled(participants, staying: stayingDevices, leaving: leavingDevices, takenOff: off, asking: askingAccounts) {
+            leavingShare.remove(id)
+            accounts[id] = nil
+            joinCreators[id] = nil
+        }
+    }
+
+    // MARK: When the family's space can't be reached
+
+    /// iCloud says the family's space isn't there. Nothing is wiped: what was shared is kept for
+    /// `FamilyRules.daysKeptWithoutSpace`, and each sync looks again.
+    mutating func spaceWent(at date: Date) { spaceGoneSince = spaceGoneSince ?? date }
+
+    func spaceLongGone(at date: Date) -> Bool {
+        guard let spaceGoneSince else { return false }
+        return date.timeIntervalSince(spaceGoneSince) >= Double(FamilyRules.daysKeptWithoutSpace) * 86_400
+    }
+
+    /// The space is back, with everything in it. Only if it lists this phone: one that doesn't is
+    /// another family's, or no longer has this phone in it. Returns false then, and nothing changes.
+    mutating func spaceCameBack(_ changes: FamilyChanges) -> Bool {
+        let names = Set(changes.records.map(\.name))
+        let own = FamilyDeviceKeyRecord.recordName(deviceID)
+        if phase == .member { guard names.contains(own) || outbox[own] != nil else { return false } }
+        spaceGoneSince = nil
+        zoneDeviceKeys = [:]
+        joinRecords = [:]
+        for name in entries.keys where !names.contains(name) { forgetServerCopy(name) }
+        return true
+    }
+
+    /// iCloud no longer has this item, and nobody took it back, so this phone sends its copy again.
+    mutating func forgetServerCopy(_ name: String) {
+        entries[name]?.serverTag = nil
+        entries[name]?.sealedEpoch = nil
+    }
+
+    mutating func verificationNeeded(_ needed: Bool) { needsVerification = needed }
+
     /// Another phone claimed the same epoch first. Drop this phone's key for it; the next pull
     /// brings theirs. If this phone was leaving devices out, it changes the keys again after.
     mutating func lostRotation(_ claim: String) {
         guard let epoch = UInt32(claim.dropFirst("epoch.".count)) else { return }
         keys[epoch] = nil
+        highestEpoch = max(highestEpoch, epoch)
+        vouchedEpoch = nil
         // Resealed items went with the lost key: they are sealed again once the winner's key comes.
         outbox = outbox.filter { !$0.key.hasPrefix("key.\(epoch).") && $0.key != claim && $0.value.type != .item }
         if !claimedExcluding.isEmpty { rotationExcluding = claimedExcluding }
@@ -392,17 +637,24 @@ public struct FamilyReplica: Codable, Sendable {
 
     // MARK: Taking in what came
 
-    /// Takes in a fetch. Keys first, then items, so a new phone opens everything in one go.
+    /// Takes in a fetch. Keys first, then items, so a new phone opens everything in one go, and one
+    /// that missed a key change reads the items with the new key and not with the old.
     mutating func ingest(_ changes: FamilyChanges) {
+        // The organiser takes a removed device's public key off the zone. The list that says so is
+        // sealed with a key this device is no longer given, so this is how it knows, if it can still look.
+        if phase == .member, seenSelf, !leaving, changes.deletions.contains(FamilyDeviceKeyRecord.recordName(deviceID)) {
+            end(FamilyRules.removedNotice)
+            return
+        }
+        let before = seenSelf ? Set(trusted.keys) : []
         for name in changes.deletions {
             if name.hasPrefix("device."), let id = UUID(uuidString: String(name.dropFirst("device.".count))) { zoneDeviceKeys[id] = nil }
             if name.hasPrefix("join."), let id = UUID(uuidString: String(name.dropFirst("join.".count))) { joinRecords[id] = nil }
             held[name] = nil
+            heldKeys[name] = nil
+            forgetServerCopy(name)
         }
-        let order: [FamilyCloudRecord.RecordType] = [.deviceKey, .joinRequest, .wrappedKey, .item]
-        // Own-device types never belong in the family's zone: ignored if found there.
-        let familyRecords = changes.records.filter { order.contains($0.type) }
-        for record in familyRecords.sorted(by: { order.firstIndex(of: $0.type)! < order.firstIndex(of: $1.type)! }) {
+        for record in changes.records {
             switch record.type {
             case .deviceKey:
                 if let value = try? FamilyJSON.decoder.decode(FamilyDeviceKeyRecord.self, from: record.payload),
@@ -412,19 +664,47 @@ public struct FamilyReplica: Codable, Sendable {
             case .joinRequest:
                 if let value = try? FamilyJSON.decoder.decode(FamilyJoinRequest.self, from: record.payload) {
                     joinRecords[value.deviceID] = value
+                    // Once a device is approved, the account it came in with stands.
+                    if record.name == FamilyJoinRequest.recordName(value.deviceID), liveDeviceKeys[value.deviceID] == nil {
+                        joinCreators[value.deviceID] = record.creator
+                    }
                 }
             case .wrappedKey:
                 if record.name.hasPrefix("key.") { heldKeys[record.name] = record }
-            case .item:
-                ingestItem(record)
-            case .deviceItem, .deviceWrappedKey, .devicePublicKey, .deviceJoin:
+                if record.name.hasPrefix("epoch."), let claimed = UInt32(record.name.dropFirst("epoch.".count)),
+                   claimed <= max(epoch ?? 0, highestEpoch) &+ Self.maxClaimLead {
+                    highestEpoch = max(highestEpoch, claimed)
+                }
+            case .item, .deviceItem, .deviceWrappedKey, .devicePublicKey, .deviceJoin:
+                // Items come after the keys. Own-device types never belong in the family's zone.
                 continue
             }
         }
         openKeys()
-        let gone = recomputeTrust()
-        if isOrganiser, phase == .member, !gone.isEmpty { rotationExcluding = (rotationExcluding ?? []).union(gone) }
+        for record in changes.records where record.type == .item { ingestItem(record) }
+        recomputeTrust()
+        // A key from a device the members have only now listed.
+        openKeys()
+        guard phase != .ended(FamilyRules.removedNotice) else { return }
+        if isOrganiser, phase == .member {
+            noteAccounts(of: adults.flatMap(\.devices))
+            buryRemoved()
+            let gone = before.subtracting(trusted.keys)
+            if !gone.isEmpty {
+                leavingShare.formUnion(gone)
+                planRotation(excluding: gone)
+            }
+            vouch()
+        }
         changeToken = changes.token
+    }
+
+    /// A change to a removed adult's record that crossed with the removal, or was written so as to
+    /// outlast it, is taken out again, so they don't come back to anyone's list.
+    private mutating func buryRemoved() {
+        for member in adults where !member.devices.isEmpty && member.devices.allSatisfy({ removedDevices.contains($0.id) }) {
+            write(.member(member), deleted: true, now: Date())
+        }
     }
 
     /// Opens wrapped keys meant for this device from a device it trusts, and then what they open.
@@ -434,38 +714,55 @@ public struct FamilyReplica: Codable, Sendable {
             progress = false
             for (name, record) in heldKeys {
                 guard let wrapped = try? FamilyJSON.decoder.decode(FamilyWrappedKey.self, from: record.payload),
-                      wrapped.deviceID == deviceID, wrapped.senderDeviceID != deviceID else {
+                      wrapped.deviceID == deviceID else {
                     heldKeys[name] = nil
                     continue
                 }
-                // Kept while this phone holds its own key for that epoch: if its claim loses, this is the one to use.
-                guard keys[wrapped.epoch] == nil else { continue }
-                guard let senderKey = trusted[wrapped.senderDeviceID], let mine = try? deviceKey(),
+                // This phone's own wrap is only for getting back a key it made and didn't keep, when it
+                // was closed part way through sending it.
+                let own = wrapped.senderDeviceID == deviceID
+                guard keys[wrapped.epoch] == nil else {
+                    // Someone else's is kept while this phone holds its own key for that epoch: if its
+                    // claim loses, this is the one to use.
+                    if own { heldKeys[name] = nil }
+                    continue
+                }
+                guard let senderKey = own ? publicKey : trusted[wrapped.senderDeviceID], let mine = try? deviceKey(),
                       let key = try? wrapped.unwrap(with: mine, deviceID: deviceID, sender: wrapped.senderDeviceID, senderPublicKey: senderKey)
                 else { continue }
                 keys[key.epoch] = key.rawRepresentation
+                highestEpoch = max(highestEpoch, key.epoch)
                 heldKeys[name] = nil
                 if phase == .joining { phase = .member }
                 progress = true
             }
             if progress {
-                for record in held.values { ingestItem(record) }
+                for record in held.values.sorted(by: { $0.name < $1.name }) { ingestItem(record) }
                 recomputeTrust()
             }
         }
     }
 
-    /// Opens one item and settles it against this phone's copy.
+    /// Opens one item and settles it against this phone's copy. Only items sealed with the current key
+    /// are taken in. One sealed with a key since replaced was written before the change, or by a device
+    /// that has been left out, so it is held until whoever wrote it seals it again, as each phone does
+    /// for its own copies once it has the new key (`mustSend`).
     mutating func ingestItem(_ record: FamilyCloudRecord) {
         let name = record.name
-        guard let epoch = try? FamilyKey.epoch(of: record.payload) else {
+        guard let boxEpoch = try? FamilyKey.epoch(of: record.payload) else {
             // A box this version can't read the start of: a newer one. Kept, never deleted.
             held[name] = record
             newerVersion.insert(name)
             return
         }
-        guard let key = key(for: epoch), let plain = try? key.open(record.payload, recordName: name, recordType: Self.itemType) else {
+        guard let current = epoch, boxEpoch == current, let key = key(for: boxEpoch),
+              let plain = try? key.open(record.payload, recordName: name, recordType: Self.itemType) else {
             held[name] = record
+            // This phone's own copy goes over an outdated one.
+            if let current = epoch, boxEpoch < current {
+                entries[name]?.serverTag = record.tag
+                entries[name]?.sealedEpoch = boxEpoch
+            }
             return
         }
         let incoming: FamilyRecord
@@ -479,39 +776,35 @@ public struct FamilyReplica: Codable, Sendable {
             held[name] = record
             return
         }
-        guard incoming.item.recordName == name else { return }
+        guard incoming.name == name else { return }
         held[name] = nil
         newerVersion.remove(name)
-        if var local = entries[name], local.pending {
-            switch FamilyMerge.resolve(local: local.record.stamp, server: incoming.stamp) {
-            case .server: entries[name] = Entry(record: incoming, serverTag: record.tag, pending: false)
-            case .local:
-                local.serverTag = record.tag
-                entries[name] = local
-            }
+        if var local = entries[name], FamilyMerge.resolve(local: local.record.stamp, server: incoming.stamp) == .local {
+            // An older copy never replaces a newer one: this phone's goes again.
+            local.serverTag = record.tag
+            local.sealedEpoch = boxEpoch
+            local.pending = true
+            entries[name] = local
         } else {
-            entries[name] = Entry(record: incoming, serverTag: record.tag, pending: false)
+            entries[name] = Entry(record: incoming, serverTag: record.tag, pending: false, sealedEpoch: boxEpoch)
         }
     }
 
-    /// The approved devices, from the members, once this phone has found itself among them.
-    /// Returns the devices that went since last time.
-    @discardableResult
-    mutating func recomputeTrust() -> Set<UUID> {
+    /// The approved devices, from the members, once this phone has found itself among them. A device
+    /// that goes is never trusted again, whatever a later record says: it can only come back as a new
+    /// device, with a new key and a new code.
+    mutating func recomputeTrust() {
         let live = liveDeviceKeys
-        if live[deviceID] != nil {
-            seenSelf = true
-            memberID = members.first { $0.devices.contains { $0.id == deviceID } }?.id
-        } else if seenSelf, phase == .member, !leaving {
-            end(FamilyRules.removedNotice)
-            return []
-        } else {
-            return []
+        guard live[deviceID] != nil else {
+            if seenSelf, phase == .member, !leaving { end(FamilyRules.removedNotice) }
+            return
         }
-        let gone = Set(trusted.keys).subtracting(live.keys)
-        removedDevices.formUnion(gone)
+        memberID = members.first { $0.devices.contains { $0.id == deviceID } }?.id
+        // The first time, `trusted` came from the safety code and not from the members: one that isn't
+        // listed yet may only be still to come.
+        if seenSelf { removedDevices.formUnion(Set(trusted.keys).subtracting(live.keys)) }
+        seenSelf = true
         trusted = live
-        return gone
     }
 
     // MARK: Pushing
@@ -534,6 +827,7 @@ public struct FamilyReplica: Codable, Sendable {
     mutating func outboxSaved(_ saved: FamilyCloudRecord) {
         outbox[saved.name] = nil
         if saved.type == .item { held[saved.name] = saved }
+        if !outbox.values.contains(where: { $0.type == .wrappedKey }) { claimedExcluding = [] }
     }
 
     /// A plain record that already exists: the server's stands.
@@ -541,10 +835,17 @@ public struct FamilyReplica: Codable, Sendable {
         outbox[name] = nil
     }
 
-    /// Pending items, sealed with the current key, each with the stamp it was sealed at.
+    /// Whether this item has to go: it changed here, or iCloud's copy is sealed with an older key.
+    /// Never over a copy from a newer version, which this one can't read.
+    func mustSend(_ name: String, _ entry: Entry) -> Bool {
+        guard !newerVersion.contains(name) else { return false }
+        return entry.pending || (entry.sealedEpoch ?? 0) < (epoch ?? 0)
+    }
+
+    /// Items to send, sealed with the current key, each with the stamp it was sealed at.
     func outgoingItems() throws -> [(record: FamilyCloudRecord, stamp: FamilyMerge.Stamp)] {
         guard let key = currentKey else { return [] }
-        return try entries.filter(\.value.pending).sorted { $0.key < $1.key }.map { name, entry in
+        return try entries.filter { mustSend($0.key, $0.value) }.sorted { $0.key < $1.key }.map { name, entry in
             let box = try key.seal(entry.record.encoded(), recordName: name, recordType: Self.itemType)
             return (FamilyCloudRecord(name: name, type: .item, payload: box, tag: entry.serverTag), entry.record.stamp)
         }
@@ -552,15 +853,19 @@ public struct FamilyReplica: Codable, Sendable {
 
     mutating func itemSaved(_ saved: FamilyCloudRecord, stamp: FamilyMerge.Stamp) {
         guard var entry = entries[saved.name] else { return }
+        held[saved.name] = nil
         entry.serverTag = saved.tag
+        entry.sealedEpoch = try? FamilyKey.epoch(of: saved.payload)
         // Still waiting if it changed again while the save was out.
         if entry.record.stamp == stamp { entry.pending = false }
         entries[saved.name] = entry
     }
 
     mutating func deleted(_ name: String) { deletions.remove(name) }
-    mutating func participantRemoved(_ reference: String) { participantsToRemove.removeAll { $0 == reference } }
-    mutating func synced(at date: Date) { lastSynced = date }
+    mutating func synced(at date: Date) {
+        lastSynced = date
+        claimWaits = claimAhead ? claimWaits + 1 : 0
+    }
 
     // MARK: Keys
 
@@ -576,11 +881,11 @@ public struct FamilyReplica: Codable, Sendable {
     /// The epoch of the key this phone seals with now.
     public var epoch: UInt32? { keys.keys.max() }
 
-    /// Approved devices and their keys, from the live members.
+    /// Approved devices and their keys, from the live members. Never one that has been removed.
     var liveDeviceKeys: [UUID: Data] {
         var result: [UUID: Data] = [:]
         for member in members where member.role == .adult {
-            for device in member.devices { result[device.id] = device.publicKey }
+            for device in member.devices where !removedDevices.contains(device.id) { result[device.id] = device.publicKey }
         }
         return result
     }
@@ -588,7 +893,7 @@ public struct FamilyReplica: Codable, Sendable {
     // MARK: What the screens show
 
     func live<T>(_ pick: (FamilyItem) -> T?) -> [(T, FamilyRecord)] {
-        entries.values.filter { !$0.record.deleted }.compactMap { entry in pick(entry.record.item).map { ($0, entry.record) } }
+        entries.values.filter { !$0.record.deleted }.compactMap { entry in entry.record.item.flatMap(pick).map { ($0, entry.record) } }
     }
 
     /// Everyone in the family, adults first, then by name.
@@ -661,7 +966,7 @@ public struct FamilyReplica: Codable, Sendable {
     }
 
     /// Items waiting to be sent.
-    public var waitingToSend: Int { entries.values.filter(\.pending).count }
+    public var waitingToSend: Int { entries.filter { mustSend($0.key, $0.value) }.count }
 
     /// Said once anything here came from a newer version: never deleted, and never shown as empty.
     public var updateNote: String? {

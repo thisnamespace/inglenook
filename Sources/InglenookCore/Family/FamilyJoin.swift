@@ -12,7 +12,7 @@ import Crypto
 //    and writes a `JoinRequest`: its own public key, with its owner's name and device name sealed
 //    to each of those devices, so Apple sees no names.
 // 2. Both phones show the safety code, worked out from every approved device's key and the new one.
-//    The two people compare it in person or on FaceTime, and each taps that it matches.
+//    The two people compare it in person or on FaceTime, and one types its last ten digits.
 // 3. Any approved device approves (Michael's decision 4). It adds the member, wraps the family key
 //    for the new device, and lists the new device's key. The new phone opens the wrapped key only if
 //    a device it compared the code with made it.
@@ -36,6 +36,8 @@ public struct FamilyDeviceKeyRecord: Codable, Sendable, Hashable {
 public struct FamilyJoinDetails: Codable, Sendable, Hashable {
     public var memberName: String
     public var deviceName: String
+    /// The account as the joining phone gives it. Never used to decide who comes off the share: that
+    /// is the account iCloud says wrote the request (`FamilyShareRules`).
     public var accountReference: String?
 
     public init(memberName: String, deviceName: String, accountReference: String? = nil) {

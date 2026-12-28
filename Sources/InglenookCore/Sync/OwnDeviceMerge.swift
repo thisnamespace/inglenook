@@ -7,9 +7,10 @@ import Crypto
 
 // How one person's devices settle a part of the vault changed on two of them (stage 3, switched off
 // in this build). Each part is one sealed `DeviceItem` carrying a counter and the id of the device
-// that wrote it: the higher counter wins, a tie goes to the higher device id, and a delete beats an
-// edit made without seeing it. Every device picks the same winner, whichever copy it holds, so two
-// devices that were offline end up the same.
+// that wrote it. The zone refuses a copy sealed without seeing the one there, so the second device to
+// send takes that one in first, combines the two in its own vault (`OwnDeviceCombine`), and sends the
+// result: nothing either entered is dropped, and both end up the same. The counter tells a newer copy
+// from an old one put back. The list of approved devices is settled by the counter alone.
 
 /// Settles two versions of one sealed item, the same way the family's items are settled.
 public enum OwnDeviceMerge {
@@ -18,6 +19,19 @@ public enum OwnDeviceMerge {
 
     public static func resolve(local: Stamp, server: Stamp) -> Winner {
         FamilyMerge.resolve(local: local, server: server)
+    }
+
+    /// What to send for a part changed here: the zone's copy with only this device's changes made to
+    /// it. `view` is what the vault held when it was last in step with that copy.
+    static func sending(_ here: Data, view: Data, zone: Data) -> Data {
+        if Vault.sameJSON(view, zone) { return here }
+        guard let base = JSONValue(data: view), let mine = JSONValue(data: here), let theirs = JSONValue(data: zone) else { return here }
+        for whole in [false, true] {
+            var combine = OwnDeviceCombine(mineWins: true, whole: whole)
+            guard let data = combine.combine(base: base, mine: mine, theirs: theirs)?.data else { continue }
+            return Vault.sameJSON(data, zone) ? zone : data
+        }
+        return here
     }
 
     /// A short fingerprint of one part as this device holds it, so a change here shows.
@@ -57,8 +71,11 @@ struct OwnDeviceItem: Codable, Sendable, Equatable {
     var deleted: Bool
     var revivedFrom: UInt64?
     var body: Data?
+    /// When its writer noted the change, for two changes to the same detail.
+    var at: Date?
 
-    init(counter: UInt64, deviceID: UUID, deleted: Bool, revivedFrom: UInt64?, body: Data?) {
+    init(counter: UInt64, deviceID: UUID, deleted: Bool, revivedFrom: UInt64?, body: Data?, at: Date? = nil) {
+        self.at = at
         version = Self.currentVersion
         self.counter = counter
         self.deviceID = deviceID
@@ -78,7 +95,7 @@ struct OwnDeviceItem: Codable, Sendable, Equatable {
     static func decode(_ data: Data) throws -> OwnDeviceItem {
         guard let version = try? JSONDecoder().decode(VersionOnly.self, from: data).version else { throw Problem.unreadable }
         guard version <= currentVersion else { throw Problem.newerVersion }
-        guard let item = try? JSONDecoder().decode(OwnDeviceItem.self, from: data) else { throw Problem.unreadable }
+        guard let item = try? FamilyJSON.decoder.decode(OwnDeviceItem.self, from: data) else { throw Problem.unreadable }
         return item
     }
 

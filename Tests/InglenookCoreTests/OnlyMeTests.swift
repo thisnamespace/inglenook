@@ -112,10 +112,13 @@ struct OnlyMeTests {
     }
 
     @Test func aCalendarGoneFromTheDeviceIsForgottenButNotWhenNothingCouldBeRead() {
-        var book = OnlyMe(calendars: ["private", "gone"])
-        book.keepOnly(calendarIDs: [])
+        var book = OnlyMe(calendars: ["private", "gone"]), seen = SeenHere.nothing
+        book.keepOnly(calendarIDs: ["private", "gone", "family"], seen: &seen)
+        book.keepOnly(calendarIDs: [], seen: &seen)
         #expect(book.calendars.count == 2)
-        book.keepOnly(calendarIDs: ["private", "family"])
-        #expect(book.calendars == ["private"])
+        // One marked on another device, that this one has never had, stays marked.
+        book.calendars.insert("elsewhere")
+        book.keepOnly(calendarIDs: ["private", "family"], seen: &seen)
+        #expect(book.calendars == ["private", "elsewhere"])
     }
 }

@@ -47,7 +47,7 @@ public enum OwnDeviceSync {
         var report = OwnDeviceSyncReport()
         if case .stopped = state.phase { report.stopped = true; return report }
         do {
-            state.noteLocal(local)
+            state.noteLocal(local, now: now)
             for _ in 0..<3 {
                 try await pull(&state, transport)
                 if case .stopped = state.phase { report.stopped = true; return report }
@@ -56,7 +56,7 @@ public enum OwnDeviceSync {
                 }
                 if state.phase == .joining { try state.queueJoinIfNeeded() }
                 if state.phase == .member, !state.adopted, state.seenSelf { state.adopted = true }
-                state.noteLocal(local)
+                state.noteLocal(local, now: now)
                 if let excluding = state.rotationExcluding, state.phase == .member {
                     try? state.rotate(excluding: excluding, local: local)
                 }
@@ -97,33 +97,118 @@ public enum OwnDeviceSync {
         }
     }
 
-    /// Takes what arrived into the vault, part by part. A part the vault refuses is held, never
-    /// lost, and tried again next time. A part the person changed while the sync was out keeps
-    /// their change, which is sent next. Pass the `local` the sync was given.
-    /// Returns the parts that changed here.
+    /// Combines what arrived with what the vault holds, part by part, so nothing entered on either
+    /// device is dropped (`OwnDeviceCombine`). It compares with the vault as it is now, so a change
+    /// made while the sync was out counts too. A part the vault refuses is held, never lost, and
+    /// tried again next time. What was combined here is sent by the next sync, which is due at once
+    /// if `OwnDeviceState.hasCombined`. Returns the parts taken in.
     @discardableResult
-    public static func applyArrivals(to vault: inout Vault, syncedFrom local: [OwnDeviceSection: Data]? = nil) -> [OwnDeviceSection] {
+    public static func applyArrivals(to vault: inout Vault, now: Date = Date()) -> [OwnDeviceSection] {
         guard var state = vault.ownDevices else { return [] }
+        if vault.moneyLock != nil { state.holdBackPrices() }
         let arrivals = state.arrivals
-        guard !arrivals.isEmpty else { return [] }
-        let now = (try? vault.ownDeviceRecords()) ?? [:]
-        var applied: [OwnDeviceSection] = []
+        guard !arrivals.isEmpty, let fresh = try? Vault.fresh.ownDeviceRecords() else { return [] }
+        // Left out while the parts go in: each one reads and writes the whole vault.
+        vault.ownDevices = nil
+        defer { vault.ownDevices = state }
+
+        guard let held = try? vault.ownDeviceRecords() else { return [] }
+        var quiet: [OwnDeviceSection: Data] = [:]
+        var changedHere: [OwnDeviceSection] = []
         for (section, body) in arrivals {
-            if let local, now[section] != local[section] {
-                state.changedDuringSync(section)
+            guard let entry = state.sections[section.recordName] else { continue }
+            guard let body else {
+                // Taken away on another device: back to how a new install has it.
+                do {
+                    try vault.applyOwnDeviceArrival(section, body: nil)
+                    let here = try vault.ownDeviceRecords()[section]
+                    state.arrivalApplied(section, view: here, here: here)
+                } catch {
+                    state.arrivalRefused(section)
+                }
                 continue
             }
-            do {
-                try vault.applyOwnDeviceArrival(section, body: body)
-                applied.append(section)
-            } catch {
-                state.arrivalRefused(section)
+            let before = entry.view ?? entry.zone ?? fresh[section]
+            if let before, let here = held[section], Vault.sameJSON(before, here) {
+                quiet[section] = asHeldHere(body, entry)
+            } else {
+                changedHere.append(section)
             }
         }
-        let after = (try? vault.ownDeviceRecords()) ?? [:]
-        for section in applied { state.arrivalApplied(section, localDigest: OwnDeviceMerge.digest(after[section])) }
-        vault.ownDevices = state
-        return applied
+
+        var applied: [OwnDeviceSection] = []
+        // Nothing was changed here in these, so they go in as they came: together, or one at a time
+        // when one of them doesn't fit.
+        func take(_ parts: [OwnDeviceSection: Data]) -> Bool {
+            var next = vault
+            do {
+                for (section, body) in parts where section == .skills { try next.applyOwnDeviceArrival(section, body: body) }
+                try next.applyOwnDeviceRecords(parts.filter { $0.key != .skills })
+                let after = try next.ownDeviceRecords()
+                vault = next
+                for section in parts.keys { state.arrivalApplied(section, view: after[section], here: after[section]) }
+                applied += parts.keys
+                return true
+            } catch {
+                return false
+            }
+        }
+        if !quiet.isEmpty, !take(quiet) {
+            for (section, body) in quiet where !take([section: body]) { state.arrivalRefused(section) }
+        }
+        // People first: what else was entered here names them.
+        for section in changedHere.sorted(by: { ($0 == .profiles ? 0 : 1, $0.rawValue) < ($1 == .profiles ? 0 : 1, $1.rawValue) }) {
+            if combine(section, in: &vault, state: &state, fresh: fresh, now: now) { applied.append(section) } else { state.arrivalRefused(section) }
+        }
+        return applied.sorted { $0.rawValue < $1.rawValue }
+    }
+
+    /// The other device's changes made to what this one held when they were last in step. The same as
+    /// what arrived, unless this device holds the part in its own way, as it does a skill that waits here.
+    private static func asHeldHere(_ body: Data, _ entry: OwnDeviceState.SectionEntry) -> Data {
+        guard let zone = entry.zone, let view = entry.view, let base = JSONValue(data: zone), let mine = JSONValue(data: view),
+              let theirs = JSONValue(data: body) else { return body }
+        var combine = OwnDeviceCombine(mineWins: true)
+        return combine.combine(base: base, mine: mine, theirs: theirs)?.data ?? body
+    }
+
+    /// One part changed on both. Detail by detail first, and entry by entry if that doesn't fit the vault.
+    private static func combine(_ section: OwnDeviceSection, in vault: inout Vault, state: inout OwnDeviceState,
+                                fresh: [OwnDeviceSection: Data], now: Date) -> Bool {
+        guard let entry = state.sections[section.recordName], let body = entry.arrived else { return false }
+        let joining = entry.zone == nil
+        let arrived = asHeldHere(body, entry)
+        guard let base = JSONValue(data: entry.view ?? entry.zone ?? fresh[section]), let theirs = JSONValue(data: arrived) else { return false }
+        // A change not noted yet was made just now. When joining, what the others already share stays.
+        let mineWins = !joining && (entry.changedAt ?? now) >= (entry.arrivedAt ?? .distantPast)
+
+        for whole in [false, true] {
+            var next = vault
+            if section == .profiles, joining { next.takeOwner(from: theirs) }
+            var here: Data?
+            // The same thing entered on both takes one identifier, everywhere it is named, and is then
+            // combined as one. A few rounds, since one can be inside another: a set, then what's in it.
+            for _ in 0..<6 {
+                guard let records = try? next.ownDeviceRecords(), let mine = JSONValue(data: records[section]) else { return false }
+                var combine = OwnDeviceCombine(mineWins: mineWins, joining: joining, whole: whole)
+                here = combine.combine(base: base, mine: mine, theirs: theirs)?.data
+                guard !combine.twins.isEmpty, let renamed = try? next.renaming(combine.twins) else { break }
+                next = renamed
+            }
+            guard let here else { return false }
+            do {
+                // How the vault would hold it with nothing changed here, to tell what is still to send.
+                var untouched = next
+                try untouched.applyOwnDeviceArrival(section, body: arrived)
+                try next.applyOwnDeviceArrival(section, body: here)
+                state.arrivalApplied(section, view: try untouched.ownDeviceRecords()[section], here: try next.ownDeviceRecords()[section])
+                vault = next
+                return true
+            } catch {
+                continue
+            }
+        }
+        return false
     }
 
     static func pull(_ state: inout OwnDeviceState, _ transport: some SealedZoneTransport) async throws {

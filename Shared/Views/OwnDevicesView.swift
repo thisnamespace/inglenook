@@ -53,16 +53,19 @@ struct OwnDevicesView: View {
         .pushedTitle("Your devices")
         .confirmationDialog("Keep this device in step with your others?", isPresented: $confirmOn, titleVisibility: .visible) {
             Button("Keep in step") { model.switchOnOwnDevices() }
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text("If another of your devices is in step already, what this device holds is replaced by what that one holds. To keep what is here, make an encrypted copy first.")
+            Text("If another of your devices is in step already, what the two hold is combined. Something changed on both keeps what the other device has.")
         }
         .confirmationDialog("Stop keeping this device in step?", isPresented: $confirmOff, titleVisibility: .visible) {
             Button("Stop", role: .destructive) { Task { await model.switchOffOwnDevices() } }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text("What this device holds stays here. Your other devices stop seeing its changes, and change their key.")
         }
         .confirmationDialog("Start again from this device?", isPresented: $confirmStartOver, titleVisibility: .visible) {
             Button("Start again", role: .destructive) { run { try model.startOwnDevicesOver() } }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text("Only if you no longer have any device that's in step. What they put in iCloud can't be opened, so it's replaced by what this device holds. Any device still in step has to switch off and on again.")
         }
@@ -73,6 +76,7 @@ struct OwnDevicesView: View {
                 if let device = removing { run { try model.removeOwnDevice(device.id) } }
                 removing = nil
             }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text("It stops getting changes, and your devices change their key so it can't open anything new. What it holds stays on it.")
         }
@@ -85,11 +89,7 @@ struct OwnDevicesView: View {
     private func joiningSection(_ own: OwnDeviceState) -> some View {
         Section {
             if let code = own.safetyCode {
-                Text(code)
-                    .font(.body.monospacedDigit())
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-                    .accessibilityLabel(Self.spoken(code))
+                SafetyCodeText(code: code)
                 Button("The codes match") {
                     if model.confirmOwnDeviceCode(code) {
                         show("Thanks. This device opens what the others hold once one of them approves it.", .done)
@@ -105,7 +105,7 @@ struct OwnDevicesView: View {
         } header: {
             SectionHeader("Approve this device")
         } footer: {
-            FooterText("On a device that's in step already, open Settings, Your devices. Check its code is the same as this one, digit for digit, then approve this device there and tap The codes match here.")
+            FooterText("On a device that's in step already, open Settings, Your devices. It shows the first six groups of this code. Check each is the same as here, type the last two groups there and approve this device. Then tap The codes match here.")
         }
         .lookRows()
 
@@ -128,28 +128,14 @@ struct OwnDevicesView: View {
         if !joins.isEmpty {
             Section {
                 ForEach(joins) { join in
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(join.title)
-                        if let code = own.safetyCode(for: join) {
-                            Text(code)
-                                .font(.body.monospacedDigit())
-                                .foregroundStyle(Brand.inkMuted)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityLabel(Self.spoken(code))
-                            Button("The codes match, approve") {
-                                run { try model.approveOwnDevice(join, code: code) }
-                            }
-                            .disabled(busy)
-                        }
-                        Button("Decline", role: .destructive) { model.declineOwnDevice(join) }
-                            .disabled(busy)
+                    OwnDeviceJoinRow(join: join) { words in
+                        if let words { show(words, .problem) } else { notice = nil }
                     }
-                    .buttonStyle(.borderless)
                 }
             } header: {
                 SectionHeader("Waiting to join")
             } footer: {
-                FooterText("Approve only if the code on the new device is the same, digit for digit. If it isn't, someone else's device may be asking: decline it.")
+                FooterText("Approve only if all six groups are the same on the new device. If they aren't, someone else's device may be asking: decline it. Five wrong tries at the last ten digits decline it too.")
             }
             .lookRows()
         }
@@ -215,10 +201,58 @@ struct OwnDevicesView: View {
         noticeKind = kind
     }
 
-    /// Read a group at a time: "40312, 59781, ...".
-    static func spoken(_ code: String) -> String {
-        code.split(separator: " ").joined(separator: ", ")
+    static let whatTravels = "Your settings, people, skills, check-ins, meals, gifts and what Inglenook knows go to your other devices, sealed in your iCloud so only they can open it. Apple sees only sizes and times. Your brain keys, grants, the Sent log, conversations and which person is you stay on each device. A skill from another device waits for your approval here. With Money lock on, prices stay on that device. Pictures in collections don't travel yet."
+}
+
+/// "Sam's iPad wants to keep in step": six groups to compare, the last two to type, then approve.
+private struct OwnDeviceJoinRow: View {
+    @Environment(AppModel.self) private var model
+    let join: OwnDevicePendingJoin
+    /// Words for the top of the screen once this row has gone, or nil to clear them.
+    let tell: (String?) -> Void
+    @State private var typed = ""
+    @State private var problem: String?
+
+    private var busy: Bool { model.ownDevicesActivity.syncing }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(join.title).fixedSize(horizontal: false, vertical: true)
+            if let shown = model.vault.ownDevices?.codeToCompare(for: join) {
+                SafetyCodeEntry(shown: shown, deviceName: join.name, typed: $typed)
+                if let problem { NoticeRow(problem, kind: .problem) }
+                Button("Approve") { approve() }
+                    .disabled(busy || !TypedCode.isComplete(typed))
+                    .accessibilityLabel("Approve \(join.name)")
+            }
+            Button("Decline", role: .destructive) { model.declineOwnDevice(join) }
+                .disabled(busy)
+                .accessibilityLabel("Decline \(join.name)")
+        }
+        .buttonStyle(.borderless)
     }
 
-    static let whatTravels = "Your settings, people, skills, check-ins, meals, gifts and what Inglenook knows go to your other devices, sealed in your iCloud so only they can open it. Apple sees only sizes and times. Your brain keys, grants, the Sent log, conversations and which person is you stay on each device. A skill from another device waits for your approval here."
+    private func approve() {
+        do {
+            try model.approveOwnDevice(join, typed: typed)
+            problem = nil
+            tell(nil)
+        } catch OwnDeviceError.refused(let words) {
+            // Cleared, so a second tap can't use up another try on the same digits.
+            typed = ""
+            show(words)
+        } catch OwnDeviceError.notReady(let words) {
+            show(words)
+        } catch {
+            show(error.localizedDescription)
+        }
+    }
+
+    /// Beside the field while the request is still here, and at the top once it was declined.
+    private func show(_ words: String) {
+        let waiting = model.vault.ownDevices?.pendingJoins.contains { $0.id == join.id } == true
+        problem = waiting ? words : nil
+        tell(waiting ? nil : words)
+        AccessibilityNotification.Announcement(words).post()
+    }
 }

@@ -149,7 +149,7 @@ struct FamilyWiringTests {
         let opened = try await Self.openedRecords(phones.cloud, with: phones.sam)
         let gone = try #require(opened[FamilyItem.fact(swim).recordName])
         #expect(gone.deleted)
-        #expect(gone.item == .fact(SharedFact(id: swim.id, text: "Taken back", sharedBy: sam)))
+        #expect(gone.item == nil)
 
         // A chore whose reminder is in an Only me list.
         let privateList = OnlyMe(calendars: ["LIST-PRIVATE"])
