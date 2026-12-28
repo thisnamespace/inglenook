@@ -35,7 +35,7 @@ struct NoticedView: View {
                 Section {
                     Text(shown.text).font(.callout.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     // The host is a row: a footer may hyphenate it (Michael's answer 97, 27 Dec 2026).
-                    ValueRow("Goes to", value: model.noticingBrain.hosts.first ?? brain.name)
+                    AddressRow("Goes to", address: model.noticingBrain.hosts.first ?? brain.name)
                 } header: {
                     SectionHeader("Exactly what goes")
                 } footer: {

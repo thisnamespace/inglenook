@@ -777,7 +777,10 @@ struct BrainKeySection: View {
             Button(checking ? "Checking" : "Check key") { check() }
                 .disabled(checking || (apiKey.isEmpty && !saved))
             if let checkResult { NoticeRow(checkResult, kind: checkWorked ? .done : .problem) }
-            ValueRow("Sent only to", value: hosts)
+            // One line, shortened in the middle if it must be, and whole on its own screen and for
+            // VoiceOver (Michael's answer 76). Stacked under its label it was cut off at the largest
+            // sizes on iPhone (audit, 28 Dec 2026).
+            AddressRow("Sent only to", address: hosts)
             HowThisWorksLink("How your key is used", paragraphs: [
                 "Kept in Inglenook's encrypted vault on this device only, behind Face ID.",
                 "It's sent to \(hosts) with each question, and nowhere else.",
