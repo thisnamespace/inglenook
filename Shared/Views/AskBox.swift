@@ -6,6 +6,7 @@ import SwiftUI
 /// small). Adding something, who answers, dictating, talking, then Send. It grows with what you
 /// type, and it is the system's glass, with solid buttons so that each passes the contrast audit.
 struct AskBox: View {
+    @Environment(AppModel.self) private var model
     @Binding var question: String
     var typing: FocusState<Bool>.Binding
     let placeholder: String
@@ -28,7 +29,13 @@ struct AskBox: View {
                 // submitting, so a new line at the end is taken as Send.
                 // Only in the field being typed in: the Ask tab and the sheet over
                 // another screen share the draft, and one Return must send once.
-                .onChange(of: question) { _, text in
+                .onChange(of: question) { old, text in
+                    // Words pasted in go like a capture (answer 109). Not what Dictate or Talk wrote.
+                    if text.isEmpty {
+                        model.askDraftPasted = false
+                    } else if typing.wrappedValue, !spokenWords(text), PasteGuess.looksPasted(from: old, to: text) {
+                        model.askDraftPasted = true
+                    }
                     #if os(iOS)
                     HandsFreeCall.shared.boxChanged(to: text)
                     #endif
@@ -64,6 +71,15 @@ struct AskBox: View {
         // The whole box, for a UI test to know what floats over the thread.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ask-box")
+    }
+
+    /// The box now holds what Dictate or Talk heard, which are your own words (answer 108).
+    private func spokenWords(_ text: String) -> Bool {
+        #if os(iOS)
+        return HandsFreeCall.shared.wrote(text)
+        #else
+        return false
+        #endif
     }
 
     private var sendButton: some View {

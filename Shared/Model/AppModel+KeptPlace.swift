@@ -86,6 +86,8 @@ extension AppModel {
         }
         if let draft = kept.askDraft {
             askDraft = draft
+            // Whether any of it was pasted wasn't kept, so it is taken as pasted: the stricter reading.
+            askDraftPasted = true
             kept.askDraft = nil
         }
         if let capture = kept.capture {

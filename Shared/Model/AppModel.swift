@@ -251,6 +251,8 @@ final class AppModel {
     /// A question being typed in Ask, not yet sent. Here rather than in the screen so a lock can
     /// keep it in the vault; in memory only while unlocked, never anywhere else (rule 10).
     var askDraft = ""
+    /// The draft holds words pasted in, so it goes like a capture (`PasteGuess`, answer 109). In memory only.
+    var askDraftPasted = false
     /// The screens on show with a place to keep when Inglenook locks.
     let placeKeeper = PlaceKeeper()
     let isUITest: Bool
