@@ -56,28 +56,28 @@ targets:
         product: InglenookSpeech
       - target: InglenookWidget
       - target: InglenookShare
-    entitlements:
-      path: Platforms/iOS/Inglenook.entitlements
-      properties:
-        com.apple.developer.default-data-protection: NSFileProtectionComplete
-        # Apple Health's nutrition figures, read and written on the device (meals plan, step 11b).
-        com.apple.developer.healthkit: true
-        # Apple Weather, off until switched on in Connections. Needs WeatherKit switched on for the app id
-        # in Apple's developer site, under Capabilities and under App Services.
-        com.apple.developer.weatherkit: true
-        # Shared with the widget and the share extension: holds only what rule 10 allows outside the
-        # vault, which includes Capture's sealed inbox.
-        com.apple.security.application-groups: [group.com.thisnamespace.inglenook]
-        # Enhanced Security, version 2: a hardened heap, read-only dyld state and the platform
-        # restrictions. Memory tagging (A19 and M5 chips on) runs in soft mode: a memory bug
-        # writes a crash report instead of stopping the app, until those reports are read.
-        com.apple.security.hardened-process: true
-        com.apple.security.hardened-process.enhanced-security-version-string: "2"
-        com.apple.security.hardened-process.hardened-heap: true
-        com.apple.security.hardened-process.dyld-ro: true
-        com.apple.security.hardened-process.platform-restrictions-string: "2"
-        com.apple.security.hardened-process.checked-allocations: true
-        com.apple.security.hardened-process.checked-allocations.soft-mode: true
+    # Entitlements: Platforms/iOS/Inglenook.entitlements for Release and Inglenook-Debug.entitlements
+    # for Debug, named in settings below. XcodeGen's entitlements key wrote its own path into
+    # Debug too, so the two files are kept by hand. Each key, and why:
+    #   com.apple.developer.default-data-protection: NSFileProtectionComplete
+    #   Apple Health's nutrition figures, read and written on the device (meals plan, step 11b).
+    #   com.apple.developer.healthkit: true
+    #   Apple Weather, off until switched on in Connections. Needs WeatherKit switched on for the app id
+    #   in Apple's developer site, under Capabilities and under App Services.
+    #   com.apple.developer.weatherkit: true
+    #   Shared with the widget and the share extension: holds only what rule 10 allows outside the
+    #   vault, which includes Capture's sealed inbox.
+    #   com.apple.security.application-groups: [group.com.thisnamespace.inglenook]
+    #   Enhanced Security, version 2: a hardened heap, read-only dyld state and the platform
+    #   restrictions. Memory tagging (A19 and M5 chips on) runs in soft mode: a memory bug
+    #   writes a crash report instead of stopping the app, until those reports are read.
+    #   com.apple.security.hardened-process: true
+    #   com.apple.security.hardened-process.enhanced-security-version-string: "2"
+    #   com.apple.security.hardened-process.hardened-heap: true
+    #   com.apple.security.hardened-process.dyld-ro: true
+    #   com.apple.security.hardened-process.platform-restrictions-string: "2"
+    #   com.apple.security.hardened-process.checked-allocations: true
+    #   com.apple.security.hardened-process.checked-allocations.soft-mode: true
     info:
       path: Platforms/iOS/Info.plist
       properties:
@@ -118,12 +118,22 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.inglenook
+        CODE_SIGN_ENTITLEMENTS: Platforms/iOS/Inglenook.entitlements
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # The tile colour from docs/design/colours-and-type.md: the tint for every control.
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+      configs:
+        # A Debug build only, for the two-device test on simulators (Michael's yes, 28 Dec 2026):
+        # the same entitlements plus iCloud, CloudKit's development environment and the one
+        # container. A Release build has no iCloud, and the Mac app none at all. Syncing still
+        # needs `-InglenookMultiDevice YES`: `MultiDevice.inThisBuild` stays false. Keep this
+        # file the same as Inglenook.entitlements apart from the three iCloud keys (scripts/setup-mac.sh
+        # checks).
+        Debug:
+          CODE_SIGN_ENTITLEMENTS: Platforms/iOS/Inglenook-Debug.entitlements
 
   InglenookWidget:
     type: app-extension

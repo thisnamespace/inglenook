@@ -6,6 +6,9 @@ xcuserdata/
 DerivedData/
 Platforms/*/*.plist
 Platforms/*/*.entitlements
+# Kept by hand, not by XcodeGen: Debug and Release of the iOS app sign with different ones (project.yml).
+!Platforms/iOS/Inglenook.entitlements
+!Platforms/iOS/Inglenook-Debug.entitlements
 Config/Local.xcconfig
 .DS_Store
 /build/

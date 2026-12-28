@@ -71,6 +71,16 @@ fi
 
 xcodegen
 
+# A Debug build of the iOS app signs with its own entitlements, which add iCloud for the
+# two-device test (project.yml). Apart from the three iCloud keys they must be the same.
+release_entitlements="Platforms/iOS/Inglenook.entitlements"
+debug_entitlements="Platforms/iOS/Inglenook-Debug.entitlements"
+if ! diff <(plutil -convert json -o - "$release_entitlements" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin), sort_keys=True))') \
+          <(plutil -convert json -o - "$debug_entitlements" | python3 -c 'import json,sys; d=json.load(sys.stdin); [d.pop(k, None) for k in ("com.apple.developer.icloud-container-identifiers", "com.apple.developer.icloud-services", "com.apple.developer.icloud-container-environment")]; print(json.dumps(d, sort_keys=True))') >/dev/null; then
+  echo "$debug_entitlements differs from $release_entitlements by more than iCloud. Make them the same." >&2
+  exit 1
+fi
+
 if [ ! -f "$local_config" ]; then
   echo
   echo "No signing team saved yet. In Xcode: select the Inglenook project, then for the targets"
