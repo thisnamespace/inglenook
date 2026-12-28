@@ -283,7 +283,13 @@ struct NoticeRow: View {
             Image(systemName: kind.systemImage).foregroundStyle(kind.ink).accessibilityHidden(true)
         }
         .accessibilityElement(children: .combine)
+        // VoiceOver hears it come and change: a wrong PIN or a failed save was silent. A plain fact, and a
+        // warning that is on a screen from the start, are read when they are reached.
+        .onAppear { if kind == .problem || kind == .done { announce() } }
+        .onChange(of: text) { _, _ in announce() }
     }
+
+    private func announce() { AccessibilityNotification.Announcement(text).post() }
 }
 
 extension View {

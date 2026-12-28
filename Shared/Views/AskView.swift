@@ -360,7 +360,7 @@ struct ConversationThread: View {
                 AskBox(question: $question, typing: $typing,
                        placeholder: model.exchanges.isEmpty ? "What's on this week?" : "Reply",
                        thinking: thinking, send: send) { words in
-                    sendUnlessDistressed(words) { Task { await model.say(words, spoken: true) } }
+                    sendUnlessDistressed(words, spoken: true) { Task { await model.say(words, spoken: true) } }
                 }
                 }
                 .padding(.horizontal)
@@ -625,9 +625,10 @@ struct ConversationThread: View {
 
     /// Sends, unless `DistressCheck` spots the words: then the card shows, and sends only if the
     /// person taps Send it anyway. Plain code on the device; nothing about it is kept or sent.
-    private func sendUnlessDistressed(_ words: String, send: @escaping () -> Void) {
+    private func sendUnlessDistressed(_ words: String, spoken: Bool = false, send: @escaping () -> Void) {
         if let card = DistressCardRequest.holding(words, send: send) {
             distressCard = card
+            if spoken { AnswerSpeaker.shared.speak(DistressCard.aloud, voice: model.vault.voice, plainly: true) }
         } else {
             send()
         }

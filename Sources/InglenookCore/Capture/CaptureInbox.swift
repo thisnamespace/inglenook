@@ -297,13 +297,24 @@ public struct CaptureInboxFolder: Sendable {
 
     /// Reads every file into memory and deletes it, then opens those still in date with the vault's
     /// private key. A file that is out of date, sealed to an older key, or changed, is deleted unread.
-    public func drain(with privateKey: Curve25519.KeyAgreement.PrivateKey, now: Date) -> [CaptureInbox.Item] {
+    /// - Parameter mostCharacters: what Capture reads at once. An item past it stays sealed for next time,
+    ///   rather than being deleted and cut off.
+    public func drain(with privateKey: Curve25519.KeyAgreement.PrivateKey, now: Date,
+                      mostCharacters: Int = CaptureInbox.maxCharacters) -> [CaptureInbox.Item] {
         var items: [CaptureInbox.Item] = []
-        for file in waiting() {
+        var characters = 0
+        for file in waiting().sorted(by: { $0.created < $1.created }) {
             let data = CaptureInbox.isExpired(created: file.created, now: now) ? nil : try? Data(contentsOf: file.url)
-            try? FileManager.default.removeItem(at: file.url)
             guard let data, let item = try? CaptureInbox.open(data, with: privateKey),
-                  !CaptureInbox.isExpired(created: item.sharedAt, now: now) else { continue }
+                  !CaptureInbox.isExpired(created: item.sharedAt, now: now) else {
+                try? FileManager.default.removeItem(at: file.url)
+                continue
+            }
+            // With the blank line between two, as `handoverText` writes them.
+            let length = item.text.count + (item.link?.count ?? 0) + 3
+            if !items.isEmpty, characters + length > mostCharacters { break }
+            try? FileManager.default.removeItem(at: file.url)
+            characters += length
             items.append(item)
         }
         return items.sorted { $0.sharedAt < $1.sharedAt }

@@ -91,6 +91,11 @@ public enum DistressCard {
              opens: "Opens Messages with SHOUT ready to send to 85258"),
     ]
 
+    /// Said when the words were spoken, so someone with the phone down or to their ear hears it too. Plain
+    /// words from here, never a brain's.
+    public static let aloud = "It sounds as if things are really hard right now. You don't have to deal with this on your own. "
+        + "If your life is at risk, call 999. You can call Samaritans free, day or night, on 116 123. The numbers are on your screen, and I haven't sent what you said to anyone."
+
     public static let footer = "Each button opens your Phone or Messages app with the number filled in. Nothing is called or sent until you do it there. Inglenook keeps nothing about this, and sends nothing."
 
     /// Under the card when it held back words meant for a brain.

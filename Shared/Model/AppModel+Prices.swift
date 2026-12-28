@@ -40,7 +40,14 @@ extension AppModel {
         guard vault.meals.priceChecks.on else { return "Price checks are off." }
         guard !checkingPrices else { return "Already checking." }
         let now = Date()
-        let queries = PriceCheck.wanted(in: vault.meals, at: now)
+        // Names on the list are anyone's words, a shared list's too, and the provider searches the web for
+        // them. One with a name, a health word or anything else the shield takes out stays here (rule 8).
+        let shield = vault.appShield(now: now)
+        let wanted = PriceCheck.wanted(in: vault.meals, at: now)
+        let queries = wanted.filter { shield.leavesAlone($0.name) }
+        guard wanted.isEmpty || !queries.isEmpty else {
+            return "Nothing was sent: what's left to check may hold something private, such as a name or a medicine."
+        }
         guard !queries.isEmpty else {
             return "Nothing to check: no item to buy is on a Cheapest rule, or every price is under a week old."
         }

@@ -117,6 +117,8 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Reminders. No brain sees it. Listed in What Inglenook knows, and deleted once the reminder
     /// is gone (rule 6).
     public var due: [String: DueExtras] = [:]
+    /// When each bill's reminder was first not found, so its note goes a week later (`MissingFor`).
+    public var dueMissing: [String: Date] = [:]
     /// Settings, Money lock: with it, what each bill costs is in a locked file of its own and not in
     /// `due`. Nil when it is off. Belongs to this device, whose Keychain has half of the key.
     public var moneyLock: MoneyLock?
@@ -236,7 +238,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
-        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, pictureKey, unusedPictures, unreadSections, conversationHome, shield, outings
+        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, pictureKey, unusedPictures, unreadSections, dueMissing, conversationHome, shield, outings
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI
         case family, ownDevices
     }
@@ -300,6 +302,7 @@ public struct Vault: Codable, Sendable, Equatable {
         moneyLock = try c.decodeIfPresent(MoneyLock.self, forKey: .moneyLock)
         conversationHome = (try? c.decodeIfPresent(Bool.self, forKey: .conversationHome)) ?? false
         pictureKey = try? c.decodeIfPresent(Data.self, forKey: .pictureKey)
+        dueMissing = (try? c.decodeIfPresent([String: Date].self, forKey: .dueMissing)) ?? [:]
         unreadSections = (try? c.decodeIfPresent([String].self, forKey: .unreadSections)) ?? []
         unusedPictures = (try? c.decodeIfPresent([UUID: Date].self, forKey: .unusedPictures)) ?? [:]
         keptPlace = try? c.decodeIfPresent(KeptPlace.self, forKey: .keptPlace)
@@ -515,6 +518,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.pictureKey = nil
         copy.unusedPictures = [:]
         copy.unreadSections = []
+        copy.dueMissing = [:]
         // Someone else's device agrees for itself, and counts its own searches.
         copy.webSearch.agreedAt = nil
         copy.webSearch.searchesToday = 0
@@ -526,7 +530,9 @@ public struct Vault: Codable, Sendable, Equatable {
     public func restoring(_ copy: Vault) -> Vault {
         var next = copy.forAnotherDevice()
         next.brainKeys = brainKeys
+        // This device's token goes only to the address it was given for, never to one a copy names.
         next.homeAssistantToken = homeAssistantToken
+        if !homeAssistantToken.isEmpty { next.homeAssistantHost = homeAssistantHost }
         next.ledger = ledger
         next.ledgerClearedAt = ledgerClearedAt
         next.lastEncryptedCopyAt = lastEncryptedCopyAt

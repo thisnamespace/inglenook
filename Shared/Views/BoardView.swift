@@ -478,7 +478,8 @@ private struct BoardEventRow: View {
     }
 
     var body: some View {
-        DayEventLine(event: event, now: now, scale: .board, tomorrow: tomorrow, day: day)
+        // Never a clash with an event marked Only me: the Board is for the whole room.
+        DayEventLine(event: event, now: now, scale: .board, clashes: model.clashesForOthers, tomorrow: tomorrow, day: day)
             .accessibilityAddTraits(.isStaticText)
     }
 }

@@ -24,22 +24,11 @@ struct EncryptedCopyDocument: FileDocument {
 struct CopySecretButton: View {
     let secret: String
     @State private var copied = false
-    #if os(iOS)
     private static let copiedWords = "Copied for 2 minutes"
-    #else
-    // A Mac's clipboard has no time limit.
-    private static let copiedWords = "Copied"
-    #endif
 
     var body: some View {
         Button(copied ? Self.copiedWords : "Copy it", systemImage: copied ? "checkmark" : "doc.on.doc") {
-            #if os(iOS)
-            UIPasteboard.general.setItems([[UTType.plainText.identifier: secret]],
-                                          options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
-            #else
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(secret, forType: .string)
-            #endif
+            Clipboard.copy(secret)
             copied = true
         }
     }

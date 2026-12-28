@@ -281,7 +281,7 @@ struct CheckInTests {
 
     @Test func pendingRequestsNeverPassSixtyFour() {
         let most = 7 + NudgeBuilder.maxClashNudges + 1 + NudgeBuilder.maxBirthdayNudges + TaskTimer.notifications
-            + LeaveByPlanner.maxNudges + CheckInPlanner.budget
+            + LeaveByPlanner.maxNudges + BillNudges.most + CheckInPlanner.budget
         #expect(most <= CheckInPlanner.systemLimit)
         let many = (0..<10).map { index in
             CheckIn(id: "c\(index)", subject: .own(question: "Q\(index)"), start: 6 * 60, lastAsk: 22 * 60, gap: 5,

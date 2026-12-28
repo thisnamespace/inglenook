@@ -141,7 +141,9 @@ public enum ListBridge {
                 plan.completeOutside.append(item.id)
                 continue
             }
-            if plan.bring.count < maxBroughtAtOnce { plan.bring.append(item) }
+            // The rest wait for the next sync: only what was taken in is ticked off outside.
+            guard plan.bring.count < maxBroughtAtOnce else { continue }
+            plan.bring.append(item)
             if outside.access == .voiceAddsOnly { plan.completeOutside.append(item.id) }
         }
 

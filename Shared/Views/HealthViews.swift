@@ -91,14 +91,7 @@ struct HealthWeekSection: View {
         return HealthEaten(amount: found.reduce(0) { $0 + $1.amount }, sources: Array(Set(found.flatMap(\.sources))))
     }
 
-    private static func copy(_ text: String) {
-        #if os(iOS)
-        UIPasteboard.general.string = text
-        #else
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-        #endif
-    }
+    private static func copy(_ text: String) { Clipboard.copy(text, for: 10 * 60) }
 }
 
 /// Settings, Connections, Apple Health: who it is for, what went wrong, and the way to take

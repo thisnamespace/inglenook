@@ -145,7 +145,8 @@ struct ConversationHomeView: View {
                     if switcher { switchBar }
                 }
                 .solidHeader()
-                .reopensKeptPlace(.ask)
+                // Its tab is Today's place: there is no Ask tab with this home screen.
+                .reopensKeptPlace(.today)
         }
     }
 

@@ -9,11 +9,15 @@ import Foundation
 /// so "Child B" means the same person in a profile, an event title and the question. A name given
 /// to a calendar or list in Settings, People that has no profile gets "Person" and the next letter.
 ///
-/// A name is swapped wherever it stands as a word and starts with a capital, as names are written:
+/// A name is swapped wherever it stands as a word, with or without its capital, and so are the other names
+/// someone goes by and the first part of a full name. One that is also an ordinary word needs its capital:
 /// "May's swimming" becomes "Adult A's swimming", and "you may" is left alone.
 public struct NameMask: Sendable, Equatable {
     /// Each name with its label, longest name first.
     public let pairs: [(name: String, label: String)]
+    /// Other ways a person is named, such as "Izzy" or the "Isla" of "Isla Okafor". Only for going out: what
+    /// comes back is put back as the name in `pairs`.
+    private var aliases: [(name: String, label: String)] = []
 
     public static func == (lhs: NameMask, rhs: NameMask) -> Bool {
         lhs.pairs.map(\.name) == rhs.pairs.map(\.name) && lhs.pairs.map(\.label) == rhs.pairs.map(\.label)
@@ -38,6 +42,16 @@ public struct NameMask: Sendable, Equatable {
             next += 1
         }
         self.pairs = pairs.sorted { $0.name.count > $1.name.count }
+        for profile in profiles.people where !ProfileBook.isUntouchedPlaceholder(profile) {
+            guard let label = labels.label(for: profile.id) else { continue }
+            let first = ProfileText.oneLine(profile.name).split(separator: " ")
+            let others = profile.alsoCalled + (first.count > 1 ? [String(first[0])] : [])
+            for raw in others {
+                let name = ProfileText.oneLine(raw)
+                guard name.count > Self.shortestName, taken.insert(ProfileText.folded(name)).inserted else { continue }
+                aliases.append((name, label))
+            }
+        }
     }
 
     /// The mask a kept thread wrote down: each label with the name it stood for.
@@ -72,7 +86,8 @@ public struct NameMask: Sendable, Equatable {
 
     /// Each name in the text as its label.
     public func masking(_ text: String) -> String {
-        replace(in: text, from: pairs.map(\.name), to: pairs.map(\.label), capitalOnly: true)
+        let all = (pairs + aliases).sorted { $0.name.count > $1.name.count }
+        return replace(in: text, from: all.map(\.name), to: all.map(\.label), capitalOnly: true)
     }
 
     public func masking(_ turns: [ConversationTurn]) -> [ConversationTurn] {
@@ -104,6 +119,23 @@ public struct NameMask: Sendable, Equatable {
 
     // MARK: Swapping
 
+    /// Names that are also ordinary words, so without a capital they are left alone. A name of two letters
+    /// is treated as one too.
+    static func isAlsoAWord(_ folded: String) -> Bool { folded.count < 3 || words.contains(folded) }
+
+    private static let words: Set<String> = [
+        "adult", "amber", "angel", "april", "art", "ash", "august", "autumn", "bay", "bea", "belle", "bill", "blake", "bob", "brook",
+        "bud", "carol", "chase", "chip", "christian", "clay", "cliff", "colt", "coral", "crystal", "daisy", "dale", "dawn", "dean", "dee",
+        "dick", "dot", "drew", "duke", "earl", "eve", "faith", "fay", "fern", "flora", "forest", "frank", "gale", "gene", "ginger",
+        "glen", "grace", "gran", "grandad", "grandma", "grant", "gray", "guy", "hal", "harmony", "harper", "harry", "hazel", "heath",
+        "heather", "holly", "honey", "hope", "hunter", "iris", "ivy", "jack", "jade", "jasmine", "jay", "jewel", "john", "joy",
+        "june", "king", "lance", "lane", "lark", "laurel", "lee", "leo", "lily", "major", "mark", "marina", "mason", "max", "may", "mercy", "mike",
+        "miles", "mum", "dad", "mummy", "daddy", "nan", "nana", "nick", "olive", "opal", "page", "pansy", "pat", "patience", "peg",
+        "penny", "pearl", "pepper", "pip", "poppy", "prince", "ray", "red", "reed", "rich", "river", "rob", "robin", "rock",
+        "rose", "rosemary", "ruby", "rusty", "sage", "sandy", "sky", "skip", "stone", "storm", "sue", "summer", "sunny", "tab",
+        "teddy", "tony", "trinity", "troy", "van", "vera", "victor", "violet", "ward", "warren", "wade", "will", "willow", "winter", "woody", "wren"
+    ]
+
     /// One pass over the text, so a label put in is never read again as a name.
     private func replace(in text: String, from: [String], to: [String], capitalOnly: Bool) -> String {
         guard !from.isEmpty, !text.isEmpty else { return text }
@@ -117,7 +149,7 @@ public struct NameMask: Sendable, Equatable {
         for match in regex.matches(in: text, range: NSRange(location: 0, length: source.length)) {
             let found = source.substring(with: match.range)
             guard let index = folded.firstIndex(of: ProfileText.folded(found)),
-                  !capitalOnly || found.first?.isUppercase == true else { continue }
+                  !capitalOnly || found.first?.isUppercase == true || !Self.isAlsoAWord(folded[index]) else { continue }
             result += source.substring(with: NSRange(location: last, length: match.range.location - last)) + to[index]
             last = match.range.location + match.range.length
         }

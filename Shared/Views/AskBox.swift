@@ -39,7 +39,8 @@ struct AskBox: View {
                     #if os(iOS)
                     HandsFreeCall.shared.boxChanged(to: text)
                     #endif
-                    guard typing.wrappedValue, text.hasSuffix("\n") else { return }
+                    // One new line, just typed at the end. Pasted words that end in one are read first.
+                    guard typing.wrappedValue, text == old + "\n" else { return }
                     question = String(text.dropLast())
                     send()
                 }

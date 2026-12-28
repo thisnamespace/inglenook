@@ -429,10 +429,11 @@ public enum MealCheck {
         }
     }
 
-    /// Every warning for a dish, allergies first. People with nothing on their profile get none.
+    /// Every warning for a dish, allergies first. People with nothing on their profile get none. A dish with
+    /// nobody ticked is bought for everyone, so it is checked for everyone.
     public static func warnings(for dish: Dish, in book: MealBook, people: [FamilyProfile]) -> [MealWarning] {
         var warnings: [MealWarning] = []
-        for person in people where dish.eaters.contains(person.id) {
+        for person in people where dish.eaters.isEmpty || dish.eaters.contains(person.id) {
             let allergies = allergies(of: person)
             let diets = Set(person.food.flatMap { Diet.named(by: $0.text) })
             let dislikes = person.dislikes.map(\.text).filter { !$0.isEmpty }

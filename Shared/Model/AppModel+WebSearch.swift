@@ -214,7 +214,6 @@ extension AppModel {
             return
         }
         var host = WebSearch.host(kind) ?? name
-        var bytes = 0
         var searches = 0
         do {
             var paused: [[String: Any]]?
@@ -227,12 +226,14 @@ extension AppModel {
                                                     searches: max(vault.webSearch.allowance(on: Date()) - searches, 0),
                                                     paused: paused)
                 host = request.url?.host ?? host
-                bytes = request.httpBody?.count ?? 0
-                let sent = try await GuardedHTTP.send(request, networkGuard: vault.webSearchGuard(searchingWith: kind))
-                bytes = 0
+                // In the Sent log before it goes, then marked with how it ended, as every other send is: one
+                // that times out, or ends after a lock, is listed too (rule 1).
+                let line = EgressRecord(host: host, purpose: WebSearch.purpose, sources: [.webSearch],
+                                        bytesSent: request.httpBody?.count ?? 0, sentText: search.text, removed: search.removed)
+                let sent = try await logged(line) {
+                    try await GuardedHTTP.send(request, networkGuard: vault.webSearchGuard(searchingWith: kind))
+                }
                 guard state == .unlocked else { return }
-                update { $0.record(EgressRecord(host: sent.host, purpose: WebSearch.purpose, sources: [.webSearch],
-                                                 bytesSent: sent.bytesSent, sentText: search.text, removed: search.removed)) }
                 let read = try WebSearch.reply(from: sent.data, kind: kind)
                 searches += read.searches
                 paused = read.paused
@@ -249,11 +250,6 @@ extension AppModel {
                     : (webSearchProblem ?? "Nothing was sent."),
                 to: id, web: WebTurn(query: query, stage: .settled), spoken: spoken)
         } catch BrainError.provider(let status, _) {
-            // The request reached the provider, so it is in the Sent log even though it failed.
-            if bytes > 0, state == .unlocked {
-                update { $0.record(EgressRecord(host: host, purpose: WebSearch.purpose, sources: [.webSearch], bytesSent: bytes,
-                                                 sentText: search.text, removed: search.removed)) }
-            }
             countSearches(searches)
             let words = status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, Brain."
                                                        : "\(name) answered with an error (\(status))."

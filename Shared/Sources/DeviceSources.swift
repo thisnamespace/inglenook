@@ -157,7 +157,10 @@ final class DeviceSources {
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
         return await withCheckedContinuation { continuation in
             store.fetchReminders(matching: predicate) { reminders in
-                let items = (reminders ?? []).prefix(100).map { reminder -> ContextItem in
+                // Soonest first, then those with no date, so what is cut is what matters least today.
+                let soonest = (reminders ?? []).map { ($0, $0.dueDateComponents.flatMap(Calendar.current.date(from:)) ?? .distantFuture) }
+                    .sorted { $0.1 < $1.1 }.map(\.0)
+                let items = soonest.prefix(100).map { reminder -> ContextItem in
                     var detail = "list: \(reminder.calendar.title)"
                     if let person = personTags[reminder.calendar.calendarIdentifier] { detail += "; for \(person)" }
                     return ContextItem(

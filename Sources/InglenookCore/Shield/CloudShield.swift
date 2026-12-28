@@ -94,12 +94,12 @@ public struct CloudShield: Sendable {
         self.calendar = calendar
     }
 
-    /// At most this many items go to Apple's model with the question: it is about a second a read.
-    public static let itemsForModel = 10
-    /// The model reads this many characters at a time, of the question and the earlier turns all of
-    /// them, up to `mostParts` parts, and of the items the first two parts.
+    /// The model reads this many characters at a time: all of the question and what the user said before it,
+    /// up to `mostParts` parts, and up to `mostSharedParts` of the items and earlier answers. Each read
+    /// takes about a second, and the caller keeps what was found in a part it has read before.
     static let partLength = 2_000
     static let mostParts = 12
+    static let mostSharedParts = 6
 
     // MARK: The three steps
 
@@ -112,10 +112,11 @@ public struct CloudShield: Sendable {
             let own = [first.question] + first.history.filter { $0.role == .user }.map(\.text)
             var parts = Self.parts(of: swaps.written(own.joined(separator: "\n")))
             guard parts.count <= Self.mostParts else { throw CloudShieldStop.tooLong }
-            if first.items.count <= Self.itemsForModel {
-                let items = first.items.filter { $0.source != .profiles }.map { [$0.title, $0.detail].compactMap { $0 }.joined(separator: ". ") }
-                parts += Self.parts(of: swaps.written(items.joined(separator: "\n"))).prefix(2)
-            }
+            // The items on their own, so the same week reads the same and needn't be read again.
+            let items = first.items.filter { $0.source != .profiles }.map { [$0.title, $0.detail].compactMap { $0 }.joined(separator: ". ") }
+            let answers = first.history.filter { $0.role == .assistant }.map(\.text)
+            parts += (Self.parts(of: swaps.written(items.joined(separator: "\n"))) + Self.parts(of: swaps.written(answers.joined(separator: "\n"))))
+                .prefix(Self.mostSharedParts)
             var found: [ShieldFinding] = []
             for part in parts where part.contains(where: \.isLetter) {
                 do { found += try await model(part).found } catch { throw CloudShieldStop.modelFailed }
@@ -146,6 +147,13 @@ public struct CloudShield: Sendable {
         var swaps = Swaps()
         let first = try plain(words, into: &swaps)
         return try finish(first, swaps)
+    }
+
+    /// True when plain code finds nothing in these words to take out, so they may go as they are where a
+    /// label would mean nothing, such as an item to look up a price for.
+    public func leavesAlone(_ text: String) -> Bool {
+        guard let clean = try? plainClean(CloudWords(question: text, items: [], history: [])) else { return false }
+        return clean.words.question == text && clean.removed.isEmpty
     }
 
     private func plain(_ words: CloudWords, into swaps: inout Swaps) throws -> CloudWords {
@@ -236,7 +244,14 @@ public struct CloudShield: Sendable {
                 rule.stays(found, self) ? nil : swaps.swap(found, rule.kind, treatment(rule.kind))
             }
         }
-        guard !contactOnly else { return text }
+        // A named school or surgery in a profile, such as under memberships, says who a child is as surely as
+        // a name does. Likes, food, allergies and access needs are shared on purpose at its level.
+        if contactOnly {
+            for (range, _, kind) in SearchShield.namedPlaces(in: text) where [.school, .medicalPlace].contains(kind) && treatment(kind) != .keep {
+                text.replaceSubrange(range, with: swaps.swap(String(text[range]), kind, treatment(kind)))
+            }
+            return text
+        }
 
         for (range, _, kind) in SearchShield.namedPlaces(in: text) where kind != .other && treatment(kind) != .keep {
             text.replaceSubrange(range, with: swaps.swap(String(text[range]), kind, treatment(kind)))

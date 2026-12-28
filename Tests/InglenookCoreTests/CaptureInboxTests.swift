@@ -111,6 +111,21 @@ struct CaptureInboxTests {
 
     // MARK: Caps
 
+    /// Shares that together are more than Capture reads at once: what doesn't fit stays sealed for next time.
+    @Test func whatDoesNotFitWaitsRatherThanBeingLost() throws {
+        let (folder, key) = try Self.folder()
+        let long = String(repeating: "a letter from school ", count: 700)
+        for index in 0..<3 { #expect(folder.put(Self.item("\(index) " + long), now: Self.now) == nil) }
+        var read = 0
+        for _ in 0..<3 {
+            let items = folder.drain(with: key, now: Self.now)
+            #expect(items.count == 1)
+            #expect((CaptureInbox.handoverText(items)?.count ?? 0) > 14_000)
+            read += items.count
+        }
+        #expect(read == 3 && folder.waiting().isEmpty)
+    }
+
     @Test func atMostTenItemsWait() throws {
         let (folder, key) = try Self.folder()
         for index in 0..<CaptureInbox.maxItems {

@@ -346,6 +346,11 @@ final class AppModel {
     /// The vault as it was sealed at a lock the disk refused to save, tried first at the next unlock.
     /// Sealed bytes only, in memory only.
     @ObservationIgnored private var unwrittenVault: Data?
+    @ObservationIgnored private var leftWhileUnlocking = false
+    @ObservationIgnored private var runningSkills = false
+    /// What Apple's model found in words it has read since Inglenook was unlocked, so the same week isn't read
+    /// again for each question. In memory only, and gone at a lock.
+    @ObservationIgnored let shieldReads = ShieldReads()
     /// The vault was damaged and the one before it was opened, said on Today until it has been read.
     var openedPreviousVault = false
     /// Why the last save to the vault failed, or nil. Today shows it until a save works.
@@ -463,6 +468,10 @@ final class AppModel {
             vaultFailure = nil
             HomeScreenChoice.shared.conversation = vault.conversationHome
             state = .unlocked
+            if leftWhileUnlocking {
+                leftWhileUnlocking = false
+                return lock()
+            }
             moveKeysIntoVault()
             // One profile is always you on this device: "Me" until the person renames it or picks
             // themselves in Settings, People.
@@ -519,6 +528,7 @@ final class AppModel {
         undone = []
         skillResults = []
         clearThread()
+        shieldReads.clear()
         // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
         SitWithMeSession.shared.forgetConversation()
         forgetTravel()
@@ -624,6 +634,8 @@ final class AppModel {
     /// memory now. With a grace they stay until its time is up; reading aloud stops either way.
     func leftForeground() {
         staysLocked = false
+        // Face ID may succeed just as the app goes: it locks again as soon as it has.
+        if state == .unlocking { leftWhileUnlocking = true }
         guard state == .unlocked else { return }
         // Whatever the grace says: money has a lock of its own.
         closeMoney()
@@ -641,6 +653,7 @@ final class AppModel {
 
     /// The app is coming back. Locks if it was away for longer than the grace allows.
     func cameToForeground() {
+        leftWhileUnlocking = false
         guard let left = leftForegroundAt else { return }
         leftForegroundAt = nil
         guard state == .unlocked else { return }
@@ -2350,7 +2363,16 @@ final class AppModel {
     /// Apple's on-device model for the shield's second step. In a UI test it finds nothing, so a flow
     /// runs the same on a simulator without the model.
     private var shieldStep: (@Sendable (String) async throws -> ShieldModelResult)? {
-        isUITest ? { @Sendable _ in ShieldModelResult(found: []) } : ShieldOnDevice.cloudStep
+        if isUITest { return { @Sendable _ in ShieldModelResult(found: []) } }
+        guard let step = ShieldOnDevice.cloudStep else { return nil }
+        let reads = shieldReads
+        return { @Sendable text in
+            let (known, turn) = reads.look(up: text)
+            if let known { return known }
+            let found = try await step(text)
+            reads.keep(found, for: text, turn: turn)
+            return found
+        }
     }
 
     /// The labels the last hand-over carried, each with the words it stands for, to put back in the
@@ -3009,9 +3031,15 @@ final class AppModel {
     /// Skills run when the app is open and their time has passed. Their actions wait in Today for
     /// you, and Today shows what each said, or why it couldn't run, until Inglenook locks.
     private func runDueSkills() async {
+        // `refresh` is called from many places and waits as it goes: one at a time, and each looked at again
+        // just before it runs, so a skill is never sent twice.
+        guard !runningSkills else { return }
+        runningSkills = true
+        defer { runningSkills = false }
         let mark = openMark
         for skill in SkillBook.due(vault.skills, now: Date(), calendar: .current) {
             guard stillOpen(mark) else { return }
+            guard SkillBook.due(vault.skills, now: Date(), calendar: .current).contains(where: { $0.id == skill.id }) else { continue }
             let result = await run(skill)
             // Locked while it ran: what it said goes with the rest of what was in memory.
             guard stillOpen(mark) else { return }

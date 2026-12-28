@@ -140,6 +140,8 @@ final class AnswerSpeaker {
     }
 
     private func say(_ text: String, voice: SpokenVoice, orPlainly: String? = nil, then: @escaping @MainActor () -> Void) {
+        // The one way out for every word Inglenook says, so no other assistant in the room is woken by one.
+        let text = OtherAssistants.safeToSay(text), orPlainly = orPlainly.map(OtherAssistants.safeToSay)
         let generation = generation
         let finished: @MainActor (Bool) -> Void = { [weak self] _ in
             guard let self, generation == self.generation else { return }

@@ -315,11 +315,12 @@ public enum PriceCheck {
             let parts = raw.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
             guard parts.count >= 4, parts[0].uppercased() == "PRICE",
                   let number = Int(parts[1]), queries.indices.contains(number - 1),
-                  let amount = Double(parts[3]), amount.isFinite else { continue }
+                  let amount = Double(parts[3]), (1...50_000).contains(amount),
+                  // Pence, as asked for. "3.50" is pounds, and would be kept as 4p.
+                  amount == amount.rounded() else { continue }
             let query = queries[number - 1]
             let pence = Int(amount.rounded())
-            guard (1...50_000).contains(pence),
-                  let shop = query.shops.first(where: { $0.rawValue == parts[2].lowercased() }),
+            guard let shop = query.shops.first(where: { $0.rawValue == parts[2].lowercased() }),
                   !found.contains(where: { $0.price.itemKey == query.itemKey && $0.price.shop == shop }) else { continue }
             let size = parts.count > 4 ? PackSize(parts[4]) : nil
             found.append((PriceSeen(itemKey: query.itemKey, shop: shop, pence: pence,

@@ -60,11 +60,12 @@ struct ConnectorTests {
         #expect(broken.contains("-32700"))
     }
 
-    @Test func listsFiveTools() async throws {
+    @Test func listsItsSixTools() async throws {
         let reply = try #require(await MCPHandler(source: nil).handle(#"{"jsonrpc":"2.0","id":3,"method":"tools/list"}"#))
-        for name in ["inglenook_upcoming", "inglenook_clashes", "inglenook_reminders", "inglenook_memory", "inglenook_propose_action"] {
+        for name in ["inglenook_upcoming", "inglenook_clashes", "inglenook_reminders", "inglenook_memory", "inglenook_profiles", "inglenook_propose_action"] {
             #expect(reply.contains(name))
         }
+        #expect(MCPHandler.tools.count == 6)
     }
 
     @Test func lockedOrClosedAppSaysSo() async throws {

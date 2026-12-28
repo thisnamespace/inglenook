@@ -57,6 +57,8 @@ struct CollectionView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The collection as it was before the last scan, for one Undo.
     @State private var before: ItemCollection?
+    /// And as that scan left it: Undo goes once anything else has changed, so it takes back only the scan.
+    @State private var afterScan: ItemCollection?
     /// A barcode nothing here knows, waiting for the name on the box.
     @State private var unknown: ProductCode?
     @State private var boxName = ""
@@ -92,7 +94,7 @@ struct CollectionView: View {
                 if BarcodeScanner.canScan { Button("Scan it in the shop", systemImage: "barcode.viewfinder") { scanning = .has } }
                 #endif
                 if let answer { NoticeRow(answer) }
-                if let before {
+                if let before, afterScan == collection {
                     Button("Undo", systemImage: "arrow.uturn.backward") {
                         model.update { $0.collections.update(before) }
                         self.before = nil
@@ -307,6 +309,7 @@ struct CollectionView: View {
         changed.scanned(known.id, as: code)
         before = collection
         model.update { $0.collections.update(changed) }
+        afterScan = self.collection
         answer = "Marked \(known.name) as one \(collection.owner) has."
             + (likely ? " It was matched by its number, \(known.code?.value ?? ""), inside the barcode, so check that's right." : "")
     }
@@ -326,6 +329,7 @@ struct CollectionView: View {
         }
         before = collection
         model.update { $0.collections.update(changed) }
+        afterScan = self.collection
     }
 
     private func readShelf(_ item: PhotosPickerItem, _ collection: ItemCollection) async {

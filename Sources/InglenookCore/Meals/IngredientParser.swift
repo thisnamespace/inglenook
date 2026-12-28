@@ -98,7 +98,7 @@ public enum IngredientParser {
         var text = rest.drop(while: { $0 == " " })
         func digits(_ from: Substring) -> (Double, Substring)? {
             let run = from.prefix(while: { $0.isASCII && ($0.isNumber || $0 == ".") })
-            guard !run.isEmpty, let value = Double(run), value.isFinite else { return nil }
+            guard !run.isEmpty, let value = Double(run), value <= Ingredient.maxAmount else { return nil }
             return (value, from.dropFirst(run.count))
         }
 

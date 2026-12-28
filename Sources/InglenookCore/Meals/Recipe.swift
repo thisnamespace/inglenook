@@ -60,6 +60,8 @@ public struct IngredientUnit: RawRepresentable, Codable, Sendable, Hashable {
 /// One line of a recipe: "400 g mince", "2 onions, finely chopped", "salt".
 public struct Ingredient: Codable, Sendable, Hashable, Identifiable {
     public static let maxNameLength = 60
+    /// More than anyone cooks with, in any unit. A larger one is a slip, or not a real recipe.
+    public static let maxAmount: Double = 100_000
     public static let maxNoteLength = 80
 
     public var id: UUID
@@ -216,7 +218,7 @@ public struct Recipe: Codable, Sendable, Hashable, Identifiable {
             var item = ingredient
             item.name = String(MealText.oneLine(ingredient.name).prefix(Ingredient.maxNameLength))
             guard !item.name.isEmpty else { return nil }
-            if let amount = ingredient.amount, !(amount.isFinite && amount > 0) { item.amount = nil }
+            if let amount = ingredient.amount, !(amount > 0 && amount <= Ingredient.maxAmount) { item.amount = nil }
             item.note = MealText.optional(ingredient.note, max: Ingredient.maxNoteLength)
             item.brand = MealText.optional(ingredient.brand, max: Ingredient.maxNameLength)
             return item
@@ -254,7 +256,9 @@ enum MealText {
 
     /// "2", "1.5", "0.25": up to two decimal places, with no trailing zeros.
     static func amount(_ value: Double) -> String {
-        let hundredths = Int((value * 100).rounded())
+        // Kept within reach of an `Int`: one that isn't stops the app each time it is shown, and it may be
+        // in a vault saved before amounts had a limit.
+        let hundredths = Int((min(max(value.isFinite ? value : 0, 0), 1_000_000_000) * 100).rounded())
         let whole = hundredths / 100
         let fraction = hundredths % 100
         if fraction == 0 { return String(whole) }

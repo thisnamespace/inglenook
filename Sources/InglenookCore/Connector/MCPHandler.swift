@@ -193,8 +193,9 @@ public struct MCPHandler: Sendable {
     }
 
     static func days(_ arguments: [String: Any]) -> Int {
-        let asked = (arguments["days"] as? Int) ?? (arguments["days"] as? Double).map { Int($0) } ?? 7
-        return min(max(asked, 1), 14)
+        // Kept in range as a `Double`: turning a huge one into an `Int` stops the app.
+        let asked = (arguments["days"] as? Int).map(Double.init) ?? (arguments["days"] as? Double) ?? 7
+        return asked.isFinite ? Int(min(max(asked, 1), 14)) : 7
     }
 
     /// AI apps on the Mac aren't on the user's key, so they get the standard limits (rule 8).

@@ -29,7 +29,14 @@ extension HostName {
             if a == 10 || a == 127 || (a == 192 && b == 168) || (a == 172 && (16...31).contains(b)) || (a == 169 && b == 254) { return .home }
             return .elsewhere
         }
-        if host.contains(":") { return .home }  // An IPv6 address, which is typed whole.
+        if host.contains(":") {
+            // An IPv6 address, which is typed whole. At home only when it can't be reached from outside:
+            // this machine (::1), link-local (fe80::/10) or unique-local (fc00::/7).
+            let bare = host.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+            if bare == "::1" { return .home }
+            guard let first = bare.split(separator: ":", omittingEmptySubsequences: false).first.flatMap({ UInt16($0, radix: 16) }) else { return .elsewhere }
+            return first & 0xFFC0 == 0xFE80 || first & 0xFE00 == 0xFC00 ? .home : .elsewhere
+        }
         return host.contains(".") ? .elsewhere : .shortName
     }
 
