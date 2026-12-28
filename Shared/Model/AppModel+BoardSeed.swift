@@ -9,6 +9,9 @@ import InglenookCore
 enum BoardSeed {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-InglenookUITestMode")
         && ProcessInfo.processInfo.arguments.contains("-InglenookSeedBoard")
+    /// "-InglenookSeedOnlyMe" puts Sam's call to the plumber, which clashes with the dentist, in a
+    /// calendar marked Only me, to see that the Board names no clash with it.
+    static let onlyMeCall = isOn && ProcessInfo.processInfo.arguments.contains("-InglenookSeedOnlyMe")
 
     /// "-InglenookBoardShow tomorrow" opens the Board scrolled to that part: today, tomorrow, meals or people. "week" opens the week.
     static var partToShow: String? {
@@ -27,6 +30,7 @@ enum BoardSeed {
         vault.personTags = ["seed-sam": "Sam", "seed-ella": "Ella", "seed-pip": "Pip"]
         vault.policy.set(Grant(access: .read), for: .calendar)
         vault.policy.set(Grant(access: .read), for: .reminders)
+        if onlyMeCall { vault.onlyMe.calendars.insert("seed-private") }
         vault.profiles.people = [sam, ella, pip]
         let everyone = [sam.id, ella.id, pip.id]
         let day = MealDay.stamp(now, calendar: .current)
@@ -115,7 +119,10 @@ enum BoardSeed {
             event("bins", "Recycling goes out", today, minutes: 24 * 60, who: nil, allDay: true),
             event("swim", "Swimming lesson", soon(-15), minutes: 60, who: "Pip", place: "Leisure centre"),
             event("dentist", "Dentist", soon(45), minutes: 30, who: "Sam", place: "High Street"),
-            event("call", "Call the plumber", soon(60), minutes: 30, who: "Sam"),
+            onlyMeCall
+                ? FamilyEvent(id: "seed-call", title: "Call the plumber", start: soon(60), end: soon(90), isAllDay: false,
+                              calendarID: "seed-private", calendarTitle: "Private", location: nil, person: "Sam")
+                : event("call", "Call the plumber", soon(60), minutes: 30, who: "Sam"),
             event("choir", "Choir practice", soon(90), minutes: 90, who: "Ella", place: "Village hall"),
             event("film", "Film night", soon(180), minutes: 120, who: nil),
             event("run", "Park run", next(9), minutes: 60, who: "Ella"),
