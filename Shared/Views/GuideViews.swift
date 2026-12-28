@@ -18,6 +18,19 @@ struct SaveProblemSection: View {
             }
             .lookRows()
         }
+        if model.openedPreviousVault {
+            Section {
+                NoticeRow("Inglenook's last save was damaged, so it opened the one before. Anything changed since then isn't here.", kind: .warning)
+                Button("OK") { model.openedPreviousVault = false }
+            }
+            .lookRows()
+        }
+        if !model.vault.unreadNames.isEmpty {
+            Section {
+                NoticeRow("This version couldn't read all of: \(model.vault.unreadNames.formatted(.list(type: .and))). Nothing is lost: it is kept sealed on this device, and a newer version will bring it back.", kind: .warning)
+            }
+            .lookRows()
+        }
     }
 }
 

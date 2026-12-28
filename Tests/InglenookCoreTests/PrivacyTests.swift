@@ -203,6 +203,9 @@ struct VaultTests {
         var sealed = try VaultCrypto.seal(.fresh, key: key)
         // A later format number on the same bytes: refused, not read as this format.
         sealed[sealed.startIndex + 7] = VaultCrypto.format + 1
+        #expect(throws: VaultError.unreadable) { try VaultCrypto.open(sealed, key: key) }
+        // An older number on them can only be damage.
+        sealed[sealed.startIndex + 7] = 0
         #expect(throws: VaultError.cannotOpen) { try VaultCrypto.open(sealed, key: key) }
     }
 

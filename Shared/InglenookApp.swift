@@ -421,7 +421,7 @@ struct LockView: View {
                 Task { await model.startAgain() }
             }
         } message: {
-            Text("What Inglenook stored on this device is deleted: grants, skills, memory, the logs and brain keys. It can't be opened as it is. Your calendars, reminders and photos are not touched.")
+            Text("People, meals, collections, gift ideas, stars, check-ins and settings on this device are deleted. They can't be opened as they are. If you saved an encrypted copy, you can restore it next. Your calendars, reminders and photos are not touched.")
         }
         // Face ID can't run while the app is in the background, which is where a lock on leaving
         // happens. So Inglenook asks once it is in front, at launch and on every return.
@@ -436,23 +436,39 @@ struct LockView: View {
             // The lock screen is one of the places the arch appears (docs/design/brand.md).
             StillMark()
             // A display title: the lock screen is one of the places the name is set large.
-            Text("Inglenook is locked")
+            Text(model.vaultFailure == nil ? "Inglenook is locked" : "Inglenook can't open your data")
                 .font(BrandLook.shared.display(.title, weight: .semibold))
                 .multilineTextAlignment(.center)
-            Text("Your family's data is encrypted on this device. Unlock with Face ID, Touch ID or your passcode.")
-                .foregroundStyle(Brand.inkMuted)
-                .multilineTextAlignment(.center)
+            if model.vaultFailure == nil {
+                Text("Your family's data is encrypted on this device. Unlock with Face ID, Touch ID or your passcode.")
+                    .foregroundStyle(Brand.inkMuted)
+                    .multilineTextAlignment(.center)
+            }
             if case .failed(let message) = model.state {
                 Label(message, systemImage: "exclamationmark.octagon")
                     .multilineTextAlignment(.center)
             }
-            if model.vaultCannotOpen {
-                // Unlocking again can't help: the key that sealed the data is gone from this device.
-                Text("This happens when the key was removed from this device, for example because the phone's passcode was turned off. What Inglenook stored can't be recovered. Your calendars, reminders and photos are not touched.")
-                    .multilineTextAlignment(.center)
+            if let more = whatToDo {
+                Text(more).multilineTextAlignment(.center)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// What happened and what helps, for each way the vault can fail to open.
+    private var whatToDo: String? {
+        let copy = "If you saved an encrypted copy, start again, then restore it in Settings, Encrypted copy. Your calendars, reminders and photos are not touched."
+        switch model.vaultFailure {
+        case .keyMissing: return "This happens when the phone's passcode is turned off, which deletes the key. " + copy
+        case .cannotOpen: return "The file may be damaged. Try again first. " + copy
+        case .unreadable: return "This is Inglenook \(Self.version)."
+        case .wrongKeySize, nil: return nil
+        }
+    }
+
+    private static var version: String {
+        let info = Bundle.main.infoDictionary
+        return "\(info?["CFBundleShortVersionString"] as? String ?? "") (\(info?["CFBundleVersion"] as? String ?? ""))"
     }
 
     @ViewBuilder
@@ -461,7 +477,7 @@ struct LockView: View {
             Button {
                 confirmStartAgain = true
             } label: {
-                Text("Start again")
+                Text("Erase and start again")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
@@ -470,7 +486,7 @@ struct LockView: View {
         Button {
             Task { await model.unlock() }
         } label: {
-            Text(model.state == .unlocking ? "Unlocking…" : "Unlock")
+            Text(model.state == .unlocking ? "Unlocking…" : model.vaultFailure == nil ? "Unlock" : "Try again")
                 .frame(maxWidth: .infinity)
         }
         // Solid, not glass: a label on glass fails the contrast audit.

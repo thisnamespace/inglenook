@@ -48,7 +48,7 @@ extension AppModel {
     /// opens, never straight after a change: until that is saved, the vault on the disk still points
     /// at the old picture.
     func dropUnusedPictures() {
-        guard state == .unlocked, !vaultCannotOpen, !isUITest else { return }
+        guard state == .unlocked, vault.unreadSections.isEmpty, !isUITest else { return }
         let store = CollectionPictureStore()
         let step = PictureTidying.step(files: store.all(), kept: vault.collections.pictureIDs, since: vault.unusedPictures)
         step.delete.forEach(store.delete)

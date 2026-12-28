@@ -337,7 +337,17 @@ final class AppModel {
 
     /// True when the vault file is on this device but this device's key can't open it. The lock
     /// screen then offers Start again. A cancelled or failed Face ID never sets it.
-    private(set) var vaultCannotOpen = false
+    /// Why the vault didn't open, when it is not that Face ID was cancelled. The lock screen's words and
+    /// buttons go by it. In memory only.
+    private(set) var vaultFailure: VaultError?
+    /// True when nothing on this device can open the vault, so the lock screen may offer to start again.
+    /// Never for `.unreadable`: a newer version can read that.
+    var vaultCannotOpen: Bool { vaultFailure == .keyMissing || vaultFailure == .cannotOpen }
+    /// The vault as it was sealed at a lock the disk refused to save, tried first at the next unlock.
+    /// Sealed bytes only, in memory only.
+    @ObservationIgnored private var unwrittenVault: Data?
+    /// The vault was damaged and the one before it was opened, said on Today until it has been read.
+    var openedPreviousVault = false
     /// Why the last save to the vault failed, or nil. Today shows it until a save works.
     private(set) var saveProblem: String?
     /// The tab last in front. In memory only, and kept through a lock, so unlocking returns to it.
@@ -434,17 +444,23 @@ final class AppModel {
             let key: Data
             do {
                 key = try await keyVault.unlock(reason: "Unlock Inglenook", vaultExists: store.exists)
-                vault = try store.load(key: key)
+                let opened = try store.load(key: key, unwritten: unwrittenVault)
+                vault = opened.vault
+                openedPreviousVault = opened.usedPrevious
+                self.key = key
+                if opened.needsSaving {
+                    saveNow()
+                    if saveProblem == nil {
+                        unwrittenVault = nil
+                        if opened.dropSetAside { store.dropSetAside() }
+                    }
+                }
             } catch let error as VaultError {
-                // The Keychain has no key for the file that is there, or the file wasn't sealed with
-                // the one it has. Unlocking again can't help, so the lock screen offers Start again.
-                // Not when the key did open it and only the reading failed: that data is whole.
-                vaultCannotOpen = error != .unreadable
+                vaultFailure = error
                 state = .failed(error.localizedDescription)
                 return
             }
-            vaultCannotOpen = false
-            self.key = key
+            vaultFailure = nil
             HomeScreenChoice.shared.conversation = vault.conversationHome
             state = .unlocked
             moveKeysIntoVault()
@@ -480,6 +496,8 @@ final class AppModel {
         // The conversation in Ask and the changes waiting for a tap, for as long as Settings says.
         vault.keptThread = packKeptThread()
         saveNow()
+        // The disk refused it: the sealed bytes stay in memory, and the next unlock opens and saves them.
+        if saveProblem != nil, let key { unwrittenVault = try? VaultCrypto.seal(vault, key: key) } else { unwrittenVault = nil }
         // An answer isn't read out once Inglenook is locked.
         AnswerSpeaker.shared.stop()
         closeMoney()
@@ -651,14 +669,11 @@ final class AppModel {
     /// nothing, so it needs no Face ID; the unlock that follows does.
     func startAgain() async {
         guard vaultCannotOpen, state != .unlocked, state != .unlocking else { return }
-        try? store.erase()
         _ = try? keyVault.replaceKey()
-        oldKeychainKeys.deleteAll()
-        CheckInLedgerStore.erase()
-        eraseCaptureInbox()
+        eraseStoredFiles()
         clearOutsideNow()
         await clearOutside()
-        vaultCannotOpen = false
+        vaultFailure = nil
         lockWatch.locked()
         state = .locked
         await unlock()
@@ -691,8 +706,30 @@ final class AppModel {
         await refresh()
     }
 
-    func eraseEverything() {
+    /// Everything Inglenook keeps on the disk and in the Keychain apart from the vault's key, for Erase and
+    /// for Start again alike, so neither leaves behind what the other deletes.
+    private func eraseStoredFiles() {
+        unwrittenVault = nil
         try? store.erase()
+        oldKeychainKeys.deleteAll()
+        CheckInLedgerStore.erase()
+        eraseCaptureInbox()
+        eraseMoney()
+        testPictures = [:]
+        CollectionPictureStore().eraseAll()
+    }
+
+    /// The button in Settings. The phone's owner agrees first: whoever is holding an open Inglenook, such as
+    /// a child with the family iPad, may not be them.
+    func eraseEverythingIfOwnerAgrees() async {
+        guard state == .unlocked else { return }
+        let agreed = isUITest ? true : await KeyVault.ownerAgrees(to: "Erase everything Inglenook has stored")
+        guard agreed, state == .unlocked else { return }
+        eraseEverything()
+    }
+
+    func eraseEverything() {
+        eraseStoredFiles()
         // A new vault key, so nothing sealed with the old one opens again. If the Keychain refuses,
         // the key is dropped and Inglenook locks: the next unlock makes a key for the empty vault,
         // rather than saving under a key the Keychain no longer holds.
@@ -705,12 +742,6 @@ final class AppModel {
                 key = nil
             }
         }
-        oldKeychainKeys.deleteAll()
-        CheckInLedgerStore.erase()
-        eraseCaptureInbox()
-        eraseMoney()
-        testPictures = [:]
-        CollectionPictureStore().eraseAll()
         SitWithMeSession.shared.cancel()
         clearOutsideNow()
         vault = .fresh

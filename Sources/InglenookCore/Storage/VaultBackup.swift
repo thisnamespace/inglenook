@@ -78,14 +78,18 @@ public enum VaultBackup {
         let rounds = header.dropFirst(magic.count + 1).prefix(4).reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
         guard rounds >= 1, rounds <= mostRounds else { throw VaultBackupError.tooManyRounds }
         let salt = Data(header.suffix(saltLength))
+        let plain: Data
         do {
             let box = try AES.GCM.SealedBox(combined: file.dropFirst(headerLength))
-            let plain = try AES.GCM.open(box, using: key(passphrase: passphrase, salt: salt, rounds: rounds), authenticating: header)
-            // Whatever the file holds, nothing bound to the device it came from is taken in.
-            return try JSONDecoder().decode(Vault.self, from: plain).forAnotherDevice()
+            plain = try AES.GCM.open(box, using: key(passphrase: passphrase, salt: salt, rounds: rounds), authenticating: header)
         } catch {
             throw VaultBackupError.cannotOpen
         }
+        // The passphrase was right. A copy this version can't read all of is refused rather than restored
+        // in part, since a restore takes the place of what is here.
+        guard let read = try? VaultCrypto.read(plain: plain), read.lost.isEmpty else { throw VaultBackupError.newerFormat }
+        // Whatever the file holds, nothing bound to the device it came from is taken in.
+        return read.vault.forAnotherDevice()
     }
 
     /// The same passphrase typed on another keyboard must give the same key, so it is put into one

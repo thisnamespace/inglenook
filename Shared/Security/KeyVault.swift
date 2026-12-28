@@ -51,7 +51,7 @@ struct KeyVault {
         }
         // Reusing the evaluated context means the Keychain doesn't ask a second time.
         if let key = try read(context: context) { return key }
-        guard !vaultExists else { throw VaultError.cannotOpen }
+        guard !vaultExists else { throw VaultError.keyMissing }
         return try create()
     }
 

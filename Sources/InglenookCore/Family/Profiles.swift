@@ -323,7 +323,8 @@ public struct ProfileBook: Codable, Sendable, Hashable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        people = try c.decodeIfPresent([FamilyProfile].self, forKey: .people) ?? []
+        // One person this version can't read is left out, not everyone (`VaultLoss` keeps the file).
+        people = (try c.decodeIfPresent([Lenient<FamilyProfile>].self, forKey: .people) ?? []).compactMap(\.value)
         homeArea = try c.decodeIfPresent(String.self, forKey: .homeArea) ?? ""
         travel = (try? c.decodeIfPresent(TravelLimit.self, forKey: .travel)) ?? .hour
         budget = (try? c.decodeIfPresent(Budget.self, forKey: .budget)) ?? .any

@@ -384,7 +384,7 @@ struct SettingsView: View {
                 Section {
                     Button("Erase all Inglenook data", role: .destructive) { confirmErase = true }
                 } footer: {
-                    FooterText("Asks first. Your calendars and reminders are not touched.")
+                    FooterText("Asks first, then for Face ID, Touch ID or your passcode. Your calendars and reminders are not touched.")
                 }
                 .lookRows()
             }
@@ -400,9 +400,9 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .sheet(isPresented: $showGuide) { OnboardingView(fromSettings: true) }
             .confirmationDialog("Erase everything Inglenook has stored on this device?", isPresented: $confirmErase, titleVisibility: .visible) {
-                Button("Erase", role: .destructive) { model.eraseEverything() }
+                Button("Erase", role: .destructive) { Task { await model.eraseEverythingIfOwnerAgrees() } }
             } message: {
-                Text("Your calendars and reminders are not touched. Grants, skills, memory, the sent log and brain keys are deleted.")
+                Text("People, meals, collections, gift ideas, stars, check-ins, conversations, settings and AI keys are all deleted. If you want to keep them, make an encrypted copy first. Your calendars, reminders and photos are not touched.")
             }
         }
     }

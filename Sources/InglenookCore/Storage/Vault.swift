@@ -124,6 +124,11 @@ public struct Vault: Codable, Sendable, Equatable {
     public var pictureKey: Data?
     /// When each picture file no item has was first seen, so it goes a week later (`PictureTidying`).
     public var unusedPictures: [UUID: Date] = [:]
+    /// The parts of this vault a version of Inglenook couldn't read all of (`VaultLoss.sections`). The file
+    /// they were in is kept beside this one, and brought back by a version that can (`VaultOpening`).
+    public var unreadSections: [String] = []
+    /// Their names, for the notice on Today.
+    public var unreadNames: [String] { unreadSections.compactMap { VaultLoss.sections[$0] } }
     /// Meals and groceries: recipes, the week's meals, the grocery list, the cupboard and the shop
     /// rules. Empty by default. Listed in Settings, Meals and What Inglenook knows (rule 6).
     public var meals: MealBook
@@ -231,7 +236,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
-        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, pictureKey, unusedPictures, conversationHome, shield, outings
+        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, pictureKey, unusedPictures, unreadSections, conversationHome, shield, outings
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI
         case family, ownDevices
     }
@@ -295,6 +300,7 @@ public struct Vault: Codable, Sendable, Equatable {
         moneyLock = try c.decodeIfPresent(MoneyLock.self, forKey: .moneyLock)
         conversationHome = (try? c.decodeIfPresent(Bool.self, forKey: .conversationHome)) ?? false
         pictureKey = try? c.decodeIfPresent(Data.self, forKey: .pictureKey)
+        unreadSections = (try? c.decodeIfPresent([String].self, forKey: .unreadSections)) ?? []
         unusedPictures = (try? c.decodeIfPresent([UUID: Date].self, forKey: .unusedPictures)) ?? [:]
         keptPlace = try? c.decodeIfPresent(KeptPlace.self, forKey: .keptPlace)
         keptThread = try? c.decodeIfPresent(KeptThread.self, forKey: .keptThread)
@@ -508,6 +514,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.moneyLock = nil
         copy.pictureKey = nil
         copy.unusedPictures = [:]
+        copy.unreadSections = []
         // Someone else's device agrees for itself, and counts its own searches.
         copy.webSearch.agreedAt = nil
         copy.webSearch.searchesToday = 0
@@ -536,6 +543,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.moneyLock = moneyLock
         next.pictureKey = pictureKey
         next.unusedPictures = unusedPictures
+        next.unreadSections = unreadSections
         next.ownDevices = ownDevices
         // You stay you if your profile came in with the copy. If not, a new "Me" is marked, for the
         // person to pick themselves in Settings, People.
@@ -596,7 +604,10 @@ public struct Vault: Codable, Sendable, Equatable {
 
 public enum VaultError: Error, Equatable, Sendable {
     case wrongKeySize
+    /// There is a key, and the file doesn't open with it: it is damaged, or was sealed with another.
     case cannotOpen
+    /// There is a file, and no key for it on this device.
+    case keyMissing
     /// The key opened it, and this version can't read what is inside. Nothing is lost, so nothing may
     /// offer to erase it: a version that can read it opens it as it was.
     case unreadable
@@ -608,6 +619,7 @@ extension VaultError: LocalizedError {
         switch self {
         case .wrongKeySize: "Inglenook's key on this device isn't the right size, so it can't be used."
         case .cannotOpen: "Inglenook's data on this device can't be opened with this device's key."
+        case .keyMissing: "The key to Inglenook's data is no longer on this device."
         case .unreadable: "This version of Inglenook can't read what's stored on this device. Nothing has been deleted. Don't delete the app: install a newer version, and your data will be there."
         }
     }
@@ -640,7 +652,28 @@ public enum VaultCrypto {
         return header + combined
     }
 
-    public static func open(_ sealed: Data, key: Data) throws -> Vault {
+    /// A vault, what the file held, and the sections this version couldn't read all of.
+    struct Read {
+        let vault: Vault
+        let file: JSONValue
+        let lost: [String]
+    }
+
+    public static func open(_ sealed: Data, key: Data) throws -> Vault { try read(sealed, key: key).vault }
+
+    static func read(plain: Data) throws -> Read {
+        do {
+            let vault = try JSONDecoder().decode(Vault.self, from: plain)
+            guard vault.version <= Vault.currentVersion else { throw VaultError.unreadable }
+            let file = try JSONDecoder().decode(JSONValue.self, from: plain)
+            let again = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(vault))
+            return Read(vault: vault, file: file, lost: VaultLoss.lost(from: file, read: again))
+        } catch {
+            throw VaultError.unreadable
+        }
+    }
+
+    static func read(_ sealed: Data, key: Data) throws -> Read {
         guard key.count == 32 else { throw VaultError.wrongKeySize }
         let symmetric = SymmetricKey(data: key)
         let plain: Data
@@ -650,14 +683,13 @@ public enum VaultCrypto {
             // Format 1 had no header. Its first bytes are a random nonce, which could start with
             // the magic by chance (1 in 2^56), so it is tried whenever the headed open fails.
             plain = legacy
+        } else if sealed.count > header.count, sealed.starts(with: magic), sealed[sealed.startIndex + magic.count] > format {
+            // Saved by a newer Inglenook, in a format this one doesn't know: not damaged, and not lost.
+            throw VaultError.unreadable
         } else {
             throw VaultError.cannotOpen
         }
-        do {
-            return try JSONDecoder().decode(Vault.self, from: plain)
-        } catch {
-            throw VaultError.unreadable
-        }
+        return try read(plain: plain)
     }
 
     /// Opens a file with a header. A format other than this build's is refused, never guessed at.
