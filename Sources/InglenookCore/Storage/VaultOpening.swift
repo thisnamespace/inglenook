@@ -15,13 +15,14 @@ enum JSONValue: Codable, Hashable, Sendable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.singleValueContainer()
+        // The commonest first: each wrong guess costs, and this runs over the whole vault at an unlock.
         if c.decodeNil() { self = .null }
+        else if let value = try? c.decode(String.self) { self = .string(value) }
+        else if let value = try? c.decode([String: JSONValue].self) { self = .object(value) }
+        else if let value = try? c.decode([JSONValue].self) { self = .array(value) }
         else if let value = try? c.decode(Bool.self) { self = .bool(value) }
         else if let value = try? c.decode(Int64.self) { self = .int(value) }
-        else if let value = try? c.decode(Double.self) { self = .double(value) }
-        else if let value = try? c.decode(String.self) { self = .string(value) }
-        else if let value = try? c.decode([JSONValue].self) { self = .array(value) }
-        else { self = .object(try c.decode([String: JSONValue].self)) }
+        else { self = .double(try c.decode(Double.self)) }
     }
 
     func encode(to encoder: Encoder) throws {

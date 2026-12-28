@@ -347,6 +347,7 @@ final class AppModel {
     /// Sealed bytes only, in memory only.
     @ObservationIgnored private var unwrittenVault: Data?
     @ObservationIgnored private var leftWhileUnlocking = false
+    @ObservationIgnored private var unlockedWhileAway = false
     @ObservationIgnored private var runningSkills = false
     /// What Apple's model found in words it has read since Inglenook was unlocked, so the same week isn't read
     /// again for each question. In memory only, and gone at a lock.
@@ -470,7 +471,10 @@ final class AppModel {
             state = .unlocked
             if leftWhileUnlocking {
                 leftWhileUnlocking = false
-                return lock()
+                // Counted as left from now, so coming back locks it as it would have. Not locked here: iOS's own
+                // passcode screen can look like leaving, and Inglenook would ask again and again.
+                unlockedWhileAway = true
+                leftForegroundAt = ContinuousClock.now
             }
             moveKeysIntoVault()
             // One profile is always you on this device: "Me" until the person renames it or picks
@@ -634,7 +638,7 @@ final class AppModel {
     /// memory now. With a grace they stay until its time is up; reading aloud stops either way.
     func leftForeground() {
         staysLocked = false
-        // Face ID may succeed just as the app goes: it locks again as soon as it has.
+        // Face ID may succeed just as the app goes: `unlock` then counts it as left.
         if state == .unlocking { leftWhileUnlocking = true }
         guard state == .unlocked else { return }
         // Whatever the grace says: money has a lock of its own.
@@ -658,6 +662,11 @@ final class AppModel {
         leftForegroundAt = nil
         guard state == .unlocked else { return }
         let away = (ContinuousClock.now - left) / .seconds(1)
+        // Back at once: it was the passcode screen going, not the person.
+        if unlockedWhileAway {
+            unlockedWhileAway = false
+            if away < 3 { return }
+        }
         if vault.app.lockAfter.mustLock(awayFor: away) {
             lock()
         } else {
