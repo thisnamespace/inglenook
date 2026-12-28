@@ -32,13 +32,14 @@ extension AppModel {
             let mayBeHeard = found.filter { !vault.onlyMe.isPrivate($0) }
             written = DiaryAnswer.words(question, reminders: found, now: now, calendar: calendar)
             said = DiaryAnswer.words(question, reminders: mayBeHeard, hidden: found.count - mayBeHeard.count, now: now, calendar: calendar)
-            items = found.map { $0.contextItem() }
+            // The rows are the real reminders, found by id (`MentionedItemRow`).
+            items = found.map { ContextItem(id: $0.id, source: .reminders, title: $0.title) }
         }
         answer(id, reply: written, web: nil, diary: question, showing: Array(items.prefix(6)))
         // So that "move it to Sunday" is understood next. Only by Apple's on-device brain: what a cloud
         // brain may see of the calendar is less than this says (rule 8).
         let brain = brain(for: .ask).kind
-        if brain == .onDevice { conversation.record(question: text, reply: written, brain: brain, policy: vault.policy) }
+        if brain == .onDevice { remember(question: text, reply: written, for: brain) }
         if aloud { AnswerSpeaker.shared.speak(said, voice: vault.voice) }
         return true
     }

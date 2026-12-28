@@ -90,7 +90,6 @@ public struct DiaryQuestion: Hashable, Sendable {
             rest = String(line.dropFirst(match.count))
             return true
         }
-        let overdueOnly = line == "what is overdue"
         if opens(toDoOpenings) {
             about = .toDo
         } else if opens(["what is @ doing", "what does @ have", "what has @ got", "what is @ got", "what has @", "does @ have anything", "has @ got anything", "is @ doing anything"])
@@ -116,7 +115,7 @@ public struct DiaryQuestion: Hashable, Sendable {
         let today = DateInterval(start: start, end: calendar.date(byAdding: .day, value: 1, to: start) ?? start)
         let days = named.first ?? (follows ? before?.days : nil) ?? today
         // What was on is for the brain: this says what is to come.
-        guard days.end > now, !overdueOnly || about == .toDo else { return nil }
+        guard days.end > now else { return nil }
         return DiaryQuestion(about: about, days: days, part: part ?? (follows && !saysADay ? before?.part : nil),
                              person: person ?? (follows ? before?.person : nil))
     }

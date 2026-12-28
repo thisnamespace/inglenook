@@ -1669,6 +1669,11 @@ final class AppModel {
         threadTouchedAt = Date()
     }
 
+    /// A turn plain code answered, put with those the brain is told of when the next question goes to it.
+    func remember(question: String, reply: String, for brain: BrainKind) {
+        conversation.record(question: question, reply: reply, brain: brain, policy: vault.policy)
+    }
+
     /// The words so far of an answer still being written.
     private func write(_ words: String, for id: Exchange.ID, spoken: Bool) {
         guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }),
