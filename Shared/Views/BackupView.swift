@@ -81,6 +81,11 @@ struct BackupView: View {
             Section {
                 SecureField("Passphrase", text: $passphrase)
                     .plainInput()
+                    // The second box catches a slip in typing. Words that arrive all at once, pasted or
+                    // from a password manager, have none, and iOS fills only the box that was tapped.
+                    .onChange(of: passphrase) { before, now in
+                        if now.count - before.count >= 8 { again = now }
+                    }
                 SecureField("Passphrase again", text: $again)
                     .plainInput()
                 if let made, made == passphrase {
