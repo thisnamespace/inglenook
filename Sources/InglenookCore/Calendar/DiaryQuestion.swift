@@ -175,7 +175,7 @@ public enum DiaryAnswer {
         }
         if events.count > most { lines.append("And \(events.count - most) more, in the calendar.") }
         for clash in ClashDetector.clashes(in: events).prefix(2) {
-            lines.append("\(clash.person) is double booked: \(title(clash.first)) and \(title(clash.second)) overlap at \(Briefing.time(clash.second.start, calendar)).")
+            lines.append("\(clash.person) is double booked: \(title(clash.first)) and \(title(clash.second)) overlap at \(BriefingBuilder.time(clash.second.start, calendar)).")
         }
         let separator = lines.count > 2 ? "\n" : " "
         return lines.joined(separator: separator) + private_
@@ -214,9 +214,9 @@ public enum DiaryAnswer {
         if event.isAllDay {
             words += " all day"
         } else if event.start < day {
-            words += " until " + Briefing.time(event.end, calendar)
+            words += " until " + BriefingBuilder.time(event.end, calendar)
         } else {
-            words += " at " + Briefing.time(event.start, calendar)
+            words += " at " + BriefingBuilder.time(event.start, calendar)
         }
         if question.person == nil, !event.people.isEmpty { words += " for " + list(event.people) }
         return words
