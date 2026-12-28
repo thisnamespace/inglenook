@@ -327,6 +327,10 @@ struct ConversationThread: View {
             // more line of the field is a fifth of the screen. Not before the first question, when
             // the suggestions read from the top.
             .defaultScrollAnchor(model.exchanges.isEmpty ? nil : .bottom, for: .sizeChanges)
+            // A firm edge at the header and over the box, so a card scrolled under either doesn't
+            // read through, worst at the largest text sizes (shots, 28 Dec 2026).
+            .solidHeader()
+            .scrollEdgeEffectStyle(.hard, for: .bottom)
             // A bar, not a plain inset: the thread fades out under it as it does under the tab bar,
             // so words scrolling past don't read through the glass and into the field.
             .safeAreaBar(edge: .bottom) {
