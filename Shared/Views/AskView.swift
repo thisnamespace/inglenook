@@ -8,6 +8,7 @@ struct AskView: View {
     var body: some View {
         NavigationStack {
             AskPage(overAnotherScreen: false)
+                .solidHeader()
                 // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
                 .reopensKeptPlace(.ask)
         }
@@ -327,9 +328,8 @@ struct ConversationThread: View {
             // more line of the field is a fifth of the screen. Not before the first question, when
             // the suggestions read from the top.
             .defaultScrollAnchor(model.exchanges.isEmpty ? nil : .bottom, for: .sizeChanges)
-            // A firm edge at the header and over the box, so a card scrolled under either doesn't
-            // read through, worst at the largest text sizes (shots, 28 Dec 2026).
-            .solidHeader()
+            // A firm edge over the box, so the thread's last words don't read through its glass,
+            // worst at the largest text sizes (shots, 28 Dec 2026). The header's is on the page.
             .scrollEdgeEffectStyle(.hard, for: .bottom)
             // A bar, not a plain inset: the thread fades out under it as it does under the tab bar,
             // so words scrolling past don't read through the glass and into the field.
