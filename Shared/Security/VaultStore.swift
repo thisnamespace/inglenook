@@ -12,8 +12,10 @@ struct VaultStore {
         fileURL = support.appendingPathComponent("Inglenook", isDirectory: true).appendingPathComponent("vault.sealed")
     }
 
+    var exists: Bool { FileManager.default.fileExists(atPath: fileURL.path) }
+
     func load(key: Data) throws -> Vault {
-        guard FileManager.default.fileExists(atPath: fileURL.path) else { return .fresh }
+        guard exists else { return .fresh }
         let sealed = try Data(contentsOf: fileURL)
         return try VaultCrypto.open(sealed, key: key)
     }

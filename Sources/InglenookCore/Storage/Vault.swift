@@ -592,6 +592,9 @@ public struct Vault: Codable, Sendable, Equatable {
 public enum VaultError: Error, Equatable, Sendable {
     case wrongKeySize
     case cannotOpen
+    /// The key opened it, and this version can't read what is inside. Nothing is lost, so nothing may
+    /// offer to erase it: a version that can read it opens it as it was.
+    case unreadable
 }
 
 extension VaultError: LocalizedError {
@@ -600,6 +603,7 @@ extension VaultError: LocalizedError {
         switch self {
         case .wrongKeySize: "Inglenook's key on this device isn't the right size, so it can't be used."
         case .cannotOpen: "Inglenook's data on this device can't be opened with this device's key."
+        case .unreadable: "This version of Inglenook can't read what's stored on this device. Nothing has been deleted. Don't delete the app: install a newer version, and your data will be there."
         }
     }
 }
@@ -647,7 +651,7 @@ public enum VaultCrypto {
         do {
             return try JSONDecoder().decode(Vault.self, from: plain)
         } catch {
-            throw VaultError.cannotOpen
+            throw VaultError.unreadable
         }
     }
 

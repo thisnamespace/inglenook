@@ -27,7 +27,9 @@ struct KeyVault {
     private let account = "vault-key"
 
     /// Asks for Face ID or Touch ID (passcode as fallback), then returns the vault key, creating it on first run.
-    func unlock(reason: String) async throws -> Data {
+    /// - Parameter vaultExists: there is a sealed vault already, so a missing key is never replaced: a new
+    ///   one couldn't open it, and would sit where the old one is looked for.
+    func unlock(reason: String, vaultExists: Bool) async throws -> Data {
         let context = LAContext()
         context.localizedFallbackTitle = "Use Passcode"
         var error: NSError?
@@ -49,6 +51,7 @@ struct KeyVault {
         }
         // Reusing the evaluated context means the Keychain doesn't ask a second time.
         if let key = try read(context: context) { return key }
+        guard !vaultExists else { throw VaultError.cannotOpen }
         return try create()
     }
 

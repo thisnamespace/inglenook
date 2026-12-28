@@ -157,6 +157,17 @@ struct ContextGateTests {
 
 @Suite("Encrypted vault")
 struct VaultTests {
+    /// The key opens it and this version can't read it: that must never look like lost data, which the
+    /// lock screen offers to erase.
+    @Test func dataThisVersionCannotReadIsNotCalledLost() throws {
+        let key = VaultCrypto.newKey()
+        let box = try AES.GCM.seal(Data(#"{"skills": "from a later version"}"#.utf8), using: SymmetricKey(data: key), authenticating: VaultCrypto.header)
+        let sealed = VaultCrypto.header + (try #require(box.combined))
+        #expect(throws: VaultError.unreadable) { try VaultCrypto.open(sealed, key: key) }
+        #expect(throws: VaultError.cannotOpen) { try VaultCrypto.open(sealed, key: VaultCrypto.newKey()) }
+        #expect(VaultError.unreadable.localizedDescription.contains("Nothing has been deleted"))
+    }
+
     @Test func roundTrips() throws {
         var vault = Vault.fresh
         vault.memory.append(MemoryItem(text: "Ella has swimming on Tuesdays", origin: .user))

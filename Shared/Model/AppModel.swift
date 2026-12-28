@@ -431,13 +431,15 @@ final class AppModel {
         state = .unlocking
         staysLocked = false
         do {
-            let key = try await keyVault.unlock(reason: "Unlock Inglenook")
+            let key: Data
             do {
+                key = try await keyVault.unlock(reason: "Unlock Inglenook", vaultExists: store.exists)
                 vault = try store.load(key: key)
             } catch let error as VaultError {
-                // The key was read, or made because the Keychain had none, and the file wasn't
-                // sealed with it. Unlocking again can't help, so the lock screen offers Start again.
-                vaultCannotOpen = true
+                // The Keychain has no key for the file that is there, or the file wasn't sealed with
+                // the one it has. Unlocking again can't help, so the lock screen offers Start again.
+                // Not when the key did open it and only the reading failed: that data is whole.
+                vaultCannotOpen = error != .unreadable
                 state = .failed(error.localizedDescription)
                 return
             }
