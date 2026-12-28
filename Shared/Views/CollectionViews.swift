@@ -181,7 +181,9 @@ struct CollectionView: View {
         if !items.isEmpty {
             Section {
                 if showsPictures(collection) {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 180), spacing: 12, alignment: .top)], alignment: .leading, spacing: 16) {
+                    // Not a LazyVGrid: inside a list row it was measured short, and the line under
+                    // each name was cut off by the card (28 Dec 2026).
+                    TileGrid(minimum: 104, maximum: 180, spacing: 12, rowSpacing: 16) {
                         ForEach(items) { item in
                             Button { opened = item.id } label: { CollectionTile(item: item, detail: detail(item)) }
                                 .buttonStyle(.plain)

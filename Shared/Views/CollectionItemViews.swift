@@ -54,6 +54,53 @@ struct CollectionTile: View {
     }
 }
 
+/// Tiles in as many columns as fit, each at least `minimum` wide and at most `maximum`, every row
+/// as tall as its tallest tile, so a list row around it is given the height it needs.
+struct TileGrid: Layout {
+    var minimum: CGFloat
+    var maximum: CGFloat
+    var spacing: CGFloat
+    var rowSpacing: CGFloat
+
+    private func columns(for width: CGFloat) -> (count: Int, width: CGFloat) {
+        let count = max(1, Int((width + spacing) / (minimum + spacing)))
+        let each = (width - spacing * CGFloat(count - 1)) / CGFloat(count)
+        return (count, min(maximum, max(each, 0)))
+    }
+
+    private func rowHeights(_ subviews: Subviews, count: Int, width: CGFloat) -> [CGFloat] {
+        stride(from: 0, to: subviews.count, by: count).map { start in
+            subviews[start..<min(start + count, subviews.count)]
+                .map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+                .max() ?? 0
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? (maximum * 2 + spacing)
+        let (count, each) = columns(for: width)
+        let heights = rowHeights(subviews, count: count, width: each)
+        let height = heights.reduce(0, +) + rowSpacing * CGFloat(max(heights.count - 1, 0))
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (count, each) = columns(for: bounds.width)
+        let heights = rowHeights(subviews, count: count, width: each)
+        var y = bounds.minY
+        for (row, height) in heights.enumerated() {
+            for column in 0..<count {
+                let index = row * count + column
+                guard index < subviews.count else { break }
+                let x = bounds.minX + CGFloat(column) * (each + spacing)
+                subviews[index].place(at: CGPoint(x: x, y: y), anchor: .topLeading,
+                                      proposal: ProposedViewSize(width: each, height: height))
+            }
+            y += height + rowSpacing
+        }
+    }
+}
+
 /// One thing's page: its picture, whether they have it, its code, how many, and a note.
 struct CollectionItemView: View {
     @Environment(AppModel.self) private var model
