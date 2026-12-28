@@ -66,6 +66,8 @@ Each rule keeps its number: code comments and tests cite them. Rules 1, 6 and 10
     - **It holds no title, name or words of the family's beyond what the briefing level allows**, or it is sealed so that only a key in the vault opens it.
     - **It goes when what it belongs to goes**: deleted with its check-in, or when its source is switched off.
 
+    One store is kept apart from the vault for the opposite reason, to be harder to open (Michael's decision, 27 Dec 2026). With the money lock on, in Settings, what bills and subscriptions cost is in a sealed file of its own beside the vault, which unlocking Inglenook doesn't open: only its own PIN or password, Face ID where the user allows it, or its recovery code does. It closes when Inglenook is left. While it is closed no screen, brain, widget or notification has an amount, and a price added meanwhile waits in the vault, out of sight, until it next opens. Only `AppModel+Money.swift` reads or writes it. Read bill notes with `billNotes` and write them with `keepBillNote`, never `vault.due`. See `MoneyLock` and `LockedStore`.
+
     Five things pass today. The README's table "What shows outside the lock" lists them at each briefing level.
     - **`LockScreenSettings`** holds only what the user's briefing level allows, and the widget, Siri intents and notifications show nothing beyond that level. At the fullest level that is titles and names: the week names, meals, check-in questions, bill titles (never an amount), each calendar's person, and the person chosen under "Who is it for?" for an event, by the event's identifier (Michael's decision, 26 Dec 2026). Below it, people are opaque numbers.
 

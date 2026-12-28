@@ -29,6 +29,46 @@ enum CollectionFixtures {
 
 @Suite("Collections: codes and catalogues")
 struct CatalogueTests {
+    @Test func shortCodesAreKeptAsPrinted() {
+        for (text, value) in [("FS-53", "FS-53"), ("25/165", "25/165"), ("12", "12"), ("cc1722", "CC1722"), ("10311", "10311")] {
+            #expect(ProductCode(printed: text)?.value == value, "\(text)")
+        }
+        #expect(ProductCode(printed: "5012345678900")?.kind == .barcode)
+        for text in ["Orchid", "", "5012345678901", "-12", "3 bears", "AVERYLONGCODE1"] { #expect(ProductCode(printed: text) == nil, "\(text)") }
+    }
+
+    @Test func aBoxIsMatchedByTheNumberInsideItsBarcode() throws {
+        var collection = ItemCollection(name: "Thimble Row", owner: "Isla", items: [
+            CollectionItem(name: "Acorn cart", code: ProductCode("4531")), CollectionItem(name: "Bramble cottage", code: ProductCode("4532"))])
+        // 4531 sits before the check digit of an invented barcode.
+        let body = "50000000" + "4531"
+        let scanned = try #require((0...9).lazy.compactMap { ProductCode(body + "\($0)") }.first)
+        let found = try #require(collection.item(coded: scanned))
+        #expect(found.name == "Acorn cart" && collection.isOnlyLikely(found, for: scanned))
+        collection.scanned(found.id, as: scanned)
+        let again = try #require(collection.item(coded: scanned))
+        #expect(again.state == .have && !collection.isOnlyLikely(again, for: scanned))
+        // Two that fit equally well match neither.
+        collection.items = [CollectionItem(name: "One", code: ProductCode("4531")), CollectionItem(name: "Two", code: ProductCode("4531"))]
+        #expect(collection.item(coded: scanned) == nil)
+    }
+
+    @Test func aListOfShortCodesMakesAChecklist() {
+        let list = "Hedgerow friends, series 2\n1/40 Pip the badger\n2/40 Old oak\n3/40 Millpond\n4/40 Lantern moth\n5/40 Dew cap £1.50"
+        let entries = Catalogue.entries(in: list)
+        #expect(entries.map(\.code.value) == ["1/40", "2/40", "3/40", "4/40", "5/40"])
+        #expect(entries.last?.name == "Dew cap" && entries.last?.pricePence == 150)
+        #expect(Catalogue.entries(in: "3 pieces included\n12 months or over").isEmpty)
+    }
+
+    @Test func searchingFindsNamesAndCodes() {
+        let collection = ItemCollection(name: "Thimble Row", owner: "Isla", items: [
+            CollectionItem(name: "Acorn cart", code: ProductCode("4531")), CollectionItem(name: "Bramble cottage", code: ProductCode("4532"))])
+        #expect(collection.items(searching: "bram").map(\.name) == ["Bramble cottage"])
+        #expect(collection.items(searching: "4531").map(\.name) == ["Acorn cart"])
+        #expect(collection.items(searching: " ").count == 2)
+    }
+
     @Test func barcodesAreChecked() {
         #expect(ProductCode("5012345678900")?.kind == .barcode)
         #expect(ProductCode("5012345678901") == nil, "wrong check digit")

@@ -166,6 +166,12 @@ struct SettingsView: View {
                         SettingsRow("What Inglenook knows", systemImage: "book.closed", tint: .accentColor)
                     }
                     NavigationLink {
+                        MoneyLockView()
+                    } label: {
+                        SettingsRow("Money lock", value: !model.moneyLockIsOn ? "Off" : model.moneyIsLocked ? "Locked" : "Open",
+                                    systemImage: "lock", tint: .accentColor)
+                    }
+                    NavigationLink {
                         MadeByAIView()
                     } label: {
                         SettingsRow("Made by AI", value: model.vault.madeByAI.waiting.isEmpty ? nil : "\(model.vault.madeByAI.waiting.count) to check",

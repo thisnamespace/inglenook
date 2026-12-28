@@ -44,6 +44,11 @@ final class AnswerSpeaker {
     private var saysWait = false
     private var held: (text: String, voice: SpokenVoice, orPlainly: String?)?
 
+    /// An answer being read out while it is still being written, and which.
+    private var streamed: (id: UUID, stream: SpokenStream, voice: VoiceSettings)?
+    /// The last of those that was stopped, so the rest of it isn't read out.
+    private var silenced: UUID?
+
     /// Called when an answer has been read out in full, so a hands-free conversation can listen again.
     var onFinish: (() -> Void)? {
         didSet { VoicePresence.shared.handsFree = onFinish != nil }
@@ -56,6 +61,46 @@ final class AnswerSpeaker {
         let said = plainly ? (words: text, counts: false) : settings.said(text, turn: turn, language: VoiceLibrary.language)
         if said.counts { turn += 1 }
         speak(said.words, voice: settings.spoken, orPlainly: text)
+    }
+
+    /// More of an answer that is still being written: read out from its first whole sentence.
+    /// - Parameters:
+    ///   - words: everything that may be said so far, from the start.
+    ///   - id: which answer, so that stopping it stops the rest of it too.
+    func follow(_ words: String, of id: UUID, voice settings: VoiceSettings) {
+        guard silenced != id else { return }
+        if streamed?.id != id {
+            // "I'm searching the web" is finished first.
+            if !saysWait { stop() }
+            streamed = (id, SpokenStream(), settings)
+        }
+        streamed?.stream.add(words)
+        sayNext()
+    }
+
+    /// The whole answer. Says what is left of one it has been following, or all of it.
+    func finish(_ text: String, of id: UUID, voice settings: VoiceSettings) {
+        guard silenced != id else { return }
+        guard streamed?.id == id else { return speak(text, voice: settings) }
+        // The voice's own way of speaking, less any opening words: the answer has begun by now, and
+        // whether they suit it can't be told from its first sentence.
+        let own = settings.said(text, turn: turn, language: VoiceLibrary.language)
+        if own.counts { turn += 1 }
+        streamed?.stream.finish(text, closing: own.words.hasPrefix(text) ? String(own.words.dropFirst(text.count)) : "")
+        sayNext()
+    }
+
+    private func sayNext() {
+        guard !saysWait, let current = streamed else { return }
+        if let piece = streamed?.stream.next() {
+            say(piece, voice: current.voice.spoken) { [weak self] in
+                self?.streamed?.stream.pieceSaid()
+                self?.sayNext()
+            }
+        } else if current.stream.isOver {
+            streamed = nil
+            onFinish?()
+        }
     }
 
     /// A voice's sample, said its own way.
@@ -88,7 +133,7 @@ final class AnswerSpeaker {
         say(words, voice: settings.spoken) { [weak self] in
             guard let self else { return }
             self.saysWait = false
-            guard let answer = self.held else { return }
+            guard let answer = self.held else { return self.sayNext() }
             self.held = nil
             self.speak(answer.text, voice: answer.voice, orPlainly: answer.orPlainly)
         }
@@ -118,6 +163,8 @@ final class AnswerSpeaker {
         generation += 1
         saysWait = false
         held = nil
+        if let id = streamed?.id { silenced = id }
+        streamed = nil
         kokoro.stop()
         apple.stop()
     }

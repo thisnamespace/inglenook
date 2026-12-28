@@ -50,6 +50,12 @@ struct CollectionView: View {
     @State private var found: Found?
     @State private var error: String?
     @State private var confirmingDelete = false
+    @State private var search = ""
+    /// The collection as it was before the last scan, for one Undo.
+    @State private var before: ItemCollection?
+    /// A barcode nothing here knows, waiting for the name on the box.
+    @State private var unknown: ProductCode?
+    @State private var boxName = ""
     #if os(iOS)
     @State private var scanning: Scan?
     private enum Scan: String, Identifiable { case has, add; var id: String { rawValue } }
@@ -82,13 +88,25 @@ struct CollectionView: View {
                 if BarcodeScanner.canScan { Button("Scan it in the shop", systemImage: "barcode.viewfinder") { scanning = .has } }
                 #endif
                 if let answer { NoticeRow(answer) }
+                if let before {
+                    Button("Undo", systemImage: "arrow.uturn.backward") {
+                        model.update { $0.collections.update(before) }
+                        self.before = nil
+                        answer = nil
+                    }
+                }
             } footer: {
                 FooterText("You can also ask what's missing under £25.")
             }
             .lookRows()
-            group("Wanted", collection.items.filter { $0.state == .want }, collection)
-            group("Still needed", collection.items.filter { $0.state == .missing }, collection)
-            group("Has", collection.items.filter { $0.state == .have }, collection)
+            let shown = collection.items(searching: search)
+            group("Wanted", shown.filter { $0.state == .want }, collection)
+            group("Still needed", shown.filter { $0.state == .missing }, collection)
+            group("Has", shown.filter { $0.state == .have }, collection)
+            if shown.isEmpty, !collection.items.isEmpty {
+                Section { Text("Nothing here called \u{201C}\(search)\u{201D}.").foregroundStyle(Brand.inkMuted) }
+                .lookRows()
+            }
             AskToBuildSection(build: .collection(owner: collection.owner, named: collection.name))
             adding(collection)
             Section {
@@ -101,6 +119,14 @@ struct CollectionView: View {
         }
         .lookPage()
         .pushedTitle(collection.name)
+        .searchable(text: $search, prompt: "A name or a code")
+        .alert("What does the box say?", isPresented: Binding(get: { unknown != nil }, set: { if !$0 { unknown = nil } }), presenting: unknown) { code in
+            TextField("The name on the box", text: $boxName)
+            Button("Add") { addNamed(boxName, code, collection) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("This barcode isn't on the list, and a barcode doesn't say what it is. If the name is on the list already, Inglenook marks that one.")
+        }
         .onChange(of: photo) { _, item in
             guard let item else { return }
             photo = nil
@@ -235,17 +261,36 @@ struct CollectionView: View {
         model.update { $0.collections.update(changed) }
     }
 
-    private func addScanned(_ code: String, _ collection: ItemCollection) {
-        if let known = collection.item(matching: code) {
-            set(.have, known)
+    private func addScanned(_ scanned: String, _ collection: ItemCollection) {
+        guard let code = ProductCode(scanned) else { return error = "That barcode couldn't be read. Try again, or add it by name." }
+        guard let known = collection.item(coded: code) else {
+            boxName = ""
+            return unknown = code
+        }
+        let likely = collection.isOnlyLikely(known, for: code)
+        var changed = collection
+        changed.scanned(known.id, as: code)
+        before = collection
+        model.update { $0.collections.update(changed) }
+        answer = "Marked \(known.name) as one \(collection.owner) has."
+            + (likely ? " It was matched by its number, \(known.code?.value ?? ""), inside the barcode, so check that's right." : "")
+    }
+
+    /// A box nothing knew, by the name on it: the one on the list with that name, or a new one.
+    private func addNamed(_ name: String, _ code: ProductCode, _ collection: ItemCollection) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        var changed = collection
+        if let known = collection.item(matching: name) {
+            changed.scanned(known.id, as: code)
             answer = "Marked \(known.name) as one \(collection.owner) has."
         } else {
-            var changed = collection
-            // The barcode says which product, not its name, so the name is asked for by leaving it to change.
-            changed.items.append(CollectionItem(name: "Barcode \(code)", code: ProductCode(code), state: .have))
-            model.update { $0.collections.update(changed) }
-            answer = "Added it by its barcode. It isn't on the checklist, so Inglenook doesn't know its name."
+            guard changed.items.count < ItemCollection.maxItems else { return error = "This collection is full." }
+            changed.items.append(CollectionItem(name: name, state: .have, barcode: code))
+            answer = "Added \(name)."
         }
+        before = collection
+        model.update { $0.collections.update(changed) }
     }
 
     private func readShelf(_ item: PhotosPickerItem, _ collection: ItemCollection) async {

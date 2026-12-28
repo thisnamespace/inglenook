@@ -184,7 +184,7 @@ final class AppModel {
         var brain: BrainSettings?
         var result: AskResult?
         /// The words so far, while the answer is still being written (`StreamedWords`). In memory only,
-        /// and never kept, said to a brain or read aloud: the whole answer takes its place.
+        /// and never kept or said to a brain: the whole answer takes its place.
         var partial: String?
         var error: String?
         /// For a turn that failed: the host a request was started to. Nil when none was made.
@@ -199,6 +199,11 @@ final class AppModel {
         var web: WebTurn?
         /// A question Apple Weather answered, or would with Weather on. In memory only.
         var weather: WeatherTurn?
+        /// A question about what's on or what's left to do that plain code answered, so "And Sunday?"
+        /// can follow it. In memory only.
+        var diary: DiaryQuestion?
+        /// Plain code on this device answered it, so no brain is named under it.
+        var plainly = false
     }
 
     /// The consent sheet waiting for an answer, before the first send to a brain off the device.
@@ -342,6 +347,10 @@ final class AppModel {
     var toDoShowsOverdue = false
     /// When Inglenook left the foreground with a grace before locking, on a clock that can't be set back.
     @ObservationIgnored private var leftForegroundAt: ContinuousClock.Instant?
+    /// Money while its own lock is open (`AppModel+Money.swift`). In memory only.
+    var moneyOpen: OpenMoney?
+    @ObservationIgnored var moneyCloses: Task<Void, Never>?
+    @ObservationIgnored var testMoney = TestMoney()
     /// The event just deleted from Today, held so the delete can be undone. In memory only, for
     /// `undoWindow`, and dropped on lock (rule 6).
     private(set) var deletedEvent: DeletedEvent?
@@ -467,6 +476,7 @@ final class AppModel {
         saveNow()
         // An answer isn't read out once Inglenook is locked.
         AnswerSpeaker.shared.stop()
+        closeMoney()
         leftForegroundAt = nil
         deletedEvent = nil
         deletedReminder = nil
@@ -562,7 +572,7 @@ final class AppModel {
     }
 
     /// Writes the vault now, taking in any save that was waiting.
-    private func saveNow() {
+    func saveNow() {
         saves.cancel()
         guard let key, !isUITest else { return }
         do {
@@ -591,6 +601,8 @@ final class AppModel {
     func leftForeground() {
         staysLocked = false
         guard state == .unlocked else { return }
+        // Whatever the grace says: money has a lock of its own.
+        closeMoney()
         if vault.app.lockAfter == .atOnce {
             lock()
             return
@@ -690,6 +702,7 @@ final class AppModel {
         oldKeychainKeys.deleteAll()
         CheckInLedgerStore.erase()
         eraseCaptureInbox()
+        eraseMoney()
         SitWithMeSession.shared.cancel()
         clearOutsideNow()
         vault = .fresh
@@ -1199,7 +1212,7 @@ final class AppModel {
         guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
         let copy = sources.copyOfReminder(id: reminder.id)
         try sources.deleteReminder(id: reminder.id)
-        let note = vault.due[reminder.noteKey] ?? vault.due[reminder.id]
+        let note = billNotes[reminder.noteKey] ?? billNotes[reminder.id]
         deletedReminder = copy.map { DeletedReminder(message: "Deleted \(reminder.title)", date: Date(), copy: $0, billNote: note) }
         if note != nil { update { $0.due[reminder.noteKey] = nil; $0.due[reminder.id] = nil } }
         Task { await refreshReminders() }
@@ -1597,6 +1610,8 @@ final class AppModel {
             if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice) }
             return
         }
+        // What's on and what's left to do, read here by plain code: no brain, and no wait.
+        if feature == .ask, brain == nil, !handedOver, answerDiary(asked, exchange: exchange.id, spoken: spoken) { return }
         // The weather, from Apple Weather: no brain, and no web search.
         if feature == .ask, brain == nil, !handedOver, await answerWeather(asked, exchange: exchange.id, spoken: spoken) { return }
         // A question for the web, or an answer to "Shall I search the web?", goes to web search
@@ -1611,7 +1626,7 @@ final class AppModel {
             var result = try await ask(asked, feature: feature, using: settings,
                                        history: conversation.history(brain: settings.kind, policy: policy),
                                        consentFrom: .ask, mustConfirm: handedOver, typed: feature == .ask && !handedOver, sendMark: mark,
-                                       progress: { [weak self] words in self?.write(words, for: exchange.id) })
+                                       progress: { [weak self] words in self?.write(words, for: exchange.id, spoken: spoken) })
             // A refused change never sits under the brain saying it was made ("Adding it now.").
             result.reply = RefusedChangeWords.reply(
                 result.reply, refused: result.refused.count,
@@ -1625,7 +1640,7 @@ final class AppModel {
             // An empty reply is spoken as "No answer.", so a hands-free conversation still hears it end and
             // listens again. A change waiting for a tap is said too (`SpokenAnswer`).
             if spoken || vault.readAnswersAloud {
-                AnswerSpeaker.shared.speak(SpokenAnswer.words(result.reply, waiting: result.proposed.count), voice: vault.voice)
+                AnswerSpeaker.shared.finish(SpokenAnswer.words(result.reply, waiting: result.proposed.count), of: exchange.id, voice: vault.voice)
             }
         } catch {
             guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
@@ -1643,10 +1658,14 @@ final class AppModel {
     /// Web search's answer to a turn (`AppModel+WebSearch.swift`). The words go in the bubble and,
     /// said aloud, are what hands-free hears; they are not history for the brain, since a web page
     /// is someone else's words.
-    func answer(_ id: Exchange.ID, reply: String, web: WebTurn?, weather: WeatherTurn? = nil, sentTo: String? = nil) {
+    func answer(_ id: Exchange.ID, reply: String, web: WebTurn?, weather: WeatherTurn? = nil, sentTo: String? = nil,
+                diary: DiaryQuestion? = nil, showing items: [ContextItem] = [], plainly: Bool = false) {
         guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
         var result = AskResult(reply: reply)
         result.sentTo = sentTo
+        result.mentions = items
+        exchanges[index].diary = diary
+        exchanges[index].plainly = plainly
         if sentTo != nil { result.sentSources = [weather == nil ? .webSearch : .weather] }
         exchanges[index].result = result
         exchanges[index].web = web
@@ -1655,11 +1674,18 @@ final class AppModel {
         threadTouchedAt = Date()
     }
 
+    /// A turn plain code answered, put with those the brain is told of when the next question goes to it.
+    func remember(question: String, reply: String, for brain: BrainKind) {
+        conversation.record(question: question, reply: reply, brain: brain, policy: vault.policy)
+    }
+
     /// The words so far of an answer still being written.
-    private func write(_ words: String, for id: Exchange.ID) {
+    private func write(_ words: String, for id: Exchange.ID, spoken: Bool) {
         guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }),
               exchanges[index].result == nil, exchanges[index].partial != words else { return }
         exchanges[index].partial = words
+        // Read out as it comes too, so a spoken question is answered from the first sentence.
+        if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.follow(words, of: id, voice: vault.voice) }
     }
 
     /// Says on screen, and on the hands-free bar, what is being done.

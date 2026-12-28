@@ -50,7 +50,32 @@ public enum Catalogue {
             found.append(CatalogueEntry(name: String(name.prefix(CollectionItem.maxNameLength)), code: code, pricePence: price))
             if found.count == maxEntries { break }
         }
-        return found
+        // Cards, stickers and small figures: "25/165 Pip the badger", "FS-53 Acorn cart", "12 Hollow oak".
+        return found.isEmpty ? shortCodes(in: text) : found
+    }
+
+    /// The fewest lines that start with a short code before they are taken for a list of them, so "3 pieces
+    /// included" in a leaflet makes no checklist.
+    static let fewestShortCodes = 5
+
+    private static func shortCodes(in text: String) -> [CatalogueEntry] {
+        var found: [CatalogueEntry] = []
+        var seen = Set<ProductCode>()
+        for raw in text.split(whereSeparator: \.isNewline) {
+            let line = ProfileText.oneLine(String(raw))
+            guard line.count <= 200, let space = line.firstIndex(of: " "),
+                  let code = ProductCode(printed: line[..<space].trimmingCharacters(in: CharacterSet(charactersIn: ".:#()"))),
+                  !seen.contains(code) else { continue }
+            var name = String(line[space...])
+            let price = CollectionWords.pence(in: name)
+            name = name.replacingOccurrences(of: #"£\s?\d{1,5}(?:\.\d{2})?"#, with: "", options: .regularExpression)
+                .trimmingCharacters(in: CharacterSet(charactersIn: " -–:,."))
+            guard name.filter(\.isLetter).count >= 2 else { continue }
+            seen.insert(code)
+            found.append(CatalogueEntry(name: String(name.prefix(CollectionItem.maxNameLength)), code: code, pricePence: price))
+            if found.count == maxEntries { break }
+        }
+        return found.count >= fewestShortCodes ? found : []
     }
 
     /// A new collection for someone, every entry missing until they're marked had or wanted.
@@ -98,7 +123,7 @@ public enum CollectionReading {
         let code = ProductCode(scanned)
         let theirs = book.collections(of: owner)
         for collection in theirs {
-            if let code, let item = collection.items.first(where: { $0.code == code }) {
+            if let code, let item = collection.item(coded: code) {
                 return CollectionDraft(collectionID: collection.id, itemID: item.id, name: item.name, code: code,
                                        pricePence: item.pricePence, state: state, from: .barcode, question: nil)
             }

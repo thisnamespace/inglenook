@@ -191,6 +191,8 @@ public struct DueExtras: Codable, Sendable, Hashable {
     /// Who it is for, as `FamilyProfile` ids (Michael, 24 Dec 2026). Empty means
     /// the whole household.
     public var people: [UUID]
+    /// With the money lock on, where its amounts are in the locked store (`MoneyStore`). A random id.
+    public var amountsID: UUID?
 
     public init(kind: DueKind, leadDays: Int? = nil, price: Price? = nil, service: String? = nil,
                 group: SubscriptionGroup? = nil, count: Int? = nil, people: [UUID] = [], was: Price? = nil,
@@ -206,7 +208,7 @@ public struct DueExtras: Codable, Sendable, Hashable {
         self.people = people
     }
 
-    enum CodingKeys: String, CodingKey { case kind, leadDays, price, service, group, count, people, was, compareFirst }
+    enum CodingKeys: String, CodingKey { case kind, leadDays, price, service, group, count, people, was, compareFirst, amountsID }
 
     /// A kind from a newer build falls back to a plain renewal, so the item still shows.
     public init(from decoder: Decoder) throws {
@@ -220,6 +222,7 @@ public struct DueExtras: Codable, Sendable, Hashable {
         people = (try? c.decodeIfPresent([UUID].self, forKey: .people)) ?? []
         was = try? c.decodeIfPresent(Price.self, forKey: .was)
         compareFirst = try? c.decodeIfPresent(Bool.self, forKey: .compareFirst)
+        amountsID = try? c.decodeIfPresent(UUID.self, forKey: .amountsID)
     }
 }
 
