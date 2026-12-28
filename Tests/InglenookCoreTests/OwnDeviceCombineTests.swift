@@ -254,6 +254,23 @@ import Testing
         #expect(box != old.payload)
     }
 
+    @Test func aPartBroughtBackStaysBackThroughLaterEdits() async throws {
+        let zone = FakePrivateZone(account: "sam")
+        let (phone, _) = try await OwnDevicesTests.inStep(zone)
+        var state = phone.state
+        var local = try phone.vault.ownDeviceRecords()
+        local[.memory] = nil
+        _ = await OwnDeviceSync.run(&state, local: local, over: phone.client)
+        let gone = try #require(state.sections["section.memory"])
+        #expect(gone.deleted)
+        for body in ["[]", "[ ]", "[  ]"] {
+            local[.memory] = Data(body.utf8)
+            _ = await OwnDeviceSync.run(&state, local: local, over: phone.client)
+            #expect(state.sections["section.memory"]?.deleted == false)
+            #expect(state.sections["section.memory"]?.revivedFrom == gone.counter)
+        }
+    }
+
     // MARK: The pieces
 
     static func value(_ json: String) throws -> JSONValue { try #require(JSONValue(data: Data(json.utf8))) }
