@@ -6,6 +6,8 @@ import SwiftUI
 struct InlineAskRows: View {
     @Environment(AppModel.self) private var model
     let ask: InlineAsk
+    /// The collection a draft goes into, when it was asked for on that collection's page.
+    var into: String?
 
     var body: some View {
         switch ask.phase {
@@ -13,7 +15,7 @@ struct InlineAskRows: View {
             EmptyView()
         case .working:
             HStack {
-                ThinkingRow(words: "\(name.capitalisedFirst) is working on it")
+                ThinkingRow()
                 Spacer(minLength: 8)
                 Button("Stop") { ask.stop() }
                     .buttonStyle(.bordered)
@@ -31,8 +33,6 @@ struct InlineAskRows: View {
         }
     }
 
-    private var name: String { ask.brain?.kind.noun ?? "AI" }
-
     @ViewBuilder private func answered(_ result: AppModel.AskResult) -> some View {
         let waiting = ask.waiting(in: model)
         if !result.reply.isEmpty || result.proposed.isEmpty {
@@ -48,7 +48,7 @@ struct InlineAskRows: View {
         ForEach(result.proposed, id: \.self) { id in
             if let item = model.pending.first(where: { $0.id == id }) {
                 if item.action.tool == CollectionBuild.tool {
-                    CollectionDraftRow(item: item) { message, _ in ask.outcomes[id] = message }
+                    CollectionDraftRow(item: into.map { item.naming($0) } ?? item) { message, _ in ask.outcomes[id] = message }
                 } else {
                     PendingRow(item: item) { message, _ in ask.outcomes[id] = message }
                 }
@@ -138,10 +138,12 @@ struct CollectionDraftRow: View {
 
     var body: some View {
         if let build {
-            let count = build.all.count - leftOut.count
+            let adds = build.all.filter { !leftOut.contains($0) }.count
+            let fixes = build.fixes.filter { !leftOut.contains($0.words) }.count
             VStack(alignment: .leading, spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(build.name).font(.headline)
+                    if !build.fixes.isEmpty { Text("Names to correct \(build.fixes.count)") }
                     if !build.has.isEmpty { Text("Has \(build.has.count)") }
                     if !build.wants.isEmpty { Text("Wants \(build.wants.count)") }
                     if !build.needs.isEmpty {
@@ -153,8 +155,8 @@ struct CollectionDraftRow: View {
                 Button("See the list", systemImage: "list.bullet") { checking = true }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("collection-draft-list")
-                if count > 0 {
-                    ConfirmSkipButtons(confirmTitle: "Add \(count)", onConfirm: confirm, onSkip: { model.skip(item) })
+                if adds + fixes > 0 {
+                    ConfirmSkipButtons(confirmTitle: Self.title(adds: adds, fixes: fixes), onConfirm: confirm, onSkip: { model.skip(item) })
                 } else {
                     Button("Skip") { model.skip(item) }.buttonStyle(.bordered)
                 }
@@ -169,6 +171,7 @@ struct CollectionDraftRow: View {
     private func list(_ build: CollectionBuild) -> some View {
         NavigationStack {
             List {
+                group("Names to correct", build.fixes.map(\.words))
                 group("Has", build.has)
                 group("Wants", build.wants)
                 group("Still needs", build.needs)
@@ -196,10 +199,15 @@ struct CollectionDraftRow: View {
             } header: {
                 SectionHeader(title)
             } footer: {
-                FooterText("Switch off any you don't want added.")
+                FooterText("Switch off any you don't want.")
             }
             .lookRows()
         }
+    }
+
+    private static func title(adds: Int, fixes: Int) -> LocalizedStringKey {
+        if fixes == 0 { return "Add \(adds)" }
+        return adds == 0 ? "Correct \(fixes)" : "Correct \(fixes) and add \(adds)"
     }
 
     private func confirm() {
@@ -213,6 +221,11 @@ struct CollectionDraftRow: View {
 }
 
 extension AppModel.PendingAction {
+    /// The same draft for the collection it was asked for on, rather than a new one with a name like it.
+    func naming(_ collection: String) -> Self {
+        with(arguments: action.arguments.merging(["name": collection]) { $1 })
+    }
+
     /// The same change with some of what it adds taken off by the user.
     func with(arguments: [String: String]) -> Self {
         var action = action

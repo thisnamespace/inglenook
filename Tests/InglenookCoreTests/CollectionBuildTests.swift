@@ -47,6 +47,55 @@ import Testing
         }
     }
 
+    /// Names put right on the collection's own page change the name and nothing else.
+    @Test func aNameIsPutRightWhereItIs() throws {
+        var book = CollectionBook()
+        var orchid = CollectionItem(name: "Orkid", state: .have, bought: BoughtMark(on: Date(timeIntervalSince1970: 0)))
+        orchid.note = "From Gran"
+        let old = ItemCollection(name: "Brickworld Botanical", owner: "Ella", profileID: ella.id,
+                                 items: [orchid, CollectionItem(name: "Bonsai", state: .want), CollectionItem(name: "Rose", state: .missing)])
+        book.add(old)
+        let draft = try build(["fixes": "Orkid => Orchid\nBonsai \u{2192} Bonsai Tree\nNot there => Tulips\nRose => Orchid\nplain words", "needs": "Orchid\nSunflowers"])
+        #expect(draft.fixes.map(\.words) == ["Orkid to Orchid", "Bonsai to Bonsai Tree", "Not there to Tulips", "Rose to Orchid"])
+        // What it puts right isn't added as well.
+        #expect(draft.needs == ["Sunflowers"])
+        _ = try draft.apply(to: &book)
+        let items = book.collections[0].items
+        #expect(items.map(\.name) == ["Orchid", "Bonsai Tree", "Rose", "Sunflowers"])
+        #expect(items[0].id == orchid.id && items[0].note == "From Gran" && items[0].bought != nil && items[0].state == .have)
+        // One switched off is left as it is.
+        let kept = try CollectionBuild(from: draft.arguments(leavingOut: ["Orkid to Orchid"], from: ["name": "Brickworld Botanical", "person": "Ella"]), profiles: profiles)
+        #expect(!kept.fixes.map(\.was).contains("Orkid") && kept.fixes.count == 3)
+        // Only corrections, and nothing they name is there: no empty collection is made.
+        var none = CollectionBook()
+        #expect(throws: CollectionBuild.Problem.nothing) { try build(["fixes": "Orkid => Orchid"]).apply(to: &none) }
+    }
+
+    @Test func aCollectionsOwnPageGivesItsNamesAndNothingElse() throws {
+        let new = AskToBuild.collection(owner: "Ella", named: nil)
+        #expect(new.alsoShows == nil && !(try #require(new.prompt("stickers")).contains(CollectionBuild.arrow)))
+        let page = AskToBuild.collection(owner: "Ella", named: "Brickworld Botanical", holding: ["Orkid", "Bonsai"])
+        let prompt = try #require(page.prompt("fix the names and add the rest"))
+        #expect(prompt.contains("Orkid\nBonsai") && prompt.contains("fixes") && page.alsoShows?.contains("never prices") == true)
+        // A long one is cut, and says so.
+        let many = try #require(CollectionBuild.shown((1...2000).map { "Card number \($0)" }))
+        #expect(many.count < CollectionBuild.mostShown + 60 && many.contains("more that aren't listed"))
+        #expect(CollectionBuild.shown([]) == nil)
+    }
+
+    /// Putting a name right writes over what is there, so it waits whatever the grant says (rule 4).
+    @Test func aCorrectionAlwaysWaitsForATap() {
+        var policy = AccessPolicy()
+        var grant = Grant(access: .readWrite)
+        grant.approvals = [CollectionBuild.tool: .allowAndTell]
+        policy.set(grant, for: .profiles)
+        func decide(_ arguments: [String: String]) -> ActionValidator.Decision {
+            ActionValidator.decide(ProposedAction(tool: CollectionBuild.tool, arguments: arguments), policy: policy, from: .onDeviceBrain)
+        }
+        #expect(decide(["text": "Orchid"]) == .runAndTell)
+        #expect(decide(["fixes": "Orkid => Orchid"]) == .needsConfirmation)
+    }
+
     @Test func aDraftThatCannotBeReadSaysWhy() {
         #expect(throws: CollectionBuild.Problem.nothing) { try build(["text": " \n - \n"]) }
         #expect(throws: CollectionBuild.Problem.noName) { try build(["name": " ", "text": "Orchid"]) }

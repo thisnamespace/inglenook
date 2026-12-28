@@ -93,6 +93,8 @@ struct GuidedAction {
     var wants: String?
     @Guide(description: "For collections.build only: the other things in the range, one on each line. Only ones you are sure exist.")
     var needs: String?
+    @Guide(description: "For collections.build only: names you were shown to put right, one on each line, as: the name now => the right name")
+    var fixes: String?
     @Guide(description: "For profiles.build only: adult or child")
     var stage: String?
     @Guide(description: "For profiles.build only: the month they were born, as yyyy-MM")
@@ -118,7 +120,7 @@ struct GuidedAction {
             ("to", to), ("subject", subject), ("body", body), ("name", name), ("checkInID", checkInID),
             ("firstAsk", firstAsk), ("lastAsk", lastAsk), ("gap", gap), ("field", field),
             ("day", day), ("slot", slot), ("serves", serves), ("repeats", repeats), ("repeatsUntil", repeatsUntil),
-            ("wants", wants), ("needs", needs), ("stage", stage), ("born", born), ("likes", likes),
+            ("wants", wants), ("needs", needs), ("fixes", fixes), ("stage", stage), ("born", born), ("likes", likes),
             ("dislikes", dislikes), ("food", food), ("allergies", allergies), ("kind", kind), ("stars", stars)
         ]
         var arguments: [String: String] = [:]

@@ -109,7 +109,8 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
                                    "person": "whose it is, as a name or label such as Child B",
                                    "text": "optional: the things they have, one on each line",
                                    "wants": "optional: the things they want, one on each line",
-                                   "needs": "optional: the other things in the range, one on each line; only ones you are sure exist"]),
+                                   "needs": "optional: the other things in the range, one on each line; only ones you are sure exist",
+                                   "fixes": "optional: names you were shown to put right, one on each line, as: the name now => the right name"]),
         // Ask AI to build it (Michael, 27 Dec 2026). A person only adds: it never removes or renames,
         // and never changes an age or stage already set. It always waits for a tap, since a wrong
         // allergy is worse than none (rule 4). Its tags are the family's own words, not learned.
@@ -370,6 +371,8 @@ public enum ActionValidator {
         // Deletes and anything that leaves the house, and anything from a skill or an AI app
         // on the Mac, wait for a tap whatever the choice says.
         if !tool.mayRunWithoutAsking { return .needsConfirmation }
+        // A collection's build only adds, unless it puts a name right: that writes over what is there.
+        if tool.id == CollectionBuild.tool, action.arguments["fixes"]?.isEmpty == false { return .needsConfirmation }
         switch proposer {
         case .skill, .macApp, .family, .capture, .pastedAnswer: return .needsConfirmation
         case .cloudBrain where !grant.cloudMayAct: return .needsConfirmation
@@ -382,7 +385,7 @@ public enum ActionValidator {
 /// Every argument name an action takes. Apple's models propose actions through a guided type with
 /// one field per name (`GuidedAction` in the app), so a test keeps this list in step with the tools.
 public enum GuidedActionFields {
-    public static let names = ["title", "start", "end", "person", "eventID", "eventIDs", "calendarIDs", "due", "list", "reminderID", "reminderIDs", "listIDs", "text", "query", "photoIDs", "to", "subject", "body", "name", "checkInID", "firstAsk", "lastAsk", "gap", "field", "day", "slot", "serves", "repeats", "repeatsUntil", "wants", "needs", "stage", "born", "likes", "dislikes", "food", "allergies", "kind", "stars"]
+    public static let names = ["title", "start", "end", "person", "eventID", "eventIDs", "calendarIDs", "due", "list", "reminderID", "reminderIDs", "listIDs", "text", "query", "photoIDs", "to", "subject", "body", "name", "checkInID", "firstAsk", "lastAsk", "gap", "field", "day", "slot", "serves", "repeats", "repeatsUntil", "wants", "needs", "fixes", "stage", "born", "likes", "dislikes", "food", "allergies", "kind", "stars"]
 }
 
 /// Small models sometimes propose adding what they were just shown. A proposal to add an event or

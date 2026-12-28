@@ -30,7 +30,7 @@ struct PersonCollectionsSection: View {
         } header: {
             SectionHeader("Collections")
         } footer: {
-            FooterText("What \(profile.name) has, wants and still needs. No AI sees what is in them: only what you type under Ask AI to build it.")
+            FooterText("What \(profile.name) has, wants and still needs. No AI sees what is in them, except the names in one when you tap Build it on its page.")
         }
         .lookRows()
     }
@@ -124,7 +124,7 @@ struct CollectionView: View {
                 Section { Text("Nothing here called \u{201C}\(search)\u{201D}.").foregroundStyle(Brand.inkMuted) }
                 .lookRows()
             }
-            AskToBuildSection(build: .collection(owner: collection.owner, named: collection.name))
+            AskToBuildSection(build: .collection(owner: collection.owner, named: collection.name, holding: collection.items.map(\.name)))
             adding(collection)
             Section {
                 ShareLink("Export as a spreadsheet", item: CollectionBook(collections: [collection]).exportCSV())

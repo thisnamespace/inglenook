@@ -2,7 +2,9 @@ import Foundation
 
 /// "Ask AI to build it" for a collection (Michael, 26 Dec 2026): a sentence, such as "Lego Botanical,
 /// she has the orchid and wants the bonsai", becomes the whole list. The brain is shown only that
-/// sentence, never what is in a collection already, and what it drafts waits for a tap (rule 4).
+/// sentence, unless it was typed on a collection's own page: then it is shown the names in that one too, so
+/// it can put them right and add what is missing (Michael, 28 Dec 2026). Never a price, a note or what was
+/// bought. What it drafts waits for a tap (rule 4).
 public struct CollectionBuild: Sendable, Hashable {
     public static let tool = "collections.build"
     /// The most things one proposal may add.
@@ -14,6 +16,19 @@ public struct CollectionBuild: Sendable, Hashable {
     public var wants: [String]
     /// The rest of the range, as far as the brain knows it. It can be wrong, and the card says so.
     public var needs: [String]
+    /// Names in the collection to put right. Each changes a name and nothing else about the thing.
+    public var fixes: [Fix]
+
+    /// One name put right: "Orkid" to "Orchid".
+    public struct Fix: Sendable, Hashable {
+        public let was: String
+        public let now: String
+        /// As it is shown, and how it is told apart from the rest of the draft.
+        public var words: String { "\(was) to \(now)" }
+    }
+
+    /// Between the two names in a line of `fixes`.
+    static let arrow = "=>"
 
     public enum Problem: Error, Equatable, Sendable {
         case noName, noPerson(String), nothing, full
@@ -43,10 +58,21 @@ public struct CollectionBuild: Sendable, Hashable {
             room -= list.count
             return Array(list)
         }
+        var fixed = Set<String>()
+        fixes = Array((arguments["fixes"] ?? "").replacingOccurrences(of: "\u{2192}", with: Self.arrow)
+            .split(whereSeparator: \.isNewline).compactMap { line -> Fix? in
+                let sides = String(line).components(separatedBy: Self.arrow)
+                guard sides.count == 2, let was = Self.lines(sides[0] + Self.wholeLines).first,
+                      let now = Self.lines(sides[1] + Self.wholeLines).first, was != now,
+                      fixed.insert(ProfileText.folded(was)).inserted else { return nil }
+                return Fix(was: was, now: now)
+            }.prefix(Self.maxItems))
+        // A name put right is in the collection already, so it isn't added as well.
+        fixes.forEach { seen.insert(Self.key($0.now)) }
         has = things("text")
         wants = things("wants")
         needs = things("needs")
-        guard !has.isEmpty || !wants.isEmpty || !needs.isEmpty else { throw Problem.nothing }
+        guard !has.isEmpty || !wants.isEmpty || !needs.isEmpty || !fixes.isEmpty else { throw Problem.nothing }
     }
 
     static let wholeLines = "\n;"
@@ -61,8 +87,26 @@ public struct CollectionBuild: Sendable, Hashable {
             let rest = list.filter { !names.contains($0) }
             kept[key] = rest.isEmpty ? nil : rest.joined(separator: "\n") + Self.wholeLines
         }
+        let left = fixes.filter { !names.contains($0.words) }
+        kept["fixes"] = left.isEmpty ? nil : left.map { "\($0.was) \(Self.arrow) \($0.now)" }.joined(separator: "\n")
         return kept
     }
+
+    /// The names in a collection, as they are given to a brain with what was typed on its page: names and
+    /// nothing else, up to `mostShown` characters, saying so when some are left out.
+    public static func shown(_ names: [String]) -> String? {
+        var room = mostShown, shown: [String] = []
+        for name in names.map(ProfileText.oneLine) where !name.isEmpty {
+            guard name.count + 1 <= room else { break }
+            room -= name.count + 1
+            shown.append(name)
+        }
+        guard !shown.isEmpty else { return nil }
+        let left = names.count - shown.count
+        return shown.joined(separator: "\n") + (left > 0 ? "\n(and \(left) more that aren't listed here)" : "")
+    }
+
+    static let mostShown = 4000
 
     /// The words that tell one thing from another, so "the Orchid" and "orchid" are one.
     private static func key(_ name: String) -> Set<String> {
@@ -94,6 +138,7 @@ public struct CollectionBuild: Sendable, Hashable {
             return names.count > 5 ? shown.joined(separator: ", ") + " and \(names.count - 5) more" : Recipients.list(Array(shown))
         }
         var parts = ["Build \(ProposalSentence.clean(owner.name))'s collection: \(ProposalSentence.clean(name))"]
+        if !fixes.isEmpty { parts.append("Changes \(list(fixes.map(\.words)))") }
         if !has.isEmpty { parts.append("Has \(list(has))") }
         if !wants.isEmpty { parts.append("Wants \(list(wants))") }
         if !needs.isEmpty { parts.append("Still needs \(list(needs)). The AI wrote that list from memory, so check it") }
@@ -109,6 +154,13 @@ public struct CollectionBuild: Sendable, Hashable {
                 && ($0.profileID == owner.id || ($0.profileID == nil && ProfileText.folded($0.owner) == ProfileText.folded(owner.name)))
         }
         var collection = known ?? ItemCollection(name: name, owner: owner.name, profileID: owner.id)
+        for fix in fixes {
+            // Only a thing that is there, by its name as it was, and never to a name something else has.
+            guard let index = collection.items.firstIndex(where: { ProfileText.folded($0.name) == ProfileText.folded(fix.was) }),
+                  !collection.items.indices.contains(where: { $0 != index && ProfileText.folded(collection.items[$0].name) == ProfileText.folded(fix.now) })
+            else { continue }
+            collection.items[index].name = fix.now
+        }
         for (names, state) in [(has, CollectionItem.State.have), (wants, .want), (needs, .missing)] {
             for name in names {
                 if let index = collection.items.firstIndex(where: { Self.key($0.name) == Self.key(name) }) {
@@ -119,6 +171,8 @@ public struct CollectionBuild: Sendable, Hashable {
                 }
             }
         }
+        // Nothing it named is there, so there is nothing to change or to start.
+        guard !collection.items.isEmpty else { throw Problem.nothing }
         if known != nil {
             book.update(collection)
         } else if book.add(collection) == nil {
