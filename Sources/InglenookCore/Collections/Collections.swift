@@ -7,7 +7,8 @@ import Foundation
 // "Bought" is yours alone: it never goes to the family, and the person sees their collection
 // without it. Everything is listed in Settings to change, delete and export (rule 6).
 
-/// A barcode (EAN-13, UPC-A or EAN-8) or a maker's number, such as a Lego set's "10311".
+/// A barcode (EAN-13, UPC-A or EAN-8) or a maker's number, such as a Lego set's "10311", a card's
+/// "25/165" or "FS-53".
 public struct ProductCode: Codable, Sendable, Hashable, CustomStringConvertible {
     public enum Kind: String, Codable, Sendable, Hashable {
         case barcode
@@ -32,6 +33,30 @@ public struct ProductCode: Codable, Sendable, Hashable, CustomStringConvertible 
         } else {
             return nil
         }
+    }
+
+    /// Any short code as it is printed, where the words are known to be one: "FS-53", "25/165", "12",
+    /// "CC1722". Not for a name somebody typed: `init(_:)` is stricter, so "3 bears" is never a code.
+    public init?(printed text: String) {
+        if let strict = ProductCode(text) {
+            self = strict
+            return
+        }
+        let code = text.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard (1...12).contains(code.count), code.contains(where: \.isNumber),
+              code.allSatisfy({ ($0.isASCII && ($0.isLetter || $0.isNumber)) || "-/.".contains($0) }),
+              code.first.map({ $0.isLetter || $0.isNumber }) == true, code.last.map({ $0.isLetter || $0.isNumber }) == true,
+              // A long run of digits is a barcode, and this one's check digit is wrong.
+              !(code.allSatisfy(\.isNumber) && code.count > 7) else { return nil }
+        kind = .makersNumber
+        value = code
+    }
+
+    /// Whether this maker's number sits inside a barcode, just before its check digit, as many makers
+    /// print them: 5341 in 5054131053416. A likely match and no more, since not every maker does.
+    func isInside(_ barcode: ProductCode) -> Bool {
+        guard kind == .makersNumber, barcode.kind == .barcode, (3...7).contains(value.count), value.allSatisfy(\.isNumber) else { return false }
+        return barcode.value.dropLast().hasSuffix(value)
     }
 
     public var description: String { value }
@@ -71,13 +96,16 @@ public struct CollectionItem: Codable, Sendable, Hashable, Identifiable {
     public var id: UUID
     public var name: String
     public var code: ProductCode?
+    /// The barcode on its box, once it has been scanned, beside the maker's own number.
+    public var barcode: ProductCode?
     /// The price the catalogue gave, in pence.
     public var pricePence: Int?
     public var state: State
     public var bought: BoughtMark?
 
     public init(id: UUID = UUID(), name: String, code: ProductCode? = nil, pricePence: Int? = nil, state: State = .missing,
-                bought: BoughtMark? = nil) {
+                bought: BoughtMark? = nil, barcode: ProductCode? = nil) {
+        self.barcode = barcode
         self.id = id
         self.name = String(ProfileText.oneLine(name).prefix(Self.maxNameLength))
         self.code = code
@@ -112,11 +140,42 @@ public struct ItemCollection: Codable, Sendable, Hashable, Identifiable {
 
     /// The item with this code, or whose name is this.
     public func item(matching words: String) -> CollectionItem? {
-        if let code = ProductCode(words), let found = items.first(where: { $0.code == code }) { return found }
+        if let code = ProductCode(printed: words), let found = item(coded: code) { return found }
         let wanted = CollectionWords.core(words)
         guard !wanted.isEmpty else { return nil }
         let matches = items.filter { CollectionWords.same(wanted, CollectionWords.core($0.name)) }
         return matches.count == 1 ? matches[0] : matches.first { CollectionWords.core($0.name) == wanted }
+    }
+
+    /// The item with this code, or whose maker's number is inside this barcode when only one fits. The
+    /// longest number that fits wins, so "341" never beats "5341".
+    public func item(coded code: ProductCode) -> CollectionItem? {
+        if let exact = items.first(where: { $0.code == code || $0.barcode == code }) { return exact }
+        let likely = items.filter { $0.barcode == nil && $0.code?.isInside(code) == true }
+        guard let longest = likely.compactMap({ $0.code?.value.count }).max() else { return nil }
+        let best = likely.filter { $0.code?.value.count == longest }
+        return best.count == 1 ? best[0] : nil
+    }
+
+    /// Whether that item was matched by its number inside the barcode, and not by a code known to be its own.
+    public func isOnlyLikely(_ item: CollectionItem, for code: ProductCode) -> Bool { item.code != code && item.barcode != code }
+
+    /// Marks an item as had from its box, and keeps the barcode, so the next scan is certain.
+    public mutating func scanned(_ id: CollectionItem.ID, as code: ProductCode) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        items[index].state = .have
+        items[index].bought = nil
+        if code.kind == .barcode, items[index].code != code { items[index].barcode = code }
+    }
+
+    /// The items whose name or code has these words, in the order they are listed.
+    public func items(searching words: String) -> [CollectionItem] {
+        let wanted = ProfileText.folded(words).split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !wanted.isEmpty else { return items }
+        return items.filter { item in
+            let text = ProfileText.folded([item.name, item.code?.value ?? "", item.barcode?.value ?? ""].joined(separator: " "))
+            return wanted.allSatisfy(text.contains)
+        }
     }
 
     /// The collection as the person and the family may see it: no "Bought".

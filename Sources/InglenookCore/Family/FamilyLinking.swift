@@ -120,7 +120,7 @@ extension CollectionBook {
         let old = collections.first { $0.id == shared.id }
         let oldItems = Dictionary((old?.items ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let items = shared.items.map { item in
-            CollectionItem(id: item.id, name: item.name, code: item.code.flatMap(ProductCode.init), pricePence: oldItems[item.id]?.pricePence,
+            CollectionItem(id: item.id, name: item.name, code: item.code.flatMap(ProductCode.init(printed:)), pricePence: oldItems[item.id]?.pricePence,
                            state: item.state, bought: oldItems[item.id]?.bought)
         }
         let received = ItemCollection(id: shared.id, name: shared.name, owner: owner, profileID: profileID,
