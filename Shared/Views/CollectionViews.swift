@@ -39,6 +39,9 @@ struct PersonCollectionsSection: View {
 struct AllCollectionsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var widthClass
+    /// An iPad's or a Mac's window: covers big enough to look at, and not a phone's in a corner of it.
+    private var isRoomy: Bool { widthClass != .compact }
     /// Whose, or nil for everyone's.
     @State private var who: String?
     @State private var starting = false
@@ -68,7 +71,7 @@ struct AllCollectionsView: View {
                     }
                     // At the largest text a cover is at least 300 points wide: one column on an iPhone, and
                     // more on an iPad, where one column made a cover fill the screen (29 Dec 2026).
-                    LazyVGrid(columns: typeSize.isAccessibilitySize ? [GridItem(.adaptive(minimum: 300), spacing: 12, alignment: .top)] : [GridItem(.adaptive(minimum: 150, maximum: 280), spacing: 12, alignment: .top)],
+                    LazyVGrid(columns: typeSize.isAccessibilitySize ? [GridItem(.adaptive(minimum: 300), spacing: 12, alignment: .top)] : [GridItem(.adaptive(minimum: isRoomy ? 220 : 150, maximum: isRoomy ? 340 : 280), spacing: isRoomy ? 20 : 12, alignment: .top)],
                               alignment: .leading, spacing: 20) {
                         ForEach(shown) { collection in
                             NavigationLink { CollectionView(collectionID: collection.id) } label: {
@@ -195,7 +198,10 @@ struct CollectionView: View {
     /// A barcode nothing here knows, waiting for the name on the box.
     @State private var unknown: ProductCode?
     @State private var boxName = ""
-    @ScaledMetric(relativeTo: .footnote) private var tileWidth: CGFloat = 104
+    @ScaledMetric(relativeTo: .footnote) private var textScale: CGFloat = 1
+    @Environment(\.horizontalSizeClass) private var widthClass
+    /// Three across on an iPhone, and larger where the window is wide.
+    private var tileWidth: CGFloat { (widthClass == .compact ? 104 : 150) * textScale }
 
     private enum Sheet: Identifiable {
         case lookUp, fix, typing, scan
@@ -378,7 +384,7 @@ struct CollectionView: View {
             }
             .background(Surface.card, in: .rect(cornerRadius: 16))
         } else {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: tileWidth, maximum: tileWidth * 1.7), spacing: 10, alignment: .top)],
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: tileWidth, maximum: tileWidth * 1.7), spacing: widthClass == .compact ? 10 : 16, alignment: .top)],
                       alignment: .leading, spacing: 16) {
                 ForEach(shown) { item in
                     Button { opened = item.id } label: { CollectionTile(item: item, detail: detail(item, withState: true)) }

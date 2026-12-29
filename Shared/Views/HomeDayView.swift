@@ -52,7 +52,8 @@ struct HomeDayView: View {
                 }
                 if model.weather(on: today) != nil { AppleWeatherLink().frame(maxWidth: .infinity) }
             }
-            .frame(maxWidth: isWide ? 1_100 : 640, alignment: .leading)
+            // Wider at the largest text, or seven days don't fit across it on an iPad.
+            .frame(maxWidth: isWide ? 1_100 : isLarge ? 900 : 640, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 24)
@@ -108,7 +109,7 @@ struct HomeDayView: View {
                                        dinner: model.meals.plan.meal(on: MealDay.stamp(now, calendar: .current), at: .dinner)?
                                            .dishes.first?.title,
                                        bills: model.billsComingUp, calendar: .current,
-                                       time: { $0.formatted(date: .omitted, time: .shortened) })
+                                       time: { $0.formatted(.dateTime.hour().minute()) })
         if !parts.isEmpty {
             TodaySummaryLine(parts: parts) { target in
                 switch target {
@@ -156,7 +157,7 @@ struct HomeDayView: View {
                 HomeSection(day.main == nil ? "Today" : "Also today") {
                     ForEach(day.rest) { event in
                         if event.id != day.rest.first?.id { Divider() }
-                        StageEventLine(event: event, day: today, now: now) { viewing = event }.padding(.vertical, 6)
+                        StageEventLine(event: event, day: today, now: now, countsDown: false) { viewing = event }.padding(.vertical, 6)
                     }
                     if day.earlier > 0 {
                         if !day.rest.isEmpty { Divider() }

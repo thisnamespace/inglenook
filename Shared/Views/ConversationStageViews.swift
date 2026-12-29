@@ -316,12 +316,14 @@ struct StageEventLine: View {
     let event: FamilyEvent
     let day: Date
     let now: Date
+    /// Off where the event that matters has its countdown already, as on the home screen.
+    var countsDown = true
     let open: () -> Void
 
     var body: some View {
         Button(action: open) {
             DayEventLine(event: event, now: now, showsEnd: true, showsPlace: true,
-                         countdown: DayTimeline.countdown(event, now: now, calendar: .current), day: day)
+                         countdown: countsDown ? DayTimeline.countdown(event, now: now, calendar: .current) : nil, day: day)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
