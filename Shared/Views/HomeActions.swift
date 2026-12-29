@@ -1,0 +1,164 @@
+import InglenookCore
+import SwiftUI
+
+// What Today's own screen could do and the home screen couldn't, so that home can take its place for
+// everyone (Michael, 29 Dec 2026: "remove the switch for new home just make it the default"): the
+// walk-through on a first run, what Siri or a Shortcut hands over, adding an event, and the More menu.
+// The sheets hang from the whole home screen and not from the stage, which an iPhone doesn't always draw.
+
+/// A sheet over the home screen, asked for by a button on the stage.
+enum HomeSheet: Identifiable {
+    case newEvent(EditorSeed), reminder(ReminderSeed), checkIn(CheckIn), roughDay(RoughDayProposal)
+    case findTime, daysOut, shareDay, capture, sitWithMe, now
+    case tool(AskShortcut)
+
+    var id: String {
+        switch self {
+        case .newEvent(let seed): "event \(seed.id)"
+        case .reminder(let seed): "reminder \(seed.id)"
+        case .checkIn(let checkIn): "check-in \(checkIn.id)"
+        case .roughDay: "rough day"
+        case .findTime: "find a time"
+        case .daysOut: "days out"
+        case .shareDay: "share the day"
+        case .capture: "capture"
+        case .sitWithMe: "sit with me"
+        case .now: "now"
+        case .tool(let tool): "tool \(tool.menuTitle)"
+        }
+    }
+}
+
+/// Which sheet is open, shared by the stage's buttons and the home screen that shows it.
+@MainActor
+@Observable
+final class HomeDoor {
+    var sheet: HomeSheet?
+}
+
+/// The home screen's sheets, the first run's walk-through, and what is handed over from outside.
+struct HomeSheets: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Bindable var door: HomeDoor
+    @State private var captureOff = false
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $door.sheet) { sheet in
+                switch sheet {
+                case .newEvent(let seed): EventEditorView(seed: seed)
+                case .reminder(let seed): ReminderEditorView(seed: seed)
+                case .checkIn(let checkIn): CheckInSheet(checkIn: checkIn)
+                case .roughDay(let proposal): RoughDaySheet(proposal: proposal)
+                case .findTime: FindTimeView().onDisappear { Task { await model.refresh() } }
+                case .daysOut: DaysOutView(inSheet: true)
+                case .shareDay: DayShareSheet()
+                case .capture: CaptureView()
+                case .sitWithMe: SitWithMeView()
+                case .now: NowView()
+                case .tool(let tool): HomeToolSheet(tool: tool)
+                }
+            }
+            // The walk-through, once, on the first run. Putting it away any way counts as seen.
+            .sheet(isPresented: Binding(
+                get: { !model.vault.app.setupHidden && !model.vault.app.welcomeSeen },
+                set: { if !$0 { model.update { $0.app.welcomeSeen = true } } }
+            )) { OnboardingView() }
+            // "Read this in Inglenook": Capture picks the item up. If Capture is off, it is dropped unread.
+            .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
+                guard pending else { return }
+                if model.captureOn {
+                    door.sheet = .capture
+                } else {
+                    IntentInbox.shared.pendingCapture = nil
+                    captureOff = true
+                }
+            }
+            .alert("Capture is off", isPresented: $captureOff) {
+                Button("OK") {}
+            } message: {
+                Text("Inglenook didn't read what you shared and hasn't kept it. To use Read this in Inglenook, turn on Capture in Settings, Connections.")
+            }
+    }
+}
+
+/// Clean up, Find or Tidy: screens made to be pushed, so here they have a bar and a way out of their own.
+private struct HomeToolSheet: View {
+    let tool: AskShortcut
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                switch tool {
+                case .cleanUpPhotos: PhotoCleanupView()
+                case .findPhotos: PhotoFindView()
+                case .tidy: TidyView()
+                }
+            }
+            .toolbar { CloseToolbarItem() }
+        }
+        #if os(macOS)
+        .frame(minWidth: 520, minHeight: 560)
+        #endif
+    }
+}
+
+/// The rest of what there is to do from home, in one menu, as Today had.
+struct HomeMoreMenu: View {
+    @Environment(AppModel.self) private var model
+    @Environment(HomeDoor.self) private var door
+    /// Today's own screen, whole.
+    let openToday: () -> Void
+
+    var body: some View {
+        Menu {
+            if model.vault.policy.allows(.read, on: .calendar) {
+                Button("Find a time", systemImage: "calendar.badge.clock") { door.sheet = .findTime }
+                    .accessibilityHint("Finds when everyone is free")
+                Button("Days out", systemImage: "figure.walk") { door.sheet = .daysOut }
+                    .accessibilityHint("Ideas that suit who is going, with drive times")
+                Button("Share the day", systemImage: "square.and.arrow.up") { door.sheet = .shareDay }
+            }
+            if model.captureOn { Button("Capture", systemImage: "text.viewfinder") { door.sheet = .capture } }
+            if model.extraSupport.has(.nowView) { Button("Now", systemImage: "clock") { door.sheet = .now } }
+            let tools = AskShortcut.allCases.filter { $0.isAvailable(policy: model.vault.policy) }
+            if !tools.isEmpty {
+                Divider()
+                ForEach(tools, id: \.self) { tool in
+                    Button(tool.menuTitle, systemImage: tool.systemImage) { door.sheet = .tool(tool) }
+                }
+            }
+            Divider()
+            Button("Open Today in full", systemImage: "rectangle.portrait", action: openToday)
+        } label: {
+            Label("More", systemImage: "ellipsis.circle")
+        }
+        .accessibilityIdentifier("home-more")
+    }
+}
+
+/// Sections made for a list, each as one of the home screen's cards: its header over it, its rows
+/// inside with a line between them, and its footer under it. One with nothing in it draws nothing.
+struct HomeCards<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Group(sections: content) { sections in
+            ForEach(sections) { section in
+                VStack(alignment: .leading, spacing: 6) {
+                    if !section.header.isEmpty {
+                        section.header.font(.headline).foregroundStyle(Color.primary).accessibilityAddTraits(.isHeader)
+                    }
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(section.content) { row in
+                            if row.id != section.content.first?.id { Divider() }
+                            row.frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                        }
+                    }
+                    .homeCard(padding: 14)
+                    if !section.footer.isEmpty { section.footer.padding(.horizontal, 14) }
+                }
+            }
+        }
+    }
+}

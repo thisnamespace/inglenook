@@ -2,22 +2,20 @@ import InglenookCore
 import SwiftUI
 
 // Conversation first (Michael, 26 Dec 2026; docs/plans/conversation-first.md, steps 1 to 3): one
-// home screen with the conversation and, beside it, the stage showing what it is about. Off to start
-// with: it takes Today's place on the first tab only once "New home screen" is switched on in
-// Settings, or with "-InglenookConversationFirst YES" in a debug build. The Lock Screen control,
-// widgets opening it, and making it the first screen (steps 4 and 5) are not built.
+// home screen with the conversation and, beside it, the stage showing what it is about. It is the first
+// tab for everyone, in place of Today and Ask, with no switch (Michael, 29 Dec 2026). The Lock Screen
+// control and widgets opening it (step 4) are not built.
 
 /// Whether the home screen shows in place of Today, and what a screenshot asks the stage to show.
 enum ConversationHome {
-    /// Settings, New home screen, or what a debug run asked for, which wins.
-    @MainActor static var isOn: Bool { asked ?? HomeScreenChoice.shared.conversation }
-
-    /// "-InglenookConversationFirst YES" or "NO", in a debug build only.
-    private static let asked: Bool? = {
+    /// Always, but for a debug run that asked otherwise with "-InglenookConversationFirst NO", and for UI
+    /// tests that don't ask: most were written for the Today and Ask tabs, and move over one by one.
+    static let isOn: Bool = {
         #if DEBUG
-        return argument(after: "-InglenookConversationFirst").map { ["yes", "true", "1"].contains($0.lowercased()) }
+        if let asked = argument(after: "-InglenookConversationFirst") { return ["yes", "true", "1"].contains(asked.lowercased()) }
+        return !ProcessInfo.processInfo.arguments.contains("-InglenookUITestMode")
         #else
-        return nil
+        return true
         #endif
     }()
 
@@ -38,17 +36,10 @@ enum ConversationHome {
     #endif
 }
 
-/// The choice in Settings, from the vault as it opens, so the tabs follow it as it changes.
-@MainActor
-@Observable
-final class HomeScreenChoice {
-    static let shared = HomeScreenChoice()
-    var conversation = false
-}
-
 /// The home screen: the stage and the conversation. Stage on the left and conversation on the right
 /// when wide, as on a call. On an iPhone the conversation has the screen, with the stage as a slim strip
-/// over it that opens to the whole of it (Michael, 27 Dec 2026: half each left neither enough room).
+/// over it that opens to the whole of it (Michael, 27 Dec 2026: half each left neither enough room). With
+/// nothing said yet, the day has the screen, and the conversation is one tap away.
 /// At the largest text sizes it is one at a time, with a clear switch between them. A change waits
 /// with its Confirm in the conversation; the stage beside it only marks it, so it isn't asked twice.
 struct ConversationHomeView: View {
@@ -65,6 +56,10 @@ struct ConversationHomeView: View {
     @State private var stageOpen = false
     /// At the largest text sizes, whether the stage is the one on show.
     @State private var showsStage = false
+    /// Whether the day or the conversation comes first has been chosen for this visit.
+    @State private var opened = false
+    /// The sheets the stage's buttons open.
+    @State private var door = HomeDoor()
     #if DEBUG
     @State private var seedApplied = false
     #endif
@@ -89,6 +84,12 @@ struct ConversationHomeView: View {
                 narrow
             }
         }
+        .environment(door)
+        .modifier(HomeSheets(door: door))
+        .onAppear(perform: openOnTheDay)
+        // Siri or another screen handed something over, or a lock put a screen back: the conversation
+        // picks each up, so it has to be there.
+        .onChange(of: isWanted, initial: true) { _, wanted in if wanted { showConversation() } }
         // Something was asked, here or from Siri, a to-do or the mark: its answer is what to look at.
         .onChange(of: model.exchanges.last?.id) { _, turn in if turn != nil, !seedHoldsStage { showConversation() } }
         .onChange(of: IntentInbox.shared.startTalking, initial: true) { _, talk in if talk { showConversation() } }
@@ -102,6 +103,20 @@ struct ConversationHomeView: View {
         #if DEBUG
         .task { applySeed() }
         #endif
+    }
+
+    /// Something waits that only the conversation takes in.
+    private var isWanted: Bool {
+        IntentInbox.shared.pendingPhrase != nil || IntentInbox.shared.pendingAsk != nil || model.reopenScreen != nil
+    }
+
+    /// The day first, unless there is a conversation, a question half typed, or something handed over.
+    private func openOnTheDay() {
+        guard !opened else { return }
+        opened = true
+        let day = model.exchanges.isEmpty && model.askDraft.isEmpty && !isWanted && !IntentInbox.shared.startTalking
+        stageOpen = day
+        showsStage = day
     }
 
     /// Test mode only: a screenshot that asked for the stage keeps it when the seeded thread arrives.
@@ -155,18 +170,24 @@ struct ConversationHomeView: View {
         showsStage = false
     }
 
-    /// An iPhone: the conversation, with the stage over it when it is open. The conversation stays
-    /// where it is underneath, so nothing typed or scrolled to is lost.
+    /// An iPhone: the conversation, with the stage over it when it is open. A conversation under way
+    /// stays where it is underneath, so its place isn't lost. With nothing said there is no place to
+    /// keep (the model holds the question being typed), so it isn't drawn: VoiceOver could reach its
+    /// suggestions behind the day (audit, 29 Dec 2026).
     private var narrow: some View {
         ZStack {
-            conversation(strip: true)
-                .accessibilityHidden(stageOpen)
+            if !stageOpen || !model.exchanges.isEmpty {
+                conversation(strip: true)
+                    .accessibilityHidden(stageOpen)
+            }
             if stageOpen {
                 VStack(spacing: 0) {
                     stage
-                    StageCloseBar { stageOpen = false }
+                    StageCloseBar(isEmpty: model.exchanges.isEmpty) { stageOpen = false }
                 }
                 .background(Brand.page)
+                .accessibilityElement(children: .contain)
+                .accessibilityAddTraits(model.exchanges.isEmpty ? [] : .isModal)
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
@@ -317,11 +338,15 @@ struct StageStripBar: View {
 
 /// Under the open stage on an iPhone: back to the conversation, by a tap or a push up.
 struct StageCloseBar: View {
+    @Environment(AppModel.self) private var model
+    /// Nothing said yet, so there is no conversation to go back to: it starts one.
+    var isEmpty = false
     let close: () -> Void
 
     var body: some View {
         Button(action: close) {
-            Label("Back to the conversation", systemImage: "chevron.up")
+            Label(isEmpty ? "Ask \(model.vault.app.assistantName ?? AssistantName.standard)" : "Back to the conversation",
+                  systemImage: isEmpty ? "bubble.left" : "chevron.up")
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, minHeight: 44)

@@ -9,11 +9,11 @@ import SwiftUI
 /// Today on the stage, before anything is said and whenever you go back to it.
 struct HomeDayView: View {
     @Environment(AppModel.self) private var model
+    @Environment(HomeDoor.self) private var door
     @Environment(\.dynamicTypeSize) private var typeSize
     let show: (StageView) -> Void
     @State private var viewing: FamilyEvent?
     @State private var problem: String?
-    @State private var findingDayOut = false
     /// Its own width, not the window's: beside the conversation it has about three fifths of it.
     @State private var width: CGFloat = 0
     @State private var now = Date()
@@ -34,13 +34,24 @@ struct HomeDayView: View {
             VStack(alignment: .leading, spacing: 20) {
                 header(today)
                 if calendarOn { week }
+                HomeCards {
+                    SaveProblemSection()
+                    HiddenCalendarsNote()
+                    SetupSection()
+                    TaskTimerSection(onError: { problem = $0 })
+                }
                 HomeWaitingCard(items: waiting.onTop)
+                HomeCards {
+                    SkillResultsSection()
+                    CheckInSection(open: checkIn)
+                }
                 if isWide {
                     HStack(alignment: .top, spacing: 20) {
                         VStack(spacing: 20) { day(events, today) }
                             .frame(maxWidth: .infinity)
                         VStack(spacing: 20) {
                             toDos(toDo, waiting)
+                            asides
                             house
                         }
                         .frame(maxWidth: .infinity)
@@ -48,6 +59,7 @@ struct HomeDayView: View {
                 } else {
                     day(events, today)
                     toDos(toDo, waiting)
+                    asides
                     house
                 }
                 if model.weather(on: today) != nil { AppleWeatherLink().frame(maxWidth: .infinity) }
@@ -72,7 +84,13 @@ struct HomeDayView: View {
         .opensEvents($viewing)
         .stageProblem($problem)
         .undoesDeletedReminder()
-        .sheet(isPresented: $findingDayOut) { DaysOutView(inSheet: true) }
+        .undoesTick()
+        .refreshable { await model.refresh() }
+    }
+
+    /// `CheckInSection` opens a check-in through a binding, as Today's own sheet does.
+    private var checkIn: Binding<CheckIn?> {
+        Binding(get: { nil }, set: { checkIn in checkIn.map { door.sheet = .checkIn($0) } })
     }
 
     // MARK: The top
@@ -183,10 +201,60 @@ struct HomeDayView: View {
             } content: {
                 ForEach(toDo.prefix(5)) { reminder in
                     if reminder.id != toDo.first?.id { Divider() }
-                    ReminderRow(reminder: reminder, onError: { problem = $0 }).padding(.vertical, 6)
+                    ReminderRow(reminder: reminder, onEdit: { door.sheet = .reminder(ReminderSeed(existing: reminder)) },
+                                onError: { problem = $0 }).padding(.vertical, 6)
                     StageRowWaiting(items: waiting.under(.reminder(reminder.id)))
                 }
             }
+        }
+    }
+
+    // MARK: Asked now and then
+
+    /// What Today asks or offers once in a while, and the two buttons for a hard day.
+    @ViewBuilder private var asides: some View {
+        let elsewhere = calendarOn ? WeekStrip.clashesElsewhere(
+            model.clashes, shown: WeekStrip.events(model.events, on: Calendar.current.startOfDay(for: now), calendar: .current)) : []
+        HomeCards {
+            if !elsewhere.isEmpty {
+                Section {
+                    ForEach(elsewhere) { clash in
+                        Label {
+                            Text("\(clash.person): \(clash.first.title) overlaps \(clash.second.title), \(clash.second.start, format: .dateTime.weekday(.wide).hour().minute())")
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle").foregroundStyle(Brand.ember)
+                        }
+                    }
+                } header: {
+                    SectionHeader("Clashes on other days")
+                }
+                .lookRows()
+            }
+            HowWasItSection()
+            GiftPromptSection()
+            if !model.extraSupport.asked { ExtraSupportQuestion() }
+        }
+        let sits = model.extraSupport.has(.sitWithMe)
+        let rough = model.extraSupport.has(.roughDay) && !model.roughDayProposal(now: now).isEmpty
+        if sits || rough {
+            let layout = isLarge ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+            layout {
+                if sits {
+                    Button { door.sheet = .sitWithMe } label: {
+                        Text("Sit with me").foregroundStyle(Color.primary).frame(maxWidth: .infinity)
+                    }
+                    .accessibilityHint("A timed session for one task, with Inglenook counting down beside you")
+                }
+                if rough {
+                    Button { door.sheet = .roughDay(model.roughDayProposal()) } label: {
+                        Text("Rough day?").foregroundStyle(Color.primary).frame(maxWidth: .infinity)
+                    }
+                    .accessibilityHint("Moves what can wait to tomorrow")
+                }
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
         }
     }
 
@@ -199,7 +267,7 @@ struct HomeDayView: View {
             LazyVGrid(columns: isLarge ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .top)], spacing: 12) {
                 ForEach(house.rows) { row in tile(row) }
                 NavigationLink {
-                    AroundTheHouseMoreView(features: house.more, openDaysOut: { findingDayOut = true })
+                    AroundTheHouseMoreView(features: house.more, openDaysOut: { door.sheet = .daysOut })
                 } label: {
                     HomeTile(title: "More", systemImage: "ellipsis", value: nil)
                 }
@@ -219,7 +287,7 @@ struct HomeDayView: View {
             case .meals: Button { show(.meals) } label: { label }
             case .shopping: Button { show(.shoppingList) } label: { label }
             case .bills: Button { show(.bills) } label: { label }
-            case .daysOut: Button { findingDayOut = true } label: { label }
+            case .daysOut: Button { door.sheet = .daysOut } label: { label }
             case .chores, .collections, .gifts: NavigationLink { row.feature.destination } label: { label }
             }
         }
@@ -235,7 +303,7 @@ struct HomeDayView: View {
 
 // MARK: Parts
 
-private extension View {
+extension View {
     /// The raised card the home screen's parts sit on.
     func homeCard(padding: CGFloat = 16, fill: Color = Surface.card) -> some View {
         self

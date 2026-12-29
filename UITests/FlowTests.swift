@@ -24,6 +24,42 @@ final class FlowTests: FlowTestCase {
         snap("Days out")
     }
 
+    /// The home screen in Today's place (29 Dec 2026): the day first, everything Today's More menu had,
+    /// a new event, and the conversation one tap away. Every other flow here still walks the old tabs.
+    @MainActor
+    func testHomeDoesWhatTodayDid() throws {
+        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedExtras"])
+        let more = app.buttons["home-more"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 8), "Home doesn't open on the day.")
+        snap("Home")
+        more.tap()
+        for entry in ["Find a time", "Days out", "Share the day", "Open Today in full"] {
+            XCTAssertTrue(app.buttons[entry].firstMatch.waitForExistence(timeout: 5), "Home's More menu has no \(entry).")
+        }
+        app.buttons["Share the day"].firstMatch.tap()
+        let share = app.navigationBars["Share the day"].firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: 5), "Share the day doesn't open.")
+        share.buttons.firstMatch.tap()
+        XCTAssertTrue(share.waitForNonExistence(timeout: 5))
+        app.buttons["Add event"].firstMatch.tap()
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5), "Add event doesn't open the form.")
+        cancel.tap()
+        let ask = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ask ")).firstMatch
+        XCTAssertTrue(ask.waitForExistence(timeout: 5), "There is no way from the day to the conversation.")
+        ask.tap()
+        XCTAssertTrue(more.waitForNonExistence(timeout: 5), "The conversation doesn't take the screen.")
+        snap("The conversation")
+    }
+
+    /// A first run with the home screen opens the walk-through, as Today did.
+    @MainActor
+    func testAFirstRunOpensTheWelcomeOverHome() throws {
+        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookShowSetup", "-InglenookShowWelcome"])
+        XCTAssertTrue(app.buttons["Get started"].firstMatch.waitForExistence(timeout: 8), "The walk-through doesn't open.")
+        snap("Welcome over home")
+    }
+
     /// A gift idea in a sentence, checked, kept and marked bought.
     @MainActor
     func testAGiftIdeaIsKeptAndBought() throws {

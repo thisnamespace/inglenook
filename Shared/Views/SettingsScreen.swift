@@ -7,8 +7,8 @@ import SwiftUI
 ///
 /// - `brain`, `connections` (or `grants`), `skills`
 /// - `sent`, `knows`, `done` (Done without asking), `madebyai`
-/// - `keep`, `help`, `device`, `home`: no screen of their own, so Settings opens scrolled to Keep
-///   conversations for, to Help (Show tips and Set-up guide), to This device, or to New home screen
+/// - `keep`, `help`, `device`: no screen of their own, so Settings opens scrolled to Keep
+///   conversations for, to Help (Show tips and Set-up guide) or to This device
 /// - `people`, `briefing` (or `lock`), `checkins`, `meals`, `weeknames`, `travel`, `support`, `voice`
 /// - a source by its id, which opens its screen in Connections: `calendars`, `reminders`,
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
@@ -19,7 +19,7 @@ import SwiftUI
 enum SettingsScreen: Hashable {
     case brain, connections, skills
     case sent, knows, done, madeByAI
-    case keep, help, device, home
+    case keep, help, device
     case people, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
     case bills, stars, starsHistory, chores, daysOut, outings, noticed, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family
@@ -36,7 +36,6 @@ enum SettingsScreen: Hashable {
         case "keep": self = .keep
         case "help": self = .help
         case "device": self = .device
-        case "home": self = .home
         case "people": self = .people
         case "briefing", "lock": self = .briefing
         case "checkins": self = .checkIns
@@ -91,7 +90,6 @@ enum SettingsScreen: Hashable {
         case .keep: "keep-conversations"
         case .help: "show-tips"
         case .device: "lock-when-you-leave"
-        case .home: "new-home-screen"
         default: nil
         }
     }
@@ -105,7 +103,7 @@ enum SettingsScreen: Hashable {
         case .knows: KnowsView()
         case .done: ActionLogView()
         case .madeByAI: MadeByAIView()
-        case .keep, .help, .device, .home: EmptyView()
+        case .keep, .help, .device: EmptyView()
         case .people: PeopleView()
         case .briefing: BriefingSettingsView()
         case .checkIns: CheckInsSettingsView()

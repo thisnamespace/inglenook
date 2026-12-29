@@ -49,8 +49,6 @@ public struct Vault: Codable, Sendable, Equatable {
     public var briefing: BriefingSettings
     /// Reads answers in Ask aloud with the voice on this device. Off by default.
     public var readAnswersAloud: Bool
-    /// Settings, New home screen: the conversation on the first tab, in Today's place.
-    public var conversationHome = false
     /// The voice answers are read in, and where the speaking mark rests.
     public var voice: VoiceSettings
     /// Ids of emails the user has added from or skipped, newest first, so they aren't offered again.
@@ -245,7 +243,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
-        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, pictureKey, unusedPictures, unreadSections, dueMissing, conversationHome, shield, outings
+        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, pictureKey, unusedPictures, unreadSections, dueMissing, shield, outings
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI
         case family, ownDevices, eventOwnersMissing, seenHere
     }
@@ -307,7 +305,6 @@ public struct Vault: Codable, Sendable, Equatable {
         due = ((try? c.decodeIfPresent([String: Lenient<DueExtras>].self, forKey: .due)) ?? [:]).compactMapValues(\.value)
         // Not lenient: with a lock that can't be read, the prices would be lost without a word.
         moneyLock = try c.decodeIfPresent(MoneyLock.self, forKey: .moneyLock)
-        conversationHome = (try? c.decodeIfPresent(Bool.self, forKey: .conversationHome)) ?? false
         pictureKey = try? c.decodeIfPresent(Data.self, forKey: .pictureKey)
         dueMissing = (try? c.decodeIfPresent([String: Date].self, forKey: .dueMissing)) ?? [:]
         eventOwnersMissing = (try? c.decodeIfPresent([String: Date].self, forKey: .eventOwnersMissing)) ?? [:]

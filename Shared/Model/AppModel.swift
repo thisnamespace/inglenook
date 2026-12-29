@@ -467,7 +467,6 @@ final class AppModel {
                 return
             }
             vaultFailure = nil
-            HomeScreenChoice.shared.conversation = vault.conversationHome
             state = .unlocked
             if leftWhileUnlocking {
                 leftWhileUnlocking = false

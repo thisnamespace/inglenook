@@ -42,12 +42,14 @@ struct ItemPictureTests {
 }
 
 struct NewHomeScreenTests {
-    @Test func itIsOffUntilSwitchedOnAndThenKept() throws {
-        #expect(!Vault.fresh.conversationHome)
-        var vault = Vault()
-        vault.conversationHome = true
-        let read = try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault))
-        #expect(read.conversationHome)
+    /// The home screen's switch went on 29 Dec 2026: a vault saved with it, on or off, still opens whole.
+    @Test func aVaultSavedWithTheOldSwitchStillOpens() throws {
+        var saved = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(Vault())) as? [String: Any])
+        for on in [true, false] {
+            saved["conversationHome"] = on
+            let read = try JSONDecoder().decode(Vault.self, from: JSONSerialization.data(withJSONObject: saved))
+            #expect(read.unreadNames.isEmpty)
+        }
     }
 
     /// A file no item has waits a week, and one an item has again is left alone.
