@@ -7,7 +7,7 @@ import Foundation
 //
 // What each shared kind is checked against:
 // - a fact: its mark, by the memory fact's id (a fact shared from memory keeps that id);
-// - who does a chore, and a child's stars for it: whether the reminder is in an Only me list;
+// - who does a chore, and a child's stars and sticker for it: whether the reminder is in an Only me list;
 // - who an event is for: whether the event is only in Only me calendars;
 // - what each chore is worth: whether its reminder is in an Only me list, and it is left out;
 // - a child's collection: the marks on its items, which are left out rather than the whole list.
@@ -48,7 +48,9 @@ public struct FamilyOnlyMe: FamilyPrivateMarks {
             return collection.items.contains { !onlyMe.maySend(.listItem, $0.id.uuidString, to: adult) }
         case .familySetting(let setting):
             return setting.names(anyOf: privateReminders)
-        case .member, .request, .answer, .personTag, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation:
+        case .stickers(.placed(let placed)):
+            return privateReminders.contains(placed.choreExternalID)
+        case .stickers, .member, .request, .answer, .personTag, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation:
             return false
         }
     }

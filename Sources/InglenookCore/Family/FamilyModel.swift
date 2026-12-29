@@ -426,6 +426,8 @@ public enum FamilyItemKind: String, Codable, Sendable, CaseIterable {
     case conversation
     // Added 29 Dec 2026 with Michael's yes: one of the family's settings, from a closed list (`FamilySettingKey`).
     case familySetting
+    // Added 29 Dec 2026 with Michael's yes: a child's stickers, theme and path, and stickers drawn for the family.
+    case stickers
 }
 
 /// One shared item. Each is stored as its own record, so two phones editing different
@@ -446,6 +448,7 @@ public enum FamilyItem: Sendable, Hashable {
     case voicePick(SharedVoicePick)
     case conversation(SharedConversation)
     case familySetting(SharedFamilySetting)
+    case stickers(SharedStickers)
 
     public var kind: FamilyItemKind {
         switch self {
@@ -464,6 +467,7 @@ public enum FamilyItem: Sendable, Hashable {
         case .voicePick: .voicePick
         case .conversation: .conversation
         case .familySetting: .familySetting
+        case .stickers: .stickers
         }
     }
 
@@ -493,6 +497,7 @@ public enum FamilyItem: Sendable, Hashable {
         case .conversation(let conversation): Self.conversationName(conversation.id)
         // One for each setting, so two adults changing it edit one record.
         case .familySetting(let setting): SharedFamilySetting.recordName(setting.key)
+        case .stickers(let shared): shared.recordName
         }
     }
 
@@ -519,6 +524,7 @@ public enum FamilyItem: Sendable, Hashable {
         case .voicePick(let pick): try pick.validate()
         case .conversation(let conversation): try conversation.validate()
         case .familySetting(let setting): try setting.validate()
+        case .stickers(let shared): try shared.validate()
         }
     }
 }
@@ -612,9 +618,9 @@ public struct FamilyRecord: Sendable, Hashable {
         guard let kind = FamilyItemKind(rawValue: header.kind) else { throw FamilyModelError.unknownKind(header.kind) }
         let record: FamilyRecord
         do { record = try decoder.decode(Wire.self, from: data).record(kind: kind) } catch {
-            // A setting this build doesn't have, or one in a newer form: from a newer version, so it is
+            // A setting or a sticker record this build doesn't have, or one in a newer form: from a newer version, so it is
             // held as it came, and never lost.
-            if kind == .familySetting { throw FamilyModelError.unknownKind(header.kind) }
+            if kind == .familySetting || kind == .stickers { throw FamilyModelError.unknownKind(header.kind) }
             throw FamilyModelError.invalid("A \(kind.rawValue) record is malformed")
         }
         guard record.counter <= maxCounter, record.revivedFrom.map({ $0 < record.counter }) ?? true else {
@@ -683,6 +689,7 @@ public struct FamilyRecord: Sendable, Hashable {
         let voicePick: SharedVoicePick?
         let conversation: SharedConversation?
         let familySetting: SharedFamilySetting?
+        let stickers: SharedStickers?
         let author: UUID?
         let at: Date?
         let revivedFrom: UInt64?
@@ -711,6 +718,7 @@ public struct FamilyRecord: Sendable, Hashable {
             if case .voicePick(let value) = item { voicePick = value } else { voicePick = nil }
             if case .conversation(let value) = item { conversation = value } else { conversation = nil }
             if case .familySetting(let value) = item { familySetting = value } else { familySetting = nil }
+            if case .stickers(let value) = item { stickers = value } else { stickers = nil }
         }
 
         func record(kind: FamilyItemKind) throws -> FamilyRecord {
@@ -730,6 +738,7 @@ public struct FamilyRecord: Sendable, Hashable {
             case .voicePick: voicePick.map(FamilyItem.voicePick)
             case .conversation: conversation.map(FamilyItem.conversation)
             case .familySetting: familySetting.map(FamilyItem.familySetting)
+            case .stickers: stickers.map(FamilyItem.stickers)
             }
             guard let item else { throw FamilyModelError.invalid("No \(kind.rawValue) in the record") }
             return FamilyRecord(item: item, counter: counter, deviceID: device, deleted: deleted,

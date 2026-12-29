@@ -30,6 +30,8 @@ public enum FamilyRules {
         case conversation
         /// One of the family's settings, from the closed list in `FamilySettingKey` (Michael, 29 Dec 2026).
         case familySetting
+        /// A child's stickers, theme and path to a reward, and stickers drawn for the family (Michael, 29 Dec 2026).
+        case childStickers
         /// When you are busy, with no title, place or calendar (`BusyTime`).
         case busyTime
         // Never, or not in version 1.
@@ -63,6 +65,7 @@ public enum FamilyRules {
         case .voicePick: .voicePick
         case .conversation: .conversation
         case .familySetting: .familySetting
+        case .stickers: .childStickers
         }
     }
 
@@ -118,7 +121,7 @@ public enum FamilyRules {
             // The user's switch decides (`OnlyMe.showsBusy`), never a brain.
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")
         case .member, .personTag, .choreAssignee, .sharedFact, .request,
-             .requestAnswer, .starAward, .childCollection, .eventOwner, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation, .familySetting:
+             .requestAnswer, .starAward, .childCollection, .eventOwner, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation, .familySetting, .childStickers:
             // Sharing leaves the house, so it always takes the user's tap (rule 4).
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")
         }
