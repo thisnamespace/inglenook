@@ -100,13 +100,27 @@ struct DistressSourceTests {
         #expect(send.contains("sendUnlessDistressed(text)"))
         #expect(!send.contains("Task { await model.say(text) }\n    }"))
         #expect(ask.contains("sendUnlessDistressed(typed) { Task { await model.say(prompt, feature: .breakDown"))
-        #expect(ask.contains("sendUnlessDistressed(words, spoken: true) { Task { await model.say(words, spoken: true) } }"))
+        #expect(ask.contains("sendUnlessDistressed(words, spoken: true) { model.sayAloud(words) }"))
         // Someone talking with the phone down hears it, in words that name the numbers.
         #expect(ask.contains("if spoken { AnswerSpeaker.shared.speak(DistressCard.aloud"))
         #expect(DistressCard.aloud.contains("999") && DistressCard.aloud.contains("116 123"))
         let gate = try #require(OutsideClearingSourceTests.body(of: "private func sendUnlessDistressed(", in: ask))
         #expect(gate.contains("DistressCardRequest.holding("))
         #expect(ask.contains("DistressCardView(carryOn: card.carryOn)"))
+    }
+
+    /// Home's Talk button sends what is said itself, so it checks it itself.
+    @Test func homeChecksWhatIsSaidBeforeTheBrain() throws {
+        let home = try Self.source("Shared/Views/HomeTalk.swift")
+        let said = try #require(OutsideClearingSourceTests.body(of: "private func said(", in: home))
+        let holds = try #require(said.range(of: "DistressCardRequest.holding(words, send: send)"))
+        let sends = try #require(said.range(of: "            send()\n"))
+        #expect(holds.lowerBound < sends.lowerBound)
+        #expect(said.contains("AnswerSpeaker.shared.speak(DistressCard.aloud"))
+        #expect(home.contains("DistressCardView(carryOn: card.carryOn)"))
+        // The one place it asks: inside `send`, which the card holds back.
+        #expect(home.components(separatedBy: "model.sayAloud(").count == 2)
+        #expect(!home.contains("model.say("))
     }
 
     @Test func sitWithMeChecksWhatIsSaidAndOffersTheLink() throws {
