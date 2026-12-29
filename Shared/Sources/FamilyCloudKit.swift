@@ -89,6 +89,25 @@ final class FamilyCloudKitTransport: FamilyTransport, @unchecked Sendable {
         return saved
     }
 
+    /// What an invite link opens, for one that was pasted. Nil while Family is off or the build has more than one
+    /// device switched off: then no container is made and nothing is asked.
+    static func lookUp(_ link: URL, policy: AccessPolicy) async throws -> CKShare.Metadata? {
+        guard MultiDevice.allows(.family, switchedOn: policy.allows(.read, on: .family)) else { return nil }
+        do { return try await CKContainer(identifier: containerIdentifier).shareMetadata(for: link) } catch { throw invited(error) }
+    }
+
+    /// Why an invite couldn't be read or accepted. The rest is as any sync's.
+    private static func invited(_ error: Error) -> Error {
+        guard let error = error as? CKError else { return error }
+        switch error.code {
+        case .unknownItem, .permissionFailure, .zoneNotFound, .userDeletedZone: return FamilyReplicaError.refused(FamilyInviteLink.notForYou)
+        case .participantMayNeedVerification: return FamilyTransportError.needsVerification
+        case .notAuthenticated: return FamilyReplicaError.refused("Sign in to iCloud in the Settings app first, then try the link again.")
+        case .networkUnavailable, .networkFailure, .serviceUnavailable, .requestRateLimited, .zoneBusy: return FamilyTransportError.offline
+        default: return error
+        }
+    }
+
     /// Accepts the share the other adult tapped, and returns the zone their phone syncs and their
     /// account's reference. Nil while Family is off or the build has more than one device switched
     /// off: then no container is made and nothing is accepted.
@@ -97,10 +116,12 @@ final class FamilyCloudKitTransport: FamilyTransport, @unchecked Sendable {
         // An invite for another app's container is not a family invite.
         guard metadata.containerIdentifier == containerIdentifier else { throw FamilyTransportError.familyEnded }
         let container = CKContainer(identifier: containerIdentifier)
-        let share = try await container.accept(metadata)
-        let zoneID = share.recordID.zoneID
-        let account = try await container.userRecordID().recordName
-        return (FamilyZone(zoneName: zoneID.zoneName, ownerName: zoneID.ownerName), account)
+        do {
+            let share = try await container.accept(metadata)
+            let zoneID = share.recordID.zoneID
+            let account = try await container.userRecordID().recordName
+            return (FamilyZone(zoneName: zoneID.zoneName, ownerName: zoneID.ownerName), account)
+        } catch { throw invited(error) }
     }
 
     // MARK: FamilyTransport, through the sealed zone

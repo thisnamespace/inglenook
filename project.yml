@@ -91,6 +91,8 @@ targets:
         # A second name Siri accepts wherever a phrase has the app's name: "Talk to Ingle".
         INAlternativeAppNames:
           - INAlternativeAppName: Ingle
+        # Lets iOS open a family invite in Inglenook (`FamilyInviteDelegate`). It sends nothing.
+        CKSharingSupported: true
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UISupportedInterfaceOrientations~ipad:

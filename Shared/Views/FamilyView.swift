@@ -18,6 +18,14 @@ struct FamilyView: View {
                 Section {
                     Text("Family is switched off. When it's on, the adults in your family share members, chores, requests and, if you both choose, meals, sealed with your family's own keys and sent through iCloud.")
                         .fixedSize(horizontal: false, vertical: true)
+                    // Only in a build that lets families sync, so someone who tapped an invite can carry on here.
+                    if ConnectorManifest.manifest(for: .family).isSwitchable {
+                        Button("Switch on Family") {
+                            var grant = model.vault.policy.grant(for: .family)
+                            grant.access = .read
+                            Task { await model.setGrant(grant, for: .family) }
+                        }
+                    }
                 }
                 .lookRows()
             } else if let notice = family?.endedNotice {
@@ -31,6 +39,13 @@ struct FamilyView: View {
             } else if family?.phase == .joining {
                 FamilyJoiningSection(problem: $problem)
             } else {
+                if model.familyActivity.invite != nil {
+                    Section {
+                        NoticeRow("You opened an invite, but this phone is already in a family. To join the other one, leave this one first.", kind: .note)
+                        Button("Forget the invite") { model.familyActivity.invite = nil }
+                    }
+                    .lookRows()
+                }
                 FamilyMemberSections(problem: $problem)
             }
             if let gone = family?.spaceGoneNotice {
@@ -84,6 +99,7 @@ private struct FamilyStartSection: View {
                 }
                 .lookRows()
             } else {
+                FamilyPasteInviteSection(problem: $problem)
                 Section {
                     TextField("Your name", text: $name)
                     FamilyColourPicker(colour: $colour)
@@ -142,7 +158,7 @@ private struct FamilyJoiningSection: View {
             Button("Stop joining", role: .destructive) { Task { problem = await model.leaveFamily() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("To ask again, open the invite again from Messages or Mail. You may need a new one.")
+            Text("To ask again, open the invite again or paste its link. You may need a new one.")
         }
     }
 }
@@ -336,7 +352,7 @@ private struct FamilyMemberSections: View {
                     Label("Invite an adult", systemImage: "person.badge.plus")
                 }
             } footer: {
-                FooterText("Send it by Messages or Mail to the other adult. Only the people you send it to can join, and only after you both compare the code.")
+                FooterText("Send it by Messages or Mail to the other adult. To copy the link instead, tap Add Access first and add the address their Apple Account uses: the link lets no one in by itself. You both compare a code before anything is shared.")
             }
             .lookRows()
         }
