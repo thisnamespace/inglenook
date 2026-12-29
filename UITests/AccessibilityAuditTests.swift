@@ -1636,6 +1636,27 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Months and budgets, with two months in and with nothing in, at both sizes.
+    @MainActor
+    func testMonthsAndBudgetsPassTheAudit() throws {
+        var findings: [String] = []
+        for (seed, name) in [(["-InglenookSeedBills", "-InglenookSeedMonths"], "Months and budgets"), ([], "Months and budgets, empty")] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookOpenSettings", "months"] + seed
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                closeSidebarOverContent(app)
+                settle(app)
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// The home screen's day (29 Dec 2026), with a full day, at both sizes.
     @MainActor
     func testHomeDayPassesTheAudit() throws {

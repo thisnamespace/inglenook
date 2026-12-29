@@ -1513,6 +1513,7 @@ struct KnowsView: View {
             VisitorsKnownSection()
             EventOwnersKnownSection()
             BillsKnownSection()
+            MoneyMonthsKnownSection()
             MovementKnownSection()
 
             if model.vault.gifts != .empty || model.vault.collections != .empty {

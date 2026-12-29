@@ -12,7 +12,7 @@ import SwiftUI
 /// - `people`, `briefing` (or `lock`), `checkins`, `meals`, `weeknames`, `travel`, `support`, `voice`
 /// - a source by its id, which opens its screen in Connections: `calendars`, `reminders`,
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
-/// - screens opened from elsewhere, for the design review's shots: `bills`, `stars`, `starshistory`,
+/// - screens opened from elsewhere, for the design review's shots: `bills`, `months` (with "-InglenookSeedMonths"), `stars`, `starshistory`,
 ///   `chores` (Pip's), `daysout`, `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
 ///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `onlyme`, `shield`, `websearch`, `mealweek`, `look`. Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
@@ -22,7 +22,7 @@ enum SettingsScreen: Hashable {
     case keep, help, device
     case people, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
-    case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family
+    case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -46,6 +46,7 @@ enum SettingsScreen: Hashable {
         case "voice": self = .voice
         case "calendars": self = .source(.calendar)
         case "bills": self = .bills
+        case "months": self = .months
         case "stars": self = .stars
         case "starshistory": self = .starsHistory
         case "chores": self = .chores
@@ -116,6 +117,7 @@ enum SettingsScreen: Hashable {
         case .voice: VoiceSettingsView()
         case .source(let id): ConnectorView(manifest: ConnectorManifest.manifest(for: id))
         case .bills: BillsView()
+        case .months: MoneyMonthsView()
         case .stars: StarsSettingsView()
         case .starsHistory: StarsHistoryView()
         case .chores: ChildChoresView(person: "Pip")

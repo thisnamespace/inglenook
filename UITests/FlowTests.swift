@@ -227,6 +227,33 @@ final class FlowTests: FlowTestCase {
         snap("Bills with money open")
     }
 
+    /// Monthly totals: this month is so far, since the card's statement is missing, last month is whole, a
+    /// budget says what is left, and What Inglenook knows lists the months and deletes them all.
+    @MainActor
+    func testAMonthShowsItsTotalsAndBudgets() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedBills", "-InglenookSeedMonths", "-InglenookOpenSettings", "months"])
+        XCTAssertTrue(app.navigationBars["Months and budgets"].waitForExistence(timeout: 8), "Months and budgets didn't open.")
+        XCTAssertTrue(text(containing: "spent so far").waitForExistence(timeout: 5), "A month with a card missing doesn't say so far.")
+        XCTAssertTrue(text(containing: "Puffin card has no statement in").exists, "It doesn't say which account is missing.")
+        snap("This month so far")
+        XCTAssertTrue(find(text(containing: "left of £400"), swipes: 8), "The food budget doesn't say what is left.")
+        XCTAssertTrue(find(text(containing: "Council tax"), swipes: 8), "The bills due aren't on the month.")
+        snap("Budgets and bills due")
+        reach(app.buttons["money-budgets"].firstMatch)
+        XCTAssertTrue(app.navigationBars["Budgets"].waitForExistence(timeout: 5))
+        snap("Budgets")
+        app.buttons["Cancel"].firstMatch.tap()
+
+        openSettings()
+        reach(button(startingWith: "What Inglenook knows"))
+        let all = app.buttons["Delete every month and budget"].firstMatch
+        XCTAssertTrue(find(all, swipes: 20), "What Inglenook knows doesn't list the monthly totals.")
+        snap("Monthly totals in What Inglenook knows")
+        all.tap()
+        app.buttons["Delete all"].firstMatch.tap()
+        XCTAssertTrue(all.waitForNonExistence(timeout: 5), "The totals are still listed after Delete all.")
+    }
+
     /// A child's own screen, from the Board: today's chores, and stars traded for a reward the
     /// parents made, then put back with Undo. Face ID isn't asked for in test mode.
     @MainActor

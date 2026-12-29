@@ -36,6 +36,7 @@ struct BillsView: View {
         let items = DueRules.items(in: open, extras: model.billNotes)
         let page = BillsPage.build(items, now: Date(), calendar: .current)
         List {
+            StatementReminderSection { if model.moneyIsLocked { moneySheet = .unlock } else { readingStatement = true } }
             if !model.remindersOn {
                 Section { SourceOffRows(id: .reminders) }
                 .lookRows()
@@ -82,6 +83,11 @@ struct BillsView: View {
                 typing
                 adding
             }
+            Section {
+                NavigationLink { MoneyMonthsView() } label: { Label("Months and budgets", systemImage: "chart.bar.doc.horizontal") }
+                    .accessibilityIdentifier("bills-months")
+            }
+            .lookRows()
         }
         .pushedTitle("Bills and renewals")
         .toolbar {
@@ -197,8 +203,8 @@ struct BillsView: View {
             } else {
                 AllowWritingRows(id: .reminders)
             }
-            // A file handed over, as Capture reads one: read on the device and dropped when its
-            // sheet closes, with nothing kept and nothing sent.
+            // A file handed over, as Capture reads one: read on the device and dropped when its sheet
+            // closes, with nothing sent, and only the monthly totals kept if the person says so.
             if model.captureOn, !model.moneyIsLocked {
                 Button("Read a bank statement", systemImage: "doc.text.magnifyingglass") { readingStatement = true }
             }
@@ -590,6 +596,7 @@ struct BillsTodaySection: View {
     var body: some View {
         let _ = model.tickMoments
         let lines = model.billsComingUp
+        StatementReminderSection()
         if !lines.isEmpty {
             Section {
                 ForEach(lines.prefix(3)) { line in

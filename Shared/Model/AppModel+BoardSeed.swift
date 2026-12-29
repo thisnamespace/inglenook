@@ -56,6 +56,7 @@ enum BoardSeed {
         vault.stars.save("Pip", for: trip)
         vault.weekCycle.on = true
         if hasBills { vault.due = billNotes }
+        if MoneyMonthsSeed.isOn { MoneyMonthsSeed.add(to: &vault, now: now) }
         if hasExtras { vault = extras(vault, now: now) }
         if isQuiet {
             vault.meals = .empty

@@ -76,7 +76,7 @@ struct MoneyLockView: View {
             }
             Section {
                 HowThisWorksLink("What this protects", paragraphs: [
-                    "Prices and totals are kept in a file of their own, sealed with a key that needs both your PIN or password and this device. Your passcode doesn't open it.",
+                    "Prices, monthly totals and budgets are kept in a file of their own, sealed with a key that needs both your PIN or password and this device. Your passcode doesn't open it.",
                     "A bill's name and date are in Apple's Reminders, so anyone who can open Reminders can still see those.",
                     "A deleted bill's price goes a month after the bill does, in case the bill comes back.",
                     "After 5 wrong tries you wait longer each time. After 10 the PIN or password stops and you need the recovery code\(AppModel.biometricsName.map { " or " + $0 } ?? ""). Wrong tries never delete anything.",
@@ -91,7 +91,7 @@ struct MoneyLockView: View {
         .confirmationDialog("Turn the money lock off?", isPresented: $turningOff, titleVisibility: .visible) {
             Button("Turn off") { attempt { try model.unlockMoneyForGood() } }
         } message: {
-            Text("Prices go back with the rest of what Inglenook keeps, and show whenever Inglenook is open.")
+            Text("Prices, monthly totals and budgets go back with the rest of what Inglenook keeps, and show whenever Inglenook is open.")
         }
         .confirmationDialog("Set the lock aside?", isPresented: $settingAside, titleVisibility: .visible) {
             Button("Set it aside") { Task { await model.setLockedMoneyAside() } }
@@ -101,7 +101,7 @@ struct MoneyLockView: View {
         .confirmationDialog("Delete the locked prices?", isPresented: $deleting, titleVisibility: .visible) {
             Button("Delete for good", role: .destructive) { Task { await model.deleteLockedMoney() } }
         } message: {
-            Text("Every price behind the lock goes and can't be brought back. Your bills, their dates and everything else stay.")
+            Text("Every price, monthly total and budget behind the lock goes and can't be brought back. Your bills, their dates and everything else stay.")
         }
     }
 

@@ -3,17 +3,20 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 // Read a bank statement, opened from Bills (roadmap stage 4, M8). The file is read on this device
-// and held in this sheet's memory only: closing the sheet drops it. Nothing is kept in the vault,
-// nothing is sent, and no brain sees a line or an amount (rules 1, 4 and 6).
+// and held in this sheet's memory only: closing the sheet drops it. The month's totals are kept only if the
+// person says so (`KeepTotalsSection`). Nothing is sent, and no brain sees a line or an amount (rules 1, 4 and 6).
 
 /// A CSV or PDF statement the person chooses, added up by month and checked against Bills.
 struct StatementView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppModel.self) private var model
     /// The family's bills and renewals, to check the statement against.
     let bills: [DueItem]
 
     @State private var sitting = StatementSitting()
     @State private var corrections: [String: MoneyCategory] = [:]
+    @State private var keeping = KeepingTotals()
+    @State private var moneySheet: MoneySheet?
     @State private var month: MoneyMonth?
     @State private var importing = false
     @State private var reading = false
@@ -21,9 +24,10 @@ struct StatementView: View {
     @State private var error: String?
 
     /// Every statement's lines, each payment counted once, transfers between the family's own
-    /// accounts marked.
+    /// accounts, by the names given to them, marked.
     private var payments: [Payment] {
-        PaymentDedupe.merge(sitting.statements.map { TransferRule.standard.apply(to: $0) }.flatMap(Payment.from))
+        let accounts = (model.moneyMonths?.accounts ?? []) + keeping.names.values
+        return PaymentDedupe.merge(sitting.statements.map { MoneyMonths.markingOwn($0, accounts: accounts) }.flatMap(Payment.from))
     }
 
     var body: some View {
@@ -35,6 +39,7 @@ struct StatementView: View {
                 choosing
                 ForEach(Array(sitting.statements.enumerated()), id: \.offset) { index, statement in
                     statementSection(statement, number: index + 1)
+                    KeepTotalsSection(statement: statement, index: index, corrections: corrections, keeping: $keeping, sheet: $moneySheet)
                 }
                 if let shown {
                     breakdown(MonthBreakdown.build(payments, month: shown, bills: bills, today: StatementDay(Date(), calendar: .current),
@@ -53,6 +58,7 @@ struct StatementView: View {
             .fileImporter(isPresented: $importing, allowedContentTypes: Self.types, allowsMultipleSelection: true) { result in
                 Task { await read(result) }
             }
+            .moneySheet($moneySheet)
         }
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 520)
@@ -77,7 +83,7 @@ struct StatementView: View {
             if let notice { NoticeRow(notice, kind: .done) }
             if let error { NoticeRow(error, kind: .problem) }
         } footer: {
-            FooterText("Inglenook reads the statement on this device and holds it only while this is open. Closing it drops the statement: nothing is kept or sent, and no AI sees it. Card numbers are cut to their last four digits.")
+            FooterText("Inglenook reads the statement on this device and holds it only while this is open. Closing it drops the statement, and only the monthly totals you choose to keep stay. Nothing is sent, and no AI sees it. Card numbers are cut to their last four digits.")
         }
         .lookRows()
     }
