@@ -13,7 +13,7 @@ extension AppModel {
 
     /// This phone's id for each chore, by the identifier every phone knows it by. Never one in an Only
     /// me list, so what it is worth stays here.
-    private var familyChores: [String: String] {
+    var familyChores: [String: String] {
         Dictionary(reminders.filter { $0.isChore && !vault.onlyMe.isPrivate($0) }.compactMap { chore in
             chore.externalID.map { ($0, chore.id) }
         }, uniquingKeysWith: { first, _ in first })

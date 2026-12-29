@@ -71,6 +71,8 @@ extension AppModel {
         // Meals changed here since the last sync, if meals are shared, except what waits for a tap.
         let meals = vault.meals
         let keptBack = family.shareMealChanges(meals, people: FamilyMealPeople(vault.profiles))
+        let stickers = vault.stickers, stickerPeople = FamilyStickerPeople(vault.profiles)
+        family.shareStickers(stickers, stars: vault.stars, people: stickerPeople, marks: familyMarks)
         let report = await family.sync(over: transport, marks: familyMarks)
         familyActivity.syncing = false
         // CloudKit made the requests itself, so this line is how they are listed (rule 1). Held in
@@ -88,8 +90,12 @@ extension AppModel {
         var latest = vault.meals
         family.receiveMeals(into: &latest, sharedFrom: meals, people: FamilyMealPeople(vault.profiles))
         let mealsChanged = latest != vault.meals
+        var book = vault.stickers, stars = vault.stars
+        family.receiveStickers(into: &book, stars: &stars, sharedFrom: stickers, people: stickerPeople, chores: familyChores)
         update { vault in
             vault.family = family
+            vault.stickers = book
+            vault.stars = stars
             if mealsChanged { vault.meals = latest }
             // Conversations the other adults shared, under Family in Past conversations.
             if let replica = family.replica { vault.conversations.receive(from: replica, keep: vault.app.keepConversations, now: Date()) }
