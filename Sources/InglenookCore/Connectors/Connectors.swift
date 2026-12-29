@@ -37,6 +37,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     /// The parts of the vault kept in step between one person's own devices, sealed, through their own
     /// iCloud (stage 3, Michael's answer 84, 27 Dec 2026). Planned: it can't be switched on yet.
     case ownDevices
+    /// Drawing a sticker the pack hasn't got, with Claude on the user's own key (29 Dec 2026).
+    case newStickers
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -151,7 +153,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: true, status: .ready, maxCloudVisibility: .none),
         ConnectorManifest(
             id: .family, name: "Family",
-            reads: "What your family shares with you: members, adults and children, whose calendar or list is whose, who does each chore, children's stars, a child's collection if it is switched on, who an event is for, meals, recipes and who eats elsewhere if you both switch that on, facts marked shared, the family's settings (Home Assistant's address, shops, staples, stars, rewards and week names), and \"please add this\" requests",
+            reads: "What your family shares with you: members, adults and children, whose calendar or list is whose, who does each chore, children's stars, their stickers, themes and paths to a reward if you switch that on, a child's collection if it is switched on, who an event is for, meals, recipes and who eats elsewhere if you both switch that on, facts marked shared, the family's settings (Home Assistant's address, shops, staples, stars, rewards and week names), and \"please add this\" requests",
             writes: "The items you choose to share, sealed on this device with your family's own keys. Your personal memory is never shared, and neither are profiles, allergies, ages, health details, gift ideas, anything from email or anything marked Only me.",
             // Sent through iCloud (CloudKit), which iOS runs itself, so there is no host for NetworkGuard.
             // Only sealed items go: Apple sees sizes and times, never the contents. No Inglenook server.
@@ -252,12 +254,19 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .ownDevices, name: "Your devices",
-            reads: "The parts of the vault your own devices keep in step, as each of them sends them: memory, skills (each arrives as a proposal for your yes), profiles, whose calendar or list is whose, calendars hidden and who owns an event, Only me, check-ins, Sit with me sessions, stars, days out, bills, meals, gift ideas, collections, and your settings for voice, look, travel, the week, the briefing and nudges",
+            reads: "The parts of the vault your own devices keep in step, as each of them sends them: memory, skills (each arrives as a proposal for your yes), profiles, whose calendar or list is whose, calendars hidden and who owns an event, Only me, check-ins, Sit with me sessions, stars and stickers, days out, bills, meals, gift ideas, collections, and your settings for voice, look, travel, the week, the briefing and nudges",
             writes: "Those parts, sealed on this device with a key only your approved devices hold, in your own iCloud's private database. Never your grants, brain choices or keys, the Home Assistant token, the Sent log, conversations, where you were or which profile is you",
             // Sent through iCloud (CloudKit), which iOS runs itself, so there is no host for NetworkGuard.
             // Only sealed records go: Apple sees sizes and times, never the contents. Each sync is a
             // Sent log line (`OwnDeviceSyncReport.sentLog`). No brain is shown it as a source.
-            hosts: [], userSuppliedHost: false, status: .planned, maxCloudVisibility: .none)
+            hosts: [], userSuppliedHost: false, status: .planned, maxCloudVisibility: .none),
+        ConnectorManifest(
+            id: .newStickers, name: "New stickers",
+            reads: "Nothing of yours. With it on, the few words you type for a new sticker, such as \"a purple dragon\", go to Claude on your own key. The screen shows those words first, and nothing else goes: no name, age, place or reason",
+            writes: "In the vault: a drawing you tap Use it on, with the words that asked for it, to delete in What Inglenook knows",
+            // One host, with a guard of its own (`Vault.newStickersGuard`). No brain is shown a chore, a
+            // sticker or a child, and what comes back can only be plain shapes (`StickerDrawing`).
+            hosts: [StickerArtist.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read)
     ]
 
     /// Where a weather look-up goes, as the Sent log names it.
