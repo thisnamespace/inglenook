@@ -75,6 +75,10 @@ struct StatementView: View {
                 if !work.unsorted.isEmpty {
                     Section {
                         ForEach(work.unsorted.prefix(12)) { PlaceRow(place: $0, sort: sort) }
+                        NavigationLink { PlaceSortingView(places: work.unsorted, payments: work.payments, use: sort) } label: {
+                            Label("Ask AI to suggest", systemImage: "sparkles")
+                        }
+                        .accessibilityIdentifier("places-suggest")
                         if work.unsorted.count > 12 { Text("\(work.unsorted.count - 12) more, once these are done.").foregroundStyle(Brand.inkMuted) }
                     } header: {
                         SectionHeader("What kind of place is this?")
@@ -123,7 +127,7 @@ struct StatementView: View {
             if let notice { NoticeRow(notice, kind: .done) }
             if let error { NoticeRow(error, kind: .problem) }
         } footer: {
-            FooterText("Inglenook reads the statement on this device and holds it only while this is open. Closing it drops the statement, and only the monthly totals you choose to keep stay. Nothing is sent, and no AI sees it. Card numbers are cut to their last four digits.")
+            FooterText("Inglenook reads the statement on this device and holds it only while this is open. Closing it drops the statement, and only what you choose to keep stays. Nothing is sent, and no AI sees it unless you ask one what kind of place a name is. Card numbers are cut to their last four digits.")
         }
         .lookRows()
     }
@@ -148,8 +152,12 @@ struct StatementView: View {
 
     /// Its category from now on, in every month read and on later statements (`MoneyMonths.sort`).
     private func sort(_ place: String, as category: MoneyCategory) {
-        corrections[place] = category
-        do { try model.changeMoneyMonths { $0.sort(place, as: category) } } catch { self.error = error.localizedDescription }
+        sort([place: category])
+    }
+
+    private func sort(_ places: [String: MoneyCategory]) {
+        corrections.merge(places) { $1 }
+        do { try model.sortPlaces(places, bills: listed) } catch { self.error = error.localizedDescription }
     }
 
     private func statementSection(_ statement: Statement, number: Int) -> some View {

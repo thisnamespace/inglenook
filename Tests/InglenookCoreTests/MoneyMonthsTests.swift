@@ -424,7 +424,7 @@ import Testing
     /// a reason.
     @Test func onlyTheseFilesCanReachThem() throws {
         let allowed: Set<String> = [
-            "MoneyMonths.swift", "MoneyLock.swift", "Savings.swift", "MoneyHabits.swift", "StatementWork.swift", "Vault.swift", "VaultOpening.swift",
+            "MoneyMonths.swift", "MoneyLock.swift", "Savings.swift", "MoneyHabits.swift", "StatementWork.swift", "PaymentBook.swift", "SpendingMonth.swift", "MoneySpendingViews.swift", "Vault.swift", "VaultOpening.swift",
             "AppModel+Money.swift", "AppModel+Backup.swift", "MoneyMonthsSeed.swift", "AppModel+BoardSeed.swift",
             // The invented family on a test simulator, in a debug build only.
             "TestHousehold.swift",

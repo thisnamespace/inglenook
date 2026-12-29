@@ -9,9 +9,11 @@ public enum MoneyCategory: String, Sendable, Hashable, CaseIterable, Identifiabl
     case subscriptions
     case transport
     case shopping
+    case technology
     case health
     case children
     case leisure
+    case holidays
     case cash
     case fees
     case transfers
@@ -28,9 +30,11 @@ public enum MoneyCategory: String, Sendable, Hashable, CaseIterable, Identifiabl
         case .subscriptions: "Subscriptions"
         case .transport: "Getting about"
         case .shopping: "Shopping"
+        case .technology: "Tech"
         case .health: "Health"
         case .children: "Children"
         case .leisure: "Days out and hobbies"
+        case .holidays: "Holidays and travel"
         case .cash: "Cash"
         case .fees: "Fees and interest"
         case .transfers: "Between your accounts"
@@ -49,6 +53,11 @@ public enum PayeeRules {
     static let words: [(MoneyCategory, [String])] = [
         (.groceries, ["corner shop", "supermarket", "grocer", "greengrocer", "butcher", "baker", "bakery", "farm shop", "market", "food hall",
                       "tesco", "sainsbury", "asda", "morrisons", "waitrose", "aldi", "lidl", "co op", "coop", "iceland", "ocado"]),
+        // Before eating out, whose "inn" and "bar" are in some of their names.
+        (.holidays, ["hotel", "hotels", "premier inn", "travelodge", "holiday inn", "airbnb", "booking com", "airlines", "airways", "airport", "easyjet",
+                     "ryanair", "jet2", "ferry", "ferries", "eurostar", "campsite", "camping", "caravan", "holiday", "holidays"]),
+        (.technology, ["currys", "electronics", "computer", "computers", "computing", "laptops", "camera", "cameras", "software", "hosting", "domains",
+                       "ebuyer", "overclockers", "scan computers", "phone shop", "apple store"]),
         (.eatingOut, ["cafe", "coffee", "restaurant", "pizza", "pub", "inn", "bistro", "kitchen", "takeaway", "chippy",
                       "fish and chips", "burger", "deli", "tea room", "bar"]),
         (.household, ["energy", "electric", "gas", "water", "council", "insurance", "mobile", "broadband", "telecom",

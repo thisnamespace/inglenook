@@ -35,6 +35,8 @@ public struct MoneyStore: Codable, Sendable, Hashable {
     public private(set) var bills: [UUID: Amounts] = [:]
     /// The monthly totals and budgets. Optional, so a store made before them opens.
     public var months: MoneyMonths?
+    /// Every payment on the statements kept (`PaymentBook`). Nowhere but here: turning the lock off deletes them.
+    public var payments: PaymentBook?
     /// When each amount no bill has was first seen to be, so it goes a month later.
     private var unusedSince: [UUID: Date]?
 

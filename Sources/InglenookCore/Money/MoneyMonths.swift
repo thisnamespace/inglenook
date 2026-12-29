@@ -141,6 +141,8 @@ public struct MoneyMonths: Codable, Sendable, Hashable {
 
         /// The first for this account, beside others already in.
         public let joinsOthers: Bool
+        /// The days its totals were kept for.
+        let covered: [ClosedRange<StatementDay>]
 
         /// "Kept November 2026 and December 2026 for Puffin card." Statements kept before the account had a
         /// name may have counted a payment to it as spent, and only sharing them again puts that right.
@@ -181,7 +183,7 @@ public struct MoneyMonths: Codable, Sendable, Hashable {
         next.parts.removeAll { marks.contains($0.statement) }
         let again = next.parts.count < parts.count
         let payments = Payment.from(Self.markingOwn(statement, accounts: accounts + others + [name]))
-        var added: [MoneyMonth] = [], tookPlace = false, newDaysOnly = false
+        var added: [MoneyMonth] = [], covered: [ClosedRange<StatementDay>] = [], tookPlace = false, newDaysOnly = false
         var month = MoneyMonth(first)
         while month <= MoneyMonth(last) {
             var from = month == MoneyMonth(first) ? first.day : 1
@@ -207,6 +209,9 @@ public struct MoneyMonths: Codable, Sendable, Hashable {
                 }
                 next.parts.append(Part(account: name, month: month, first: from, last: to, totals: totals.filter { $0.value != 0 }, statement: mark))
                 added.append(month)
+                if let start = StatementDay(year: month.year, month: month.month, day: from), let end = StatementDay(year: month.year, month: month.month, day: to) {
+                    covered.append(start...end)
+                }
             }
             guard month.next > month else { break }
             month = month.next
@@ -214,7 +219,7 @@ public struct MoneyMonths: Codable, Sendable, Hashable {
         guard !added.isEmpty else { throw Problem.nothingNew(name) }
         self = next
         return Kept(account: name, months: added, again: again, tookPlace: tookPlace, newDaysOnly: newDaysOnly,
-                    joinsOthers: joinsOthers)
+                    joinsOthers: joinsOthers, covered: covered)
     }
 
     /// What `keep` would say, before anything is kept: a clash with what is in, or why it can't be. Nil for
@@ -277,6 +282,24 @@ public struct MoneyMonths: Codable, Sendable, Hashable {
     static func fingerprint(_ statement: Statement, salt: Data) -> String {
         let code = HMAC<SHA256>.authenticationCode(for: Data(StatementFingerprint(statement).value.utf8), using: SymmetricKey(data: salt))
         return Data(code).base64EncodedString()
+    }
+
+    /// Each month's totals from its payments, where those are kept, in the categories as they are now. A month
+    /// kept before payments were stays as it was.
+    mutating func addUpAgain(_ payments: [Payment], bills: [DueItem]) {
+        let categories = SpendingMonth.categories(for: payments, bills: bills, kept: self)
+        let byAccount = Dictionary(grouping: payments) { ($0.origin.account ?? "").lowercased() }
+        parts = parts.map { part in
+            let theirs = (byAccount[part.account.lowercased()] ?? []).filter { part.month.contains($0.day) && (part.first...part.last).contains($0.day.day) }
+            guard !theirs.isEmpty else { return part }
+            var totals: [String: Int] = [:]
+            for payment in theirs {
+                let category = categories[PaymentKey.payee(payment.payee)] ?? PayeeRules.guess(payment)
+                guard category != .transfers else { continue }
+                totals[category.rawValue, default: 0] += category == .moneyIn ? payment.pence : -payment.pence
+            }
+            return Part(id: part.id, account: part.account, month: part.month, first: part.first, last: part.last, totals: totals.filter { $0.value != 0 }, statement: part.statement)
+        }
     }
 
     // MARK: Payments that aren't regular

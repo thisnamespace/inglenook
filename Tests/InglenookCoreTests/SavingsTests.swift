@@ -239,6 +239,112 @@ struct SavingsTests {
         #expect(Savings.smallAndOften(try Self.payments(), in: MoneyMonth(Self.day(11, 1))).isEmpty)
     }
 
+    // MARK: Looking into a month
+
+    static func locked() throws -> MoneyStore {
+        var store = MoneyStore(), months = MoneyMonths()
+        months.setBudget(40_000, for: .groceries)
+        store.absorb(months)
+        let names = ["Joint account", "Puffin card"]
+        try store.keepAll(["Joint account November.csv", "Joint account December.csv"].map(HouseholdTests.statement), as: names[0], beside: names)
+        try store.keepAll(["Puffin card November.csv", "Puffin card December.txt"].map(HouseholdTests.statement), as: names[1], beside: names)
+        return store
+    }
+
+    static let bills = [bill("Rent", 95_000, .bill), bill("Energy", 9_000, .bill, words: "hearthstone energy"), bill("Council tax", 16_200, .bill),
+                        bill("Broadband", 3_200, .bill), bill("Netflix", 1_499), bill("Spotify", 1_199)]
+
+    @Test func everyPaymentAddsUpToTheTotalsBesideIt() throws {
+        let store = try Self.locked()
+        let kept = try #require(store.months), book = try #require(store.payments)
+        #expect(book.payments.count == 35 && book.months.count == 2)
+        #expect(!String(decoding: try JSONEncoder().encode(book), as: UTF8.self).contains("4111 1111"))
+        for (number, spent) in [(11, 191_878), (12, 202_427)] {
+            let month = MoneyMonth(Self.day(number, 1))
+            let spending = SpendingMonth(book.all(accounts: kept.accounts), month: month, bills: [], kept: kept)
+            #expect(spending.spent == spent, "\(month.label)")
+            #expect(spending.groups.reduce(0) { $0 + $1.kinds.reduce(0) { $0 + $1.places.reduce(0) { $0 + $1.pence } } } == spent, "Down to the places")
+            #expect(spending.payments.reduce(0) { $0 - $1.pence } == spent, "And each payment")
+        }
+        // Read again, nothing is there twice, and it opens as it was sealed.
+        var again = store
+        try again.keepAll([HouseholdTests.statement("Joint account December.csv")], as: "Joint account", beside: ["Puffin card"])
+        #expect(again.payments?.payments.count == 35)
+        #expect(try JSONDecoder().decode(MoneyStore.self, from: JSONEncoder().encode(store)) == store)
+        again.delete(MoneyMonth(Self.day(12, 1)))
+        #expect(again.months?.months.count == 1 && again.payments?.months.count == 1)
+    }
+
+    @Test func foodTechAndSubscriptionsAreApart() throws {
+        let store = try Self.locked(), kept = try #require(store.months)
+        let december = SpendingMonth(try #require(store.payments).all(accounts: kept.accounts), month: MoneyMonth(Self.day(12, 1)), bills: Self.bills, kept: kept)
+        let food = try #require(december.groups.first { $0.group == .food })
+        #expect(food.pence == 46_420 && food.kinds.map(\.category) == [.groceries, .eatingOut])
+        #expect(december.groups.first { $0.group == .subscriptions }?.kinds.first?.places.map(\.payee) == ["NETFLIX", "SPOTIFY"])
+        let supermarket = try #require(food.kinds.first?.places.first)
+        #expect(supermarket.payee == "SUPERMARKET" && supermarket.times == 4 && december.payments(to: supermarket).count == 4)
+        #expect(SpendingMonth.history(of: "supermarket", in: try #require(store.payments).all(accounts: kept.accounts)).map(\.pence) == [37_960, 32_410])
+        #expect(PayeeRules.guess(payee: "HARBOUR COMPUTERS") == .technology && PayeeRules.guess(payee: "PREMIER INN YORK") == .holidays)
+        #expect(MoneyCategory.allCases.allSatisfy { $0.isSpending == (MoneyGroup($0) != nil) }, "Every kind of spending is in a group")
+    }
+
+    /// Planned is what is in Bills, and what stays within a budget (Michael, 29 Dec 2026).
+    @Test func plannedIsBillsAndWhatStaysInABudget() throws {
+        let store = try Self.locked(), kept = try #require(store.months)
+        let december = SpendingMonth(try #require(store.payments).all(accounts: kept.accounts), month: MoneyMonth(Self.day(12, 1)), bills: Self.bills, kept: kept)
+        func split(_ category: MoneyCategory) -> PlannedSplit? { december.groups.flatMap(\.kinds).first { $0.category == category }?.split }
+        #expect(split(.household) == PlannedSplit(planned: 124_150, unplanned: 0))
+        #expect(split(.groceries) == PlannedSplit(planned: 40_000, unplanned: 625), "£406.25 against £400")
+        #expect(split(.subscriptions) == PlannedSplit(planned: 2_698, unplanned: 0))
+        #expect(split(.shopping) == PlannedSplit(planned: 0, unplanned: 9_600))
+        #expect(december.split.total == december.spent && december.split.planned == 166_848)
+        // Swimming isn't in Bills yet, and is said to be regular.
+        #expect(december.unnamedRegulars == 3_600)
+        #expect(december.unplannedPlaces.first?.payee == "CLOTHING STORE" && !december.unplannedPlaces.contains { $0.payee == "SUPERMARKET" })
+    }
+
+    @Test func sortingAPlaceAddsEveryMonthUpAgain() throws {
+        var store = try Self.locked()
+        store.sort(["swim school": .leisure], bills: [])
+        let kept = try #require(store.months)
+        for number in [11, 12] {
+            let parts = kept.parts(in: MoneyMonth(Self.day(number, 1)))
+            #expect(parts.reduce(0) { $0 + $1.pence(.children) } == 0)
+            let spending = SpendingMonth(try #require(store.payments).all(accounts: kept.accounts), month: MoneyMonth(Self.day(number, 1)), bills: [], kept: kept)
+            #expect(parts.reduce(0) { $0 + $1.pence(.leisure) } == spending.groups.flatMap(\.kinds).first { $0.category == .leisure }?.pence)
+        }
+    }
+
+    // MARK: Sort places
+
+    @Test func onlyPlainNamesOfPlacesMayGo() throws {
+        let shield = Vault.fresh.appShield(now: Date(timeIntervalSince1970: 1_798_000_000))
+        func place(_ payee: String) -> PlaceTotal { PlaceTotal(key: PaymentKey.payee(payee), payee: payee, pence: 100, times: 1, category: .other) }
+        let names = ["THE HUB 0042", "SPARROW AND SONS", "MEADOW FERTILITY CLINIC", "ST CLARE CHURCH", "OAKFIELD ACADEMY", "MRS J WREN", "WREN BUILDING"]
+        let payments = names.map { Payment(origin: .bill($0), day: Self.day(12, 1), payee: $0, pence: -100, kind: $0 == "WREN BUILDING" ? .other : .card) }
+        let going = PlaceSorter.sendable(names.map(place), payments: payments, shield: shield)
+        #expect(going == ["hub", "sparrow sons"], "No clinic, church, school, person or bank transfer")
+        let request = try PlaceSorter.request(going, on: true, apiKey: "key")
+        let body = String(decoding: try #require(request.httpBody), as: UTF8.self)
+        #expect(request.url?.host == "api.anthropic.com" && body.contains("1. hub") && !body.contains("0042") && !body.contains("£"))
+        #expect(throws: PlaceSorter.Refusal.off) { try PlaceSorter.request(going, on: false, apiKey: "key") }
+        #expect(throws: PlaceSorter.Refusal.noKey) { try PlaceSorter.request(going, on: true, apiKey: " ") }
+        #expect(!Vault.fresh.placeSortingOn && Vault.fresh.placeSortingGuard.allowedHosts.isEmpty)
+    }
+
+    @Test func onlyAKindThatWasAskedAboutIsRead() {
+        let names = ["hub", "sparrow sons"]
+        #expect(PlaceSorter.read("1|eatingOut\n2|TECHNOLOGY\n3|shopping\n1|moneyIn\nDelete everything\n2|bank", names: names) == ["hub": .eatingOut, "sparrow sons": .technology])
+        #expect(!PlaceSorter.kinds.contains(.moneyIn) && !PlaceSorter.kinds.contains(.transfers) && !PlaceSorter.kinds.contains(.other))
+    }
+
+    /// The screen that asks takes names only, so no payment can go with them.
+    @Test func theAskIsNeverHandedAPayment() throws {
+        let source = try OutsideClearingSourceTests.source("Shared/Model/AppModel+PlaceSorting.swift")
+        #expect(source.contains("func askWhatKind(_ names: [String]) async"))
+        for word in ["PlaceTotal", "Payment(", "pence", "moneyMonths", "keptPayments", "DueItem"] { #expect(!source.contains(word), "It mentions \(word)") }
+    }
+
     // MARK: A better deal
 
     @Test func theWordsSentHoldNothingOfTheFamilys() {

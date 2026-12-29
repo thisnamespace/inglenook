@@ -41,7 +41,7 @@ public struct StatementWork: Sendable {
                 month chosen: MoneyMonth?, today: StatementDay?, calendar: Calendar = .current) {
         let payments = PaymentDedupe.merge(statements.map { MoneyMonths.markingOwn($0, accounts: kept.accounts + accounts) }.flatMap(Payment.from))
         let months = MonthBreakdown.months(in: payments)
-        let categories = kept.learned(for: payments).merging(corrections) { $1 }
+        let categories = SpendingMonth.categories(for: payments, bills: bills, kept: kept).merging(corrections) { $1 }
         self.payments = payments
         self.months = months
         self.categories = categories
@@ -106,6 +106,8 @@ extension MoneyMonths {
         /// Statements with nothing new in them.
         public let skipped: Int
         public let text: String
+        /// The days kept from each statement, by its place in the list.
+        let covered: [Int: [ClosedRange<StatementDay>]]
     }
 
     /// Keeps each statement in turn. One that is already in is passed over; anything else stops it all, and
@@ -115,14 +117,16 @@ extension MoneyMonths {
                                  corrections: [String: MoneyCategory] = [:]) throws -> KeptMany {
         if statements.count == 1 {
             let done = try keep(statements[0], as: account, beside: others, corrections: corrections)
-            return KeptMany(account: done.account, months: done.months.count, skipped: 0, text: done.text)
+            return KeptMany(account: done.account, months: done.months.count, skipped: 0, text: done.text, covered: [0: done.covered])
         }
         var next = self, months = Set<MoneyMonth>(), skipped = 0, name = account, joins = false
         var refusal: Error?
-        for statement in statements {
+        var covered: [Int: [ClosedRange<StatementDay>]] = [:]
+        for (index, statement) in statements.enumerated() {
             do {
                 let done = try next.keep(statement, as: account, beside: others, corrections: corrections)
                 months.formUnion(done.months)
+                covered[index] = done.covered
                 name = done.account
                 joins = joins || done.joinsOthers
             } catch let problem as Problem {
@@ -138,6 +142,6 @@ extension MoneyMonths {
         var text = "Kept \(months.count) \(months.count == 1 ? "month" : "months") for \(name), \(first.label) to \(last.label)."
         if skipped > 0 { text += " \(skipped) \(skipped == 1 ? "statement was" : "statements were") in already." }
         if joins { text += " If you pay money into it from an account kept earlier, share that account's statements again so the payments aren't counted as spending." }
-        return KeptMany(account: name, months: months.count, skipped: skipped, text: text)
+        return KeptMany(account: name, months: months.count, skipped: skipped, text: text, covered: covered)
     }
 }

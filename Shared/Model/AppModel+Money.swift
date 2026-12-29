@@ -84,6 +84,53 @@ extension AppModel {
         return result
     }
 
+    // MARK: Every payment
+
+    /// Every payment kept, while money is open. Nil with no money lock, since nothing but its file may hold them.
+    var keptPayments: PaymentBook? {
+        #if DEBUG
+        if isUITest, MoneyMonthsSeed.withPayments { return MoneyMonthsSeed.book }
+        #endif
+        return moneyOpen?.store.payments
+    }
+
+    /// Keeps statements' totals, and with the money lock on every payment too, in one save.
+    func keepStatements(_ statements: [Statement], as account: String, beside others: [String], corrections: [String: MoneyCategory]) throws -> MoneyMonths.KeptMany {
+        guard var open = moneyOpen else {
+            return try changeMoneyMonths { try $0.keepAll(statements, as: account, beside: others, corrections: corrections) }
+        }
+        let done = try open.store.keepAll(statements, as: account, beside: others, corrections: corrections)
+        try saveMoney(open)
+        moneyOpen = open
+        return done
+    }
+
+    /// Remembers what kind of place each of these is, and adds the kept months up again.
+    func sortPlaces(_ places: [String: MoneyCategory], bills: [DueItem]) throws {
+        guard var open = moneyOpen else {
+            return try changeMoneyMonths { kept in places.forEach { kept.sort($0.key, as: $0.value) } }
+        }
+        open.store.sort(places, bills: bills)
+        try saveMoney(open)
+        moneyOpen = open
+    }
+
+    /// A month's totals, and its payments if they are kept.
+    func deleteMoneyMonth(_ month: MoneyMonth) throws {
+        guard var open = moneyOpen else { return try changeMoneyMonths { $0.delete(month) } }
+        open.store.delete(month)
+        try saveMoney(open)
+        moneyOpen = open
+    }
+
+    /// Every payment, and none of the totals.
+    func deleteKeptPayments() throws {
+        guard var open = moneyOpen else { throw MoneyProblem.notOpen }
+        open.store.payments = nil
+        try saveMoney(open)
+        moneyOpen = open
+    }
+
     // MARK: Opening
 
     /// What Face ID is called on this device, where it is on for money. Nil when it is off or there is none.
