@@ -456,9 +456,8 @@ struct CollectionView: View {
                     }
                     .pickerStyle(.inline)
                 }
-                Section("The export has what you marked bought") {
-                    ShareLink("Export as a spreadsheet", item: CollectionBook(collections: [collection]).exportCSV())
-                }
+                Divider()
+                ShareLink("Export, with what you've bought", item: CollectionBook(collections: [collection]).exportCSV())
                 Button("Delete this collection", systemImage: "trash", role: .destructive) { confirmingDelete = true }
             }
             .accessibilityIdentifier("collection-more")
