@@ -88,12 +88,12 @@ final class FoodPhotoSession {
     func run(_ busy: Busy, _ job: @escaping @MainActor (Int) async -> Void) {
         work?.cancel()
         turn += 1
-        let turn = turn
+        let mine = turn
         self.busy = busy
         note = nil
         work = Task { [weak self] in
-            await job(turn)
-            guard let self, self.isCurrent(turn) else { return }
+            await job(mine)
+            guard let self, self.isCurrent(mine) else { return }
             self.busy = nil
         }
     }

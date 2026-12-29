@@ -159,7 +159,7 @@ struct FoodPhotoTests {
         let made = NSMutableData()
         let destination = try #require(CGImageDestinationCreateWithData(made, "public.jpeg" as CFString, 1, nil))
         let carried: [CFString: Any] = [
-            kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 51.5, kCGImagePropertyGPSLatitudeRef: "N"],
+            kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 51.5, kCGImagePropertyGPSLatitudeRef: "N"] as [CFString: Any],
             kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFModel: "Invented Phone 9"],
             kCGImagePropertyExifDictionary: [kCGImagePropertyExifUserComment: "Dinner at Gran's"]
         ]
