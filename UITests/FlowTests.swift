@@ -40,6 +40,16 @@ final class FlowTests: FlowTestCase {
         app.buttons["Read the idea"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Gift idea"].waitForExistence(timeout: 5))
         snap("Gift idea to check")
+        // The price's number pad has no return key: Done above it puts it away (28 Dec 2026).
+        let price = app.textFields["Price, if you know it"].firstMatch
+        XCTAssertTrue(price.waitForExistence(timeout: 5), "The gift idea has no price.")
+        price.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "No number pad came up.")
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 3), "The number pad has no Done.")
+        snap("Done above the number pad")
+        done.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "Done didn't put the number pad away.")
         app.navigationBars["Gift idea"].buttons["Add"].tap()
         let person = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Priya")).firstMatch
         XCTAssertTrue(person.waitForExistence(timeout: 5), "The idea has nobody to be for.")
@@ -115,20 +125,6 @@ final class FlowTests: FlowTestCase {
         try auditElements(labelled: ["Council tax", "Film service", "MOT", "passport"], on: "Bills and renewals")
         XCTAssertTrue(find(text(containing: "About £")), "The list doesn't say what it comes to.")
         snap("What it comes to")
-
-        // The price's number pad has no return key: Done above it puts it away (28 Dec 2026).
-        let add = app.buttons["Add a bill or renewal"].firstMatch
-        XCTAssertTrue(find(add) || findAbove(add), "Bills and renewals has no Add a bill or renewal.")
-        add.tap()
-        let price = app.textFields["Price in pounds"].firstMatch
-        XCTAssertTrue(find(price), "The bill's form has no price.")
-        price.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "No number pad came up.")
-        let done = app.buttons["Done"].firstMatch
-        XCTAssertTrue(done.waitForExistence(timeout: 3), "The number pad has no Done.")
-        snap("Done above the number pad")
-        done.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "Done didn't put the number pad away.")
     }
 
     /// The money lock: a PIN of its own takes the prices off the list, a wrong one opens nothing, and
