@@ -317,6 +317,8 @@ final class AppModel {
             // "-InglenookSeedCloudBrain" is Claude as the brain with calendars and Memory shown to
             // it, to see the lines that say what a cloud brain is sent.
             if arguments.contains("-InglenookSeedCloudBrain") { vault = Self.seededWithCloudBrain(vault) }
+            // "-InglenookSeedHealthPlan" is a health plan under way, for whoever "-InglenookOwner" names.
+            if arguments.contains("-InglenookSeedHealthPlan") { vault = Self.seededWithHealthPlan(vault) }
             // "-InglenookAnswered calendars,reminders" takes those walk-through questions as
             // answered with what is set, to see a tab as it is after the walk-through.
             if let flag = arguments.firstIndex(of: "-InglenookAnswered"), flag + 1 < arguments.count {
@@ -724,9 +726,10 @@ final class AppModel {
             healthNote = await openHealth(writing: grant.access == .readWrite)
             if healthNote != nil { grant = .off }
         }
-        // Steps and standing: the same, each for its own kind of figure and nothing else.
-        if [.healthSteps, .healthStanding].contains(id) {
+        // Steps, standing, activity and weight: the same, each for its own kind of figure and nothing else.
+        if MovementBrief.read.contains(id) {
             movement.figures = nil
+            movement.plan = nil
             movement.note = grant.access > .off ? await openMovement(id) : nil
             if movement.note != nil { grant = .off }
         }

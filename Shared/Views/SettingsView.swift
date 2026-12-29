@@ -83,7 +83,7 @@ struct ConnectionsView: View {
         // A source with a host, or that reaches the user's own network, goes off the device.
         if !manifest.hosts.isEmpty || manifest.userSuppliedHost { return .beyond }
         switch manifest.id {
-        case .calendar, .reminders, .photos, .health, .healthSteps, .healthStanding, .messages, .mail, .invites, .shortcuts: return .apple
+        case .calendar, .reminders, .photos, .health, .healthSteps, .healthStanding, .healthActivity, .healthWeight, .messages, .mail, .invites, .shortcuts: return .apple
         // Apple Maps gets the start and end of each journey.
         case .travel, .weather, .daysOut: return .beyond
         default: return .own
@@ -112,6 +112,8 @@ struct ConnectionsView: View {
         case .health: "heart"
         case .healthSteps: "shoeprints.fill"
         case .healthStanding: "figure.stand"
+        case .healthActivity: "figure.run"
+        case .healthWeight: "scalemass"
         case .foodLabels: "barcode"
         case .webSearch: "magnifyingglass"
         case .ownDevices: "laptopcomputer.and.iphone"
@@ -277,6 +279,7 @@ struct SettingsView: View {
                     } label: {
                         SettingsRow("Meals", value: RecipesView.count(model.meals.recipes.count), systemImage: "fork.knife", tint: .accentColor)
                     }
+                    HealthPlanSettingsRow()
                     NavigationLink {
                         WeekNamesView()
                     } label: {
@@ -1005,6 +1008,10 @@ struct ConnectorView: View {
                 MovementSourceSection(isOn: grant.access > .off)
             }
 
+            if manifest.id == .healthActivity || manifest.id == .healthWeight {
+                HealthPlanSourceSection()
+            }
+
             if manifest.id == .travel {
                 Section {
                     NavigationLink("Travel settings") { TravelSettingsView() }
@@ -1514,6 +1521,7 @@ struct KnowsView: View {
             EventOwnersKnownSection()
             BillsKnownSection()
             MovementKnownSection()
+            HealthPlanKnownSection()
 
             if model.vault.gifts != .empty || model.vault.collections != .empty {
                 Section {

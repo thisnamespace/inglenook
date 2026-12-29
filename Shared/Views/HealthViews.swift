@@ -21,8 +21,9 @@ struct HealthWeekSection: View {
         let book = model.meals
         let today = MealDay.stamp(Date(), calendar: .current)
         if let person = HealthNutrition.person(in: model.vault.profiles) {
-            let figures = book.tracking.tracking(for: person).figures
-            let entries = days.contains(today) ? HealthNutrition.entries(on: today, person: person.id, in: book) : []
+            // Out of sight while the person has their health numbers hidden (`HealthPlanSettings.numbersHidden`).
+            let figures = model.numbersHidden ? [] : book.tracking.tracking(for: person).figures
+            let entries = days.contains(today) && !model.numbersHidden ? HealthNutrition.entries(on: today, person: person.id, in: book) : []
             let access = model.healthAccess
             if !entries.isEmpty {
                 Section {

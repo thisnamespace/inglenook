@@ -171,6 +171,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Steps and standing: the goal, the afternoon nudge and the reminders to stand (`MovementSettings`).
     /// Never a figure. On this device only: a copy never carries it. Listed in What Inglenook knows (rule 6).
     public var movement: MovementSettings = .off
+    /// A health plan: the goal, the weekly targets and what was chosen with them (`HealthPlanSettings`).
+    /// Never a figure from Apple Health. On this device only, as `movement` is, and listed the same way.
+    public var healthPlan: HealthPlanSettings = .off
     /// What AI added, to look over, and what the family's decisions teach it (`MadeByAIBook`).
     public var madeByAI = MadeByAIBook()
     /// The family this device joined, and what it shares (stage 3, switched off in this build).
@@ -251,7 +254,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case captureInboxKey
         case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, pictureKey, unusedPictures, unreadSections, dueMissing, shield, outings
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI, visitors
-        case family, ownDevices, eventOwnersMissing, seenHere, movement
+        case family, ownDevices, eventOwnersMissing, seenHere, movement, healthPlan
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -331,6 +334,7 @@ public struct Vault: Codable, Sendable, Equatable {
         collections = (try? c.decodeIfPresent(CollectionBook.self, forKey: .collections)) ?? .empty
         madeByAI = (try? c.decodeIfPresent(MadeByAIBook.self, forKey: .madeByAI)) ?? MadeByAIBook()
         movement = (try? c.decodeIfPresent(MovementSettings.self, forKey: .movement)) ?? .off
+        healthPlan = (try? c.decodeIfPresent(HealthPlanSettings.self, forKey: .healthPlan)) ?? .off
         family = try? c.decodeIfPresent(FamilyState.self, forKey: .family)
         ownDevices = try? c.decodeIfPresent(OwnDeviceState.self, forKey: .ownDevices)
         // A vault saved before there was an owner: whoever Settings, Meals said this device was
@@ -522,6 +526,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.localConnectorEnabled = false
         copy.taskTimer = nil
         copy.movement = .off
+        copy.healthPlan = .off
         copy.keptPlace = nil
         copy.keptThread = nil
         copy.conversations = ConversationShelf()
@@ -565,6 +570,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.localConnectorEnabled = localConnectorEnabled
         next.taskTimer = taskTimer
         next.movement = movement
+        next.healthPlan = healthPlan
         // A copy never holds conversations, so restoring one leaves this device's alone.
         next.conversations = conversations
         next.family = family

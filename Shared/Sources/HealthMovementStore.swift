@@ -4,31 +4,45 @@ import InglenookCore
 import HealthKit
 #endif
 
-// Steps and stand hours from Apple Health, on iPhone and iPad, through the same store as the nutrition
+// Steps, stand hours and, for a health plan, workouts, exercise minutes and weight from Apple Health, on iPhone and iPad, through the same store as the nutrition
 // figures (`HealthNutritionStore`). Read only, on the device, with no network request. A figure nobody
 // recorded and one Inglenook may not read both come back as nothing. Nothing read here is kept (rule 6).
 enum HealthMovementStore {
     #if os(iOS)
     private static var store: HKHealthStore { HealthNutritionStore.store }
 
-    /// Shows iOS's own sheet for this one kind of figure.
+    /// Shows iOS's own sheet for what this one source reads, and nothing else.
     static func requestAccess(to source: ConnectorID) async throws {
         guard HealthNutritionStore.isAvailable else { throw HealthNutritionStore.Problem.unavailable }
-        let type: HKObjectType = source == .healthStanding ? HKCategoryType(.appleStandHour) : HKQuantityType(.stepCount)
-        try await store.requestAuthorization(toShare: [], read: [type])
+        let types: Set<HKObjectType> = switch source {
+        case .healthStanding: [HKCategoryType(.appleStandHour)]
+        case .healthActivity: [HKObjectType.workoutType(), HKQuantityType(.appleExerciseTime)]
+        case .healthWeight: [HKQuantityType(.bodyMass)]
+        default: [HKQuantityType(.stepCount)]
+        }
+        try await store.requestAuthorization(toShare: [], read: types)
     }
 
     /// Each day's steps, by the start of the day. Health counts a step once when a phone and a watch both did.
     static func steps(from start: Date, to end: Date, calendar: Calendar) async -> [Date: Int] {
+        await dayTotals(HKQuantityType(.stepCount), in: .count(), from: start, to: end, calendar: calendar)
+    }
+
+    /// Each day's exercise minutes, by the start of the day, as an Apple Watch counts them.
+    static func exerciseMinutes(from start: Date, to end: Date, calendar: Calendar) async -> [Date: Int] {
+        await dayTotals(HKQuantityType(.appleExerciseTime), in: .minute(), from: start, to: end, calendar: calendar)
+    }
+
+    private static func dayTotals(_ type: HKQuantityType, in unit: HKUnit, from start: Date, to end: Date, calendar: Calendar) async -> [Date: Int] {
         guard HealthNutritionStore.isAvailable else { return [:] }
         let within = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
         let query = HKStatisticsCollectionQueryDescriptor(
-            predicate: .quantitySample(type: HKQuantityType(.stepCount), predicate: within),
+            predicate: .quantitySample(type: type, predicate: within),
             options: .cumulativeSum, anchorDate: start, intervalComponents: DateComponents(day: 1))
         guard let found = try? await query.result(for: store) else { return [:] }
         var days: [Date: Int] = [:]
         for day in found.statistics() {
-            guard let sum = day.sumQuantity()?.doubleValue(for: .count()) else { continue }
+            guard let sum = day.sumQuantity()?.doubleValue(for: unit) else { continue }
             days[calendar.startOfDay(for: day.startDate)] = Int(sum.rounded())
         }
         return days
@@ -46,9 +60,51 @@ enum HealthMovementStore {
             .compactMap { calendar.dateInterval(of: .hour, for: $0.startDate)?.start }
         return Dictionary(grouping: Set(stood)) { calendar.startOfDay(for: $0) }.mapValues(\.count)
     }
+
+    /// Workouts any app logged. The same one from two apps is told apart in `PlanWorkout.counted`.
+    static func workouts(from start: Date, to end: Date) async -> [PlanWorkout] {
+        guard HealthNutritionStore.isAvailable else { return [] }
+        let within = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+        let query = HKSampleQueryDescriptor(predicates: [.workout(within)], sortDescriptors: [])
+        guard let found = try? await query.result(for: store) else { return [] }
+        return found.map { workout in
+            PlanWorkout(start: workout.startDate, end: workout.endDate, minutes: Int((workout.duration / 60).rounded()), kind: kind(of: workout.workoutActivityType))
+        }
+    }
+
+    private static func kind(of type: HKWorkoutActivityType) -> ActivityKind {
+        switch type {
+        case .walking, .hiking: .walking
+        case .running: .running
+        case .cycling: .cycling
+        case .swimming: .swimming
+        case .traditionalStrengthTraining, .functionalStrengthTraining: .strength
+        case .coreTraining: .core
+        case .highIntensityIntervalTraining: .intervals
+        case .yoga: .yoga
+        case .pilates: .pilates
+        case .climbing: .climbing
+        case .rowing: .rowing
+        case .cardioDance, .socialDance: .dance
+        case .soccer, .tennis, .badminton, .basketball, .cricket, .golf, .hockey, .rugby, .squash, .tableTennis, .volleyball: .sport
+        default: .other
+        }
+    }
+
+    /// Each weigh-in, in kilograms.
+    static func weights(from start: Date, to end: Date) async -> [PlanWeight] {
+        guard HealthNutritionStore.isAvailable else { return [] }
+        let within = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+        let query = HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(.bodyMass), predicate: within)], sortDescriptors: [])
+        guard let found = try? await query.result(for: store) else { return [] }
+        return found.map { PlanWeight(date: $0.startDate, kilograms: $0.quantity.doubleValue(for: .gramUnit(with: .kilo))) }
+    }
     #else
     static func requestAccess(to source: ConnectorID) async throws { throw HealthNutritionStore.Problem.unavailable }
     static func steps(from start: Date, to end: Date, calendar: Calendar) async -> [Date: Int] { [:] }
     static func standHours(from start: Date, to end: Date, calendar: Calendar) async -> [Date: Int] { [:] }
+    static func exerciseMinutes(from start: Date, to end: Date, calendar: Calendar) async -> [Date: Int] { [:] }
+    static func workouts(from start: Date, to end: Date) async -> [PlanWorkout] { [] }
+    static func weights(from start: Date, to end: Date) async -> [PlanWeight] { [] }
     #endif
 }

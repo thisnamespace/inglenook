@@ -104,6 +104,9 @@ public struct MovementQuestion: Hashable, Sendable {
         return asksOn.contains(first) && !pointsBack.isDisjoint(with: words)
     }
 
+    /// Whether the words ask only to be told something. Used for a health plan too (`PlanQuestion`).
+    static func asksNoChange(_ text: String) -> Bool { asksForAChange.isDisjoint(with: words(in: text)) }
+
     private static func words(in text: String) -> [String] {
         text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(of: "what's", with: "what is")
             .replacingOccurrences(of: "i've", with: "i have").replacingOccurrences(of: "'s", with: "")
@@ -174,7 +177,9 @@ public enum MovementAnswer {
 /// `ContextGate` gives a cloud brain none of it: both sources are capped at Nothing, on the user's own
 /// key and in Private Cloud Compute too.
 public enum MovementBrief {
-    public static let sources: Set<ConnectorID> = [.health, .healthSteps, .healthStanding]
+    public static let sources: Set<ConnectorID> = [.health, .healthSteps, .healthStanding, .healthActivity, .healthWeight]
+    /// The ones read for the page and Ask, each switched on apart from the others and capped at Read.
+    public static let read: Set<ConnectorID> = [.healthSteps, .healthStanding, .healthActivity, .healthWeight]
 
     public static func items(_ figures: MovementFigures, goal: Int?, stepsOn: Bool, standingOn: Bool, now: Date, calendar: Calendar) -> [ContextItem] {
         func list(_ value: (MovementDay) -> Int?) -> String {
@@ -202,9 +207,10 @@ public enum MovementBrief {
 
     /// Added to the on-device brain's instructions for such a question.
     public static let manner = """
-        The steps and stand hours in the context are the person asking's own, from Apple Health. Use only the figures \
-        there, and never guess one that is missing. Be kind: don't tell them off, count streaks, compare them with anyone \
-        else or give medical advice. Answer in words only: propose no action, skill or memory.
+        The steps, stand hours, activity and weight trend in the context are the person asking's own, from Apple Health. \
+        Use only the figures there, and never guess one that is missing. Be kind: don't tell them off, count streaks, \
+        compare them with anyone else or give medical advice. Never say how many calories they have left or should eat, \
+        and never suggest eating less than usual, a fast or a crash diet. Answer in words only: propose no action, skill or memory.
         """
 
     /// Said when such an answer proposed a change all the same.

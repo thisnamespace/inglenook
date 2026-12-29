@@ -5,7 +5,8 @@ import SwiftUI
 // is switched on, and a page with today, the last 7 days, the goal and the nudges. Drawn from what Apple
 // Health answers as it opens, for the adult whose device this is. Never on the Board or a widget.
 
-/// The home day's card: today's steps and stand hours, in a line each. Nothing at all while both are off.
+/// The home day's card: today's steps and stand hours, in a line each, and a health plan's card after it
+/// (`HomePlanCard`). Nothing at all while they are off.
 struct HomeMovementCard: View {
     @Environment(AppModel.self) private var model
 
@@ -32,8 +33,9 @@ struct HomeMovementCard: View {
             .buttonStyle(.plain)
             .accessibilityHint("Opens steps and standing")
             .accessibilityIdentifier("home-movement")
-            .task(id: [model.stepsOn, model.standingOn]) { await model.readMovement() }
+            .task(id: [model.stepsOn, model.standingOn, model.numbersHidden]) { await model.readMovement() }
         }
+        HomePlanCard()
     }
 
     @ViewBuilder private var lines: some View {
@@ -63,11 +65,18 @@ struct MovementView: View {
     var body: some View {
         let settings = model.vault.movement
         Form {
+            if model.numbersHidden {
+                Section {
+                    NoticeRow("Your health numbers are out of sight.")
+                    Button("Show my numbers") { Task { await model.setNumbersHidden(false) } }
+                }
+                .lookRows()
+            }
             if let figures = model.movement.figures {
                 if model.stepsOn { steps(figures, settings) }
                 if model.standingOn { standing(figures) }
             }
-            if model.stepsOn { goal(settings) }
+            if model.stepsOn, !model.numbersHidden { goal(settings) }
             if model.stepsOn { walk(settings) }
             if model.standingOn { reminders(settings) }
             Section {
@@ -220,7 +229,7 @@ struct MovementView: View {
 }
 
 /// Why a nudge that is on can't come: the briefing is off, or iOS won't let Inglenook send any.
-private struct NudgeProblemRows: View {
+struct NudgeProblemRows: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {

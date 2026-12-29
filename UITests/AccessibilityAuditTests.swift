@@ -1223,6 +1223,43 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// A health plan: the page with nothing on it, set up for an invented adult, then with activity on.
+    @MainActor
+    func testHealthPlanPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+                               "-InglenookOwner", "Robin", "-InglenookOpenSettings", "healthPlan"]
+        app.launch()
+        var findings: [String] = []
+        XCTAssertTrue(app.buttons["Start a plan"].firstMatch.waitForExistence(timeout: 10))
+        try auditAtLargeText(app, "Health plan, with none", into: &findings)
+        tapWhenVisible(app.buttons["Start a plan"].firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Starting a health plan", into: &findings)
+        tapWhenVisible(app.buttons["health-plan-start"].firstMatch, in: app, reach: 20)
+        XCTAssertTrue(reveal(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Answer the question above first.'")).firstMatch, in: app),
+                      "Nothing starts until the question is answered")
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// The plan as it looks a few weeks in ("-InglenookSeedHealthPlan"), and home with its card.
+    @MainActor
+    func testHealthPlanUnderWayPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+                               "-InglenookOwner", "Robin", "-InglenookSeedHealthPlan", "-InglenookOpenSettings", "healthPlan"]
+        app.launch()
+        var findings: [String] = []
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'workouts'")).firstMatch.waitForExistence(timeout: 10))
+        try auditAtLargeText(app, "Health plan", into: &findings)
+        app.swipeUp()
+        try auditAtLargeText(app, "Health plan, further down", into: &findings)
+        tapWhenVisible(app.buttons["Finding eating hard?"].firstMatch, in: app, reach: 20)
+        settle(app)
+        try auditAtLargeText(app, "Support with eating", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Food labels: off until switched on, then a barcode typed in and looked up, the label kept,
     /// and the label's own screen. UI tests have no network, so the product is invented (rule 7).
     @MainActor

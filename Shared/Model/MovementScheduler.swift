@@ -2,7 +2,7 @@ import Foundation
 import InglenookCore
 import UserNotifications
 
-/// Hands the walk and stretch nudges to iOS as local notifications, as `NudgeScheduler` does for the
+/// Hands the walk and stretch nudges, and a health plan's look back at the week, to iOS as local notifications, as `NudgeScheduler` does for the
 /// others. No push server: `MovementNudges` plans them while Inglenook is unlocked. The words are the
 /// same at every level, with no figure in them.
 enum MovementScheduler {
@@ -28,7 +28,12 @@ enum MovementScheduler {
             content.sound = .default
             content.threadIdentifier = prefix + nudge.kind.rawValue
             // With previews hidden, iOS says only that it is a nudge (`NotificationPreview`).
-            content.categoryIdentifier = (nudge.kind == .walk ? NotificationPreview.walk : .stand).category
+            let preview: NotificationPreview = switch nudge.kind {
+            case .walk: .walk
+            case .stand: .stand
+            case .week: .weekBack
+            }
+            content.categoryIdentifier = preview.category
             let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: nudge.fire)
             let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
             try? await center.add(UNNotificationRequest(identifier: prefix + nudge.key, content: content, trigger: trigger))
