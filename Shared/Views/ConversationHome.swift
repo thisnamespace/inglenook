@@ -38,8 +38,9 @@ enum ConversationHome {
 
 /// The home screen: the stage and the conversation. Stage on the left and conversation on the right
 /// when wide, as on a call. On an iPhone the conversation has the screen, with the stage as a slim strip
-/// over it that opens to the whole of it (Michael, 27 Dec 2026: half each left neither enough room). With
-/// nothing said yet, the day has the screen, and the conversation is one tap away.
+/// over it that opens to the whole of it (Michael, 27 Dec 2026: half each left neither enough room). It
+/// opens on the day, which has a Talk button of its own, so the conversation is a choice and not where
+/// you have to go (Michael, 29 Dec 2026: `HomeTalk`).
 /// At the largest text sizes it is one at a time, with a clear switch between them. A change waits
 /// with its Confirm in the conversation; the stage beside it only marks it, so it isn't asked twice.
 struct ConversationHomeView: View {
@@ -58,6 +59,8 @@ struct ConversationHomeView: View {
     @State private var showsStage = false
     /// Whether the day or the conversation comes first has been chosen for this visit.
     @State private var opened = false
+    /// What was said from the day, whose answers show there.
+    @State private var talk = HomeTalk()
     /// The sheets the stage's buttons open.
     @State private var door = HomeDoor()
     #if DEBUG
@@ -90,9 +93,17 @@ struct ConversationHomeView: View {
         // Siri or another screen handed something over, or a lock put a screen back: the conversation
         // picks each up, so it has to be there.
         .onChange(of: isWanted, initial: true) { _, wanted in if wanted { showConversation() } }
-        // Something was asked, here or from Siri, a to-do or the mark: its answer is what to look at.
-        .onChange(of: model.exchanges.last?.id) { _, turn in if turn != nil, !seedHoldsStage { showConversation() } }
-        .onChange(of: IntentInbox.shared.startTalking, initial: true) { _, talk in if talk { showConversation() } }
+        // Something was asked. From the day, its answer shows on the day. From a to-do or another
+        // screen, the conversation is where it is. A thread put back after a lock was asked before, so
+        // the day stays.
+        .onChange(of: model.exchanges.last?.id) { _, turn in
+            if talk.asking {
+                talk.asking = false
+                talk.shown = turn
+            } else if model.exchanges.last.map({ $0.result == nil && $0.error == nil }) == true, !seedHoldsStage {
+                showConversation()
+            }
+        }
         .onChange(of: answeredTurn, initial: true) { _, turn in follow(turn) }
         // A new conversation: the stage goes back to today.
         .onChange(of: model.exchanges.isEmpty) { _, empty in
@@ -110,11 +121,11 @@ struct ConversationHomeView: View {
         IntentInbox.shared.pendingPhrase != nil || IntentInbox.shared.pendingAsk != nil || model.reopenScreen != nil
     }
 
-    /// The day first, unless there is a conversation, a question half typed, or something handed over.
+    /// The day first, unless a question was half typed as Inglenook locked, or something is handed over.
     private func openOnTheDay() {
         guard !opened else { return }
         opened = true
-        let day = model.exchanges.isEmpty && model.askDraft.isEmpty && !isWanted && !IntentInbox.shared.startTalking
+        let day = model.askDraft.isEmpty && !isWanted
         stageOpen = day
         showsStage = day
     }
@@ -170,56 +181,56 @@ struct ConversationHomeView: View {
         showsStage = false
     }
 
-    /// An iPhone: the conversation, with the stage over it when it is open. A conversation under way
-    /// stays where it is underneath, so its place isn't lost. With nothing said there is no place to
-    /// keep (the model holds the question being typed), so it isn't drawn: VoiceOver could reach its
-    /// suggestions behind the day (audit, 29 Dec 2026).
+    /// An iPhone: the day with its Talk button, or the conversation with the day as a strip over it.
+    /// One at a time, and not one behind the other: VoiceOver could reach what was covered (audit, 29 Dec
+    /// 2026), and two of them would both take what the microphone heard. The model holds the thread and
+    /// the question being typed, so nothing is lost by going between them.
     private var narrow: some View {
-        ZStack {
-            if !stageOpen || !model.exchanges.isEmpty {
-                conversation(strip: true)
-                    .accessibilityHidden(stageOpen)
-            }
+        Group {
             if stageOpen {
-                VStack(spacing: 0) {
-                    stage
-                    StageCloseBar(isEmpty: model.exchanges.isEmpty) { stageOpen = false }
-                }
-                .background(Brand.page)
-                .accessibilityElement(children: .contain)
-                .accessibilityAddTraits(model.exchanges.isEmpty ? [] : .isModal)
-                .transition(.move(edge: .top).combined(with: .opacity))
+                day { stageOpen = false }
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            } else {
+                conversation(strip: true)
             }
         }
         .animation(.snappy, value: stageOpen)
     }
 
-    /// The largest text sizes: one at a time. The header comes first, with the switch under it.
+    /// The day, or whatever the stage shows, over the Talk button. A change can be confirmed here, since
+    /// the conversation isn't on show, but for the ones under the answer on show, which has its own.
+    private func day(openConversation: @escaping () -> Void) -> some View {
+        StagePane(follower: $follower)
+            .environment(\.conversationIsBeside, talk.shown != nil)
+            .safeAreaInset(edge: .bottom, spacing: 0) { HomeTalkBar(talk: talk, openConversation: openConversation) }
+    }
+
+    /// The largest text sizes: one at a time. The conversation has the switch under its header.
     private var oneAtATime: some View {
         Group {
             if showsStage {
-                StagePane(follower: $follower, below: AnyView(switchBar)).environment(\.conversationIsBeside, true)
+                day { showsStage = false }
             } else {
                 conversation(switcher: true)
             }
         }
     }
 
-    /// The switch between the two at the largest sizes: one short word, so it stays on one line.
+    /// The way back to the day at the largest sizes: one short word, so it stays on one line.
     private var switchBar: some View {
         Button {
-            showsStage.toggle()
+            showsStage = true
         } label: {
             Label {
-                Text(showsStage ? "Chat" : "Overview")
+                Text("Overview")
                     .foregroundStyle(Color.primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } icon: {
-                Image(systemName: showsStage ? "bubble.left" : "rectangle.on.rectangle")
+                Image(systemName: "rectangle.on.rectangle")
             }
         }
         .buttonStyle(.bordered)
-        .accessibilityLabel(showsStage ? "Show the conversation" : "Show the overview")
+        .accessibilityLabel("Show the overview")
         .padding(.horizontal)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
@@ -333,29 +344,5 @@ struct StageStripBar: View {
         }
         return StageStrip.words(day: day, now: Date(), events: model.events, clashes: model.clashes, reminders: model.reminders,
                                 calendar: .current)
-    }
-}
-
-/// Under the open stage on an iPhone: back to the conversation, by a tap or a push up.
-struct StageCloseBar: View {
-    @Environment(AppModel.self) private var model
-    /// Nothing said yet, so there is no conversation to go back to: it starts one.
-    var isEmpty = false
-    let close: () -> Void
-
-    var body: some View {
-        Button(action: close) {
-            Label(isEmpty ? "Ask \(model.vault.app.assistantName ?? AssistantName.standard)" : "Back to the conversation",
-                  systemImage: isEmpty ? "bubble.left" : "chevron.up")
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(Brand.tileInk)
-        .background(Brand.page)
-        .overlay(alignment: .top) { Divider() }
-        .simultaneousGesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height < -24 { close() } })
     }
 }

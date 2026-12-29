@@ -45,9 +45,8 @@ final class FlowTests: FlowTestCase {
         let cancel = app.buttons["Cancel"].firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 5), "Add event doesn't open the form.")
         cancel.tap()
-        let ask = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ask ")).firstMatch
-        XCTAssertTrue(ask.waitForExistence(timeout: 5), "There is no way from the day to the conversation.")
-        ask.tap()
+        XCTAssertTrue(app.buttons["home-talk"].firstMatch.exists, "The day has no button to talk with.")
+        app.buttons["home-conversation"].firstMatch.tap()
         XCTAssertTrue(more.waitForNonExistence(timeout: 5), "The conversation doesn't take the screen.")
         snap("The conversation")
     }

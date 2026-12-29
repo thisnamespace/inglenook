@@ -70,6 +70,12 @@ final class HandsFreeCall {
         stayAwake()
     }
 
+    /// Sends what is said next from the screen now in front, for a conversation begun on another: home's
+    /// day and its conversation take each other's place, and one that has gone can't show anything.
+    func carryOn(send: @escaping (String) -> Void) {
+        if isOn { self.send = send }
+    }
+
     /// Ends the conversation from any tab, and puts the screen back as it was.
     func end() async {
         let wasOn = isOn
