@@ -21,7 +21,7 @@ extension AppModel {
         await setGrant(Grant(access: on ? .read : .off), for: .foodPhotos)
     }
 
-    func setFoodPhotoModel(_ model: String) { update { $0.foodPhotos.setModel(model) } }
+    func setFoodPhotoModel(_ model: String) { update { $0.foodLog.setModel(model) } }
 
     // MARK: The picture
 
@@ -137,20 +137,20 @@ extension AppModel {
             ? FoodPhotos.entry(for: session.draft, planned: planned, id: id, now: now, calendar: .current) : nil
         let meal = PhotoMeal(id: id, person: person.id, day: day, title: planned?.title ?? session.draft.title, mark: session.mark, inHealth: entry != nil)
         let wasEaten = vault.meals.eaten.contains(id), figure = entry == nil ? nil : session.draft.figure
-        let earlier = vault.foodPhotos.meals.first { $0.id == id }
+        let earlier = vault.foodLog.meals.first { $0.id == id }
 
         let open = openMark
         session.startSaving()
         // Noted first, so an entry in Health is never one Inglenook has forgotten about.
-        update { $0.foodPhotos.keep(meal) }
+        update { $0.foodLog.keep(meal) }
         if let entry, !isUITest {
             do {
                 try await HealthNutritionStore.write(entry)
             } catch {
                 guard stillOpen(open) else { return }
                 update { vault in
-                    vault.foodPhotos.remove(id)
-                    if let earlier { vault.foodPhotos.keep(earlier) }
+                    vault.foodLog.remove(id)
+                    if let earlier { vault.foodLog.keep(earlier) }
                 }
                 session.stopSaving("Health didn't take it, so nothing was saved. Check that Inglenook may write nutrition under Health, Sharing, Apps.")
                 return
@@ -194,17 +194,17 @@ extension AppModel {
                 guard stillOpen(open) else { return nil }
             }
         }
-        update { $0.foodPhotos.remove(meal.id) }
+        update { $0.foodLog.remove(meal.id) }
         return nil
     }
 
     /// What Inglenook knows, Delete them all: each meal, what was written to Health for it, and the model chosen.
     func forgetFoodPhotos() async -> String? {
-        for meal in vault.foodPhotos.meals {
+        for meal in vault.foodLog.meals {
             if let problem = await removeFoodPhotoMeal(meal) { return problem }
         }
         guard state == .unlocked else { return nil }
-        update { $0.foodPhotos = .empty }
+        update { $0.foodLog = .empty }
         return nil
     }
 }

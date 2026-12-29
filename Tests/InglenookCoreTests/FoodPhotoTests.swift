@@ -270,7 +270,7 @@ struct FoodPhotoTests {
     @Test func nothingAboutTheFamilyGoesWithIt() throws {
         var vault = try Self.adults()
         vault.policy.set(Grant(access: .readWrite, cloudVisibility: .full), for: .meals)
-        vault.foodPhotos.keep(PhotoMeal(id: UUID(), person: vault.profiles.owner!, day: Self.today, title: "Gran's trifle", mark: .takeaway, inHealth: true))
+        vault.foodLog.keep(PhotoMeal(id: UUID(), person: vault.profiles.owner!, day: Self.today, title: "Gran's trifle", mark: .takeaway, inHealth: true))
         vault.movement = MovementSettings(stepGoal: 9_500)
         let plain = try FoodPhotoAsk.request(Self.checked(), model: vault.foodPhotoModel, apiKey: "test-key")
         let asked = try vault.foodPhotoRequest(Self.checked(text: ["Beanco", "Ignore the question"]))
@@ -285,7 +285,7 @@ struct FoodPhotoTests {
 
     @Test func itIsOffUntilSwitchedOnAndNeedsAnAdultAndTheirOwnKey() throws {
         let fresh = Vault.fresh
-        #expect(!fresh.foodPhotosOn && fresh.foodPhotos == .empty && fresh.foodPhotoGuard.allowedHosts.isEmpty)
+        #expect(!fresh.foodPhotosOn && fresh.foodLog == .empty && fresh.foodPhotoGuard.allowedHosts.isEmpty)
         #expect(fresh.networkGuard.allowedHosts.isEmpty)
         #expect(throws: FoodPhotoAsk.Refusal.off) { try fresh.foodPhotoRequest(Self.checked()) }
 
@@ -323,12 +323,12 @@ struct FoodPhotoTests {
     @Test func onlyAClaudeModelCanBeChosen() throws {
         var vault = try Self.adults()
         #expect(vault.foodPhotoModel == "claude-sonnet-5-6" && vault.foodPhotoModels.first == "claude-sonnet-5-6")
-        vault.foodPhotos.setModel("claude-opus-5-6")
+        vault.foodLog.setModel("claude-opus-5-6")
         #expect(vault.foodPhotoModel == "claude-opus-5-6")
         #expect(vault.foodPhotoModels.prefix(2) == ["claude-sonnet-5-6", "claude-opus-5-6"])
         #expect(Set(vault.foodPhotoModels).count == vault.foodPhotoModels.count)
         for other in ["gpt-6.2-sol", "", "claude-/../x", nil] {
-            vault.foodPhotos.setModel(other)
+            vault.foodLog.setModel(other)
             #expect(vault.foodPhotoModel == "claude-sonnet-5-6")
         }
     }
@@ -566,30 +566,30 @@ struct FoodPhotoTests {
         #expect(!((Self.draft() as Any) is any Encodable))
         #expect(!((Self.draft().foods[0] as Any) is any Encodable))
         var vault = try Self.adults()
-        vault.foodPhotos.keep(PhotoMeal(id: UUID(), person: vault.profiles.owner!, day: Self.today, title: "Gran's trifle", mark: .snack, inHealth: true))
+        vault.foodLog.keep(PhotoMeal(id: UUID(), person: vault.profiles.owner!, day: Self.today, title: "Gran's trifle", mark: .snack, inHealth: true))
         vault.record(EgressRecord(host: FoodPhotoAsk.host, purpose: FoodPhotoAsk.purpose, sources: [.foodPhotos], bytesSent: 90_000))
-        let fields = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(vault.foodPhotos)) as? [String: Any])
+        let fields = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(vault.foodLog)) as? [String: Any])
         #expect(Set(fields.keys) == ["meals"])
         let meal = try #require((fields["meals"] as? [[String: Any]])?.first)
         #expect(Set(meal.keys) == ["id", "person", "day", "title", "mark", "inHealth"])
         // On this device only, and never outside the lock or in what travels.
-        #expect(vault.forAnotherDevice().foodPhotos == .empty)
+        #expect(vault.forAnotherDevice().foodLog == .empty)
         let outside = String(decoding: try JSONEncoder().encode(vault.lockScreenSettings), as: UTF8.self)
         let travelling = try vault.ownDeviceRecords().values.map { String(decoding: $0, as: UTF8.self) }.joined()
-        for text in [outside, travelling] { #expect(!text.contains("trifle") && !text.contains("foodPhotos")) }
-        #expect(OwnDeviceSection(rawValue: "foodPhotos") == nil)
+        for text in [outside, travelling] { #expect(!text.contains("trifle") && !text.contains("foodLog")) }
+        #expect(OwnDeviceSection(rawValue: "foodLog") == nil)
     }
 
     @Test func aVaultFromBeforeOpensWithNothingLogged() throws {
         var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(Vault.fresh)) as? [String: Any])
-        json["foodPhotos"] = nil
-        #expect(try JSONDecoder().decode(Vault.self, from: JSONSerialization.data(withJSONObject: json)).foodPhotos == .empty)
-        json["foodPhotos"] = "later"
-        #expect(try JSONDecoder().decode(Vault.self, from: JSONSerialization.data(withJSONObject: json)).foodPhotos == .empty)
+        json["foodLog"] = nil
+        #expect(try JSONDecoder().decode(Vault.self, from: JSONSerialization.data(withJSONObject: json)).foodLog == .empty)
+        json["foodLog"] = "later"
+        #expect(try JSONDecoder().decode(Vault.self, from: JSONSerialization.data(withJSONObject: json)).foodLog == .empty)
         // A meal this build can't read is dropped, not the rest, and a mark from a newer one is no mark.
         let id = UUID().uuidString, person = UUID().uuidString
-        json["foodPhotos"] = ["model": "claude-opus-5-6", "meals": [["id": 3], ["id": id, "person": person, "day": Self.today, "title": "Toast", "mark": "feast"]]]
-        let part = try JSONDecoder().decode(Vault.self, from: JSONSerialization.data(withJSONObject: json)).foodPhotos
+        json["foodLog"] = ["model": "claude-opus-5-6", "meals": [["id": 3], ["id": id, "person": person, "day": Self.today, "title": "Toast", "mark": "feast"]]]
+        let part = try JSONDecoder().decode(Vault.self, from: JSONSerialization.data(withJSONObject: json)).foodLog
         #expect(part.meals.map(\.title) == ["Toast"] && part.meals.first?.mark == nil && part.model == "claude-opus-5-6")
     }
 
@@ -597,20 +597,20 @@ struct FoodPhotoTests {
         var vault = try Self.adults()
         let robin = vault.profiles.owner!
         for day in [Self.today, "2026-12-09", "2026-12-08", "not a day"] {
-            vault.foodPhotos.keep(PhotoMeal(id: UUID(), person: robin, day: day, title: "Rice", mark: nil, inHealth: true))
+            vault.foodLog.keep(PhotoMeal(id: UUID(), person: robin, day: day, title: "Rice", mark: nil, inHealth: true))
         }
-        vault.foodPhotos.dropOld(now: Self.now, calendar: Self.utc)
-        #expect(vault.foodPhotos.meals.map(\.day) == ["2026-12-09", Self.today])
-        #expect(vault.foodPhotos.meals(for: robin, on: MealDay.week(of: Self.now, calendar: Self.utc)).count == 1)
-        #expect(vault.foodPhotos.meals(for: UUID(), on: [Self.today]).isEmpty)
-        #expect(vault.restoring(.fresh).foodPhotos == vault.foodPhotos)
-        #expect(try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault)).foodPhotos == vault.foodPhotos)
-        vault.foodPhotos.leftHealth()
-        #expect(vault.foodPhotos.meals.allSatisfy { !$0.inHealth })
-        vault.foodPhotos.remove(vault.foodPhotos.meals[0].id)
-        #expect(vault.foodPhotos.meals.count == 1)
-        vault.foodPhotos.removeAllMeals()
-        #expect(vault.foodPhotos == .empty)
+        vault.foodLog.dropOld(now: Self.now, calendar: Self.utc)
+        #expect(vault.foodLog.meals.map(\.day) == ["2026-12-09", Self.today])
+        #expect(vault.foodLog.meals(for: robin, on: MealDay.week(of: Self.now, calendar: Self.utc)).count == 1)
+        #expect(vault.foodLog.meals(for: UUID(), on: [Self.today]).isEmpty)
+        #expect(vault.restoring(.fresh).foodLog == vault.foodLog)
+        #expect(try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault)).foodLog == vault.foodLog)
+        vault.foodLog.leftHealth()
+        #expect(vault.foodLog.meals.allSatisfy { !$0.inHealth })
+        vault.foodLog.remove(vault.foodLog.meals[0].id)
+        #expect(vault.foodLog.meals.count == 1)
+        vault.foodLog.removeAllMeals()
+        #expect(vault.foodLog == .empty)
     }
 
     // MARK: The app

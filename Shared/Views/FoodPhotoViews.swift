@@ -76,7 +76,7 @@ struct FoodPhotosView: View {
     }
 
     private func week(_ person: FamilyProfile) -> some View {
-        let meals = model.vault.foodPhotos.meals(for: person.id, on: MealDay.week(of: Date(), calendar: .current))
+        let meals = model.vault.foodLog.meals(for: person.id, on: MealDay.week(of: Date(), calendar: .current))
         return Section {
             Button("Log a meal from a photo", systemImage: "camera") {
                 note = nil
@@ -444,7 +444,7 @@ struct FoodPhotosKnownSection: View {
     @State private var note: String?
 
     var body: some View {
-        let kept = model.vault.foodPhotos
+        let kept = model.vault.foodLog
         if kept != .empty {
             Section {
                 ForEach(kept.meals) { FoodPhotoMealRow(meal: $0) }

@@ -177,7 +177,7 @@ extension Vault {
     }
 
     /// The Claude model a food photo goes to.
-    public var foodPhotoModel: String { foodPhotos.model ?? FoodPhotoAsk.startModel }
+    public var foodPhotoModel: String { foodLog.model ?? FoodPhotoAsk.startModel }
 
     /// The models to offer: the starting one, then every Claude model already in use or listed at the last key check.
     public var foodPhotoModels: [String] {
