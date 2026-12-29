@@ -428,7 +428,7 @@ import Testing
             "AppModel+Money.swift", "AppModel+Backup.swift", "MoneyMonthsSeed.swift", "AppModel+BoardSeed.swift",
             // The invented family on a test simulator, in a debug build only.
             "TestHousehold.swift",
-            "MoneyMonthsViews.swift", "StatementView.swift", "BillsView.swift", "SettingsView.swift", "SettingsScreen.swift"
+            "MoneyMonthsViews.swift", "MoneySavingsView.swift", "StatementView.swift", "BillsView.swift", "SettingsView.swift", "SettingsScreen.swift"
         ]
         let files = try RepositoryRulesTests.swiftFiles(in: RepositoryRulesTests.appFolders)
         let naming = files.filter { $0.source.contains("moneyMonths") || $0.source.contains("MoneyMonth") && !$0.path.hasSuffix("/MonthBreakdown.swift") }
@@ -438,7 +438,7 @@ import Testing
             #expect(allowed.contains(name), "\(file.path) can reach the monthly totals")
         }
         // Nor do their own files ask a brain, search the web or send anything.
-        for file in naming where file.path.contains("MoneyMonths") || file.path.hasSuffix("StatementView.swift") {
+        for file in naming where file.path.contains("MoneyMonths") || file.path.contains("Savings") || file.path.hasSuffix("StatementView.swift") {
             for word in ["BrainFeature", "InlineAsk", "ContextItem", "OnDeviceModel", "GuardedHTTP", "WebSearch", "UNUserNotification"] {
                 #expect(!file.source.contains(word), "\(file.path) mentions \(word)")
             }

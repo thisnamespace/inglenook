@@ -50,6 +50,14 @@ extension AppModel {
         Task { await refreshReminders() }
     }
 
+    /// Whether the person says a subscription is used. Kept on Inglenook's own note, never in Reminders.
+    func setUse(_ use: SubscriptionUse?, of item: DueItem) throws {
+        guard !moneyIsLocked, let reminder = reminders.first(where: { $0.id == item.id }) else { throw MoneyProblem.notOpen }
+        var note = item.extras
+        note.use = use
+        try keepBillNote(note, for: reminder.noteKey)
+    }
+
     /// Undo of a delete: the reminder is back under a new identifier, and its note goes with it.
     func attachBillNote(_ note: DueExtras, title: String, listID: String) {
         guard let back = reminders.first(where: { $0.title == title && $0.listID == listID && vault.due[$0.noteKey] == nil }) else { return }

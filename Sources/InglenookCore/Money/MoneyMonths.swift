@@ -76,12 +76,14 @@ public struct MoneyMonths: Codable, Sendable, Hashable {
     /// Random, made with the first statement kept, so a fingerprint here matches nothing anywhere else.
     /// More than one only after two sets of totals came together (`merge`).
     private var salts: [Data] = []
+    /// Payments the person said aren't regular, each as a salted fingerprint, so they aren't asked again.
+    private var settled: Set<String> = []
 
     public init() {}
 
     public static let empty = MoneyMonths()
 
-    enum CodingKeys: String, CodingKey { case parts, budgets, salts }
+    enum CodingKeys: String, CodingKey { case parts, budgets, salts, settled }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -89,9 +91,10 @@ public struct MoneyMonths: Codable, Sendable, Hashable {
         parts = (try c.decodeIfPresent([Lenient<Part>].self, forKey: .parts) ?? []).compactMap(\.value)
         budgets = try c.decodeIfPresent([String: Int].self, forKey: .budgets) ?? [:]
         salts = try c.decodeIfPresent([Data].self, forKey: .salts) ?? []
+        settled = try c.decodeIfPresent(Set<String>.self, forKey: .settled) ?? []
     }
 
-    public var isEmpty: Bool { parts.isEmpty && budgets.isEmpty }
+    public var isEmpty: Bool { parts.isEmpty && budgets.isEmpty && settled.isEmpty }
 
     /// Every account with something in, by name.
     public var accounts: [String] { Self.names(parts) }
@@ -273,6 +276,28 @@ public struct MoneyMonths: Codable, Sendable, Hashable {
         return Data(code).base64EncodedString()
     }
 
+    // MARK: Payments that aren't regular
+
+    public var settledCount: Int { settled.count }
+
+    public func isSettled(_ regular: RegularPayment) -> Bool { salts.contains { settled.contains(Self.mark(regular, salt: $0)) } }
+
+    /// "It isn't regular": it isn't asked about again. Only a salted fingerprint of it is kept.
+    public mutating func settle(_ regular: RegularPayment) {
+        if salts.isEmpty { salts = [VaultCrypto.newKey()] }
+        settled.insert(Self.mark(regular, salt: salts[0]))
+    }
+
+    /// Ask about every one of them again.
+    public mutating func forgetSettled() {
+        settled = []
+        if parts.isEmpty { salts = [] }
+    }
+
+    private static func mark(_ regular: RegularPayment, salt: Data) -> String {
+        Data(HMAC<SHA256>.authenticationCode(for: Data(("regular:" + regular.id).utf8), using: SymmetricKey(data: salt))).base64EncodedString()
+    }
+
     // MARK: Budgets
 
     /// What the person plans to spend on it in a month. Nil with no budget.
@@ -292,7 +317,7 @@ public struct MoneyMonths: Codable, Sendable, Hashable {
     /// Deletes a month: every account's totals in it. Its statements can be read and kept again.
     public mutating func delete(_ month: MoneyMonth) {
         parts.removeAll { $0.month == month }
-        if parts.isEmpty { salts = [] }
+        if parts.isEmpty, settled.isEmpty { salts = [] }
     }
 
     /// Takes in another set, as the money lock opens or comes off: neither may be lost, and no day of an
@@ -303,6 +328,7 @@ public struct MoneyMonths: Codable, Sendable, Hashable {
         parts = Self.once(other.parts + parts)
         budgets.merge(other.budgets) { $1 }
         salts += other.salts.filter { !salts.contains($0) }
+        settled.formUnion(other.settled)
     }
 
     /// The totals and budgets as a spreadsheet, for the person to send where they like.
@@ -575,13 +601,16 @@ public struct StatementReminder: Codable, Sendable, Hashable {
     }
 
     /// "On the 3rd".
-    public static func label(_ day: Int) -> String {
+    public static func label(_ day: Int) -> String { "On the " + ordinal(day) }
+
+    /// "3rd".
+    static func ordinal(_ day: Int) -> String {
         let ending = switch day {
-        case 1, 21: "st"
+        case 1, 21, 31: "st"
         case 2, 22: "nd"
         case 3, 23: "rd"
         default: "th"
         }
-        return "On the \(day)\(ending)"
+        return "\(day)\(ending)"
     }
 }

@@ -112,7 +112,7 @@ public enum PaymentMatch {
         items.flatMap { item -> [Payment] in
             guard [.bill, .subscription].contains(item.kind), let price = item.extras.price, let due = item.due else { return [] }
             let anchor = StatementDay(due, calendar: calendar)
-            let payee = item.extras.service.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 } ?? item.title
+            let payee = item.extras.onStatement ?? item.extras.service.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 } ?? item.title
             return occurrences(of: anchor, every: price.period, from: first, to: last)
                 .map { Payment(origin: .bill(item.id), day: $0, payee: payee, pence: -price.pence, kind: .other) }
         }
@@ -182,9 +182,11 @@ public enum PaymentMatch {
 
     /// The payees share a word of three letters or more, once the words that say how it was paid
     /// are taken out: "Council tax" and "NORTHTOWN COUNCIL" do, "Streamly" and "STREAMLY.COM" do.
-    static func samePayee(_ left: Payment, _ right: Payment) -> Bool {
-        let ours = Set(PaymentKey.payee(left.payee).split(separator: " ").filter { $0.count >= 3 })
-        let theirs = Set(PaymentKey.payee(right.payee).split(separator: " ").filter { $0.count >= 3 })
+    static func samePayee(_ left: Payment, _ right: Payment) -> Bool { sharesAName(left.payee, right.payee) }
+
+    static func sharesAName(_ left: String, _ right: String) -> Bool {
+        let ours = Set(PaymentKey.payee(left).split(separator: " ").filter { $0.count >= 3 })
+        let theirs = Set(PaymentKey.payee(right).split(separator: " ").filter { $0.count >= 3 })
         return !ours.isDisjoint(with: theirs)
     }
 }

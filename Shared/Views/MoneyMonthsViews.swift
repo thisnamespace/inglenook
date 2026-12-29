@@ -117,6 +117,10 @@ struct MoneyMonthsView: View {
                 adding(kept)
                 if !page.isEmpty { deleting(month) }
             }
+            Section {
+                NavigationLink { MoneySavingsView() } label: { Label("Where you could save", systemImage: "magnifyingglass") }
+            }
+            .lookRows()
             StatementReminderPicker()
         }
         .pushedTitle("Months and budgets")
@@ -398,6 +402,10 @@ struct MoneyMonthsKnownSection: View {
                     if !kept.budgeted.isEmpty {
                         NavigationLink { MoneyMonthsView() } label: { ValueRow("Budgets", value: "\(kept.budgeted.count)") }
                     }
+                    if kept.settledCount > 0 {
+                        ValueRow("Payments you said aren't regular", value: "\(kept.settledCount)")
+                        Button("Ask about them again") { change { $0.forgetSettled() } }
+                    }
                 } else {
                     NavigationLink("Unlock money to see monthly totals") { MoneyMonthsView() }
                 }
@@ -422,7 +430,7 @@ struct MoneyMonthsKnownSection: View {
             } footer: {
                 FooterText(kept == nil
                     ? "Behind the money lock. The day of the reminder isn't, since it holds no money."
-                    : "One figure for each category in each month, from statements you chose to keep, with the name you gave each account, the days it covers and a scrambled mark so none counts twice. Never a payment. On this device only, and no AI sees these. An export holds all of it but the marks, and goes only where you send it.")
+                    : "One figure for each category in each month, from statements you chose to keep, with the name you gave each account, the days it covers and a scrambled mark so none counts twice. A payment you said isn't regular is kept only as a scrambled mark too. Never a payment itself. On this device only, and no AI sees these. An export holds all of it but the marks, and goes only where you send it.")
             }
             .lookRows()
         }

@@ -22,6 +22,13 @@ struct StatementView: View {
     @State private var reading = false
     @State private var notice: String?
     @State private var error: String?
+    @State private var naming: BillForm.Subject?
+
+    /// The bills as they are now, so one just named here is known at once.
+    private var listed: [DueItem] {
+        let now = model.remindersOn ? DueRules.items(in: model.ticks.listed(model.reminders, now: Date()), extras: model.billNotes) : []
+        return now.isEmpty ? bills : now
+    }
 
     /// Every statement's lines, each payment counted once, transfers between the family's own
     /// accounts, by the names given to them, marked.
@@ -41,8 +48,11 @@ struct StatementView: View {
                     statementSection(statement, number: index + 1)
                     KeepTotalsSection(statement: statement, index: index, corrections: corrections, keeping: $keeping, sheet: $moneySheet)
                 }
+                RegularPaymentsSection(found: RegularPayments.unnamed(in: payments, bills: listed) { model.moneyMonths?.isSettled($0) == true }) {
+                    naming = BillForm.Subject(found: $0)
+                }
                 if let shown {
-                    breakdown(MonthBreakdown.build(payments, month: shown, bills: bills, today: StatementDay(Date(), calendar: .current),
+                    breakdown(MonthBreakdown.build(payments, month: shown, bills: listed, today: StatementDay(Date(), calendar: .current),
                                                    corrections: corrections, calendar: .current),
                               months: months, payments: payments)
                 }
@@ -55,6 +65,7 @@ struct StatementView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
+            .sheet(item: $naming) { BillForm(subject: $0) }
             .fileImporter(isPresented: $importing, allowedContentTypes: Self.types, allowsMultipleSelection: true) { result in
                 Task { await read(result) }
             }
@@ -137,7 +148,7 @@ struct StatementView: View {
             .lookRows()
         }
 
-        let looks = worthALook(month)
+        let looks = worthALook(month) + Savings.smallAndOften(payments, in: month.month).map(\.text)
         if !looks.isEmpty {
             Section {
                 ForEach(looks, id: \.self) { NoticeRow($0, kind: .warning) }
@@ -150,7 +161,7 @@ struct StatementView: View {
         if !month.bills.matched.isEmpty {
             Section {
                 ForEach(month.bills.matched) { match in
-                    Text("\(match.found.payee), \(MoneyText.day(match.found.day))")
+                    Text("\(title(match.expected)), \(MoneyText.day(match.found.day))")
                 }
             } header: {
                 SectionHeader("Bills found on the statement")
@@ -159,18 +170,18 @@ struct StatementView: View {
         }
     }
 
+    /// A bill by its own name, not the statement's words for it.
+    private func title(_ payment: Payment) -> String {
+        if case let .bill(id) = payment.origin, let item = listed.first(where: { $0.id == id }) { return item.title }
+        return payment.payee
+    }
+
     /// Rises, payments taken twice, and where the statement and Bills disagree.
     private func worthALook(_ month: MonthBreakdown) -> [String] {
-        func title(_ payment: Payment) -> String {
-            if case let .bill(id) = payment.origin, let item = bills.first(where: { $0.id == id }) { return item.title }
-            return payment.payee
-        }
         return month.rises.map(\.text)
             + month.doubles.map(\.text)
             + month.bills.unsure.map { "\(title($0.expected)) and \($0.found.payee) on \(MoneyText.day($0.found.day)): \($0.text)" }
             + month.bills.neverAppeared.map { "\(title($0)) was due around \(MoneyText.day($0.day)) and isn't on the statement." }
-            + month.bills.addedFromStatement.map { "\($0.payee) is a Direct Debit or standing order that isn't in Bills." }
-            + month.unlistedSubscriptions.map { "\($0.payee) looks like a subscription that isn't in Bills." }
     }
 
     // MARK: Reading
