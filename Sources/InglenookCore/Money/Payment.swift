@@ -7,7 +7,7 @@ import Crypto
 
 // One shape for a payment, wherever it was read: a statement line, or a bill or subscription the
 // family entered. Matching, counting once and the month's breakdown all work on this. Held in
-// memory for one sitting, never kept (rule 6: what may be kept waits for Michael, question 90).
+// memory for one sitting, never kept: only a month's totals may be.
 
 /// Where a payment was read.
 public enum PaymentOrigin: Sendable, Hashable {
@@ -95,7 +95,7 @@ public struct PaymentKey: Sendable, Hashable {
 
 /// A statement's fingerprint, so the same statement shared twice in one sitting is read once.
 /// A hash of every line's day, amount and payee: it says nothing about them by itself. It lives
-/// for the sitting only and is never kept, so a statement shared again next month is read again.
+/// for the sitting only. When the month's totals are kept, a salted hash of it is kept with them.
 public struct StatementFingerprint: Sendable, Hashable {
     public let value: String
 

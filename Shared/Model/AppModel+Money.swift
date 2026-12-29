@@ -59,6 +59,31 @@ extension AppModel {
         }
     }
 
+    // MARK: Monthly totals and budgets
+
+    /// The totals and budgets the person keeps, as every screen reads them. Nil while money is locked. Never
+    /// read `vault.moneyMonths`: with the lock on, what is there is waiting to move in.
+    var moneyMonths: MoneyMonths? {
+        guard moneyLockIsOn else { return vault.moneyMonths }
+        return moneyOpen.map { $0.store.months ?? .empty }
+    }
+
+    /// Changes them where they are kept: the locked store with the money lock on, or else the vault. Changes
+    /// nothing while money is locked, or when the change or the save fails.
+    @discardableResult
+    func changeMoneyMonths<Value>(_ change: (inout MoneyMonths) throws -> Value) throws -> Value {
+        guard state == .unlocked, var kept = moneyMonths else { throw MoneyProblem.notOpen }
+        let result = try change(&kept)
+        if var open = moneyOpen {
+            open.store.months = kept
+            try saveMoney(open)
+            moneyOpen = open
+        } else {
+            update { $0.moneyMonths = kept }
+        }
+        return result
+    }
+
     // MARK: Opening
 
     /// What Face ID is called on this device, where it is on for money. Nil when it is off or there is none.
@@ -127,10 +152,16 @@ extension AppModel {
         var open = OpenMoney(key: key, store: try LockedStoreFile.open(MoneyStore.self, from: sealed, store: .money, key: key))
         let before = open.store
         let notes = open.store.absorb(vault.due)
+        open.store.absorb(vault.moneyMonths)
         // The locked file first: until it is written, a price that waited stays in the vault.
         if open.store != before { try saveMoney(open) }
         moneyOpen = open
-        if notes != vault.due { update { $0.due = notes } }
+        if notes != vault.due || !vault.moneyMonths.isEmpty {
+            update {
+                $0.due = notes
+                $0.moneyMonths = .empty
+            }
+        }
         try? saveMoneyAttempts(StoreAttempts())
         moneyCloses?.cancel()
         moneyCloses = Task { [weak self] in
@@ -156,7 +187,7 @@ extension AppModel {
     func lockMoney(_ kind: StoreSecret.Kind, secret: String, biometrics: Bool) async throws -> RecoveryCode {
         // One set aside is brought back or deleted first: a new lock would write over its file.
         guard vault.moneyLock == nil else { throw MoneyProblem.notOpen }
-        let before = vault.due
+        let before = vault.due, monthsBefore = vault.moneyMonths
         let device = try makeMoneyDeviceSecret()
         let key = StoreLock.newKey(), code = RecoveryCode(), mark = openMark
         let lock = try await Task.detached(priority: .userInitiated) {
@@ -184,6 +215,7 @@ extension AppModel {
         guard saveProblem == nil else {
             update {
                 $0.due = before
+                $0.moneyMonths = monthsBefore
                 $0.moneyLock = nil
             }
             closeMoney()
@@ -228,8 +260,11 @@ extension AppModel {
             note.amountsID = nil
             return note
         }
+        var months = open.store.months ?? .empty
+        months.merge(vault.moneyMonths)
         update {
             $0.due = notes
+            $0.moneyMonths = months
             $0.moneyLock = nil
         }
         saveNow()
