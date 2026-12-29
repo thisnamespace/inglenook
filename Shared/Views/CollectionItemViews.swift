@@ -186,6 +186,7 @@ struct CollectionItemView: View {
     @State private var confirmingDelete = false
     @State private var taking = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var widthClass
 
     private var collection: ItemCollection? { model.vault.collections.collections.first { $0.id == collectionID } }
     private var item: CollectionItem? { collection?.items.first { $0.id == itemID } }
@@ -201,7 +202,11 @@ struct CollectionItemView: View {
     private func page(_ item: CollectionItem, _ collection: ItemCollection) -> some View {
         Form {
             Section {
-                VStack(alignment: .leading, spacing: 12) {
+                // Beside each other where there is room: on an iPad the picture alone left half the row empty.
+                let layout = widthClass == .compact || typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: 24))
+                layout {
                     Color.clear
                         .aspectRatio(4 / 3, contentMode: .fit)
                         .overlay {
@@ -212,18 +217,21 @@ struct CollectionItemView: View {
                         .accessibilityElement()
                         .accessibilityLabel(item.picture == nil ? "No picture yet" : "A picture of \(item.name)")
                         .accessibilityAddTraits(.isImage)
-                    Text([collection.name, item.code?.value].compactMap { $0 }.joined(separator: ", "))
-                        .font(.subheadline)
-                        .foregroundStyle(Brand.inkMuted)
-                    Picker(collection.owner, selection: Binding(get: { item.state }, set: { state in
-                        change { $0.state = state; if state == .have { $0.bought = nil } }
-                    })) {
-                        Text("Has it").tag(CollectionItem.State.have)
-                        Text("Wanted").tag(CollectionItem.State.want)
-                        Text(typeSize.isAccessibilitySize ? "Still needed" : "Needed").tag(CollectionItem.State.missing)
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text([collection.name, item.code?.value].compactMap { $0 }.joined(separator: ", "))
+                            .font(.subheadline)
+                            .foregroundStyle(Brand.inkMuted)
+                        Picker(collection.owner, selection: Binding(get: { item.state }, set: { state in
+                            change { $0.state = state; if state == .have { $0.bought = nil } }
+                        })) {
+                            Text("Has it").tag(CollectionItem.State.have)
+                            Text("Wanted").tag(CollectionItem.State.want)
+                            Text(typeSize.isAccessibilitySize ? "Still needed" : "Needed").tag(CollectionItem.State.missing)
+                        }
+                        .modifier(StatePickerStyle(large: typeSize.isAccessibilitySize))
+                        .accessibilityIdentifier("collection-item-state")
                     }
-                    .modifier(StatePickerStyle(large: typeSize.isAccessibilitySize))
-                    .accessibilityIdentifier("collection-item-state")
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxWidth: .infinity)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
@@ -236,15 +244,12 @@ struct CollectionItemView: View {
                 } else {
                     Toggle("I've bought it", isOn: Binding(get: { item.bought != nil }, set: { on in change { $0.bought = on ? BoughtMark(on: Date()) : nil } }))
                 }
-                // Each field says what it is once filled in: the audit found the code field with no
+                // Each says what it is, in words and to VoiceOver: the audit found the code field with no
                 // name (29 Dec 2026).
-                TextField("Name", text: $name, axis: .vertical).onSubmit(saveWords)
-                    .accessibilityLabel("Name")
-                TextField("Code, such as FS-53", text: $code).plainInput().onSubmit(saveWords)
-                    .accessibilityLabel("Code")
+                labelled("Name") { TextField("Name", text: $name, axis: .vertical).onSubmit(saveWords).accessibilityLabel("Name") }
+                labelled("Code") { TextField("Such as FS-53", text: $code).plainInput().onSubmit(saveWords).accessibilityLabel("Code") }
                 if codeProblem { NoticeRow("A code is up to 12 letters and numbers with at least one number, or a barcode.", kind: .warning) }
-                TextField("A note", text: $note, axis: .vertical)
-                    .accessibilityLabel("Note")
+                labelled("Note") { TextField("Who it's from, or what's missing", text: $note, axis: .vertical).accessibilityLabel("Note") }
                 if let barcode = item.barcode { ValueRow("Barcode", value: barcode.value) }
                 if let price = item.pricePence { ValueRow("Price in the catalogue", value: GiftPrice.text(price)) }
             } header: {
@@ -310,6 +315,16 @@ struct CollectionItemView: View {
             }
         } message: {
             Text("Its picture goes too. This can't be undone.")
+        }
+    }
+
+    /// A field with its name before it, since a filled one, such as "4531", doesn't say what it is.
+    private func labelled(_ title: String, @ViewBuilder _ field: () -> some View) -> some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        return layout {
+            Text(title).foregroundStyle(Brand.inkMuted).frame(minWidth: 52, alignment: .leading).accessibilityHidden(true)
+            field()
         }
     }
 

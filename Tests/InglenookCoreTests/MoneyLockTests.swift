@@ -18,7 +18,8 @@ struct MoneyLockTests {
         let bare = store.absorb(notes)
         #expect(bare.values.allSatisfy { $0.price == nil && $0.was == nil })
         let kept = String(decoding: try JSONEncoder().encode(bare), as: UTF8.self)
-        #expect(!kept.contains("1099") && !kept.contains("999"))
+        // As a value and not anywhere: the note's random identifier can hold "999" itself.
+        #expect(!kept.contains(":1099") && !kept.contains(":999") && !kept.contains("\"pence\""))
         let shown = store.showing(bare)
         #expect(shown["a"]?.price == Self.price && shown["a"]?.was == Self.before)
         #expect(shown["b"]?.leadDays == 20 && bare["b"]?.amountsID == nil)

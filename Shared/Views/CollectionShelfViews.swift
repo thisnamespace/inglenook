@@ -406,6 +406,14 @@ struct CollectionLookUpView: View {
         #endif
     }
 
+    private var canScan: Bool {
+        #if os(iOS)
+        BarcodeScanner.canScan
+        #else
+        false
+        #endif
+    }
+
     private var asking: some View {
         VStack(spacing: 12) {
             #if os(iOS)
@@ -436,7 +444,7 @@ struct CollectionLookUpView: View {
             #endif
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Brand.inkMuted).accessibilityHidden(true)
-                TextField("Or type a name or a code", text: $words)
+                TextField(canScan ? "Or type a name or a code" : "A name or a code", text: $words)
                     .textFieldStyle(.plain)
                     .plainInput()
                     .submitLabel(.search)

@@ -465,7 +465,8 @@ struct TodayView: View {
                                        dinner: model.meals.plan.meal(on: MealDay.stamp(selectedDay, calendar: .current), at: .dinner)?
                                            .dishes.first?.title,
                                        bills: model.billsComingUp, calendar: .current,
-                                       time: { $0.formatted(date: .omitted, time: .shortened) })
+                                       // As every time under it is written: with 24-hour time on, this said 3:15 beside 03:15.
+                                       time: { $0.formatted(.dateTime.hour().minute()) })
         if !parts.isEmpty {
             // A header with no rows: a row has iOS's minimum row height, which pushed the first
             // event out of the top quarter of the screen.
