@@ -2156,9 +2156,7 @@ final class AppModel {
         let mask = NameMask.forBrain(kind, policy: vault.policy, profiles: vault.profiles, people: vault.people,
                                      visitors: vault.visitors.people.map(\.name))
         let system = [mask?.masking(instructions) ?? instructions, shielded?.note, showsHealth ? MovementBrief.manner : nil]
-            .compactMap { $0 }.joined(separator: "
-
-")
+            .compactMap { $0 }.joined(separator: "\n\n")
         let user = mask?.masking(asked) ?? asked
         let sentHistory = words.history
 
