@@ -178,7 +178,8 @@ struct SavingsTests {
     @Test func aPlaceSortedOnceIsKnownNextTime() throws {
         var kept = MoneyMonths()
         kept.sort("hub", as: .eatingOut)
-        #expect(!kept.isEmpty && !String(decoding: try JSONEncoder().encode(kept), as: UTF8.self).lowercased().contains("hub\""))
+        let written = String(decoding: try JSONEncoder().encode(kept), as: UTF8.self).lowercased()
+        #expect(!kept.isEmpty && !written.contains("hub\""))
         let back = try JSONDecoder().decode(MoneyMonths.self, from: JSONEncoder().encode(kept))
         func work(_ kept: MoneyMonths) -> StatementWork {
             StatementWork(statements: Array(Self.years(2).prefix(1)), accounts: [], kept: kept, corrections: [:], bills: [], month: nil, today: nil)
