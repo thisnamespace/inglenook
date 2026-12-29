@@ -242,7 +242,7 @@ struct SettingsView: View {
                 } header: {
                     SectionHeader("AI apps on this Mac")
                 } footer: {
-                    FooterText("Claude Desktop, or any app that supports MCP connectors, can then read the sources switched on in Settings, Connections, each at its cloud brain setting, using your normal plan. Anything it proposes waits for you under Today. It only works while Inglenook is open and unlocked.")
+                    FooterText("Claude Desktop, or any app that supports MCP connectors, can then read the sources switched on in Settings, Connections, each at its cloud brain setting, using your normal plan. Anything it proposes waits for you on Home. It only works while Inglenook is open and unlocked.")
                 }
                 .lookRows()
                 #endif
@@ -961,7 +961,7 @@ struct ConnectorView: View {
                 } footer: {
                     FooterText(manifest.actsOnly
                                ? "Anything that leaves the house always waits for you. After Confirm, it goes only when you tap Send."
-                               : "Allow and tell me makes the change, then shows it in Ask with Undo for 5 minutes. It applies to Apple's on-device brain unless you let cloud brains too. \(PrivacyLines.alwaysWaits)")
+                               : "Allow and tell me makes the change, then shows it in the conversation with Undo for 5 minutes. It applies to Apple's on-device brain unless you let cloud brains too. \(PrivacyLines.alwaysWaits)")
                 }
                 .lookRows()
             }
@@ -1019,7 +1019,7 @@ struct ConnectorView: View {
                     if let problem = model.weatherProblem { NoticeRow(problem, kind: .warning) }
                     AppleWeatherLink()
                 } footer: {
-                    FooterText("Shows on the Board, its week and Today, and answers questions about the weather in Ask. Apple gets your area, to about a kilometre, once an hour at most while Inglenook is open, and any other place you ask about.")
+                    FooterText("Shows on Home, the Board and its week, and answers your questions about the weather. Apple gets your area, to about a kilometre, once an hour at most while Inglenook is open, and any other place you ask about.")
                 }
                 .task(id: grant.access) { await model.syncWeather() }
                 .lookRows()
@@ -1030,7 +1030,7 @@ struct ConnectorView: View {
                     HowThisWorksLink(paragraphs: captureFacts)
                     HowThisWorksLink("Share with a shortcut", paragraphs: Self.captureShortcutSteps)
                 } footer: {
-                    FooterText("With Capture on, a button at the top of Today reads what you paste, pick or share. Each thing it finds waits for your tap.")
+                    FooterText("Once it's on, Capture is in the More menu on Home. It reads what you paste, pick or share, and each thing it finds waits for your tap.")
                 }
                 .lookRows()
                 #if os(iOS)
@@ -1092,7 +1092,7 @@ struct ConnectorView: View {
     /// Capture's privacy facts in full, behind How this works: what is read, kept and sent.
     private var captureFacts: [String] {
         var facts = [
-            "When it's on, Capture is a button at the top of Today. Paste text, choose a photo or drop something on it, and Inglenook proposes the events and reminders it finds.",
+            "When it's on, Capture is in the More menu on Home. Paste text, choose a photo or drop something on it, and Inglenook proposes the events and reminders it finds.",
             "Each waits for your tap, and adding them needs Calendars or Reminders set to Read and write.",
             "With Apple's on-device brain as your brain, it reads each capture too, on this device.",
             "A cloud brain sees a capture only if you allow it under A cloud brain may see, and only after you tap Ask on the Capture sheet and see what goes."
@@ -1573,9 +1573,9 @@ struct KnowsView: View {
                     }
                     Button("Clear", role: .destructive) { model.forgetKeptThread() }
                 } header: {
-                    Text("Conversation in Ask")
+                    Text("Conversation")
                 } footer: {
-                    FooterText("Kept when Inglenook locked, for \(model.vault.app.keepConversations.label.lowercased()) after its last message, so Ask is as you left it. Replies can quote your calendar and reminders. Clear deletes the conversation and the changes waiting for your tap. Answers with your Health figures in them are never kept. Change how long in Settings, Keep conversations for.")
+                    FooterText("Kept when Inglenook locked, for \(model.vault.app.keepConversations.label.lowercased()) after its last message, so it is as you left it. Replies can quote your calendar and reminders. Clear deletes the conversation and the changes waiting for your tap. Answers with your Health figures in them are never kept. Change how long in Settings, Keep conversations for.")
                 }
                 .lookRows()
             }
@@ -1624,7 +1624,7 @@ struct KnowsView: View {
                         set: { value in model.setCloudMayLearn(value) }))
                 }
                 HowThisWorksLink("How learning works", paragraphs: [
-                    "Ask me puts each new fact under Waiting for you. Learn and show me saves it, then shows it in Ask with Undo.",
+                    "Ask me puts each new fact under Waiting for you. Learn and show me saves it, then shows it in the conversation with Undo.",
                     "Only your own questions can learn without asking, and only with Apple's on-device brain unless you let cloud brains too.",
                     "Learning keeps the fact, never the event, email or photo it came from.",
                     "Facts need Memory, and profiles need Profiles, set to Read and write in Settings, Connections."

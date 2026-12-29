@@ -1,6 +1,6 @@
 # EventRow
 
-One event on Today: who it is for, what it is, when it starts, and whether it clashes.
+One event on Home: who it is for, what it is, when it starts, and whether it clashes.
 
 The avatar is a 44px disc in the person's colour (`person-1` to `person-6`, or the colour iOS gives for their calendar) with their initial in `ink`. The title is `headline`, the time is `subheadline` in `ink-muted` with tabular figures, the person's name is `subheadline` in `ink`. A clash adds one line in `ember-ink` with the warning symbol: "Clashes with Piano".
 

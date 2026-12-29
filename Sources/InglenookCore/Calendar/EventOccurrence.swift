@@ -185,7 +185,7 @@ public enum OccurrenceResolver {
             if seed == nil { return .failure(gone(name, ref: ref, calendar: calendar)) }
             return .failure(OccurrenceRefusal(
                 reason: .noDay,
-                message: "Inglenook couldn't tell which day of \(name ?? "this event") was meant, so nothing was changed. Open it from Today and try again."))
+                message: "Inglenook couldn't tell which day of \(name ?? "this event") was meant, so nothing was changed. Open it from Home and try again."))
         }
 
         for days in [nearDays, farDays] {

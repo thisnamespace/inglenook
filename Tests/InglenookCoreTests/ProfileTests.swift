@@ -198,7 +198,7 @@ struct ProfileTests {
         var book = ProfileBook()
         let pip = try book.addProfile(named: "Pip", stage: .child)
         let tag = try #require(try book.addTag("museums", to: .likes, for: pip.id, source: .ask, learnedBy: "Claude (Anthropic)"))
-        #expect(tag.provenance == "Learned from a question in Ask, by Claude (Anthropic)")
+        #expect(tag.provenance == "Learned from a question in the conversation, by Claude (Anthropic)")
         #expect(book.profile(pip.id)?.learnedTags.map(\.tag.text) == ["museums"])
         try book.addTag("trains", to: .likes, for: pip.id)
         #expect(book.profile(pip.id)?.likes.last?.provenance == "Added by you")
@@ -242,7 +242,7 @@ struct ProfileTests {
         var policy = Self.policy(.summary, access: .readWrite)
         policy.learning.set(.off, for: .ask)
         #expect(ActionValidator.decide(Self.addLike, policy: policy, from: .onDeviceBrain)
-                == .denied("Not remembered: learning from a question in Ask is off"))
+                == .denied("Not remembered: learning from a question in the conversation is off"))
         policy.learning.set(.learnAndShow, for: .ask)
         #expect(ActionValidator.decide(Self.addLike, policy: policy, from: .onDeviceBrain) == .runAndTell)
         #expect(ActionValidator.decide(Self.addLike, policy: policy, from: .cloudBrain) == .needsConfirmation,

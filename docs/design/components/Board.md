@@ -13,7 +13,7 @@ On an iPad or a Mac with room (760px or more), the day is the wide column on the
 
 Each panel is `plaster-raised` with `radius-md` and `space-4` padding. Section headings (`title-2`) sit on the page above their panel, as a grouped list's do. Rows in a list are separated by a hairline.
 
-- The only button is the one that shares a person's day. The Board is for reading; changes and ticking happen on Today and To do.
+- The only button is the one that shares a person's day. The Board is for reading; changes and ticking happen on Home and To do.
 - On iPad the Board can keep the screen on. Then burn-in matters: keep the panels on `plaster`, never on a tile fill.
 
 What goes where is worked out by `BoardDay` in `InglenookCore`: plain code, no brain.

@@ -92,6 +92,8 @@ struct AskPage: View {
         .onChange(of: IntentInbox.shared.pendingAsk, initial: true) { _, ask in
             guard !overAnotherScreen, let ask else { return }
             IntentInbox.shared.pendingAsk = nil
+            // The speaking mark or the hands-free bar brought the conversation forward: nothing to ask.
+            if ask == .onlyOpens { return }
             if model.brainAvailable(for: ask.feature) {
                 Task { await model.say(ask.prompt, feature: ask.feature, handedOver: true) }
             }

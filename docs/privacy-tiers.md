@@ -15,7 +15,7 @@ The promise is the same at every level: **Inglenook has no server and never sees
 
 Alongside the tiers:
 - **Ollama on your network.** Runs on a computer you own. Gets the standard limits.
-- **Continue in Claude.** You share the conversation into the Claude app yourself. It gets the standard limits, and you see all of it before it goes. Ask offers it when its brain is one that leaves the device, and not while a change waits for your tap. It is hidden when Apple's on-device brain answers, and once a brain on your own key is set up.
+- **Continue in Claude.** You share the conversation into the Claude app yourself. It gets the standard limits, and you see all of it before it goes. The conversation offers it when its brain is one that leaves the device, and not while a change waits for your tap. It is hidden when Apple's on-device brain answers, and once a brain on your own key is set up.
 - **Claude Desktop on your Mac.** Gets the standard limits, and anything it proposes waits for you.
 
 ### Your own key
@@ -44,7 +44,7 @@ The three providers differ in what they keep:
 | Photos | Photo ids, dates and labels. Inglenook's own code reads the photos, text in them and places (for duplicates), but no brain is given those | Photo ids, dates and labels. Never the photos, places or text in them | Same as standard. Nothing more is sent to any brain yet |
 | Food labels (products looked up by barcode) | Nothing. Inglenook's own code checks their allergens and counts their figures | Nothing | Nothing |
 | Apple Health: nutrition | Nothing. Inglenook's own code shows the figures; no brain is given them | Nothing | Nothing |
-| Apple Health: steps, and standing | The last 7 days' counts and your step goal, only for a question in Ask about them | Nothing | Nothing |
+| Apple Health: steps, and standing | The last 7 days' counts and your step goal, only for a question about them | Nothing | Nothing |
 | Gmail (planned) | Messages from the last 30 days, read on the device | Nothing | Nothing |
 | Messages, Mail, Invites, Shortcuts | Read nothing | Nothing | Nothing |
 
@@ -69,7 +69,7 @@ The three providers differ in what they keep:
 3. **Gemini's free tier.** Done on 12 Dec 2026. Settings, Brain says, above the key field, that free-tier prompts may be used by Google and read by people, and points to setting up billing.
 4. **Siri AI needs its own limits.** If Inglenook offers tools to Siri, decide whether Siri counts as a standard brain. The safe default is yes, since its answers run on Apple's servers under Siri's terms, not Inglenook's.
 5. **Private Cloud Compute's hardware.** A developer forum thread cites reports that PCC now also runs outside Apple's own data centres. Apple's published promise hasn't changed. Watch for Apple's answer before saying more than "Apple says".
-6. **Ask's footer.** Done on 12 Dec 2026. It named the host but not what the provider keeps; it now adds one line from the table above.
+6. **The line under an answer.** Done on 12 Dec 2026. It named the host but not what the provider keeps; it now adds one line from the table above.
 
 ## Email: organise first, trust later
 

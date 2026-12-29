@@ -365,7 +365,7 @@ public struct MemoryItem: Codable, Sendable, Hashable, Identifiable {
         edited = try c.decodeIfPresent(Bool.self, forKey: .edited) ?? false
     }
 
-    /// Where it came from, as Settings shows it: "Learned from a question in Ask, by Claude (Anthropic)".
+    /// Where it came from, as Settings shows it: "Learned from a question in the conversation, by Claude (Anthropic)".
     public var provenance: String {
         switch origin {
         case .user:

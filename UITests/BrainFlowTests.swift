@@ -277,7 +277,7 @@ final class BrainFlowTests: FlowTestCase {
         openSettings()
         reach(app.buttons["What Inglenook knows"].firstMatch)
         XCTAssertTrue(app.staticTexts[fact].waitForExistence(timeout: 5), "The fact is not in What Inglenook knows.")
-        XCTAssertTrue(text(containing: "Learned from a question in Ask").exists, "The fact doesn't say where it was learned.")
+        XCTAssertTrue(text(containing: "Learned from a question in the conversation").exists, "The fact doesn't say where it was learned.")
         snap("Fact listed as the brain's")
     }
 
@@ -372,7 +372,7 @@ final class BrainFlowTests: FlowTestCase {
         openSettings()
         reach(app.buttons["What Inglenook knows"].firstMatch)
         XCTAssertTrue(find(text(containing: "Robin, likes: museums")), "The learned like is not in What Inglenook knows.")
-        XCTAssertTrue(text(containing: "Learned from a question in Ask").exists, "The like doesn't say where it was learned.")
+        XCTAssertTrue(text(containing: "Learned from a question in the conversation").exists, "The like doesn't say where it was learned.")
         snap("Profile change listed as the brain's")
     }
 
@@ -469,9 +469,9 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Saved")).firstMatch.waitForExistence(timeout: 5), "The key was not saved.")
         goBack()
 
-        // Ask's own row, not the Ask tab, under Advanced, in For each feature.
+        // The row for Questions, under Advanced, in For each feature.
         reach(app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'For each feature'")).firstMatch)
-        let askRow = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ask,'")).firstMatch
+        let askRow = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Questions,'")).firstMatch
         reach(askRow)
         reach(app.buttons["Claude (Anthropic)"].firstMatch)
         goBack()

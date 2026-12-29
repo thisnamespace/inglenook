@@ -40,6 +40,10 @@ struct HandedAsk: Equatable {
         self.prompt = prompt
         self.feature = feature
     }
+
+    /// Nothing to ask: it only brings the conversation forward, from the speaking mark and the
+    /// hands-free bar. On Home the day may be on show, and choosing the tab alone leaves it there.
+    static let onlyOpens = HandedAsk("", for: .ask)
 }
 
 /// "Add a family event in Inglenook". Siri asks for the event, then opens Inglenook. The app

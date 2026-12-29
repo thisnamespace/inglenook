@@ -215,8 +215,8 @@ struct DaysOutView: View {
                 SectionHeader("What's on")
             } footer: {
                 FooterText(model.vault.webSearch.nearby == .nothing
-                           ? "Puts a search in Ask for you to send. To search near you, choose what it may say in Settings, Connections, Web search, Near me."
-                           : "Puts a search in Ask for you to send. It never says who is going.")
+                           ? "Puts a search in the conversation for you to send. To search near you, choose what it may say in Settings, Connections, Web search, Near me."
+                           : "Puts a search in the conversation for you to send. It never says who is going.")
             }
             .lookRows()
         }
@@ -315,12 +315,12 @@ struct DaysOutView: View {
     private func added(_ adding: Adding) {
         guard let plan else { return }
         model.update { $0.outings.set(Outing(place: adding.idea.place, day: MealDay.stamp(plan.start, calendar: .current), who: adding.who)) }
-        notice = "Added \(adding.idea.place.name). Today asks how it was, once, that evening or after."
+        notice = "Added \(adding.idea.place.name). Inglenook asks how it was, once, that evening or after."
     }
 
     private func record(_ idea: OutingIdea, _ plan: OutingPlan) {
         model.update { $0.outings.set(Outing(place: idea.place, day: MealDay.stamp(plan.start, calendar: .current), who: plan.going.map(\.id))) }
-        notice = "Noted. Today asks how it was, once, that evening or after."
+        notice = "Noted. Inglenook asks how it was, once, that evening or after."
     }
 
     private func pass(_ idea: OutingIdea, _ reason: OutingPass.Reason) {

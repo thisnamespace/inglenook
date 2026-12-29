@@ -168,7 +168,7 @@ public enum GroceryReason: Codable, Sendable, Hashable {
         case .meal(_, let slot, let dish): "For \(dish) (\(slot.label.lowercased()))"
         case .added(let person): person.map { "Added by \($0)" } ?? "Added by hand"
         case .outside(let list): "Added from \(list)"
-        case .ask: "Added from Ask"
+        case .ask: "Added from the conversation"
         }
     }
 }

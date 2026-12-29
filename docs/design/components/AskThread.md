@@ -1,10 +1,10 @@
 # AskThread
 
-The conversation in Ask: your questions, the brain's answers, and a field to type or speak into.
+The conversation: your questions, the brain's answers, and a field to type or speak into.
 
 The thread is bubbles, as in Messages. Your question sits on the trailing side on `tile-wash` with `radius-lg`. The answer sits on the leading side on `plaster-raised`, the card colour, with the same radius. Both fills are opaque and the words are `ink`. Under every answer one `footnote` line names the brain that gave it ("Answered by Claude (Anthropic)"), with a boundary badge saying whether the question left the device. VoiceOver reads a turn as "You asked: …" and "Inglenook answered, by Claude (Anthropic): …". The box you ask in is the system's glass, pinned over the thread: your words on top, and under them a row of solid round buttons.
 
-There are two ways in and one thread. The Ask tab is the main one: it holds the thread at full size, it is where Siri, a Shortcut, the Go menu and a question handed over from another screen go, and with no brain it is Quick add. The conversation button at the foot of To do and the Board, beside Talk, opens the same screen in a sheet, with the same toolbar and Done.
+There are two ways in and one thread. The conversation on Home is the main one: it holds the thread at full size, it is where Siri, a Shortcut, the Go menu and a question handed over from another screen go, and with no brain it is Quick add. The conversation button at the foot of To do and the Board, beside Talk, opens the same screen in a sheet, with the same toolbar and Done.
 
 You provide the turns and the name of the brain. The thread lives in memory while unlocked, and a lock keeps it in the vault for as long as Settings, Keep conversations for says. There is no history list. "New conversation" in the toolbar clears it sooner.
 

@@ -343,14 +343,14 @@ final class AccessibilityAuditTests: XCTestCase {
         }
         let chosen = app.staticTexts["You're set up"].firstMatch
         XCTAssertTrue(chosen.waitForExistence(timeout: 3), "The walk-through doesn't end with what was chosen")
-        // "Today is ready." is the footer under the day, near the list's end, where the audit's
+        // "Home is ready." is the footer under the day, near the list's end, where the audit's
         // stepped text size calls it clipped before its row catches up. A screenshot on an iPad
         // mini at this size shows it whole (25 Dec 2026), as with Continue above.
         try auditAtLargeText(app, "What was chosen", into: &findings) {
             // And the calendars-off line, seen whole on an iPhone 17 Pro at this size (26 Dec 2026).
-            // And Open Today, the same button as Continue under another label, seen whole on the
+            // And Open Home, the same button as Continue under another label, seen whole on the
             // 13-inch iPad at this size (28 Dec 2026).
-            $0 != "Today is ready." && $0 != "Open Today"
+            $0 != "Home is ready." && $0 != "Open Home"
                 && !$0.hasPrefix("Calendars are off, so Inglenook has no day")
         }
 
@@ -1129,7 +1129,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
         backToSettings()
         openFromSettings("Meals")
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today shows'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals to show'")).firstMatch, in: app)
         tapWhenVisible(app.buttons["Robin's"].firstMatch, in: app)
         settle(app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)

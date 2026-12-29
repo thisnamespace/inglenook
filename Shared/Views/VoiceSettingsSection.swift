@@ -101,7 +101,7 @@ private struct AssistantNameSection: View {
         } header: {
             SectionHeader("Name")
         } footer: {
-            FooterText("What you call the assistant in Ask, such as Mary. Siri still needs \u{201C}Inglenook\u{201D}, and every answer still says which AI gave it. A cloud AI is told the name.")
+            FooterText("What you call the assistant, such as Mary. Siri still needs \u{201C}Inglenook\u{201D}, and every answer still says which AI gave it. A cloud AI is told the name.")
         }
         .lookRows()
         .onAppear { typed = model.vault.app.assistantName ?? "" }
@@ -223,6 +223,6 @@ struct VoiceSettingsSection: View {
         let lead = modelRuns
             ? "Its own way of speaking lets a voice above add a short phrase to some answers, such as Now then. The answer is said word for word, and the screen stays plain. Choose one of Apple's voices here to read instead of the voices above."
             : "Spoken by a voice on this device."
-        return "\(lead) Speaking to Ask is turned into text on this device too: no audio leaves it.\(modelRuns ? "" : download)\(personal)"
+        return "\(lead) What you say to Inglenook is turned into text on this device too: no audio leaves it.\(modelRuns ? "" : download)\(personal)"
     }
 }

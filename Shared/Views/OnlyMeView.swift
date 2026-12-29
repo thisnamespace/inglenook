@@ -10,7 +10,7 @@ struct OnlyMeView: View {
     var body: some View {
         Form {
             Section {
-                Text("For presents and other private things. They stay on your own Today, marked Only me, and off the Board, the widget, the Lock Screen, Siri and a day you share. No AI off this device sees them.")
+                Text("For presents and other private things. They stay on your own Home, marked Only me, and off the Board, the widget, the Lock Screen, Siri and a day you share. No AI off this device sees them.")
                     .fixedSize(horizontal: false, vertical: true)
             } footer: {
                 FooterText("Don't use it for anything someone else needs to keep a child safe, such as an allergy or who is picking them up.")

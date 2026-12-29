@@ -35,7 +35,7 @@ public enum BrainFeature: String, Codable, Sendable, CaseIterable, Identifiable 
 
     public var name: String {
         switch self {
-        case .ask: "Ask"
+        case .ask: "Questions"
         case .breakDown: "Break this down"
         case .checkInSuggestions: "Check-in suggestions"
         case .mealIdeas: "Meal ideas"
@@ -50,8 +50,8 @@ public enum BrainFeature: String, Codable, Sendable, CaseIterable, Identifiable 
     /// One line on what the feature covers, under its choice in Settings, Brain.
     public var summary: String {
         switch self {
-        case .ask: "Questions you type or say in Ask, Talk to Inglenook, and events Siri hands over."
-        case .breakDown: "Break this down on a to-do, and Sort what's on my mind in Ask."
+        case .ask: "Questions you type or say, Talk to Inglenook, and events Siri hands over."
+        case .breakDown: "Break this down on a to-do, and Sort into tasks in the conversation."
         case .checkInSuggestions: "Ask for a suggestion, on a check-in's History."
         case .mealIdeas: "Ask for meal ideas, on the week of meals."
         case .skills: "Skills you approved, when they run on their own."

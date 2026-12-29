@@ -28,7 +28,7 @@ struct LearningSwitchTests {
 
     @Test func offRefusesAndSaysWhy() {
         let decision = ActionValidator.decide(Self.fact, policy: Self.policy(.off), from: .onDeviceBrain)
-        #expect(decision == .denied("Not remembered: learning from a question in Ask is off"))
+        #expect(decision == .denied("Not remembered: learning from a question in the conversation is off"))
     }
 
     @Test func learnAndShowSavesThenTellsForTheOnDeviceBrain() {
@@ -72,7 +72,7 @@ struct LearningSwitchTests {
             Issue.record("Email learning off should refuse")
             return
         }
-        // Your questions in Ask still learn without asking; the email doesn't.
+        // Your questions in the conversation still learn without asking; the email doesn't.
         var both = Self.policy(.learnAndShow, for: .ask)
         both.learning.set(.askMe, for: .email)
         #expect(ActionValidator.decide(fromMail, policy: both, from: .onDeviceBrain) == .needsConfirmation)
@@ -107,9 +107,9 @@ struct LearningSwitchTests {
 
     @Test func aFactSaysWhereItCameFrom() throws {
         var learned = MemoryItem(text: "Sam swims on Tuesdays", origin: .brain, source: .ask, learnedBy: "Claude (Anthropic)")
-        #expect(learned.provenance == "Learned from a question in Ask, by Claude (Anthropic)")
+        #expect(learned.provenance == "Learned from a question in the conversation, by Claude (Anthropic)")
         learned.edited = true
-        #expect(learned.provenance == "Learned from a question in Ask, by Claude (Anthropic). Edited by you")
+        #expect(learned.provenance == "Learned from a question in the conversation, by Claude (Anthropic). Edited by you")
         #expect(MemoryItem(text: "x", origin: .user).provenance == "Added by you")
         #expect(MemoryItem(text: "x", origin: .brain).provenance == "Learned")
 

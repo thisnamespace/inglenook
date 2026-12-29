@@ -26,11 +26,11 @@ Tick these off in order. Each one names what you should see.
 
 | # | Do this | You should see | Tried on a real phone? |
 | --- | --- | --- | --- |
-| 1 | Open Inglenook | The lock screen, then a Face ID prompt, then Today | Yes, 8 Dec 2026 |
+| 1 | Open Inglenook | The lock screen, then a Face ID prompt, then Home | Yes, 8 Dec 2026 |
 | 2 | Leave the app and come back | The lock screen again | Yes, 8 Dec 2026 |
 | 3 | Settings, scroll to the bottom | "Inglenook may not contact any server right now." | Simulator only |
-| 4 | Settings, Calendars, set to Read only | iOS asks for full calendar access. Today then lists the next 7 days, Google calendars included | Yes, 8 Dec 2026 |
-| 5 | Set Calendars to Read and write, tap the plus on Today, add an event | The event appears in Apple's Calendar app | Not reported |
+| 4 | Settings, Calendars, set to Read only | iOS asks for full calendar access. Home then shows the next 7 days, Google calendars included | Yes, 8 Dec 2026 |
+| 5 | Set Calendars to Read and write, tap the plus on Home, add an event | The event appears in Apple's Calendar app | Not reported |
 | 6 | Settings, Brain, Apple's on-device brain | "Apple's on-device brain. Free, and nothing leaves the device." | Not reported |
 | 7 | Turn on Aeroplane Mode, then ask "What's on this week?" | An answer. With no connection, it can only have come from the phone | Not reported |
 | 8 | Settings, Briefing, set Show to Counts only | Under "Today's briefing", lines with numbers and no names | Not reported |
@@ -38,7 +38,7 @@ Tick these off in order. Each one names what you should see.
 | 10 | Say "What's on today in Inglenook" to Siri | The briefing, spoken, at the level you chose | Not reported |
 | 11 | Say "Add a family event in Inglenook" | Siri asks "What's the event?" | Not reported |
 | 12 | Switch the phone between light and dark | Every screen follows | Not reported |
-| 13 | Set text size to the largest in Settings, Display & Brightness | No text cut off on Today, the form or Settings | Simulator audit only |
+| 13 | Set text size to the largest in Settings, Display & Brightness | No text cut off on Home, the form or Settings | Simulator audit only |
 | 14 | Say "Wake up Ingle" to Siri | Inglenook opens, asks for Face ID, then listens | Not reported |
 
 Step 6 can show two other messages on an iPhone 17 Pro. If it says Apple Intelligence is switched off, turn it on in the Settings app under Apple Intelligence & Siri. If it says the model isn't ready, iOS is still downloading it: leave the phone on Wi-Fi and try later.
