@@ -138,13 +138,14 @@ struct StickerDrawingTests {
         #expect(words == "a purple dragon")
         let request = try StickerArtist.request(words: words, on: vault.newStickersOn, apiKey: vault.brainKey(for: .claude))
         #expect(request.url?.absoluteString == "https://api.anthropic.com/v1/messages")
-        let body = try #require(JSONSerialization.jsonObject(with: try #require(request.httpBody)) as? [String: Any])
+        let sent = try #require(request.httpBody)
+        let body = try #require(JSONSerialization.jsonObject(with: sent) as? [String: Any])
         #expect(Set(body.keys) == ["model", "max_tokens", "system", "messages"])
         let messages = try #require(body["messages"] as? [[String: String]])
         #expect(messages == [["role": "user", "content": "a purple dragon"]])
         // The instructions are the same for everyone, every time.
         #expect(body["system"] as? String == StickerArtist.system)
-        let all = String(decoding: try #require(request.httpBody), as: UTF8.self)
+        let all = String(decoding: sent, as: UTF8.self)
         for word in ["Pip", "Ella", "Sam", "Cinema", "canary", "chore", "unicorn"] { #expect(!all.contains(word), "\(word)") }
     }
 
@@ -211,7 +212,8 @@ struct StickerDrawingTests {
         let drawing = try StickerDrawing(json: Data(Self.dragon.utf8))
         #expect(vault.stickers.drawn.isEmpty)
         let dragon = DrawnSticker(words: "a purple dragon", drawing: drawing, at: StickersTests.start)
-        #expect(vault.stickers.keep(dragon))
+        let kept = vault.stickers.keep(dragon)
+        #expect(kept)
         #expect(vault.stickers.spoken(dragon.name, pack: .empty) == "a purple dragon")
         StickersTests.earn("bed", dragon.name, in: &vault, at: StickersTests.start)
         #expect(vault.stickers.favourites(of: "Pip", pack: .empty) == [dragon.name])
@@ -219,8 +221,12 @@ struct StickerDrawingTests {
         vault.stickers.deleteDrawing(dragon.id)
         #expect(vault.stickers.spoken(dragon.name, pack: .empty) == nil)
         #expect(vault.stickers.path(for: "Pip", stars: vault.stars)?.steps.count == 1)
-        for index in 0..<DrawnSticker.most { #expect(vault.stickers.keep(DrawnSticker(words: "cat \(index)", drawing: drawing, at: StickersTests.start))) }
-        #expect(!vault.stickers.keep(dragon))
+        for index in 0..<DrawnSticker.most {
+            let one = vault.stickers.keep(DrawnSticker(words: "cat \(index)", drawing: drawing, at: StickersTests.start))
+            #expect(one)
+        }
+        let oneTooMany = vault.stickers.keep(dragon)
+        #expect(!oneTooMany)
         #expect(vault.stickers.drawn.count == DrawnSticker.most)
     }
 

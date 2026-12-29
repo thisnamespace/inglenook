@@ -196,7 +196,8 @@ struct StickersTests {
         #expect(path.isEarned && path.steps.count == 4 && path.extra == 2)
         #expect(path.line == "Cinema trip is ready")
 
-        let trade = try #require(vault.startStickersAgain(for: "Pip", at: Self.later(20), calendar: Self.london))
+        let again = vault.startStickersAgain(for: "Pip", at: Self.later(20), calendar: Self.london)
+        let trade = try #require(again)
         path = try #require(vault.stickers.path(for: "Pip", stars: vault.stars))
         #expect(path.steps.map(\.sticker) == ["owl", "owl"] && path.extra == 0 && !path.isEarned)
         // The reward is noted where every other one is, and its stars go with it, so it isn't paid for twice.
