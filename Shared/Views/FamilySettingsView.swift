@@ -108,7 +108,7 @@ private struct FamilySettingSection: View {
             .disabled(working)
     }
 
-    private func send(_ step: @escaping () async -> String?) {
+    private func send(_ step: @escaping @MainActor () async -> String?) {
         working = true
         Task {
             problem = await step()
@@ -141,6 +141,7 @@ struct FamilyHomeAddressOffer: View {
     @Environment(AppModel.self) private var model
     let fill: (String) -> Void
     @State private var problem: String?
+    init(fill: @escaping (String) -> Void) { self.fill = fill }
 
     var body: some View {
         if model.familySettingsAvailable, let shown = model.vault.family?.replica?.familySetting(.homeAddress),
