@@ -281,7 +281,7 @@ final class FlowTests: FlowTestCase {
                                                                      : app.textViews["What to draw"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         type("a green dinosaur", into: field)
-        XCTAssertTrue(find(text(containing: "Only this goes")), "The words that go aren't shown.")
+        XCTAssertTrue(find(text(containing: "Only these words go")), "The words that go aren't shown.")
         let ask = app.buttons["Ask Claude"].firstMatch
         XCTAssertTrue(find(ask))
         ask.tap()

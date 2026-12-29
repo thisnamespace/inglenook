@@ -128,7 +128,7 @@ struct FrameScene: View {
 
     var body: some View {
         Canvas { context, size in
-            context.scaleBy(x: size.width / ChildFrame.width, y: size.height / ChildFrame.height)
+            context.scaleBy(x: size.width / CGFloat(ChildFrame.width), y: size.height / CGFloat(ChildFrame.height))
             switch theme {
             case .space: Self.space(&context)
             case .meadow: Self.meadow(&context)

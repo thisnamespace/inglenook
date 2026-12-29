@@ -31,7 +31,7 @@ struct NewStickersView: View {
                 }
                 ForEach(ConnectorManifest.manifest(for: .newStickers).hosts, id: \.self) { AddressRow("Goes to", address: $0) }
             } footer: {
-                FooterText("Off until you switch it on. It sends a few words, such as \u{201C}a purple dragon\u{201D}, to Claude on your own key, which charges you for each one. Nothing about your child or their chores goes. Each is in the Sent log.")
+                FooterText("Off until you switch it on. It sends a few words, such as \u{201C}a purple dragon\u{201D}, to Claude on your own key, which charges you for each one. Drawing instructions go with them, the same every time. Nothing about your child or their chores goes. Each is in the Sent log.")
             }
             .lookRows()
 
@@ -61,7 +61,7 @@ struct NewStickersView: View {
             switch words {
             case .success(let words):
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Only this goes").font(.footnote).foregroundStyle(Brand.inkMuted)
+                    Text("Only these words go").font(.footnote).foregroundStyle(Brand.inkMuted)
                     Text("\u{201C}\(words)\u{201D}").fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)

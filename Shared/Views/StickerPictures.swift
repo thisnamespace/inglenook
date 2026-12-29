@@ -70,7 +70,7 @@ struct StickerDrawingView: View {
 
     var body: some View {
         Canvas { context, size in
-            let scale = min(size.width, size.height) / StickerDrawing.side
+            let scale = min(size.width, size.height) / CGFloat(StickerDrawing.side)
             context.scaleBy(x: scale, y: scale)
             for shape in drawing.shapes {
                 let path = shape.path
