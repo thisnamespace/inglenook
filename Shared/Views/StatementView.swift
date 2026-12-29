@@ -201,7 +201,7 @@ struct StatementView: View {
     }
 
     /// The statement in a file, read here: the text of a PDF by PDFKit on this device, or a CSV's text.
-    private static func statement(from data: Data, isPDF: Bool) async throws -> Statement {
+    static func statement(from data: Data, isPDF: Bool) async throws -> Statement {
         if isPDF {
             #if canImport(PDFKit)
             return try StatementReader.read(pdfText: try await CapturePDFText.text(in: data))

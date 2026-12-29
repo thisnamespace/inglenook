@@ -29,7 +29,7 @@ enum BoardSeed {
     private static let pip = FamilyProfile(name: "Pip", stage: .child)
 
     /// Calendars and Reminders on, three people, today's meals, Pip's stars and the week's name.
-    static func vault(_ fresh: Vault, now: Date = Date()) -> Vault {
+    static func vault(_ fresh: Vault, now: Date = Date(), withEverything: Bool = false) -> Vault {
         var vault = fresh
         vault.personTags = ["seed-sam": "Sam", "seed-ella": "Ella", "seed-pip": "Pip"]
         vault.policy.set(Grant(access: .read), for: .calendar)
@@ -55,9 +55,9 @@ enum BoardSeed {
         }
         vault.stars.save("Pip", for: trip)
         vault.weekCycle.on = true
-        if hasBills { vault.due = billNotes }
+        if hasBills || withEverything { vault.due = billNotes }
         if MoneyMonthsSeed.isOn { MoneyMonthsSeed.add(to: &vault, now: now) }
-        if hasExtras { vault = extras(vault, now: now) }
+        if hasExtras || withEverything { vault = extras(vault, now: now) }
         if isQuiet {
             vault.meals = .empty
             vault.stars = StarBook()
@@ -177,7 +177,7 @@ enum BoardSeed {
     }
 
     /// Chores and one-off reminders, some with a person.
-    static func reminders(now: Date = Date()) -> [FamilyReminder] {
+    static func reminders(now: Date = Date(), withBills: Bool = hasBills) -> [FamilyReminder] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: now)
         func item(_ id: String, _ title: String, who: String?, days: Int? = 0, repeats: ReminderRepeat = .never) -> FamilyReminder {
@@ -193,7 +193,7 @@ enum BoardSeed {
             item("form", "Sign the school trip form", who: "Ella", days: -1),
             item("milk", "Order the milk", who: nil),
             item("boiler", "Book the boiler service", who: nil, days: nil),
-        ] + (hasBills ? bills(today: today, calendar: calendar) : [])
+        ] + (withBills ? bills(today: today, calendar: calendar) : [])
     }
 
     /// "-InglenookSeedBills" beside the seed: two bills, an MOT and a passport, all invented.

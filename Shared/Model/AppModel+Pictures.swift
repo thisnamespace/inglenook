@@ -92,6 +92,16 @@ extension AppModel {
     }
 
     #if DEBUG
+    /// A file for each picture the test household has none for (`TestHousehold`).
+    func saveDrawnPictures() throws {
+        guard let key = vault.pictureKey else { return }
+        let store = CollectionPictureStore()
+        for id in vault.collections.pictureIDs where store.load(id) == nil {
+            guard let image = Self.drawnPicture(id), let jpeg = PictureSizing.jpeg(of: image, longestSide: SealedPicture.longestSide) else { continue }
+            try store.save(SealedPicture.seal(jpeg, id: id, key: key), id: id)
+        }
+    }
+
     /// A plain drawing, for a seeded item in a UI test: no real photo is in this repository (rule 7).
     private static func drawnPicture(_ id: UUID) -> CGImage? {
         guard let context = CGContext(data: nil, width: 400, height: 400, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),

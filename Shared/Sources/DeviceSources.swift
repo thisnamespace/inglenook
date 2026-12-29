@@ -632,7 +632,7 @@ final class DeviceSources {
     }
 
     /// - Parameter end: when the repeats stop, carried over from the rule this one replaces.
-    private static func rule(for kind: ReminderRepeat, end: EKRecurrenceEnd? = nil) -> EKRecurrenceRule? {
+    static func rule(for kind: ReminderRepeat, end: EKRecurrenceEnd? = nil) -> EKRecurrenceRule? {
         switch kind {
         case .never, .other: nil
         case .daily: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: end)
