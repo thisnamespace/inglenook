@@ -66,7 +66,9 @@ struct AllCollectionsView: View {
                     if owners.count > 1 {
                         CollectionChips(choices: [nil] + owners.map(Optional.some), chosen: who, label: "Whose") { who = $0 } title: { $0 ?? "Everyone" }
                     }
-                    LazyVGrid(columns: typeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 150, maximum: 280), spacing: 12, alignment: .top)],
+                    // At the largest text a cover is at least 300 points wide: one column on an iPhone, and
+                    // more on an iPad, where one column made a cover fill the screen (29 Dec 2026).
+                    LazyVGrid(columns: typeSize.isAccessibilitySize ? [GridItem(.adaptive(minimum: 300), spacing: 12, alignment: .top)] : [GridItem(.adaptive(minimum: 150, maximum: 280), spacing: 12, alignment: .top)],
                               alignment: .leading, spacing: 20) {
                         ForEach(shown) { collection in
                             NavigationLink { CollectionView(collectionID: collection.id) } label: {

@@ -368,6 +368,8 @@ struct CollectionLookUpView: View {
     let owner: String?
     /// The one collection it was opened from, if it was.
     let collectionID: ItemCollection.ID?
+    /// Words already typed, for a shot of an answer.
+    var startWords = ""
     @State private var words = ""
     /// A barcode the camera read, until something is typed.
     @State private var scanned: String?
@@ -397,6 +399,7 @@ struct CollectionLookUpView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar { CloseToolbarItem() }
+            .onAppear { if words.isEmpty, !startWords.isEmpty { words = startWords } }
         }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 480)
@@ -489,6 +492,8 @@ struct CollectionLookUpView: View {
                         Text(place(match)).font(.subheadline.monospacedDigit()).foregroundStyle(Brand.inkMuted)
                     }
                     .multilineTextAlignment(.leading)
+                    // Wraps in full: at the largest text the answer was cut to "No, Pip still…" (29 Dec 2026).
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .contentShape(Rectangle())
@@ -531,7 +536,7 @@ struct CollectionLookUpView: View {
     }
 
     private func tiles(_ matches: [CollectionLookUp.Match]) -> some View {
-        LazyVGrid(columns: typeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 104, maximum: 180), spacing: 10, alignment: .top)],
+        LazyVGrid(columns: typeSize.isAccessibilitySize ? [GridItem(.adaptive(minimum: 220), spacing: 10, alignment: .top)] : [GridItem(.adaptive(minimum: 104, maximum: 180), spacing: 10, alignment: .top)],
                   alignment: .leading, spacing: 16) {
             ForEach(matches) { match in
                 NavigationLink { CollectionItemView(itemID: match.item.id, collectionID: match.collectionID) } label: {

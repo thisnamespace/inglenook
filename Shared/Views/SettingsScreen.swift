@@ -14,7 +14,7 @@ import SwiftUI
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
 /// - screens opened from elsewhere, for the design review's shots: `bills`, `stars`, `starshistory`,
 ///   `chores` (Pip's), `daysout`, `outings`, `noticed`, `gifts`, `giftperson` (the first person),
-///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `onlyme`, `shield`, `websearch`, `mealweek`, `look`. Use with "-InglenookSeedBoard" and
+///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `onlyme`, `shield`, `websearch`, `mealweek`, `look`. Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 enum SettingsScreen: Hashable {
     case brain, connections, skills
@@ -22,7 +22,7 @@ enum SettingsScreen: Hashable {
     case keep, help, device, home
     case people, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
-    case bills, stars, starsHistory, chores, daysOut, outings, noticed, gifts, giftPerson, collections, collection, collectionItem, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family
+    case bills, stars, starsHistory, chores, daysOut, outings, noticed, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -58,6 +58,7 @@ enum SettingsScreen: Hashable {
         case "collections": self = .collections
         case "collection": self = .collection
         case "collectionitem": self = .collectionItem
+        case "collectionlookup": self = .collectionLookUp
         case "onlyme": self = .onlyMe
         case "shield": self = .shield
         case "websearch": self = .webSearch
@@ -126,6 +127,7 @@ enum SettingsScreen: Hashable {
         case .collections: AllCollectionsView()
         case .collection: FirstCollectionScreen()
         case .collectionItem: FirstCollectionItemScreen()
+        case .collectionLookUp: CollectionLookUpScreen()
         case .onlyMe: OnlyMeView()
         case .shield: ShieldRulesView()
         case .webSearch: WebSearchSettingsView()
@@ -162,6 +164,19 @@ private struct FirstCollectionItemScreen: View {
            let item = collection.items.first(where: { $0.picture != nil }) ?? collection.items.first {
             CollectionItemView(itemID: item.id, collectionID: collection.id)
         }
+    }
+}
+
+/// "Has … got it?" over the first collection, as the sheet it is, for a shot.
+private struct CollectionLookUpScreen: View {
+    @Environment(AppModel.self) private var model
+    @State private var showing = true
+    var body: some View {
+        let owner = model.vault.collections.collections.first?.owner
+        let arguments = ProcessInfo.processInfo.arguments
+        let words = arguments.firstIndex(of: "-InglenookLookUpWords").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? ""
+        FirstCollectionScreen()
+            .sheet(isPresented: $showing) { CollectionLookUpView(owner: owner, collectionID: nil, startWords: words) }
     }
 }
 

@@ -90,8 +90,10 @@ struct CollectionSquare: View {
     }
 
     private func badge(_ symbol: String, ink: Color, fill: AnyShapeStyle) -> some View {
+        // A fixed size inside its fixed circle: at the largest text the heart grew past the circle
+        // and the tile's edge (29 Dec 2026). The state is in words under the square too.
         Image(systemName: symbol)
-            .font(.caption2.weight(.bold))
+            .font(.system(size: 11, weight: .bold))
             .foregroundStyle(ink)
             .frame(width: 24, height: 24)
             .background(fill, in: Circle())
