@@ -96,11 +96,15 @@ enum CheckInLedgerStore {
 
 /// Done without unlocking, from a notification, the widget or Siri.
 enum CheckInTick {
+    /// Cancels a check-in's alarm for a day, by its id. The app sets this at launch.
+    nonisolated(unsafe) static var cancelAlarm: (@Sendable (_ checkInID: String, _ day: String) async -> Void)?
+
     /// Adds the line to the ledger, then clears that check-in's asks for the day, showing and still
-    /// to come, by the id and day they carry. False when the line couldn't be written, and then
-    /// the asks are left alone to keep asking.
+    /// to come, by the id and day they carry, and its alarm. False when the line couldn't be
+    /// written, and then the asks and the alarm are left alone to keep asking.
     static func record(checkInID: String, day: String, at: Date = Date()) async -> Bool {
         guard CheckInLedgerStore.append(CheckInLedger.Line(checkIn: checkInID, day: day, at: at)) else { return false }
+        await cancelAlarm?(checkInID, day)
         let center = UNUserNotificationCenter.current()
         func matches(_ content: UNNotificationContent) -> Bool {
             content.userInfo["checkIn"] as? String == checkInID && content.userInfo["day"] as? String == day

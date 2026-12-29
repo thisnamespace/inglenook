@@ -29,7 +29,7 @@ struct OutsideClearingSourceTests {
 
     @Test func aLevelChangeTakesDownAndRewordsEverySurface() throws {
         let handler = try #require(Self.body(of: "func outsideLevelChanged(", in: Self.source(Self.model)))
-        for step in ["removeDeliveredNotifications", "change.delivered(toRemove:", "syncBriefing()", "syncCheckIns()",
+        for step in ["removeDeliveredNotifications", "change.delivered(toRemove:", "CheckInAlarmScheduler.cancelAll()", "syncBriefing()", "syncCheckIns()",
                      "TaskTimerScheduler.start(", "SitWithMeActivity.start("] {
             #expect(handler.contains(step), "outsideLevelChanged no longer does \(step)")
         }
@@ -48,7 +48,27 @@ struct OutsideClearingSourceTests {
         let now = try #require(Self.body(of: "private func clearOutsideNow()", in: source))
         #expect(now.contains("LockScreenStore.save(.off)"))
         #expect(now.contains("CheckInClipStore.eraseAll()"))
+        #expect(now.contains("CheckInAlarmScheduler.cancelAll()"))
         #expect(now.contains("reloadAllTimelines()"))
+    }
+
+    /// Every answer stops a check-in's alarm, Done on the lock screen included, and iOS is asked
+    /// whether Inglenook may set alarms only as the switch goes on.
+    @Test func anyAnswerCancelsTheAlarmAndOnlyItsSwitchAsksPermission() throws {
+        let answer = try #require(Self.body(of: "func answer(_ answer: CheckInAnswer", in: Self.source("Shared/Model/AppModel+CheckIns.swift")))
+        #expect(answer.contains("CheckInAlarmScheduler.cancel("))
+        let tick = try #require(Self.body(of: "static func record(checkInID:", in: Self.source("Shared/Briefing/CheckInLedgerStore.swift")))
+        #expect(tick.contains("cancelAlarm?("))
+        #expect(try Self.source("Shared/Model/CheckInScheduler.swift").contains("CheckInTick.cancelAlarm = {"))
+        let editor = "Shared/Views/CheckInViews.swift"
+        for file in try RepositoryRulesTests.swiftFiles(in: ["Shared"]) where file.source.contains("CheckInAlarmScheduler.askPermission()") {
+            #expect(file.path.hasSuffix(editor))
+        }
+        // AlarmKit asks by itself when an app sets an alarm it hasn't asked about.
+        let match = try #require(Self.body(of: "private static func match(", in: Self.source("Shared/Model/CheckInAlarmScheduler.swift")))
+        let guarded = try #require(match.range(of: "guard isAllowed else { return }"))
+        let schedules = try #require(match.range(of: ".schedule("))
+        #expect(guarded.upperBound < schedules.lowerBound)
     }
 
     /// Delivered notifications are told apart by their identifiers, so the schedulers use core's.

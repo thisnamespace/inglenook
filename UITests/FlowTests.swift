@@ -652,6 +652,13 @@ final class FlowTests: FlowTestCase {
         let question = "Have you fed the fish?"
         type(question, into: growingField)
         snap("New check-in")
+        // An alarm is offered only for one that keeps asking, and starts off (roadmap 8.5).
+        XCTAssertFalse(app.switches["Finish with an alarm"].exists, "An alarm is offered for a check-in that asks once.")
+        switchOn("Keep asking until answered")
+        let alarm = app.switches["Finish with an alarm"].firstMatch
+        XCTAssertTrue(find(alarm), "There's no Finish with an alarm switch.")
+        XCTAssertEqual(alarm.value as? String, "0", "The alarm isn't off to start with.")
+        snap("Finish with an alarm, off")
         app.buttons["Save"].firstMatch.tap()
         XCTAssertTrue(button(startingWith: question).waitForExistence(timeout: 5), "The check-in is not listed in Settings.")
 

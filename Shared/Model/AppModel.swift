@@ -822,6 +822,7 @@ final class AppModel {
         LockScreenStore.save(.off)
         #if os(iOS)
         CheckInClipStore.eraseAll()
+        CheckInAlarmScheduler.cancelAll()
         WidgetCenter.shared.reloadAllTimelines()
         #endif
     }
@@ -1450,6 +1451,10 @@ final class AppModel {
         let delivered = await center.deliveredNotifications().map(\.request.identifier)
         center.removeDeliveredNotifications(withIdentifiers: change.delivered(toRemove: delivered))
         guard stillOpen(mark) else { return }
+        #if os(iOS)
+        // An alarm that is ringing can't be reworded either. Those to come are set again below.
+        if change.takeDown.contains(.checkInAlarm) { CheckInAlarmScheduler.cancelAll() }
+        #endif
         // The briefing, nudges, the widget and the file Siri reads, at the new level.
         await syncBriefing()
         guard stillOpen(mark) else { return }
