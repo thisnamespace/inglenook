@@ -67,7 +67,15 @@ struct CollectionLookTests {
 
     @Test("Covers take the ones they have with a picture first")
     func covers() {
-        #expect(set.covers().map(\.name) == ["Upright piano", "Seaside caravan", "Hedgehog family"])
+        #expect(set.covers().map(\.name) == ["Upright piano", "Seaside caravan"])
+        #expect(ItemCollection(name: "New", owner: "Ella", items: [item("Limpet", .have)]).covers().isEmpty)
+    }
+
+    @Test("Pictures are taken of what they have first, and one passed over isn't asked for again")
+    func withoutPicture() {
+        #expect(set.withoutPicture().map(\.name) == ["Hedgehog family", "Treehouse", "Bicycle"])
+        let one = set
+        #expect(one.withoutPicture(skipping: [one.items[0].id]).map(\.name) == ["Treehouse", "Bicycle"])
     }
 
     @Test("A stand-in is a short code, or a letter")

@@ -376,7 +376,7 @@ private struct StatePickerStyle: ViewModifier {
 
 #if os(iOS)
 /// The camera, for one photo, handed back and not put in Photos.
-private struct PhotoTaker: UIViewControllerRepresentable {
+struct PhotoTaker: UIViewControllerRepresentable {
     /// Nil when it was cancelled.
     let done: (Data?) -> Void
 
