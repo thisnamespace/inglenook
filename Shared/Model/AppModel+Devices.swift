@@ -3,7 +3,8 @@ import InglenookCore
 
 // Stage 3: more than one device (27 Dec 2026). One person's own devices kept in step through their
 // own iCloud (`AppModel+OwnDevices`), and the family's devices (`AppModel+Family`). Both are
-// switched off in this build: `MultiDevice.allows` says no, so neither makes a CloudKit container.
+// off until switched on, and `MultiDevice.allows` says which build may: own devices in a Debug build
+// for iOS (Michael trying it on his own, 29 Dec 2026), family in none.
 extension AppModel {
     /// After unlocking and on coming back to the foreground, never while locked (rule 10).
     func syncDevicesIfOn() {

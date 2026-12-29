@@ -340,13 +340,15 @@ struct SettingsView: View {
                     #endif
                     // Stage 3, switched off in this build: shown only when `MultiDevice` allows it,
                     // which a Release build never does until Michael says yes.
-                    if MultiDevice.inThisBuild || MultiDevice.debugOverride {
+                    if model.ownDevicesAvailable {
                         NavigationLink {
                             OwnDevicesView()
                         } label: {
                             SettingsRow("Your devices", value: model.vault.ownDevices == nil ? "Off" : "On",
                                         systemImage: "laptopcomputer.and.iphone", tint: .gray)
                         }
+                    }
+                    if MultiDevice.allows(.family, switchedOn: true) {
                         NavigationLink {
                             FamilyView()
                         } label: {

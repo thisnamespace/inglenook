@@ -10,6 +10,18 @@ public enum MultiDevice {
     /// False until the entitlements, the container and the README rows have Michael's yes.
     public static let inThisBuild = false
 
+    /// One person's own devices only, for Michael to try on his own iPhone and iPad (29 Dec 2026).
+    /// A Debug build for iOS is the only one that carries the iCloud entitlement, so it is the only
+    /// one this is true in: the Mac app and a Release build would stop at the first container.
+    /// Family joining stays off everywhere. Each device still starts with it off, in Settings.
+    public static let ownDevicesInThisBuild: Bool = {
+        #if DEBUG && os(iOS)
+        return true
+        #else
+        return false
+        #endif
+    }()
+
     /// Set only in a Debug build, from the launch argument `-InglenookMultiDevice YES`, for the
     /// two-simulator test against CloudKit's development environment. A Release build never
     /// reads the argument.
@@ -18,6 +30,7 @@ public enum MultiDevice {
     /// Whether syncing may start for this zone: only if the build allows it and the user switched
     /// it on. Every CloudKit adapter asks this before making a container.
     public static func allows(_ zone: SealedZoneKind, switchedOn: Bool) -> Bool {
-        (inThisBuild || debugOverride) && switchedOn
+        guard switchedOn else { return false }
+        return inThisBuild || debugOverride || (zone == .ownDevices && ownDevicesInThisBuild)
     }
 }

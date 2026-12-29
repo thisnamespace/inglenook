@@ -8,9 +8,13 @@ import Testing
     @Test func switchedOffInThisBuild() {
         #expect(MultiDevice.inThisBuild == false)
         #expect(MultiDevice.debugOverride == false)
-        for zone in SealedZoneKind.allCases {
-            #expect(MultiDevice.allows(zone, switchedOn: true) == false)
-        }
+        // Own devices are being tried in a Debug build for iOS, the only one with the entitlement.
+        #expect(MultiDevice.allows(.family, switchedOn: true) == false)
+        #expect(MultiDevice.allows(.ownDevices, switchedOn: true) == MultiDevice.ownDevicesInThisBuild)
+        for zone in SealedZoneKind.allCases { #expect(!MultiDevice.allows(zone, switchedOn: false)) }
+        #if !os(iOS)
+        #expect(!MultiDevice.ownDevicesInThisBuild)
+        #endif
     }
 
     @Test func zonesHoldTheirOwnTypes() {
