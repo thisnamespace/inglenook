@@ -487,7 +487,7 @@ struct ReminderRow: View {
                 Button("Stop the timer") { Task { await model.stopTimer() } }
             }
         } message: {
-            Text(model.taskTimer == nil ? "It shows on Today and on the Lock Screen while it runs."
+            Text(model.taskTimer == nil ? "It shows on Home and on the Lock Screen while it runs."
                                         : "This takes the place of the timer already running.")
         }
     }
