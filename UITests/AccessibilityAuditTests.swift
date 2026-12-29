@@ -2044,6 +2044,14 @@ final class AccessibilityAuditTests: XCTestCase {
             // On iPad the screen behind a sheet stays in view, dimmed. The audit reads its text from
             // the screenshot and reports low contrast with no element to point at.
             if issue.element == nil, issue.auditType == .contrast { return true }
+            // People who visit's note and a visitor's "Who they are" value: whole in the audit's own
+            // pictures on an iPhone 17 Pro at both sizes (29 Dec 2026). The audit steps the text size
+            // and calls them clipped before the row catches up, as with the fish check-in on Today.
+            if issue.auditType == .textClipped, screen.hasPrefix("People who visit") || screen.hasPrefix("One visitor"),
+               let label = issue.element?.label,
+               label.hasPrefix("Only note what they'd be happy for you to keep") || label == "Regular visitor" {
+                return true
+            }
             // For a screen scrolled part way: only the rows being checked count.
             if let only, !only(issue.element?.label ?? "") { return true }
             found.append("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))")

@@ -34,3 +34,12 @@ public enum MultiDevice {
         return inThisBuild || debugOverride || (zone == .ownDevices && ownDevicesInThisBuild)
     }
 }
+
+extension ConnectorManifest {
+    /// Whether its screen lets the user switch it on. A planned source can't be, except Family in a
+    /// build that lets families sync: only the two-simulator test's `-InglenookMultiDevice YES` today
+    /// (29 Dec 2026). Without it, Family's screen said "switched off" with nothing to switch on.
+    public var isSwitchable: Bool {
+        status == .ready || (id == .family && MultiDevice.allows(.family, switchedOn: true))
+    }
+}

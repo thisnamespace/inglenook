@@ -10,6 +10,10 @@ import AppKit
 @main
 struct InglenookApp: App {
     @State private var model = AppModel()
+    #if os(iOS)
+    /// Receives a family invite someone tapped, which SwiftUI can't.
+    @UIApplicationDelegateAdaptor(FamilyInviteAppDelegate.self) private var inviteDelegate
+    #endif
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -26,6 +30,8 @@ struct InglenookApp: App {
                 .outboundSheet()
                 // The sheet a child picks a sticker from, after a chore is ticked on any screen.
                 .asksForStickers()
+                // A family invite tapped in Messages, Mail or Safari opens Family, from any tab.
+                .familyInviteSheet()
                 .environment(model)
                 // An event added elsewhere, or by someone the calendar is shared with, shows on an
                 // open Today or Board, and a new day is read as it starts.

@@ -1,0 +1,42 @@
+import Foundation
+import Testing
+@testable import InglenookCore
+
+/// The way in for the other adult (29 Dec 2026). Michael copied an invite's link and there was nowhere to put
+/// it, and nothing in the app received one that was tapped: the function that should was never called.
+@Suite("A family invite's link")
+struct FamilyInviteLinkTests {
+    @Test func findsTheLinkInWhatWasPasted() {
+        let link = "https://www.icloud.com/share/0a1B2c3D4e5F#Inglenook_family"
+        #expect(FamilyInviteLink.url(in: link)?.absoluteString == link)
+        #expect(FamilyInviteLink.url(in: "  \(link)\n")?.absoluteString == link)
+        #expect(FamilyInviteLink.url(in: "Join our family in Inglenook\n\(link)\nSam")?.absoluteString == link)
+        #expect(FamilyInviteLink.url(in: "<https://icloud.com/share/0a1B2c3D4e5F>") != nil)
+    }
+
+    @Test func nothingElseIsLookedUp() {
+        for text in ["", "123456", "https://example.com/share/abc", "http://www.icloud.com/share/abc", "https://www.icloud.com/share/",
+                     "https://www.icloud.com/notes/abc", "https://www.icloud.com.example.com/share/abc", "https://www.icloud.com@example.com/share/abc",
+                     "https://sam@www.icloud.com/share/abc", "https://www.icloud.com:8443/share/abc"] {
+            #expect(FamilyInviteLink.url(in: text) == nil, "\(text)")
+        }
+    }
+
+    @Test func aTappedInviteReachesTheFamilyScreen() throws {
+        let delegate = try OutsideClearingSourceTests.source("Shared/Sources/FamilyInviteDelegate.swift")
+        #expect(delegate.contains("connectionOptions.cloudKitShareMetadata"), "Inglenook opened by the link")
+        #expect(delegate.contains("userDidAcceptCloudKitShareWith"), "Inglenook already running")
+        #expect(!delegate.contains("CKContainer(") && !delegate.contains(".accept("), "Nothing is accepted without a tap")
+        let app = try OutsideClearingSourceTests.source("Shared/InglenookApp.swift")
+        #expect(app.contains("@UIApplicationDelegateAdaptor(FamilyInviteAppDelegate.self)") && app.contains(".familyInviteSheet()"))
+        #expect(try OutsideClearingSourceTests.source("project.yml").contains("CKSharingSupported: true"))
+        #expect(try OutsideClearingSourceTests.source("Shared/Views/FamilyView.swift").contains("FamilyPasteInviteSection("))
+    }
+
+    @Test func aLinkIsLookedUpOnlyWithFamilyOn() throws {
+        let transport = try OutsideClearingSourceTests.source("Shared/Sources/FamilyCloudKit.swift")
+        let lookUp = try #require(OutsideClearingSourceTests.body(of: "static func lookUp(", in: transport))
+        let asked = try #require(lookUp.range(of: "MultiDevice.allows(.family")), made = try #require(lookUp.range(of: "CKContainer("))
+        #expect(asked.lowerBound < made.lowerBound)
+    }
+}

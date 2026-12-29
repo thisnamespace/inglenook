@@ -45,6 +45,13 @@ final class FlowTests: FlowTestCase {
         let cancel = app.buttons["Cancel"].firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 5), "Add event doesn't open the form.")
         cancel.tap()
+        // An iPad has the room for both: the conversation sits beside the day, with no Talk bar.
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCTAssertTrue(growingField.waitForExistence(timeout: 5), "The conversation isn't beside the day.")
+            XCTAssertTrue(more.exists, "The day went when the conversation showed.")
+            snap("The day and the conversation")
+            return
+        }
         XCTAssertTrue(app.buttons["home-talk"].firstMatch.exists, "The day has no button to talk with.")
         app.buttons["home-conversation"].firstMatch.tap()
         XCTAssertTrue(more.waitForNonExistence(timeout: 5), "The conversation doesn't take the screen.")
