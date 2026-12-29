@@ -224,7 +224,8 @@ struct GroceryBuildView: View {
     }
 
     var body: some View {
-        let proposal = model.meals.proposal(for: span.days(from: Date(), calendar: .current), people: model.mealPeople)
+        let proposal = model.meals.proposal(for: span.days(from: Date(), calendar: .current), people: model.mealPeople,
+                                              visitors: model.vault.visitors)
         let diff = proposal.diff
         Form {
             Section {

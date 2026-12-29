@@ -124,6 +124,13 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
                                    "food": "optional: how they eat, such as vegetarian, one on each line",
                                    "allergies": "optional: only allergies they were said to have, one on each line"],
                        alwaysConfirm: true),
+        // Someone the family already put in People who visit (29 Dec 2026). No brain is shown who they are, and
+        // it always waits for a tap: a wrong day would have the family shop for no one.
+        ToolDescriptor(id: VisitBuild.tool, connector: .profiles, effect: .write,
+                       summary: "Put down when a visitor is coming",
+                       arguments: ["name": "who is coming to see the family, exactly as they said it",
+                                   "day": "the day as yyyy-MM-dd"],
+                       alwaysConfirm: true),
         // Chores and bills are reminders. A brain may suggest a chore's stars, 1 to 5 (Michael,
         // 27 Dec 2026), but never sees a total, a reward or what was earned. No price: no brain sees one.
         ToolDescriptor(id: BuildTools.chore, connector: .reminders, effect: .write,

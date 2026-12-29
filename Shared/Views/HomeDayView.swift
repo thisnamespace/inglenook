@@ -231,6 +231,7 @@ struct HomeDayView: View {
                 .lookRows()
             }
             HowWasItSection()
+            VisitCardSection()
             GiftPromptSection()
             if !model.extraSupport.asked { ExtraSupportQuestion() }
         }

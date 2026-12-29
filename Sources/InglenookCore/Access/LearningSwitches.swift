@@ -20,6 +20,8 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
     case daysOut
     /// What the family kept, corrected and removed of what AI made (`MadeByAIBook`).
     case reviews
+    /// People who visit: a day they often come on, and things bought for them more than once (`VisitorBook`).
+    case visits
 
     /// Who a fact was learned from, given who proposed it. An email wins over everything else.
     public init(proposer: Proposer, fromMail: Bool) {
@@ -46,6 +48,7 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
         case .checkIns: "Check-ins"
         case .daysOut: "Days out"
         case .reviews: "Reviews of what AI made"
+        case .visits: "People who visit"
         }
     }
 
@@ -62,6 +65,7 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
         case .checkIns: "your check-ins"
         case .daysOut: "days out you rated"
         case .reviews: "your reviews of what AI made"
+        case .visits: "their visits"
         }
     }
 

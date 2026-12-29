@@ -1955,7 +1955,7 @@ final class AppModel {
         // Kept with labels such as "Child B" in place of names, and the names put back on restore.
         var thread = KeptThread(touchedAt: threadTouchedAt ?? now, conversation: conversation, exchanges: answered,
                                 sawOthers: threadSawOthers, pending: waiting)
-            .labelled(with: NameMask(profiles: vault.profiles, people: vault.people))
+            .labelled(with: vault.nameMask)
         guard !thread.isEmpty else { return nil }
         thread.handedOver = handedOverLabels.isEmpty ? nil : handedOverLabels
         // Changes waiting with no conversation are timed from when they were first kept.
@@ -2121,7 +2121,8 @@ final class AppModel {
                                        history: kind.runsOnAppleModels ? words.history : [])
         // A brain off the device is sent labels such as "Child B" in place of family names, unless
         // Profiles is at Everything on the user's own key (rule 8). The names are put back below.
-        let mask = NameMask.forBrain(kind, policy: vault.policy, profiles: vault.profiles, people: vault.people)
+        let mask = NameMask.forBrain(kind, policy: vault.policy, profiles: vault.profiles, people: vault.people,
+                                      visitors: vault.visitors.people.map(\.name))
         let system = [mask?.masking(instructions) ?? instructions, shielded?.note].compactMap { $0 }.joined(separator: "\n\n")
         let user = mask?.masking(asked) ?? asked
         let sentHistory = words.history
@@ -2477,6 +2478,7 @@ final class AppModel {
         update {
             $0.dropOldSearchText()
             $0.madeByAI.dropOld()
+            $0.visitors.dropOld(now: Date(), calendar: .current)
         }
         guard !unloggedSends.isEmpty else { return }
         var held = unloggedSends
@@ -2551,6 +2553,8 @@ final class AppModel {
             }
         case BuildTools.person:
             return personBuildSummary(action, askedBy: who)
+        case VisitBuild.tool:
+            return visitSummary(action, askedBy: who)
         case BuildTools.chore:
             return choreBuildSummary(action, askedBy: who)
         case BuildTools.bill:
@@ -2579,7 +2583,7 @@ final class AppModel {
     /// It is not added to the conversation the brain sees.
     func addPastedAnswer(_ text: String) {
         // The Claude app was given labels for names, numbers and the like: the real words go back here.
-        let labels = handedOverLabels.merging(NameMask(profiles: vault.profiles, people: vault.people).labels) { own, _ in own }
+        let labels = handedOverLabels.merging(vault.nameMask.labels) { own, _ in own }
         let answer = PastedAnswer.parse(CloudShield.restoringInJSON(labels).unmasking(text))
         guard !answer.reply.isEmpty || !answer.actions.isEmpty else { return }
         // The Claude app saw profiles by label only, so names are put back here, on the device.
@@ -2756,6 +2760,7 @@ final class AppModel {
             let made = try performPersonBuild(action)
             message = made.message
             undo = made.undo
+        case VisitBuild.tool: message = try performVisit(action)
         case BuildTools.chore:
             let made = try await performChoreBuild(action)
             message = made.message
@@ -2982,6 +2987,7 @@ final class AppModel {
         case MealProposal.recipeTool: return "Save recipe: \(clean(a["title"]))"
         case CollectionBuild.tool: return "Build \(clean(a["person"]))'s collection: \(clean(a["name"]))"
         case BuildTools.person: return describePersonBuild(a)
+        case VisitBuild.tool: return "Put down that \(clean(a["name"])) is coming on \(clean(a["day"]))"
         case BuildTools.chore: return describeChoreBuild(a)
         case BuildTools.bill: return describeBillBuild(a)
         case MealProposal.shopTool:
@@ -3126,7 +3132,7 @@ final class AppModel {
         guard !action.arguments.values.contains(where: CloudShield.holdsALabel) else {
             return "Not queued: a label such as [phone number 1] stands for a detail Inglenook kept back. Leave it out and try again."
         }
-        let named = NameMask(profiles: vault.profiles, people: vault.people).unmasking(action)
+        let named = vault.nameMask.unmasking(action)
         let action = vault.profiles.resolvingLabels(in: named.keepingDeclaredArguments)
         // An AI app can't bury "Waiting for you" under proposals.
         guard pending.filter({ $0.proposer == .macApp }).count < Self.maxWaitingFromConnector else {
