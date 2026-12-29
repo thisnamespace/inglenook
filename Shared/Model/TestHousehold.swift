@@ -139,6 +139,7 @@ enum TestHousehold {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         try encoder.encode(vault).write(to: file, options: .atomic)
+        BackupExclusion.exclude(file)
     }
 }
 

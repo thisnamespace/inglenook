@@ -426,6 +426,8 @@ import Testing
         let allowed: Set<String> = [
             "MoneyMonths.swift", "MoneyLock.swift", "Vault.swift", "VaultOpening.swift",
             "AppModel+Money.swift", "AppModel+Backup.swift", "MoneyMonthsSeed.swift", "AppModel+BoardSeed.swift",
+            // The invented family on a test simulator, in a debug build only.
+            "TestHousehold.swift",
             "MoneyMonthsViews.swift", "StatementView.swift", "BillsView.swift", "SettingsView.swift", "SettingsScreen.swift"
         ]
         let files = try RepositoryRulesTests.swiftFiles(in: RepositoryRulesTests.appFolders)
