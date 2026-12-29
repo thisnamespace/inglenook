@@ -104,6 +104,10 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Settings, People, Chore stars: awards, goals and who collects them. Off by default, and no
     /// brain sees it. Travels to a new phone.
     public var stars: StarBook = .off
+    /// The stickers children pick for their chores, their themes and their paths to a reward. Off by
+    /// default, and no brain sees it. Listed in What Inglenook knows (rule 6). Change `stars` through
+    /// `setStars`, so the two stay in step.
+    public var stickers: StickerBook = .off
     /// Days out: where the family went, who went and how each liked it, and ideas passed over. No
     /// brain sees it. Listed in What Inglenook knows and on each person's page (rule 6).
     public var outings: OutingBook = .empty
@@ -267,7 +271,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, pictureKey, unusedPictures, unreadSections, dueMissing, shield, outings
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI, visitors
         case family, ownDevices, eventOwnersMissing, seenHere, movement
-        case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan
+        case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -320,6 +324,7 @@ public struct Vault: Codable, Sendable, Equatable {
         app = (try? c.decodeIfPresent(AppSettings.self, forKey: .app)) ?? .standard
         weekCycle = (try? c.decodeIfPresent(WeekCycle.self, forKey: .weekCycle)) ?? .off
         stars = (try? c.decodeIfPresent(StarBook.self, forKey: .stars)) ?? .off
+        stickers = (try? c.decodeIfPresent(StickerBook.self, forKey: .stickers)) ?? .off
         meals = (try? c.decodeIfPresent(MealBook.self, forKey: .meals)) ?? .empty
         outings = (try? c.decodeIfPresent(OutingBook.self, forKey: .outings)) ?? .empty
         shield = (try? c.decodeIfPresent(ShieldRules.self, forKey: .shield)) ?? .standard

@@ -40,7 +40,9 @@ struct FamilyModelTests {
                                          at: Date(timeIntervalSince1970: 1_800_000_000))),
         .familySetting(SharedFamilySetting(.shops(SharedShops(ShopRules(shops: [.tesco, .custom("Butcher")],
                                                                         rules: [.aisle(.meatAndFish, at: .custom("Butcher"))]))),
-                                           previous: .shops(SharedShops(ShopRules(shops: [.tesco])))))
+                                           previous: .shops(SharedShops(ShopRules(shops: [.tesco]))))),
+        .stickers(.placed(SharedSticker(childID: ella, choreExternalID: "5E1B7C2A-EXTERNAL", day: "2027-01-14", sticker: "unicorn",
+                                        first: Date(timeIntervalSince1970: 1_800_000_000), at: Date(timeIntervalSince1970: 1_800_000_060))))
     ]
 
     // MARK: Off by default, no host

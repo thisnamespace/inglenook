@@ -1783,6 +1783,35 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Stickers (29 Dec 2026): the sheet a child picks from, a child's theme and frame, what is kept, and
+    /// asking for a new one, at both sizes, and the first two again with nothing earned yet.
+    @MainActor
+    func testStickersPassTheAudit() throws {
+        var findings: [String] = []
+        for (screen, name, quiet) in [("stickersheet", "Choosing a sticker", false), ("stickers", "Theme and frame", false),
+                                      ("stickerschosen", "Stickers chosen", false), ("newstickers", "New stickers", false),
+                                      ("stickersheet", "Choosing a first sticker", true), ("stickers", "Theme and frame, nothing yet", true)] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedStickers", "-InglenookOpenSettings", screen]
+                    + (quiet ? ["-InglenookSeedQuiet"] : [])
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                if screen == "stickersheet" {
+                    XCTAssertTrue(app.buttons["Not now"].firstMatch.waitForExistence(timeout: 5), "The sheet didn't open.")
+                } else {
+                    if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                    closeSidebarOverContent(app)
+                }
+                settle(app)
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// The home screen's day (29 Dec 2026), with a full day, at both sizes.
     @MainActor
     func testHomeDayPassesTheAudit() throws {

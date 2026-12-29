@@ -23,6 +23,8 @@ enum SettingsScreen: Hashable {
     case people, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
     case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan
+    /// Pip's, with "-InglenookSeedStickers" (`StickerSeed`).
+    case stickers, stickerSheet, stickersChosen
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -49,6 +51,9 @@ enum SettingsScreen: Hashable {
         case "months": self = .months
         case "stars": self = .stars
         case "starshistory": self = .starsHistory
+        case "stickers": self = .stickers
+        case "stickersheet": self = .stickerSheet
+        case "stickerschosen": self = .stickersChosen
         case "chores": self = .chores
         case "daysout": self = .daysOut
         case "outings": self = .outings
@@ -122,6 +127,9 @@ enum SettingsScreen: Hashable {
         case .months: MoneyMonthsView()
         case .stars: StarsSettingsView()
         case .starsHistory: StarsHistoryView()
+        case .stickers: ChildStickersView(person: "Pip")
+        case .stickerSheet: StickerSheetScreen()
+        case .stickersChosen: StickersKnownView(person: "Pip")
         case .chores: ChildChoresView(person: "Pip")
         case .daysOut: DaysOutView()
         case .outings: OutingHistoryView()
@@ -161,6 +169,21 @@ private struct GiftPersonScreen: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         if let person = model.vault.gifts.people.first { GiftPersonView(personID: person.id) }
+    }
+}
+
+/// The sheet a child picks a sticker from, over Pip's screen, for a shot.
+private struct StickerSheetScreen: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        ChildChoresView(person: "Pip")
+            #if DEBUG
+            .task {
+                // A sheet opened as the tabs appear is sometimes dropped.
+                try? await Task.sleep(for: .seconds(0.7))
+                model.stickerDesk.open(StickerSeed.asks)
+            }
+            #endif
     }
 }
 

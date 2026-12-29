@@ -424,6 +424,42 @@ final class FlowTests: FlowTestCase {
         XCTAssertFalse(app.staticTexts["Traded"].exists, "Undo left the trade in the list.")
     }
 
+    /// The sheet for two chores: a favourite chosen for the first, and Not now for the second, which stays
+    /// to be chosen later. Then a new sticker, looked at before it is kept. Nothing is sent in test mode.
+    @MainActor
+    func testAChildPicksASticker() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedStickers", "-InglenookOpenSettings", "stickersheet"])
+        XCTAssertTrue(app.buttons["Not now"].firstMatch.waitForExistence(timeout: 10), "The sheet didn't open.")
+        XCTAssertTrue(text(containing: "Feed the fish").exists, "The sheet doesn't say which chore it is for.")
+        snap("Choosing a sticker")
+        let unicorn = app.buttons["unicorn"].firstMatch
+        XCTAssertTrue(unicorn.waitForExistence(timeout: 5), "Pip's favourite isn't there.")
+        unicorn.tap()
+        XCTAssertTrue(text(containing: "Tidy the room").waitForExistence(timeout: 10), "The second chore didn't come next.")
+        app.buttons["Not now"].firstMatch.tap()
+        XCTAssertTrue(find(text(containing: "5 of 6 stickers for Cinema trip")), "The path didn't take the sticker.")
+        snap("Pip's path")
+    }
+
+    @MainActor
+    func testANewStickerIsLookedAtFirst() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedStickers", "-InglenookOpenSettings", "newstickers"])
+        let field = app.textFields["What to draw"].firstMatch.exists ? app.textFields["What to draw"].firstMatch
+                                                                     : app.textViews["What to draw"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        type("a green dinosaur", into: field)
+        XCTAssertTrue(find(text(containing: "Only these words go")), "The words that go aren't shown.")
+        let ask = app.buttons["Ask Claude"].firstMatch
+        XCTAssertTrue(find(ask))
+        ask.tap()
+        let use = app.buttons["Use it"].firstMatch
+        XCTAssertTrue(find(use), "There is no Use it under the drawing.")
+        XCTAssertFalse(app.staticTexts["a green dinosaur"].exists, "It was kept before it was approved.")
+        snap("Looking at a new sticker")
+        use.tap()
+        XCTAssertTrue(find(text(containing: "a green dinosaur")), "The approved sticker isn't in the list.")
+    }
+
     /// Calendars on, an event added by hand, changed, then deleted with its second tap.
     @MainActor
     func testAddChangeAndDeleteAnEvent() throws {

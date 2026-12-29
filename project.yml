@@ -50,6 +50,10 @@ targets:
       - path: VoiceModel
         type: folder
         buildPhase: resources
+      # The stickers children choose from, their names and Microsoft's licence notice, copied as they are.
+      - path: Assets/Stickers
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: InglenookCore
       - package: InglenookCore
@@ -226,6 +230,10 @@ targets:
       # The speech model, voices and dictionaries, copied as they are. scripts/fetch-voice-model.sh
       # fills the folder; without it only VoiceModel/.keep is copied and Apple's voice speaks.
       - path: VoiceModel
+        type: folder
+        buildPhase: resources
+      # The stickers children choose from, their names and Microsoft's licence notice, copied as they are.
+      - path: Assets/Stickers
         type: folder
         buildPhase: resources
     dependencies:

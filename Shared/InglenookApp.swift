@@ -24,6 +24,8 @@ struct InglenookApp: App {
                 .lookRoot()
                 // A confirmed message, email or invite opens in iOS's own sheet, from any tab.
                 .outboundSheet()
+                // The sheet a child picks a sticker from, after a chore is ticked on any screen.
+                .asksForStickers()
                 .environment(model)
                 // An event added elsewhere, or by someone the calendar is shared with, shows on an
                 // open Today or Board, and a new day is read as it starts.

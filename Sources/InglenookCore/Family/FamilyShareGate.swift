@@ -30,17 +30,22 @@ public struct FamilySharingChoices: Codable, Sendable, Hashable {
     /// One week of meals and one recipe book with the family. Off to start with.
     public var meals: Bool
 
-    public init(collections: Set<UUID> = [], meals: Bool = false) {
+    /// The children's stickers, themes and paths. Off to start with.
+    public var stickers: Bool
+
+    public init(collections: Set<UUID> = [], meals: Bool = false, stickers: Bool = false) {
         self.collections = collections
         self.meals = meals
+        self.stickers = stickers
     }
 
-    enum CodingKeys: String, CodingKey { case collections, meals }
+    enum CodingKeys: String, CodingKey { case collections, meals, stickers }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         collections = try c.decodeIfPresent(Set<UUID>.self, forKey: .collections) ?? []
         meals = try c.decodeIfPresent(Bool.self, forKey: .meals) ?? false
+        stickers = try c.decodeIfPresent(Bool.self, forKey: .stickers) ?? false
     }
 
     public static let none = FamilySharingChoices()
@@ -112,6 +117,17 @@ public enum FamilyShareGate {
             guard setting.everyChild.allSatisfy(isChild) else { return .refused("Stars are shared for children only.") }
             if setting.holdsASignIn { return FamilyRules.mayShare(.signIn, by: .user) }
             return aboutSomeonesHealth(setting.value.texts, members: members)
+        case .stickers(let shared):
+            guard choices.stickers else { return .refused("Sharing is off for stickers. Switch it on in Family first.") }
+            switch shared {
+            case .placed(let placed):
+                guard isChild(placed.childID) else { return .refused("Stickers are shared for children only.") }
+            case .child(let child):
+                guard isChild(child.childID) else { return .refused("Stickers are shared for children only.") }
+                return aboutSomeonesHealth([child.reward?.name].compactMap { $0 }, members: members)
+            case .drawn(let sticker):
+                return aboutSomeonesHealth([sticker.words], members: members)
+            }
         case .fact(let fact):
             // Plain code catches the common words; `factNote` says the rest is for the user to keep back.
             if fact.text.range(of: "allerg", options: [.caseInsensitive, .diacriticInsensitive]) != nil {

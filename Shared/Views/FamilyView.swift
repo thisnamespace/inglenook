@@ -202,6 +202,7 @@ private struct FamilyMemberSections: View {
         people
         matches
         FamilyMealsChoiceSection()
+        FamilyStickersChoiceSection()
         FamilySettingsLinkSection()
         invite
         sync

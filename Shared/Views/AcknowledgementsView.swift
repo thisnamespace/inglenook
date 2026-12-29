@@ -25,7 +25,8 @@ struct AboutView: View {
 }
 
 /// The notices for work Inglenook includes. Kokoro, misaki and the Core ML conversion are under the
-/// Apache License 2.0, which asks that its text and a note of any changes go with them (section 4).
+/// Apache License 2.0, which asks that its text and a note of any changes go with them (section 4). The
+/// stickers are under the MIT Licence, whose notice comes with the pack.
 struct AcknowledgementsView: View {
     struct Notice: Identifiable {
         let name: String
@@ -62,6 +63,19 @@ struct AcknowledgementsView: View {
                 }
             } footer: {
                 FooterText("The model in Inglenook was converted to Core ML and compressed from the original Kokoro-82M weights. The dictionaries are as published; some sounds are changed for a voice's accent as it speaks. All are used under the licence below. The voice runs on this device: nothing it says is sent anywhere.")
+            }
+            .lookRows()
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Fluent Emoji").font(.headline)
+                    Text("Microsoft. MIT Licence.")
+                    Text("The stickers a child picks for a chore, shown with an outline and in six colours.").foregroundStyle(Brand.inkMuted)
+                }
+                .accessibilityElement(children: .combine)
+                Text(StickerArt.notice)
+                    .font(.footnote)
+            } header: {
+                SectionHeader("Stickers")
             }
             .lookRows()
             Section {
