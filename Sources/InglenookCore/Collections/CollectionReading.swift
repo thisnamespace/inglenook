@@ -62,14 +62,7 @@ public enum Catalogue {
     /// it, whichever way more of them are. Only for a catalogue with no code and name on one line.
     private static func codesOnTheirOwnLines(in text: String) -> [CatalogueEntry] {
         let lines = text.split(whereSeparator: \.isNewline).map { ProfileText.oneLine(String($0)) }.filter { !$0.isEmpty }
-        func withoutPrice(_ line: String) -> String {
-            line.replacingOccurrences(of: #"£\s?\d{1,5}(?:\.\d{2})?"#, with: "", options: .regularExpression)
-                .trimmingCharacters(in: CharacterSet(charactersIn: " -–:,.#()"))
-        }
-        let codes = lines.map { line -> ProductCode? in
-            let word = withoutPrice(line)
-            return word.contains(" ") || word.count < 3 ? nil : ProductCode(printed: word)
-        }
+        let codes = lines.map { ownLineCode(withoutPrice($0)) }
         func name(at index: Int) -> String? {
             guard lines.indices.contains(index), codes[index] == nil else { return nil }
             let name = withoutPrice(lines[index])

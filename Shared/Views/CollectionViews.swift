@@ -185,6 +185,8 @@ struct CollectionView: View {
     @State private var photo: PhotosPickerItem?
     @State private var choosingPhoto = false
     @State private var importing = false
+    /// Whether that catalogue is only for its pictures.
+    @State private var picturesOnly = false
     @State private var reading = false
     /// What just happened, at the foot of the screen, and whether it went wrong.
     @State private var answer: String?
@@ -207,6 +209,8 @@ struct CollectionView: View {
         case lookUp, fix, typing, scan, pictures
         /// What a shelf photo showed, to confirm.
         case found([CollectionDraft])
+        /// A catalogue to read, and whether only for its pictures.
+        case catalogue(CatalogueReader.File, picturesOnly: Bool)
 
         var id: String {
             switch self {
@@ -216,6 +220,7 @@ struct CollectionView: View {
             case .scan: "scan"
             case .pictures: "pictures"
             case .found: "found"
+            case .catalogue: "catalogue"
             }
         }
     }
@@ -285,8 +290,14 @@ struct CollectionView: View {
                 Task { await readShelf(item, collection) }
             }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf]) { result in
-                Task { await readCatalogue(result, collection) }
+                switch result {
+                case .success(let url): sheet = .catalogue(.url(url), picturesOnly: picturesOnly)
+                case .failure(let error): say(error.localizedDescription, problem: true)
+                }
             }
+            #if DEBUG
+            .task { if sheet == nil, let file = CollectionTestFiles.catalogue(model) { sheet = .catalogue(file, picturesOnly: false) } }
+            #endif
             .sheet(item: $sheet) { shown(in: $0, collection) }
             .confirmationDialog("Delete \(collection.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
@@ -312,6 +323,12 @@ struct CollectionView: View {
         case .fix: FixCollectionSheet(collectionID: collectionID)
         case .typing: CollectionTypeView(collectionID: collectionID)
         case .pictures: CollectionPicturesView(collectionID: collectionID)
+        case .catalogue(let file, let picturesOnly):
+            CatalogueSheet(file: file, collectionID: collectionID, picturesOnly: picturesOnly) { words, was in
+                before = was
+                afterScan = self.collection
+                say(words)
+            }
         case .found(let drafts): FoundItemsView(drafts: drafts, collectionID: collectionID)
         case .scan:
             #if os(iOS)
@@ -350,10 +367,14 @@ struct CollectionView: View {
     private var noPictures: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("No pictures yet").font(.headline).foregroundStyle(Color.primary)
-            Text("Inglenook shows the photos you take of each thing. Go through them one after another.")
+            Text("Inglenook shows a photo you take of each thing, or its picture cut from a catalogue.")
                 .font(.subheadline).foregroundStyle(Brand.inkMuted)
             Button("Add pictures", systemImage: "camera") { sheet = .pictures }
                 .buttonStyle(CollectionFootButtonStyle(prominent: false))
+            if collection?.codesWithoutPicture.isEmpty == false {
+                Button("Pictures from a catalogue", systemImage: "doc.text.image") { importCatalogue(picturesOnly: true) }
+                    .buttonStyle(CollectionFootButtonStyle(prominent: false))
+            }
         }
         .homeCard(padding: 14)
     }
@@ -455,7 +476,10 @@ struct CollectionView: View {
             // A photo is matched against the list, so there has to be one.
             Button("From a photo of the shelf", systemImage: "text.viewfinder") { choosingPhoto = true }
                 .disabled(collection.items.isEmpty)
-            Button("The whole range, from a catalogue", systemImage: "doc.text") { importing = true }
+            Button("The whole range, from a catalogue", systemImage: "doc.text") { importCatalogue(picturesOnly: false) }
+            if !collection.codesWithoutPicture.isEmpty {
+                Button("Pictures from a catalogue", systemImage: "doc.text.image") { importCatalogue(picturesOnly: true) }
+            }
         } label: {
             Label("Add", systemImage: "plus")
         }
@@ -571,27 +595,9 @@ struct CollectionView: View {
         }
     }
 
-    private func readCatalogue(_ result: Result<URL, Error>, _ collection: ItemCollection) async {
-        reading = true
-        defer { reading = false }
-        do {
-            let url = try result.get()
-            let opened = url.startAccessingSecurityScopedResource()
-            defer { if opened { url.stopAccessingSecurityScopedResource() } }
-            let data = try Data(contentsOf: url)
-            guard data.count <= CaptureHandover.maxFileBytes else { return say(CaptureHandover.Problem.tooLarge.message, problem: true) }
-            let entries = Catalogue.entries(in: try await CapturePDFText.text(in: data))
-            guard !entries.isEmpty else { return say("Inglenook found no names with product codes in that catalogue.", problem: true) }
-            var changed = collection
-            for entry in entries where changed.items.count < ItemCollection.maxItems && changed.item(matching: entry.code.value) == nil {
-                changed.items.append(CollectionItem(name: entry.name, code: entry.code, pricePence: entry.pricePence))
-            }
-            changed.catalogue = url.lastPathComponent
-            model.update { $0.collections.update(changed) }
-            say("Read \(entries.count) things from the catalogue.")
-        } catch {
-            say(error.localizedDescription, problem: true)
-        }
+    private func importCatalogue(picturesOnly: Bool) {
+        self.picturesOnly = picturesOnly
+        importing = true
     }
 }
 

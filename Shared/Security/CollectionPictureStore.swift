@@ -49,10 +49,15 @@ struct CollectionPictureStore {
 /// and when it was taken, and on what. Drawing it again leaves all of that behind.
 enum PictureSizing {
     static func jpeg(from data: Data, longestSide: Int) -> Data? {
-        guard let image = image(from: data, longestSide: longestSide) else { return nil }
+        image(from: data, longestSide: longestSide).flatMap { jpeg(of: $0, longestSide: longestSide) }
+    }
+
+    /// The same for a picture already decoded, such as one cut from a page.
+    static func jpeg(of image: CGImage, longestSide: Int) -> Data? {
         let made = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(made, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
-        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.8,
+                                                         kCGImageDestinationImageMaxPixelSize: longestSide] as [CFString: Any] as CFDictionary)
         return CGImageDestinationFinalize(destination) ? made as Data : nil
     }
 

@@ -3,7 +3,8 @@ import PhotosUI
 import SwiftUI
 
 // One thing in a collection, with its picture (Michael, 27 Dec 2026): the tile in the grid and the page it
-// opens. Pictures are the family's own photos, kept encrypted on this device and deleted a week after the item.
+// opens. Pictures are the family's own photos, or cut from a catalogue they chose, kept encrypted on this
+// device and deleted a week after the item.
 
 /// A picture from the sealed files, or its code or first letter while there is none.
 struct CollectionPicture: View {
@@ -18,7 +19,8 @@ struct CollectionPicture: View {
     var body: some View {
         ZStack {
             if let image {
-                Image(decorative: image, scale: 1).resizable().scaledToFill()
+                // A photo fills its place. A picture cut from a catalogue is the thing and no more, so it is shown whole.
+                Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: picture?.from == .catalogue ? .fit : .fill)
             } else {
                 Brand.tileWash
                 if let standIn {
@@ -268,7 +270,8 @@ struct CollectionItemView: View {
                     Label(working ? "Adding the picture" : item.picture == nil ? "Choose a photo" : "Choose another photo", systemImage: "photo.on.rectangle")
                 }
                 .disabled(working)
-                if item.picture != nil {
+                if let picture = item.picture {
+                    ValueRow(picture.from.words, value: picture.added.formatted(date: .abbreviated, time: .omitted))
                     Button("Remove the picture", role: .destructive) { model.removePicture(from: itemID, in: collectionID) }
                 }
                 if let problem { NoticeRow(problem, kind: .problem) }

@@ -159,6 +159,67 @@ struct CatalogueLayoutTests {
     }
 }
 
+@Suite("Catalogue pages: captions side by side")
+struct CatalogueColumnsTests {
+    /// Words laid out as "4531 Goods wagon@40 4532 Signal box@240": each part and where it starts, six points to
+    /// a letter, ten tall, one row under another. Returns them as PDFKit does, with where each letter is.
+    private func laid(_ rows: [[(String, Double)]]) -> (text: String, box: (Int) -> PageBox?) {
+        var text = "", boxes: [PageBox?] = []
+        for (index, row) in rows.enumerated() {
+            for (at, part) in row.enumerated() {
+                if at > 0 { text += " "; boxes.append(nil) }
+                for (letter, _) in part.0.enumerated() { boxes.append(box(part.1 + Double(letter) * 6, 40 + Double(index) * 14, 6, 10)) }
+                text += part.0
+            }
+            text += "\n"; boxes.append(nil)
+        }
+        return (text, { boxes.indices.contains($0) ? boxes[$0] : nil })
+    }
+
+    @Test func threeCaptionsOnOneRowAreThree() {
+        let row = laid([[("4531 Goods wagon £14.00", 40), ("4532 Signal box", 240), ("4535 Footbridge", 440)]])
+        let apart = Catalogue.apart(row.text, box: row.box)
+        #expect(apart == "4531 Goods wagon £14.00\n4532 Signal box\n4535 Footbridge\n")
+        let entries = Catalogue.entries(in: apart)
+        #expect(entries.map(\.name) == ["Goods wagon", "Signal box", "Footbridge"] && entries[0].pricePence == 1_400)
+    }
+
+    @Test func theNameMayComeFirst() {
+        let row = laid([[("Goods wagon", 40), ("4531", 150), ("£14.00", 200), ("Signal box", 300), ("4532", 400), ("£18.50", 460)]])
+        #expect(Catalogue.apart(row.text, box: row.box) == "Goods wagon 4531 £14.00\nSignal box 4532 £18.50\n")
+    }
+
+    @Test func aTablesRowStaysWhole() {
+        let row = laid([[("4531", 40), ("Goods wagon", 120), ("120 pieces", 260), ("£14.00", 440)]])
+        #expect(Catalogue.apart(row.text, box: row.box) == row.text)
+        // And two codes in one run of words are one caption.
+        let together = laid([[("4531 and 4532 Signal box", 40)]])
+        #expect(Catalogue.apart(together.text, box: together.box) == together.text)
+    }
+
+    /// No letter moves, so a code's place in the words is still its place on the page.
+    @Test func everyLetterStaysWhereItWas() {
+        let row = laid([[("4531 Café wagon", 40), ("4532 Signal box", 240)]])
+        let apart = Catalogue.apart(row.text, box: row.box)
+        #expect((apart as NSString).length == (row.text as NSString).length)
+        #expect((apart as NSString).range(of: "4532") == (row.text as NSString).range(of: "4532"))
+    }
+
+    @Test func aRowOfNamesOverARowOfCodes() {
+        let page = laid([[("Goods wagon", 40), ("Signal box", 240), ("Footbridge", 440)], [("4531", 40), ("4532", 240), ("4535", 440)]])
+        #expect(Catalogue.hasCodesApart(page.text))
+        let entries = Catalogue.entries(placed: [Catalogue.parts(of: page.text, box: page.box)])
+        #expect(entries.map(\.name) == ["Goods wagon", "Signal box", "Footbridge"])
+        #expect(entries.map(\.code.value) == ["4531", "4532", "4535"])
+    }
+
+    @Test func aRowOfCodesOverARowOfNames() {
+        let page = laid([[("4531", 40), ("4532", 240), ("4535", 440)], [("Goods wagon", 40), ("Signal box", 240), ("Footbridge", 440)]])
+        #expect(Catalogue.entries(placed: [Catalogue.parts(of: page.text, box: page.box)]).map(\.name) == ["Goods wagon", "Signal box", "Footbridge"])
+        #expect(!Catalogue.hasCodesApart("Goods wagon 4531\nSignal box 4532\nFootbridge 4535"))
+    }
+}
+
 @Suite("Catalogue pages: finding pictures by looking")
 struct PageInkTests {
     /// A page of plain cells, with patches painted on it. Each picture has two colours, as a real one has more.
