@@ -52,7 +52,7 @@ struct StagePane<Foot: View>: View {
                 .settingsWithinReach()
         }
         .sheet(isPresented: $showingToday) {
-            TodayInFull()
+            TodayInFull().talksInFront()
         }
     }
 
@@ -366,9 +366,10 @@ struct OpensEvents: ViewModifier {
                 }
             }) { event in
                 EventDetailView(event: event, onEdit: model.canChange(event) ? { editAfterViewing = event } : nil)
+                    .talksInFront()
             }
             .sheet(item: $editor) { seed in
-                EventEditorView(seed: seed)
+                EventEditorView(seed: seed).talksInFront()
             }
     }
 }

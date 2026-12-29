@@ -66,7 +66,9 @@ House rules that still apply:
 - A result or an error is a `NoticeRow` in the list or the `resultBanner` at the foot of the screen, not an alert. A sheet that only shows something uses `CloseToolbarItem`. A long explanation goes behind `HowThisWorksLink`, and the footer keeps to a sentence.
 - A row with a label and a value side by side stacks them at the accessibility text sizes (`dynamicTypeSize.isAccessibilitySize`), or the words break letter by letter on an iPhone.
 - Glass comes from the system: `.glassEffect` for a floating control Inglenook draws (the Ask field, the result banner). Nothing else. The one primary button on a full-screen moment is `.borderedProminent`, not `.glassProminent`: a label on glass fails the contrast audit.
-- A control pinned over a list (the Ask field, Start on Sit with me) goes in `.safeAreaBar(edge: .bottom)`, not `.safeAreaInset`: the list then fades out under it as it does under the tab bar, and nothing reads through.
+- The foot with Talk, on home, To do and the Board, is opaque in the page's colour, so it goes in `.safeAreaInset(edge: .bottom, spacing: 0)`, inside the navigation stack: around the stack, the end of a short screen sits under it.
+- A header painted in the page's colour (`solidHeader`) hides the system's top scroll edge effect. With both, the effect paints on below the bar and covers what is there.
+- Any other control pinned over a list (the Ask field, Start on Sit with me) goes in `.safeAreaBar(edge: .bottom)`, not `.safeAreaInset`: the list then fades out under it as it does under the tab bar, and nothing reads through.
 
 ## Compose (Android, Material 3)
 

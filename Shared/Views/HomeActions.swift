@@ -45,19 +45,23 @@ struct HomeSheets: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(item: $door.sheet) { sheet in
-                switch sheet {
-                case .newEvent(let seed): EventEditorView(seed: seed)
-                case .reminder(let seed): ReminderEditorView(seed: seed)
-                case .checkIn(let checkIn): CheckInSheet(checkIn: checkIn)
-                case .roughDay(let proposal): RoughDaySheet(proposal: proposal)
-                case .findTime: FindTimeView().onDisappear { Task { await model.refresh() } }
-                case .daysOut: DaysOutView(inSheet: true)
-                case .shareDay: DayShareSheet()
-                case .capture: CaptureView()
-                case .sitWithMe: SitWithMeView()
-                case .now: NowView()
-                case .tool(let tool): HomeToolSheet(tool: tool)
+                Group {
+                    switch sheet {
+                    case .newEvent(let seed): EventEditorView(seed: seed)
+                    case .reminder(let seed): ReminderEditorView(seed: seed)
+                    case .checkIn(let checkIn): CheckInSheet(checkIn: checkIn)
+                    case .roughDay(let proposal): RoughDaySheet(proposal: proposal)
+                    case .findTime: FindTimeView().onDisappear { Task { await model.refresh() } }
+                    case .daysOut: DaysOutView(inSheet: true)
+                    case .shareDay: DayShareSheet()
+                    case .capture: CaptureView()
+                    case .sitWithMe: SitWithMeView()
+                    case .now: NowView()
+                    case .tool(let tool): HomeToolSheet(tool: tool)
+                    }
                 }
+                // A conversation carries on under any of these.
+                .talksInFront()
             }
             // The walk-through, once, on the first run. Putting it away any way counts as seen.
             .sheet(isPresented: Binding(
@@ -145,9 +149,9 @@ struct HomeCards<Content: View>: View {
     var body: some View {
         Group(sections: content) { sections in
             ForEach(sections) { section in
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 0) {
                     if !section.header.isEmpty {
-                        section.header.font(.headline).foregroundStyle(Color.primary).accessibilityAddTraits(.isHeader)
+                        section.header.homeHeading()
                     }
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(section.content) { row in
@@ -156,11 +160,42 @@ struct HomeCards<Content: View>: View {
                         }
                     }
                     .homeCard(padding: 14)
-                    if !section.footer.isEmpty { section.footer.padding(.horizontal, 14) }
+                    if !section.footer.isEmpty { section.footer.padding(.horizontal, 14).padding(.top, 6) }
                 }
                 // Outside a list, a link centres words that wrap.
                 .multilineTextAlignment(.leading)
             }
         }
+    }
+}
+
+extension EnvironmentValues {
+    /// True for the headings over the home screen's cards, which are all in ink. In a list a section's
+    /// header is muted (`SectionHeader`).
+    @Entry var headingInInk = false
+}
+
+extension View {
+    /// The words over a card on the home screen. Each such row is 44 points at least, with or without a
+    /// button beside the words, and the card follows straight on, so every heading sits the same way.
+    func homeHeading() -> some View {
+        self
+            .environment(\.headingInInk, true)
+            .font(.headline)
+            .foregroundStyle(Color.primary)
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+    }
+
+    /// The way to all of something, at the end of its heading's row: in line with the card's edge, with
+    /// 44 points to tap. They are inside the label, so they are the button's: outside it the frame added
+    /// no hit area, and the audit found it too small (29 Dec 2026).
+    func homeHeadingButton() -> some View {
+        self
+            .font(.subheadline.weight(.semibold))
+            // Beside a heading that wraps at the largest text, never cut itself.
+            .fixedSize(horizontal: true, vertical: false)
+            .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+            .contentShape(Rectangle())
     }
 }

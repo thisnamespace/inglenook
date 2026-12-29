@@ -232,7 +232,7 @@ struct ToDoView: View {
                 }
             }
             .sheet(item: $seed) { seed in
-                ReminderEditorView(seed: seed)
+                ReminderEditorView(seed: seed).talksInFront()
             }
             .refreshable { await model.refreshReminders() }
             // Find from the menu, or Command-F, opens Search with the cursor in it. The view may be

@@ -2,9 +2,9 @@ import SwiftUI
 import InglenookCore
 
 // Asking from where you are (Michael, 24 Dec 2026: asking for something should not mean going to
-// the Ask screen). Today, To do and the Board carry a bar at the foot. It opens the same
-// conversation as the Ask tab in a sheet over the screen you are on, so the answer, and any change
-// to confirm, appears there. Nothing new reaches a brain: it is `AskPage`, the Ask tab's own screen,
+// the Ask screen). To do and the Board carry home's own foot (`HomeTalkBar`), so that talking is the
+// same tap everywhere (29 Dec 2026). Its conversation button opens the same conversation in a sheet
+// over the screen you are on, so the answer, and any change to confirm, appears there. Nothing new reaches a brain: it is `AskPage`, the Ask tab's own screen,
 // with the same thread, the same toolbar, the same consent sheet and the same rules. The tab is the
 // main way in, and where Siri, the menus and a question handed over from another screen go; this is
 // that screen brought to where you are.
@@ -69,101 +69,25 @@ struct AskSheet: View {
         // A change waiting for a tap opens at full height, so its Confirm and Skip are in view.
         .onAppear { if !model.pending.isEmpty { detent = .large } }
         #endif
-        // While this is up, the Ask tab leaves the consent sheet to it: one request, one sheet.
-        .onAppear { model.askingOverAnotherScreen = true }
-        .onDisappear { model.askingOverAnotherScreen = false }
+        // While this is up, it shows the consent sheet and the distress card: one request, one sheet.
+        .talksInFront()
     }
 }
 
-/// The bar at the foot of a screen that opens `AskSheet`. Shown when Ask has a brain to answer, or a
-/// thread already under way. With no brain there is nothing to ask: adding by hand stays where it is
-/// on each screen (rule 12).
+/// Home's foot on another screen, with the conversation in a sheet. Shown when Ask has a brain to answer,
+/// or a thread already under way. With no brain there is nobody to talk to: adding by hand stays where it
+/// is on each screen (rule 12).
 private struct AsksFromHere: ViewModifier {
     @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var asking = false
-
-    private var name: String { model.vault.app.assistantName ?? AssistantName.standard }
-
-    private var label: String {
-        let waiting = model.pending.count
-        if waiting > 0 {
-            return "Ask \(name). \(waiting) waiting for you"
-        }
-        return model.exchanges.isEmpty ? "Ask \(name)" : "Back to your conversation"
-    }
-
-    /// True when the bar or the button shows: Ask has a brain to answer, or a thread under way.
-    private var shows: Bool { model.brainAvailable || !model.exchanges.isEmpty }
-
-    /// True when the full-width bar shows: below the accessibility sizes, which have the round button.
-    private var barShows: Bool { shows && !typeSize.isAccessibilitySize }
-
-    /// The round button's room at the foot: 50 points and 6 above and below it.
-    private let compactRoom: CGFloat = 62
 
     func body(content: Content) -> some View {
         content
-            // A bar, not an inset: the list reaches it as it does the tab bar (docs/design/native.md).
-            .safeAreaBar(edge: .bottom) {
-                if barShows {
-                    Button {
-                        asking = true
-                    } label: {
-                        Label {
-                            // `Color.primary`: the tint on a bordered button's fill fails the
-                            // accessibility audit's contrast check.
-                            Text(label).foregroundStyle(Color.primary)
-                        } icon: {
-                            Image(systemName: "bubble.left")
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityHint("Opens Ask over this screen")
-                    .padding(.horizontal)
-                    .padding(.vertical, 8)
-                    // Opaque. Each see-through way was tried on 25 Dec 2026, on an iPad mini: the
-                    // field on glass, on the bar material, the bar material behind the whole bar,
-                    // and no fill over the system's hard scroll edge. In each the audit sampled the
-                    // rows behind the field's words and failed their contrast. On an iPhone or an
-                    // iPad it is the page's own colour, not white: a white band cut the rows in half
-                    // with a hard edge (design pass, 26 Dec 2026). The words stay `Color.primary`, on
-                    // the button's tinted fill over the page, in light and dark. The Mac is as it was.
-                    #if os(iOS)
-                    .background(Brand.page)
-                    #else
-                    .background(.background)
-                    #endif
-                }
-            }
-            // At the accessibility sizes the full-width bar wrapped to four lines and, with the tab
-            // bar, took two fifths of the screen (Michael's decision, 24 Dec 2026). A round button
-            // instead, a fixed size, with the same words for VoiceOver; the Ask tab's badge says how
-            // many changes wait. It floats over the list rather than sitting in a bar: a bar the
-            // width of the screen took the taps meant for a row showing through beside the button.
-            // The list keeps room at its foot, so its last row scrolls clear of the button. A
-            // content margin on the scroll content, the system's own room at the end of a list:
-            // padding the safe area left the last row under the button when scrolled to the end.
-            // Nil below the accessibility sizes, so the list keeps its own margin there.
-            .contentMargins(.bottom, shows && typeSize.isAccessibilitySize ? compactRoom : nil, for: .scrollContent)
-            .overlay(alignment: .bottomTrailing) {
-                if shows, typeSize.isAccessibilitySize {
-                    Button {
-                        asking = true
-                    } label: {
-                        Image(systemName: "bubble.left.fill")
-                            .font(.system(size: 22, weight: .semibold))
-                            .frame(width: 36, height: 36)
-                    }
-                    // Solid, not glass or a tint: a symbol on either fails the contrast audit.
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.circle)
-                    .foregroundStyle(Brand.onTile)
-                    .accessibilityLabel(label)
-                    .accessibilityHint("Opens Ask over this screen")
-                    .padding(.horizontal)
-                    .padding(.vertical, 6)
+            // Inside the navigation stack, as on home, so the list keeps room for it and its last row
+            // scrolls clear.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if model.brainAvailable || !model.exchanges.isEmpty {
+                    HomeTalkBar(openConversation: { asking = true })
                 }
             }
             .sheet(isPresented: $asking) {
@@ -181,7 +105,7 @@ private struct AsksFromHere: ViewModifier {
 }
 
 extension View {
-    /// Puts the Ask bar at the foot of this screen.
+    /// Puts home's foot, Talk and the way into the conversation, on this screen.
     func asksFromHere() -> some View {
         modifier(AsksFromHere())
     }

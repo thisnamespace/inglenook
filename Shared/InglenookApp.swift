@@ -260,7 +260,7 @@ struct RootView<Unlocked: View>: View {
     @ViewBuilder private var content: some View {
         switch model.state {
         case .unlocked:
-            unlocked()
+            unlocked().modifier(TalksInThisWindow())
         case .locked, .unlocking, .failed:
             LockView()
         }

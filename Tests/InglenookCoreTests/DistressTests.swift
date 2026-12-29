@@ -106,7 +106,8 @@ struct DistressSourceTests {
         #expect(DistressCard.aloud.contains("999") && DistressCard.aloud.contains("116 123"))
         let gate = try #require(OutsideClearingSourceTests.body(of: "private func sendUnlessDistressed(", in: ask))
         #expect(gate.contains("DistressCardRequest.holding("))
-        #expect(ask.contains("DistressCardView(carryOn: card.carryOn)"))
+        // Held where whatever is in front shows it, so it isn't lost with a thread that has closed.
+        #expect(gate.contains("talk.distressCard = card"))
     }
 
     /// Home's Talk button sends what is said itself, so it checks it itself.
@@ -121,6 +122,43 @@ struct DistressSourceTests {
         // The one place it asks: inside `send`, which the card holds back.
         #expect(home.components(separatedBy: "model.sayAloud(").count == 2)
         #expect(!home.contains("model.say("))
+    }
+
+    /// One card for a window, kept where every tab and sheet can reach it, and shown once: by the last
+    /// sheet to come up, or by the screens under them all.
+    @Test func whateverIsInFrontShowsTheCardAndTheConsentSheetOnce() throws {
+        let home = try Self.source("Shared/Views/HomeTalk.swift")
+        #expect(home.contains("isSheet ? talk.sheets.last == id : talk.sheets.isEmpty"))
+        #expect(home.contains("get: { isInFront ? talk.distressCard : nil }, set: { if isInFront { talk.distressCard = $0 } }"))
+        #expect(home.contains("cloudConsentSheet(for: .ask, model: model, when: isInFront)"))
+        // A sheet that has gone gives the card back to what is under it.
+        #expect(home.contains(".onDisappear { talk.sheets.removeAll { $0 == id } }"))
+        #expect(home.components(separatedBy: "DistressCardView(").count == 2)
+        // Over everything that is only there unlocked, so gone with a lock.
+        #expect(try Self.source("Shared/InglenookApp.swift").contains("unlocked().modifier(TalksInThisWindow())"))
+        // The sheets a conversation can go on under.
+        let bodies = [("Shared/Views/AskFromHere.swift", 1), ("Shared/Views/HomeActions.swift", 1),
+                      ("Shared/Views/ConversationStageViews.swift", 3), ("Shared/Views/BoardView.swift", 1),
+                      ("Shared/Views/ToDoView.swift", 1)]
+        for (path, sheets) in bodies {
+            #expect(try Self.source(path).components(separatedBy: ".talksInFront()").count == sheets + 1, "\(path)")
+        }
+        // Nothing else shows either of them for Ask, or there would be two.
+        for path in ["Shared/Views/AskView.swift", "Shared/Views/ConversationHome.swift", "Shared/Views/AskFromHere.swift"] {
+            let source = try Self.source(path)
+            #expect(!source.contains("cloudConsentSheet(") && !source.contains("DistressCardView("), "\(path)")
+        }
+    }
+
+    /// Back from Ask over the Board, what is said next is sent from the foot that is there, and Siri's
+    /// "Talk to Inglenook" is taken up once, by home.
+    @Test func theFootTakesTheConversationBack() throws {
+        let home = try Self.source("Shared/Views/HomeTalk.swift")
+        #expect(home.contains("if new.count < old.count { HandsFreeCall.shared.carryOn { said($0) } }"))
+        #expect(home.contains("guard isHome, go, IntentInbox.shared.startTalking else { return }"))
+        let stage = try Self.source("Shared/Views/ConversationHome.swift")
+        #expect(stage.components(separatedBy: "HomeTalkBar(isHome: true").count == 2)
+        #expect(try !Self.source("Shared/Views/AskFromHere.swift").contains("isHome: true"))
     }
 
     @Test func sitWithMeChecksWhatIsSaidAndOffersTheLink() throws {

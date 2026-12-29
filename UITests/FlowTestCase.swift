@@ -196,10 +196,10 @@ class FlowTestCase: XCTestCase {
             // A tab bar behind a sheet covers nothing in the sheet: Sit with me's Start is in a
             // bar at the sheet's foot, lower than the tab bar it hides.
             guard !bar.exists || !bar.isHittable || element.frame.midY < bar.frame.minY else { return false }
-            // The same for the Ask bar above it: a row half under the bar gives its tap to Ask.
-            let askBar = app.buttons.matching(NSPredicate(format: "label == %@", "Ask Inglenook")).firstMatch
-            if askBar.exists, askBar.isHittable, element.label != "Ask Inglenook",
-               element.frame.maxY > askBar.frame.minY, element.frame.minY < askBar.frame.maxY {
+            // The same for the foot above it, with Talk: a row half under it gives its tap to Talk.
+            let foot = app.buttons["home-talk"].firstMatch
+            if foot.exists, foot.isHittable, !["home-talk", "home-conversation"].contains(element.identifier),
+               element.frame.maxY > foot.frame.minY, element.frame.minY < foot.frame.maxY {
                 return false
             }
             // Ask's box floats over the thread: a row under it would give its tap to the box. The

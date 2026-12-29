@@ -62,13 +62,53 @@ final class FlowTests: FlowTestCase {
         let date = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH %@", Date().formatted(.dateTime.weekday(.wide)))).firstMatch
         XCTAssertTrue(date.exists && date.frame.minY >= bar.frame.maxY - 1, "The date is missing or under the header.")
+        XCTAssertTrue(app.staticTexts["Tomorrow"].firstMatch.exists, "A day with nothing on doesn't say what is on tomorrow.")
         snap("A quiet day")
+        // A little way down, where the date is half under the header: it is cut off there and nowhere
+        // below. A picture, since what is painted over the words doesn't change where they are.
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.6))
+        from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -40)),
+                   withVelocity: .slow, thenHoldForDuration: 0.3)
+        snap("A quiet day, scrolled a little")
         let tiles = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'home-tile-'"))
         for _ in 0..<4 { app.swipeUp() }
         XCTAssertGreaterThan(tiles.count, 0, "Around the house has no tiles.")
         let lowest = tiles.allElementsBoundByIndex.map(\.frame.maxY).max() ?? 0
         XCTAssertLessThanOrEqual(lowest, talk.frame.minY + 1, "The last tile stops under the Talk button.")
         snap("The end of a quiet day")
+    }
+
+    /// The Board and To do have home's foot, with the conversation in a sheet over them.
+    @MainActor
+    func testTheBoardAndToDoHaveTheSameFootAsHome() throws {
+        try launch(brain: .scripted, arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard"])
+        for tab in ["Home", "Board", "To do"] {
+            if tab != "Home" { open(tab) }
+            let talk = app.buttons["home-talk"].firstMatch
+            XCTAssertTrue(talk.waitForExistence(timeout: 8), "\(tab) has no button to talk with.")
+            XCTAssertEqual(talk.label, "Talk to Inglenook")
+            snap("The foot of \(tab)")
+            guard tab != "Home" else { continue }
+            app.buttons["home-conversation"].firstMatch.tap()
+            let done = app.buttons["Done"].firstMatch
+            XCTAssertTrue(done.waitForExistence(timeout: 5), "\(tab)'s conversation button opens nothing.")
+            snap("The conversation over \(tab)")
+            done.tap()
+            XCTAssertTrue(done.waitForNonExistence(timeout: 5), "Done doesn't close the conversation over \(tab).")
+        }
+    }
+
+    /// With no brain there is nobody to talk to, and the Board and To do have buttons of their own to add with.
+    @MainActor
+    func testWithNoBrainOnlyHomeHasAFoot() throws {
+        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard"])
+        let foot = app.buttons["home-talk"].firstMatch
+        XCTAssertTrue(foot.waitForExistence(timeout: 8), "Home has no foot.")
+        XCTAssertEqual(foot.label, "Quick add")
+        for tab in ["Board", "To do"] {
+            open(tab)
+            XCTAssertFalse(foot.exists, "\(tab) has a foot with no brain to talk to.")
+        }
     }
 
     /// A first run with the home screen opens the walk-through, as Today did.
