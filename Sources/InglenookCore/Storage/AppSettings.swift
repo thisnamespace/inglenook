@@ -72,6 +72,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var appearance: LookAppearance = .automatic
     /// What the family calls the assistant (`AssistantName`). Nil is Inglenook.
     public var assistantName: String?
+    /// How a collection's things are shown on this device: pictures until the person picks another.
+    public var collectionLayout: CollectionLayout = .pictures
 
     public init(lockAfter: LockDelay = .atOnce, setupHidden: Bool = false,
                 keepConversations: ConversationKeep = .standard, welcomeSeen: Bool = false,
@@ -85,7 +87,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
 
     public static let standard = AppSettings()
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered, outsideHintAt, look, appearance, assistantName }
+    enum CodingKeys: String, CodingKey, CaseIterable { case lockAfter, setupHidden, keepConversations, welcomeSeen, showTips, toDoGrouping, answered, outsideHintAt, look, appearance, assistantName, collectionLayout }
 
     /// A choice this build can't read, from a newer one, falls back to the stricter one: locking at
     /// once, and keeping no conversation. A vault saved before conversations could be kept has no
@@ -107,6 +109,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         // A look this build doesn't have is the standard one.
         look = (try? c.decodeIfPresent(Look.self, forKey: .look)) ?? .standard
         appearance = (try? c.decodeIfPresent(LookAppearance.self, forKey: .appearance)) ?? .automatic
+        collectionLayout = (try? c.decodeIfPresent(CollectionLayout.self, forKey: .collectionLayout)) ?? .pictures
         // Checked again: a name from elsewhere is read into every brain's instructions.
         assistantName = (try? c.decodeIfPresent(String.self, forKey: .assistantName)).flatMap { $0 }.flatMap { (try? AssistantName.checked($0, family: [])) ?? nil }
     }

@@ -5,8 +5,8 @@ import UniformTypeIdentifiers
 
 // Collections (Michael, 25 Dec 2026): what someone has, wants and still needs. Laid out as the design he
 // chose on 27 Dec 2026: the pictures first, how complete it is over them, and everything that changes a
-// collection behind Add and More. Added by barcode, by words or from a photo of a shelf, read on this device
-// and confirmed; that picture is never kept. "Bought" is yours alone and never on a screen meant for them.
+// collection behind Add and More. Added by barcode, by words or from a photo of a shelf, read on this device:
+// what it is sure of in one go with Undo, and the rest asked about. That photo is never kept. "Bought" is yours alone and never on a screen meant for them.
 
 /// On a person's page: their collections, each with a few of its pictures, and a way to start one.
 struct PersonCollectionsSection: View {
@@ -179,12 +179,13 @@ struct CollectionView: View {
     let collectionID: ItemCollection.ID
     @State private var filter = CollectionFilter.all
     @State private var search = ""
-    @State private var asList = false
     @State private var opened: CollectionItem.ID?
     @State private var sheet: Sheet?
     @State private var photo: PhotosPickerItem?
     @State private var choosingPhoto = false
     @State private var importing = false
+    /// Whether that catalogue is only for its pictures.
+    @State private var picturesOnly = false
     @State private var reading = false
     /// What just happened, at the foot of the screen, and whether it went wrong.
     @State private var answer: String?
@@ -195,6 +196,14 @@ struct CollectionView: View {
     @State private var before: ItemCollection?
     /// And as that scan left it: Undo goes once anything else has changed, so it takes back only the scan.
     @State private var afterScan: ItemCollection?
+    /// What the last photo of a shelf might show, to answer, with the part of the photo each is.
+    @State private var asked: [ShelfFinds.Find] = []
+    @State private var cuts: [CollectionItem.ID: Data] = [:]
+    /// What that photo has marked and pictured so far, for one line and one Undo.
+    @State private var shelfAdded = 0
+    @State private var shelfPictures = 0
+    /// The collection as that photo left it. Once anything else has changed, an answer has an Undo of its own.
+    @State private var afterShelf: ItemCollection?
     /// A barcode nothing here knows, waiting for the name on the box.
     @State private var unknown: ProductCode?
     @State private var boxName = ""
@@ -205,8 +214,8 @@ struct CollectionView: View {
 
     private enum Sheet: Identifiable {
         case lookUp, fix, typing, scan, pictures
-        /// What a shelf photo showed, to confirm.
-        case found([CollectionDraft])
+        /// A catalogue to read, and whether only for its pictures.
+        case catalogue(CatalogueReader.File, picturesOnly: Bool)
 
         var id: String {
             switch self {
@@ -215,7 +224,7 @@ struct CollectionView: View {
             case .typing: "typing"
             case .scan: "scan"
             case .pictures: "pictures"
-            case .found: "found"
+            case .catalogue: "catalogue"
             }
         }
     }
@@ -235,25 +244,10 @@ struct CollectionView: View {
     }
 
     private func scroll(_ collection: ItemCollection) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                if collection.items.isEmpty {
-                    empty(collection)
-                } else {
-                    CollectionProgress(collection: collection)
-                    if collection.covers(1).isEmpty { noPictures }
-                    if collection.items.count > 6 { searchField }
-                    if !collection.filters.isEmpty {
-                        CollectionChips(choices: collection.filters, chosen: filter, label: "Show") { filter = $0 } title: {
-                            "\($0.title) \(collection.count($0))"
-                        }
-                    }
-                    things(collection)
-                }
-                if reading { ProgressView("Reading it on this device").frame(maxWidth: .infinity) }
-                if typeSize.isAccessibilitySize { footButtons(collection) }
-            }
-            .collectionPage()
+        ScrollViewReader { proxy in
+            list(collection)
+                // The questions are at the top, wherever the list was.
+                .onChange(of: asked.count) { was, now in if now > was { withAnimation { proxy.scrollTo("shelf-questions", anchor: .top) } } }
         }
         .background(Brand.page.ignoresSafeArea())
         // Before the bar, so it floats over it and the bar stays where it is.
@@ -266,6 +260,75 @@ struct CollectionView: View {
         // Nothing left behind the filter, such as the last wanted thing found: back to all of it.
         .onChange(of: collection.filters) { _, filters in if !filters.contains(filter) { filter = .all } }
         .navigationDestination(item: $opened) { CollectionItemView(itemID: $0, collectionID: collectionID) }
+    }
+
+    @ViewBuilder private func list(_ collection: ItemCollection) -> some View {
+        if layout == .table, !collection.items.isEmpty {
+            // The table scrolls by itself, under what is over it.
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 14) {
+                    top(collection)
+                    if reading { readingNow }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
+                let shown = collection.items(filter, searching: search)
+                if shown.isEmpty {
+                    nothingFound
+                    Spacer(minLength: 0)
+                } else {
+                    CollectionTableView(items: shown) { opened = $0 } actions: { actions($0) }
+                }
+            }
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if collection.items.isEmpty {
+                        empty(collection)
+                    } else {
+                        top(collection)
+                        things(collection)
+                    }
+                    if reading { readingNow }
+                    if typeSize.isAccessibilitySize { footButtons(collection) }
+                }
+                .collectionPage()
+            }
+        }
+    }
+
+    /// Over the things, however they are shown.
+    @ViewBuilder private func top(_ collection: ItemCollection) -> some View {
+        questions(collection)
+        CollectionProgress(collection: collection)
+        if collection.covers(1).isEmpty { noPictures }
+        if collection.items.count > 6 { searchField }
+        if !collection.filters.isEmpty {
+            CollectionChips(choices: collection.filters, chosen: filter, label: "Show") { filter = $0 } title: {
+                "\($0.title) \(collection.count($0))"
+            }
+        }
+    }
+
+    private var readingNow: some View { ProgressView("Reading it on this device").frame(maxWidth: .infinity) }
+
+    private var nothingFound: some View {
+        Text("Nothing here with that name or code.")
+            .foregroundStyle(Brand.inkMuted)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 24)
+    }
+
+    /// Those not answered yet, without any that has gone or been marked by hand since.
+    @ViewBuilder private func questions(_ collection: ItemCollection) -> some View {
+        let open = asked.filter { find in collection.items.contains { $0.id == find.id && $0.state != .have } }
+        if !open.isEmpty {
+            // Over a table, a few at a time: the rest follow as these are answered.
+            ShelfQuestions(finds: Array(open.prefix(layout == .table ? 3 : ShelfFinds.mostAsked)), cuts: cuts, owner: collection.owner) { find, isThere in
+                Task { await answered(find, isThere: isThere) }
+            }
+            .id("shelf-questions")
+        }
     }
 
     /// What it asks for and what it asks about: the box's name, a photo, a catalogue, a delete.
@@ -282,11 +345,25 @@ struct CollectionView: View {
             .onChange(of: photo) { _, item in
                 guard let item else { return }
                 photo = nil
-                Task { await readShelf(item, collection) }
+                Task {
+                    reading = true
+                    guard let data = try? await item.loadTransferable(type: Data.self) else {
+                        reading = false
+                        return say(ShelfReader.Failure.unreadable.localizedDescription, problem: true)
+                    }
+                    await readShelf(data)
+                }
             }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf]) { result in
-                Task { await readCatalogue(result, collection) }
+                switch result {
+                case .success(let url): sheet = .catalogue(.url(url), picturesOnly: picturesOnly)
+                case .failure(let error): say(error.localizedDescription, problem: true)
+                }
             }
+            #if DEBUG
+            .task { if let photo = CollectionTestFiles.shelf(model) { await readShelf(photo) } }
+            .task { if sheet == nil, let file = CollectionTestFiles.catalogue(model) { sheet = .catalogue(file, picturesOnly: false) } }
+            #endif
             .sheet(item: $sheet) { shown(in: $0, collection) }
             // An alert, as Erase is, so there is a Cancel on an iPhone too (Michael, 29 Dec 2026).
             .alert("Delete \(collection.name)?", isPresented: $confirmingDelete) {
@@ -313,7 +390,12 @@ struct CollectionView: View {
         case .fix: FixCollectionSheet(collectionID: collectionID)
         case .typing: CollectionTypeView(collectionID: collectionID)
         case .pictures: CollectionPicturesView(collectionID: collectionID)
-        case .found(let drafts): FoundItemsView(drafts: drafts, collectionID: collectionID)
+        case .catalogue(let file, let picturesOnly):
+            CatalogueSheet(file: file, collectionID: collectionID, picturesOnly: picturesOnly) { words, was in
+                before = was
+                afterScan = self.collection
+                say(words)
+            }
         case .scan:
             #if os(iOS)
             NavigationStack {
@@ -351,10 +433,14 @@ struct CollectionView: View {
     private var noPictures: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("No pictures yet").font(.headline).foregroundStyle(Color.primary)
-            Text("Inglenook shows the photos you take of each thing. Go through them one after another.")
+            Text("Inglenook shows a photo you take of each thing, or its picture cut from a catalogue.")
                 .font(.subheadline).foregroundStyle(Brand.inkMuted)
             Button("Add pictures", systemImage: "camera") { sheet = .pictures }
                 .buttonStyle(CollectionFootButtonStyle(prominent: false))
+            if collection?.codesWithoutPicture.isEmpty == false {
+                Button("Pictures from a catalogue", systemImage: "doc.text.image") { importCatalogue(picturesOnly: true) }
+                    .buttonStyle(CollectionFootButtonStyle(prominent: false))
+            }
         }
         .homeCard(padding: 14)
     }
@@ -384,10 +470,7 @@ struct CollectionView: View {
     @ViewBuilder private func things(_ collection: ItemCollection) -> some View {
         let shown = collection.items(filter, searching: search)
         if shown.isEmpty {
-            Text("Nothing here with that name or code.")
-                .foregroundStyle(Brand.inkMuted)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 24)
+            nothingFound
         } else if showsList {
             LazyVStack(spacing: 0) {
                 ForEach(shown) { item in
@@ -413,7 +496,12 @@ struct CollectionView: View {
     }
 
     /// The largest text sizes always have the list, where a name has the whole width.
-    private var showsList: Bool { asList || typeSize.isAccessibilitySize }
+    private var showsList: Bool { layout == .list || typeSize.isAccessibilitySize }
+
+    /// Room for a table's columns: an iPad or a Mac, not in a narrow window or at the largest text sizes.
+    private var hasRoom: Bool { CollectionTableView<EmptyView>.isOffered && widthClass != .compact && !typeSize.isAccessibilitySize }
+    /// As chosen under More, kept for every collection on this device.
+    private var layout: CollectionLayout { model.vault.app.collectionLayout.shown(hasRoom: hasRoom) }
 
     /// Its code, and in the grid what is left to do about it, since there the row's own word isn't beside it.
     private func detail(_ item: CollectionItem, withState: Bool) -> String {
@@ -456,7 +544,10 @@ struct CollectionView: View {
             // A photo is matched against the list, so there has to be one.
             Button("From a photo of the shelf", systemImage: "text.viewfinder") { choosingPhoto = true }
                 .disabled(collection.items.isEmpty)
-            Button("The whole range, from a catalogue", systemImage: "doc.text") { importing = true }
+            Button("The whole range, from a catalogue", systemImage: "doc.text") { importCatalogue(picturesOnly: false) }
+            if !collection.codesWithoutPicture.isEmpty {
+                Button("Pictures from a catalogue", systemImage: "doc.text.image") { importCatalogue(picturesOnly: true) }
+            }
         } label: {
             Label("Add", systemImage: "plus")
         }
@@ -477,9 +568,10 @@ struct CollectionView: View {
         ToolbarItem(placement: .primaryAction) {
             Menu("More", systemImage: "ellipsis") {
                 if !typeSize.isAccessibilitySize {
-                    Picker("Show as", selection: $asList) {
-                        Label("Pictures", systemImage: "square.grid.3x3").tag(false)
-                        Label("List", systemImage: "list.bullet").tag(true)
+                    Picker("Show as", selection: Binding(get: { layout }, set: { choice in model.update { $0.app.collectionLayout = choice } })) {
+                        ForEach(CollectionLayout.offered(hasRoom: hasRoom)) { choice in
+                            Label(choice.title, systemImage: choice.systemImage).tag(choice)
+                        }
                     }
                     .pickerStyle(.inline)
                 }
@@ -497,6 +589,8 @@ struct CollectionView: View {
         guard let before else { return }
         model.update { $0.collections.update(before) }
         self.before = nil
+        asked = []
+        cuts = [:]
     }
 
     private func say(_ words: String, problem: Bool = false) {
@@ -554,88 +648,79 @@ struct CollectionView: View {
         afterScan = self.collection
     }
 
-    private func readShelf(_ item: PhotosPickerItem, _ collection: ItemCollection) async {
+    /// Marks what the photo clearly shows, all at once and with one Undo, and asks about the rest. No confirm
+    /// first (Michael, 29 Dec 2026): each is a thing already on the list, matched by plain code.
+    private func readShelf(_ photo: Data) async {
         reading = true
         defer { reading = false }
+        asked = []
+        cuts = [:]
+        shelfAdded = 0
+        shelfPictures = 0
+        guard let collection else { return }
+        guard photo.count <= CaptureHandover.maxFileBytes else { return say(CaptureHandover.Problem.tooLarge.message, problem: true) }
         do {
-            guard let data = try await item.loadTransferable(type: Data.self) else { throw CaptureImageText.Failure.noText }
-            guard data.count <= CaptureHandover.maxFileBytes else { return say(CaptureHandover.Problem.tooLarge.message, problem: true) }
-            let lines = try await CaptureImageText.text(in: data).split(whereSeparator: \.isNewline).map(String.init)
-            let drafts = CollectionReading.shelf(lines, owner: collection.owner, in: CollectionBook(collections: [collection]))
-            if drafts.isEmpty {
-                say("Nothing in that picture is on this list.", problem: true)
-            } else {
-                sheet = .found(drafts)
+            let shelf = try await ShelfReader.read(photo, for: collection)
+            guard !shelf.finds.sure.isEmpty || !shelf.finds.unsure.isEmpty else {
+                return say("Nothing Inglenook could read in that picture is on this list.", problem: true)
             }
+            cuts = shelf.cuts
+            before = nil
+            guard await mark(Set(shelf.finds.sure.map(\.id))) else { return }
+            asked = shelf.finds.unsure
+            say(ShelfFinds.doneWords(added: shelfAdded, pictures: shelfPictures, asking: asked.count))
         } catch {
             say(error.localizedDescription, problem: true)
         }
     }
 
-    private func readCatalogue(_ result: Result<URL, Error>, _ collection: ItemCollection) async {
-        reading = true
-        defer { reading = false }
+    private func answered(_ find: ShelfFinds.Find, isThere: Bool) async {
+        asked.removeAll { $0.id == find.id }
+        if isThere { guard await mark([find.id]) else { return } }
+        cuts[find.id] = nil
+        // The banner goes with the last No, when nothing was added.
+        if shelfAdded + shelfPictures > 0 || !asked.isEmpty {
+            say(ShelfFinds.doneWords(added: shelfAdded, pictures: shelfPictures, asking: asked.count))
+        } else {
+            answer = nil
+        }
+    }
+
+    /// Marks these as had, each with its part of the photo if it has no picture. Undo goes back to before the
+    /// photo, unless something else was changed in between.
+    private func mark(_ ids: Set<CollectionItem.ID>) async -> Bool {
         do {
-            let url = try result.get()
-            let opened = url.startAccessingSecurityScopedResource()
-            defer { if opened { url.stopAccessingSecurityScopedResource() } }
-            let data = try Data(contentsOf: url)
-            guard data.count <= CaptureHandover.maxFileBytes else { return say(CaptureHandover.Problem.tooLarge.message, problem: true) }
-            let entries = Catalogue.entries(in: try await CapturePDFText.text(in: data))
-            guard !entries.isEmpty else { return say("Inglenook found no names with product codes in that catalogue.", problem: true) }
-            var changed = collection
-            for entry in entries where changed.items.count < ItemCollection.maxItems && changed.item(matching: entry.code.value) == nil {
-                changed.items.append(CollectionItem(name: entry.name, code: entry.code, pricePence: entry.pricePence))
+            guard let was = try await model.addPictures(cuts.filter { ids.contains($0.key) }, from: .shelfPhoto, to: collectionID, with: { $0.markHad(ids) }),
+                  let now = collection else { return false }
+            if before == nil || was != afterShelf {
+                before = was
+                shelfAdded = 0
+                shelfPictures = 0
             }
-            changed.catalogue = url.lastPathComponent
-            model.update { $0.collections.update(changed) }
-            say("Read \(entries.count) things from the catalogue.")
+            afterScan = now
+            afterShelf = now
+            shelfAdded += zip(was.items, now.items).count { $0.state != .have && $1.state == .have }
+            shelfPictures += zip(was.items, now.items).count { $0.picture == nil && $1.picture != nil }
+            if shelfAdded + shelfPictures == 0 { before = nil }
+            return true
         } catch {
             say(error.localizedDescription, problem: true)
+            return false
         }
+    }
+
+    private func importCatalogue(picturesOnly: Bool) {
+        self.picturesOnly = picturesOnly
+        importing = true
     }
 }
 
-/// What a photo of a shelf showed that is on the list: each to confirm, all on to start with.
-private struct FoundItemsView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let drafts: [CollectionDraft]
-    let collectionID: ItemCollection.ID
-    @State private var left: Set<Int> = []
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    ForEach(Array(drafts.enumerated()), id: \.offset) { index, draft in
-                        Toggle(draft.name, isOn: Binding(get: { !left.contains(index) },
-                                                         set: { on in if on { left.remove(index) } else { left.insert(index) } }))
-                    }
-                } footer: {
-                    FooterText("Check them against the shelf. The picture was read on this device and isn't kept.")
-                }
-                .lookRows()
-            }
-            .lookPage()
-            .navigationTitle("On the shelf")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("They have \(drafts.count - left.count)") {
-                        let chosen = drafts.enumerated().filter { !left.contains($0.offset) }.map(\.element)
-                        model.update { vault in chosen.forEach { vault.collections.apply($0) } }
-                        dismiss()
-                    }
-                    .disabled(left.count == drafts.count)
-                }
-            }
+private extension CollectionLayout {
+    var systemImage: String {
+        switch self {
+        case .pictures: "square.grid.3x3"
+        case .list: "list.bullet"
+        case .table: "tablecells"
         }
-        #if os(macOS)
-        .frame(minWidth: 400, minHeight: 360)
-        #endif
     }
 }

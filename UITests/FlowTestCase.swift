@@ -27,9 +27,10 @@ class FlowTestCase: XCTestCase {
     ///   - script: words to look for in a question, each with the reply the brain gives:
     ///     the same JSON shape a real brain returns. `{{id:Title}}` becomes that item's id from the
     ///     context the brain was shown.
+    ///   - files: what the app opens in place of a system picker, by name, in base 64.
     ///   - resetting: permissions iOS forgets first, so it asks again whatever an earlier run said.
     @MainActor
-    func launch(brain: Brain = .none, script: [String: [String: Any]] = [:], arguments: [String] = [],
+    func launch(brain: Brain = .none, script: [String: [String: Any]] = [:], arguments: [String] = [], files: [String: String] = [:],
                 resetting: [XCUIProtectedResource] = []) throws {
         app = XCUIApplication()
         for resource in resetting { app.resetAuthorizationStatus(for: resource) }
@@ -47,6 +48,7 @@ class FlowTestCase: XCTestCase {
             addTeardownBlock { @MainActor in XCUIDevice.shared.appearance = .light }
         }
         app.launchEnvironment["InglenookUITestBrain"] = brain.rawValue
+        for (name, file) in files { app.launchEnvironment[name] = file }
         if !script.isEmpty {
             let replies = try script.mapValues { reply in
                 String(decoding: try JSONSerialization.data(withJSONObject: reply), as: UTF8.self)
