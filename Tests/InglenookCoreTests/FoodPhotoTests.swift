@@ -97,8 +97,13 @@ struct FoodPhotoTests {
         }
         #expect(picture.width == 40 && picture.height == 30)
         // Byte for byte: our own header, the tables, the size, the pixels and the end. Nothing else.
-        let expected = PlainJPEG.header + Self.tables + Self.frame(width: 40, height: 30) + Self.codes
-            + Self.part(0xDA, [3, 1, 0, 2, 0, 3, 0, 0, 63, 0]) + Self.scan + [0xFF, 0xD9]
+        var expected: [UInt8] = PlainJPEG.header
+        expected += Self.tables
+        expected += Self.frame(width: 40, height: 30)
+        expected += Self.codes
+        expected += Self.part(0xDA, [3, 1, 0, 2, 0, 3, 0, 0, 63, 0])
+        expected += Self.scan
+        expected += [0xFF, 0xD9]
         #expect([UInt8](picture.bytes) == expected)
         #expect(PlainJPEG.markers(in: picture.bytes) == [0xD8, 0xE0, 0xDB, 0xC0, 0xC4, 0xDA, 0xD9])
         // The header is ours, with no thumbnail in it.

@@ -173,6 +173,8 @@ final class AppModel {
     var healthNote: String?
     /// Steps and standing (`AppModel+Movement.swift`). In memory only.
     let movement = MovementReads()
+    /// A food photo and the meal made from it, gone at a lock (`AppModel+FoodPhotos.swift`). In memory only.
+    let foodPhoto = FoodPhotoSession()
     var priceNote: String?
     @ObservationIgnored lazy var travelTimes = TravelTimes(isUITest: isUITest)
     @ObservationIgnored lazy var locationFinder = LocationFinder()
@@ -295,6 +297,7 @@ final class AppModel {
                 vault.app.look = look
             }
             vault = Self.seededOwner(vault)
+            if FoodPhotoSeed.isOn { vault = FoodPhotoSeed.vault(vault) }
             if ProcessInfo.processInfo.arguments.contains("-InglenookSeedAskThread") { seedAskThread() }
             // The first-run list is put away, so the flows start on the Today they were written for,
             // unless a test asks to see it.
@@ -540,6 +543,7 @@ final class AppModel {
         clearThread()
         shieldReads.clear()
         movement.clear()
+        foodPhoto.clear()
         // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
         SitWithMeSession.shared.forgetConversation()
         forgetTravel()
@@ -795,6 +799,7 @@ final class AppModel {
         unloggedSends = UnloggedSends()
         clearThread()
         movement.clear()
+        foodPhoto.clear()
         askDraft = ""
         reopenScreen = nil
         reopenSheet = nil
@@ -2518,6 +2523,7 @@ final class AppModel {
             $0.dropOldSearchText()
             $0.madeByAI.dropOld()
             $0.visitors.dropOld(now: Date(), calendar: .current)
+            $0.foodPhotos.dropOld(now: Date(), calendar: .current)
         }
         guard !unloggedSends.isEmpty else { return }
         var held = unloggedSends

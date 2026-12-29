@@ -113,6 +113,7 @@ struct ConnectionsView: View {
         case .healthSteps: "shoeprints.fill"
         case .healthStanding: "figure.stand"
         case .foodLabels: "barcode"
+        case .foodPhotos: "camera"
         case .webSearch: "magnifyingglass"
         case .ownDevices: "laptopcomputer.and.iphone"
         }
@@ -651,6 +652,7 @@ struct FeatureBrainsSection: View {
                         ValueRow(feature.name, value: vault.brainChoice(for: feature).map { BrainRouting.label($0, in: vault) } ?? "Standard")
                     }
                 }
+                if model.foodPhotosOn { FoodPhotoModelRow() }
             } label: {
                 Text("For each feature")
                     .foregroundStyle(Color.primary)
@@ -689,7 +691,11 @@ struct FeatureBrainsSection: View {
             let to = recipient.hasPrefix("Your ") ? "your " + recipient.dropFirst(5) : recipient
             lines.append("\(Self.list(names)) \(names.count == 1 ? "sends" : "send") to \(to).")
         }
-        if leaving.isEmpty { lines.append("Every feature here answers on this device.") }
+        if model.foodPhotosOn {
+            lines.append("Food photos names the foods on this device, and sends a picture to Anthropic only when you tap Send under it.")
+        } else if leaving.isEmpty {
+            lines.append("Every feature here answers on this device.")
+        }
         lines.insert("Each feature uses the standard brain, \(vault.brain.kind.noun), unless you choose another for it.", at: 0)
         lines.append("Other features show here once they are on.")
         return lines.joined(separator: " ")
@@ -879,6 +885,9 @@ struct ConnectorView: View {
         // opened from: its plain Off and Read picker would skip what that screen says.
         if manifest.id == .webSearch {
             WebSearchSettingsView()
+        } else if manifest.id == .foodPhotos {
+            // The same for food photos: its screen says what may go to Claude, and when.
+            FoodPhotosView()
         } else {
             standard
         }
@@ -1514,6 +1523,7 @@ struct KnowsView: View {
             EventOwnersKnownSection()
             BillsKnownSection()
             MovementKnownSection()
+            FoodPhotosKnownSection()
 
             if model.vault.gifts != .empty || model.vault.collections != .empty {
                 Section {

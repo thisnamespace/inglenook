@@ -270,6 +270,7 @@ struct MealWeekView: View {
                 if !model.trackedPeople.isEmpty {
                     NavigationLink("Tracking for this week") { TrackingWeekView(days: days) }
                 }
+                if model.foodPhotosOn { NavigationLink("Log a meal from a photo") { FoodPhotosView() } }
             }
             .lookRows()
 

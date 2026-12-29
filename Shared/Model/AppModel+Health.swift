@@ -74,6 +74,7 @@ extension AppModel {
             }
         }
         setMeals { $0.eaten = [] }
+        update { $0.foodPhotos.leftHealth() }
         return "Removed. Entries from other apps were left alone."
     }
 }

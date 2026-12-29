@@ -53,7 +53,7 @@ public struct PlateFood: Sendable, Hashable, Identifiable {
     }
 
     public mutating func setGrams(_ grams: Int?) {
-        self.grams = grams.map { min(max($0, Self.gramsRange.lowerBound), Self.gramsRange.upperBound) }
+        self.grams = grams.flatMap { $0 < Self.gramsRange.lowerBound ? nil : min($0, Self.gramsRange.upperBound) }
     }
 
     /// Kilocalories in 100 g: what Claude gave for this very food, or else the UK food tables, or nil. A
