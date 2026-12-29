@@ -28,9 +28,10 @@ extension CheckInPlanner {
 
     /// What a voice step says. At Counts only: the first name and "check-in", never the question.
     /// At Titles, times and names: the name and the question. Nil with the briefing off, and for
-    /// the banner step, which plays the ordinary sound. The longer step says it twice.
+    /// the banner step, which plays the ordinary sound, and the alarm, which rings iOS's own. The
+    /// longer step says it twice.
     public static func clipText(_ checkIn: CheckIn, step: CheckInStep, level: BriefingLevel, title: String? = nil) -> String? {
-        guard step != .banner else { return nil }
+        guard step == .voice || step == .voiceTwice else { return nil }
         let name = checkIn.person.map(BriefingBuilder.short).flatMap { $0.split(separator: " ").first.map(String.init) }
         let once: String
         switch level {
@@ -54,7 +55,7 @@ extension CheckInPlanner {
         for checkIn in checkIns {
             var title: String?
             if case .reminder(let id) = checkIn.subject { title = titles[id] }
-            for step in checkIn.steps where step != .banner {
+            for step in checkIn.steps {
                 guard let text = clipText(checkIn, step: step, level: level, title: title) else { continue }
                 let name = clipPrefix + NudgeBuilder.key(checkIn.id, step.rawValue, text) + ".caf"
                 clips.append(CheckInClip(checkInID: checkIn.id, step: step, file: name, text: text))

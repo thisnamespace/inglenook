@@ -20,7 +20,8 @@ public enum CheckInStep: String, Codable, Sendable, CaseIterable, Comparable {
     case voice
     /// A longer clip that says it twice.
     case voiceTwice
-    /// An AlarmKit alarm, iOS 26 and later.
+    /// An AlarmKit alarm, after every other ask went unanswered. It isn't climbed to like the rest:
+    /// it rings once, at the end (`CheckInAlarms.swift`). iPhone and iPad only.
     case alarm
 
     public static func < (lhs: CheckInStep, rhs: CheckInStep) -> Bool {
@@ -543,19 +544,21 @@ public enum CheckInPlanner {
     /// paused, is answered, or has passed its last time. Never after the last time, never more
     /// than `maxTries` in one chain, and nothing before Ask me later's time, after which a new
     /// chain climbs again from the first step.
+    ///
+    /// `alarms` is true when this device can ring one (`alarms(checkIns:)`): a check-in that finishes
+    /// with an alarm then leaves the last few minutes to it. Otherwise every ask is an ordinary one.
     public static func asks(for checkIn: CheckIn, now: Date, log: CheckInLog, level: BriefingLevel,
-                            title: String? = nil, lastEventEnd: Date? = nil, calendar: Calendar) -> [CheckInAsk] {
-        guard case .waiting(let laterUntil) = log.state(of: checkIn, on: now, now: now, calendar: calendar),
-              let first = checkIn.firstAsk(on: now, lastEventEnd: lastEventEnd, calendar: calendar),
-              let last = checkIn.time(checkIn.lastAsk, on: now, calendar: calendar) else { return [] }
+                            title: String? = nil, lastEventEnd: Date? = nil, alarms: Bool = false,
+                            calendar: Calendar) -> [CheckInAsk] {
+        guard let planned = chain(checkIn, now: now, log: log, lastEventEnd: lastEventEnd, alarms: alarms, calendar: calendar) else {
+            return []
+        }
         let day = stamp(now, calendar)
-        let times = schedule(checkIn, first: first, last: last, laterUntil: laterUntil)
         let next = log.currentStep(of: checkIn, now: now, calendar: calendar)
-        return times.enumerated().compactMap { index, slot in
-            guard slot.fire > now, !log.pauses.contains(where: { $0.covers(slot.fire) }) else { return nil }
+        return planned.asks.filter { $0.fire > now }.map { slot in
             let words = wording(checkIn, step: slot.step, level: level, title: title, routineStep: next)
-            return CheckInAsk(key: key(checkIn.id, day: day, attempt: index), checkInID: checkIn.id, fire: slot.fire,
-                              attempt: index, step: slot.step, title: words.title, body: words.body)
+            return CheckInAsk(key: key(checkIn.id, day: day, attempt: slot.attempt), checkInID: checkIn.id, fire: slot.fire,
+                              attempt: slot.attempt, step: slot.step, title: words.title, body: words.body)
         }
     }
 
@@ -580,7 +583,7 @@ public enum CheckInPlanner {
     /// day's last event.
     public static func plan(checkIns: [CheckIn], now: Date, log: CheckInLog, level: BriefingLevel,
                             titles: [String: String] = [:], lastEventEnds: [String: Date] = [:], days: Int = 1,
-                            budget: Int = budget, calendar: Calendar) -> [CheckInAsk] {
+                            budget: Int = budget, alarms: Bool = false, calendar: Calendar) -> [CheckInAsk] {
         let today = calendar.startOfDay(for: now)
         let all = (0..<max(days, 1)).flatMap { offset -> [CheckInAsk] in
             guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { return [] }
@@ -589,7 +592,7 @@ public enum CheckInPlanner {
                 var title: String?
                 if case .reminder(let id) = checkIn.subject { title = titles[id] }
                 return asks(for: checkIn, now: from, log: log, level: level, title: title,
-                            lastEventEnd: lastEventEnds[stamp(day, calendar)], calendar: calendar)
+                            lastEventEnd: lastEventEnds[stamp(day, calendar)], alarms: alarms, calendar: calendar)
             }
         }
         // The first ask still to come for each check-in on each day.
@@ -648,8 +651,12 @@ public enum CheckInPlanner {
         return (0..<checkIn.maxTries).map { key(checkIn.id, day: stamp, attempt: $0) }
     }
 
-    /// The fire times and steps for a day, before dropping any that have passed.
-    static func schedule(_ checkIn: CheckIn, first: Date, last: Date, laterUntil: Date?) -> [(fire: Date, step: CheckInStep)] {
+    /// The fire times and steps for a day, before dropping any that have passed, and when the one
+    /// after them would be. The alarm is no part of the climb: it comes after it.
+    static func schedule(_ checkIn: CheckIn, first: Date, last: Date, laterUntil: Date?)
+        -> (asks: [(fire: Date, step: CheckInStep)], next: Date) {
+        let climbed = checkIn.steps.filter { $0 != .alarm }
+        let steps = climbed.isEmpty ? [.banner] : climbed
         var result: [(fire: Date, step: CheckInStep)] = []
         // Ask me later restarts the climb from the first step at its time.
         var fire = max(first, laterUntil ?? first)
@@ -657,13 +664,13 @@ public enum CheckInPlanner {
         var gap = checkIn.gap
         let tries = checkIn.keepAsking ? checkIn.maxTries : 1
         while result.count < tries, fire <= last {
-            let step = checkIn.steps[min(climb, checkIn.steps.count - 1)]
+            let step = steps[min(climb, steps.count - 1)]
             result.append((fire, step))
             if checkIn.shrinkingGap, climb >= 2 { gap = max(gap / 2, shortestGap) }
             climb += 1
             fire = fire.addingTimeInterval(Double(gap) * 60)
         }
-        return result
+        return (result, fire)
     }
 
     // MARK: Wording

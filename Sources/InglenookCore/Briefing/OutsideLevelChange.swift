@@ -12,6 +12,8 @@ public enum LockScreenItem: String, CaseIterable, Sendable {
     case checkIn
     /// A check-in's spoken clip, a sound file played as its notification's sound (`CheckInPlanner.clipText`).
     case voiceClip
+    /// The alarm a check-in may finish with (`CheckInPlanner.alarmTitle`).
+    case checkInAlarm
     /// A task timer's Live Activity and its time's-up notification (`TaskTimer.label`).
     case taskTimer
     /// Sit with me's countdown on the Lock Screen (`TaskTimer.label`).
@@ -47,9 +49,9 @@ public enum LockScreenItem: String, CaseIterable, Sendable {
         switch (self, level) {
         case (_, .details): 2
         case (_, .summary): 1
-        // With the briefing off there is no briefing, nudge or clip. A check-in still asks, and a
-        // timer still counts down, saying only that one is waiting or running.
-        case (.briefing, .off), (.nudge, .off), (.voiceClip, .off): 0
+        // With the briefing off there is no briefing, nudge, clip or alarm. A check-in still asks, and
+        // a timer still counts down, saying only that one is waiting or running.
+        case (.briefing, .off), (.nudge, .off), (.voiceClip, .off), (.checkInAlarm, .off): 0
         case (.checkIn, .off), (.taskTimer, .off), (.sitWithMe, .off): 1
         }
     }
