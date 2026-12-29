@@ -68,7 +68,10 @@ struct DeletableProfileRow: View {
             Button("Delete") { confirmingDelete = true }
                 .tint(.red)
         }
-        .confirmationDialog("Delete \(profile.name)'s profile?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+        // An alert, not a confirmation dialog, as Erase is: on an iPhone the dialog opens as a popover
+        // with no Cancel (Michael, 29 Dec 2026: the big deletes only).
+        .alert("Delete \(profile.name)'s profile?", isPresented: $confirmingDelete) {
+            Button("Cancel", role: .cancel) {}
             Button("Delete profile", role: .destructive) { model.deleteProfile(profile.id) }
         } message: {
             Text("Everything in it goes, including what Inglenook learned. You can undo this for a short while. Calendars and person tags are not touched.")
@@ -361,7 +364,8 @@ struct ProfileEditor: View {
             saveName()
             saveNotes()
         }
-        .confirmationDialog("Delete \(profile.name)'s profile?", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .alert("Delete \(profile.name)'s profile?", isPresented: $confirmDelete) {
+            Button("Cancel", role: .cancel) {}
             Button("Delete profile", role: .destructive) {
                 model.update {
                     $0.profiles.people.removeAll { $0.id == profileID }

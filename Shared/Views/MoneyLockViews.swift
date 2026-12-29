@@ -98,7 +98,9 @@ struct MoneyLockView: View {
         } message: {
             Text("Nothing is deleted. The locked prices stay sealed on this device, and you can give your bills new prices in the meantime.")
         }
-        .confirmationDialog("Delete the locked prices?", isPresented: $deleting, titleVisibility: .visible) {
+        // An alert, as Erase is, so there is a Cancel on an iPhone too (Michael, 29 Dec 2026).
+        .alert("Delete the locked prices?", isPresented: $deleting) {
+            Button("Cancel", role: .cancel) {}
             Button("Delete for good", role: .destructive) { Task { await model.deleteLockedMoney() } }
         } message: {
             Text("Every price behind the lock goes and can't be brought back. Your bills, their dates and everything else stay.")

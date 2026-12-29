@@ -416,7 +416,9 @@ struct LockView: View {
             buttons
         }
         .padding(32)
-        .confirmationDialog("Start again with an empty Inglenook?", isPresented: $confirmStartAgain, titleVisibility: .visible) {
+        // An alert, as Erase is, so there is a Cancel on an iPhone too (Michael, 29 Dec 2026).
+        .alert("Start again with an empty Inglenook?", isPresented: $confirmStartAgain) {
+            Button("Cancel", role: .cancel) {}
             Button("Erase and start again", role: .destructive) {
                 Task { await model.startAgain() }
             }

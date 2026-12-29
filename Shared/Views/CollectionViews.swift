@@ -288,12 +288,13 @@ struct CollectionView: View {
                 Task { await readCatalogue(result, collection) }
             }
             .sheet(item: $sheet) { shown(in: $0, collection) }
-            .confirmationDialog("Delete \(collection.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            // An alert, as Erase is, so there is a Cancel on an iPhone too (Michael, 29 Dec 2026).
+            .alert("Delete \(collection.name)?", isPresented: $confirmingDelete) {
+                Button("Cancel", role: .cancel) {}
                 Button("Delete", role: .destructive) {
                     model.update { $0.collections.delete(collectionID) }
                     dismiss()
                 }
-                Button("Cancel", role: .cancel) {}
             } message: {
                 Text("Everything in it goes, with its pictures. This can't be undone.")
             }
