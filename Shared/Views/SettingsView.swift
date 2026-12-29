@@ -28,7 +28,7 @@ struct ConnectionsView: View {
             switch self {
             case .apple: "Read on this device, through iOS. Messages, Mail, Event invites and Shortcuts only hand over something for you to send."
             case .own: "Kept in Inglenook's vault on this device."
-            case .beyond: "Each reaches one place and sends only what its screen says: your own Home Assistant, Open Food Facts or Apple Maps."
+            case .beyond: "Each reaches one place and sends only what its screen says: your own Home Assistant, Open Food Facts, Apple Maps, or the AI you chose."
             case .later: "Planned for a later version. Nothing is read or sent."
             }
         }
@@ -73,8 +73,9 @@ struct ConnectionsView: View {
 
     /// Off, Read, or Read and write. A planned source says nothing: its section does.
     private func status(for manifest: ConnectorManifest) -> String? {
-        if manifest.status == .planned { return nil }
+        if !manifest.isSwitchable { return nil }
         if manifest.id == .webSearch { return model.vault.webSearchOn ? "On" : "Off" }
+        if manifest.id == .newStickers { return model.vault.newStickersOn ? "On" : "Off" }
         return manifest.label(for: model.vault.policy.grant(for: manifest.id).access)
     }
 
@@ -118,6 +119,7 @@ struct ConnectionsView: View {
         case .foodPhotos: "camera"
         case .webSearch: "magnifyingglass"
         case .ownDevices: "laptopcomputer.and.iphone"
+        case .newStickers: "paintbrush"
         }
     }
 }
@@ -891,6 +893,8 @@ struct ConnectorView: View {
         } else if manifest.id == .foodPhotos {
             // The same for food photos: its screen says what may go to Claude, and when.
             FoodPhotosView()
+        } else if manifest.id == .newStickers {
+            NewStickersView()
         } else {
             standard
         }
@@ -899,7 +903,7 @@ struct ConnectorView: View {
     // Several statements before the view: without @ViewBuilder the property has no single return.
     @ViewBuilder private var standard: some View {
         let grant = model.vault.policy.grant(for: manifest.id)
-        let ready = manifest.status == .ready
+        let ready = manifest.isSwitchable
         Form {
             Section {
                 Picker("Inglenook may", selection: Binding(
@@ -1534,6 +1538,7 @@ struct KnowsView: View {
             HomeLayoutKnownSection()
             FoodPhotosKnownSection()
             HealthPlanKnownSection()
+            StickersKnownSection()
 
             if model.vault.gifts != .empty || model.vault.collections != .empty {
                 Section {

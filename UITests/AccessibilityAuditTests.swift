@@ -1783,6 +1783,35 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Stickers (29 Dec 2026): the sheet a child picks from, a child's theme and frame, what is kept, and
+    /// asking for a new one, at both sizes, and the first two again with nothing earned yet.
+    @MainActor
+    func testStickersPassTheAudit() throws {
+        var findings: [String] = []
+        for (screen, name, quiet) in [("stickersheet", "Choosing a sticker", false), ("stickers", "Theme and frame", false),
+                                      ("stickerschosen", "Stickers chosen", false), ("newstickers", "New stickers", false),
+                                      ("stickersheet", "Choosing a first sticker", true), ("stickers", "Theme and frame, nothing yet", true)] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedStickers", "-InglenookOpenSettings", screen]
+                    + (quiet ? ["-InglenookSeedQuiet"] : [])
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                if screen == "stickersheet" {
+                    XCTAssertTrue(app.buttons["Not now"].firstMatch.waitForExistence(timeout: 5), "The sheet didn't open.")
+                } else {
+                    if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                    closeSidebarOverContent(app)
+                }
+                settle(app)
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// The home screen's day (29 Dec 2026), with a full day, at both sizes.
     @MainActor
     func testHomeDayPassesTheAudit() throws {
@@ -2015,6 +2044,14 @@ final class AccessibilityAuditTests: XCTestCase {
             // On iPad the screen behind a sheet stays in view, dimmed. The audit reads its text from
             // the screenshot and reports low contrast with no element to point at.
             if issue.element == nil, issue.auditType == .contrast { return true }
+            // People who visit's note and a visitor's "Who they are" value: whole in the audit's own
+            // pictures on an iPhone 17 Pro at both sizes (29 Dec 2026). The audit steps the text size
+            // and calls them clipped before the row catches up, as with the fish check-in on Today.
+            if issue.auditType == .textClipped, screen.hasPrefix("People who visit") || screen.hasPrefix("One visitor"),
+               let label = issue.element?.label,
+               label.hasPrefix("Only note what they'd be happy for you to keep") || label == "Regular visitor" {
+                return true
+            }
             // For a screen scrolled part way: only the rows being checked count.
             if let only, !only(issue.element?.label ?? "") { return true }
             found.append("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))")

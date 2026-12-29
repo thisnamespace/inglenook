@@ -82,6 +82,8 @@ struct StarsSettingsView: View {
                 }
                 .lookRows()
 
+                StickersSettingsSection()
+
                 if !book.people.isEmpty {
                     Section {
                         ForEach(book.people.sorted(), id: \.self) { person in
@@ -272,6 +274,7 @@ struct ChildChoresView: View {
                                        calendar: .current)
         List {
             starsSection
+            ChildStickersSection(person: person)
             Section {
                 if !model.remindersOn {
                     NoticeRow("Turn on Reminders in Settings, Connections to see chores here.")

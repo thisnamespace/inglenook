@@ -278,8 +278,12 @@ public struct StarBook: Codable, Sendable, Equatable {
     public mutating func trade(_ id: StarReward.ID, for person: String, on date: Date, calendar: Calendar) -> StarTrade? {
         guard collects(person), let reward = rewards(for: person).first(where: { $0.id == id }),
               needed(for: reward, by: person) == 0 else { return nil }
-        let trade = StarTrade(person: person, name: reward.name, stars: reward.stars, day: StarBook.stamp(date, calendar: calendar))
-        spent[person, default: 0] += trade.stars
+        return note(StarTrade(person: person, name: reward.name, stars: reward.stars, day: StarBook.stamp(date, calendar: calendar)))
+    }
+
+    /// Takes a trade's stars off and notes it.
+    mutating func note(_ trade: StarTrade) -> StarTrade {
+        spent[trade.person, default: 0] += trade.stars
         trades.append(trade)
         if trades.count > StarBook.maxTrades { trades.removeFirst(trades.count - StarBook.maxTrades) }
         return trade

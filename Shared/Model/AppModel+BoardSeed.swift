@@ -64,6 +64,7 @@ enum BoardSeed {
             vault.weekCycle.on = false
         }
         if ProcessInfo.processInfo.arguments.contains("-InglenookSeedHomeEdited") { vault.homeLayout = editedHome }
+        if StickerSeed.isOn { vault = StickerSeed.vault(vault, now: now) }
         return vault
     }
 

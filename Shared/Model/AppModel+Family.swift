@@ -29,7 +29,17 @@ final class FamilyActivity {
     #if canImport(CloudKit)
     /// An invite the user tapped, waiting for them to choose to join. Tapping the link again brings it back.
     var invite: CKShare.Metadata?
+
+    /// From `FamilyInviteSceneDelegate`: the invite waits on the Family screen until the user chooses to
+    /// join. Nothing is accepted and no container is made here.
+    func receive(_ metadata: CKShare.Metadata) {
+        guard metadata.containerIdentifier == FamilyCloudKitTransport.containerIdentifier else { return }
+        invite = metadata
+        inviteOpened = true
+    }
     #endif
+    /// An invite was tapped outside Inglenook, so Family opens over whatever is showing.
+    var inviteOpened = false
 }
 
 extension AppModel {
@@ -71,6 +81,8 @@ extension AppModel {
         // Meals changed here since the last sync, if meals are shared, except what waits for a tap.
         let meals = vault.meals
         let keptBack = family.shareMealChanges(meals, people: FamilyMealPeople(vault.profiles))
+        let stickers = vault.stickers, stickerPeople = FamilyStickerPeople(vault.profiles)
+        family.shareStickers(stickers, stars: vault.stars, people: stickerPeople, marks: familyMarks)
         let report = await family.sync(over: transport, marks: familyMarks)
         familyActivity.syncing = false
         // CloudKit made the requests itself, so this line is how they are listed (rule 1). Held in
@@ -88,8 +100,12 @@ extension AppModel {
         var latest = vault.meals
         family.receiveMeals(into: &latest, sharedFrom: meals, people: FamilyMealPeople(vault.profiles))
         let mealsChanged = latest != vault.meals
+        var book = vault.stickers, stars = vault.stars
+        family.receiveStickers(into: &book, stars: &stars, sharedFrom: stickers, people: stickerPeople, chores: familyChores)
         update { vault in
             vault.family = family
+            vault.stickers = book
+            vault.stars = stars
             if mealsChanged { vault.meals = latest }
             // Conversations the other adults shared, under Family in Past conversations.
             if let replica = family.replica { vault.conversations.receive(from: replica, keep: vault.app.keepConversations, now: Date()) }
@@ -141,25 +157,45 @@ extension AppModel {
     // MARK: Accepting and joining
 
     #if canImport(CloudKit)
-    /// The app delegate's `userDidAcceptCloudKitShareWith`: the invite waits on the Family screen
-    /// until the user chooses to join. Nothing is accepted and no container is made here.
-    func receiveFamilyInvite(_ metadata: CKShare.Metadata) {
-        guard metadata.containerIdentifier == FamilyCloudKitTransport.containerIdentifier else { return }
-        familyActivity.invite = metadata
+    /// A link that was copied rather than tapped: asks iCloud what it invites to. Nothing is accepted. Nil when
+    /// the invite is on the screen, or why not.
+    func lookUpFamilyInvite(_ pasted: String) async -> String? {
+        guard state == .unlocked else { return nil }
+        guard let url = FamilyInviteLink.url(in: pasted) else { return FamilyInviteLink.notALink }
+        let mark = openMark
+        do {
+            guard let metadata = try await FamilyCloudKitTransport.lookUp(url, policy: vault.policy) else { return FamilyWords.off }
+            logInvite("an invite link looked up", bytes: url.absoluteString.utf8.count, worked: true)
+            guard stillOpen(mark) else { return nil }
+            guard metadata.containerIdentifier == FamilyCloudKitTransport.containerIdentifier else { return FamilyInviteLink.notALink }
+            familyActivity.invite = metadata
+            return nil
+        } catch {
+            logInvite("an invite link looked up", bytes: url.absoluteString.utf8.count, worked: false)
+            return FamilyWords.words(for: error)
+        }
+    }
+
+    /// CloudKit makes these requests itself, so a line is how they are listed (rule 1).
+    private func logInvite(_ what: String, bytes: Int, worked: Bool) {
+        recordSend(EgressRecord(host: FamilySync.host, purpose: "Family: " + what, sources: [.family], bytesSent: bytes,
+                                outcome: worked ? .answered : .failed))
     }
 
     /// The other adult taps Join: iOS accepts the share, this phone reads the family's keys and asks
     /// to join. The safety code shows once the keys are read.
     func joinFamily(name: String, deviceName: String) async -> String? {
-        guard let metadata = familyActivity.invite else { return "Open the invite again from Messages or Mail." }
+        guard let metadata = familyActivity.invite else { return "Open the invite again, or paste its link." }
         guard vault.family?.replica == nil || vault.family?.endedNotice != nil else { return "This phone is already in a family." }
         do {
             guard let accepted = try await FamilyCloudKitTransport.accept(metadata, policy: vault.policy) else { return FamilyWords.off }
+            logInvite("an invite accepted", bytes: 0, worked: true)
             var family = FamilyState.member(memberName: name, deviceName: deviceName, accountReference: accepted.account, zone: accepted.zone)
             family.sharing = vault.family?.sharing ?? FamilySharingChoices()
             familyActivity.invite = nil
             update { $0.family = family }
         } catch {
+            logInvite("an invite accepted", bytes: 0, worked: false)
             return FamilyWords.words(for: error)
         }
         // The first sync reads the keys; the second sends the request sealed to them.

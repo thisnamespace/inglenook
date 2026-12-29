@@ -113,7 +113,7 @@ public enum PrivacyLines {
     /// Under "Inglenook may" on a source's screen: what Off does there. True whatever is chosen,
     /// because it says what Off means rather than what is set.
     public static func accessFooter(for manifest: ConnectorManifest) -> String {
-        if manifest.status != .ready { return "This source is planned for a later version." }
+        if !manifest.isSwitchable { return "This source is planned for a later version." }
         if manifest.actsOnly {
             return "On lets the brain propose this. Each one waits for your Confirm, and nothing goes until you tap Send."
         }
