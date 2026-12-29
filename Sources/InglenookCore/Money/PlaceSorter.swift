@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 // What kind of place is it? (Michael, 29 Dec 2026: "surely we could go to cloud if it doesn't see anything other
 // than place name on charge".) Plain code first, then Apple's model on the device, then, if the person switches it

@@ -257,7 +257,7 @@ struct SavingsTests {
     @Test func everyPaymentAddsUpToTheTotalsBesideIt() throws {
         let store = try Self.locked()
         let kept = try #require(store.months), book = try #require(store.payments)
-        #expect(book.payments.count == 35 && book.months.count == 2)
+        #expect(book.payments.count == 51 && book.months.count == 2)
         #expect(!String(decoding: try JSONEncoder().encode(book), as: UTF8.self).contains("4111 1111"))
         for (number, spent) in [(11, 191_878), (12, 202_427)] {
             let month = MoneyMonth(Self.day(number, 1))
@@ -269,7 +269,7 @@ struct SavingsTests {
         // Read again, nothing is there twice, and it opens as it was sealed.
         var again = store
         try again.keepAll([HouseholdTests.statement("Joint account December.csv")], as: "Joint account", beside: ["Puffin card"])
-        #expect(again.payments?.payments.count == 35)
+        #expect(again.payments?.payments.count == 51)
         #expect(try JSONDecoder().decode(MoneyStore.self, from: JSONEncoder().encode(store)) == store)
         again.delete(MoneyMonth(Self.day(12, 1)))
         #expect(again.months?.months.count == 1 && again.payments?.months.count == 1)
