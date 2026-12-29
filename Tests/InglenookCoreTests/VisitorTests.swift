@@ -64,8 +64,9 @@ import Testing
 
     @Test func eachPartCanBeChangedAndDeleted() throws {
         var (vault, gran) = try vault()
-        #expect(try vault.visitors.addTag("Oat milk", to: .haveIn, for: gran))
-        #expect(try !vault.visitors.addTag("oat milk ", to: .haveIn, for: gran))
+        let added = try vault.visitors.addTag("Oat milk", to: .haveIn, for: gran)
+        let again = try vault.visitors.addTag("oat milk ", to: .haveIn, for: gran)
+        #expect(added && !again)
         #expect(throws: VisitorError.tagTooLong) { try vault.visitors.addTag(String(repeating: "a", count: 41), to: .likes, for: gran) }
         vault.visitors.set(gran, kind: .regular, room: "Spare\nroom", note: String(repeating: "n", count: 300))
         let changed = try #require(vault.visitors.visitor(gran))
@@ -98,7 +99,8 @@ import Testing
         try vault.visitors.coming(gran, on: saturday, until: sunday, arrives: 900, now: now, calendar: calendar)
         vault.visitors.noteSeen = true
         let data = try JSONEncoder().encode(vault)
-        #expect(try JSONDecoder().decode(Vault.self, from: data).visitors == vault.visitors)
+        let whole = try JSONDecoder().decode(Vault.self, from: data)
+        #expect(whole.visitors == vault.visitors)
         var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         object["visitors"] = nil
         let older = try JSONDecoder().decode(Vault.self, from: JSONSerialization.data(withJSONObject: object))
@@ -210,7 +212,8 @@ import Testing
         #expect(plan.alsoLike == ["Ginger beer"])
         // Working it out adds nothing. The tap does, once, and checks the list again.
         #expect(vault.meals.list.items.count == 1)
-        #expect(vault.getReady(visit.id, adding: ["Marmalade", "marmalade", "Oat milk", " "], eating: []) == ["Marmalade"])
+        let added = vault.getReady(visit.id, adding: ["Marmalade", "marmalade", "Oat milk", " "], eating: [])
+        #expect(added == ["Marmalade"])
         #expect(vault.meals.list.items.map(\.name) == ["oat milk", "Marmalade"])
         #expect(vault.meals.list.items.allSatisfy { $0.reasons == [.added(by: nil)] })
         #expect(vault.visitors.visits[0].bought == ["Marmalade"] && vault.visitors.visits[0].isReady)
@@ -409,7 +412,8 @@ import Testing
         let clean = try await shield.clean(CloudWords(question: "What shall I cook for Auntie Ottilie and Gran? Ottilie is here at six."), model: nil)
         #expect(!clean.words.question.contains("Ottilie") && !clean.words.question.contains("Gran"))
         #expect(clean.restoring.unmasking(clean.words.question).contains("Auntie Ottilie and Gran"))
-        #expect(try !vault.appShield().plainClean(CloudWords(question: "Is Ottilie coming?")).words.question.contains("Ottilie"))
+        let toAnApp = try vault.appShield().plainClean(CloudWords(question: "Is Ottilie coming?"))
+        #expect(!toAnApp.words.question.contains("Ottilie"))
         #expect(!vault.nameMask.masking("Gran and Ottilie").contains("Gran"))
         // The family's own labels don't move when someone is added.
         #expect(vault.nameMask.masking("Pip") == NameMask(profiles: vault.profiles, people: vault.people).masking("Pip"))
@@ -421,7 +425,7 @@ import Testing
     @Test func nothingAboutAVisitorLeavesThisDeviceOrTheLock() throws {
         var (vault, gran) = try vault(allergies: tags("CANARY-allergy"), haveIn: tags("CANARY-thing"))
         vault.visitors.set(gran, room: "CANARY-room", note: "CANARY-note")
-        vault.briefing = BriefingSettings(level: .full)
+        vault.briefing = BriefingSettings(level: .details)
         try vault.visitors.coming(gran, on: friday, now: now, calendar: calendar)
         // Not kept in step with other devices, whatever is added there.
         #expect(!OwnDeviceSection.allCases.map(\.rawValue).contains("visitors"))
@@ -481,7 +485,8 @@ import Testing
         #expect(throws: VisitBuild.Problem.dayGone) { try build("Gran", "2027-01-01") }
         // A short name two visitors share names neither.
         try vault.visitors.add(named: "Robin Hart")
-        #expect(try build("Robin", saturday).visitor.name == "Robin Hart")
+        let robin = try build("Robin", saturday)
+        #expect(robin.visitor.name == "Robin Hart")
         try vault.visitors.add(named: "Robin Vale")
         #expect(throws: VisitBuild.Problem.unknown("Robin")) { try build("Robin", saturday) }
     }
