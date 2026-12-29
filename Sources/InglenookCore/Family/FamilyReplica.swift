@@ -777,6 +777,10 @@ public struct FamilyReplica: Codable, Sendable {
             return
         }
         guard incoming.name == name else { return }
+        if settingFromAChild(incoming) {
+            keepSetting(over: incoming, record: record)
+            return
+        }
         held[name] = nil
         newerVersion.remove(name)
         if var local = entries[name], FamilyMerge.resolve(local: local.record.stamp, server: incoming.stamp) == .local {

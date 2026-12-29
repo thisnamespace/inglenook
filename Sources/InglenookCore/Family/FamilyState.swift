@@ -24,6 +24,8 @@ public struct FamilyState: Codable, Sendable, Equatable {
     /// The family voice offer last answered here, Use this voice or Not now (`FamilyVoiceOffer.id`), so
     /// it isn't offered again until the organiser changes their voice.
     public var voiceAnswered: String?
+    /// Which settings here came from the family, and which are this phone's own (`FamilySettingsHere`).
+    public var settings = FamilySettingsHere()
 
     public init(replica: FamilyReplica? = nil, sharing: FamilySharingChoices = FamilySharingChoices(),
                 zone: FamilyZone? = nil, lastOffline: Date? = nil) {
@@ -33,7 +35,7 @@ public struct FamilyState: Codable, Sendable, Equatable {
         self.lastOffline = lastOffline
     }
 
-    enum CodingKeys: String, CodingKey { case replica, sharing, zone, lastOffline, mealsBaseline, mealsHeld, voiceAnswered }
+    enum CodingKeys: String, CodingKey { case replica, sharing, zone, lastOffline, mealsBaseline, mealsHeld, voiceAnswered, settings }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -44,6 +46,7 @@ public struct FamilyState: Codable, Sendable, Equatable {
         mealsBaseline = try? c.decodeIfPresent(MealBook.self, forKey: .mealsBaseline)
         mealsHeld = (try? c.decodeIfPresent(Set<String>.self, forKey: .mealsHeld)) ?? []
         voiceAnswered = try? c.decodeIfPresent(String.self, forKey: .voiceAnswered)
+        settings = (try? c.decodeIfPresent(FamilySettingsHere.self, forKey: .settings)) ?? FamilySettingsHere()
     }
 
     /// The replica isn't `Equatable`: two states are the same when they encode the same. Its
@@ -52,7 +55,7 @@ public struct FamilyState: Codable, Sendable, Equatable {
     public static func == (lhs: FamilyState, rhs: FamilyState) -> Bool {
         guard lhs.sharing == rhs.sharing, lhs.zone == rhs.zone, lhs.lastOffline == rhs.lastOffline,
               lhs.mealsBaseline == rhs.mealsBaseline, lhs.mealsHeld == rhs.mealsHeld,
-              lhs.voiceAnswered == rhs.voiceAnswered else { return false }
+              lhs.voiceAnswered == rhs.voiceAnswered, lhs.settings == rhs.settings else { return false }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         return (try? encoder.encode(lhs.replica)) == (try? encoder.encode(rhs.replica))

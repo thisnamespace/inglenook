@@ -14,6 +14,7 @@ struct WeekNamesView: View {
                 Toggle("Week names", isOn: Binding(
                     get: { cycle.on },
                     set: { on in model.setWeekCycle { $0.on = on } }))
+                FamilySettingNote(.weekNames)
             } footer: {
                 FooterText("For a two-week timetable or shared care. The name shows beside the date on Today and the Board.")
             }

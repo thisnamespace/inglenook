@@ -28,11 +28,15 @@ public enum FamilyRules {
         /// A conversation's answered turns, after the user has seen what they name (Michael, 27 Dec 2026,
         /// question 88).
         case conversation
+        /// One of the family's settings, from the closed list in `FamilySettingKey` (Michael, 29 Dec 2026).
+        case familySetting
         /// When you are busy, with no title, place or calendar (`BusyTime`).
         case busyTime
         // Never, or not in version 1.
         case personalMemory, calendarContents, reminderContents, mail, photos
         case privateKey, accessPolicy, brainKey, skill
+        /// A token, a password or an address with one inside it. Never.
+        case signIn
         case giftIdeas
         /// What you bought for someone's collection.
         case collectionBought
@@ -58,6 +62,7 @@ public enum FamilyRules {
         case .eatsElsewhere: .eatsElsewhere
         case .voicePick: .voicePick
         case .conversation: .conversation
+        case .familySetting: .familySetting
         }
     }
 
@@ -86,7 +91,9 @@ public enum FamilyRules {
         case .mail, .photos:
             return .refused("Mail and photos are never shared with your family through Inglenook.")
         case .privateKey, .accessPolicy, .brainKey:
-            return .refused("Keys and settings stay on this phone.")
+            return .refused("Keys, and what you let each source and AI do, stay on this phone.")
+        case .signIn:
+            return .refused("Tokens, passwords and sign-ins stay on this phone.")
         case .skill:
             return .refused("Sharing skills comes in a later version.")
         case .giftIdeas:
@@ -111,7 +118,7 @@ public enum FamilyRules {
             // The user's switch decides (`OnlyMe.showsBusy`), never a brain.
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")
         case .member, .personTag, .choreAssignee, .sharedFact, .request,
-             .requestAnswer, .starAward, .childCollection, .eventOwner, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation:
+             .requestAnswer, .starAward, .childCollection, .eventOwner, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation, .familySetting:
             // Sharing leaves the house, so it always takes the user's tap (rule 4).
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")
         }

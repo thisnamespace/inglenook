@@ -1593,6 +1593,8 @@ struct KnowsView: View {
             }
             .lookRows()
 
+            FamilySettingsLinkSection()
+
             Section {
                 // Check-ins learn only with Learning what works on in Extra support; otherwise the switch is absent.
                 ForEach(LearningSource.allCases.filter { $0 != .checkIns || model.extraSupport.has(.learning) }, id: \.self) { source in

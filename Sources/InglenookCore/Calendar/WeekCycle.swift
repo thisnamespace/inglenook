@@ -5,7 +5,7 @@ import Foundation
 ///
 /// There are no holiday rules. Schools reset the cycle after a holiday, so the user corrects
 /// it by saying which name this week has (`anchored(to:name:calendar:)`).
-public struct WeekCycle: Codable, Sendable, Equatable {
+public struct WeekCycle: Codable, Sendable, Hashable {
     public static let minNames = 2
     public static let maxNames = 4
     public static let maxNameLength = 20
