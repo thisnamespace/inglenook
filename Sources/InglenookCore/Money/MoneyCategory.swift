@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a payment was for, to add up a month. Plain code guesses it from the payee's words; the
-/// person can change one for the sitting, and nothing about it is kept.
+/// person can change one for the sitting, and the change isn't kept.
 public enum MoneyCategory: String, Sendable, Hashable, CaseIterable, Identifiable, Codable {
     case groceries
     case eatingOut

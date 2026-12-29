@@ -28,7 +28,7 @@ public struct MoneyMonth: Sendable, Hashable, Comparable, Identifiable {
 }
 
 /// What one month of the statements read in this sitting comes to. Plain code on payments held in
-/// memory: nothing is kept, and no brain sees an amount. "Against last month" only uses a month
+/// memory: nothing here is kept (`MoneyMonths` is), and no brain sees an amount. "Against last month" only uses a month
 /// read in the same sitting, since nothing from an earlier one is kept.
 public struct MonthBreakdown: Sendable, Hashable {
     public struct CategoryTotal: Sendable, Hashable, Identifiable {
