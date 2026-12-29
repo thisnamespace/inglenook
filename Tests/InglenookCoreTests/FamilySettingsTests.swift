@@ -23,11 +23,11 @@ struct FamilySettingsTests {
         let ella: UUID
 
         mutating func syncSam(_ marks: FamilyOnlyMe = .none, chores: [String: String] = [:]) async {
-            await sam.family!.sync(over: samClient, marks: marks, now: FamilySettingsTests.now)
+            _ = await sam.family!.sync(over: samClient, marks: marks, now: FamilySettingsTests.now)
             sam.settleFamilySettings(chores: chores)
         }
         mutating func syncAlex(chores: [String: String] = [:]) async {
-            await alex.family!.sync(over: alexClient, marks: .none, now: FamilySettingsTests.now)
+            _ = await alex.family!.sync(over: alexClient, marks: .none, now: FamilySettingsTests.now)
             alex.settleFamilySettings(chores: chores)
         }
     }
