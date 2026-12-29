@@ -1,8 +1,9 @@
 import Foundation
 
-// Talking over Inglenook (Michael, 29 Dec 2026: a conversation "lets you respond while talking so can
-// interrupt etc"). The microphone stays on while it thinks and speaks, so this decides whether what was
-// heard is you. The phone takes its own voice out of the microphone first; what gets through anyway is
+// Talking over Inglenook (Michael, 29 Dec 2026: a conversation "lets you respond while talking", and then
+// "don't stop straight away just record what I am saying so not lost and queue send when turn over"). The
+// microphone stays on while it thinks and speaks, so this decides whether what was heard is you. Yours is
+// kept, and goes when it has finished. Only being asked to stop stops it. The phone takes its own voice out of the microphone first; what gets through anyway is
 // Inglenook's own words, which this knows. Plain code: nothing heard here is kept or sent.
 
 public enum Interruption {
@@ -12,15 +13,15 @@ public enum Interruption {
         case carryOn
         /// Stop talking and listen, with nothing to answer: "stop", "hang on".
         case hush
-        /// You have started saying something.
+        /// You are saying something, to keep for when it has finished.
         case yours
     }
 
     /// - Parameters:
-    ///   - heard: everything heard since the last turn ended.
-    ///   - saying: what Inglenook has been saying since then. Empty while it thinks.
+    ///   - heard: what was heard since the last pause.
+    ///   - saying: what Inglenook has been saying meanwhile. Empty while it thinks.
     public static func read(_ heard: String, over saying: String) -> Heard {
-        let words = spoken(yours(heard, over: saying))
+        let words = spoken(less(heard, saying))
         guard !words.isEmpty else { return .carryOn }
         let own = Set(spoken(saying))
         // Said on its own, a word that asks for quiet. Not when it is one Inglenook just said.
@@ -31,24 +32,42 @@ public enum Interruption {
         return new.count >= 2 && new.count * 2 >= words.count ? .yours : .carryOn
     }
 
-    /// What was heard less Inglenook's own words at the front of it, for a turn that began over its voice.
-    /// Only a run of three or more that it said in that order: "is it" is in most sentences.
-    public static func yours(_ heard: String, over saying: String) -> String {
-        let pieces = heard.split(whereSeparator: \.isWhitespace).map(String.init)
-        let words = pieces.map { spoken($0).joined() }, own = spoken(saying)
-        var longest = 0
-        for start in own.indices {
-            var length = 0
-            while length < words.count, start + length < own.count, words[length] == own[start + length] { length += 1 }
-            longest = max(longest, length)
-        }
-        return longest >= 3 ? pieces.dropFirst(longest).joined(separator: " ") : heard
+    /// What to keep of what was heard while it was Inglenook's turn: your words, or nothing.
+    public static func kept(_ heard: String, over saying: String) -> String {
+        read(heard, over: saying) == .yours ? less(heard, saying) : ""
     }
 
-    /// What to answer when you added to a question before it was answered: both halves, as one.
-    public static func joined(_ first: String, _ more: String) -> String {
-        let first = first.trimmingCharacters(in: .whitespacesAndNewlines), more = more.trimmingCharacters(in: .whitespacesAndNewlines)
-        return first.isEmpty ? more : more.isEmpty ? first : "\(first) \(more)"
+    /// Several things said one after another, as one question.
+    public static func joined(_ parts: [String]) -> String {
+        parts.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    /// The words after the first few, which were dealt with at an earlier pause.
+    public static func after(_ count: Int, in heard: String) -> String {
+        heard.split(whereSeparator: \.isWhitespace).dropFirst(count).joined(separator: " ")
+    }
+
+    public static func count(_ heard: String) -> Int { heard.split(whereSeparator: \.isWhitespace).count }
+
+    /// What was heard without Inglenook's own voice. Only runs of three or more words that it said in that
+    /// order are taken out: "is it" is in most sentences.
+    private static func less(_ heard: String, _ saying: String) -> String {
+        let pieces = heard.split(whereSeparator: \.isWhitespace).map(String.init)
+        let words = pieces.map { spoken($0).joined() }, own = spoken(saying)
+        var left: [String] = [], at = 0
+        while at < words.count {
+            var longest = 0
+            for start in own.indices where own[start] == words[at] {
+                var length = 0
+                while at + length < words.count, start + length < own.count, words[at + length] == own[start + length] { length += 1 }
+                longest = max(longest, length)
+            }
+            if longest >= 3 { at += longest } else {
+                left.append(pieces[at])
+                at += 1
+            }
+        }
+        return left.joined(separator: " ")
     }
 
     private static let hushing: [[String]] = [

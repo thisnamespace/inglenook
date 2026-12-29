@@ -81,6 +81,8 @@ struct HomeTalkBar: View {
     #if os(iOS)
     /// How the conversation stands, on the button itself: there is nothing else on screen to say it.
     private var standing: String {
+        // What you said over it is kept, and goes when it has finished.
+        if HandsFreeCall.shared.hasQueued { return "Got that" }
         if VoicePresence.shared.speaking { return "Speaking" }
         return HandsFreeCall.shared.answering ? "Thinking" : "Listening"
     }
@@ -91,8 +93,8 @@ struct HomeTalkBar: View {
         if model.brainAvailable {
             let on = HandsFreeCall.shared.isOn, answering = HandsFreeCall.shared.answering
             Button(on ? standing : typeSize.isAccessibilitySize ? "Talk" : "Talk to \(name)", systemImage: on && !answering ? "stop.fill" : "waveform") {
-                // While it thinks or speaks a tap interrupts, as talking over it does. While it listens
-                // a tap ends the conversation.
+                // While it thinks or speaks a tap stops it, as saying "stop" does. Talking over it doesn't:
+                // that waits its turn. While it listens a tap ends the conversation.
                 Task {
                     if answering { await HandsFreeCall.shared.interrupt() } else if on { await HandsFreeCall.shared.end() } else { await begin() }
                 }

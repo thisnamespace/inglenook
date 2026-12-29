@@ -28,10 +28,12 @@ final class HandsFreeCall {
     /// The microphone stays on while it does, so you can talk over it (`Interruption`). Where the phone
     /// can't take its own voice out of the microphone and there are no headphones, a tap interrupts.
     private(set) var canTalkOver = false
-    /// What was last sent, for adding to it before it is answered.
-    private var asked = ""
-    /// Anything of the answer has been heard.
-    private var answerBegan = false
+    /// What you said while it did, each up to a pause. Sent as your next turn once it has finished.
+    private var queue: [String] = []
+    /// Something of yours is waiting its turn, for the button to say so.
+    var hasQueued: Bool { !queue.isEmpty }
+    /// How many of the words heard so far are dealt with already: kept, or not yours.
+    private var taken = 0
     /// Drops the answer being thought of or read out. Set by whoever sends.
     var cutOff: (() -> Void)?
     /// The screen is dimmed and the call screen covers the app. `ScreenDimmer` does the dimming.
@@ -64,9 +66,8 @@ final class HandsFreeCall {
         self.send = send
         speech.onHeard = { [weak self] words in self?.heardOver(words) }
         speech.onPause = { [weak self] in
-            // Its own voice, or a "mm", while it answers: nobody's turn has ended.
-            guard let self, !self.answering else { return }
-            Task { await self.turnOver() }
+            guard let self else { return }
+            if self.answering { self.keepWhatWasHeard() } else { Task { await self.turnOver() } }
         }
         // Nothing said: the conversation is over. Not while it is Inglenook's turn.
         speech.onSilence = { [weak self] in
@@ -75,11 +76,12 @@ final class HandsFreeCall {
         }
         AnswerSpeaker.shared.onFinish = { [weak self] in
             guard let self, self.isOn else { return }
-            Task { await self.listenAgain() }
+            Task { await self.answered() }
         }
         isOn = true
         answering = false
-        asked = ""
+        queue = []
+        taken = 0
         canTalkOver = await AudioSessionSwitch.beginBoth()
         await speech.start()
         guard speech.phase == .listening else {
@@ -101,7 +103,7 @@ final class HandsFreeCall {
         isOn = false
         answering = false
         canTalkOver = false
-        asked = ""
+        queue = []
         send = nil
         cutOff = nil
         speech.onPause = nil
@@ -183,68 +185,80 @@ final class HandsFreeCall {
 
     // MARK: Turns
 
+    /// Your turn is over: what you said, after anything you said while it was still answering.
     private func turnOver() async {
-        // The last words settle as listening stops. What was heard of Inglenook's own voice at the
-        // front of them, before you talked over it, isn't yours.
-        let over = spokenOver
-        spokenOver = ""
+        // The last words settle as listening stops.
         await speech.stop()
         guard isOn else { return }
-        let words = Interruption.yours(speech.text, over: over)
+        let last = Interruption.after(taken, in: speech.text)
+        // Begun over its voice, so some of it may be its own.
+        let words = Interruption.joined(queue + [startedOver ? Interruption.kept(last, over: AnswerSpeaker.shared.saying) : last])
+        queue = []
+        taken = 0
+        startedOver = false
         guard words.contains(where: { $0.isLetter || $0.isNumber }) else { return await listenAgain() }
-        asked = Interruption.joined(adding, words)
-        adding = ""
         answering = true
-        answerBegan = false
-        send?(asked)
+        send?(words)
         guard canTalkOver, answering, isOn else { return }
         await speech.start()
     }
 
-    /// What Inglenook was saying when you talked over it.
-    private var spokenOver = ""
-    /// A question you added to before it was answered.
-    private var adding = ""
+    /// What is being said began while Inglenook was still speaking.
+    private var startedOver = false
+
+    /// The answer has been said in full. If you talked over it, that goes now, or as soon as you have
+    /// finished saying it. If you didn't, it listens.
+    private func answered() async {
+        guard answering else { return await listenAgain() }
+        answering = false
+        if !Interruption.kept(Interruption.after(taken, in: speech.text), over: AnswerSpeaker.shared.saying).isEmpty {
+            // Still talking: the pause sends it.
+            startedOver = true
+        } else if !queue.isEmpty {
+            await turnOver()
+        } else {
+            await listenAgain()
+        }
+    }
 
     /// Your turn, from nothing: whatever the microphone heard while it was Inglenook's is dropped.
     private func listenAgain() async {
         answering = false
+        startedOver = false
         await speech.stop()
+        taken = 0
         guard isOn else { return }
         await speech.start()
         if speech.phase != .listening { await end() }
     }
 
-    /// Heard while Inglenook thinks or speaks. Yours stops it at once, and what you are saying becomes
-    /// the next turn as soon as you pause.
+    /// Heard while Inglenook thinks or speaks. It carries on: only being asked to stop stops it.
     private func heardOver(_ words: String) {
-        guard isOn, answering else { return }
-        if VoicePresence.shared.speaking { answerBegan = true }
-        switch Interruption.read(words, over: AnswerSpeaker.shared.saying) {
-        case .carryOn:
-            break
-        case .hush:
-            stopAnswering()
-            Task { await listenAgain() }
-        case .yours:
-            // Added before a word of the answer: one question in two halves.
-            if !answerBegan { adding = asked }
-            spokenOver = AnswerSpeaker.shared.saying
-            stopAnswering()
-        }
+        guard isOn, answering,
+              Interruption.read(Interruption.after(taken, in: words), over: AnswerSpeaker.shared.saying) == .hush else { return }
+        taken = Interruption.count(words)
+        Task { await interrupt() }
     }
 
-    private func stopAnswering() {
+    /// You paused while it was still answering: what you said waits for the end of the answer.
+    private func keepWhatWasHeard() {
+        let words = Interruption.kept(Interruption.after(taken, in: speech.text), over: AnswerSpeaker.shared.saying)
+        taken = Interruption.count(speech.text)
+        guard !words.isEmpty else { return }
+        queue.append(words)
+        // Felt, not said: it is still speaking, and whoever is talking may not be looking.
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    /// "Stop", or a tap while it thinks or speaks: quiet at once. What you said meanwhile goes now. With
+    /// nothing said, it listens.
+    func interrupt() async {
+        guard isOn, answering else { return }
+        keepWhatWasHeard()
         answering = false
         cutOff?()
         AnswerSpeaker.shared.stop()
-    }
-
-    /// A tap while it thinks or speaks: quiet, and your turn. Works where talking over it can't.
-    func interrupt() async {
-        guard isOn, answering else { return }
-        stopAnswering()
-        await listenAgain()
+        if queue.isEmpty { await listenAgain() } else { await turnOver() }
     }
 
     // MARK: The screen

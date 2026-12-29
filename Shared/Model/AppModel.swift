@@ -1628,11 +1628,11 @@ final class AppModel {
 
     // MARK: Brain
 
-    /// The turn a hands-free conversation is waiting for, so that talking over it can drop it.
+    /// The turn a hands-free conversation is waiting for, so that stopping it can drop it.
     @ObservationIgnored private var spokenTurn: Task<Void, Never>?
 
     /// What you said in a hands-free conversation, once you paused. Read out, and dropped at once if you
-    /// say something else meanwhile (`Interruption`).
+    /// say "stop" or tap. Anything else you say meanwhile waits for the end of it (`Interruption`).
     func sayAloud(_ words: String) {
         spokenTurn = Task { await say(words, spoken: true) }
         #if os(iOS)
@@ -1722,9 +1722,9 @@ final class AppModel {
             }
         } catch {
             guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
-            // You talked over it before the answer was here: that is not a failure, and isn't said.
+            // You stopped it before the answer was here: that is not a failure, and isn't said.
             guard !Task.isCancelled else {
-                exchanges[index].error = "Stopped, as you said something else."
+                exchanges[index].error = "You stopped this one."
                 exchanges[index].partial = nil
                 return
             }

@@ -62,7 +62,7 @@ final class AnswerSpeaker {
     /// it is switched off there.
     /// - Parameter plainly: true for words that are said as they are: a failure, or a session's prompts.
     func speak(_ text: String, voice settings: VoiceSettings, plainly: Bool = false) {
-        // Its question was cut off: whoever asked is saying something else by now.
+        // Its question was stopped.
         guard !Task.isCancelled else { return }
         let said = plainly ? (words: text, counts: false) : settings.said(text, turn: turn, language: VoiceLibrary.language)
         if said.counts { turn += 1 }

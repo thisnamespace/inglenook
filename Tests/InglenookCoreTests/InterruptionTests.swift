@@ -39,16 +39,22 @@ struct InterruptionTests {
         #expect(Interruption.read("stop", over: "The bus won't stop at Mill Lane.") == .carryOn)
     }
 
-    @Test("Its words at the front are taken off yours")
-    func front() {
-        #expect(Interruption.yours("swimming is at half actually what about Thursday", over: saying) == "actually what about Thursday")
-        #expect(Interruption.yours("is it on Thursday", over: saying) == "is it on Thursday")
-        #expect(Interruption.read("swimming is at half actually what about Thursday", over: saying) == .yours)
+    @Test("Its own words are taken out of yours, wherever they are")
+    func kept() {
+        #expect(Interruption.kept("swimming is at half actually what about Thursday", over: saying) == "actually what about Thursday")
+        #expect(Interruption.kept("and what about Saturday Pip needs her kit", over: saying) == "and what about Saturday")
+        #expect(Interruption.kept("is it raining Thursday", over: saying) == "is it raining Thursday")
+        #expect(Interruption.kept("swimming is at half past four", over: saying) == "")
+        #expect(Interruption.kept("mm", over: saying) == "")
     }
 
-    @Test("What you add while it thinks goes with what you asked")
-    func joined() {
-        #expect(Interruption.joined("What's on Friday", "and Saturday too") == "What's on Friday and Saturday too")
-        #expect(Interruption.joined("", " hello ") == "hello")
+    @Test("Several things said meanwhile go as one, each once")
+    func queue() {
+        let heard = "what about Saturday and Sunday too"
+        #expect(Interruption.count("what about Saturday") == 3)
+        #expect(Interruption.after(3, in: heard) == "and Sunday too")
+        #expect(Interruption.after(9, in: heard) == "")
+        #expect(Interruption.joined(["what about Saturday", "", " and Sunday too "]) == "what about Saturday and Sunday too")
+        #expect(Interruption.joined([]) == "")
     }
 }
