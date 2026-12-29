@@ -30,6 +30,8 @@ struct MoneySavingsView: View {
                 }
                 if !ideas.isEmpty { worthALook(ideas) }
                 if !subscriptions.isEmpty { using(subscriptions, total: SubscriptionReview.total(items)) }
+                let paid = items.filter { [.bill, .subscription, .insurance].contains($0.kind) && $0.extras.use != .unused }
+                if !paid.isEmpty { deals(paid) }
                 if !kept.months.isEmpty { monthByMonth(kept, today: today) }
             }
         }
@@ -72,6 +74,19 @@ struct MoneySavingsView: View {
             SectionHeader("Do you use them?")
         } footer: {
             FooterText("Once you say you're not using one, it is added up above until you stop it and delete it from Bills.")
+        }
+        .lookRows()
+    }
+
+    private func deals(_ paid: [DueItem]) -> some View {
+        Section {
+            ForEach(paid) { item in
+                NavigationLink { DealLookView(item: item) } label: { Text(item.title) }
+            }
+        } header: {
+            SectionHeader("Look for a better deal")
+        } footer: {
+            FooterText("Your AI searches the web for the kind of thing it is. You see the words before they go, and what you pay is never in them.")
         }
         .lookRows()
     }

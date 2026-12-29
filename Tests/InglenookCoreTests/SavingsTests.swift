@@ -137,6 +137,39 @@ struct SavingsTests {
         #expect(Savings.smallAndOften(try Self.payments(), in: MoneyMonth(Self.day(11, 1))).isEmpty)
     }
 
+    // MARK: A better deal
+
+    @Test func theWordsSentHoldNothingOfTheFamilys() {
+        func words(_ title: String, _ kind: DueKind = .bill) -> String { DealSearch.words(for: Self.bill(title, 3_217, kind)) }
+        #expect(words("Harbour Broadband for Ottilie") == "best value home broadband deals UK")
+        #expect(words("Sam's phone") == "best value SIM only phone plans UK")
+        #expect(words("Ella's Netflix", .subscription) == "Netflix UK plans and prices, and cheaper alternatives")
+        #expect(words("Car insurance, the blue one", .insurance) == "cheaper car insurance UK, how to compare")
+        #expect(words("Ottilie's flute lessons").isEmpty && words("Council tax").isEmpty)
+        for title in ["Harbour Broadband for Ottilie", "Sam's phone", "Ella's Netflix"] {
+            for word in ["Ottilie", "Sam", "Ella", "Harbour", "32"] { #expect(!words(title).contains(word)) }
+        }
+        #expect(DealSearch.problem("broadband under £30") != nil && DealSearch.problem("  ") != nil && DealSearch.problem("home broadband") == nil)
+    }
+
+    @Test func aFoundPriceIsSetAgainstWhatIsPaidOnlyWhenItIsPlain() {
+        #expect(DealSearch.price(in: "£24.99 a month") == Price(pence: 2_499, period: .monthly))
+        #expect(DealSearch.price(in: "from £1,020/yr") == Price(pence: 102_000, period: .yearly))
+        for unclear in ["£24.99", "£20 a month then £35 a month", "Free", "£5 a week or a month", "$20 a month"] { #expect(DealSearch.price(in: unclear) == nil, "\(unclear)") }
+        let paying = Price(pence: 3_499, period: .monthly)
+        #expect(DealSearch.against("£24.99 a month", paying: paying) == "About £120 a year less than you pay.")
+        #expect(DealSearch.against("£34.50 a month", paying: paying) == "About what you pay.")
+        #expect(DealSearch.against("£50 a month", paying: paying) == "Dearer than what you pay.")
+        #expect(DealSearch.against("£24.99 a month", paying: nil) == nil && DealSearch.against(nil, paying: paying) == nil)
+    }
+
+    /// The search is handed words and never a bill, so a price can't go with them.
+    @Test func theSearchIsNeverHandedABill() throws {
+        let source = try OutsideClearingSourceTests.source("Shared/Model/AppModel+Deals.swift")
+        #expect(source.contains("func lookForDeal(_ words: String) async") && source.contains("ownWords: false"))
+        for word in ["DueItem", "Price(", "extras", "billNotes", "moneyMonths", "Statement"] { #expect(!source.contains(word), "It mentions \(word)") }
+    }
+
     /// Neither file may hand a figure to a brain, the web or anything outside the lock.
     @Test func noneOfItGoesAnywhere() throws {
         for path in ["Sources/InglenookCore/Money/Savings.swift", "Sources/InglenookCore/Money/RegularPayments.swift", "Shared/Views/MoneySavingsView.swift"] {
