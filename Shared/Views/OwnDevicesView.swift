@@ -177,7 +177,7 @@ struct OwnDevicesView: View {
         } header: {
             SectionHeader("Sync")
         } footer: {
-            FooterText("Inglenook syncs when you unlock it and when you come back to it, never while it's locked. Each sync is listed in the Sent log, with its size.")
+            FooterText("While Inglenook is open, a change goes to your other devices within a few seconds, and it looks for theirs about every 20 seconds, or every minute when it's quiet. It never syncs while it's locked, so a change waits until you next open Inglenook. Everything sent is listed in the Sent log, with its size.")
         }
         .lookRows()
     }

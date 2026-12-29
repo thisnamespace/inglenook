@@ -99,6 +99,7 @@ private struct HomeAssistantListSection: View {
         let ready = model.homeAssistantReady
         Section {
             if !ready {
+                FamilyHomeAddressOffer { host = $0 }
                 // Short, so it isn't cut off at the largest text sizes: the example is in the footer.
                 TextField("Address", text: $host)
                     .accessibilityLabel("Home Assistant address")

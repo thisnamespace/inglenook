@@ -424,6 +424,8 @@ public enum FamilyItemKind: String, Codable, Sendable, CaseIterable {
     case voicePick
     // Added 27 Dec 2026 with Michael's yes (question 88): a conversation's answered turns.
     case conversation
+    // Added 29 Dec 2026 with Michael's yes: one of the family's settings, from a closed list (`FamilySettingKey`).
+    case familySetting
 }
 
 /// One shared item. Each is stored as its own record, so two phones editing different
@@ -443,6 +445,7 @@ public enum FamilyItem: Sendable, Hashable {
     case eatsElsewhere(SharedEatsElsewhere)
     case voicePick(SharedVoicePick)
     case conversation(SharedConversation)
+    case familySetting(SharedFamilySetting)
 
     public var kind: FamilyItemKind {
         switch self {
@@ -460,6 +463,7 @@ public enum FamilyItem: Sendable, Hashable {
         case .eatsElsewhere: .eatsElsewhere
         case .voicePick: .voicePick
         case .conversation: .conversation
+        case .familySetting: .familySetting
         }
     }
 
@@ -487,6 +491,8 @@ public enum FamilyItem: Sendable, Hashable {
         // One for each adult who shares one: sharing again changes it.
         case .voicePick(let pick): "voice.\(pick.from.uuidString)"
         case .conversation(let conversation): Self.conversationName(conversation.id)
+        // One for each setting, so two adults changing it edit one record.
+        case .familySetting(let setting): SharedFamilySetting.recordName(setting.key)
         }
     }
 
@@ -512,6 +518,7 @@ public enum FamilyItem: Sendable, Hashable {
         case .eatsElsewhere(let entry): try entry.validate()
         case .voicePick(let pick): try pick.validate()
         case .conversation(let conversation): try conversation.validate()
+        case .familySetting(let setting): try setting.validate()
         }
     }
 }
@@ -605,6 +612,9 @@ public struct FamilyRecord: Sendable, Hashable {
         guard let kind = FamilyItemKind(rawValue: header.kind) else { throw FamilyModelError.unknownKind(header.kind) }
         let record: FamilyRecord
         do { record = try decoder.decode(Wire.self, from: data).record(kind: kind) } catch {
+            // A setting this build doesn't have, or one in a newer form: from a newer version, so it is
+            // held as it came, and never lost.
+            if kind == .familySetting { throw FamilyModelError.unknownKind(header.kind) }
             throw FamilyModelError.invalid("A \(kind.rawValue) record is malformed")
         }
         guard record.counter <= maxCounter, record.revivedFrom.map({ $0 < record.counter }) ?? true else {
@@ -672,6 +682,7 @@ public struct FamilyRecord: Sendable, Hashable {
         let eatsElsewhere: SharedEatsElsewhere?
         let voicePick: SharedVoicePick?
         let conversation: SharedConversation?
+        let familySetting: SharedFamilySetting?
         let author: UUID?
         let at: Date?
         let revivedFrom: UInt64?
@@ -699,6 +710,7 @@ public struct FamilyRecord: Sendable, Hashable {
             if case .eatsElsewhere(let value) = item { eatsElsewhere = value } else { eatsElsewhere = nil }
             if case .voicePick(let value) = item { voicePick = value } else { voicePick = nil }
             if case .conversation(let value) = item { conversation = value } else { conversation = nil }
+            if case .familySetting(let value) = item { familySetting = value } else { familySetting = nil }
         }
 
         func record(kind: FamilyItemKind) throws -> FamilyRecord {
@@ -717,6 +729,7 @@ public struct FamilyRecord: Sendable, Hashable {
             case .eatsElsewhere: eatsElsewhere.map(FamilyItem.eatsElsewhere)
             case .voicePick: voicePick.map(FamilyItem.voicePick)
             case .conversation: conversation.map(FamilyItem.conversation)
+            case .familySetting: familySetting.map(FamilyItem.familySetting)
             }
             guard let item else { throw FamilyModelError.invalid("No \(kind.rawValue) in the record") }
             return FamilyRecord(item: item, counter: counter, deviceID: device, deleted: deleted,

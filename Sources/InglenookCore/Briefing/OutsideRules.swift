@@ -14,6 +14,8 @@ public enum NeverOutside {
         case onlyMe
         /// Ideas for presents and what was bought: kept in the vault alone, and never handed to the lock screen.
         case giftIdeas
+        /// People who visit, when they are coming and anything noted about them (`VisitorBook`).
+        case visitors
         /// Money beyond the bills list: amounts in a title are taken out, and the bills widget and
         /// nudges never carry one (`LockScreenBill`, `BillNudges`).
         case money
@@ -26,6 +28,7 @@ public enum NeverOutside {
             switch self {
             case .onlyMe: "Anything marked Only me"
             case .giftIdeas: "Ideas for gifts"
+            case .visitors: "People who visit, and what is noted about them"
             case .money: "Amounts of money, beyond which bills are due"
             case .health: "Health figures"
             case .securityCodes: "Security codes"
@@ -82,7 +85,7 @@ public enum NeverOutside {
 /// with Show Previews set to Never, and with When Unlocked (iOS's default) until Face ID or the
 /// passcode says the owner is looking. Notifications of a kind share `thread`, so iOS stacks them.
 public enum NotificationPreview: String, CaseIterable, Sendable {
-    case briefing, newClash, choresOverdue, birthday, leaveBy, bills, checkIn, checkInRoutine, taskTimer
+    case briefing, newClash, choresOverdue, birthday, leaveBy, bills, checkIn, checkInRoutine, taskTimer, walk, stand
 
     /// The category's identifier. A check-in's two keep the names they had, so asks already
     /// scheduled keep their buttons.
@@ -109,6 +112,8 @@ public enum NotificationPreview: String, CaseIterable, Sendable {
         case .bills: "Something is due soon"
         case .checkIn, .checkInRoutine: "A check-in is waiting"
         case .taskTimer: "Time's up"
+        // The same for both, and nothing about health.
+        case .walk, .stand: "A gentle nudge"
         }
     }
 

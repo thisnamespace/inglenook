@@ -21,6 +21,10 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case meals
     /// Apple Health's nutrition figures, on iPhone and iPad: the link with diet apps (roadmap 2.14).
     case health
+    /// Apple Health's steps, switched on apart from nutrition (28 Dec 2026).
+    case healthSteps
+    /// Apple Health's stand hours, from an Apple Watch, and Inglenook's own reminders to stand (28 Dec 2026).
+    case healthStanding
     /// Open Food Facts, for what is on a packet, by its barcode (roadmap 2.14).
     case foodLabels
     /// Web search through the brain chosen for Ask, when it is Claude, ChatGPT or Gemini on the
@@ -147,7 +151,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: true, status: .ready, maxCloudVisibility: .none),
         ConnectorManifest(
             id: .family, name: "Family",
-            reads: "What your family shares with you: members, adults and children, whose calendar or list is whose, who does each chore, children's stars, a child's collection if it is switched on, who an event is for, meals, recipes and who eats elsewhere if you both switch that on, facts marked shared, and \"please add this\" requests",
+            reads: "What your family shares with you: members, adults and children, whose calendar or list is whose, who does each chore, children's stars, a child's collection if it is switched on, who an event is for, meals, recipes and who eats elsewhere if you both switch that on, facts marked shared, the family's settings (Home Assistant's address, shops, staples, stars, rewards and week names), and \"please add this\" requests",
             writes: "The items you choose to share, sealed on this device with your family's own keys. Your personal memory is never shared, and neither are profiles, allergies, ages, health details, gift ideas, anything from email or anything marked Only me.",
             // Sent through iCloud (CloudKit), which iOS runs itself, so there is no host for NetworkGuard.
             // Only sealed items go: Apple sees sizes and times, never the contents. No Inglenook server.
@@ -190,8 +194,20 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             reads: "On iPhone and iPad: the calories, protein, carbohydrate, fat, sugars, fibre and salt logged in Health as eaten, by any app, for the things you track. Read when you look, never kept",
             writes: "At Read and write, a planned meal's figures when you mark it eaten, marked as Inglenook's in Health. You can remove them all here",
             // HealthKit is on the device and iOS asks for each kind of data, so no host. No brain
-            // sees Health figures at all, and they never reach the widget or another device.
+            // sees these figures at all, and they never reach the widget or another device.
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none),
+        ConnectorManifest(
+            id: .healthSteps, name: "Apple Health: steps",
+            reads: "On iPhone and iPad: your steps for today and the last 7 days. Read when you look, never kept. Apple's on-device brain sees them when you ask it about them, and no other brain ever does",
+            writes: "Nothing in Health. In the vault, on this device only: the goal you set and when the afternoon nudge comes",
+            // On the device, so no host. Capped at Nothing for every brain that leaves it, on the user's
+            // own key and in Private Cloud Compute too (Michael, 28 Dec 2026).
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+        ConnectorManifest(
+            id: .healthStanding, name: "Apple Health: standing",
+            reads: "On iPhone and iPad: the stand hours your Apple Watch counted, for today and the last 7 days, and the times of your calendar's events, to keep reminders out of their way. Read when you look, never kept. Apple's on-device brain sees your stand hours when you ask it about them, and no other brain ever does",
+            writes: "Nothing in Health. In the vault, on this device only: the hours and days you choose for reminders to stand",
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .meals, name: "Meals",
             reads: "The meals planned for the next two weeks and who each is for, and your recipes. Never what anyone tracks, the shopping list, your shops or prices",

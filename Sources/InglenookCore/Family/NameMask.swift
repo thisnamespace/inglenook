@@ -23,8 +23,11 @@ public struct NameMask: Sendable, Equatable {
         lhs.pairs.map(\.name) == rhs.pairs.map(\.name) && lhs.pairs.map(\.label) == rhs.pairs.map(\.label)
     }
 
-    /// - Parameter people: every other name the family uses, such as `Vault.people`.
-    public init(profiles: ProfileBook, people: [String] = []) {
+    /// - Parameters:
+    ///   - people: every other name the family uses, such as `Vault.people`.
+    ///   - visitors: people who visit (`VisitorBook`). Lettered after the family, so their labels don't move
+    ///     the family's.
+    public init(profiles: ProfileBook, people: [String] = [], visitors: [String] = []) {
         let labels = profiles.labels
         var pairs: [(name: String, label: String)] = []
         var taken = Set<String>()
@@ -35,7 +38,7 @@ public struct NameMask: Sendable, Equatable {
             pairs.append((name, label))
         }
         var next = profiles.people.count
-        for raw in people {
+        for raw in people + visitors {
             let name = ProfileText.oneLine(raw)
             guard name.count >= Self.shortestName, taken.insert(ProfileText.folded(name)).inserted else { continue }
             pairs.append((name, "Person \(ProfileLabels.letters(next))"))
@@ -51,6 +54,14 @@ public struct NameMask: Sendable, Equatable {
                 guard name.count > Self.shortestName, taken.insert(ProfileText.folded(name)).inserted else { continue }
                 aliases.append((name, label))
             }
+        }
+        // "Ottilie" for "Auntie Ottilie". One that two visitors share goes as the first's label: it must
+        // never leave as it is.
+        for raw in visitors {
+            let name = ProfileText.oneLine(raw)
+            guard let label = pairs.first(where: { $0.name == name })?.label, let short = Visitor.shortName(of: name),
+                  taken.insert(ProfileText.folded(short)).inserted else { continue }
+            aliases.append((short, label))
         }
     }
 
@@ -70,9 +81,9 @@ public struct NameMask: Sendable, Equatable {
     /// The mask for a send to this brain, or nil when names may go: a brain on this device, or
     /// Profiles shown at Everything to a brain on the user's own key.
     public static func forBrain(_ kind: BrainKind, policy: AccessPolicy, profiles: ProfileBook,
-                                people: [String]) -> NameMask? {
+                                people: [String], visitors: [String] = []) -> NameMask? {
         guard namesAreSwapped(for: kind, policy: policy) else { return nil }
-        return NameMask(profiles: profiles, people: people)
+        return NameMask(profiles: profiles, people: people, visitors: visitors)
     }
 
     /// True when this brain is sent labels in place of names.

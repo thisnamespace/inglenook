@@ -52,6 +52,7 @@ struct HomeDayView: View {
                         VStack(spacing: 20) {
                             toDos(toDo, waiting)
                             asides
+                            HomeMovementCard()
                             house
                         }
                         .frame(maxWidth: .infinity)
@@ -60,6 +61,7 @@ struct HomeDayView: View {
                     day(events, today)
                     toDos(toDo, waiting)
                     asides
+                    HomeMovementCard()
                     house
                 }
                 if model.weather(on: today) != nil { AppleWeatherLink().frame(maxWidth: .infinity) }
@@ -231,6 +233,7 @@ struct HomeDayView: View {
                 .lookRows()
             }
             HowWasItSection()
+            VisitCardSection()
             GiftPromptSection()
             if !model.extraSupport.asked { ExtraSupportQuestion() }
         }

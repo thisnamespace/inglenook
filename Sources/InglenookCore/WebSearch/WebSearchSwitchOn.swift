@@ -49,7 +49,9 @@ extension Vault {
     /// Profiles allows; how much each becomes follows what Profiles shows a brain on your own key.
     public func webSearchPeople(query: String, now: Date = Date(), calendar: Calendar = .current) -> [ShieldPerson] {
         let level = ProfileBrief.level(policy: policy, leavesDevice: true, yourKey: true)
-        return ShieldPeople.make(book: profiles, level: level, query: query, now: now, calendar: calendar)
+        // Someone who visits is only ever "someone", by either name.
+        let visiting = visitors.people.flatMap { [$0.name] + (Visitor.shortName(of: $0.name).map { [$0] } ?? []) }
+        return ShieldPeople.make(book: profiles, otherNames: visiting, level: level, query: query, now: now, calendar: calendar)
     }
 
     /// Switches web search on for `kind`, having shown its screen.

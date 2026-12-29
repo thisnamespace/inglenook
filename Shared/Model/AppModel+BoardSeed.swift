@@ -109,6 +109,9 @@ enum BoardSeed {
         castle.rate(.fine, for: sam.id)
         vault.outings.set(castle)
         vault.outings.set(Outing(place: OutingPlace(name: "Riverside Farm", kind: .farm), day: day(2), who: [ella.id, pip.id]))
+        let ottilie = Visitor(name: "Auntie Ottilie", kind: .regular, allergies: [ProfileTag(text: "nuts")], haveIn: [ProfileTag(text: "Oat milk"), ProfileTag(text: "Ginger beer")],
+                          room: "Spare room", warmth: 20.5)
+        vault.visitors = VisitorBook(people: [ottilie], visits: [Visit(visitorID: ottilie.id, day: day(-1), arrives: 14 * 60)])
         return vault
     }
 

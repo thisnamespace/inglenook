@@ -224,7 +224,8 @@ struct GroceryBuildView: View {
     }
 
     var body: some View {
-        let proposal = model.meals.proposal(for: span.days(from: Date(), calendar: .current), people: model.mealPeople)
+        let proposal = model.meals.proposal(for: span.days(from: Date(), calendar: .current), people: model.mealPeople,
+                                              visitors: model.vault.visitors)
         let diff = proposal.diff
         Form {
             Section {
@@ -336,6 +337,7 @@ struct CupboardView: View {
             Section {
                 InlineAddRow(prompt: "Add a staple, such as olive oil", fieldLabel: "Staple to add",
                        buttonLabel: "Add to the cupboard", text: $newItem, add: add)
+                FamilySettingNote(.cupboard)
             }
             .lookRows()
             Section {

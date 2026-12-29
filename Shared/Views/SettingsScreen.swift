@@ -13,7 +13,7 @@ import SwiftUI
 /// - a source by its id, which opens its screen in Connections: `calendars`, `reminders`,
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
 /// - screens opened from elsewhere, for the design review's shots: `bills`, `stars`, `starshistory`,
-///   `chores` (Pip's), `daysout`, `outings`, `noticed`, `gifts`, `giftperson` (the first person),
+///   `chores` (Pip's), `daysout`, `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
 ///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `onlyme`, `shield`, `websearch`, `mealweek`, `look`. Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 enum SettingsScreen: Hashable {
@@ -22,7 +22,7 @@ enum SettingsScreen: Hashable {
     case keep, help, device
     case people, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
-    case bills, stars, starsHistory, chores, daysOut, outings, noticed, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family
+    case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -52,6 +52,8 @@ enum SettingsScreen: Hashable {
         case "daysout": self = .daysOut
         case "outings": self = .outings
         case "noticed": self = .noticed
+        case "visitors": self = .visitors
+        case "visitor": self = .visitor
         case "gifts": self = .gifts
         case "giftperson": self = .giftPerson
         case "collections": self = .collections
@@ -120,6 +122,8 @@ enum SettingsScreen: Hashable {
         case .daysOut: DaysOutView()
         case .outings: OutingHistoryView()
         case .noticed: NoticedView()
+        case .visitors: VisitorsView()
+        case .visitor: FirstVisitorScreen()
         case .gifts: GiftsView()
         case .giftPerson: GiftPersonScreen()
         case .collections: AllCollectionsView()
@@ -135,6 +139,14 @@ enum SettingsScreen: Hashable {
         case .devices: OwnDevicesView()
         case .family: FamilyView()
         }
+    }
+}
+
+/// The first visitor's page, for a shot.
+private struct FirstVisitorScreen: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        if let visitor = model.vault.visitors.byName.first { VisitorView(visitorID: visitor.id) }
     }
 }
 

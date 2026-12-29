@@ -56,6 +56,7 @@ struct StarsSettingsView: View {
                 Toggle("Chore stars", isOn: Binding(
                     get: { book.on },
                     set: { on in model.setStars { $0.on = on } }))
+                FamilySettingNote(.starChildren)
             } footer: {
                 FooterText("Ticking a chore in To do earns its stars, once a day. Stars stay on this phone and the family's other devices. No AI sees them.")
             }
@@ -116,6 +117,7 @@ struct StarsSettingsView: View {
                                 }
                             }
                         }
+                        FamilySettingNote(.choreStars)
                     } header: {
                         SectionHeader("Stars for each chore")
                     }
@@ -159,6 +161,7 @@ struct StarsSettingsView: View {
             if book.rewards.count < StarBook.maxRewards {
                 Button("Add a reward", systemImage: "plus") { editing = RewardForm.Subject(nil) }
             }
+            FamilySettingNote(.rewards)
         } header: {
             SectionHeader("Rewards")
         } footer: {

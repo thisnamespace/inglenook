@@ -8,8 +8,9 @@ import UIKit
 // One person's own devices kept in step through their own iCloud, sealed (approved by Michael on
 // 26 Dec 2026; stage 3, switched off in this build). The joining, sealing and merging are in
 // `InglenookCore` (`OwnDeviceState`, `OwnDeviceSync`). This is the app's side:
-// - a sync runs only while Inglenook is unlocked (rule 10), after unlocking, on coming back to the
-//   foreground and on Sync now, one at a time;
+// - a sync runs only while Inglenook is unlocked (rule 10), one at a time: after unlocking, on coming
+//   back to the foreground, on Sync now, a few seconds after a change made here, and when a look at
+//   the zone finds something while Inglenook is open (`OwnDevicePace`);
 // - nothing makes a CloudKit container unless `MultiDevice.allows` says yes;
 // - each sync that sends anything writes one Sent log line, with sizes and no contents (rule 1);
 // - what arrived goes into the vault part by part, skills as proposed (rule 4).
@@ -24,6 +25,14 @@ final class OwnDevicesActivity {
     /// Asked for again while one was out: runs once it ends.
     var again = false
     var problem: String?
+
+    /// The sync is writing to the vault itself, which isn't a change to send.
+    @ObservationIgnored var applying = false
+    /// The first change made here since the last send was arranged, and the send waiting for a pause.
+    @ObservationIgnored var changedAt: Date?
+    @ObservationIgnored var sending: Task<Void, Never>?
+    /// Looks at the zone now and then while Inglenook is open and unlocked.
+    @ObservationIgnored var looking: Task<Void, Never>?
 }
 
 extension AppModel {
@@ -36,6 +45,7 @@ extension AppModel {
         guard MultiDevice.allows(.ownDevices, switchedOn: vault.ownDevices != nil) else { return }
         guard state == .unlocked, !isUITest else { return }
         #if canImport(CloudKit)
+        keepLookingForOwnDevices()
         let activity = OwnDevicesActivity.shared
         guard !activity.syncing else {
             activity.again = true
@@ -57,7 +67,12 @@ extension AppModel {
     private func runOwnDevicesSync(over transport: OwnDevicesCloudKit) async {
         guard state == .unlocked else { return }
         var claimed = vault
-        if claimed.claimCheckIns() { update { $0.claimCheckIns() } }
+        let activity = OwnDevicesActivity.shared
+        if claimed.claimCheckIns() {
+            activity.applying = true
+            update { $0.claimCheckIns() }
+            activity.applying = false
+        }
         guard let ready = vault.readyToSync() else { return }
         var own = ready.state
         let local = ready.local
@@ -76,11 +91,13 @@ extension AppModel {
         guard state == .unlocked, vault.ownDevices?.deviceID == own.deviceID else { return }
         let settled = own
         var arrived: [OwnDeviceSection] = []
+        activity.applying = true
         update { vault in
             vault.ownDevices = settled
             arrived = OwnDeviceSync.applyArrivals(to: &vault)
             if let line = report.sentLog(at: Date()) { vault.record(line) }
         }
+        activity.applying = false
         // Changes made on two devices were combined here: the others get the result now.
         if !report.offline, vault.ownDevices?.hasCombined == true { OwnDevicesActivity.shared.again = true }
         OwnDevicesActivity.shared.problem = report.offline
@@ -89,7 +106,67 @@ extension AppModel {
         // One answered on another device stops asking here, and one given to this device starts.
         if !Set(arrived).isDisjoint(with: [.checkIns, .checkInLog, .extraSupport]) { await syncCheckIns() }
     }
+
+    /// Looks at the zone while Inglenook is open, and syncs when something is there. Ends by itself
+    /// on a lock, on switching off, and when this device is taken out.
+    private func keepLookingForOwnDevices() {
+        let activity = OwnDevicesActivity.shared
+        guard activity.looking == nil else { return }
+        activity.looking = Task { @MainActor [weak self] in
+            var pace = OwnDevicePace()
+            while let own = self?.ownDevicesToLookFor {
+                try? await Task.sleep(for: .seconds(pace.untilNextLook(joining: own.isPairing)))
+                guard !Task.isCancelled, let self else { return }
+                pace.looked(await self.lookForOwnDevices())
+                guard !Task.isCancelled else { return }
+            }
+            activity.looking = nil
+        }
+    }
+
+    private var ownDevicesToLookFor: OwnDeviceState? {
+        guard state == .unlocked, let own = vault.ownDevices, !own.isStopped else { return nil }
+        return own
+    }
+
+    private func lookForOwnDevices() async -> OwnDeviceLook {
+        guard let own = ownDevicesToLookFor, !OwnDevicesActivity.shared.syncing,
+              let transport = OwnDevicesCloudKit.make(switchedOn: true) else { return .quiet }
+        let found = await OwnDeviceSync.look(own, over: transport)
+        guard !Task.isCancelled, let now = ownDevicesToLookFor, now.deviceID == own.deviceID else { return .quiet }
+        // Back in reach with something still waiting to go counts too.
+        if found == .news || (found == .quiet && now.waitingToSend > 0) { syncOwnDevicesIfOn() }
+        return found
+    }
     #endif
+
+    /// Something in the vault changed: if it is something that travels, it goes after a short pause.
+    func ownDevicesChanged() {
+        let activity = OwnDevicesActivity.shared
+        guard vault.ownDevices != nil, !activity.applying, state == .unlocked, !isUITest else { return }
+        let now = Date()
+        let first = activity.changedAt ?? now
+        activity.changedAt = first
+        activity.sending?.cancel()
+        activity.sending = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(OwnDevicePace.untilSend(firstChange: first, now: now)))
+            guard !Task.isCancelled else { return }
+            activity.sending = nil
+            activity.changedAt = nil
+            guard let self, self.state == .unlocked, self.vault.hasChangesToSync else { return }
+            self.syncOwnDevicesIfOn()
+        }
+    }
+
+    /// Inglenook left the screen: no more looks until it is back. A change not yet sent goes then.
+    func restOwnDevices() {
+        let activity = OwnDevicesActivity.shared
+        activity.looking?.cancel()
+        activity.looking = nil
+        activity.sending?.cancel()
+        activity.sending = nil
+        activity.changedAt = nil
+    }
 
     /// Sync now, from Settings.
     func syncOwnDevicesNow() { syncOwnDevicesIfOn() }

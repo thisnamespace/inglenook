@@ -158,6 +158,8 @@ struct HomeCards<Content: View>: View {
                     .homeCard(padding: 14)
                     if !section.footer.isEmpty { section.footer.padding(.horizontal, 14) }
                 }
+                // Outside a list, a link centres words that wrap.
+                .multilineTextAlignment(.leading)
             }
         }
     }

@@ -35,7 +35,9 @@ struct HomeTalkBar: View {
                 Image(systemName: "bubble.left.and.text.bubble.right")
                     .font(.title3)
                     .foregroundStyle(Brand.tileInk)
-                    .frame(width: 54, height: 50)
+                    // Grows with the symbol, which is wider than the tile at the largest text.
+                    .padding(.horizontal, typeSize.isAccessibilitySize ? 12 : 0)
+                    .frame(minWidth: 54, minHeight: 50, maxHeight: typeSize.isAccessibilitySize ? .infinity : 50)
                     .background(Brand.tileWash, in: .rect(cornerRadius: 14))
                     .contentShape(.rect(cornerRadius: 14))
             }
@@ -43,6 +45,7 @@ struct HomeTalkBar: View {
             .accessibilityLabel(model.exchanges.isEmpty ? "Type to \(name)" : "Open the conversation")
             .accessibilityIdentifier("home-conversation")
         }
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: 640)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)

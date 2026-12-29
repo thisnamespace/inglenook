@@ -95,6 +95,7 @@ extension AppModel {
             if let replica = family.replica { vault.conversations.receive(from: replica, keep: vault.app.keepConversations, now: Date()) }
         }
         if mealsChanged { syncMealsOutside() }
+        settleFamilySettings()
     }
 
     /// A change to the family on this phone, then a sync so the others see it.
@@ -425,6 +426,8 @@ extension AppModel {
     /// The user has read why this phone is out of the family: everything of the family's goes,
     /// including the conversations the others shared.
     func forgetEndedFamily() {
+        // First, so a setting of the family's gives way to this phone's own.
+        settleFamilySettings()
         update { vault in
             vault.family = nil
             vault.conversations.leftFamily()

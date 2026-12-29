@@ -107,6 +107,11 @@ public enum FamilyShareGate {
             if conversation.turns.contains(where: { SearchShield.hasPersonalHealth($0.question + "\n" + $0.reply) }) {
                 return FamilyRules.mayShare(.health, by: .user)
             }
+        case .familySetting(let setting):
+            guard byID[me]?.role == .adult else { return .refused(FamilySettingWords.adultsOnly) }
+            guard setting.everyChild.allSatisfy(isChild) else { return .refused("Stars are shared for children only.") }
+            if setting.holdsASignIn { return FamilyRules.mayShare(.signIn, by: .user) }
+            return aboutSomeonesHealth(setting.value.texts, members: members)
         case .fact(let fact):
             // Plain code catches the common words; `factNote` says the rest is for the user to keep back.
             if fact.text.range(of: "allerg", options: [.caseInsensitive, .diacriticInsensitive]) != nil {

@@ -60,7 +60,7 @@ targets:
     # for Debug, named in settings below. XcodeGen's entitlements key wrote its own path into
     # Debug too, so the two files are kept by hand. Each key, and why:
     #   com.apple.developer.default-data-protection: NSFileProtectionComplete
-    #   Apple Health's nutrition figures, read and written on the device (meals plan, step 11b).
+    #   Apple Health on the device: nutrition read and written (meals plan, step 11b), steps and stand hours read.
     #   com.apple.developer.healthkit: true
     #   Apple Weather, off until switched on in Connections. Needs WeatherKit switched on for the app id
     #   in Apple's developer site, under Capabilities and under App Services.
@@ -105,7 +105,7 @@ targets:
         NSPhotoLibraryUsageDescription: Inglenook looks through your photos on this device to find old screenshots, extra burst shots, near-duplicates and blurry shots, and to look photos up. It deletes, shares or adds to an album only the photos you choose.
         NSLocationWhenInUseUsageDescription: Inglenook uses where you are, only while it's open and only if you turn on leave-by times without saving home, to ask Apple Maps how long the journey to your next event takes, or choose Where I am for web searches near you, which then say only your town or the start of your postcode. It is never stored.
         NSCameraUsageDescription: Inglenook uses the camera only when you tap Scan a barcode, which keeps no picture, or take a photo for a collection, which is kept encrypted on this device. Nothing is sent.
-        NSHealthShareUsageDescription: Inglenook reads the nutrition figures logged in Health, on this device, to show what you ate beside what you planned. It keeps none of them and sends them nowhere.
+        NSHealthShareUsageDescription: "Inglenook reads only the kinds of figure you switch on, on this device: nutrition, to show what you ate beside what you planned, and your steps and stand hours, to show you today and the week. It keeps none of them and sends them nowhere."
         NSHealthUpdateUsageDescription: Inglenook writes a meal's nutrition figures to Health only when you tap I ate this. You can remove everything it wrote.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

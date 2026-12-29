@@ -83,7 +83,7 @@ struct ConnectionsView: View {
         // A source with a host, or that reaches the user's own network, goes off the device.
         if !manifest.hosts.isEmpty || manifest.userSuppliedHost { return .beyond }
         switch manifest.id {
-        case .calendar, .reminders, .photos, .health, .messages, .mail, .invites, .shortcuts: return .apple
+        case .calendar, .reminders, .photos, .health, .healthSteps, .healthStanding, .messages, .mail, .invites, .shortcuts: return .apple
         // Apple Maps gets the start and end of each journey.
         case .travel, .weather, .daysOut: return .beyond
         default: return .own
@@ -110,6 +110,8 @@ struct ConnectionsView: View {
         case .daysOut: "figure.walk"
         case .meals: "fork.knife"
         case .health: "heart"
+        case .healthSteps: "shoeprints.fill"
+        case .healthStanding: "figure.stand"
         case .foodLabels: "barcode"
         case .webSearch: "magnifyingglass"
         case .ownDevices: "laptopcomputer.and.iphone"
@@ -999,6 +1001,10 @@ struct ConnectorView: View {
                 HealthSourceSection()
             }
 
+            if manifest.id == .healthSteps || manifest.id == .healthStanding {
+                MovementSourceSection(isOn: grant.access > .off)
+            }
+
             if manifest.id == .travel {
                 Section {
                     NavigationLink("Travel settings") { TravelSettingsView() }
@@ -1279,6 +1285,11 @@ struct PeopleView: View {
                     ValueRow("Only me", value: "\(model.vault.onlyMe.calendars.count + model.vault.onlyMe.marks.count)")
                 }
                 NavigationLink {
+                    VisitorsView()
+                } label: {
+                    ValueRow("People who visit", value: "\(model.vault.visitors.people.count)")
+                }
+                NavigationLink {
                     GiftsView()
                 } label: {
                     ValueRow("Gift ideas, only for you", value: "\(model.vault.gifts.ideas.count)")
@@ -1499,8 +1510,10 @@ struct KnowsView: View {
 
             CheckInsKnownSection()
             KnowsProfilesSections()
+            VisitorsKnownSection()
             EventOwnersKnownSection()
             BillsKnownSection()
+            MovementKnownSection()
 
             if model.vault.gifts != .empty || model.vault.collections != .empty {
                 Section {
@@ -1562,7 +1575,7 @@ struct KnowsView: View {
                 } header: {
                     Text("Conversation in Ask")
                 } footer: {
-                    FooterText("Kept when Inglenook locked, for \(model.vault.app.keepConversations.label.lowercased()) after its last message, so Ask is as you left it. Replies can quote your calendar and reminders. Clear deletes the conversation and the changes waiting for your tap. Change how long in Settings, Keep conversations for.")
+                    FooterText("Kept when Inglenook locked, for \(model.vault.app.keepConversations.label.lowercased()) after its last message, so Ask is as you left it. Replies can quote your calendar and reminders. Clear deletes the conversation and the changes waiting for your tap. Answers with your Health figures in them are never kept. Change how long in Settings, Keep conversations for.")
                 }
                 .lookRows()
             }
@@ -1592,6 +1605,8 @@ struct KnowsView: View {
                 FooterText("Recipes you added. Tap to change or delete them.")
             }
             .lookRows()
+
+            FamilySettingsLinkSection()
 
             Section {
                 // Check-ins learn only with Learning what works on in Extra support; otherwise the switch is absent.
