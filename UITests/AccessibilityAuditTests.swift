@@ -1556,6 +1556,53 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Collections as pictures (29 Dec 2026): the shelf, one collection, a thing in it, and the shop's look-up.
+    @MainActor
+    func testCollectionsPassTheAudit() throws {
+        var findings: [String] = []
+        for (screen, name) in [("collections", "Collections"), ("collection", "One collection"), ("collectionitem", "A thing in a collection")] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedExtras", "-InglenookOpenSettings", screen]
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                open("Settings", in: app)
+                settle(app)
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                if screen == "collection", !large {
+                    app.buttons["collection-look-up"].firstMatch.tap()
+                    let words = app.textFields["collection-look-up-words"].firstMatch
+                    XCTAssertTrue(words.waitForExistence(timeout: 5))
+                    words.tap()
+                    words.typeText("Goods wagon")
+                    XCTAssertTrue(app.staticTexts["Yes, Pip has it"].waitForExistence(timeout: 5)
+                        || app.buttons["collection-look-up-answer"].firstMatch.exists)
+                    settle(app)
+                    try auditAtLargeText(app, "Has Pip got it?", into: &findings)
+                }
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// The home screen's day (29 Dec 2026), with a full day, at both sizes.
+    @MainActor
+    func testHomeDayPassesTheAudit() throws {
+        var findings: [String] = []
+        for large in [false, true] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedBills", "-InglenookSeedExtras",
+                                   "-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
+                + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+            app.launch()
+            settle(app)
+            try auditAtLargeText(app, "Home" + (large ? ", large text" : ""), into: &findings)
+            app.terminate()
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Settings, Week names, off and then with the names showing.
     @MainActor
     func testWeekNamesPassesTheAudit() throws {

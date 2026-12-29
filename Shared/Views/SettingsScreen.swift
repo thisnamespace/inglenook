@@ -14,7 +14,7 @@ import SwiftUI
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
 /// - screens opened from elsewhere, for the design review's shots: `bills`, `stars`, `starshistory`,
 ///   `chores` (Pip's), `daysout`, `outings`, `noticed`, `gifts`, `giftperson` (the first person),
-///   `collection` (the first), `collectionitem` (its first thing with a picture), `onlyme`, `shield`, `websearch`, `mealweek`, `look`. Use with "-InglenookSeedBoard" and
+///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `onlyme`, `shield`, `websearch`, `mealweek`, `look`. Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 enum SettingsScreen: Hashable {
     case brain, connections, skills
@@ -22,7 +22,7 @@ enum SettingsScreen: Hashable {
     case keep, help, device, home
     case people, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
-    case bills, stars, starsHistory, chores, daysOut, outings, noticed, gifts, giftPerson, collection, collectionItem, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family
+    case bills, stars, starsHistory, chores, daysOut, outings, noticed, gifts, giftPerson, collections, collection, collectionItem, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -55,6 +55,7 @@ enum SettingsScreen: Hashable {
         case "noticed": self = .noticed
         case "gifts": self = .gifts
         case "giftperson": self = .giftPerson
+        case "collections": self = .collections
         case "collection": self = .collection
         case "collectionitem": self = .collectionItem
         case "onlyme": self = .onlyMe
@@ -122,6 +123,7 @@ enum SettingsScreen: Hashable {
         case .noticed: NoticedView()
         case .gifts: GiftsView()
         case .giftPerson: GiftPersonScreen()
+        case .collections: AllCollectionsView()
         case .collection: FirstCollectionScreen()
         case .collectionItem: FirstCollectionItemScreen()
         case .onlyMe: OnlyMeView()

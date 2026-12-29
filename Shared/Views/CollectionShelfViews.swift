@@ -485,7 +485,6 @@ struct CollectionLookUpView: View {
                     CollectionSquare(item: match.item).frame(width: 112)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(words).font(.title2.bold()).foregroundStyle(Color.primary)
-                            .accessibilityIdentifier("collection-look-up-answer")
                         Text(match.item.name).font(.headline).foregroundStyle(Color.primary)
                         Text(place(match)).font(.subheadline.monospacedDigit()).foregroundStyle(Brand.inkMuted)
                     }
@@ -495,7 +494,7 @@ struct CollectionLookUpView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("collection-look-up-answer")
             if match.item.state != .have {
                 Button(match.item.bought == nil ? "I've bought it, just for me to see" : "You've bought it. Undo that", systemImage: "bag") {
                     model.update { vault in

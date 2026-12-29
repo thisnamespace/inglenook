@@ -76,11 +76,25 @@ enum BoardSeed {
             GiftIdea(personID: pipGifts.id, what: "Swimming goggles", colour: "Blue"),
             GiftIdea(personID: gran.id, what: "Bird feeder", occasion: .christmas),
         ])
+        var spare = pictured(CollectionItem(name: "Station lamp", code: ProductCode("4538"), pricePence: 450, state: .have))
+        spare.count = 2
         vault.collections = CollectionBook(collections: [
             ItemCollection(name: "Train set", owner: "Pip", profileID: pip.id, items: [
-                pictured(CollectionItem(name: "Goods wagon", code: ProductCode("4531"), state: .have)),
+                pictured(CollectionItem(name: "Goods wagon", code: ProductCode("4531"), pricePence: 1_400, state: .have)),
                 pictured(CollectionItem(name: "Signal box", code: ProductCode("4532"), pricePence: 1_850)),
                 CollectionItem(name: "Tunnel"),
+                pictured(CollectionItem(name: "Tank engine", code: ProductCode("4534"), pricePence: 3_200, state: .have)),
+                pictured(CollectionItem(name: "Footbridge", code: ProductCode("4535"), pricePence: 2_400, state: .want)),
+                CollectionItem(name: "Level crossing", code: ProductCode("4536"), pricePence: 1_600, state: .have),
+                spare,
+                CollectionItem(name: "Water tower", code: ProductCode("4539"), pricePence: 1_250),
+            ]),
+            ItemCollection(name: "Bug stickers", owner: "Ella", profileID: ella.id, items: (1...12).map { number in
+                let item = CollectionItem(name: "Sticker \(number)", code: ProductCode(printed: "\(number)"), state: [4, 9, 11].contains(number) ? .missing : .have)
+                return number % 3 == 1 ? pictured(item) : item
+            }),
+            ItemCollection(name: "Beach finds", owner: "Ella", profileID: ella.id, items: [
+                pictured(CollectionItem(name: "Limpet shell", state: .have)), CollectionItem(name: "Sea glass", state: .have),
             ]),
         ])
         let calendar = Calendar.current
