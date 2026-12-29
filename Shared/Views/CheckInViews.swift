@@ -250,7 +250,7 @@ struct CheckInsSettingsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(model.checkInTitle(checkIn)).foregroundStyle(Color.primary)
                             Text(CheckInText.schedule(model.extraSupport.applied(to: checkIn))).font(.footnote).foregroundStyle(Brand.inkMuted)
-                            Text(CheckInText.plannedUntil(plannedUntil[checkIn.id]))
+                            Text(model.vault.deviceThatAsks(checkIn).map { "Asks on \($0)" } ?? CheckInText.plannedUntil(plannedUntil[checkIn.id]))
                                 .font(.footnote).foregroundStyle(Brand.inkMuted)
                         }
                     }
@@ -309,6 +309,8 @@ struct CheckInEditor: View {
     @State private var shrinkingGap: Bool
     /// Minutes planned, 0 for none.
     @State private var planned: Int
+    /// Which of the person's devices asks, by its id. Empty until one has taken it.
+    @State private var asksOn: String
     private let original: CheckIn
     private let isNew: Bool
     /// The check-in as the form showed it on opening, so only the person's own changes make
@@ -340,6 +342,7 @@ struct CheckInEditor: View {
         _routine = State(initialValue: checkIn.routineSteps)
         _afterLastEvent = State(initialValue: checkIn.startsAfterLastEvent)
         _planned = State(initialValue: checkIn.planned ?? 0)
+        _asksOn = State(initialValue: checkIn.asksOn ?? "")
     }
 
     var body: some View {
@@ -455,6 +458,24 @@ struct CheckInEditor: View {
                     .lookRows()
                 }
 
+                if let own = model.vault.ownDevices, own.isInStep, !own.otherDevices.isEmpty {
+                    Section {
+                        Picker("Ask on", selection: $asksOn) {
+                            // One not taken yet, or whose device has gone, asks here.
+                            if asksOn != CheckIn.everyDevice, !own.approvedDevices.contains(where: { $0.id.uuidString == asksOn }) {
+                                Text("This device").tag(asksOn)
+                            }
+                            ForEach(own.approvedDevices) { device in
+                                Text(device.id == own.deviceID ? "This device" : device.name).tag(device.id.uuidString)
+                            }
+                            Text("All my devices").tag(CheckIn.everyDevice)
+                        }
+                    } footer: {
+                        FooterText("It shows on all of them, and an answer on one reaches the others when they're next in step. Until then, another can still ask. The device you choose has to be opened now and then to keep the asks coming.")
+                    }
+                    .lookRows()
+                }
+
                 Section {
                     Toggle("This is medication", isOn: $isMedication)
                 } footer: {
@@ -519,11 +540,13 @@ struct CheckInEditor: View {
         if case .own = original.subject {
             checkIn.subject = .own(question: question.trimmingCharacters(in: .whitespacesAndNewlines))
         }
-        return CheckIn(id: checkIn.id, subject: checkIn.subject, person: person.isEmpty ? nil : person,
-                       weekdays: weekdays, start: Self.minutes(start), lastAsk: Self.minutes(last), gap: gap,
-                       maxTries: maxTries, keepAsking: keepAsking, steps: steps,
-                       shrinkingGap: shrinkingGap, isMedication: isMedication, created: checkIn.created,
-                       routine: routine, afterLastEvent: afterLastEvent, planned: planned)
+        var form = CheckIn(id: checkIn.id, subject: checkIn.subject, person: person.isEmpty ? nil : person,
+                           weekdays: weekdays, start: Self.minutes(start), lastAsk: Self.minutes(last), gap: gap,
+                           maxTries: maxTries, keepAsking: keepAsking, steps: steps,
+                           shrinkingGap: shrinkingGap, isMedication: isMedication, created: checkIn.created,
+                           routine: routine, afterLastEvent: afterLastEvent, planned: planned)
+        form.asksOn = asksOn.isEmpty ? nil : asksOn
+        return form
     }
 
     private func save() {

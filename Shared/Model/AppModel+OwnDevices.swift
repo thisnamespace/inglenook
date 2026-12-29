@@ -55,7 +55,10 @@ extension AppModel {
 
     #if canImport(CloudKit)
     private func runOwnDevicesSync(over transport: OwnDevicesCloudKit) async {
-        guard state == .unlocked, let ready = vault.readyToSync() else { return }
+        guard state == .unlocked else { return }
+        var claimed = vault
+        if claimed.claimCheckIns() { update { $0.claimCheckIns() } }
+        guard let ready = vault.readyToSync() else { return }
         var own = ready.state
         let local = ready.local
         if own.phase == .starting { try? await transport.makeZone() }
@@ -72,9 +75,10 @@ extension AppModel {
         // settles the same changes again. Switched off meanwhile: nothing comes back either.
         guard state == .unlocked, vault.ownDevices?.deviceID == own.deviceID else { return }
         let settled = own
+        var arrived: [OwnDeviceSection] = []
         update { vault in
             vault.ownDevices = settled
-            OwnDeviceSync.applyArrivals(to: &vault)
+            arrived = OwnDeviceSync.applyArrivals(to: &vault)
             if let line = report.sentLog(at: Date()) { vault.record(line) }
         }
         // Changes made on two devices were combined here: the others get the result now.
@@ -82,6 +86,8 @@ extension AppModel {
         OwnDevicesActivity.shared.problem = report.offline
             ? "Inglenook couldn't reach iCloud. Check you're signed in to iCloud and online. Your changes wait here and go next time."
             : nil
+        // One answered on another device stops asking here, and one given to this device starts.
+        if !Set(arrived).isDisjoint(with: [.checkIns, .checkInLog, .extraSupport]) { await syncCheckIns() }
     }
     #endif
 

@@ -135,7 +135,7 @@ struct StageContent: View {
     var body: some View {
         switch view {
         case .today:
-            StageTodayList(show: show)
+            HomeDayView(show: show)
         case .day(let stamp):
             if let date = MealDay.date(stamp, calendar: .current) {
                 StageDayList(day: date)
@@ -277,7 +277,7 @@ struct StageWaitingAbove<Content: View>: View {
 
 /// The changes under each row, and the rest, for a list the stage draws itself.
 @MainActor
-private struct StageWaiting {
+struct StageWaiting {
     let byID: [UUID: AppModel.PendingAction]
     let placed: StagePlacement.Placed
 
@@ -294,7 +294,7 @@ private struct StageWaiting {
 }
 
 /// The card under a row whose change waits for a tap: the same Confirm and Skip as under the answer.
-private struct StageRowWaiting: View {
+struct StageRowWaiting: View {
     let items: [AppModel.PendingAction]
     @State private var feedback: ConfirmFeedback?
     @State private var outcome: String?
@@ -312,7 +312,7 @@ private struct StageRowWaiting: View {
 }
 
 /// One event on the stage, as on Today: a tap opens it to read.
-private struct StageEventLine: View {
+struct StageEventLine: View {
     let event: FamilyEvent
     let day: Date
     let now: Date
@@ -330,7 +330,7 @@ private struct StageEventLine: View {
 }
 
 /// An event opened from the stage, and its form after Edit, as on Today.
-private struct OpensEvents: ViewModifier {
+struct OpensEvents: ViewModifier {
     @Environment(AppModel.self) private var model
     @Binding var viewing: FamilyEvent?
     @State private var editAfterViewing: FamilyEvent?
@@ -352,96 +352,9 @@ private struct OpensEvents: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     func opensEvents(_ viewing: Binding<FamilyEvent?>) -> some View {
         modifier(OpensEvents(viewing: viewing))
-    }
-}
-
-/// Before anything is said: today, what's due, tonight's meal and anything waiting for a tap.
-/// With no brain this and Quick add beside it are the home screen (rule 12).
-private struct StageTodayList: View {
-    @Environment(AppModel.self) private var model
-    let show: (StageView) -> Void
-    @State private var viewing: FamilyEvent?
-    @State private var problem: String?
-
-    private var calendarOn: Bool { model.vault.policy.allows(.read, on: .calendar) }
-
-    var body: some View {
-        let now = Date()
-        let today = Calendar.current.startOfDay(for: now)
-        let events = calendarOn ? WeekStrip.events(model.events, on: today, calendar: .current) : []
-        let _ = model.tickMoments
-        let toDo = model.ticks.listed(model.toDoBoard().items(.overdue) + model.toDoBoard().items(.today), now: now)
-        let waiting = StageWaiting(pending: model.pending, rows: Set(toDo.map { .reminder($0.id) }))
-        List {
-            summary(now: now)
-            StageWaitingSection(items: waiting.onTop)
-            Section {
-                if !calendarOn {
-                    SourceOffRows(id: .calendar, brief: true)
-                } else if model.systemRefusesCalendars {
-                    SystemRefusedRows(id: .calendar, chooseAgain: false)
-                } else if events.isEmpty {
-                    Text("Nothing on today").foregroundStyle(Brand.inkMuted)
-                }
-                ForEach(events) { event in
-                    StageEventLine(event: event, day: today, now: now) { viewing = event }
-                }
-            } header: {
-                SectionHeader("On today")
-            }
-            .lookRows()
-            if !toDo.isEmpty {
-                Section {
-                    ForEach(toDo.prefix(5)) { reminder in
-                        ReminderRow(reminder: reminder, onError: { problem = $0 })
-                        StageRowWaiting(items: waiting.under(.reminder(reminder.id)))
-                    }
-                    if toDo.count > 5 {
-                        Button("\(toDo.count - 5) more to do") { show(.toDos) }
-                    }
-                } header: {
-                    SectionHeader("To do")
-                }
-                .lookRows()
-            }
-            MealsTodaySection()
-            BillsTodaySection()
-        }
-        .lookPage()
-        .opensEvents($viewing)
-        .stageProblem($problem)
-    }
-
-    /// Today's line, as at the top of Today, each part showing what it names on the stage.
-    @ViewBuilder private func summary(now: Date) -> some View {
-        let parts = TodaySummary.parts(day: now, now: now,
-                                       events: calendarOn ? model.events : [], clashes: calendarOn ? model.clashes : [],
-                                       reminders: model.reminders,
-                                       needs: calendarOn ? EventNeeds.needs(on: now, events: model.events, facts: model.vault.memory,
-                                                                            people: model.vault.people, calendar: .current) : [],
-                                       dinner: model.meals.plan.meal(on: MealDay.stamp(now, calendar: .current), at: .dinner)?
-                                           .dishes.first?.title,
-                                       bills: model.billsComingUp, calendar: .current,
-                                       time: { $0.formatted(date: .omitted, time: .shortened) })
-        if !parts.isEmpty {
-            Section {
-            } header: {
-                TodaySummaryLine(parts: parts) { target in
-                    switch target {
-                    case .events, .due: show(.day(MealDay.stamp(now, calendar: .current)))
-                    case .event(let id): viewing = model.events.first { $0.id == id }
-                    case .overdue: show(.toDos)
-                    case .meals: show(.meals)
-                    case .bills: show(.bills)
-                    }
-                }
-                .textCase(nil)
-            }
-            .lookRows()
-        }
     }
 }
 
@@ -640,7 +553,7 @@ private struct StageMentionedList: View {
     }
 }
 
-private extension View {
+extension View {
     /// A tick or a delete that failed on the stage, said in an alert.
     func stageProblem(_ problem: Binding<String?>) -> some View {
         alert("That didn't work", isPresented: Binding(get: { problem.wrappedValue != nil },

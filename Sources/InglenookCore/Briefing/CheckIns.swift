@@ -64,6 +64,12 @@ public struct CheckIn: Codable, Sendable, Hashable, Identifiable {
     /// Minutes the user plans for it, written on each day's entry when it is answered. Nil when
     /// not set. Optional so check-ins saved before it still load. Part of Learning what works.
     public var planned: Int?
+    /// With someone's own devices kept in step, the one that asks, by its random id, or
+    /// `CheckIn.everyDevice`. Nil until one of them takes it (`Vault.claimCheckIns`). Optional so
+    /// check-ins saved before it still load.
+    public var asksOn: String?
+
+    public static let everyDevice = "every"
 
     public init(id: String = UUID().uuidString, subject: CheckInSubject, person: String? = nil,
                 weekdays: Set<Int> = Set(1...7), start: Int, lastAsk: Int, gap: Int = 20, maxTries: Int = 10,

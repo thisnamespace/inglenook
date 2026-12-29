@@ -32,7 +32,7 @@ extension AppModel {
     func picture(_ picture: ItemPicture, longestSide: Int) async -> CGImage? {
         guard state == .unlocked, let key = vault.pictureKey else { return nil }
         #if DEBUG
-        if isUITest, testPictures[picture.id] == nil { return Self.drawnPicture() }
+        if isUITest, testPictures[picture.id] == nil { return Self.drawnPicture(picture.id) }
         #endif
         let held = isUITest ? testPictures[picture.id] : nil, fromDisk = !isUITest
         let mark = openMark
@@ -57,12 +57,15 @@ extension AppModel {
 
     #if DEBUG
     /// A plain drawing, for a seeded item in a UI test: no real photo is in this repository (rule 7).
-    private static func drawnPicture() -> CGImage? {
+    private static func drawnPicture(_ id: UUID) -> CGImage? {
         guard let context = CGContext(data: nil, width: 400, height: 400, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
         context.setFillColor(CGColor(red: 0.85, green: 0.9, blue: 0.86, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: 400, height: 400))
-        context.setFillColor(CGColor(red: 0.72, green: 0.33, blue: 0.22, alpha: 1))
+        // A colour of its own for each, so a grid of them can be told apart.
+        let paints: [(CGFloat, CGFloat, CGFloat)] = [(0.72, 0.33, 0.22), (0.16, 0.42, 0.55), (0.24, 0.5, 0.3), (0.78, 0.58, 0.18), (0.45, 0.3, 0.55)]
+        let paint = paints[Int(id.uuid.0) % paints.count]
+        context.setFillColor(CGColor(red: paint.0, green: paint.1, blue: paint.2, alpha: 1))
         context.fill(CGRect(x: 70, y: 140, width: 260, height: 130))
         context.setFillColor(CGColor(red: 0.2, green: 0.22, blue: 0.24, alpha: 1))
         for x in [110, 230] { context.fillEllipse(in: CGRect(x: x, y: 95, width: 64, height: 64)) }
