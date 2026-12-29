@@ -1260,6 +1260,24 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// A meal with a health plan on: the plate and what to cook, then the recipes that suit it.
+    @MainActor
+    func testMealsThatFitAHealthPlanPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+                               "-InglenookOwner", "Robin", "-InglenookSeedHealthPlan", "-InglenookOpenSettings", "mealWeek"]
+        app.launch()
+        var findings: [String] = []
+        let stamp = DateFormatter()
+        stamp.dateFormat = "yyyy-MM-dd"
+        tapWhenVisible(app.descendants(matching: .any).matching(identifier: "meal-\(stamp.string(from: Date()))-dinner").firstMatch, in: app, reach: 20)
+        settle(app)
+        XCTAssertTrue(reveal(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your plate: extra peas'")).firstMatch, in: app, below: true),
+                      "The plate is said in kitchen terms")
+        try auditAtLargeText(app, "A meal with a health plan", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Food labels: off until switched on, then a barcode typed in and looked up, the label kept,
     /// and the label's own screen. UI tests have no network, so the product is invented (rule 7).
     @MainActor

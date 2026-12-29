@@ -89,6 +89,14 @@ public struct HealthPlanSettings: Codable, Sendable, Hashable {
     public private(set) var reviewAt: Int
     /// The first day of the week a suggestion was last answered in, so it isn't made twice.
     public var answeredWeek: String?
+    /// Another adult's goal or portion, typed in by hand, for their plate at the family's meals. Change one
+    /// with `setAdult`.
+    public private(set) var otherAdults: [OtherAdult] = []
+    /// "Use my goal in meal plans": the brain chosen for Meal ideas may be told the goal and portion of each
+    /// adult who agreed (`MealGoalNote`). Off until switched on.
+    public private(set) var usesGoalInMealPlans = false
+    /// Which company was agreed to for that, and the exact words.
+    public private(set) var goalConsent: MealGoalConsent?
 
     public init(targets: PlanTargets = .none, paused: Bool = false, strengthKinds: Set<ActivityKind> = [], numbersHidden: Bool = false,
                 reviewDay: Int = 1, reviewNudge: Bool = false, reviewAt: Int = 18 * 60, answeredWeek: String? = nil) {
@@ -136,8 +144,44 @@ public struct HealthPlanSettings: Codable, Sendable, Hashable {
         reviewAt = min(max(minutes, Self.reviewRange.lowerBound), Self.reviewRange.upperBound)
     }
 
+    // MARK: Meals that fit it
+
+    /// Sets another adult's goal or portion, or takes them off with nothing set.
+    public mutating func setAdult(_ adult: OtherAdult) {
+        let isEmpty = adult.goal == nil && adult.portion == nil
+        guard let index = otherAdults.firstIndex(where: { $0.id == adult.id }) else {
+            if !isEmpty { otherAdults.append(adult) }
+            return
+        }
+        if isEmpty { otherAdults.remove(at: index) } else { otherAdults[index] = adult }
+    }
+
+    public func adult(_ id: UUID) -> OtherAdult? { otherAdults.first { $0.id == id } }
+
+    /// Someone whose profile was deleted.
+    public mutating func forget(person: UUID) { otherAdults.removeAll { $0.id == person } }
+
+    /// Switches "Use my goal in meal plans" on. For a brain off the device, only with what was agreed to.
+    public mutating func useGoalInMealPlans(agreed consent: MealGoalConsent?) {
+        usesGoalInMealPlans = true
+        goalConsent = consent
+    }
+
+    public mutating func stopUsingGoalInMealPlans() {
+        usesGoalInMealPlans = false
+        goalConsent = nil
+    }
+
+    /// The other adults' choices for What Inglenook knows: "Robin: one and a half portions".
+    public func adultListings(people: [FamilyProfile]) -> [String] {
+        otherAdults.compactMap { adult in
+            people.first { $0.id == adult.id }.flatMap { person in adult.words.map { "\(person.name): \($0), as you typed it" } }
+        } + (usesGoalInMealPlans ? ["Your goal is used in meal ideas" + (goalConsent.map { ", and goes to \(ConsentBook.recipient($0.brain)) with them" } ?? "")] : [])
+    }
+
     enum CodingKeys: String, CodingKey {
         case goal, paused, targets, goalWeight, lowest, strengthKinds, numbersHidden, reviewDay, reviewNudge, reviewAt, answeredWeek
+        case otherAdults, usesGoalInMealPlans, goalConsent
     }
 
     /// Each part on its own: one this build can't read starts again, and nothing is switched on by it.
@@ -155,6 +199,9 @@ public struct HealthPlanSettings: Codable, Sendable, Hashable {
         lowest = read(Double.self, .lowest)
         if goal == .lose, lowest == nil { goal = nil }
         goalWeight = goal == .lose ? read(Double.self, .goalWeight) : nil
+        otherAdults = (read([Lenient<OtherAdult>].self, .otherAdults) ?? []).compactMap(\.value)
+        usesGoalInMealPlans = read(Bool.self, .usesGoalInMealPlans) ?? false
+        goalConsent = read(MealGoalConsent.self, .goalConsent)
     }
 
     /// What Settings, What Inglenook knows says of it, a line for each thing chosen. Empty when nothing is.

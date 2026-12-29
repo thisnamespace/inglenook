@@ -561,7 +561,10 @@ final class AppModel {
         let outsideBefore = vault.lockScreenSettings.level
         change(&vault)
         // Someone whose profile was deleted comes off the meal plan too.
-        for gone in people.subtracting(vault.profiles.people.map(\.id)) { vault.meals.forget(person: gone) }
+        for gone in people.subtracting(vault.profiles.people.map(\.id)) {
+            vault.meals.forget(person: gone)
+            vault.healthPlan.forget(person: gone)
+        }
         // Your own profile deleted: no one is you until the next unlock marks a new "Me".
         if let owner = vault.profiles.owner, vault.profiles.profile(owner) == nil { vault.profiles.owner = nil }
         persist()
@@ -2110,6 +2113,10 @@ final class AppModel {
         let mark = openMark
         try await requireConsent(from: origin, settings: settings)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
+        // A goal goes only with meal ideas asked for in place, never into Ask's conversation, and only to a
+        // brain that was agreed to (`MealGoalNote`).
+        let goalNote = feature == .mealIdeas && skill == nil && ownThreadSawOthers != nil ? await mealGoalNote(for: settings) : nil
+        guard stillOpen(mark) else { throw LockedMeanwhile() }
         let (read, seen) = await context(for: question)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         // Asked again here of the brain that answers, whatever the caller said.
@@ -2160,7 +2167,8 @@ final class AppModel {
                                      visitors: vault.visitors.people.map(\.name))
         let system = [mask?.masking(instructions) ?? instructions, shielded?.note, showsHealth ? MovementBrief.manner : nil]
             .compactMap { $0 }.joined(separator: "\n\n")
-        let user = mask?.masking(asked) ?? asked
+        // The goal's words are fixed, with no name or detail in them, so they go exactly as the sheet showed them.
+        let user = [mask?.masking(asked) ?? asked, goalNote?.text].compactMap { $0 }.joined(separator: "\n\n")
         let sentHistory = words.history
 
         var result = AskResult(reply: "")
@@ -2168,7 +2176,7 @@ final class AppModel {
         var reply: BrainReply
         // The provider stopped the answer for want of room: it says so (`CutOffReply`).
         var cutOff = false
-        let purpose = skill.map { "Skill: " + $0.draft.name } ?? feature.purpose
+        let purpose = skill.map { "Skill: " + $0.draft.name } ?? (goalNote == nil ? feature.purpose : feature.purpose + ", with your goal")
         let shownToBrain = visible
         let labels = shielded?.restoring ?? mask
         let show: ((PartialReply) -> Void)? = progress.map { progress in
@@ -2255,6 +2263,7 @@ final class AppModel {
             if reply.proposesSomething { result.refused.append(MovementBrief.noChanges) }
             reply = reply.wordsOnly
         }
+        if goalNote != nil { reply.reply = MealGoalCheck.reply(reply.reply) }
 
         // Words only: no ids or JSON copied from the context. The items it names show beneath it.
         let said = reply.readable(shown: visible)
@@ -2286,6 +2295,14 @@ final class AppModel {
         let sorted = RepeatedProposals.sorting(tagged, events: events, reminderTitles: reminderTitles, calendar: .current)
         result.refused += sorted.already
         var actions = sorted.kept
+        // Told of a goal, what it proposes is checked for allergies, a child's portion and what isn't safe, before it can wait for a tap.
+        if goalNote != nil {
+            actions = actions.filter { action in
+                guard let refusal = MealGoalCheck.refusal(of: action, book: vault.meals, profiles: vault.profiles, now: Date(), calendar: .current) else { return true }
+                result.refused.append(refusal)
+                return false
+            }
+        }
         if let skill {
             // A skill may only use the actions it was approved with, and its writes always wait for you.
             for action in actions where !skill.draft.tools.contains(action.tool) {

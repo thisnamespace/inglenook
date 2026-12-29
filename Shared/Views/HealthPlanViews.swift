@@ -85,6 +85,7 @@ struct HealthPlanView: View {
                         targets(settings)
                         strength(settings)
                         lookBack(settings)
+                        HealthPlanMealsSection()
                     }
                 }
                 plan(settings)
@@ -480,7 +481,7 @@ struct HealthPlanKnownSection: View {
         let kept = model.vault.healthPlan
         if kept != .off {
             Section {
-                ForEach(kept.listings, id: \.self) { Text($0).fixedSize(horizontal: false, vertical: true) }
+                ForEach(kept.listings + kept.adultListings(people: model.mealPeople), id: \.self) { Text($0).fixedSize(horizontal: false, vertical: true) }
                 if kept.listings.isEmpty { Text("Choices for a plan that has ended") }
                 if kept.isOn {
                     NavigationLink("Change") { HealthPlanView() }

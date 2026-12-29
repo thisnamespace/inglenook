@@ -142,6 +142,53 @@ extension AppModel {
         return PlanFigures(workouts: workouts, weights: weights)
     }
 
+    // MARK: Meals that fit it
+
+    /// Whether nothing should encourage losing more: the weight has fallen fast or far enough, or it is on
+    /// and hasn't been read yet.
+    private var holdsLoss: Bool {
+        guard weightOn else { return false }
+        guard let review = currentPlanReview() else { return true }
+        return review.hold != nil
+    }
+
+    /// Whose plate differs, and how. Empty with no plan, or with one that is paused or hidden.
+    var plateFits: [UUID: PlateFit] {
+        vault.healthPlan.plates(owner: planPerson, people: mealPeople, holdsLoss: holdsLoss, now: Date(), calendar: .current)
+    }
+
+    /// The meals as this device adds them up, for the shopping list and for your own plate. Never saved: the
+    /// plan the family shares stays as it is. The same as `meals` with no plan.
+    func fittedMeals(on days: [String]) -> MealBook { HealthPlates.fitted(meals, to: plateFits, people: mealPeople, on: days) }
+
+    /// What a brain asked for meal ideas would be told, for the sheet that asks. The switch may still be off.
+    var mealGoalPreview: MealGoalNote? {
+        MealGoalNote(preview: vault.healthPlan, owner: planPerson, people: mealPeople, holdsLoss: holdsLoss, now: Date(), calendar: .current)
+    }
+
+    /// True when the switch is on and the brain for Meal ideas hasn't been agreed to in these words, so the
+    /// sheet shows again before anything of a goal goes.
+    var mealGoalNeedsAsking: Bool {
+        guard vault.healthPlan.usesGoalInMealPlans, let note = mealGoalPreview else { return false }
+        return !note.mayGo(to: brain(for: .mealIdeas), consent: vault.healthPlan.goalConsent)
+    }
+
+    /// The person agreed on the sheet, to this company and these words.
+    func agreeToMealGoal(_ note: MealGoalNote, for brain: BrainSettings) async {
+        // Something changed while the sheet was open: what they agreed to isn't what would go.
+        guard note == mealGoalPreview, brain == self.brain(for: .mealIdeas) else { return }
+        await setHealthPlan { $0.useGoalInMealPlans(agreed: brain.kind.leavesDevice ? note.consent(to: brain, at: Date()) : nil) }
+    }
+
+    /// The words for a brain about to be asked for meal ideas, or nil when none may go to it.
+    func mealGoalNote(for brain: BrainSettings) async -> MealGoalNote? {
+        guard vault.healthPlan.usesGoalInMealPlans, planOn else { return nil }
+        if weightOn { await readHealthPlan() }
+        guard let note = MealGoalNote(vault.healthPlan, owner: planPerson, people: mealPeople, holdsLoss: holdsLoss, now: Date(), calendar: .current),
+              note.mayGo(to: brain, consent: vault.healthPlan.goalConsent) else { return nil }
+        return note
+    }
+
     // MARK: In Ask
 
     /// "How is my health plan going?", answered by plain code whatever the brain, and what Inglenook won't
@@ -173,13 +220,17 @@ extension AppModel {
 #if DEBUG
 extension AppModel {
     /// "-InglenookSeedHealthPlan": an invented adult's plan to lose weight, with activity, weight and steps
-    /// at Read only. Test mode only, in its throwaway vault (rule 7).
+    /// at Read only, and dinner today. Test mode only, in its throwaway vault (rule 7).
     static func seededWithHealthPlan(_ fresh: Vault) -> Vault {
         var vault = fresh
         for id in [ConnectorID.healthActivity, .healthWeight, .healthSteps] { vault.policy.set(Grant(access: .read), for: id) }
         vault.healthPlan = HealthPlanSettings(targets: PlanTargets(workouts: 3, minutes: 90, strengthDays: 1))
         try? vault.healthPlan.start(HealthPlanRequest(goal: .lose, height: 172, weightNow: 78, anyApply: false),
                                     person: vault.profiles.ownerProfile, now: Date(), calendar: .current)
+        // Dinner today from a recipe, so there is a plate to look at.
+        if let owner = vault.profiles.owner, let recipe = try? vault.meals.save(Recipe(title: "Chicken curry", serves: 4, ingredients: IngredientParser.ingredients(from: "600 g chicken breast\n300 g rice\n2 onions\n200 g peas"))) {
+            vault.meals.plan.add(Dish(recipeID: recipe.id, title: recipe.title, eaters: [owner]), on: MealDay.stamp(Date(), calendar: .current), at: .dinner)
+        }
         return vault
     }
 }

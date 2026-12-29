@@ -193,7 +193,8 @@ struct TrackingWeekView: View {
     let days: [String]
 
     var body: some View {
-        let book = model.meals
+        // Your own plate as a health plan has it; the same as the meals without one.
+        let book = model.fittedMeals(on: days)
         Form {
             ForEach(model.trackedPeople) { person in
                 let tracking = book.tracking.tracking(for: person)
@@ -241,6 +242,7 @@ struct TrackingWeekView: View {
         }
         .navigationTitle("Tracking")
         .lookPage()
+        .task { await model.readHealthPlan() }
     }
 
     @ViewBuilder

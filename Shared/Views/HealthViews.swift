@@ -16,9 +16,12 @@ struct HealthWeekSection: View {
     let days: [String]
     @State private var eaten: [String: [TrackPick: HealthEaten]] = [:]
     @State private var note: String?
+    /// With a health plan, the planned plate is filled in to change before it is written.
+    @State private var eating: HealthEntry?
 
     var body: some View {
-        let book = model.meals
+        // Your own plate as a health plan has it; the same as the meals without one.
+        let book = model.fittedMeals(on: days)
         let today = MealDay.stamp(Date(), calendar: .current)
         if let person = HealthNutrition.person(in: model.vault.profiles) {
             // Out of sight while the person has their health numbers hidden (`HealthPlanSettings.numbersHidden`).
@@ -31,7 +34,9 @@ struct HealthWeekSection: View {
                         if access == .readWrite {
                             Toggle("I ate \(entry.title)", isOn: Binding(
                                 get: { book.eaten.contains(entry.id) },
-                                set: { on in Task { note = await model.setEaten(entry, on) } }))
+                                set: { on in
+                                    if on, !model.plateFits.isEmpty { eating = entry } else { Task { note = await model.setEaten(entry, on) } }
+                                }))
                         }
                         Button("Copy \(entry.title) for my diet app") {
                             Self.copy(HealthNutrition.copyText(entry))
@@ -40,6 +45,12 @@ struct HealthWeekSection: View {
                     }
                     if let note {
                         NoticeRow(note)
+                    }
+                    if let entry = eating {
+                        AteThisRows(entry: entry) { share in
+                            eating = nil
+                            if let share { Task { note = await model.setEaten(entry.times(share), true) } }
+                        }
                     }
                 } header: {
                     SectionHeader("\(person.name)'s meals today")

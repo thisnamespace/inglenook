@@ -39,6 +39,7 @@ The three providers differ in what they keep:
 | Reminders | Title, due date, list, person | Same | Same |
 | Memory (saved facts) | The fact | The fact | Same |
 | Meals | The meals planned for the next two weeks and who each is for, and recipes with their ingredients | "Meal and recipe names, no ingredients": each meal with people as labels such as "Child B", and each recipe's name | Ingredients too, if you choose "Everything" |
+| A health plan's goal, with "Use my goal in meal plans" on | For meal ideas: the goal and portion size of each adult who agreed, as Adult 1 and Adult 2 | The same words, once you have agreed to them on a sheet that names the company | The same |
 | Profiles | Names, ages, every tag and notes | "Ages and interests, no names": each person as a label such as "Child B, 9", with likes, dislikes, food, access needs, memberships and every allergy, plus home area, travel and budget | Names and notes too, if you choose "Everything" |
 | Capture (something you paste or share) | All of it | Only the lines with a date, and only after you tap Ask, then Send | All of it, if you choose "All of it" |
 | Photos | Photo ids, dates and labels. Inglenook's own code reads the photos, text in them and places (for duplicates), but no brain is given those | Photo ids, dates and labels. Never the photos, places or text in them | Same as standard. Nothing more is sent to any brain yet |

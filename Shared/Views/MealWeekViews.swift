@@ -152,6 +152,8 @@ struct MealWeekView: View {
     @State private var offset: Int
     @State private var confirmingRepeat = false
     @State private var mealIdeas = InlineAsk()
+    /// The sheet for "Use my goal in meal plans", when the brain or the words have changed.
+    @State private var askingGoal = false
     /// After a lock: the slot that was open, opened again with the dish and swap in it.
     @State private var reopening: KeptMealSlot?
     /// The slot a new dish is being added to, in a sheet.
@@ -252,9 +254,13 @@ struct MealWeekView: View {
             if model.vault.policy.allows(.read, on: .meals), model.brainAvailable(for: .mealIdeas),
                let prompt = MealIdeas.prompt(days: days.filter { $0 >= today }, evenings: eveningsToSay) {
                 Section {
-                    Button("Ask for meal ideas") { mealIdeas.start(prompt, for: .mealIdeas, model: model) }
+                    Button("Ask for meal ideas") {
+                        // A goal goes with it only once this company has been agreed to in these words.
+                        if model.mealGoalNeedsAsking { askingGoal = true } else { mealIdeas.start(prompt, for: .mealIdeas, model: model) }
+                    }
                         .disabled(mealIdeas.isWorking)
                         .hosts(mealIdeas, model: model)
+                        .mealGoalSheet($askingGoal) { mealIdeas.start(prompt, for: .mealIdeas, model: model) }
                     InlineAskRows(ask: mealIdeas)
                 } footer: {
                     FooterText("Asks \(model.brain(for: .mealIdeas).kind.noun) for dinners on the empty days. "
@@ -527,6 +533,7 @@ struct MealSlotEditor: View {
             MealWarningsSection(warnings: dishes.flatMap { MealCheck.warnings(for: $0, in: model.meals, people: model.mealPeople) },
                                 allergyMatters: MealCheck.allergyMatters(for: dishes, people: model.mealPeople))
             VisitorMealSection(day: day, slot: slot)
+            HealthPlatesSection(dishes: dishes)
 
             if !twice.isEmpty {
                 Section {
@@ -547,6 +554,8 @@ struct MealSlotEditor: View {
         .keepsPlaceOnLock { place in
             place.mealWeek = MealWeekPlace(week: day, slot: KeptMealSlot(day: day, slot: slot))
         }
+        // Whether a plate should differ at all may turn on how weight has been going.
+        .task { await model.readHealthPlan() }
         .lookPage()
     }
 }
