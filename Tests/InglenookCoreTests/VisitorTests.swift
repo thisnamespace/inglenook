@@ -342,7 +342,7 @@ import Testing
             return
         }
         #expect(plan.serious.contains { $0.title == "Cheese board" })
-        #expect(vault.visitorDishes(on: saturday, at: .lunch).contains(where: \.isSerious))
+        #expect(vault.visitorDishes(on: saturday, at: .lunch).contains { $0.isSerious })
         #expect(vault.visitorLines(on: saturday).first?.checkAllergies == true)
     }
 
