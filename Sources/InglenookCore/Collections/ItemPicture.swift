@@ -14,11 +14,23 @@ public struct ItemPicture: Codable, Sendable, Hashable, Identifiable {
     public enum From: String, Codable, Sendable, Hashable {
         /// Taken or chosen by you.
         case yourPhoto
+        /// Cut from a catalogue you chose, by its maker's number.
+        case catalogue
+        /// Cut from a photo of a shelf you chose. The photo itself isn't kept.
+        case shelfPhoto
 
         public var words: String {
             switch self {
             case .yourPhoto: "Your photo"
+            case .catalogue: "From a catalogue"
+            case .shelfPhoto: "From a photo of the shelf"
             }
+        }
+
+        /// One this build doesn't know, from a newer one, is taken for your own, so it is never replaced and
+        /// the thing it belongs to is still read.
+        public init(from decoder: Decoder) throws {
+            self = From(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .yourPhoto
         }
     }
 

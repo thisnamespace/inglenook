@@ -51,7 +51,39 @@ public enum Catalogue {
             if found.count == maxEntries { break }
         }
         // Cards, stickers and small figures: "25/165 Pip the badger", "FS-53 Acorn cart", "12 Hollow oak".
-        return found.isEmpty ? shortCodes(in: text) : found
+        if found.isEmpty { found = shortCodes(in: text) }
+        return found.isEmpty ? codesOnTheirOwnLines(in: text) : found
+    }
+
+    /// The fewest codes on lines of their own before the line beside each is taken for its name.
+    static let fewestOwnLines = 3
+
+    /// "Goods wagon", then "4531" on the next line, as under a picture; or the code first and the name after
+    /// it, whichever way more of them are. Only for a catalogue with no code and name on one line.
+    private static func codesOnTheirOwnLines(in text: String) -> [CatalogueEntry] {
+        let lines = text.split(whereSeparator: \.isNewline).map { ProfileText.oneLine(String($0)) }.filter { !$0.isEmpty }
+        func withoutPrice(_ line: String) -> String {
+            line.replacingOccurrences(of: #"£\s?\d{1,5}(?:\.\d{2})?"#, with: "", options: .regularExpression)
+                .trimmingCharacters(in: CharacterSet(charactersIn: " -–:,.#()"))
+        }
+        let codes = lines.map { line -> ProductCode? in
+            let word = withoutPrice(line)
+            return word.contains(" ") || word.count < 3 ? nil : ProductCode(printed: word)
+        }
+        func name(at index: Int) -> String? {
+            guard lines.indices.contains(index), codes[index] == nil else { return nil }
+            let name = withoutPrice(lines[index])
+            return name.filter(\.isLetter).count >= 2 && name.count <= 80 ? name : nil
+        }
+        let own = lines.indices.filter { codes[$0] != nil }
+        let before = own.filter { name(at: $0 - 1) != nil }.count, after = own.filter { name(at: $0 + 1) != nil }.count
+        let step = after > before ? 1 : -1
+        var seen = Set<ProductCode>()
+        let found = own.compactMap { index -> CatalogueEntry? in
+            guard let code = codes[index], let name = name(at: index + step), seen.insert(code).inserted else { return nil }
+            return CatalogueEntry(name: name, code: code, pricePence: CollectionWords.pence(in: lines[index]) ?? CollectionWords.pence(in: lines[index + step]))
+        }
+        return found.count >= fewestOwnLines ? Array(found.prefix(maxEntries)) : []
     }
 
     /// The fewest lines that start with a short code before they are taken for a list of them, so "3 pieces
