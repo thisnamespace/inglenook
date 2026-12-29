@@ -43,7 +43,7 @@ struct VisitorsView: View {
                 AddRow("Name", text: $newName, addLabel: "Add someone who visits", add: add)
                 if let error { NoticeRow(error, kind: .problem) }
             } footer: {
-                FooterText("Kept apart from your family, on this device. No AI sees any of it. A visitor's name you type in Ask goes to a cloud brain as your family's names do.")
+                FooterText("Kept apart from your family, on this device. No AI is shown what you note about them. A visitor's name you type in Ask goes to a cloud brain as your family's names do.")
             }
             .lookRows()
         }
@@ -696,7 +696,9 @@ struct VisitCardSection: View {
                     done = model.getReady(plan.id, adding: plan.toAdd, eating: plan.visit.eating)
                 }
             }
-            NavigationLink { VisitReadyView(visitID: plan.id) } label: { Text("Look and change first") }
+            NavigationLink { VisitReadyView(visitID: plan.id) } label: {
+                Text(plan.toAdd.isEmpty || plan.visit.isReady ? "See what there is to get ready" : "Look and change first")
+            }
             Button("Not now") {
                 done = nil
                 model.update { $0.putAwayVisit(plan.id) }
