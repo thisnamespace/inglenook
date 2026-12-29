@@ -186,8 +186,7 @@ private struct VoiceButtons: View {
     /// Called with what you said once you pause.
     let onSpoken: (String) -> Void
     @Environment(\.scenePhase) private var scenePhase
-    /// What was tapped, to start once Apple's speech model has been downloaded.
-    @State private var wanted = Use.talk
+    @Environment(HomeTalk.self) private var home
 
     private enum Use { case dictate, talk }
 
@@ -249,11 +248,11 @@ private struct VoiceButtons: View {
         }
         // From Siri's "Talk to Inglenook": start listening once Inglenook is unlocked and in front.
         .onChange(of: IntentInbox.shared.startTalking && scenePhase == .active, initial: true) { _, go in
-            guard go else { return }
+            // Looked at again: home's own button may have taken it in this same moment.
+            guard go, IntentInbox.shared.startTalking else { return }
             IntentInbox.shared.startTalking = false
             Task { await begin(.talk) }
         }
-        .modifier(SpeechProblems(speech: speech) { await begin(wanted) })
         // A conversation begun on the home screen's day carries on here, sent from here.
         .onAppear { call.carryOn { talked($0) } }
     }
@@ -263,7 +262,8 @@ private struct VoiceButtons: View {
     }
 
     private func begin(_ use: Use) async {
-        wanted = use
+        // Whatever is in front offers Apple's speech model, and starts this again once it has arrived.
+        home.startAgain = { await begin(use) }
         // The binding and the send outlive this tab being on screen, so the conversation goes on
         // from any tab.
         let text = $text

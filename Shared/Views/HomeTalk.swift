@@ -8,42 +8,114 @@ import SwiftUI
 // went wrong or waits for a tap. The conversation has the words, for whoever wants them. Nothing here is a
 // new way to a brain: what is said goes the way Ask's own Talk button sends it, through the same distress
 // check, consent and shield. You can talk over it (`Interruption`).
+// The Board and To do have the same foot (`asksFromHere`).
 
-/// Whether the next turn is one said on the day, so that asking it doesn't open the conversation.
+/// One window's talking, shared by the foot of every screen in it and by the conversation: what was said,
+/// the words held back by the distress card until the person chooses, and which sheet is in front to show
+/// that card. In memory only, and gone with the window's screens as Inglenook locks.
 @MainActor
+@Observable
 final class HomeTalk {
-    var asking = false
+    /// What was last said to a foot's Talk button. It is answered out loud, so asking it doesn't open the
+    /// conversation on home, whichever screen it was said on.
+    @ObservationIgnored private var said: String?
+    /// Words held back, whoever held them: `HomeTalkSheets` shows the card over whatever is in front.
+    var distressCard: DistressCardRequest?
+    /// The sheets that are up and can show the card and the consent sheet, the one in front last. With
+    /// none, the screens under them do.
+    fileprivate(set) var sheets: [UUID] = []
+    /// What to start once Apple's speech model has arrived. Set by whoever began.
+    @ObservationIgnored var startAgain: (@MainActor () async -> Void)?
+
+    func saying(_ words: String) {
+        said = words.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Whether this question was said to a foot's Talk button, and not asked in the conversation.
+    func wasSaid(_ question: String) -> Bool { said == question }
 }
 
-/// The foot of the day: Talk, which says how the conversation stands while there is one, and the way to
-/// its words.
+/// Keeps one window's `HomeTalk`, and shows what talking may have to ask. Over all the tabs, so it can
+/// show whichever is in front, and over a screen opened from one while a conversation carries on.
+struct TalksInThisWindow: ViewModifier {
+    @State private var talk = HomeTalk()
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(HomeTalkSheets(isSheet: false))
+            .environment(talk)
+    }
+}
+
+extension View {
+    /// For the content of a sheet that can be up while a conversation goes on. The screens underneath
+    /// can't show the distress card or the consent sheet over it, so it shows them itself.
+    func talksInFront() -> some View { modifier(HomeTalkSheets(isSheet: true)) }
+}
+
+/// What talking and asking may have to show on the screen: the distress card, the consent sheet before a
+/// first send, and why the microphone can't listen. Shown once, by whatever is in front: the last sheet
+/// to come up that has this, or the screens under them all. As a sheet goes, the next one takes over, so
+/// a card that is waiting is never lost with it.
+private struct HomeTalkSheets: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(HomeTalk.self) private var talk
+    let isSheet: Bool
+    @State private var id = UUID()
+
+    private var isInFront: Bool { isSheet ? talk.sheets.last == id : talk.sheets.isEmpty }
+
+    func body(content: Content) -> some View {
+        content
+            // Each on a view of its own: two sheets on one view get in each other's way.
+            .background {
+                Color.clear.cloudConsentSheet(for: .ask, model: model, when: isInFront)
+            }
+            .background {
+                Color.clear.sheet(item: card) { card in DistressCardView(carryOn: card.carryOn) }
+            }
+            .onAppear {
+                if isSheet, !talk.sheets.contains(id) { talk.sheets.append(id) }
+            }
+            .onDisappear { talk.sheets.removeAll { $0 == id } }
+            // Held words stay in memory only, and not past a lock.
+            .onChange(of: model.state) { _, state in if state != .unlocked { talk.distressCard = nil } }
+            #if os(iOS)
+            .modifier(SpeechProblems(speech: HandsFreeCall.shared.speech, isInFront: isInFront) { await talk.startAgain?() })
+            // The one thing that needs the screen before there is an answer: said, or whoever isn't looking
+            // would hear nothing at all. Once, by the screens under the sheets.
+            .onChange(of: model.consentRequest != nil) { _, asks in
+                guard asks, !isSheet, HandsFreeCall.shared.isOn else { return }
+                AnswerSpeaker.shared.wait("There's a question on the screen to answer first.", voice: model.vault.voice)
+            }
+            #endif
+    }
+
+    /// The card, for the one in front only. One that has gone behind can't put it away.
+    private var card: Binding<DistressCardRequest?> {
+        Binding(get: { isInFront ? talk.distressCard : nil }, set: { if isInFront { talk.distressCard = $0 } })
+    }
+}
+
+/// The foot of home, the Board and To do: Talk, which says how the conversation stands while there is one,
+/// and the way to its words.
 struct HomeTalkBar: View {
     @Environment(AppModel.self) private var model
+    @Environment(HomeTalk.self) private var talk
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
-    let talk: HomeTalk
+    /// Home's own takes up Siri's "Talk to Inglenook", so that it starts once. With no brain it is Quick
+    /// add, which the other screens have buttons of their own for.
+    var isHome = false
     let openConversation: () -> Void
-    /// Words held back by the distress card until the person chooses.
-    @State private var distressCard: DistressCardRequest?
+    @State private var id = UUID()
 
     private var name: String { model.vault.app.assistantName ?? AssistantName.standard }
 
     var body: some View {
         HStack(spacing: 10) {
             mainButton
-            Button(action: openConversation) {
-                Image(systemName: "bubble.left.and.text.bubble.right")
-                    .font(.title3)
-                    .foregroundStyle(Brand.tileInk)
-                    // Grows with the symbol, which is wider than the tile at the largest text.
-                    .padding(.horizontal, typeSize.isAccessibilitySize ? 12 : 0)
-                    .frame(minWidth: 54, minHeight: 50, maxHeight: typeSize.isAccessibilitySize ? .infinity : 50)
-                    .background(Brand.tileWash, in: .rect(cornerRadius: 14))
-                    .contentShape(.rect(cornerRadius: 14))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(model.exchanges.isEmpty ? "Type to \(name)" : "Open the conversation")
-            .accessibilityIdentifier("home-conversation")
+            if hasConversationButton { conversationButton }
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: 640)
@@ -52,33 +124,52 @@ struct HomeTalkBar: View {
         .frame(maxWidth: .infinity)
         .background(Brand.page)
         .overlay(alignment: .top) { Divider() }
-        .cloudConsentSheet(for: .ask, model: model)
-        .sheet(item: $distressCard) { card in DistressCardView(carryOn: card.carryOn) }
-        // Held words stay in memory only, and not past a lock.
-        .onChange(of: model.state) { _, state in if state != .unlocked { distressCard = nil } }
         #if os(iOS)
-        .modifier(SpeechProblems(speech: HandsFreeCall.shared.speech) { await begin() })
         // From Siri's "Talk to Inglenook": start listening once Inglenook is unlocked and in front.
         .onChange(of: IntentInbox.shared.startTalking && scenePhase == .active, initial: true) { _, go in
-            guard go else { return }
+            // Looked at again: the conversation's own button may have taken it in this same moment.
+            guard isHome, go, IntentInbox.shared.startTalking else { return }
             IntentInbox.shared.startTalking = false
             guard model.brainAvailable else { return }
             Task { await begin() }
         }
-        // A conversation begun on the other side of the screen carries on here, sent from here: the
-        // distress card has to have somewhere to show.
+        // A conversation begun on another screen carries on here, sent from here.
         .onAppear {
-            HandsFreeCall.shared.hasOwnButton = true
+            HandsFreeCall.shared.ownButton(id, isOnScreen: true)
             HandsFreeCall.shared.carryOn { said($0) }
         }
-        .onDisappear { HandsFreeCall.shared.hasOwnButton = false }
-        // The one thing that needs the screen before there is an answer: said, or whoever isn't looking
-        // would hear nothing at all.
-        .onChange(of: model.consentRequest != nil) { _, asks in
-            guard asks, HandsFreeCall.shared.isOn else { return }
-            AnswerSpeaker.shared.wait("There's a question on the screen to answer first.", voice: model.vault.voice)
+        .onDisappear { HandsFreeCall.shared.ownButton(id, isOnScreen: false) }
+        // Back from a sheet, such as Ask over the Board, whose conversation sent what was said while it
+        // was up.
+        .onChange(of: talk.sheets) { old, new in
+            if new.count < old.count { HandsFreeCall.shared.carryOn { said($0) } }
         }
         #endif
+    }
+
+    /// Not where the main button opens the conversation already.
+    private var hasConversationButton: Bool { model.brainAvailable || isHome }
+
+    private var conversationButton: some View {
+        let waiting = model.pending.count
+        // One under the other at the largest text, so Talk keeps its room.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 5))
+        return Button(action: openConversation) {
+            layout {
+                Image(systemName: "bubble.left.and.text.bubble.right").font(.title3)
+                // The changes waiting for a tap, which only the conversation or home can take.
+                if waiting > 0 { Text("\(waiting)").font(.headline).monospacedDigit() }
+            }
+            .foregroundStyle(Brand.tileInk)
+            // Grows with the symbol, which is wider than the tile at the largest text.
+            .padding(.horizontal, typeSize.isAccessibilitySize || waiting > 0 ? 12 : 0)
+            .frame(minWidth: 54, minHeight: 50, maxHeight: typeSize.isAccessibilitySize ? .infinity : 50)
+            .background(Brand.tileWash, in: .rect(cornerRadius: 14))
+            .contentShape(.rect(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(ConversationButton.label(started: !model.exchanges.isEmpty, waiting: waiting, assistant: name))
+        .accessibilityIdentifier("home-conversation")
     }
 
     #if os(iOS)
@@ -109,7 +200,7 @@ struct HomeTalkBar: View {
             .accessibilityHint(on ? "" : "Starts listening. A pause sends what you said, and the answer is read aloud")
             .accessibilityIdentifier("home-talk")
         } else {
-            quickAdd
+            withNoBrain
         }
         #else
         if model.brainAvailable {
@@ -117,21 +208,29 @@ struct HomeTalkBar: View {
                 .buttonStyle(CollectionFootButtonStyle(prominent: true))
                 .accessibilityIdentifier("home-talk")
         } else {
-            quickAdd
+            withNoBrain
         }
         #endif
     }
 
     /// No brain can run here, so there is nobody to talk to: a typed line still becomes an event (rule 12).
-    private var quickAdd: some View {
-        Button("Quick add", systemImage: "plus", action: openConversation)
-            .buttonStyle(CollectionFootButtonStyle(prominent: true))
-            .accessibilityHint("Type an event, and Inglenook reads the date and time")
-            .accessibilityIdentifier("home-talk")
+    /// On the other screens it is only there for a thread another feature's brain began.
+    @ViewBuilder private var withNoBrain: some View {
+        if isHome {
+            Button("Quick add", systemImage: "plus", action: openConversation)
+                .buttonStyle(CollectionFootButtonStyle(prominent: true))
+                .accessibilityHint("Type an event, and Inglenook reads the date and time")
+                .accessibilityIdentifier("home-talk")
+        } else {
+            Button("Back to your conversation", systemImage: "bubble.left", action: openConversation)
+                .buttonStyle(CollectionFootButtonStyle(prominent: true))
+                .accessibilityIdentifier("home-talk")
+        }
     }
 
     #if os(iOS)
     private func begin() async {
+        talk.startAgain = { await begin() }
         await HandsFreeCall.shared.begin { said($0) }
     }
 
@@ -140,11 +239,11 @@ struct HomeTalkBar: View {
         // Ask's box writes what it hears into the question being typed. Said, it isn't being typed.
         if model.askDraft == words { model.askDraft = "" }
         let send: () -> Void = {
-            talk.asking = true
+            talk.saying(words)
             model.sayAloud(words)
         }
         if let card = DistressCardRequest.holding(words, send: send) {
-            distressCard = card
+            talk.distressCard = card
             AnswerSpeaker.shared.speak(DistressCard.aloud, voice: model.vault.voice, plainly: true)
         } else {
             send()
@@ -157,13 +256,15 @@ struct HomeTalkBar: View {
 /// Apple's speech model to download, and why the microphone can't listen: said wherever talking starts.
 struct SpeechProblems: ViewModifier {
     let speech: SpeechInput
+    /// Said once, by whatever is in front.
+    let isInFront: Bool
     /// What to start once the model has arrived.
     let retry: @MainActor () async -> Void
 
     func body(content: Content) -> some View {
         content
             .alert("Download Apple's speech model?", isPresented: Binding(
-                get: { speech.phase == .needsModel },
+                get: { isInFront && speech.phase == .needsModel },
                 set: { if !$0 { speech.dismissProblem() } }
             )) {
                 Button("Download") { Task { await speech.downloadModel(); await retry() } }
@@ -172,7 +273,7 @@ struct SpeechProblems: ViewModifier {
                 Text("To turn speech into text on this iPhone, iOS needs Apple's speech model for your language. iOS downloads it from Apple once. No audio or text is sent, and after that it works offline.")
             }
             .alert("Can't listen", isPresented: Binding(
-                get: { if case .unavailable = speech.phase { true } else { false } },
+                get: { if isInFront, case .unavailable = speech.phase { true } else { false } },
                 set: { if !$0 { speech.dismissProblem() } }
             )) {
                 Button("OK") { speech.dismissProblem() }

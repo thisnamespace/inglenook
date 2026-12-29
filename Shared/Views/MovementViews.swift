@@ -75,7 +75,7 @@ struct MovementView: View {
                 if !model.standingOn { SourceSettingsLink(id: .healthStanding) { Text("Standing is off") } }
                 HowThisWorksLink(paragraphs: [
                     "The figures come from Apple Health, on this device. They are read when you look and never kept, and they are never on the Board, a widget, the Lock Screen or anyone else's device.",
-                    "You can ask in Ask, such as \u{201C}How am I doing this week?\u{201D} Inglenook answers that itself. For anything it can't, only Apple's on-device brain is shown the figures, and an answer with them in it can't change anything.",
+                    "You can ask in the conversation, such as \u{201C}How am I doing this week?\u{201D} Inglenook answers that itself. For anything it can't, only Apple's on-device brain is shown the figures, and an answer with them in it can't change anything.",
                     "Those answers are cleared when Inglenook locks, whatever you chose under Keep conversations for.",
                     "Nudges are planned each time you open Inglenook. Health can't be read while your phone is locked, so a nudge may come after you've reached your goal.",
                     "Your goal and nudges are listed in Settings, What Inglenook knows, where you can delete them."
@@ -292,7 +292,7 @@ struct MovementSourceSection: View {
             if let note = model.movement.note { NoticeRow(note, kind: .warning) }
             if isOn { NavigationLink("Steps and standing") { MovementView() } }
         } footer: {
-            FooterText("Shows on the home screen and in Ask while it is on. Only Apple's on-device brain can be shown it, when you ask. No other brain ever sees it.")
+            FooterText("Shows on Home and in the conversation while it is on. Only Apple's on-device brain can be shown it, when you ask. No other brain ever sees it.")
         }
         .lookRows()
     }

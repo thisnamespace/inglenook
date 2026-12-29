@@ -8,16 +8,21 @@ import SwiftUI
 
 /// The stage: what is being talked about, with a Show menu to choose something yourself. A choice
 /// made here wins over the next answer (`StageFollower`).
-struct StagePane: View {
+struct StagePane<Foot: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(HomeDoor.self) private var door
     @Binding var follower: StageFollower
+    /// What sits at the foot of what is shown: the Talk button, where the conversation isn't beside it.
+    @ViewBuilder let foot: Foot
     /// Today's own screen, whole, from the Show menu: the stage is in its place on the tab.
     @State private var showingToday = false
 
     var body: some View {
         NavigationStack {
             StageContent(view: follower.showing, show: { follower.tapped($0) })
+                // Inside the stack, so what scrolls keeps room for it. Around the stack, the end of a short
+                // day sat under it, out of reach (Michael's iPhone, 29 Dec 2026).
+                .safeAreaInset(edge: .bottom, spacing: 0) { foot }
                 .navigationTitle(StageTitle.words(follower.showing, model: model))
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
@@ -47,7 +52,7 @@ struct StagePane: View {
                 .settingsWithinReach()
         }
         .sheet(isPresented: $showingToday) {
-            TodayInFull()
+            TodayInFull().talksInFront()
         }
     }
 
@@ -361,9 +366,10 @@ struct OpensEvents: ViewModifier {
                 }
             }) { event in
                 EventDetailView(event: event, onEdit: model.canChange(event) ? { editAfterViewing = event } : nil)
+                    .talksInFront()
             }
             .sheet(item: $editor) { seed in
-                EventEditorView(seed: seed)
+                EventEditorView(seed: seed).talksInFront()
             }
     }
 }

@@ -9,7 +9,7 @@ import UIKit
 /// Settings writes it, so nothing is on that wasn't chosen (rules 1 and 3) and iOS asks for
 /// calendars, reminders and notifications at the moment each is switched on. Nothing is ticked in
 /// advance, and whose a calendar is is only suggested until Continue (Michael's decisions, 24 Dec
-/// 2026). Finishing puts the first-run list on Today away. Closing part-way leaves it there.
+/// 2026). Finishing puts the first-run list on Home away. Closing part-way leaves it there.
 ///
 /// Opened from Settings it is the list of answers, each opening its own question, so changing one
 /// doesn't mean walking all six.
@@ -97,7 +97,7 @@ struct OnboardingView: View {
                     }
                 } else if step != .done {
                     ToolbarItem(placement: .confirmationAction) {
-                        // Leaves the first-run list on Today, to carry on from there.
+                        // Leaves the first-run list on Home, to carry on from there.
                         Button("Finish later") { dismiss() }
                     }
                 }
@@ -212,7 +212,7 @@ struct OnboardingView: View {
         if single { return "Done" }
         switch step {
         case .welcome: return "Get started"
-        case .done: return "Open Today"
+        case .done: return "Open Home"
         default: return "Continue"
         }
     }

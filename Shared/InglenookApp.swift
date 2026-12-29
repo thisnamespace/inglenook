@@ -260,7 +260,7 @@ struct RootView<Unlocked: View>: View {
     @ViewBuilder private var content: some View {
         switch model.state {
         case .unlocked:
-            unlocked()
+            unlocked().modifier(TalksInThisWindow())
         case .locked, .unlocking, .failed:
             LockView()
         }
@@ -314,6 +314,12 @@ private struct WindowTabs: View {
 
     private var selection: Binding<AppTab> { Bindable(window).selected }
 
+    /// Shows the conversation itself, the way a question handed over does: Home may be on the day.
+    private func openConversation() {
+        window.selected = .ask
+        if IntentInbox.shared.pendingAsk == nil { IntentInbox.shared.pendingAsk = .onlyOpens }
+    }
+
     var body: some View {
         // A tab bar on iPhone; a sidebar on iPad and Mac.
         TabView(selection: selection) {
@@ -355,11 +361,11 @@ private struct WindowTabs: View {
         .focusedSceneValue(\.findRequest, $findRequest)
         // The speaking mark floats above every tab while an answer is read aloud.
         .overlay(alignment: .topTrailing) {
-            SpeakingMarkOverlay { window.selected = .ask }
+            SpeakingMarkOverlay(openAsk: openConversation)
         }
         #if os(iOS)
         // A hands-free conversation carries on from any tab, like a call, with a bar to end it.
-        .handsFreeCall { window.selected = .ask }
+        .handsFreeCall(openAsk: openConversation)
         #endif
         // Siri handed over an event to add: show Ask, which picks it up.
         .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in

@@ -110,10 +110,12 @@ struct TipText: View {
 /// A section header drawn by Inglenook, in `Brand.inkMuted` as the brand asks, the same colour as a
 /// footer. Every header Inglenook draws uses this, on a sheet too, so they all read alike. It is a
 /// fixed colour, not the hierarchical `.secondary`, which resolves against the system's grey.
+/// Over a card on the home screen it is in ink, as the other headings there are.
 struct SectionHeader: View {
+    @Environment(\.headingInInk) private var headingInInk
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).foregroundStyle(Brand.inkMuted) }
+    var body: some View { Text(text).foregroundStyle(headingInInk ? Color.primary : Brand.inkMuted) }
 }
 
 /// A label and its value, used instead of LabeledContent, whose grey value fails the audit. The

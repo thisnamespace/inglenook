@@ -31,10 +31,10 @@ public enum ExtraSupportFeature: String, Codable, Sendable, CaseIterable, Identi
         case .keepAsking: "A check-in can ask again every few minutes until you answer, up to its last ask."
         case .ladder: "From the second ask, a check-in can say its words aloud in place of the sound, then say them twice and ask more often."
         case .routines: "A check-in can be a list of steps, such as Medication, Breakfast, Teeth, shown one at a time."
-        case .nowView: "A button on Today that shows only what is on, the one thing to do, and what is next."
-        case .roughDay: "A button on Today that offers to move what can wait to tomorrow."
+        case .nowView: "Under More on Home: only what is on, the one thing to do, and what is next."
+        case .roughDay: "A button on Home that offers to move what can wait to tomorrow."
         case .learning: "From five entries up, Inglenook shows what it has counted, such as how long a task usually takes, and may offer one change to when a check-in asks. You choose."
-        case .breakDown: "With a brain chosen: a to-do can be broken into small steps, and Ask can sort everything on your mind into tasks. Each one waits for you to confirm it."
+        case .breakDown: "With a brain chosen: a to-do can be broken into small steps, and Inglenook can sort everything on your mind into tasks. Each one waits for you to confirm it."
         case .sitWithMe: "A timed session for one task. Inglenook counts down, can speak at the points you choose, and asks whether it is done at the end. With a brain chosen, \u{201C}I'm stuck\u{201D} asks it for the next small step."
         }
     }

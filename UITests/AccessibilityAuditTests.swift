@@ -55,8 +55,7 @@ final class AccessibilityAuditTests: XCTestCase {
                    app.tabBars.firstMatch.frame.intersects(element.frame) {
                     return true
                 }
-                // The same for a row under the Ask bar, which fades into the system's scroll edge
-                // effect at the foot of the screen.
+                // The same for a row under the bar with Talk at the foot of the screen.
                 if issue.auditType == .contrast, let element = issue.element, self.underAskBar(element, in: app) {
                     return true
                 }
@@ -197,12 +196,11 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Shared outside the family"].waitForExistence(timeout: 5))
     }
 
-    /// True when a row has scrolled under the Ask bar at the foot of Today, To do or the Board.
-    /// The row fades out behind the bar's glass and the system's scroll edge effect, so the audit
-    /// samples them as the row's background, as it does under the tab bar: that is where the list
-    /// is scrolled to, not the row's colours. "Today, with meals" and "Board, with meals" hit it
-    /// on an iPad mini (25 Dec 2026). The bar runs from 8 points above its button to the foot of
-    /// the window.
+    /// True when a row has scrolled under the bar with Talk at the foot of home, Today, To do or the
+    /// Board. The row is behind the bar, so the audit samples the bar as the row's background, as it
+    /// does under the tab bar: that is where the list is scrolled to, not the row's colours. "Today,
+    /// with meals" and "Board, with meals" hit it on an iPad mini (25 Dec 2026). The bar runs from 10
+    /// points above its buttons to the foot of the window. Its own buttons are never let off.
     @MainActor
     private func underAskBar(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         let window = app.windows.firstMatch.frame
@@ -210,11 +208,11 @@ final class AccessibilityAuditTests: XCTestCase {
         // it failed on an iPhone, 26 Dec 2026).
         let field = (app.textViews.allElementsBoundByIndex + app.textFields.allElementsBoundByIndex)
             .first { $0.exists && $0.frame.minY > window.midY && $0.frame.width > 120 }
-        let button = app.buttons.matching(NSPredicate(
-            format: "label BEGINSWITH 'Ask Inglenook' OR label == 'Carry on in Ask'")).firstMatch
+        if ["home-talk", "home-conversation"].contains(element.identifier) { return false }
+        let button = app.buttons["home-talk"].firstMatch
         let bar: XCUIElement
-        if button.exists, button.frame.width > 120 { bar = button } else if let field { bar = field } else { return false }
-        let area = CGRect(x: window.minX, y: bar.frame.minY - 8, width: window.width, height: window.maxY - bar.frame.minY + 8)
+        if button.exists { bar = button } else if let field { bar = field } else { return false }
+        let area = CGRect(x: window.minX, y: bar.frame.minY - 10, width: window.width, height: window.maxY - bar.frame.minY + 10)
         return area.intersects(element.frame) && element.frame != bar.frame
     }
 
@@ -345,14 +343,14 @@ final class AccessibilityAuditTests: XCTestCase {
         }
         let chosen = app.staticTexts["You're set up"].firstMatch
         XCTAssertTrue(chosen.waitForExistence(timeout: 3), "The walk-through doesn't end with what was chosen")
-        // "Today is ready." is the footer under the day, near the list's end, where the audit's
+        // "Home is ready." is the footer under the day, near the list's end, where the audit's
         // stepped text size calls it clipped before its row catches up. A screenshot on an iPad
         // mini at this size shows it whole (25 Dec 2026), as with Continue above.
         try auditAtLargeText(app, "What was chosen", into: &findings) {
             // And the calendars-off line, seen whole on an iPhone 17 Pro at this size (26 Dec 2026).
-            // And Open Today, the same button as Continue under another label, seen whole on the
+            // And Open Home, the same button as Continue under another label, seen whole on the
             // 13-inch iPad at this size (28 Dec 2026).
-            $0 != "Today is ready." && $0 != "Open Today"
+            $0 != "Home is ready." && $0 != "Open Home"
                 && !$0.hasPrefix("Calendars are off, so Inglenook has no day")
         }
 
@@ -1131,7 +1129,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
         backToSettings()
         openFromSettings("Meals")
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today shows'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Meals to show'")).firstMatch, in: app)
         tapWhenVisible(app.buttons["Robin's"].firstMatch, in: app)
         settle(app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Recipes'")).firstMatch, in: app)
@@ -1808,7 +1806,7 @@ final class AccessibilityAuditTests: XCTestCase {
             if issue.auditType == .contrast, let element = issue.element {
                 let bars = app.tabBars.allElementsBoundByIndex + app.navigationBars.allElementsBoundByIndex
                 if bars.contains(where: { $0.frame.intersects(element.frame) }) { return true }
-                // And the Ask bar at the foot of Today, To do and the Board.
+                // And the bar with Talk at the foot of home, To do and the Board.
                 if self.underAskBar(element, in: app) { return true }
             }
             if issue.element == nil, issue.auditType == .elementDetection || issue.auditType == .textClipped { return true }
@@ -1867,7 +1865,7 @@ final class AccessibilityAuditTests: XCTestCase {
                    app.tabBars.firstMatch.frame.intersects(element.frame) {
                     return true
                 }
-                // And the Ask bar above it, as in the other audits: "Sit with me" and "Rough day?" sit
+                // And the bar with Talk above it, as in the other audits: "Sit with me" and "Rough day?" sit
                 // under it on an iPhone, and failed in plain ink (27 Dec 2026).
                 if issue.auditType == .contrast, let element = issue.element, self.underAskBar(element, in: app) { return true }
                 // Today's count under the check-ins, "0 of 1 done". On an iPad mini the audit fails

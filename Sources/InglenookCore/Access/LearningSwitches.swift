@@ -3,7 +3,7 @@ import Foundation
 /// Where a fact Inglenook learns came from (rule 6). Each has its own switch in Settings,
 /// What Inglenook knows.
 public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, CaseIterable, Hashable {
-    /// The brain, answering your questions in Ask.
+    /// The brain, answering your questions in the conversation.
     case ask
     case skills
     case email
@@ -38,7 +38,7 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
 
     public var name: String {
         switch self {
-        case .ask: "Questions in Ask"
+        case .ask: "Questions in the conversation"
         case .skills: "Skills"
         case .email: "Email"
         case .claudeApp: "Answers pasted from the Claude app"
@@ -55,7 +55,7 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
     /// Lower case, for "Learned from …".
     public var phrase: String {
         switch self {
-        case .ask: "a question in Ask"
+        case .ask: "a question in the conversation"
         case .skills: "a skill"
         case .email: "an email"
         case .claudeApp: "an answer pasted from the Claude app"
@@ -82,7 +82,7 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
 public enum LearningMode: String, Codable, Sendable, CaseIterable, Hashable {
     case off
     case askMe
-    /// Saves the fact, then shows it in Ask with Undo.
+    /// Saves the fact, then shows it in the conversation with Undo.
     case learnAndShow
 
     public var label: String {

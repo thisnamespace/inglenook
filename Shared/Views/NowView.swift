@@ -89,7 +89,7 @@ struct NowView: View {
                         }
                     }
 
-                    Text("Everything else is on Today.")
+                    Text("Everything else is on Home.")
                         .font(.footnote)
                         .foregroundStyle(Brand.inkMuted)
                         .multilineTextAlignment(.center)

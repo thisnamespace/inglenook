@@ -192,7 +192,7 @@ public enum WebSearch {
         case notAgreed
     }
 
-    /// Why a search with `brain`, the brain chosen for Ask, can't run now, or nil when it can.
+    /// Why a search with `brain`, the brain chosen for Questions, can't run now, or nil when it can.
     public static func problem(_ settings: WebSearchSettings, brain: BrainKind, on: Bool, hasKey: Bool, now: Date = Date(),
                                calendar: Calendar = .current) -> String? {
         guard on, settings.agreedAt != nil else { return "Web search is off. Switch it on in Settings, Connections, Web search." }
@@ -201,7 +201,7 @@ public enum WebSearch {
         }
         guard brain == settings.kind else {
             let before = provider(settings.kind) ?? settings.kind.name, after = provider(brain) ?? brain.name
-            return "Web search was switched on for \(searcher(settings.kind) ?? settings.kind.name), so searches went to \(before). Ask now uses \(name), so they would go to \(after). Switch web search on again for \(name) in Settings, Connections, Web search."
+            return "Web search was switched on for \(searcher(settings.kind) ?? settings.kind.name), so searches went to \(before). Questions now go to \(name), so searches would go to \(after). Switch web search on again for \(name) in Settings, Connections, Web search."
         }
         guard hasKey else { return "Add your \(name) key in Settings, Brain." }
         guard settings.left(on: now, calendar: calendar) > 0 else {
@@ -234,7 +234,7 @@ public enum WebSearch {
         "Search: " + search.text
     }
 
-    /// The request to the provider of `brain`, the brain chosen for Ask, with its web search tool.
+    /// The request to the provider of `brain`, the brain chosen for Questions, with its web search tool.
     /// Pure, so tests can check exactly what goes: only the cleaned search, the fixed instructions
     /// and the country.
     /// - Parameter paused: Claude only: the content of a reply that stopped with `pause_turn`, sent back as it came.

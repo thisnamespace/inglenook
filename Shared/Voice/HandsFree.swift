@@ -41,9 +41,16 @@ final class HandsFreeCall {
     /// The microphone, shared with the buttons in Ask's box so they show what's being heard.
     let speech = SpeechInput()
 
-    /// The screen in front has a button of its own that says how the conversation stands and ends it, so
-    /// the bar over the tabs isn't there as well.
-    var hasOwnButton = false
+    /// The screens showing a button of their own that says how the conversation stands and ends it. Each
+    /// one by itself, not a yes or no: as one tab takes another's place, the new one can come on screen
+    /// before the old one says it has gone.
+    private var ownButtons: Set<UUID> = []
+    /// The screen in front has such a button, so the bar over the tabs isn't there as well.
+    var hasOwnButton: Bool { !ownButtons.isEmpty }
+
+    func ownButton(_ id: UUID, isOnScreen: Bool) {
+        if isOnScreen { ownButtons.insert(id) } else { ownButtons.remove(id) }
+    }
 
     /// The mic is turning speech into text in Ask's box. Not a conversation: nothing is sent and
     /// nothing is read aloud. Here because there is one microphone, so starting either ends the other.
@@ -387,7 +394,7 @@ struct HandsFreeBar: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Opens Ask")
+            .accessibilityHint("Opens the conversation")
             Button {
                 Task { await call.end() }
             } label: {

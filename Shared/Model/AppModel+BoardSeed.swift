@@ -13,6 +13,10 @@ enum BoardSeed {
     /// calendar marked Only me, to see that the Board names no clash with it.
     static let onlyMeCall = isOn && ProcessInfo.processInfo.arguments.contains("-InglenookSeedOnlyMe")
 
+    /// "-InglenookSeedQuiet" beside it is a day with nothing on, one late to-do, no meals and no weather:
+    /// the short screens a full day never shows (Michael's own home, 29 Dec 2026).
+    static let isQuiet = isOn && ProcessInfo.processInfo.arguments.contains("-InglenookSeedQuiet")
+
     /// "-InglenookBoardShow tomorrow" opens the Board scrolled to that part: today, tomorrow, meals or people. "week" opens the week.
     static var partToShow: String? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -53,6 +57,11 @@ enum BoardSeed {
         vault.weekCycle.on = true
         if hasBills { vault.due = billNotes }
         if hasExtras { vault = extras(vault, now: now) }
+        if isQuiet {
+            vault.meals = .empty
+            vault.stars = StarBook()
+            vault.weekCycle.on = false
+        }
         return vault
     }
 
@@ -132,6 +141,10 @@ enum BoardSeed {
                         isAllDay: allDay, calendarID: who.map { "seed-\($0.lowercased())" } ?? "seed-family",
                         calendarTitle: who ?? "Home", location: place, person: who)
         }
+        if isQuiet {
+            return [event("market", "Farmers' market", tomorrow, minutes: 24 * 60, who: nil, allDay: true),
+                    event("meter", "Meter reading", next(8), minutes: 60, who: nil)]
+        }
         return [
             event("bins", "Recycling goes out", today, minutes: 24 * 60, who: nil, allDay: true),
             event("swim", "Swimming lesson", soon(-15), minutes: 60, who: "Pip", place: "Leisure centre"),
@@ -157,6 +170,7 @@ enum BoardSeed {
                            listID: who.map { "seed-\($0.lowercased())" } ?? "seed-family", listTitle: who ?? "Home",
                            person: who, repeats: repeats)
         }
+        if isQuiet { return [item("form", "Sign the school trip form", who: "Ella", days: -20)] }
         return [
             item("fish", "Feed the fish", who: "Pip", repeats: .daily),
             item("room", "Tidy your room", who: "Pip", repeats: .weekly),

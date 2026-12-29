@@ -337,7 +337,7 @@ struct GiftPersonView: View {
                 }
             }
         } footer: {
-            FooterText("Today reminds you, only inside Inglenook, 3 weeks before a birthday and from the middle of November for Christmas. Birthdays in your calendar count too.")
+            FooterText("Home reminds you 3 weeks before a birthday, and from the middle of November for Christmas. Nothing shows outside Inglenook. Birthdays in your calendar count too.")
         }
         .lookRows()
     }

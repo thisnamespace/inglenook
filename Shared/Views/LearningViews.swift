@@ -313,7 +313,7 @@ struct CheckInKnownView: View {
                 } header: {
                     SectionHeader("Days")
                 } footer: {
-                    FooterText("Tap a day to add a note, correct it or delete it. A deleted day stays as Not marked, since every due day has one line. Today's answer is taken back with Undo on Today.")
+                    FooterText("Tap a day to add a note, correct it or delete it. A deleted day stays as Not marked, since every due day has one line. Today's answer is taken back with Undo on Home.")
                 }
                 .lookRows()
 

@@ -177,7 +177,7 @@ struct KeptThreadTests {
 
     @Test func listedInWhatInglenookKnows() {
         #expect(Self.thread.listings == [
-            "A conversation in Ask, 1 question, starting \u{201C}What's on Saturday?\u{201D}",
+            "A conversation, 1 question, starting \u{201C}What's on Saturday?\u{201D}",
             "1 change waiting for your tap"
         ])
         #expect(KeptThread(touchedAt: Self.touched).isEmpty)

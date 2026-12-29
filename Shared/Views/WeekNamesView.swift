@@ -16,7 +16,7 @@ struct WeekNamesView: View {
                     set: { on in model.setWeekCycle { $0.on = on } }))
                 FamilySettingNote(.weekNames)
             } footer: {
-                FooterText("For a two-week timetable or shared care. The name shows beside the date on Today and the Board.")
+                FooterText("For a two-week timetable or shared care. The name shows beside the date on the Board, and when you open Today in full.")
             }
             .lookRows()
 

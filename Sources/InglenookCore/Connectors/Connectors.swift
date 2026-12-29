@@ -182,7 +182,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [FoodLabels.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .webSearch, name: "Web search",
-            reads: "Nothing of yours. What you ask to look up, in Ask, hands-free or a skill, cleaned on this device first: names become \"a 9-year-old who likes swimming\", and addresses, postcodes, phone numbers, emails, dates of birth and account numbers are taken out",
+            reads: "Nothing of yours. What you ask to look up, in the conversation, hands-free or in a skill, cleaned on this device first: names become \"a 9-year-old who likes swimming\", and addresses, postcodes, phone numbers, emails, dates of birth and account numbers are taken out",
             writes: "In the Sent log, the exact text of each search and the kinds of detail taken out, kept for 30 days",
             // Only the cleaned search goes, to the one company agreed to: the brain chosen for Ask
             // on the user's key. A search's guard allows only that brain's host (`Vault.webSearchGuard`).
@@ -237,7 +237,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .weather, name: "Weather",
-            reads: "The week's forecast for your area: home if you save it in Settings, Travel, or the home area in Settings, People. In Ask, any other place you ask about",
+            reads: "The week's forecast for your area: home if you save it in Settings, Travel, or the home area in Settings, People. In the conversation, any other place you ask about",
             writes: "Nothing. The forecast is kept in memory only, while Inglenook is open",
             // WeatherKit makes the request itself, as MapKit does, so there is no host for NetworkGuard
             // (rule 1 names Apple Weather). Apple gets the area, to about a kilometre. Each look-up goes

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The Ask tab: the conversation at full size. It is the main way in: Siri, a Shortcut, "Break this
 /// down", the Go menu and the speaking mark all open it, and with no brain it is Quick add (rule 12).
-/// The bar at the foot of Today, To do and the Board opens the same `AskPage` in a sheet (`AskSheet`).
+/// The conversation button at the foot of To do and the Board opens the same `AskPage` in a sheet (`AskSheet`).
 struct AskView: View {
     var body: some View {
         NavigationStack {
@@ -15,10 +15,11 @@ struct AskView: View {
     }
 }
 
-/// Ask, whole: the thread or Quick add, its toolbar and its consent sheet. The Ask tab and the
-/// sheet over another screen both show this and nothing else, so the two can't drift apart.
+/// Ask, whole: the thread or Quick add, and its toolbar. The Ask tab and the sheet over another screen
+/// both show this and nothing else, so the two can't drift apart. The consent sheet and the distress card
+/// are shown by whatever is in front (`HomeTalkSheets`).
 struct AskPage: View {
-    /// True in the sheet the Ask bar opens over Today, To do or the Board.
+    /// True in the sheet that opens over To do or the Board.
     let overAnotherScreen: Bool
     /// Whether the field takes the keyboard as it opens. Nil for the sheet's way, which does; the
     /// home screen's conversation (`ConversationHomeView`) doesn't.
@@ -72,8 +73,6 @@ struct AskPage: View {
         .sheet(item: $editor) { seed in
             EventEditorView(seed: seed)
         }
-        // One request, one sheet: while Ask is open over another screen, the tab leaves it to that one.
-        .cloudConsentSheet(for: .ask, model: model, when: overAnotherScreen || !model.askingOverAnotherScreen)
         // From Siri's "Add a family event". With a brain, it becomes a turn in the conversation and
         // the event waits for you to confirm. Without one, the form opens filled in by plain code.
         // Siri and the screens that hand a question over open the Ask tab, so the tab picks them up.
@@ -93,6 +92,8 @@ struct AskPage: View {
         .onChange(of: IntentInbox.shared.pendingAsk, initial: true) { _, ask in
             guard !overAnotherScreen, let ask else { return }
             IntentInbox.shared.pendingAsk = nil
+            // The speaking mark or the hands-free bar brought the conversation forward: nothing to ask.
+            if ask == .onlyOpens { return }
             if model.brainAvailable(for: ask.feature) {
                 Task { await model.say(ask.prompt, feature: ask.feature, handedOver: true) }
             }
@@ -144,15 +145,16 @@ struct ConversationThread: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var question: String
-    /// True in the sheet the Ask bar opens: the field takes the keyboard at once, so the bar is
+    /// True in the sheet over another screen: the field takes the keyboard at once, so its button is
     /// one tap to typing. Not on the Ask tab, where the thread is what you came to read.
     var focusesOnAppear = false
     @State private var confirmed: [String] = []
     /// What happened to each change confirmed or skipped under an answer.
     @State private var outcomes: [AppModel.PendingAction.ID: String] = [:]
     @State private var problem: String?
-    /// The distress card, holding back words meant for the brain until the person chooses.
-    @State private var distressCard: DistressCardRequest?
+    /// Shared with the foot of every screen: words held back by the distress card are shown by whatever
+    /// is in front, so they aren't lost if this thread has gone by the time they are said.
+    @Environment(HomeTalk.self) private var talk
     /// Set after each Confirm: success when it ran, a warning when it was refused or failed.
     @State private var confirmFeedback: ConfirmFeedback?
     @FocusState private var typing: Bool
@@ -365,13 +367,6 @@ struct ConversationThread: View {
                 }
                 .padding(.horizontal)
                 .padding(.vertical, 8)
-            }
-            // Before any brain is asked: clear words about wanting to die, self-harm or not being
-            // safe show a calm card, and the words go only if the person carries on.
-            .sheet(item: $distressCard) { card in DistressCardView(carryOn: card.carryOn) }
-            // Held words stay in memory only, and not past a lock.
-            .onChange(of: model.state) { _, state in
-                if state != .unlocked { distressCard = nil }
             }
             .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
                 Button("OK") { problem = nil }
@@ -623,11 +618,12 @@ struct ConversationThread: View {
         sendUnlessDistressed(text) { Task { await model.say(text, handedOver: pasted) } }
     }
 
-    /// Sends, unless `DistressCheck` spots the words: then the card shows, and sends only if the
+    /// Sends, unless `DistressCheck` spots the words: clear words about wanting to die, self-harm or not
+    /// being safe. Then the calm card shows (`HomeTalkSheets`), and they go to a brain only if the
     /// person taps Send it anyway. Plain code on the device; nothing about it is kept or sent.
     private func sendUnlessDistressed(_ words: String, spoken: Bool = false, send: @escaping () -> Void) {
         if let card = DistressCardRequest.holding(words, send: send) {
-            distressCard = card
+            talk.distressCard = card
             if spoken { AnswerSpeaker.shared.speak(DistressCard.aloud, voice: model.vault.voice, plainly: true) }
         } else {
             send()

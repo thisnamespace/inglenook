@@ -55,11 +55,11 @@ public enum ConversationKeep: String, Codable, Sendable, CaseIterable, Identifia
     public var footer: String {
         switch self {
         case .untilLock:
-            "A conversation in Ask, and any change waiting for your tap, is cleared every time Inglenook locks. Nothing of it is saved, and there are no past conversations."
+            "The conversation, and any change waiting for your tap, is cleared every time Inglenook locks. Nothing of it is saved, and there are no past conversations."
         case .oneHour, .oneDay, .oneWeek, .thirtyDays:
-            "A conversation in Ask, and any change waiting for your tap, is still there after a lock, for \(label) after its last message. Starting a new one puts it under Past conversations in Ask for the rest of that time. They are kept in the vault on this device, where replies can quote your calendar and reminders. Pin one to keep it longer."
+            "The conversation, and any change waiting for your tap, is still there after a lock, for \(label) after its last message. Starting a new one puts it under Past conversations for the rest of that time. They are kept in the vault on this device, where replies can quote your calendar and reminders. Pin one to keep it longer."
         case .forever:
-            "Conversations in Ask are kept until you delete them, up to \(ConversationShelf.most), under Past conversations in Ask. They are in the vault on this device, where replies can quote your calendar and reminders."
+            "Conversations are kept until you delete them, up to \(ConversationShelf.most), under Past conversations. They are in the vault on this device, where replies can quote your calendar and reminders."
         }
     }
 
@@ -288,7 +288,7 @@ public struct KeptThread: Codable, Sendable, Equatable {
         var lines: [String] = []
         if let first = exchanges.first {
             let count = exchanges.count
-            lines.append("A conversation in Ask, \(count) \(count == 1 ? "question" : "questions"), starting \(KeptText.quoted(first.question))")
+            lines.append("A conversation, \(count) \(count == 1 ? "question" : "questions"), starting \(KeptText.quoted(first.question))")
         }
         if !pending.isEmpty {
             lines.append("\(pending.count) \(pending.count == 1 ? "change" : "changes") waiting for your tap")

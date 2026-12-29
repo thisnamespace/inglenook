@@ -103,6 +103,7 @@ The roadmap, the hand-off notes, the research plans, the draft public page and t
 - `swift test` passes.
 - Anything with UI keeps `performAccessibilityAudit()` passing in `UITests`. A pull request's CI runs only the privacy checks, so run `scripts/ui-tests.sh audit` and the flows your change touches on the Mac first. A merge to main runs the same privacy checks. The accessibility audit and the flows are not run on a merge: CI runs them once a week, on Monday, if main has changed, and when someone asks for them with `gh workflow run ci.yml --ref <branch>`. A failure there is fixed forward (Michael's decisions, 22 and 23 Dec 2026). Text in section headers and footers uses `Color.primary`, not the hierarchical `.primary`, which resolves against the footer grey.
 - A view you add or change is checked at the largest accessibility text size, in light and dark, before you push: in an Xcode preview with `.environment(\.dynamicTypeSize, .accessibility5)`, or with `scripts/ui-tests.sh audit`. Labels wrap, nothing is clipped, and controls keep one layout. If you can't run Xcode where you are, say so in the pull request.
+- Before a build goes on anyone's phone but Michael's own, the `design-review` and `product-review` agents look at pictures of every screen it changes, in light, dark and the largest text, on a full day and a quiet one, at rest and scrolled to the end. A "not ready" from either is fixed first. He takes early test builds on his own devices without waiting for them. What they find is kept with the private notes, never in this repository (Michael's decision, 29 Dec 2026).
 - A new host or source updates the table in README.md.
 - Prose follows the Humanise skill: British English, no em dashes, no filler.
 
@@ -119,6 +120,8 @@ Shared skills live in `.claude/skills/`, one folder each with a `SKILL.md`. Clau
 - `land`: send finished branches to main through one pull request.
 - `hand-over`: write the note the next session starts from, and pick one up.
 - `retro-ledger`: a retrospective that keeps score, copied from `thisnamespace/retro-ledger` at `c3233d1` (20 Dec 2026). It needs Node 18 or later. Its ledger is `.retro/ledger.json`, which is committed; your own choices about what to share stay on your machine. To update it, copy `skills/retro-ledger` from that repository again and change the commit here.
+
+Two agents are in `.claude/agents/`, both read only: `design-review` looks at a build's pictures as an iOS designer would, and `product-review` checks it against what was asked for, as a busy parent would.
 
 ## Rules for one part of the code
 

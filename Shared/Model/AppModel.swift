@@ -142,8 +142,6 @@ final class AppModel {
     private(set) var askStep: AskStep?
     /// When the last turn of the thread was answered, which is what its time in the vault runs from.
     @ObservationIgnored private var threadTouchedAt: Date?
-    /// True while Ask is open in a sheet over another screen (`AskSheet`).
-    var askingOverAnotherScreen = false
     /// How long each journey takes, from Apple Maps, by event id. In memory only, cleared on lock:
     /// never written to the vault (rule 6).
     var travelEstimates: [String: TravelEstimate] = [:]
@@ -235,7 +233,7 @@ final class AppModel {
         var errorDescription: String? {
             switch self {
             case .declined(let recipient): "Not sent. Nothing went to \(recipient)."
-            case .needed(let brain): "Not sent. Use \(brain) once from Ask, Capture or Sit with me first, to see what it gets and agree."
+            case .needed(let brain): "Not sent. Use \(brain) once in the conversation, Capture or Sit with me first, to see what it gets and agree."
             }
         }
     }
