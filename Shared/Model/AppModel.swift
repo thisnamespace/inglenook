@@ -566,6 +566,7 @@ final class AppModel {
             Task { await outsideLevelChanged(change) }
         }
         syncConnector()
+        ownDevicesChanged()
     }
 
     // MARK: Brain keys
@@ -636,6 +637,7 @@ final class AppModel {
     /// The app went to the background. With "At once", the key and all decrypted data leave
     /// memory now. With a grace they stay until its time is up; reading aloud stops either way.
     func leftForeground() {
+        restOwnDevices()
         staysLocked = false
         // Face ID may succeed just as the app goes: `unlock` then counts it as left.
         if state == .unlocking { leftWhileUnlocking = true }
