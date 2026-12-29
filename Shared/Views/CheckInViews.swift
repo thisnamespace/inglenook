@@ -229,12 +229,18 @@ struct CheckInsSettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var editing: CheckIn?
     @State private var notificationsOff = false
+    /// Why an alarm that is switched on wouldn't ring.
+    @State private var alarmNotice: String?
 
     var body: some View {
         let plannedUntil = model.checkInsPlannedUntil
         List {
             if notificationsOff, !model.checkIns.isEmpty {
                 Section { NoticeRow(CheckInText.notificationsOff, kind: .warning) }
+                .lookRows()
+            }
+            if let alarmNotice {
+                Section { NoticeRow(alarmNotice, kind: .warning) }
                 .lookRows()
             }
             if model.checkIns.isEmpty {
@@ -276,6 +282,8 @@ struct CheckInsSettingsView: View {
         }
         .navigationTitle("Check-ins")
         .task { notificationsOff = await !model.checkInNotificationsAllowed() }
+        // Again when a check-in is added, changed or deleted.
+        .task(id: model.vault.checkIns) { alarmNotice = await model.checkInAlarmNotice() }
         .toolbar {
             Button {
                 editing = CheckIn(subject: .own(question: ""), start: 8 * 60, lastAsk: 11 * 60, created: Date())
@@ -307,6 +315,10 @@ struct CheckInEditor: View {
     /// says it twice from the third.
     @State private var voiceSteps: Int
     @State private var shrinkingGap: Bool
+    /// "Finish with an alarm". Kept as saved where it can't be shown: on a Mac, or with stronger asks off.
+    @State private var alarm: Bool
+    /// Why it wouldn't ring, under its switch.
+    @State private var alarmProblem: String?
     /// Minutes planned, 0 for none.
     @State private var planned: Int
     /// Which of the person's devices asks, by its id. Empty until one has taken it.
@@ -337,6 +349,7 @@ struct CheckInEditor: View {
         _gap = State(initialValue: checkIn.gap)
         _voiceSteps = State(initialValue: checkIn.steps.contains(.voiceTwice) ? 2 : checkIn.steps.contains(.voice) ? 1 : 0)
         _shrinkingGap = State(initialValue: checkIn.shrinkingGap)
+        _alarm = State(initialValue: checkIn.finishesWithAlarm)
         _maxTries = State(initialValue: checkIn.maxTries)
         _isMedication = State(initialValue: checkIn.isMedication)
         _routine = State(initialValue: checkIn.routineSteps)
@@ -430,6 +443,9 @@ struct CheckInEditor: View {
                         FooterText("Said aloud, the ask is a short clip made on this device, and says no more than your briefing level allows.")
                     }
                     .lookRows()
+                    #if os(iOS)
+                    alarmSection
+                    #endif
                 }
 
                 if case .own = original.subject, model.extraSupport.has(.routines) {
@@ -508,6 +524,39 @@ struct CheckInEditor: View {
         }
     }
 
+    #if os(iOS)
+    /// The last of the stronger asks, for one that must not be missed. iOS is asked for its
+    /// permission as this is switched on, and at no other time.
+    private var alarmSection: some View {
+        Section {
+            Toggle(isOn: Binding(get: { alarm }, set: { switchAlarm($0) })) {
+                Text("Finish with an alarm").fixedSize(horizontal: false, vertical: true)
+            }
+            if alarm, Self.minutes(last) <= Self.minutes(start) { NoticeRow(CheckInText.alarmNeedsRoom, kind: .warning) }
+            if let alarmProblem { NoticeRow(alarmProblem, kind: .warning) }
+        } footer: {
+            FooterText("If you answer none of the asks, an alarm rings on this device, through silent mode and a Focus, no later than the last ask. Stopping it doesn't mark the check-in done. If you lock or hide Inglenook with iOS's own setting, the alarm can fail to ring and nothing will tell you.")
+        }
+        .lookRows()
+        .onAppear { if alarm { alarmProblem = model.checkInAlarmProblem } }
+    }
+
+    private func switchAlarm(_ on: Bool) {
+        alarm = on
+        alarmProblem = nil
+        guard on else { return }
+        Task {
+            if !model.isUITest, !(await CheckInAlarmScheduler.askPermission()) {
+                // Refused: the switch goes back, and says where to change it.
+                alarm = false
+                alarmProblem = CheckInText.alarmsRefused
+            } else if alarm {
+                alarmProblem = model.checkInAlarmProblem
+            }
+        }
+    }
+    #endif
+
     private func dayBinding(_ weekday: Int) -> Binding<Bool> {
         Binding(get: { weekdays.contains(weekday) },
                 set: { on in if on { weekdays.insert(weekday) } else { weekdays.remove(weekday) } })
@@ -518,12 +567,12 @@ struct CheckInEditor: View {
         return !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !weekdays.isEmpty
     }
 
-    /// The steps chosen. An alarm step saved by a later build is kept.
+    /// The steps chosen.
     private var steps: [CheckInStep] {
         var steps: [CheckInStep] = [.banner]
         if voiceSteps >= 1 { steps.append(.voice) }
         if voiceSteps >= 2 { steps.append(.voiceTwice) }
-        if original.steps.contains(.alarm) { steps.append(.alarm) }
+        if alarm { steps.append(.alarm) }
         return steps
     }
 
@@ -689,6 +738,12 @@ struct CheckInMonthGrid: View {
 enum CheckInText {
     static let notificationsOff = "Notifications are off for Inglenook, so check-ins can't ask. Turn them on in the Settings app, under Notifications, Inglenook."
 
+    static let alarmNeedsBriefing = "No alarm rings while nothing may show outside the lock. Turn Calendars on in Settings, Connections, and choose a level in Settings, Briefing."
+    static let alarmsRefused = "Inglenook may not set alarms. Allow them in the Settings app, under Apps, Inglenook, then switch Finish with an alarm on."
+    static let alarmsNotAsked = "This device hasn't been asked to allow alarms. Switch Finish with an alarm off and on again in the check-in, and allow it."
+    static let alarmsNotAllSet = "iOS didn't take every alarm, so a check-in may finish without one. Switch Finish with an alarm off for the check-ins that need it least."
+    static let alarmNeedsRoom = "Make the last ask later than the first. The alarm only rings after an ask you didn't answer."
+
     /// "Planned until Wednesday 16 December", or why nothing is.
     static func plannedUntil(_ date: Date?) -> String {
         guard let date else { return "Nothing planned in the next \(CheckInScheduler.daysAhead) days" }
@@ -761,7 +816,7 @@ enum CheckInText {
         let times = checkIn.startsAfterLastEvent
             ? "after the last event, until \(clock(checkIn.lastAsk))"
             : "\(clock(checkIn.start)) to \(clock(checkIn.lastAsk))"
-        return "\(days), \(times)" + (checkIn.keepAsking ? ", keeps asking" : "")
+        return "\(days), \(times)" + (checkIn.keepAsking ? ", keeps asking" : "") + (checkIn.finishesWithAlarm ? ", then an alarm" : "")
     }
 
     static func time(_ date: Date) -> String { date.formatted(.dateTime.hour().minute()) }

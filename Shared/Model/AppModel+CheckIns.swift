@@ -96,7 +96,13 @@ extension AppModel {
             return "This check-in isn't due today."
         }
         update { $0.checkInLog = log }
-        if !isUITest { CheckInScheduler.removeDelivered(checkIn, on: now) }
+        if !isUITest {
+            CheckInScheduler.removeDelivered(checkIn, on: now)
+            #if os(iOS)
+            // Any answer stops the alarm, Ask me later included, even one given after the last time.
+            await CheckInAlarmScheduler.cancel(checkInID: checkIn.id, day: CheckInPlanner.stamp(now, .current))
+            #endif
+        }
         await syncCheckIns()
         return nil
     }
@@ -331,7 +337,7 @@ extension AppModel {
                                    titles: titles,
                                    // Only the end times, for check-ins that wait for the day's last event.
                                    lastEventEnds: CheckInPlanner.lastEventEnds(events, calendar: .current),
-                                   days: CheckInScheduler.daysAhead, calendar: .current)
+                                   days: CheckInScheduler.daysAhead, alarms: checkInAlarmsReady, calendar: .current)
     }
 
     /// The last ask planned for each check-in, by its id, for "Planned until" in Settings, Check-ins.
@@ -385,6 +391,8 @@ extension AppModel {
             log.noteAsks(asks.filter { $0.checkInID == checkIn.id }.map(\.fire), for: checkIn, now: now, calendar: calendar)
         }
         if log != vault.checkInLog { update { $0.checkInLog = log } }
+        // Before the clips, which can take a while to make: an answer should stop an alarm at once.
+        syncCheckInAlarms(now: now)
         let routines = Set(checkIns.filter { $0.routineSteps.count > 1 }.map(\.id))
         // The spoken clips for voice steps, worded at the same level. Made here, while unlocked;
         // one no longer wanted, as when its check-in is deleted, is removed.

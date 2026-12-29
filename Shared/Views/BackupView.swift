@@ -148,7 +148,9 @@ struct BackupView: View {
             .lookRows()
         }
         .pushedTitle("Encrypted copy")
-        .confirmationDialog("Replace what Inglenook has stored on this device?", isPresented: $confirmRestore, titleVisibility: .visible) {
+        // An alert, as Erase is, so there is a Cancel on an iPhone too (Michael, 29 Dec 2026).
+        .alert("Replace what Inglenook has stored on this device?", isPresented: $confirmRestore) {
+            Button("Cancel", role: .cancel) {}
             Button("Restore", role: .destructive) { restore() }
         } message: {
             Text("Settings, people, skills, check-ins and what Inglenook knows are replaced by the copy's. Your calendars, reminders and photos are not touched.")

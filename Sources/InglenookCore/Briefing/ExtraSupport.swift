@@ -29,7 +29,7 @@ public enum ExtraSupportFeature: String, Codable, Sendable, CaseIterable, Identi
     public var detail: String {
         switch self {
         case .keepAsking: "A check-in can ask again every few minutes until you answer, up to its last ask."
-        case .ladder: "From the second ask, a check-in can say its words aloud in place of the sound, then say them twice and ask more often."
+        case .ladder: "From the second ask, a check-in can say its words aloud in place of the sound, then say them twice and ask more often. On iPhone and iPad it can finish with an alarm, which you switch on for each check-in."
         case .routines: "A check-in can be a list of steps, such as Medication, Breakfast, Teeth, shown one at a time."
         case .nowView: "Under More on Home: only what is on, the one thing to do, and what is next."
         case .roughDay: "A button on Home that offers to move what can wait to tomorrow."
@@ -61,7 +61,7 @@ public struct ExtraSupport: Codable, Sendable, Equatable {
     public func has(_ feature: ExtraSupportFeature) -> Bool { features.contains(feature) }
 
     /// The check-in as it behaves with these features: with keep asking off it asks once, and with
-    /// routines off it is one question. What was saved is kept, so switching back on restores it.
+    /// routines off it is one question. An alarm is one of the stronger asks, so it goes with them. What was saved is kept, so switching back on restores it.
     public func applied(to checkIn: CheckIn) -> CheckIn {
         var result = checkIn
         if !has(.keepAsking) { result.keepAsking = false }

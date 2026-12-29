@@ -141,7 +141,8 @@ struct LookSettingsView: View {
                 NavigationLink {
                     VoiceSettingsView()
                 } label: {
-                    ValueRow("Voice", value: voiceName)
+                    // Not "Voice", which is the row in Settings: VoiceOver read the two alike (Michael, 29 Dec 2026).
+                    ValueRow("Way of speaking", value: voiceName)
                 }
             } footer: {
                 FooterText("Automatic follows this device. Any voice works with any look: one of Inglenook's, one you make, or one of Apple's.")

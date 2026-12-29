@@ -22,7 +22,7 @@ struct OutsideLevelChangeTests {
     @Test func fromCountsToOffTakesDownTheBriefingAndNudgesButLeavesCheckInsAndTimers() {
         let change = OutsideLevelChange(from: .summary, to: .off)
         #expect(change.lowered)
-        #expect(change.takeDown == [.briefing, .nudge, .voiceClip])
+        #expect(change.takeDown == [.briefing, .nudge, .voiceClip, .checkInAlarm])
         // A check-in at Counts only already says just "A check-in is waiting", as it does with the briefing off.
         #expect(!change.takeDown.contains(.checkIn))
         #expect(!change.takeDown.contains(.taskTimer))
@@ -89,6 +89,14 @@ struct OutsideLevelChangeTests {
         #expect(clip(.off) == nil)
         #expect(LockScreenItem.voiceClip.detail(at: .off) == 0)
         #expect(clip(.summary) != clip(.details))
+    }
+
+    @Test func alarmWordingFollowsItsDetailNumber() {
+        let title = { (level: BriefingLevel) in CheckInPlanner.alarmTitle(self.medication, level: level) }
+        #expect(title(.summary) != title(.details))
+        #expect(LockScreenItem.checkInAlarm.detail(at: .summary) < LockScreenItem.checkInAlarm.detail(at: .details))
+        // With the briefing off there is none.
+        #expect(LockScreenItem.checkInAlarm.detail(at: .off) == 0)
     }
 
     @Test func timerWordingFollowsItsDetailNumber() {

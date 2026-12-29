@@ -122,6 +122,10 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
 
     func install() {
         UNUserNotificationCenter.current().delegate = self
+        #if os(iOS)
+        // Here because `CheckInTick` is compiled into the widget too, which sets no alarms.
+        CheckInTick.cancelAlarm = { id, day in await CheckInAlarmScheduler.cancel(checkInID: id, day: day) }
+        #endif
         CheckInScheduler.registerCategory()
     }
 

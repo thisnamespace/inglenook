@@ -68,7 +68,10 @@ struct DeletableProfileRow: View {
             Button("Delete") { confirmingDelete = true }
                 .tint(.red)
         }
-        .confirmationDialog("Delete \(profile.name)'s profile?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+        // An alert, not a confirmation dialog, as Erase is: on an iPhone the dialog opens as a popover
+        // with no Cancel (Michael, 29 Dec 2026: the big deletes only).
+        .alert("Delete \(profile.name)'s profile?", isPresented: $confirmingDelete) {
+            Button("Cancel", role: .cancel) {}
             Button("Delete profile", role: .destructive) { model.deleteProfile(profile.id) }
         } message: {
             Text("Everything in it goes, including what Inglenook learned. You can undo this for a short while. Calendars and person tags are not touched.")
@@ -277,6 +280,9 @@ struct ProfileEditor: View {
     @State private var newNickname = ""
     @State private var error: String?
     @State private var confirmDelete = false
+    /// Whether "Ask AI to build it" sits below the details, for someone who has any, or first, for
+    /// someone new (Michael, 29 Dec 2026). Settled as the page opens, so it never moves while in use.
+    @State private var buildsBelow: Bool?
 
     private static let months = Calendar(identifier: .gregorian).monthSymbols
 
@@ -291,7 +297,8 @@ struct ProfileEditor: View {
 
     private func form(_ profile: FamilyProfile) -> some View {
         Form {
-            AskToBuildSection(build: .person(named: profile.name))
+            let below = buildsBelow ?? profile.hasDetails
+            if !below { AskToBuildSection(build: .person(named: profile.name)) }
 
             Section {
                 TextField("Name", text: $name)
@@ -340,6 +347,8 @@ struct ProfileEditor: View {
             }
             .lookRows()
 
+            if below { AskToBuildSection(build: .person(named: profile.name)) }
+
             Section {
                 Button("Delete profile", role: .destructive) { confirmDelete = true }
             }
@@ -349,12 +358,14 @@ struct ProfileEditor: View {
         .onAppear {
             name = profile.name
             notes = profile.notes
+            if buildsBelow == nil { buildsBelow = profile.hasDetails }
         }
         .onDisappear {
             saveName()
             saveNotes()
         }
-        .confirmationDialog("Delete \(profile.name)'s profile?", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .alert("Delete \(profile.name)'s profile?", isPresented: $confirmDelete) {
+            Button("Cancel", role: .cancel) {}
             Button("Delete profile", role: .destructive) {
                 model.update {
                     $0.profiles.people.removeAll { $0.id == profileID }

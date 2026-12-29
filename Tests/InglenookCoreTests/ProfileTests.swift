@@ -314,3 +314,31 @@ struct ProfileUndoTests {
         #expect(book.people.count == 2)
     }
 }
+
+/// Where "Ask AI to build it" sits on a person's page: first for someone new, below their details
+/// for anyone who has some.
+@Suite("Someone new, or already filled in")
+struct ProfileDetailsTests {
+    @Test func aNameAloneIsNoDetail() throws {
+        var book = ProfileBook()
+        let pip = try book.addProfile(named: "Pip")
+        #expect(!pip.hasDetails)
+    }
+
+    @Test func anyOneDetailCounts() {
+        let changes: [(inout FamilyProfile) -> Void] = [
+            { $0.stage = .child }, { $0.birthMonth = 5 }, { $0.birthYear = 2019 }, { $0.noKnownAllergies = true },
+            { $0.notes = "Gets tired after 2 hours" }, { $0.alsoCalled = ["Pippin"] }
+        ]
+        for change in changes {
+            var pip = FamilyProfile(name: "Pip")
+            change(&pip)
+            #expect(pip.hasDetails)
+        }
+        for field in FamilyProfile.Field.allCases {
+            var pip = FamilyProfile(name: "Pip")
+            pip.setTags([ProfileTag(text: "Dinosaurs")], for: field)
+            #expect(pip.hasDetails, "\(field) isn't counted")
+        }
+    }
+}

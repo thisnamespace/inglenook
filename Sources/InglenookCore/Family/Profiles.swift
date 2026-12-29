@@ -226,6 +226,13 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
         }
     }
 
+    /// Anything beyond a name: someone already filled in, not just added. A child counts, since a new
+    /// profile starts as an adult.
+    public var hasDetails: Bool {
+        stage != .adult || birthMonth != nil || birthYear != nil || noKnownAllergies || !notes.isEmpty
+            || !alsoCalled.isEmpty || Field.allCases.contains { !tags($0).isEmpty }
+    }
+
     /// Every tag a brain added, for What Inglenook knows.
     public var learnedTags: [(field: Field, tag: ProfileTag)] {
         Field.allCases.flatMap { field in tags(field).filter(\.learned).map { (field, $0) } }
