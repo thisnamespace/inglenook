@@ -1,7 +1,7 @@
 import Foundation
 
 // A bank or card statement the person shares, read on the device and dropped when the sheet that
-// read it closes. Nothing here is kept in the vault (a month's totals may be: `MoneyMonths`) or sent
+// read it closes. Nothing here is kept in the vault (a month's totals may be) or sent
 // anywhere, and no brain sees an amount.
 // Plain values only, so it is tested without PDFKit and builds on Linux.
 
