@@ -78,12 +78,14 @@ public struct MoneyMonths: Codable, Sendable, Hashable {
     private var salts: [Data] = []
     /// Payments the person said aren't regular, each as a salted fingerprint, so they aren't asked again.
     private var settled: Set<String> = []
+    /// The person's own category for a place, by a salted fingerprint of its name: the name isn't here.
+    private var sorted: [String: String] = [:]
 
     public init() {}
 
     public static let empty = MoneyMonths()
 
-    enum CodingKeys: String, CodingKey { case parts, budgets, salts, settled }
+    enum CodingKeys: String, CodingKey { case parts, budgets, salts, settled, sorted }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -92,9 +94,10 @@ public struct MoneyMonths: Codable, Sendable, Hashable {
         budgets = try c.decodeIfPresent([String: Int].self, forKey: .budgets) ?? [:]
         salts = try c.decodeIfPresent([Data].self, forKey: .salts) ?? []
         settled = try c.decodeIfPresent(Set<String>.self, forKey: .settled) ?? []
+        sorted = try c.decodeIfPresent([String: String].self, forKey: .sorted) ?? [:]
     }
 
-    public var isEmpty: Bool { parts.isEmpty && budgets.isEmpty && settled.isEmpty }
+    public var isEmpty: Bool { parts.isEmpty && budgets.isEmpty && settled.isEmpty && sorted.isEmpty }
 
     /// Every account with something in, by name.
     public var accounts: [String] { Self.names(parts) }
@@ -291,11 +294,43 @@ public struct MoneyMonths: Codable, Sendable, Hashable {
     /// Ask about every one of them again.
     public mutating func forgetSettled() {
         settled = []
-        if parts.isEmpty { salts = [] }
+        dropUnusedSalts()
     }
 
-    private static func mark(_ regular: RegularPayment, salt: Data) -> String {
-        Data(HMAC<SHA256>.authenticationCode(for: Data(("regular:" + regular.id).utf8), using: SymmetricKey(data: salt))).base64EncodedString()
+    private mutating func dropUnusedSalts() {
+        if parts.isEmpty, settled.isEmpty, sorted.isEmpty { salts = [] }
+    }
+
+    private static func mark(_ regular: RegularPayment, salt: Data) -> String { mark("regular:" + regular.id, salt: salt) }
+
+    private static func mark(_ text: String, salt: Data) -> String {
+        Data(HMAC<SHA256>.authenticationCode(for: Data(text.utf8), using: SymmetricKey(data: salt))).base64EncodedString()
+    }
+
+    // MARK: Categories the person chose
+
+    public var sortedCount: Int { sorted.count }
+
+    /// "The Hub is Eating out": the next statement's payments there are too. `place` is its plain words
+    /// (`PaymentKey.payee`), and only a salted fingerprint of them is kept.
+    public mutating func sort(_ place: String, as category: MoneyCategory) {
+        guard !place.isEmpty else { return }
+        if salts.isEmpty { salts = [VaultCrypto.newKey()] }
+        for salt in salts { sorted[Self.mark("place:" + place, salt: salt)] = nil }
+        sorted[Self.mark("place:" + place, salt: salts[0])] = category.rawValue
+    }
+
+    /// The categories chosen before, for the places these payments were to.
+    public func learned(for payments: [Payment]) -> [String: MoneyCategory] {
+        guard !sorted.isEmpty else { return [:] }
+        return Set(payments.map { PaymentKey.payee($0.payee) }).reduce(into: [:]) { known, place in
+            for salt in salts { if let category = sorted[Self.mark("place:" + place, salt: salt)].flatMap(MoneyCategory.init) { known[place] = category } }
+        }
+    }
+
+    public mutating func forgetSorted() {
+        sorted = [:]
+        dropUnusedSalts()
     }
 
     // MARK: Budgets
@@ -317,7 +352,7 @@ public struct MoneyMonths: Codable, Sendable, Hashable {
     /// Deletes a month: every account's totals in it. Its statements can be read and kept again.
     public mutating func delete(_ month: MoneyMonth) {
         parts.removeAll { $0.month == month }
-        if parts.isEmpty, settled.isEmpty { salts = [] }
+        dropUnusedSalts()
     }
 
     /// Takes in another set, as the money lock opens or comes off: neither may be lost, and no day of an
@@ -329,6 +364,7 @@ public struct MoneyMonths: Codable, Sendable, Hashable {
         budgets.merge(other.budgets) { $1 }
         salts += other.salts.filter { !salts.contains($0) }
         settled.formUnion(other.settled)
+        sorted.merge(other.sorted) { $1 }
     }
 
     /// The totals and budgets as a spreadsheet, for the person to send where they like.

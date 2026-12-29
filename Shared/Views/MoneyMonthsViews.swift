@@ -24,16 +24,30 @@ struct KeepingTotals {
 /// Under a statement just read: a name for the account, and one tap to keep the month's totals.
 struct KeepTotalsSection: View {
     @Environment(AppModel.self) private var model
-    let statement: Statement
+    /// One account's, oldest first.
+    let statements: [Statement]
+    /// The first one's place on the sheet.
     let index: Int
+    /// Nothing else is on the sheet, so there is no need to say whose this is.
+    let isOnly: Bool
     let corrections: [String: MoneyCategory]
     @Binding var keeping: KeepingTotals
     @Binding var sheet: MoneySheet?
 
     private var name: String { keeping.names[index] ?? "" }
 
+    /// "Card, 12 statements, January 2025 to December 2025".
+    private var whose: String {
+        let days = statements.compactMap(\.first) + statements.compactMap(\.last)
+        let count = statements.count == 1 ? "1 statement" : "\(statements.count) statements"
+        guard let first = days.min(), let last = days.max() else { return count }
+        let from = MoneyMonth(first).label, to = MoneyMonth(last).label
+        return (statements[0].isCard ? "Card, " : "Account, ") + count + ", " + (from == to ? from : "\(from) to \(to)")
+    }
+
     var body: some View {
         Section {
+            if !isOnly || statements.count > 1 { Text(whose).foregroundStyle(Brand.inkMuted) }
             if let kept = model.moneyMonths {
                 if let done = keeping.done[index] {
                     NoticeRow(done.text, kind: .done)
@@ -50,7 +64,7 @@ struct KeepTotalsSection: View {
                     ForEach(kept.accounts.filter { $0 != name }, id: \.self) { account in
                         Button("Use \(account)") { keeping.names[index] = account }
                     }
-                    if let notice = kept.notice(keeping: statement, as: name) { NoticeRow(notice, kind: .warning) }
+                    if statements.count == 1, let notice = kept.notice(keeping: statements[0], as: name) { NoticeRow(notice, kind: .warning) }
                     Button("Keep the monthly totals", systemImage: "tray.and.arrow.down", action: keep)
                         .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .accessibilityIdentifier("statement-keep-\(index)")
@@ -60,7 +74,7 @@ struct KeepTotalsSection: View {
                 Button("Unlock money to keep its totals", systemImage: "lock") { sheet = .unlock }
             }
         } header: {
-            SectionHeader(index == 0 ? "Keep the monthly totals" : "Keep statement \(index + 1)'s totals")
+            SectionHeader("Keep the monthly totals")
         } footer: {
             FooterText("Keeps one figure for each category in each month, the name you give, the days it covers and a scrambled mark that knows this statement again. Never a payment, a shop, an account number or the file. Name an account as your statements write it, so money moved between your own isn't counted as spending.")
         }
@@ -70,7 +84,7 @@ struct KeepTotalsSection: View {
     private func keep() {
         do {
             let others = keeping.names.filter { $0.key != index }.map(\.value)
-            let done = try model.changeMoneyMonths { try $0.keep(statement, as: name, beside: others, corrections: corrections) }
+            let done = try model.changeMoneyMonths { try $0.keepAll(statements, as: name, beside: others, corrections: corrections) }
             keeping.done[index] = KeepingTotals.Done(text: done.text, corrections: corrections)
             keeping.names[index] = done.account
             keeping.problems[index] = nil
@@ -402,6 +416,10 @@ struct MoneyMonthsKnownSection: View {
                     if !kept.budgeted.isEmpty {
                         NavigationLink { MoneyMonthsView() } label: { ValueRow("Budgets", value: "\(kept.budgeted.count)") }
                     }
+                    if kept.sortedCount > 0 {
+                        ValueRow("Places you chose a category for", value: "\(kept.sortedCount)")
+                        Button("Forget those choices") { change { $0.forgetSorted() } }
+                    }
                     if kept.settledCount > 0 {
                         ValueRow("Payments you said aren't regular", value: "\(kept.settledCount)")
                         Button("Ask about them again") { change { $0.forgetSettled() } }
@@ -430,7 +448,7 @@ struct MoneyMonthsKnownSection: View {
             } footer: {
                 FooterText(kept == nil
                     ? "Behind the money lock. The day of the reminder isn't, since it holds no money."
-                    : "One figure for each category in each month, from statements you chose to keep, with the name you gave each account, the days it covers and a scrambled mark so none counts twice. A payment you said isn't regular is kept only as a scrambled mark too. Never a payment itself. On this device only, and no AI sees these. An export holds all of it but the marks, and goes only where you send it.")
+                    : "One figure for each category in each month, from statements you chose to keep, with the name you gave each account, the days it covers and a scrambled mark so none counts twice. A payment you said isn't regular, and a place you chose a category for, are kept only as scrambled marks too. Never a payment itself. On this device only, and no AI sees these. An export holds all of it but the marks, and goes only where you send it.")
             }
             .lookRows()
         }

@@ -32,6 +32,8 @@ struct MoneySavingsView: View {
                 if !subscriptions.isEmpty { using(subscriptions, total: SubscriptionReview.total(items)) }
                 let paid = items.filter { [.bill, .subscription, .insurance].contains($0.kind) && $0.extras.use != .unused }
                 if !paid.isEmpty { deals(paid) }
+                let habits = MoneyHabits.lines(kept, today: today)
+                if !habits.isEmpty { usual(habits) }
                 if !kept.months.isEmpty { monthByMonth(kept, today: today) }
             }
         }
@@ -74,6 +76,17 @@ struct MoneySavingsView: View {
             SectionHeader("Do you use them?")
         } footer: {
             FooterText("Once you say you're not using one, it is added up above until you stop it and delete it from Bills.")
+        }
+        .lookRows()
+    }
+
+    private func usual(_ habits: [String]) -> some View {
+        Section {
+            ForEach(habits, id: \.self) { Text($0) }
+        } header: {
+            SectionHeader("What's usual for you")
+        } footer: {
+            FooterText("From the monthly totals you've kept. Older statements make this better: a year shows the dear months, and two show what has changed.")
         }
         .lookRows()
     }

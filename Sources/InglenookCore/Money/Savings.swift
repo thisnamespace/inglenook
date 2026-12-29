@@ -104,9 +104,9 @@ public enum Savings {
             + (came > 0 ? " and \(MoneyText.pounds(came)) comes in." : ".")
     }
 
-    /// Each month's spending for a row of bars, oldest first, the last twelve.
+    /// Each month's spending for a row of bars, oldest first, the last two years.
     public static func bars(_ kept: MoneyMonths, today: StatementDay) -> [MoneyMonthPage] {
-        kept.months.prefix(12).reversed().map { MoneyMonthPage(kept, month: $0, today: today) }
+        kept.months.prefix(24).reversed().map { MoneyMonthPage(kept, month: $0, today: today) }
     }
 
     // MARK: From the statements open now

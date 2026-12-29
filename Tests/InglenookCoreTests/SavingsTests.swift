@@ -89,14 +89,115 @@ struct SavingsTests {
         #expect(found.first?.isByArrangement == true)
     }
 
-    @Test func thePeriodNeedsEveryGapToAgree() {
-        func period(_ days: [StatementDay]) -> BillingPeriod? {
-            RegularPayments.period(of: days.map { Payment(origin: .bill("x"), day: $0, payee: "X", pence: -100, kind: .card) })
+    static func paid(_ payee: String, _ pence: Int, _ days: [StatementDay], kind: PaymentKind = .card) -> [Payment] {
+        days.map { Payment(origin: .bill("\(payee)\($0)"), day: $0, payee: payee, pence: -pence, kind: kind) }
+    }
+
+    @Test func whatComesRoundIsReadFromTheNewestBack() {
+        func found(_ payments: [Payment]) -> [RegularPayment] { RegularPayments.find(in: payments) }
+        #expect(found(Self.paid("FLUTE", 1_800, [Self.day(1, 31), Self.day(2, 28), Self.day(3, 31)])).map(\.period) == [.monthly])
+        #expect(found(Self.paid("FLUTE", 1_800, [Self.day(1, 1), Self.day(1, 8)])).isEmpty, "Twice in a fortnight isn't a habit")
+        #expect(found(Self.paid("FLUTE", 1_800, [1, 8, 15, 22].map { Self.day(1, $0) })).map(\.period) == [.weekly])
+        #expect(found(Self.paid("FLUTE", 1_800, [Self.day(1, 15), Self.day(4, 15)])).map(\.period) == [.quarterly])
+        // Stopped for the summer and started again: three since are enough, two aren't.
+        let spring = [Self.day(1, 5), Self.day(2, 5), Self.day(3, 5)]
+        #expect(found(Self.paid("FLUTE", 1_800, spring + [Self.day(9, 5), Self.day(10, 5)])).isEmpty)
+        #expect(found(Self.paid("FLUTE", 1_800, spring + [Self.day(9, 5), Self.day(10, 5), Self.day(11, 5)])).map(\.times) == [3])
+        // One that stopped long ago isn't asked about, once later statements are in.
+        #expect(found(Self.paid("FLUTE", 1_800, spring) + Self.paid("SHOE SHOP", 4_500, [Self.day(11, 20)])).isEmpty)
+    }
+
+    // MARK: Years of statements
+
+    /// Two accounts at one bank, a month to a statement, for `months` months up to November 2026.
+    static func years(_ months: Int) -> [Statement] {
+        var statements: [Statement] = []
+        var month = MoneyMonth(day(11, 1))
+        for back in 0..<months {
+            for (account, base) in [("RIVER", 0), ("HILL", 5_000_000)] {
+                func on(_ number: Int) -> StatementDay { StatementDay(year: month.year, month: month.month, day: number)! }
+                let food = 30_000 + (month.month == 12 ? 40_000 : 0) + (back < 12 ? 6_000 : 0)
+                let paid: [(Int, String, Int)] = [(1, "SUPERMARKET", food), (9, "\(account) BROADBAND", 3_000), (15, "THE HUB", 2_500), (month.days, "PIZZA PARLOUR", 4_000)]
+                let spent = paid.reduce(0) { $0 + $1.2 }, closing = base + back * 1_000_000
+                var balance = closing + spent
+                let opening = balance
+                let lines = paid.enumerated().map { index, line -> StatementLine in
+                    balance -= line.2
+                    return StatementLine(id: index, day: on(line.0), description: line.1, pence: -line.2, balance: balance, kind: .card)
+                }
+                statements.append(Statement(layout: "Hearthstone", lines: lines, opening: opening, closing: closing))
+            }
+            month = month.previous
         }
-        #expect(period([Self.day(1, 31), Self.day(2, 28), Self.day(3, 31)]) == .monthly)
-        #expect(period([Self.day(1, 1), Self.day(2, 1), Self.day(2, 14)]) == nil)
-        #expect(period([Self.day(1, 1), Self.day(1, 8)]) == nil && period([Self.day(1, 1), Self.day(1, 8), Self.day(1, 15), Self.day(1, 22)]) == .weekly)
-        #expect(period([Self.day(1, 15), Self.day(4, 15)]) == .quarterly && period([Self.day(1, 1)]) == nil)
+        return statements
+    }
+
+    @Test func aYearOfAnAccountIsNamedOnceAndTwoAccountsStayApart() throws {
+        let plain = Self.years(3).map { Statement(layout: $0.layout, lines: $0.lines) }
+        for group in StatementAccounts.grouped(plain) {
+            let days = group.map { plain[$0].first! }
+            #expect(Set(days).count == days.count && days == days.sorted(), "No two for the same days")
+        }
+        #expect(StatementAccounts.grouped(plain).flatMap { $0 }.sorted() == Array(plain.indices), "None is left out")
+        // One account alone, whatever order the files came in, and a card beside it.
+        let card = try Self.card()
+        #expect(StatementAccounts.grouped([card[2], card[0], card[1]]) == [[1, 2, 0]])
+        let joint = try ["Joint account November.csv", "Joint account December.csv"].map(HouseholdTests.statement)
+        #expect(StatementAccounts.grouped([joint[1], card[0], joint[0], card[1]]).map(Set.init) == [[0, 2], [1, 3]])
+    }
+
+    @Test func manyAreKeptAtOnceAndOnesAlreadyInArePassedOver() throws {
+        let river = Self.years(24).enumerated().filter { $0.offset.isMultiple(of: 2) }.map(\.element)
+        var kept = MoneyMonths()
+        let done = try kept.keepAll(river, as: "River account")
+        #expect(done.months == 24 && done.skipped == 0 && kept.months.count == 24)
+        #expect(done.text == "Kept 24 months for River account, December 2024 to November 2026.")
+        let again = try kept.keepAll(river, as: "River account")
+        #expect(kept.months.count == 24 && again.months + again.skipped >= 24, "Twice doesn't count twice")
+        let december = MoneyMonth(StatementDay(year: 2025, month: 12, day: 1)!)
+        #expect(kept.parts(in: december).count == 1)
+        var other = MoneyMonths()
+        #expect(throws: MoneyMonths.Problem.noName) { try other.keepAll(river, as: " ") }
+        #expect(other.isEmpty)
+    }
+
+    @Test func twoYearsSayWhatIsUsual() throws {
+        let river = Self.years(24).enumerated().filter { $0.offset.isMultiple(of: 2) }.map(\.element)
+        var kept = MoneyMonths()
+        try kept.keepAll(river, as: "River account")
+        let lines = MoneyHabits.lines(kept, today: Self.day(12, 29))
+        #expect(lines.contains("Food shopping is usually about £360 a month."))
+        #expect(lines.contains("Food shopping is about £60 a month up on a year ago."))
+        #expect(lines.contains("December was your dearest month, about £400 more than most."))
+        #expect(lines.contains { $0.hasPrefix("January is next. Last year it came to £") })
+        var few = MoneyMonths()
+        try few.keepAll(Array(river.prefix(2)), as: "River account")
+        #expect(MoneyHabits.lines(few, today: Self.day(12, 29)).isEmpty, "Two months are no habit")
+    }
+
+    @Test func aPlaceSortedOnceIsKnownNextTime() throws {
+        var kept = MoneyMonths()
+        kept.sort("hub", as: .eatingOut)
+        #expect(!kept.isEmpty && !String(decoding: try JSONEncoder().encode(kept), as: UTF8.self).lowercased().contains("hub\""))
+        let back = try JSONDecoder().decode(MoneyMonths.self, from: JSONEncoder().encode(kept))
+        func work(_ kept: MoneyMonths) -> StatementWork {
+            StatementWork(statements: Array(Self.years(2).prefix(1)), accounts: [], kept: kept, corrections: [:], bills: [], month: nil, today: nil)
+        }
+        #expect(work(.empty).unsorted.map(\.payee) == ["THE HUB"] && work(back).unsorted.isEmpty)
+        #expect(work(back).month?.categories.first { $0.category == .eatingOut }?.pence == 6_500)
+        #expect(work(back).places.map(\.payee) == ["SUPERMARKET", "PIZZA PARLOUR", "RIVER BROADBAND", "THE HUB"])
+        // Chosen again, the newest choice stands; forgotten, it is Other again.
+        kept.sort("hub", as: .leisure)
+        #expect(kept.sortedCount == 1 && kept.learned(for: Self.paid("THE HUB", 1, [Self.day(1, 1)])) == ["hub": .leisure])
+        kept.forgetSorted()
+        #expect(kept.isEmpty)
+    }
+
+    @Test func threeYearsOfTwoAccountsTakeAMoment() {
+        let started = ContinuousClock.now
+        let work = StatementWork(statements: Self.years(36), accounts: [], kept: .empty, corrections: [:], bills: [], month: nil, today: nil)
+        #expect(work.months.count == 36 && work.regular.map(\.payee).sorted() == ["HILL BROADBAND", "RIVER BROADBAND"])
+        #expect(ContinuousClock.now - started < .seconds(20))
     }
 
     // MARK: Where you could save

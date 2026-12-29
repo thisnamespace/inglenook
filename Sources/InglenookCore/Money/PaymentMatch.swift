@@ -49,11 +49,12 @@ public enum PaymentDedupe {
         guard start <= end else { return false }
         let inLeft = left.map(\.element).filter { (start...end).contains($0.day) }
         let inRight = right.map(\.element).filter { (start...end).contains($0.day) }
-        func alike(_ line: Payment, _ other: Payment) -> Bool {
-            line.key == other.key && (line.balance == nil || other.balance == nil || line.balance == other.balance)
-        }
+        // By key first: years of statements would take too long line against line.
         func mostlyOn(_ lines: [Payment], _ others: [Payment]) -> Bool {
-            !lines.isEmpty && lines.filter { line in others.contains { alike(line, $0) } }.count * 2 > lines.count
+            let byKey = Dictionary(grouping: others, by: \.key)
+            return !lines.isEmpty && lines.filter { line in
+                byKey[line.key]?.contains { line.balance == nil || $0.balance == nil || line.balance == $0.balance } == true
+            }.count * 2 > lines.count
         }
         return mostlyOn(inLeft, inRight) && mostlyOn(inRight, inLeft)
     }

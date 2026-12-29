@@ -71,24 +71,44 @@ public enum RegularPayments {
             // The weekly shop and the usual café come round too, and nobody needs to be asked what they are.
             return arranged(payment) || ![.groceries, .eatingOut].contains(PayeeRules.guess(payment))
         }
+        // One that stopped long ago, in a year of old statements, isn't asked about.
+        guard let end = payments.map(\.day).max() else { return [] }
         return Dictionary(grouping: out) { PaymentKey.payee($0.payee) }.filter { !$0.key.isEmpty }
             .flatMap { key, theirs in regulars(theirs.sorted { $0.day < $1.day }, key: key) }
+            .filter { $0.last.days(to: end) <= stillGoing[$0.period] ?? 45 }
     }
+
+    /// How long after the last one it still counts as going on.
+    private static let stillGoing: [BillingPeriod: Int] = [.weekly: 21, .monthly: 45, .quarterly: 130, .yearly: 400]
 
     private static func arranged(_ payment: Payment) -> Bool { [.directDebit, .standingOrder].contains(payment.kind) }
 
     /// `theirs` are one payee's, oldest first.
     private static func regulars(_ theirs: [Payment], key: String) -> [RegularPayment] {
         // One thing, whose price may have changed: every one comes the same time after the last.
-        if let period = period(of: theirs), closeInPrice(theirs) { return [made(theirs, key: key, period: period, byAmount: false)] }
+        if let (period, run) = latestRun(theirs, sameAmount: false) { return [made(run, key: key, period: period, byAmount: false)] }
         if theirs.count == 1, let only = theirs.first {
             let known = PayeeRules.guess(payee: only.payee) == .subscriptions
             return arranged(only) || known ? [made(theirs, key: key, period: .monthly, byAmount: false)] : []
         }
         // Several things from one payee: each amount on its own.
         return Dictionary(grouping: theirs, by: \.pence).values.compactMap { same in
-            period(of: same).map { made(same, key: key, period: $0, byAmount: true) }
+            latestRun(same, sameAmount: true).map { made($0.run, key: key, period: $0.period, byAmount: true) }
         }
+    }
+
+    /// The payments up to the newest that come round evenly. An earlier gap, such as a month it was stopped,
+    /// ends the run, and then it takes three to be sure, not two.
+    private static func latestRun(_ theirs: [Payment], sameAmount: Bool) -> (period: BillingPeriod, run: [Payment])? {
+        guard theirs.count >= 2 else { return nil }
+        func gap(_ index: Int) -> BillingPeriod? { Self.period(ofGap: theirs[index - 1].day.days(to: theirs[index].day)) }
+        var start = theirs.count - 1
+        guard let period = gap(start) else { return nil }
+        while start > 0, gap(start) == period { start -= 1 }
+        var run = Array(theirs[start...])
+        if !sameAmount { while run.count >= 2, !closeInPrice(run) { run.removeFirst() } }
+        guard run.count >= (period == .weekly ? 4 : run.count < theirs.count ? 3 : 2) else { return nil }
+        return (period, run)
     }
 
     private static func made(_ theirs: [Payment], key: String, period: BillingPeriod, byAmount: Bool) -> RegularPayment {
@@ -97,17 +117,16 @@ public enum RegularPayments {
                               isByArrangement: theirs.contains(where: arranged), isByAmount: byAmount)
     }
 
-    /// How often they come round, when every gap between them agrees. Two make a pattern a month or a year
-    /// apart; a week takes four, since most families go somewhere twice in a fortnight.
-    static func period(of payments: [Payment]) -> BillingPeriod? {
-        let gaps = zip(payments, payments.dropFirst()).map { $0.day.days(to: $1.day) }
-        guard !gaps.isEmpty else { return nil }
-        func all(_ range: ClosedRange<Int>) -> Bool { gaps.allSatisfy(range.contains) }
-        if all(25...35) { return .monthly }
-        if all(6...8), gaps.count >= 3 { return .weekly }
-        if all(85...97) { return .quarterly }
-        if all(355...375) { return .yearly }
-        return nil
+    /// How often a payment comes round, from the days between two. Two make a pattern a month or a year apart;
+    /// a week takes four, since most families go somewhere twice in a fortnight.
+    static func period(ofGap days: Int) -> BillingPeriod? {
+        switch days {
+        case 6...8: .weekly
+        case 25...35: .monthly
+        case 85...97: .quarterly
+        case 355...375: .yearly
+        default: nil
+        }
     }
 
     /// Each within two fifths of the one before: a price that rose, or an energy bill, and not two purchases.
