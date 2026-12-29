@@ -5,12 +5,14 @@ import SwiftUI
 // One thing in a collection, with its picture (Michael, 27 Dec 2026): the tile in the grid and the page it
 // opens. Pictures are the family's own photos, kept encrypted on this device and deleted a week after the item.
 
-/// A picture from the sealed files, or a quiet stand-in while there is none.
+/// A picture from the sealed files, or its code or first letter while there is none.
 struct CollectionPicture: View {
     @Environment(AppModel.self) private var model
     let picture: ItemPicture?
     /// The longer side it is shown at, in pixels, so a grid doesn't hold full-size pictures.
     let longestSide: Int
+    /// What to show in place of a picture: `CollectionItem.standIn`.
+    var standIn: String?
     @State private var image: CGImage?
 
     var body: some View {
@@ -19,7 +21,16 @@ struct CollectionPicture: View {
                 Image(decorative: image, scale: 1).resizable().scaledToFill()
             } else {
                 Brand.tileWash
-                Image(systemName: "shippingbox").font(.title2).foregroundStyle(Brand.tileInk)
+                if let standIn {
+                    Text(standIn)
+                        .font(.title3.weight(.semibold).monospacedDigit())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.4)
+                        .foregroundStyle(Brand.tileInk)
+                        .padding(8)
+                } else {
+                    Image(systemName: "square.stack.3d.up").font(.title2).foregroundStyle(Brand.tileInk)
+                }
             }
         }
         .task(id: picture?.id) {
@@ -30,74 +41,130 @@ struct CollectionPicture: View {
     }
 }
 
+/// An item's picture as a square, the way every collection screen shows it: whole and ticked when they
+/// have it, a heart when it is wanted, and faded behind a dashed edge while it is still to find.
+struct CollectionSquare: View {
+    let item: CollectionItem
+    var corner: CGFloat = 14
+    var longestSide = 540
+    /// Off for the small square in a list, where the words beside it say it.
+    var badges = true
+
+    private var isGap: Bool { item.state == .missing }
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .overlay {
+                CollectionPicture(picture: item.picture, longestSide: longestSide, standIn: item.standIn)
+                    .saturation(isGap && item.picture != nil ? 0 : 1)
+                    .opacity(isGap && item.picture != nil ? 0.45 : 1)
+            }
+            .background(Brand.card)
+            .clipShape(.rect(cornerRadius: corner))
+            .overlay {
+                if item.state != .have {
+                    RoundedRectangle(cornerRadius: corner)
+                        .strokeBorder(Brand.inkMuted, style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if badges, item.state == .have {
+                    badge("checkmark", ink: Brand.onTile, fill: AnyShapeStyle(.tint))
+                } else if badges, item.state == .want {
+                    badge("heart.fill", ink: Brand.tileInk, fill: AnyShapeStyle(Brand.card))
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if badges, item.spares > 0 {
+                    Text("\u{00D7} \(item.spares + 1)")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.primary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Brand.card, in: .rect(cornerRadius: 8))
+                        .padding(6)
+                }
+            }
+            .accessibilityHidden(true)
+    }
+
+    private func badge(_ symbol: String, ink: Color, fill: AnyShapeStyle) -> some View {
+        Image(systemName: symbol)
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(ink)
+            .frame(width: 24, height: 24)
+            .background(fill, in: Circle())
+            .overlay { Circle().strokeBorder(Brand.card, lineWidth: 2) }
+            .padding(6)
+    }
+}
+
+/// One thing in the grid: its picture, its name, and its code with what is left to do about it.
 struct CollectionTile: View {
     let item: CollectionItem
     let detail: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Color.clear
-                .aspectRatio(1, contentMode: .fit)
-                .overlay { CollectionPicture(picture: item.picture, longestSide: 540) }
-                .clipShape(.rect(cornerRadius: 12))
+            CollectionSquare(item: item)
             Text(item.name)
-                .font(.subheadline)
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(Color.primary)
                 .lineLimit(2)
+                .multilineTextAlignment(.leading)
             if !detail.isEmpty {
-                Text(detail).font(.footnote).foregroundStyle(Brand.inkMuted).lineLimit(2)
+                Text(detail)
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(Brand.inkMuted)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([item.name, detail, item.state == .have ? item.stateWords : nil].compactMap { $0 }.filter { !$0.isEmpty }
+            .joined(separator: ", "))
     }
 }
 
-/// Tiles in as many columns as fit, each at least `minimum` wide and at most `maximum`, every row
-/// as tall as its tallest tile, so a list row around it is given the height it needs.
-struct TileGrid: Layout {
-    var minimum: CGFloat
-    var maximum: CGFloat
-    var spacing: CGFloat
-    var rowSpacing: CGFloat
+/// The same thing as a row: its picture small, its name, and whether they have it. At the largest text
+/// sizes the words have the whole width, one under the other.
+struct CollectionItemRow: View {
+    let item: CollectionItem
+    let detail: String
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private func columns(for width: CGFloat) -> (count: Int, width: CGFloat) {
-        let count = max(1, Int((width + spacing) / (minimum + spacing)))
-        let each = (width - spacing * CGFloat(count - 1)) / CGFloat(count)
-        return (count, min(maximum, max(each, 0)))
-    }
-
-    private func rowHeights(_ subviews: Subviews, count: Int, width: CGFloat) -> [CGFloat] {
-        stride(from: 0, to: subviews.count, by: count).map { start in
-            subviews[start..<min(start + count, subviews.count)]
-                .map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
-                .max() ?? 0
+    var body: some View {
+        let words = VStack(alignment: .leading, spacing: 2) {
+            Text(item.name).fontWeight(.semibold).foregroundStyle(Color.primary)
+            if !detail.isEmpty { Text(detail).font(.subheadline.monospacedDigit()).foregroundStyle(Brand.inkMuted) }
         }
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? (maximum * 2 + spacing)
-        let (count, each) = columns(for: width)
-        let heights = rowHeights(subviews, count: count, width: each)
-        let height = heights.reduce(0, +) + rowSpacing * CGFloat(max(heights.count - 1, 0))
-        return CGSize(width: width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let (count, each) = columns(for: bounds.width)
-        let heights = rowHeights(subviews, count: count, width: each)
-        var y = bounds.minY
-        for (row, height) in heights.enumerated() {
-            for column in 0..<count {
-                let index = row * count + column
-                guard index < subviews.count else { break }
-                let x = bounds.minX + CGFloat(column) * (each + spacing)
-                subviews[index].place(at: CGPoint(x: x, y: y), anchor: .topLeading,
-                                      proposal: ProposedViewSize(width: each, height: height))
+        .multilineTextAlignment(.leading)
+        let state = Text(item.stateWords)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(item.state == .have ? Brand.tileInk : Color.primary)
+        return Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    words
+                    state
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: 12) {
+                    CollectionSquare(item: item, corner: 10, longestSide: 160, badges: false).frame(width: 48)
+                    words.frame(maxWidth: .infinity, alignment: .leading)
+                    state
+                }
             }
-            y += height + rowSpacing
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -116,6 +183,7 @@ struct CollectionItemView: View {
     @State private var codeProblem = false
     @State private var confirmingDelete = false
     @State private var taking = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var collection: ItemCollection? { model.vault.collections.collections.first { $0.id == collectionID } }
     private var item: CollectionItem? { collection?.items.first { $0.id == itemID } }
@@ -131,15 +199,53 @@ struct CollectionItemView: View {
     private func page(_ item: CollectionItem, _ collection: ItemCollection) -> some View {
         Form {
             Section {
-                if item.picture != nil {
+                VStack(alignment: .leading, spacing: 12) {
                     Color.clear
                         .aspectRatio(4 / 3, contentMode: .fit)
-                        .overlay { CollectionPicture(picture: item.picture, longestSide: SealedPicture.longestSide) }
-                        .clipShape(.rect(cornerRadius: 12))
+                        .overlay {
+                            CollectionPicture(picture: item.picture, longestSide: SealedPicture.longestSide, standIn: item.standIn)
+                        }
+                        .clipShape(.rect(cornerRadius: 16))
+                        .frame(maxWidth: 520)
                         .accessibilityElement()
-                        .accessibilityLabel("A picture of \(item.name)")
+                        .accessibilityLabel(item.picture == nil ? "No picture yet" : "A picture of \(item.name)")
                         .accessibilityAddTraits(.isImage)
+                    Text([collection.name, item.code?.value].compactMap { $0 }.joined(separator: ", "))
+                        .font(.subheadline)
+                        .foregroundStyle(Brand.inkMuted)
+                    Picker(collection.owner, selection: Binding(get: { item.state }, set: { state in
+                        change { $0.state = state; if state == .have { $0.bought = nil } }
+                    })) {
+                        Text("Has it").tag(CollectionItem.State.have)
+                        Text("Wanted").tag(CollectionItem.State.want)
+                        Text(typeSize.isAccessibilitySize ? "Still needed" : "Needed").tag(CollectionItem.State.missing)
+                    }
+                    .modifier(StatePickerStyle(large: typeSize.isAccessibilitySize))
+                    .accessibilityIdentifier("collection-item-state")
                 }
+                .frame(maxWidth: .infinity)
+                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                .listRowBackground(Color.clear)
+            }
+            Section {
+                if item.state == .have {
+                    Stepper("How many: \(item.count ?? 1)", value: Binding(get: { item.count ?? 1 }, set: { count in change { $0.count = count > 1 ? count : nil } }), in: 1...999)
+                } else {
+                    Toggle("I've bought it", isOn: Binding(get: { item.bought != nil }, set: { on in change { $0.bought = on ? BoughtMark(on: Date()) : nil } }))
+                }
+                TextField("Name", text: $name, axis: .vertical).onSubmit(saveWords)
+                TextField("Code, such as FS-53", text: $code).plainInput().onSubmit(saveWords)
+                if codeProblem { NoticeRow("A code is up to 12 letters and numbers with at least one number, or a barcode.", kind: .warning) }
+                TextField("A note", text: $note, axis: .vertical)
+                if let barcode = item.barcode { ValueRow("Barcode", value: barcode.value) }
+                if let price = item.pricePence { ValueRow("Price in the catalogue", value: GiftPrice.text(price)) }
+            } header: {
+                SectionHeader("Details")
+            } footer: {
+                if item.state != .have { FooterText("Bought is only for you to see. It's never shared with the family.") }
+            }
+            .lookRows()
+            Section {
                 #if os(iOS)
                 if PhotoTaker.canTake {
                     Button("Take a photo", systemImage: "camera") { taking = true }.disabled(working)
@@ -153,36 +259,10 @@ struct CollectionItemView: View {
                     Button("Remove the picture", role: .destructive) { model.removePicture(from: itemID, in: collectionID) }
                 }
                 if let problem { NoticeRow(problem, kind: .problem) }
+            } header: {
+                SectionHeader("Picture")
             } footer: {
                 FooterText("A small copy is kept encrypted on this device, without where or when it was taken. No AI is sent it, and it goes when you delete this.")
-            }
-            .lookRows()
-            Section {
-                Picker("\(collection.owner)", selection: Binding(get: { item.state }, set: { state in
-                    change { $0.state = state; if state == .have { $0.bought = nil } }
-                })) {
-                    Text("Has it").tag(CollectionItem.State.have)
-                    Text("Wants it").tag(CollectionItem.State.want)
-                    Text("Still needs it").tag(CollectionItem.State.missing)
-                }
-                if item.state == .have {
-                    Stepper("How many: \(item.count ?? 1)", value: Binding(get: { item.count ?? 1 }, set: { count in change { $0.count = count > 1 ? count : nil } }), in: 1...999)
-                } else {
-                    Toggle("I've bought it", isOn: Binding(get: { item.bought != nil }, set: { on in change { $0.bought = on ? BoughtMark(on: Date()) : nil } }))
-                }
-            } footer: {
-                if item.state != .have { FooterText("Bought is only for you to see. It's never shared with the family.") }
-            }
-            .lookRows()
-            Section {
-                TextField("Name", text: $name, axis: .vertical).onSubmit(saveWords)
-                TextField("Code, such as FS-53", text: $code).plainInput().onSubmit(saveWords)
-                if codeProblem { NoticeRow("A code is up to 12 letters and numbers with at least one number, or a barcode.", kind: .warning) }
-                TextField("A note", text: $note, axis: .vertical)
-                if let barcode = item.barcode { ValueRow("Barcode", value: barcode.value) }
-                if let price = item.pricePence { ValueRow("Price in the catalogue", value: GiftPrice.text(price)) }
-            } header: {
-                SectionHeader("Details")
             }
             .lookRows()
             Section {
@@ -254,6 +334,19 @@ struct CollectionItemView: View {
             try await model.setPicture(photo, on: itemID, in: collectionID)
         } catch {
             problem = error.localizedDescription
+        }
+    }
+}
+
+/// Three side by side, or a menu at the largest text sizes, where the words wouldn't fit.
+private struct StatePickerStyle: ViewModifier {
+    let large: Bool
+
+    func body(content: Content) -> some View {
+        if large {
+            content.pickerStyle(.menu)
+        } else {
+            content.pickerStyle(.segmented).labelsHidden()
         }
     }
 }

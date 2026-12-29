@@ -113,42 +113,6 @@ struct AroundTheHouseMoreView: View {
     }
 }
 
-/// Everyone's collections, by whose they are, for Around the house. A collection is started on a
-/// person's page in Settings, People.
-struct AllCollectionsView: View {
-    @Environment(AppModel.self) private var model
-
-    private var owners: [(owner: String, collections: [ItemCollection])] {
-        Dictionary(grouping: model.vault.collections.collections, by: \.owner)
-            .map { (owner: $0.key, collections: $0.value.sorted { $0.name < $1.name }) }
-            .sorted { $0.owner < $1.owner }
-    }
-
-    var body: some View {
-        List {
-            if owners.isEmpty {
-                EmptyState(title: "No collections yet", systemImage: "square.stack.3d.up",
-                           message: "Start one on a person's page in Settings, People.")
-            }
-            ForEach(owners, id: \.owner) { group in
-                Section {
-                    ForEach(group.collections) { collection in
-                        NavigationLink { CollectionView(collectionID: collection.id) } label: {
-                            ValueRow(collection.name,
-                                     value: "\(collection.items.filter { $0.state == .have }.count) of \(collection.items.count)")
-                        }
-                    }
-                } header: {
-                    SectionHeader(group.owner)
-                }
-                .lookRows()
-            }
-        }
-        .navigationTitle("Collections")
-        .lookPage()
-    }
-}
-
 extension HouseFeature {
     var systemImage: String {
         switch self {
