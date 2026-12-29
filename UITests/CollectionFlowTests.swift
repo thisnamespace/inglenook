@@ -24,6 +24,27 @@ extension FlowTests {
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: back, object: progress)], timeout: 10), .completed)
     }
 
+    /// Everything clear in one photo of a shelf is marked at once, the rest is asked about, and one Undo takes
+    /// it all back.
+    @MainActor
+    func testAPhotoOfAShelfMarksWhatItShows() throws {
+        try launchCollection(["InglenookUITestShelf": CollectionPages.shelf])
+        let result = app.descendants(matching: .any)["result.text"].firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 40), "The photo wasn't read.")
+        XCTAssertTrue(result.label.contains("Added 2"), result.label)
+        let yes = app.buttons["Yes, Pip has Footbridge"].firstMatch
+        XCTAssertTrue(yes.waitForExistence(timeout: 5), "It didn't ask about the footbridge.")
+        snap("What a photo of a shelf showed")
+        yes.tap()
+        let more = NSPredicate(format: "label CONTAINS 'Added 3'")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: more, object: result)], timeout: 10), .completed)
+        XCTAssertFalse(yes.exists)
+        app.buttons["Undo"].firstMatch.tap()
+        let progress = app.descendants(matching: .any)["collection-progress"].firstMatch
+        let back = NSPredicate(format: "label CONTAINS '4 of 8'")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: back, object: progress)], timeout: 10), .completed)
+    }
+
     /// The first seeded collection, a train set of eight things, with files for it to open.
     @MainActor
     func launchCollection(_ files: [String: Data], arguments: [String] = []) throws {
@@ -47,6 +68,25 @@ enum CollectionPages {
                 let corner = CGPoint(x: 40 + CGFloat(index % 2) * 180, y: 60 + CGFloat(index / 2) * 220)
                 picture(thing.1).draw(in: CGRect(x: corner.x, y: corner.y, width: 140, height: 140))
                 draw(thing.0, at: CGPoint(x: corner.x, y: corner.y + 146), size: 9)
+            }
+        }
+    }
+
+    /// Three boxes on a shelf, with a name on each. "Footbridge 2" may be another one than theirs.
+    static var shelf: Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: CGSize(width: 1_200, height: 700), format: format).pngData { context in
+            UIColor(white: 0.55, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 1_200, height: 700))
+            for (index, name) in ["Water tower", "Signal box", "Footbridge 2"].enumerated() {
+                let left = 40 + CGFloat(index) * 390
+                UIColor.white.setFill()
+                context.fill(CGRect(x: left, y: 120, width: 340, height: 460))
+                things[index].1.setFill()
+                context.fill(CGRect(x: left + 50, y: 160, width: 240, height: 240))
+                draw(name, at: CGPoint(x: left + 30, y: 450), size: 44)
             }
         }
     }

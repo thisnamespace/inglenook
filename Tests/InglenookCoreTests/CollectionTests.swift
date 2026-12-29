@@ -148,9 +148,9 @@ struct CollectionAddingTests {
 
     @Test func fromAShelfPhotosWords() {
         let lines = ["BRICKWORLD", "Orchid", "10280", "Ages 18+", "some other box"]
-        let drafts = CollectionReading.shelf(lines, owner: "Isla", in: CollectionFixtures.book())
-        #expect(drafts.map(\.name) == ["Orchid", "Flower Bouquet"])
-        #expect(drafts.allSatisfy { $0.from == .shelfPhoto && $0.state == .have })
+        let placed = lines.enumerated().map { PlacedLine($0.element, box: PageBox(x: 0, y: Double($0.offset) * 100, width: 80, height: 10)) }
+        let finds = ShelfFinds(placed, in: CollectionFixtures.isla)
+        #expect(finds.sure.map(\.name) == ["Orchid", "Flower Bouquet"] && finds.unsure.isEmpty)
     }
 
     /// A shelf photo is read on the device and only its words reach the collection.

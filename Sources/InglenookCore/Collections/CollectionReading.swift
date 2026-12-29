@@ -128,7 +128,7 @@ public struct CollectionDraft: Sendable, Hashable {
     }
 
     public enum From: String, Sendable, Hashable {
-        case barcode, words, shelfPhoto
+        case barcode, words
     }
 
     public var collectionID: ItemCollection.ID?
@@ -178,25 +178,6 @@ public enum CollectionReading {
         }
         return CollectionDraft(collectionID: nil, itemID: nil, name: line, code: nil, pricePence: nil, state: .have,
                                from: .words, question: .whose)
-    }
-
-    /// The text a shelf photo showed, read on the device: one draft for each line that is
-    /// something on this person's checklists, by code or by name. Nothing else is kept.
-    public static func shelf(_ lines: [String], owner: String, in book: CollectionBook) -> [CollectionDraft] {
-        var found: [CollectionDraft] = []
-        var seen = Set<CollectionItem.ID>()
-        for line in lines {
-            for collection in book.collections(of: owner) {
-                let words = ProfileText.oneLine(line)
-                let byCode = words.split { !$0.isNumber }.compactMap { ProductCode(String($0)) }
-                    .compactMap { code in collection.items.first { $0.code == code } }.first
-                guard let item = byCode ?? collection.item(matching: words), item.state != .have,
-                      seen.insert(item.id).inserted else { continue }
-                found.append(CollectionDraft(collectionID: collection.id, itemID: item.id, name: item.name, code: item.code,
-                                             pricePence: item.pricePence, state: .have, from: .shelfPhoto, question: nil))
-            }
-        }
-        return found
     }
 
     static func draft(_ thing: String, owner: String, state: CollectionItem.State, from: CollectionDraft.From,
