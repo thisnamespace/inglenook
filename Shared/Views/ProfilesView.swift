@@ -277,6 +277,9 @@ struct ProfileEditor: View {
     @State private var newNickname = ""
     @State private var error: String?
     @State private var confirmDelete = false
+    /// Whether "Ask AI to build it" sits below the details, for someone who has any, or first, for
+    /// someone new (Michael, 29 Dec 2026). Settled as the page opens, so it never moves while in use.
+    @State private var buildsBelow: Bool?
 
     private static let months = Calendar(identifier: .gregorian).monthSymbols
 
@@ -291,7 +294,8 @@ struct ProfileEditor: View {
 
     private func form(_ profile: FamilyProfile) -> some View {
         Form {
-            AskToBuildSection(build: .person(named: profile.name))
+            let below = buildsBelow ?? profile.hasDetails
+            if !below { AskToBuildSection(build: .person(named: profile.name)) }
 
             Section {
                 TextField("Name", text: $name)
@@ -340,6 +344,8 @@ struct ProfileEditor: View {
             }
             .lookRows()
 
+            if below { AskToBuildSection(build: .person(named: profile.name)) }
+
             Section {
                 Button("Delete profile", role: .destructive) { confirmDelete = true }
             }
@@ -349,6 +355,7 @@ struct ProfileEditor: View {
         .onAppear {
             name = profile.name
             notes = profile.notes
+            if buildsBelow == nil { buildsBelow = profile.hasDetails }
         }
         .onDisappear {
             saveName()
