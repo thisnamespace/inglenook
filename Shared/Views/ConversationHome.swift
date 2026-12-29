@@ -59,7 +59,7 @@ struct ConversationHomeView: View {
     @State private var showsStage = false
     /// Whether the day or the conversation comes first has been chosen for this visit.
     @State private var opened = false
-    /// What was said from the day, whose answers show there.
+    /// Whether what is asked next was said on the day.
     @State private var talk = HomeTalk()
     /// The sheets the stage's buttons open.
     @State private var door = HomeDoor()
@@ -93,13 +93,12 @@ struct ConversationHomeView: View {
         // Siri or another screen handed something over, or a lock put a screen back: the conversation
         // picks each up, so it has to be there.
         .onChange(of: isWanted, initial: true) { _, wanted in if wanted { showConversation() } }
-        // Something was asked. From the day, its answer shows on the day. From a to-do or another
+        // Something was asked. Said on the day, it is answered out loud and the day stays. From a to-do or another
         // screen, the conversation is where it is. A thread put back after a lock was asked before, so
         // the day stays.
-        .onChange(of: model.exchanges.last?.id) { _, turn in
+        .onChange(of: model.exchanges.last?.id) {
             if talk.asking {
                 talk.asking = false
-                talk.shown = turn
             } else if model.exchanges.last.map({ $0.result == nil && $0.error == nil }) == true, !seedHoldsStage {
                 showConversation()
             }
@@ -197,11 +196,11 @@ struct ConversationHomeView: View {
         .animation(.snappy, value: stageOpen)
     }
 
-    /// The day, or whatever the stage shows, over the Talk button. A change can be confirmed here, since
-    /// the conversation isn't on show, but for the ones under the answer on show, which has its own.
+    /// The day, or whatever the stage shows, over the Talk button. A change is confirmed here, since the
+    /// conversation isn't on show.
     private func day(openConversation: @escaping () -> Void) -> some View {
         StagePane(follower: $follower)
-            .environment(\.conversationIsBeside, talk.shown != nil)
+            .environment(\.conversationIsBeside, false)
             .safeAreaInset(edge: .bottom, spacing: 0) { HomeTalkBar(talk: talk, openConversation: openConversation) }
     }
 

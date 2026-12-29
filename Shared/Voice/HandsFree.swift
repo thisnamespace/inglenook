@@ -28,6 +28,10 @@ final class HandsFreeCall {
     /// The microphone, shared with the buttons in Ask's box so they show what's being heard.
     let speech = SpeechInput()
 
+    /// The screen in front has a button of its own that says how the conversation stands and ends it, so
+    /// the bar over the tabs isn't there as well.
+    var hasOwnButton = false
+
     /// The mic is turning speech into text in Ask's box. Not a conversation: nothing is sent and
     /// nothing is read aloud. Here because there is one microphone, so starting either ends the other.
     private(set) var dictating = false
@@ -328,7 +332,7 @@ private struct HandsFreeCallChrome: ViewModifier {
     }
 
     private func bar(_ content: Content) -> some View {
-        content.tabViewBottomAccessory(isEnabled: HandsFreeCall.shared.isOn) {
+        content.tabViewBottomAccessory(isEnabled: HandsFreeCall.shared.isOn && !HandsFreeCall.shared.hasOwnButton) {
             HandsFreeBar(openAsk: openAsk)
         }
     }
