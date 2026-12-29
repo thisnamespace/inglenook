@@ -311,6 +311,7 @@ struct HomeDayView: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("home-tile-\(feature.rawValue)")
     }
 
     /// The collection whose pictures stand for them all: the first with a picture. With none, the tile

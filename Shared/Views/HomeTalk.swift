@@ -9,10 +9,31 @@ import SwiftUI
 // new way to a brain: what is said goes the way Ask's own Talk button sends it, through the same distress
 // check, consent and shield. You can talk over it (`Interruption`).
 
-/// Whether the next turn is one said on the day, so that asking it doesn't open the conversation.
+/// Whether the next turn is one said on the day, so that asking it doesn't open the conversation, and
+/// words held back by the distress card until the person chooses.
 @MainActor
+@Observable
 final class HomeTalk {
-    var asking = false
+    @ObservationIgnored var asking = false
+    var distressCard: DistressCardRequest?
+}
+
+/// What talking from the day may have to ask on the screen. It hangs from the whole day and not from the
+/// button, which is under a screen opened from a tile while a conversation carries on.
+struct HomeTalkSheets: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Bindable var talk: HomeTalk
+
+    func body(content: Content) -> some View {
+        content
+            .cloudConsentSheet(for: .ask, model: model)
+            .background {
+                // A view of its own: two sheets on one view get in each other's way.
+                Color.clear.sheet(item: $talk.distressCard) { card in DistressCardView(carryOn: card.carryOn) }
+            }
+            // Held words stay in memory only, and not past a lock.
+            .onChange(of: model.state) { _, state in if state != .unlocked { talk.distressCard = nil } }
+    }
 }
 
 /// The foot of the day: Talk, which says how the conversation stands while there is one, and the way to
@@ -23,8 +44,6 @@ struct HomeTalkBar: View {
     @Environment(\.scenePhase) private var scenePhase
     let talk: HomeTalk
     let openConversation: () -> Void
-    /// Words held back by the distress card until the person chooses.
-    @State private var distressCard: DistressCardRequest?
 
     private var name: String { model.vault.app.assistantName ?? AssistantName.standard }
 
@@ -52,10 +71,6 @@ struct HomeTalkBar: View {
         .frame(maxWidth: .infinity)
         .background(Brand.page)
         .overlay(alignment: .top) { Divider() }
-        .cloudConsentSheet(for: .ask, model: model)
-        .sheet(item: $distressCard) { card in DistressCardView(carryOn: card.carryOn) }
-        // Held words stay in memory only, and not past a lock.
-        .onChange(of: model.state) { _, state in if state != .unlocked { distressCard = nil } }
         #if os(iOS)
         .modifier(SpeechProblems(speech: HandsFreeCall.shared.speech) { await begin() })
         // From Siri's "Talk to Inglenook": start listening once Inglenook is unlocked and in front.
@@ -144,7 +159,7 @@ struct HomeTalkBar: View {
             model.sayAloud(words)
         }
         if let card = DistressCardRequest.holding(words, send: send) {
-            distressCard = card
+            talk.distressCard = card
             AnswerSpeaker.shared.speak(DistressCard.aloud, voice: model.vault.voice, plainly: true)
         } else {
             send()

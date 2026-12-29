@@ -51,6 +51,26 @@ final class FlowTests: FlowTestCase {
         snap("The conversation")
     }
 
+    /// A day with nothing on is a short screen, only a little taller than the phone. Its last tile has to
+    /// come clear of the Talk button, and the date has to be there at the top.
+    @MainActor
+    func testAQuietDayScrollsToItsEnd() throws {
+        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedQuiet", "-InglenookSeedExtras"])
+        let talk = app.buttons["home-talk"].firstMatch
+        XCTAssertTrue(talk.waitForExistence(timeout: 8), "Home doesn't open on the day.")
+        let bar = app.navigationBars.firstMatch
+        let date = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", Date().formatted(.dateTime.weekday(.wide)))).firstMatch
+        XCTAssertTrue(date.exists && date.frame.minY >= bar.frame.maxY - 1, "The date is missing or under the header.")
+        snap("A quiet day")
+        let tiles = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'home-tile-'"))
+        for _ in 0..<4 { app.swipeUp() }
+        XCTAssertGreaterThan(tiles.count, 0, "Around the house has no tiles.")
+        let lowest = tiles.allElementsBoundByIndex.map(\.frame.maxY).max() ?? 0
+        XCTAssertLessThanOrEqual(lowest, talk.frame.minY + 1, "The last tile stops under the Talk button.")
+        snap("The end of a quiet day")
+    }
+
     /// A first run with the home screen opens the walk-through, as Today did.
     @MainActor
     func testAFirstRunOpensTheWelcomeOverHome() throws {

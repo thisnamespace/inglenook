@@ -90,7 +90,7 @@ private struct AsksFromHere: ViewModifier {
         if waiting > 0 {
             return "Ask \(name). \(waiting) waiting for you"
         }
-        return model.exchanges.isEmpty ? "Ask \(name)" : "Carry on in Ask"
+        return model.exchanges.isEmpty ? "Ask \(name)" : "Back to your conversation"
     }
 
     /// True when the bar or the button shows: Ask has a brain to answer, or a thread under way.

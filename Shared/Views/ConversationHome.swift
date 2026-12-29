@@ -154,7 +154,7 @@ struct ConversationHomeView: View {
     /// The stage in every layout. Confirm sits in the conversation (Michael's answer 104, 27 Dec 2026),
     /// so the stage only marks a change, even when it is on its own, one tap from the conversation.
     private var stage: some View {
-        StagePane(follower: $follower).environment(\.conversationIsBeside, true)
+        StagePane(follower: $follower) { EmptyView() }.environment(\.conversationIsBeside, true)
     }
 
     /// Ask, whole, in place of its tab: the thread, or Quick add with no brain (rule 12), what Siri and
@@ -199,9 +199,9 @@ struct ConversationHomeView: View {
     /// The day, or whatever the stage shows, over the Talk button. A change is confirmed here, since the
     /// conversation isn't on show.
     private func day(openConversation: @escaping () -> Void) -> some View {
-        StagePane(follower: $follower)
+        StagePane(follower: $follower) { HomeTalkBar(talk: talk, openConversation: openConversation) }
             .environment(\.conversationIsBeside, false)
-            .safeAreaInset(edge: .bottom, spacing: 0) { HomeTalkBar(talk: talk, openConversation: openConversation) }
+            .modifier(HomeTalkSheets(talk: talk))
     }
 
     /// The largest text sizes: one at a time. The conversation has the switch under its header.

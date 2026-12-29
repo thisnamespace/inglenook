@@ -211,7 +211,7 @@ final class AccessibilityAuditTests: XCTestCase {
         let field = (app.textViews.allElementsBoundByIndex + app.textFields.allElementsBoundByIndex)
             .first { $0.exists && $0.frame.minY > window.midY && $0.frame.width > 120 }
         let button = app.buttons.matching(NSPredicate(
-            format: "label BEGINSWITH 'Ask Inglenook' OR label == 'Carry on in Ask'")).firstMatch
+            format: "label BEGINSWITH 'Ask Inglenook' OR label == 'Back to your conversation'")).firstMatch
         let bar: XCUIElement
         if button.exists, button.frame.width > 120 { bar = button } else if let field { bar = field } else { return false }
         let area = CGRect(x: window.minX, y: bar.frame.minY - 8, width: window.width, height: window.maxY - bar.frame.minY + 8)
