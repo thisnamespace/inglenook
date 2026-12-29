@@ -63,7 +63,19 @@ enum BoardSeed {
             vault.stars = StarBook()
             vault.weekCycle.on = false
         }
+        if ProcessInfo.processInfo.arguments.contains("-InglenookSeedHomeEdited") { vault.homeLayout = editedHome }
         return vault
+    }
+
+    /// "-InglenookSeedHomeEdited" beside the seed: home as someone arranged it. The to-dos and the shopping list
+    /// first, no week, steps or gift ideas, and days out kept on it though there are none.
+    private static var editedHome: HomeLayout {
+        var home = HomeLayout.standard
+        home.move(.shopping, to: 0)
+        home.move(.toDos, to: 0)
+        for part in [HomePart.week, .movement, .gifts] { home.hide(part) }
+        home.pin(.daysOut, true)
+        return home
     }
 
     /// "-InglenookSeedExtras" beside the seed: gift ideas, a collection and days out, all invented.

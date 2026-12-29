@@ -10,6 +10,12 @@ extension AppModel {
         return vault.visitCard(events: visitEvents, now: Date(), calendar: .current)
     }
 
+    /// The card a home with visitors off it still has: an allergy warning, or nil.
+    var visitWarning: VisitCard? {
+        guard state == .unlocked, !vault.visitors.people.isEmpty else { return nil }
+        return vault.visitWarning(now: Date(), calendar: .current)
+    }
+
     /// The next week's events, or none with Calendars off.
     private var visitEvents: [FamilyEvent] { vault.policy.allows(.read, on: .calendar) ? events : [] }
 

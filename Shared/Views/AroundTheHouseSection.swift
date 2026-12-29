@@ -86,7 +86,7 @@ struct AroundTheHouseMoreView: View {
                     }
                 }
             } footer: {
-                FooterText("Each shows on Home once it is on or has something in it. Settings has them too.")
+                FooterText("Each shows on Home once it is on or has something in it, unless you took it off there. Settings has them too.")
             }
             .lookRows()
         }

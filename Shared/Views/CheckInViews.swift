@@ -9,10 +9,12 @@ struct CheckInSection: View {
     @Environment(AppModel.self) private var model
     /// The check-in whose sheet is open. Held by Today: a sheet on a section inside a list doesn't present.
     @Binding var open: CheckIn?
+    /// These and no others, for a home with check-ins off it: the ones asking now. Nil is all of today's.
+    var only: [CheckIn]?
     @State private var notificationsOff = false
 
     var body: some View {
-        let due = model.checkInsToday
+        let due = only ?? model.checkInsToday
         if !due.isEmpty {
             Section {
                 if notificationsOff { NoticeRow(CheckInText.notificationsOff, kind: .warning) }
@@ -22,7 +24,7 @@ struct CheckInSection: View {
             } header: {
                 SectionHeader("Still to do today")
             } footer: {
-                if let line = model.checkInsTodayLine { FooterText(line) }
+                if only == nil, let line = model.checkInsTodayLine { FooterText(line) }
             }
             .task { notificationsOff = await !model.checkInNotificationsAllowed() }
             .lookRows()

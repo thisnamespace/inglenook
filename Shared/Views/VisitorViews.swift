@@ -664,11 +664,13 @@ struct VisitDishRows: View {
 /// The home day's one card about a visit: what to get ready, or an event that may be one.
 struct VisitCardSection: View {
     @Environment(AppModel.self) private var model
+    /// For a home with visitors off it: only a visit with an allergy to say.
+    var warningsOnly = false
     /// What the last tap did, in the card's place.
     @State private var done: String?
 
     var body: some View {
-        switch model.visitCard {
+        switch warningsOnly ? model.visitWarning : model.visitCard {
         case .ready(let plan): ready(plan)
         case .offer(let offer):
             Section {

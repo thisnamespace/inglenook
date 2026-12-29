@@ -5,6 +5,7 @@ import SwiftUI
 // the same grouped list as Settings. Now it is the date and the weather, the week, one event large, then
 // what is left of the day, the to-dos, and a tile for each part of the house that has something in it.
 // Drawn from what is on the device, with no brain (rule 12); nothing here is new to read, send or keep.
+// Which parts are on it, and in what order, is `HomeLayout`, changed in `EditHomeView`.
 
 /// Today on the stage, before anything is said and whenever you go back to it.
 struct HomeDayView: View {
@@ -28,49 +29,35 @@ struct HomeDayView: View {
         let events = calendarOn ? WeekStrip.events(model.events, on: today, calendar: .current) : []
         let ahead = calendarOn ? HomeAhead(after: HomeDay(events, now: now), events: model.events, now: now, calendar: .current) : nil
         let _ = model.tickMoments
-        let board = model.toDoBoard()
-        let toDo = model.ticks.listed(board.items(.overdue) + board.items(.today), now: now)
-        let waiting = StageWaiting(pending: model.pending, rows: Set(toDo.map { .reminder($0.id) }))
+        let layout = model.vault.homeLayout
+        let house = model.aroundTheHouse(now: now)
+        let toDo = model.homeToDos(now: now)
+        let rows = layout.toDoRows(toDo)
+        let waiting = StageWaiting(pending: model.pending, rows: Set(rows.map { .reminder($0.id) }))
+        let drawn = layout.drawn(with: model.homeHolds(house: house, now: now))
+        let columns = layout.columns(drawn: drawn)
+        let isTwo = isWide && !columns.right.isEmpty
+        let home = HomeNow(layout: layout, drawn: drawn, today: today, events: events, ahead: ahead, toDo: toDo, rows: rows,
+                           waiting: waiting, house: house)
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                header(today)
-                if calendarOn { week }
-                HomeCards {
-                    SaveProblemSection()
-                    HiddenCalendarsNote()
-                    SetupSection()
-                    TaskTimerSection(onError: { problem = $0 })
-                }
-                HomeWaitingCard(items: waiting.onTop)
-                HomeCards {
-                    SkillResultsSection()
-                    CheckInSection(open: checkIn)
-                }
-                if isWide {
+                header(today, layout)
+                always(layout, waiting)
+                if isTwo {
+                    blocks(columns.across, home)
                     HStack(alignment: .top, spacing: 20) {
-                        VStack(spacing: 20) { day(events, today, ahead) }
+                        VStack(spacing: 20) { blocks(columns.left, home) }
                             .frame(maxWidth: .infinity)
-                        VStack(spacing: 20) {
-                            toDos(toDo, waiting)
-                            asides(shown: events + (ahead?.events ?? []))
-                            HomeMovementCard()
-                            house
-                            hardDay
-                        }
-                        .frame(maxWidth: .infinity)
+                        VStack(spacing: 20) { blocks(columns.right, home) }
+                            .frame(maxWidth: .infinity)
                     }
                 } else {
-                    day(events, today, ahead)
-                    toDos(toDo, waiting)
-                    asides(shown: events + (ahead?.events ?? []))
-                    HomeMovementCard()
-                    house
-                    hardDay
+                    blocks(layout.blocks(drawn: drawn), home)
                 }
                 if model.weather(on: today) != nil { AppleWeatherLink().frame(maxWidth: .infinity) }
             }
             // Wider at the largest text, or seven days don't fit across it on an iPad.
-            .frame(maxWidth: isWide ? 1_100 : isLarge ? 900 : 640, alignment: .leading)
+            .frame(maxWidth: isTwo ? 1_100 : isLarge ? 900 : 640, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 24)
@@ -90,7 +77,74 @@ struct HomeDayView: View {
         .stageProblem($problem)
         .undoesDeletedReminder()
         .undoesTick()
+        .undoesRemovedPart()
         .refreshable { await model.refresh() }
+    }
+
+    /// What is worked out once for the whole screen, for each part to draw from.
+    private struct HomeNow {
+        let layout: HomeLayout
+        let drawn: Set<HomePart>
+        let today: Date
+        let events: [FamilyEvent]
+        let ahead: HomeAhead?
+        /// Every to-do for today, and the ones with a row.
+        let toDo: [FamilyReminder]
+        let rows: [FamilyReminder]
+        let waiting: StageWaiting
+        let house: AroundTheHouse
+
+        /// What is coming goes straight under a day with nothing more on, where it is the next thing on home.
+        var comingFollowsToday: Bool {
+            let shown = layout.shown
+            guard let place = shown.firstIndex(of: .today), shown.indices.contains(place + 1) else { return false }
+            return shown[place + 1] == .coming
+        }
+    }
+
+    // MARK: The parts, in the order chosen
+
+    private func blocks(_ blocks: [HomeBlock], _ home: HomeNow) -> some View {
+        ForEach(blocks) { block in
+            switch block {
+            case .part(let part): self.part(part, home)
+            case .asides:
+                asides(shown: home.events + (home.layout.isShown(.coming) ? home.ahead?.events ?? [] : []))
+            case .tiles(_, let tiles, headed: let headed): self.tiles(tiles, headed: headed, home)
+            }
+        }
+    }
+
+    @ViewBuilder private func part(_ part: HomePart, _ home: HomeNow) -> some View {
+        switch part {
+        case .week: if calendarOn { week }
+        case .checkIns: HomeCards(part: .checkIns) { CheckInSection(open: checkIn) }
+        case .today: day(home)
+        case .coming:
+            if !(home.comingFollowsToday && HomeDay(home.events, now: now).rest.isEmpty) { coming(home.ahead) }
+        case .toDos: toDos(home)
+        case .visitors: HomeCards(part: .visitors) { VisitCardSection() }
+        case .movement: if model.stepsOn || model.standingOn { HomeMovementCard().homeMenu(.movement) }
+        case .support: hardDay
+        // Each is drawn with the tiles beside it.
+        case .meals, .shopping, .bills, .chores, .daysOut, .collections, .gifts: EmptyView()
+        }
+    }
+
+    /// What shows whatever is taken off home, straight under the date (`HomeLayout.alwaysShown`).
+    @ViewBuilder private func always(_ layout: HomeLayout, _ waiting: StageWaiting) -> some View {
+        HomeCards {
+            SaveProblemSection()
+            HiddenCalendarsNote()
+            SetupSection()
+            TaskTimerSection(onError: { problem = $0 })
+        }
+        HomeWaitingCard(items: waiting.onTop)
+        HomeCards {
+            if !layout.isShown(.checkIns) { CheckInSection(open: checkIn, only: model.checkInsAskingNow) }
+            if !layout.isShown(.visitors) { VisitCardSection(warningsOnly: true) }
+            SkillResultsSection()
+        }
     }
 
     /// `CheckInSection` opens a check-in through a binding, as Today's own sheet does.
@@ -100,7 +154,7 @@ struct HomeDayView: View {
 
     // MARK: The top
 
-    private func header(_ today: Date) -> some View {
+    private func header(_ today: Date, _ arranged: HomeLayout) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                 : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
@@ -118,20 +172,24 @@ struct HomeDayView: View {
                 .accessibilityAddTraits(.isHeader)
                 WeatherLine(day: today).font(.title3.weight(.semibold))
             }
-            summary
+            summary(arranged)
         }
+        .contentShape(Rectangle())
+        .homeMenu(nil)
     }
 
-    /// Today's line, as at the top of Today, each part showing what it names on the stage.
-    @ViewBuilder private var summary: some View {
+    /// Today's line, as at the top of Today, each part showing what it names on the stage. It leaves out
+    /// what is off home.
+    @ViewBuilder private func summary(_ arranged: HomeLayout) -> some View {
+        let saysEvents = calendarOn && arranged.isShown(.today)
         let parts = TodaySummary.parts(day: now, now: now,
-                                       events: calendarOn ? model.events : [], clashes: calendarOn ? model.clashes : [],
-                                       reminders: model.reminders,
-                                       needs: calendarOn ? EventNeeds.needs(on: now, events: model.events, facts: model.vault.memory,
+                                       events: saysEvents ? model.events : [], clashes: saysEvents ? model.clashes : [],
+                                       reminders: arranged.isShown(.toDos) ? model.reminders : [],
+                                       needs: saysEvents ? EventNeeds.needs(on: now, events: model.events, facts: model.vault.memory,
                                                                             people: model.vault.people, calendar: .current) : [],
-                                       dinner: model.meals.plan.meal(on: MealDay.stamp(now, calendar: .current), at: .dinner)?
-                                           .dishes.first?.title,
-                                       bills: model.billsComingUp, calendar: .current,
+                                       dinner: arranged.isShown(.meals)
+                                           ? model.meals.plan.meal(on: MealDay.stamp(now, calendar: .current), at: .dinner)?.dishes.first?.title : nil,
+                                       bills: arranged.isShown(.bills) ? model.billsComingUp : [], calendar: .current,
                                        time: { $0.formatted(.dateTime.hour().minute()) })
         if !parts.isEmpty {
             TodaySummaryLine(parts: parts) { target in
@@ -153,36 +211,38 @@ struct HomeDayView: View {
                       onMove: { weeks in show(.day(MealDay.stamp(WeekStrip.moved(now, weeks: weeks, calendar: .current), calendar: .current))) })
             .padding(.vertical, 4)
             .homeCard(padding: 4)
+            .homeMenu(.week)
     }
 
     // MARK: The day
 
-    @ViewBuilder private func day(_ events: [FamilyEvent], _ today: Date, _ ahead: HomeAhead?) -> some View {
-        let day = HomeDay(events, now: now)
+    @ViewBuilder private func day(_ home: HomeNow) -> some View {
+        let day = HomeDay(home.events, now: now)
         if !calendarOn {
-            VStack(alignment: .leading, spacing: 12) { SourceOffRows(id: .calendar, brief: true) }.homeCard()
+            VStack(alignment: .leading, spacing: 12) { SourceOffRows(id: .calendar, brief: true) }.homeCard().homeMenu(.today)
         } else if model.systemRefusesCalendars {
-            VStack(alignment: .leading, spacing: 12) { SystemRefusedRows(id: .calendar, chooseAgain: false) }.homeCard()
+            VStack(alignment: .leading, spacing: 12) { SystemRefusedRows(id: .calendar, chooseAgain: false) }.homeCard().homeMenu(.today)
         } else {
             if let main = day.main {
-                HomeMainEvent(event: main, isOn: day.mainIsOn, now: now) { viewing = main }
+                HomeMainEvent(event: main, isOn: day.mainIsOn, now: now) { viewing = main }.homeMenu(.today)
             } else {
                 HStack(spacing: 14) {
                     Image(systemName: "leaf").font(.title2).foregroundStyle(Brand.tileInk).accessibilityHidden(true)
-                    Text(events.isEmpty ? "Nothing on today" : "Nothing else on today")
+                    Text(home.events.isEmpty ? "Nothing on today" : "Nothing else on today")
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(Color.primary)
                 }
                 .homeCard(padding: 18, fill: Brand.tileWash)
                 .accessibilityElement(children: .combine)
+                .homeMenu(.today)
             }
             // Straight under a day that is over. With something all day still on, after that.
-            if day.rest.isEmpty { coming(ahead) }
+            if day.rest.isEmpty, home.comingFollowsToday { coming(home.ahead) }
             if !day.rest.isEmpty || day.earlier > 0 {
                 HomeSection(day.main == nil ? "Today" : "Also today") {
                     ForEach(day.rest) { event in
                         if event.id != day.rest.first?.id { Divider() }
-                        StageEventLine(event: event, day: today, now: now, countsDown: false) { viewing = event }.padding(.vertical, 6)
+                        StageEventLine(event: event, day: home.today, now: now, countsDown: false) { viewing = event }.padding(.vertical, 6)
                     }
                     if day.earlier > 0 {
                         if !day.rest.isEmpty { Divider() }
@@ -195,8 +255,8 @@ struct HomeDayView: View {
                             .accessibilityHint("Shows the whole day")
                     }
                 }
+                .homeMenu(.today)
             }
-            if !day.rest.isEmpty { coming(ahead) }
         }
     }
 
@@ -218,23 +278,25 @@ struct HomeDayView: View {
                     StageEventLine(event: event, day: ahead.day, now: now, countsDown: false) { viewing = event }.padding(.vertical, 6)
                 }
             }
+            .homeMenu(.coming)
         }
     }
 
     // MARK: To do
 
-    @ViewBuilder private func toDos(_ toDo: [FamilyReminder], _ waiting: StageWaiting) -> some View {
-        if !toDo.isEmpty {
-            HomeSection("To do", more: toDo.count > 5 ? "All \(toDo.count)" : "All") {
+    @ViewBuilder private func toDos(_ home: HomeNow) -> some View {
+        if !home.rows.isEmpty {
+            HomeSection("To do", more: home.toDo.count > home.rows.count ? "All \(home.toDo.count)" : "All") {
                 show(.toDos)
             } content: {
-                ForEach(toDo.prefix(5)) { reminder in
-                    if reminder.id != toDo.first?.id { Divider() }
+                ForEach(home.rows) { reminder in
+                    if reminder.id != home.rows.first?.id { Divider() }
                     ReminderRow(reminder: reminder, onEdit: { door.sheet = .reminder(ReminderSeed(existing: reminder)) },
                                 onError: { problem = $0 }).padding(.vertical, 6)
-                    StageRowWaiting(items: waiting.under(.reminder(reminder.id)))
+                    StageRowWaiting(items: home.waiting.under(.reminder(reminder.id)))
                 }
             }
+            .homeMenu(.toDos)
         }
     }
 
@@ -260,8 +322,8 @@ struct HomeDayView: View {
                 .lookRows()
             }
             HowWasItSection()
-            VisitCardSection()
             GiftPromptSection()
+            StatementReminderSection()
             if !model.extraSupport.asked { ExtraSupportQuestion() }
         }
     }
@@ -289,41 +351,49 @@ struct HomeDayView: View {
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .controlSize(.large)
+            .homeMenu(.support)
         }
     }
 
     // MARK: Around the house
 
-    private var house: some View {
-        let house = AroundTheHouse(model.aroundTheHouseState, now: now, calendar: .current)
-        return VStack(alignment: .leading, spacing: 0) {
+    /// The tiles with nothing between them. One group has the heading, and has it still with no tile left.
+    private func tiles(_ tiles: [HomePart], headed: Bool, _ home: HomeNow) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
             // All beside the heading, as To do has: as a card among the rest, "More" looked like one of
             // them (Michael, 29 Dec 2026).
-            HStack(spacing: 12) {
-                Text("Around the house").homeHeading()
-                NavigationLink {
-                    AroundTheHouseMoreView(features: HouseFeature.allCases, openDaysOut: { door.sheet = .daysOut })
-                } label: {
-                    Text("All").homeHeadingButton()
+            if headed {
+                HStack(spacing: 12) {
+                    Text("Around the house").homeHeading()
+                    NavigationLink {
+                        AroundTheHouseMoreView(features: HouseFeature.allCases, openDaysOut: { door.sheet = .daysOut })
+                    } label: {
+                        Text("All").homeHeadingButton()
+                    }
+                    .accessibilityLabel("All, Around the house")
+                    .accessibilityHint("Lists each part, with what it is for")
                 }
-                .accessibilityLabel("All, Around the house")
-                .accessibilityHint("Lists each part, with what it is for")
             }
             HomeTileLayout(oneToARow: isLarge) {
-                ForEach(house.rows) { row in tile(row.feature, value: row.value) }
-                // Nothing in any of them yet: the first few, to start with.
-                if house.rows.isEmpty { ForEach(house.more.prefix(4)) { feature in tile(feature, value: nil) } }
+                ForEach(tiles) { part in
+                    if let feature = part.feature {
+                        let row = home.house.rows.first { $0.feature == feature }
+                        // One kept on home with nothing in it says what a tap does.
+                        tile(feature, value: row?.value, hint: row == nil && home.layout.isPinned(part) ? feature.firstTap : nil)
+                            .homeMenu(part)
+                    }
+                }
             }
         }
     }
 
     /// Meals, the shopping list and bills take the stage, as asking about them does. The rest open their own screen.
-    @ViewBuilder private func tile(_ feature: HouseFeature, value: String?) -> some View {
+    @ViewBuilder private func tile(_ feature: HouseFeature, value: String?, hint: String?) -> some View {
         // One collection is shown as itself, and opens itself. "Collections, 1" was a count of one.
         let all = model.vault.collections.collections
         let only = feature == .collections && all.count == 1 ? all.first : nil
         let label = HomeTile(title: only?.name ?? (feature == .meals && value != nil ? "Tonight" : feature.title),
-                             systemImage: feature.systemImage, value: only?.shortCount ?? value,
+                             systemImage: feature.systemImage, value: only?.shortCount ?? value, hint: hint,
                              collection: feature == .collections ? shelf : nil)
         Group {
             switch feature {
@@ -467,6 +537,7 @@ private struct HomeWaitingCard: View {
                     }
                 }
                 .homeCard()
+                .homeMenu(nil)
             }
         }
         .sensoryFeedback(trigger: feedback) { _, feedback in feedback.map { $0.refused ? .warning : .success } }
@@ -519,6 +590,8 @@ private struct HomeTile: View {
     let title: String
     let systemImage: String
     let value: String?
+    /// What a tap does, on one kept on home with nothing in it.
+    var hint: String?
     /// Collections show their own pictures in place of a symbol.
     var collection: ItemCollection?
 
@@ -538,6 +611,7 @@ private struct HomeTile: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(value == nil ? .headline : .subheadline).foregroundStyle(value == nil ? Color.primary : Brand.inkMuted)
                 if let value { Text(value).font(.headline).foregroundStyle(Color.primary) }
+                if let hint { Text(hint).font(.subheadline).foregroundStyle(Brand.inkMuted) }
             }
             .multilineTextAlignment(.leading)
         }
