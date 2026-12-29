@@ -78,6 +78,8 @@ enum BoardSeed {
     private static func extras(_ fresh: Vault, now: Date) -> Vault {
         var vault = fresh
         vault.pictureKey = SealedPicture.newKey()
+        // "-InglenookSeedTable" beside the extras shows collections as a table, on an iPad or a Mac.
+        if ProcessInfo.processInfo.arguments.contains("-InglenookSeedTable") { vault.app.collectionLayout = .table }
         let gran = GiftPerson(name: "Gran")
         let pipGifts = GiftPerson(name: "Pip", profileID: pip.id)
         vault.gifts = GiftBook(people: [pipGifts, gran], ideas: [

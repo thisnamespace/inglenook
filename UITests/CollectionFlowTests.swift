@@ -45,12 +45,41 @@ extension FlowTests {
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: back, object: progress)], timeout: 10), .completed)
     }
 
+    /// The switch under More shows a table on an iPad and isn't offered on an iPhone. A heading sorts it, the
+    /// search narrows it, and a tap opens a thing.
+    @MainActor
+    func testACollectionAsATable() throws {
+        try launchCollection([:])
+        app.buttons["collection-more"].firstMatch.tap()
+        let table = app.buttons["Table"].firstMatch
+        guard UIDevice.current.userInterfaceIdiom == .pad else {
+            XCTAssertTrue(app.buttons["List"].firstMatch.waitForExistence(timeout: 5))
+            XCTAssertFalse(table.exists)
+            return
+        }
+        XCTAssertTrue(table.waitForExistence(timeout: 5))
+        table.tap()
+        let wagon = app.staticTexts["Goods wagon"].firstMatch, water = app.staticTexts["Water tower"].firstMatch
+        XCTAssertTrue(wagon.waitForExistence(timeout: 5))
+        XCTAssertLessThan(wagon.frame.minY, water.frame.minY)
+        snap("A collection as a table")
+        let heading = app.descendants(matching: .any)["Price"].firstMatch
+        XCTAssertTrue(heading.waitForExistence(timeout: 5), "The table has no Price heading to sort by.")
+        heading.tap()
+        // The lamp is the cheapest, and the tunnel has no price, so it is last.
+        XCTAssertLessThan(app.staticTexts["Station lamp"].firstMatch.frame.minY, wagon.frame.minY)
+        XCTAssertGreaterThan(app.staticTexts["Tunnel"].firstMatch.frame.minY, wagon.frame.minY)
+        wagon.tap()
+        XCTAssertTrue(app.navigationBars["Goods wagon"].waitForExistence(timeout: 5))
+    }
+
     /// The first seeded collection, a train set of eight things, with files for it to open.
     @MainActor
     func launchCollection(_ files: [String: Data], arguments: [String] = []) throws {
         try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedExtras", "-InglenookOpenSettings", "collection"] + arguments,
                    files: files.mapValues { $0.base64EncodedString() })
-        if !app.tab("Settings").isSelected { open("Settings") }
+        // A file opens its sheet over the tabs as the screen appears, so there is nothing to tap.
+        if files.isEmpty, !app.tab("Settings").isSelected { open("Settings") }
     }
 }
 

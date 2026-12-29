@@ -179,7 +179,6 @@ struct CollectionView: View {
     let collectionID: ItemCollection.ID
     @State private var filter = CollectionFilter.all
     @State private var search = ""
-    @State private var asList = false
     @State private var opened: CollectionItem.ID?
     @State private var sheet: Sheet?
     @State private var photo: PhotosPickerItem?
@@ -261,35 +260,69 @@ struct CollectionView: View {
         .navigationDestination(item: $opened) { CollectionItemView(itemID: $0, collectionID: collectionID) }
     }
 
-    private func list(_ collection: ItemCollection) -> some View {
-        ScrollView {
+    @ViewBuilder private func list(_ collection: ItemCollection) -> some View {
+        if layout == .table, !collection.items.isEmpty {
+            // The table scrolls by itself, under what is over it.
             VStack(alignment: .leading, spacing: 14) {
-                if collection.items.isEmpty {
-                    empty(collection)
-                } else {
-                    questions(collection)
-                    CollectionProgress(collection: collection)
-                    if collection.covers(1).isEmpty { noPictures }
-                    if collection.items.count > 6 { searchField }
-                    if !collection.filters.isEmpty {
-                        CollectionChips(choices: collection.filters, chosen: filter, label: "Show") { filter = $0 } title: {
-                            "\($0.title) \(collection.count($0))"
-                        }
-                    }
-                    things(collection)
+                VStack(alignment: .leading, spacing: 14) {
+                    top(collection)
+                    if reading { readingNow }
                 }
-                if reading { ProgressView("Reading it on this device").frame(maxWidth: .infinity) }
-                if typeSize.isAccessibilitySize { footButtons(collection) }
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
+                let shown = collection.items(filter, searching: search)
+                if shown.isEmpty {
+                    nothingFound
+                    Spacer(minLength: 0)
+                } else {
+                    CollectionTableView(items: shown) { opened = $0 } actions: { actions($0) }
+                }
             }
-            .collectionPage()
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if collection.items.isEmpty {
+                        empty(collection)
+                    } else {
+                        top(collection)
+                        things(collection)
+                    }
+                    if reading { readingNow }
+                    if typeSize.isAccessibilitySize { footButtons(collection) }
+                }
+                .collectionPage()
+            }
         }
+    }
+
+    /// Over the things, however they are shown.
+    @ViewBuilder private func top(_ collection: ItemCollection) -> some View {
+        questions(collection)
+        CollectionProgress(collection: collection)
+        if collection.covers(1).isEmpty { noPictures }
+        if collection.items.count > 6 { searchField }
+        if !collection.filters.isEmpty {
+            CollectionChips(choices: collection.filters, chosen: filter, label: "Show") { filter = $0 } title: {
+                "\($0.title) \(collection.count($0))"
+            }
+        }
+    }
+
+    private var readingNow: some View { ProgressView("Reading it on this device").frame(maxWidth: .infinity) }
+
+    private var nothingFound: some View {
+        Text("Nothing here with that name or code.")
+            .foregroundStyle(Brand.inkMuted)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 24)
     }
 
     /// Those not answered yet, without any that has gone or been marked by hand since.
     @ViewBuilder private func questions(_ collection: ItemCollection) -> some View {
         let open = asked.filter { find in collection.items.contains { $0.id == find.id && $0.state != .have } }
         if !open.isEmpty {
-            ShelfQuestions(finds: open, cuts: cuts, owner: collection.owner) { find, isThere in Task { await answered(find, isThere: isThere) } }
+            // Over a table, a few at a time: the rest follow as these are answered.
+            ShelfQuestions(finds: Array(open.prefix(layout == .table ? 3 : ShelfFinds.mostAsked)), cuts: cuts, owner: collection.owner) { find, isThere in Task { await answered(find, isThere: isThere) } }
                 .id("shelf-questions")
         }
     }
@@ -432,10 +465,7 @@ struct CollectionView: View {
     @ViewBuilder private func things(_ collection: ItemCollection) -> some View {
         let shown = collection.items(filter, searching: search)
         if shown.isEmpty {
-            Text("Nothing here with that name or code.")
-                .foregroundStyle(Brand.inkMuted)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 24)
+            nothingFound
         } else if showsList {
             LazyVStack(spacing: 0) {
                 ForEach(shown) { item in
@@ -461,7 +491,12 @@ struct CollectionView: View {
     }
 
     /// The largest text sizes always have the list, where a name has the whole width.
-    private var showsList: Bool { asList || typeSize.isAccessibilitySize }
+    private var showsList: Bool { layout == .list || typeSize.isAccessibilitySize }
+
+    /// Room for a table's columns: an iPad or a Mac, not in a narrow window or at the largest text sizes.
+    private var hasRoom: Bool { CollectionTableView<EmptyView>.isOffered && widthClass != .compact && !typeSize.isAccessibilitySize }
+    /// As chosen under More, kept for every collection on this device.
+    private var layout: CollectionLayout { model.vault.app.collectionLayout.shown(hasRoom: hasRoom) }
 
     /// Its code, and in the grid what is left to do about it, since there the row's own word isn't beside it.
     private func detail(_ item: CollectionItem, withState: Bool) -> String {
@@ -528,9 +563,10 @@ struct CollectionView: View {
         ToolbarItem(placement: .primaryAction) {
             Menu("More", systemImage: "ellipsis") {
                 if !typeSize.isAccessibilitySize {
-                    Picker("Show as", selection: $asList) {
-                        Label("Pictures", systemImage: "square.grid.3x3").tag(false)
-                        Label("List", systemImage: "list.bullet").tag(true)
+                    Picker("Show as", selection: Binding(get: { layout }, set: { choice in model.update { $0.app.collectionLayout = choice } })) {
+                        ForEach(CollectionLayout.offered(hasRoom: hasRoom)) { choice in
+                            Label(choice.title, systemImage: choice.systemImage).tag(choice)
+                        }
                     }
                     .pickerStyle(.inline)
                 }
@@ -670,5 +706,15 @@ struct CollectionView: View {
     private func importCatalogue(picturesOnly: Bool) {
         self.picturesOnly = picturesOnly
         importing = true
+    }
+}
+
+private extension CollectionLayout {
+    var systemImage: String {
+        switch self {
+        case .pictures: "square.grid.3x3"
+        case .list: "list.bullet"
+        case .table: "tablecells"
+        }
     }
 }
