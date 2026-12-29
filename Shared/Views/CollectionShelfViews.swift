@@ -93,7 +93,7 @@ struct CollectionChips<Choice: Hashable>: View {
                                 .foregroundStyle(isOn ? Brand.onTile : Color.primary)
                                 .padding(.horizontal, 14)
                                 .frame(minHeight: 44)
-                                .background(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(Brand.card), in: Capsule())
+                                .background(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(Surface.card), in: Capsule())
                                 .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
@@ -136,7 +136,7 @@ struct CollectionCover: View {
                     }
                 }
             }
-            .background(Brand.card)
+            .background(Surface.card)
             .clipShape(.rect(cornerRadius: corner))
             .accessibilityHidden(true)
     }
@@ -447,7 +447,7 @@ struct CollectionLookUpView: View {
             }
             .padding(.horizontal, 12)
             .frame(minHeight: 44)
-            .background(Brand.card, in: .rect(cornerRadius: 12))
+            .background(Surface.card, in: .rect(cornerRadius: 12))
         }
     }
 
@@ -466,7 +466,7 @@ struct CollectionLookUpView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .background(Brand.card, in: .rect(cornerRadius: 16))
+            .background(Surface.card, in: .rect(cornerRadius: 16))
         } else if scanned != nil {
             Text("That barcode isn't on the list. A barcode doesn't say what it is, so try the name or the number on the box.")
                 .foregroundStyle(Brand.inkMuted)
@@ -506,7 +506,7 @@ struct CollectionLookUpView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Brand.card, in: .rect(cornerRadius: 20))
+        .background(Surface.card, in: .rect(cornerRadius: 20))
         .onAppear { AccessibilityNotification.Announcement(words).post() }
     }
 

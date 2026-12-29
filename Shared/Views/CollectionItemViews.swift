@@ -60,7 +60,7 @@ struct CollectionSquare: View {
                     .saturation(isGap && item.picture != nil ? 0 : 1)
                     .opacity(isGap && item.picture != nil ? 0.45 : 1)
             }
-            .background(Brand.card)
+            .background(Surface.card)
             .clipShape(.rect(cornerRadius: corner))
             .overlay {
                 if item.state != .have {
@@ -72,7 +72,7 @@ struct CollectionSquare: View {
                 if badges, item.state == .have {
                     badge("checkmark", ink: Brand.onTile, fill: AnyShapeStyle(.tint))
                 } else if badges, item.state == .want {
-                    badge("heart.fill", ink: Brand.tileInk, fill: AnyShapeStyle(Brand.card))
+                    badge("heart.fill", ink: Brand.tileInk, fill: AnyShapeStyle(Surface.card))
                 }
             }
             .overlay(alignment: .topLeading) {
@@ -82,7 +82,7 @@ struct CollectionSquare: View {
                         .foregroundStyle(Color.primary)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(Brand.card, in: .rect(cornerRadius: 8))
+                        .background(Surface.card, in: .rect(cornerRadius: 8))
                         .padding(6)
                 }
             }
@@ -95,7 +95,7 @@ struct CollectionSquare: View {
             .foregroundStyle(ink)
             .frame(width: 24, height: 24)
             .background(fill, in: Circle())
-            .overlay { Circle().strokeBorder(Brand.card, lineWidth: 2) }
+            .overlay { Circle().strokeBorder(Surface.card, lineWidth: 2) }
             .padding(6)
     }
 }

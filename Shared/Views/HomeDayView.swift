@@ -233,7 +233,7 @@ struct HomeDayView: View {
 
 private extension View {
     /// The raised card the home screen's parts sit on.
-    func homeCard(padding: CGFloat = 16, fill: Color = Brand.card) -> some View {
+    func homeCard(padding: CGFloat = 16, fill: Color = Surface.card) -> some View {
         self
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)

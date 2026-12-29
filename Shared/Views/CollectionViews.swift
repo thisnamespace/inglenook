@@ -354,7 +354,7 @@ struct CollectionView: View {
         .textFieldStyle(.plain)
         .padding(.leading, 12)
         .frame(minHeight: 44)
-        .background(Brand.card, in: .rect(cornerRadius: 12))
+        .background(Surface.card, in: .rect(cornerRadius: 12))
     }
 
     @ViewBuilder private func things(_ collection: ItemCollection) -> some View {
@@ -374,7 +374,7 @@ struct CollectionView: View {
                     if item.id != shown.last?.id { Divider().padding(.leading, 12) }
                 }
             }
-            .background(Brand.card, in: .rect(cornerRadius: 16))
+            .background(Surface.card, in: .rect(cornerRadius: 16))
         } else {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: tileWidth, maximum: tileWidth * 1.7), spacing: 10, alignment: .top)],
                       alignment: .leading, spacing: 16) {
