@@ -198,22 +198,11 @@ public struct PlateEstimate: Sendable, Hashable {
     public static let about = "A photo can't show what is in a dish or under it, so this can be a long way out. A guide, not advice."
 }
 
-/// Words that suggest someone is having a hard time with eating. Plain code on the device, as
-/// `DistressCheck` is, and as careful: only phrases that are hard to read any other way. When one is there
-/// the figures go and the calm card shows (`DistressCard`), and nothing is kept or sent.
+/// Words that suggest a hard time with eating, or worse: the same two lists used everywhere else
+/// (`EatingSupport`, `DistressCheck`). When one is there the figures go and the calm card shows, and nothing
+/// is kept or sent.
 public enum FoodPhotoCare {
-    static let phrases: [String] = [
-        "make myself sick", "making myself sick", "made myself sick", "make myself throw up", "making myself throw up", "made myself throw up",
-        "starve myself", "starving myself", "purging", "binged and purged", "binge and purge", "bingeing and purging",
-        "dont deserve to eat", "do not deserve to eat", "not allowed to eat", "scared to eat", "afraid to eat",
-        "havent eaten for days", "have not eaten for days", "not eaten in days", "stopped eating", "eating disorder"
-    ]
-
-    public static func needsCare(_ text: String) -> Bool {
-        if DistressCheck.spots(text) { return true }
-        let words = " " + DistressCheck.normalise(text) + " "
-        return phrases.contains { words.contains(" \($0) ") }
-    }
+    public static func needsCare(_ text: String) -> Bool { DistressCheck.spots(text) || EatingSupport.spots(text) }
 }
 
 /// A meal being put together from a photo, or typed: its foods, whether the person has said they are right,

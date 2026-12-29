@@ -24,6 +24,7 @@ final class InlineAsk {
 
     @ObservationIgnored private var prompt = ""
     @ObservationIgnored private var feature = BrainFeature.ask
+    @ObservationIgnored private var withMealGoal = false
     @ObservationIgnored private var task: Task<Void, Never>?
     /// Which run is the latest, so a stopped one that ends late changes nothing.
     @ObservationIgnored private var run = 0
@@ -31,11 +32,13 @@ final class InlineAsk {
     var isWorking: Bool { if case .working = phase { true } else { false } }
 
     /// - Parameter brain: one the user tapped after the feature's own couldn't answer, for this time only.
-    func start(_ prompt: String, for feature: BrainFeature, using brain: BrainSettings? = nil, model: AppModel) {
+    /// - Parameter withMealGoal: Ask for meal ideas, which a health plan's goal may go with (`MealGoalNote`).
+    func start(_ prompt: String, for feature: BrainFeature, using brain: BrainSettings? = nil, withMealGoal: Bool = false, model: AppModel) {
         guard model.state == .unlocked else { return }
         task?.cancel()
         self.prompt = prompt
         self.feature = feature
+        self.withMealGoal = withMealGoal
         outcomes = [:]
         let settings = brain ?? model.brain(for: feature)
         self.brain = settings
@@ -46,7 +49,7 @@ final class InlineAsk {
             let ended: Phase
             do {
                 var result = try await model.ask(prompt, feature: feature, using: settings, consentFrom: .inPlace,
-                                                 mustConfirm: true, ownThreadSawOthers: false)
+                                                 mustConfirm: true, ownThreadSawOthers: false, withMealGoal: withMealGoal)
                 result.reply = RefusedChangeWords.reply(
                     result.reply, refused: result.refused.count,
                     madeOrWaiting: result.done.count + result.doneForYou.count + result.proposed.count + result.proposedSkills)
@@ -65,7 +68,7 @@ final class InlineAsk {
     /// The same again, to the same brain or to another the user tapped.
     func again(using brain: BrainSettings? = nil, model: AppModel) {
         guard !prompt.isEmpty else { return }
-        start(prompt, for: feature, using: brain ?? self.brain, model: model)
+        start(prompt, for: feature, using: brain ?? self.brain, withMealGoal: withMealGoal, model: model)
     }
 
     /// Stops waiting. What was sent stays in the Sent log.

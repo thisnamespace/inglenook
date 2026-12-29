@@ -9,6 +9,8 @@ import Observation
 final class MovementReads {
     /// Nil until Health has been asked.
     var figures: MovementFigures?
+    /// The same for a health plan (`AppModel+HealthPlan.swift`): nil until Health has been asked.
+    var plan: PlanFigures?
     /// Why a source couldn't be switched on.
     var note: String?
     /// iOS won't let Inglenook send notifications, so no nudge can come.
@@ -16,6 +18,7 @@ final class MovementReads {
 
     func clear() {
         figures = nil
+        plan = nil
         note = nil
         notificationsRefused = false
     }
@@ -28,11 +31,11 @@ extension AppModel {
     var stepsOn: Bool { movementOn(.healthSteps) }
     var standingOn: Bool { movementOn(.healthStanding) }
 
-    private func movementOn(_ source: ConnectorID) -> Bool {
+    func movementOn(_ source: ConnectorID) -> Bool {
         vault.policy.allows(.read, on: source) && HealthNutrition.person(in: vault.profiles) != nil
     }
 
-    /// Asked when one of the two is switched on: is there an adult to link, and does iOS show its sheet for
+    /// Asked when one of them is switched on: is there an adult to link, and does iOS show its sheet for
     /// that one kind of figure? Returns why not, or nil.
     func openMovement(_ source: ConnectorID) async -> String? {
         if let problem = HealthNutrition.problem(in: vault.profiles) { return problem }
@@ -50,7 +53,7 @@ extension AppModel {
     /// Reads the last 7 days again, for what is switched on. Nil with neither on, or if Inglenook locked meanwhile.
     @discardableResult
     func readMovement(now: Date = Date()) async -> MovementFigures? {
-        guard state == .unlocked, stepsOn || standingOn else {
+        guard state == .unlocked, !numbersHidden, stepsOn || standingOn else {
             movement.figures = nil
             return nil
         }
@@ -91,6 +94,8 @@ extension AppModel {
             switch nudge {
             case .walk: settings.walkNudge = on
             case .stand: settings.standReminders = on
+            // A health plan's own, kept with the plan (`setPlanNudge`).
+            case .week: break
             }
         }
     }
@@ -99,18 +104,19 @@ extension AppModel {
     /// goal is reached. Only in the room the check-ins leave. Runs only while unlocked: Health can't be
     /// read while the phone is locked.
     func syncMovement() async {
+        listenForHiding()
         guard state == .unlocked, !isUITest else { return }
         let mark = openMark
         let settings = vault.movement, steps = stepsOn, standing = standingOn, now = Date()
-        guard (steps && settings.walkNudge) || (standing && settings.standReminders) else { return await MovementScheduler.cancelAll() }
+        let room = MovementNudges.room(besideAsks: plannedCheckInAsks(log: vault.checkInLog, now: now).count)
+        let week = planOn ? PlanNudge.next(vault.healthPlan, level: vault.briefing.level, room: room, now: now, calendar: .current) : nil
+        guard week != nil || (steps && settings.walkNudge) || (standing && settings.standReminders) else { return await MovementScheduler.cancelAll() }
         let today = steps && settings.walkNudge ? await readMovement(now: now)?.on(now, calendar: .current)?.steps : nil
         guard stillOpen(mark) else { return }
         let me = HealthNutrition.person(in: vault.profiles).map { [$0.name] + $0.alsoCalled } ?? []
         let plan = MovementNudges.plan(settings, stepsOn: steps, standingOn: standing, today: today, level: vault.briefing.level,
-                                       events: events, owner: me,
-                                       room: MovementNudges.room(besideAsks: plannedCheckInAsks(log: vault.checkInLog, now: now).count),
-                                       now: now, calendar: .current)
-        await MovementScheduler.reschedule(plan, now: now)
+                                       events: events, owner: me, room: room - (week == nil ? 0 : 1), now: now, calendar: .current)
+        await MovementScheduler.reschedule([week].compactMap { $0 } + plan, now: now)
     }
 
     // MARK: In Ask
@@ -118,12 +124,17 @@ extension AppModel {
     /// "How many steps have I done?" and "How am I doing this week?", answered by plain code whatever the
     /// brain. Shown as an answer from this device, never kept, and told to no brain but Apple's here.
     func answerMovement(_ text: String, exchange id: Exchange.ID, spoken: Bool) async -> Bool {
+        if await answerPlan(text, exchange: id, spoken: spoken) { return true }
         guard stepsOn || standingOn,
               let question = MovementQuestion.read(text, after: exchangeBefore(id)?.movement),
               let figures = await readMovement() else { return false }
         let now = Date()
-        guard let words = MovementAnswer.words(question, figures: figures, goal: vault.movement.stepGoal, stepsOn: stepsOn, standingOn: standingOn,
+        guard var words = MovementAnswer.words(question, figures: figures, goal: vault.movement.stepGoal, stepsOn: stepsOn, standingOn: standingOn,
                                                now: now, calendar: .current) else { return false }
+        // "How am I doing this week?" takes in the plan too.
+        if question.about == .both, question.span == .week, activityOn, let review = await planReview() {
+            words += " " + review.summary(vault.healthPlan, activityOn: true, weightOn: false)
+        }
         answer(id, reply: words, web: nil, plainly: true, movement: question)
         if brain(for: .ask).kind == .onDevice { remember(question: text, reply: words, for: .onDevice, sawHealth: true) }
         if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice) }
@@ -132,14 +143,17 @@ extension AppModel {
 
     /// Whether this question goes to Apple's on-device brain with the figures. Never to another brain.
     func asksAboutMovement(_ text: String, exchange id: Exchange.ID, brain: BrainKind) -> Bool {
-        guard brain == .onDevice, stepsOn || standingOn else { return false }
+        guard brain == .onDevice, !numbersHidden else { return false }
+        if planOn, activityOn || weightOn, PlanQuestion.isAbout(text) { return true }
+        guard stepsOn || standingOn || (planOn && (activityOn || weightOn)) else { return false }
         return MovementQuestion.isAbout(text, followsHealth: exchangeBefore(id)?.result?.sawHealth ?? false)
     }
 
     /// The figures for the on-device brain, read as it is asked.
     func movementContext() async -> [ContextItem] {
-        guard let figures = await readMovement() else { return [] }
-        return MovementBrief.items(figures, goal: vault.movement.stepGoal, stepsOn: stepsOn, standingOn: standingOn, now: Date(), calendar: .current)
+        let plan = await planContext()
+        guard let figures = await readMovement() else { return plan }
+        return MovementBrief.items(figures, goal: vault.movement.stepGoal, stepsOn: stepsOn, standingOn: standingOn, now: Date(), calendar: .current) + plan
     }
 
     private func exchangeBefore(_ id: Exchange.ID) -> Exchange? {

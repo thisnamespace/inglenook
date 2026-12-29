@@ -25,6 +25,10 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case healthSteps
     /// Apple Health's stand hours, from an Apple Watch, and Inglenook's own reminders to stand (28 Dec 2026).
     case healthStanding
+    /// Apple Health's workouts and exercise minutes, for a health plan (28 Dec 2026).
+    case healthActivity
+    /// Apple Health's weight, shown only as a trend, for a health plan (28 Dec 2026).
+    case healthWeight
     /// Open Food Facts, for what is on a packet, by its barcode (roadmap 2.14).
     case foodLabels
     /// One checked food photo at a time to Claude, on the user's own key (28 Dec 2026).
@@ -216,6 +220,16 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             id: .healthStanding, name: "Apple Health: standing",
             reads: "On iPhone and iPad: the stand hours your Apple Watch counted, for today and the last 7 days, and the times of your calendar's events, to keep reminders out of their way. Read when you look, never kept. Apple's on-device brain sees your stand hours when you ask it about them, and no other brain ever does",
             writes: "Nothing in Health. In the vault, on this device only: the hours and days you choose for reminders to stand",
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+        ConnectorManifest(
+            id: .healthActivity, name: "Apple Health: activity",
+            reads: "On iPhone and iPad, for a health plan: your workouts and exercise minutes for this week and the four before. Read when you look, never kept. Apple's on-device brain sees each week's totals when you ask it about them, and no other brain ever does",
+            writes: "Nothing in Health. In the vault, on this device only: your health plan's goal and targets",
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+        ConnectorManifest(
+            id: .healthWeight, name: "Apple Health: weight",
+            reads: "On iPhone and iPad, for a health plan: your weight for the last 4 weeks, shown only as a trend. Read when you look, never kept. Apple's on-device brain sees the trend in words when you ask it about it, and no other brain ever does",
+            writes: "Nothing",
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .meals, name: "Meals",

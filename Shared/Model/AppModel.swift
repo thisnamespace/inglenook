@@ -318,6 +318,8 @@ final class AppModel {
             // "-InglenookSeedCloudBrain" is Claude as the brain with calendars and Memory shown to
             // it, to see the lines that say what a cloud brain is sent.
             if arguments.contains("-InglenookSeedCloudBrain") { vault = Self.seededWithCloudBrain(vault) }
+            // "-InglenookSeedHealthPlan" is a health plan under way, for whoever "-InglenookOwner" names.
+            if arguments.contains("-InglenookSeedHealthPlan") { vault = Self.seededWithHealthPlan(vault) }
             // "-InglenookAnswered calendars,reminders" takes those walk-through questions as
             // answered with what is set, to see a tab as it is after the walk-through.
             if let flag = arguments.firstIndex(of: "-InglenookAnswered"), flag + 1 < arguments.count {
@@ -561,7 +563,10 @@ final class AppModel {
         let outsideBefore = vault.lockScreenSettings.level
         change(&vault)
         // Someone whose profile was deleted comes off the meal plan too.
-        for gone in people.subtracting(vault.profiles.people.map(\.id)) { vault.meals.forget(person: gone) }
+        for gone in people.subtracting(vault.profiles.people.map(\.id)) {
+            vault.meals.forget(person: gone)
+            vault.healthPlan.forget(person: gone)
+        }
         // Your own profile deleted: no one is you until the next unlock marks a new "Me".
         if let owner = vault.profiles.owner, vault.profiles.profile(owner) == nil { vault.profiles.owner = nil }
         persist()
@@ -726,9 +731,10 @@ final class AppModel {
             healthNote = await openHealth(writing: grant.access == .readWrite)
             if healthNote != nil { grant = .off }
         }
-        // Steps and standing: the same, each for its own kind of figure and nothing else.
-        if [.healthSteps, .healthStanding].contains(id) {
+        // Steps, standing, activity and weight: the same, each for its own kind of figure and nothing else.
+        if MovementBrief.read.contains(id) {
             movement.figures = nil
+            movement.plan = nil
             movement.note = grant.access > .off ? await openMovement(id) : nil
             if movement.note != nil { grant = .off }
         }
@@ -2101,12 +2107,13 @@ final class AppModel {
     ///   in the context, the earlier turns or words someone else wrote, is still taken out.
     /// - Parameter aboutHealth: the question is about steps or standing, from Ask, for Apple's on-device
     ///   brain. It is shown the figures, and its answer is words only: it can propose nothing.
+    /// - Parameter withMealGoal: from Ask for meal ideas, the one question a health plan's goal may go with.
     /// - Parameter progress: given the words that may show so far, with names put back, as the answer
     ///   is written. Changes are never in it: they are read from the whole answer below.
     func ask(_ question: String, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
              fromSkill skill: Skill? = nil, history: [ConversationTurn] = [],
              consentFrom origin: ConsentOrigin? = nil, mustConfirm: Bool = false,
-             ownThreadSawOthers: Bool? = nil, typed: Bool = false, aboutHealth: Bool = false, sendMark: SendMark? = nil,
+             ownThreadSawOthers: Bool? = nil, typed: Bool = false, aboutHealth: Bool = false, withMealGoal: Bool = false, sendMark: SendMark? = nil,
              progress: ((String) -> Void)? = nil) async throws -> AskResult {
         let feature = skill != nil ? .skills : feature
         let settings = brain ?? self.brain(for: feature)
@@ -2114,6 +2121,10 @@ final class AppModel {
         try checkReady(settings)
         let mark = openMark
         try await requireConsent(from: origin, settings: settings)
+        guard stillOpen(mark) else { throw LockedMeanwhile() }
+        // A goal goes only with Ask for meal ideas, which is never part of Ask's conversation, and only to a
+        // brain that was agreed to (`MealGoalNote`).
+        let goalNote = withMealGoal && feature == .mealIdeas && skill == nil ? await mealGoalNote(for: settings) : nil
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         let (read, seen) = await context(for: question)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
@@ -2165,7 +2176,8 @@ final class AppModel {
                                      visitors: vault.visitors.people.map(\.name))
         let system = [mask?.masking(instructions) ?? instructions, shielded?.note, showsHealth ? MovementBrief.manner : nil]
             .compactMap { $0 }.joined(separator: "\n\n")
-        let user = mask?.masking(asked) ?? asked
+        // The goal's words are fixed, with no name or detail in them, so they go exactly as the sheet showed them.
+        let user = [mask?.masking(asked) ?? asked, goalNote?.text].compactMap { $0 }.joined(separator: "\n\n")
         let sentHistory = words.history
 
         var result = AskResult(reply: "")
@@ -2173,7 +2185,7 @@ final class AppModel {
         var reply: BrainReply
         // The provider stopped the answer for want of room: it says so (`CutOffReply`).
         var cutOff = false
-        let purpose = skill.map { "Skill: " + $0.draft.name } ?? feature.purpose
+        let purpose = skill.map { "Skill: " + $0.draft.name } ?? (goalNote == nil ? feature.purpose : feature.purpose + ", with your goal")
         let shownToBrain = visible
         let labels = shielded?.restoring ?? mask
         let show: ((PartialReply) -> Void)? = progress.map { progress in
@@ -2260,6 +2272,7 @@ final class AppModel {
             if reply.proposesSomething { result.refused.append(MovementBrief.noChanges) }
             reply = reply.wordsOnly
         }
+        if goalNote != nil { reply.reply = MealGoalCheck.reply(reply.reply) }
 
         // Words only: no ids or JSON copied from the context. The items it names show beneath it.
         let said = reply.readable(shown: visible)
@@ -2291,6 +2304,14 @@ final class AppModel {
         let sorted = RepeatedProposals.sorting(tagged, events: events, reminderTitles: reminderTitles, calendar: .current)
         result.refused += sorted.already
         var actions = sorted.kept
+        // Told of a goal, what it proposes is checked for allergies, a child's portion and what isn't safe, before it can wait for a tap.
+        if goalNote != nil {
+            actions = actions.filter { action in
+                guard let refusal = MealGoalCheck.refusal(of: action, book: vault.meals, profiles: vault.profiles, now: Date(), calendar: .current) else { return true }
+                result.refused.append(refusal)
+                return false
+            }
+        }
         if let skill {
             // A skill may only use the actions it was approved with, and its writes always wait for you.
             for action in actions where !skill.draft.tools.contains(action.tool) {

@@ -42,7 +42,7 @@ extension AppModel {
 
     /// Makes the small picture from the part kept, checks it, and names its foods if there are none yet.
     func lookAtFoodPhoto(crop: CropBox) {
-        guard state == .unlocked, foodPhotosOn, let whole = foodPhoto.whole else { return }
+        guard state == .unlocked, foodPhotosOn, !numbersHidden, let whole = foodPhoto.whole else { return }
         let session = foodPhoto
         // Until the new picture has been checked there is nothing that could be sent.
         session.forgetPicture()
@@ -74,7 +74,7 @@ extension AppModel {
     /// Send, on the screen that showed the picture. `shown` is what was on it: if that isn't the checked
     /// picture any more, nothing goes.
     func sendFoodPhoto(_ shown: CheckedPicture) {
-        guard state == .unlocked, foodPhoto.checked == shown, foodPhoto.busy == nil, !foodPhoto.draft.needsCare else { return }
+        guard state == .unlocked, foodPhoto.checked == shown, foodPhoto.busy == nil, !foodPhoto.draft.needsCare, !numbersHidden else { return }
         let session = foodPhoto
         session.run(.asking) { [weak self] turn in
             guard let self else { return }
@@ -113,7 +113,7 @@ extension AppModel {
     /// Everything Save needs: the foods confirmed, which meal it is, and the figure if one is to go to Health.
     var canSaveFoodPhoto: Bool {
         let session = foodPhoto
-        guard session.busy == nil, session.draft.foodsConfirmed, !session.draft.needsCare else { return false }
+        guard session.busy == nil, session.draft.foodsConfirmed, !session.draft.needsCare, !numbersHidden else { return false }
         if session.which == .notSaid, !foodPhotoPlanned.isEmpty { return false }
         return !(foodPhotosReachHealth && session.toHealth) || session.draft.figure != nil
     }

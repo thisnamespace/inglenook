@@ -18,7 +18,13 @@ struct FoodPhotosView: View {
     var body: some View {
         let on = model.foodPhotosOn
         Form {
-            if on, let person = model.foodPhotoPerson {
+            if on, model.numbersHidden {
+                Section {
+                    Text("Your health numbers are out of sight, so meals aren't logged or counted here.")
+                    Button("Show my health numbers") { Task { await model.setNumbersHidden(false) } }
+                }
+                .lookRows()
+            } else if on, let person = model.foodPhotoPerson {
                 week(person)
             }
             Section {
@@ -139,6 +145,8 @@ struct FoodPhotoSheet: View {
     @State private var cropping = false
     @State private var sending = false
     @State private var card: DistressCardRequest?
+    /// Whether the card is `EatingSupport`'s, with Beat first, or the wider one.
+    @State private var aboutEating = true
 
     var body: some View {
         let session = model.foodPhoto
@@ -146,7 +154,7 @@ struct FoodPhotoSheet: View {
             Form {
                 if let saved = session.saved {
                     done(saved)
-                } else if session.draft.needsCare {
+                } else if session.draft.needsCare || model.numbersHidden {
                     care
                 } else if !session.hasStarted {
                     start
@@ -184,11 +192,14 @@ struct FoodPhotoSheet: View {
             }
         }
         .onChange(of: session.draft.needsCare) { _, needed in
-            if needed { card = DistressCardRequest() }
+            guard needed else { return }
+            aboutEating = !session.draft.foods.contains { DistressCheck.spots($0.name) }
+            if aboutEating { HealthNumbers.shared.hide() }
+            card = DistressCardRequest()
         }
         .sheet(isPresented: $cropping) { FoodPhotoCropView().environment(model) }
         .sheet(isPresented: $sending) { FoodPhotoSendView().environment(model) }
-        .sheet(item: $card) { DistressCardView(carryOn: $0.carryOn) }
+        .sheet(item: $card) { DistressCardView(carryOn: $0.carryOn, about: aboutEating ? .eating : .distress) }
         #if os(iOS)
         .fullScreenCover(isPresented: $taking) {
             PhotoTaker { photo in
@@ -397,7 +408,7 @@ struct FoodPhotoSheet: View {
     private var care: some View {
         Section {
             Text("The figures are hidden for this meal, and nothing about it is kept or sent.")
-            Button(DistressCard.linkTitle) { card = DistressCardRequest() }
+            Button(aboutEating ? EatingSupport.linkTitle : DistressCard.linkTitle) { card = DistressCardRequest() }
             Button("Start again") { model.foodPhoto.clear() }
         }
         .lookRows()

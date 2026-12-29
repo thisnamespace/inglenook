@@ -224,7 +224,9 @@ struct GroceryBuildView: View {
     }
 
     var body: some View {
-        let proposal = model.meals.proposal(for: span.days(from: Date(), calendar: .current), people: model.mealPeople,
+        // Each plate as it is planned here (`HealthPlates`): the same as the meals with no health plan.
+        let days = span.days(from: Date(), calendar: .current)
+        let proposal = model.fittedMeals(on: days).proposal(for: days, people: model.mealPeople,
                                               visitors: model.vault.visitors)
         let diff = proposal.diff
         Form {
@@ -323,6 +325,7 @@ struct GroceryBuildView: View {
         }
         .pushedTitle("From the meals")
         .lookPage()
+        .task { await model.readHealthPlan() }
     }
 }
 

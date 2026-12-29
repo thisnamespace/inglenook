@@ -193,7 +193,8 @@ struct TrackingWeekView: View {
     let days: [String]
 
     var body: some View {
-        let book = model.meals
+        // Your own plate as a health plan has it; the same as the meals without one.
+        let book = model.fittedMeals(on: days)
         Form {
             ForEach(model.trackedPeople) { person in
                 let tracking = book.tracking.tracking(for: person)
@@ -211,8 +212,8 @@ struct TrackingWeekView: View {
                                 Text(line)
                             }
                         }
-                        // Figures are an adult's own; a child's tracking never has any.
-                        ForEach(tracking.figures, id: \.self) { item in
+                        // Figures are an adult's own; a child's tracking never has any. Out of sight while hidden.
+                        ForEach(model.numbersHidden ? [] : tracking.figures, id: \.self) { item in
                             if let average = week.dailyAverage(item) {
                                 ValueRow(item.label, value: "\(item.text(average)) a day")
                                 if let target = tracking.target(for: item), target.amount > 0 {
@@ -241,6 +242,7 @@ struct TrackingWeekView: View {
         }
         .navigationTitle("Tracking")
         .lookPage()
+        .task { await model.readHealthPlan() }
     }
 
     @ViewBuilder
