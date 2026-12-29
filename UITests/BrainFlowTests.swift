@@ -149,6 +149,10 @@ final class BrainFlowTests: FlowTestCase {
         try launch(brain: .scripted, script: [
             "remind": ["reply": "Done.", "actions": [["tool": "reminders.create", "arguments": ["title": title]]]]
         ])
+        // Calendars off, in case an earlier flow left them on: the simulator's UK Holidays is a
+        // subscribed calendar, so from late December New Year's Day is in Ask's week, and a change
+        // from a brain shown someone else's words always waits (rule 4). This tests Allow and tell me.
+        turnOn("Calendars", to: "Off")
         turnOn("Reminders")
         choose("Allow and tell me", for: "Add a reminder")
         snap("Add a reminder set to Allow and tell me")
