@@ -69,17 +69,15 @@ struct StickerSheet: View {
         let stickers = model.vault.stickers
         let favourites = stickers.favourites(of: ask.person, pack: StickerArt.pack)
         return ScrollView {
-            VStack(spacing: 8) {
+            LazyVStack(spacing: 8) {
                 Text(ask.title)
                     .font(.title2.bold())
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 if asks.count > 1 { StickerDots(count: asks.count, at: index) }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 12)], spacing: 12) {
-                    if !favourites.isEmpty { group("Favourites", favourites, for: ask) }
-                    if !stickers.drawn.isEmpty { group("Drawn for you", stickers.drawn.reversed().map(\.name), for: ask) }
-                    ForEach(StickerArt.pack.groups) { group($0.name, $0.stickers, for: ask) }
-                }
+                if !favourites.isEmpty { group("Favourites", favourites, for: ask) }
+                if !stickers.drawn.isEmpty { group("Drawn for you", stickers.drawn.reversed().map(\.name), for: ask) }
+                ForEach(StickerArt.pack.groups) { group($0.name, $0.stickers, for: ask) }
                 FooterText("Not now puts this off for five minutes. The star is \(ask.person)'s either way, and a sticker can be chosen later on their own screen.")
                     .font(.footnote)
                     .padding(.vertical, 16)
@@ -92,25 +90,26 @@ struct StickerSheet: View {
     }
 
     private func group(_ title: String, _ stickers: [String], for ask: StickerDesk.Ask) -> some View {
-        Section {
-            ForEach(stickers, id: \.self) { sticker in
-                Button { choose(sticker, for: ask) } label: {
-                    StickerPicture(name: sticker)
-                        .padding(4)
-                        .frame(maxWidth: .infinity)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(StickerPress())
-                .accessibilityLabel(model.vault.stickers.spoken(sticker, pack: StickerArt.pack) ?? "Sticker")
-            }
-        } header: {
+        VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(.headline)
                 .foregroundStyle(Brand.inkMuted)
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 12)
                 .accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 12)], spacing: 12) {
+                ForEach(stickers, id: \.self) { sticker in
+                    Button { choose(sticker, for: ask) } label: {
+                        StickerPicture(name: sticker)
+                            .padding(4)
+                            .frame(maxWidth: .infinity)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(StickerPress())
+                    .accessibilityLabel(model.vault.stickers.spoken(sticker, pack: StickerArt.pack) ?? "Sticker")
+                }
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func choose(_ sticker: String, for ask: StickerDesk.Ask) {
