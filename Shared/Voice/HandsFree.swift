@@ -211,7 +211,10 @@ final class HandsFreeCall {
     private func answered() async {
         guard answering else { return await listenAgain() }
         answering = false
-        if !Interruption.kept(Interruption.after(taken, in: speech.text), over: AnswerSpeaker.shared.saying).isEmpty {
+        // Only while the microphone is on. Taking turns, it was stopped when you finished, and what it
+        // still holds is the question this answered.
+        if speech.phase == .listening,
+           !Interruption.kept(Interruption.after(taken, in: speech.text), over: AnswerSpeaker.shared.saying).isEmpty {
             // Still talking: the pause sends it.
             startedOver = true
         } else if !queue.isEmpty {
@@ -242,6 +245,9 @@ final class HandsFreeCall {
 
     /// You paused while it was still answering: what you said waits for the end of the answer.
     private func keepWhatWasHeard() {
+        // Taking turns, the microphone is off while it answers: nothing was said over it, and what it
+        // still holds is the question already sent.
+        guard speech.phase == .listening else { return }
         let words = Interruption.kept(Interruption.after(taken, in: speech.text), over: AnswerSpeaker.shared.saying)
         taken = Interruption.count(speech.text)
         guard !words.isEmpty else { return }
