@@ -211,6 +211,26 @@ enum GuardedHTTP {
         return Result(data: data, host: host, bytesSent: request.httpBody?.count ?? 0)
     }
 
+    /// Like `send`, for a picture: the same guard and the same refusal of redirects, and it stops as soon as
+    /// more than `limit` bytes have come.
+    static func download(_ request: URLRequest, networkGuard: NetworkGuard, atMost limit: Int) async throws -> Data {
+        guard let url = request.url else { throw NetworkGuardError.noHost }
+        try networkGuard.check(url)
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let (bytes, response) = try await session.bytes(for: request, delegate: NoRedirects())
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            throw BrainError.provider(status: http.statusCode, message: "")
+        }
+        guard response.expectedContentLength <= Int64(limit) else { throw PictureLookUp.Problem.tooLarge }
+        var data = Data()
+        for try await byte in bytes {
+            data.append(byte)
+            if data.count > limit { throw PictureLookUp.Problem.tooLarge }
+        }
+        return data
+    }
+
     /// Like `send`, for an answer that comes a line at a time. The same guard, the same refusal of
     /// redirects and the same errors; only the reading differs. Returns the host it went to.
     @MainActor

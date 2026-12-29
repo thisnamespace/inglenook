@@ -43,6 +43,7 @@ The three providers differ in what they keep:
 | Capture (something you paste or share) | All of it | Only the lines with a date, and only after you tap Ask, then Send | All of it, if you choose "All of it" |
 | Photos | Photo ids, dates and labels. Inglenook's own code reads the photos, text in them and places (for duplicates), but no brain is given those | Photo ids, dates and labels. Never the photos, places or text in them | Same as standard. Nothing more is sent to any brain yet |
 | Food labels (products looked up by barcode) | Nothing. Inglenook's own code checks their allergens and counts their figures | Nothing | Nothing |
+| Product pictures (looked up by barcode) | Nothing. Inglenook's own code puts the picture on the thing | Nothing | Nothing |
 | Apple Health: nutrition | Nothing. Inglenook's own code shows the figures; no brain is given them | Nothing | Nothing |
 | Gmail (planned) | Messages from the last 30 days, read on the device | Nothing | Nothing |
 | Messages, Mail, Invites, Shortcuts | Read nothing | Nothing | Nothing |

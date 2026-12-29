@@ -3,7 +3,8 @@ import PhotosUI
 import SwiftUI
 
 // One thing in a collection, with its picture (Michael, 27 Dec 2026): the tile in the grid and the page it
-// opens. Pictures are the family's own photos, kept encrypted on this device and deleted a week after the item.
+// opens. Pictures are the family's own photos, or looked up by barcode (`PictureLookUp`), kept encrypted on this
+// device and deleted a week after the item.
 
 /// A picture from the sealed files, or its code or first letter while there is none.
 struct CollectionPicture: View {
@@ -268,6 +269,10 @@ struct CollectionItemView: View {
                     Label(working ? "Adding the picture" : item.picture == nil ? "Choose a photo" : "Choose another photo", systemImage: "photo.on.rectangle")
                 }
                 .disabled(working)
+                FindPictureRows(item: item, collectionID: collectionID) { title in
+                    name = title
+                    saveWords()
+                }
                 if item.picture != nil {
                     Button("Remove the picture", role: .destructive) { model.removePicture(from: itemID, in: collectionID) }
                 }
@@ -275,7 +280,7 @@ struct CollectionItemView: View {
             } header: {
                 SectionHeader("Picture")
             } footer: {
-                FooterText("A small copy is kept encrypted on this device, without where or when it was taken. No AI is sent it, and it goes when you delete this.")
+                FooterText("A small copy is kept encrypted on this device, without where or when it was taken. No AI is sent it, and it goes when you delete this. Find a picture sends the barcode to \(PictureLookUp.name), and nothing else.")
             }
             .lookRows()
             Section {

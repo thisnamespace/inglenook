@@ -28,7 +28,7 @@ struct ConnectionsView: View {
             switch self {
             case .apple: "Read on this device, through iOS. Messages, Mail, Event invites and Shortcuts only hand over something for you to send."
             case .own: "Kept in Inglenook's vault on this device."
-            case .beyond: "Each reaches one place and sends only what its screen says: your own Home Assistant, Open Food Facts or Apple Maps."
+            case .beyond: "Each reaches one place and sends only what its screen says: your own Home Assistant, Open Food Facts, Open Products Facts or Apple Maps."
             case .later: "Planned for a later version. Nothing is read or sent."
             }
         }
@@ -111,6 +111,7 @@ struct ConnectionsView: View {
         case .meals: "fork.knife"
         case .health: "heart"
         case .foodLabels: "barcode"
+        case .productPictures: "photo.badge.plus"
         case .webSearch: "magnifyingglass"
         case .ownDevices: "laptopcomputer.and.iphone"
         }

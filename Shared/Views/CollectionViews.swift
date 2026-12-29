@@ -204,7 +204,7 @@ struct CollectionView: View {
     private var tileWidth: CGFloat { (widthClass == .compact ? 104 : 150) * textScale }
 
     private enum Sheet: Identifiable {
-        case lookUp, fix, typing, scan, pictures
+        case lookUp, fix, typing, scan, pictures, findPictures
         /// What a shelf photo showed, to confirm.
         case found([CollectionDraft])
 
@@ -215,6 +215,7 @@ struct CollectionView: View {
             case .typing: "typing"
             case .scan: "scan"
             case .pictures: "pictures"
+            case .findPictures: "findPictures"
             case .found: "found"
             }
         }
@@ -312,6 +313,7 @@ struct CollectionView: View {
         case .fix: FixCollectionSheet(collectionID: collectionID)
         case .typing: CollectionTypeView(collectionID: collectionID)
         case .pictures: CollectionPicturesView(collectionID: collectionID)
+        case .findPictures: FindPicturesView(collectionID: collectionID)
         case .found(let drafts): FoundItemsView(drafts: drafts, collectionID: collectionID)
         case .scan:
             #if os(iOS)
@@ -451,6 +453,9 @@ struct CollectionView: View {
             Button("Type it", systemImage: "keyboard") { sheet = .typing }
             if !collection.withoutPicture().isEmpty {
                 Button("Pictures, one after another", systemImage: "camera") { sheet = .pictures }
+            }
+            if !collection.picturesToFind().isEmpty {
+                Button("Find missing pictures", systemImage: "magnifyingglass") { sheet = .findPictures }
             }
             // A photo is matched against the list, so there has to be one.
             Button("From a photo of the shelf", systemImage: "text.viewfinder") { choosingPhoto = true }

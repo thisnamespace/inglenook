@@ -14,10 +14,13 @@ public struct ItemPicture: Codable, Sendable, Hashable, Identifiable {
     public enum From: String, Codable, Sendable, Hashable {
         /// Taken or chosen by you.
         case yourPhoto
+        /// Looked up by its barcode (`PictureLookUp`).
+        case openProductsFacts
 
         public var words: String {
             switch self {
             case .yourPhoto: "Your photo"
+            case .openProductsFacts: PictureLookUp.name
             }
         }
     }
@@ -25,11 +28,14 @@ public struct ItemPicture: Codable, Sendable, Hashable, Identifiable {
     public let id: UUID
     public var from: From
     public var added: Date
+    /// The barcode a looked-up one was found by, so its credit still opens the right page if the code changes.
+    public var barcode: String?
 
-    public init(id: UUID = UUID(), from: From, added: Date) {
+    public init(id: UUID = UUID(), from: From, added: Date, barcode: String? = nil) {
         self.id = id
         self.from = from
         self.added = added
+        self.barcode = barcode
     }
 }
 

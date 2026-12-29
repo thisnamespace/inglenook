@@ -23,6 +23,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case health
     /// Open Food Facts, for what is on a packet, by its barcode (roadmap 2.14).
     case foodLabels
+    /// Open Products Facts, for a picture of a thing in a collection, by its barcode (29 Dec 2026).
+    case productPictures
     /// Web search through the brain chosen for Ask, when it is Claude, ChatGPT or Gemini on the
     /// user's own key, with the privacy shield (25 Dec 2026).
     case webSearch
@@ -176,6 +178,14 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             // One host, and only the barcode goes. A label is public information about a product,
             // but which products a family buys is theirs, so no brain is shown them.
             hosts: [FoodLabels.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+        ConnectorManifest(
+            id: .productPictures, name: "Product pictures",
+            reads: "Nothing of yours. With it on, Find a picture looks up the barcode of a thing in a collection at Open Products Facts, which answers with its name and a picture",
+            writes: "In the vault: that picture on the thing, where it came from and when, kept encrypted on this device until you delete the thing or the picture. Its name only if you tap Use this name",
+            // One host answers and one holds the pictures. Only the barcode goes, to each. What a family
+            // collects is theirs, so no brain is shown it.
+            hosts: [PictureLookUp.host, PictureLookUp.imageHost], userSuppliedHost: false, status: .ready,
+            maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .webSearch, name: "Web search",
             reads: "Nothing of yours. What you ask to look up, in Ask, hands-free or a skill, cleaned on this device first: names become \"a 9-year-old who likes swimming\", and addresses, postcodes, phone numbers, emails, dates of birth and account numbers are taken out",
