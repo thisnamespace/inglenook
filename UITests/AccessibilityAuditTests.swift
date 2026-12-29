@@ -1651,6 +1651,59 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Edit home (29 Dec 2026), over home and as opened from What Inglenook knows, at both sizes.
+    @MainActor
+    func testEditHomePassesTheAudit() throws {
+        var findings: [String] = []
+        for large in [false, true] {
+            let size = large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : []
+            let over = XCUIApplication()
+            over.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedHomeEdited",
+                                    "-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"] + size
+            over.launch()
+            settle(over)
+            over.buttons["home-more"].firstMatch.tap()
+            pickFromMenu(over.buttons["Edit home"].firstMatch)
+            XCTAssertTrue(over.navigationBars["Edit home"].waitForExistence(timeout: 5))
+            settle(over)
+            try auditAtLargeText(over, "Edit home" + (large ? ", large text" : ""), into: &findings)
+            over.terminate()
+
+            let page = XCUIApplication()
+            page.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedHomeEdited", "-InglenookOpenSettings", "edithome"] + size
+            page.launch()
+            settle(page)
+            if !page.tab("Settings").isSelected { open("Settings", in: page) }
+            closeSidebarOverContent(page)
+            settle(page)
+            // Its end, with More to add, Reset and what always shows.
+            for _ in 0..<(large ? 8 : 4) { page.swipeUp() }
+            settle(page)
+            try auditAtLargeText(page, "The end of Edit home" + (large ? ", large text" : ""), into: &findings)
+            page.terminate()
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Home as someone arranged it, on a full day and a quiet one, at both sizes.
+    @MainActor
+    func testAnArrangedHomePassesTheAudit() throws {
+        var findings: [String] = []
+        for (seed, day) in [([], "a full day"), (["-InglenookSeedQuiet"], "a quiet day")] as [([String], String)] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedHomeEdited",
+                                       "-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
+                    + seed + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                try auditAtLargeText(app, "An arranged home on \(day)" + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Settings, Week names, off and then with the names showing.
     @MainActor
     func testWeekNamesPassesTheAudit() throws {

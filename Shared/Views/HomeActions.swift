@@ -9,7 +9,7 @@ import SwiftUI
 /// A sheet over the home screen, asked for by a button on the stage.
 enum HomeSheet: Identifiable {
     case newEvent(EditorSeed), reminder(ReminderSeed), checkIn(CheckIn), roughDay(RoughDayProposal)
-    case findTime, daysOut, shareDay, capture, sitWithMe, now
+    case findTime, daysOut, shareDay, capture, sitWithMe, now, editHome
     case tool(AskShortcut)
 
     var id: String {
@@ -24,6 +24,7 @@ enum HomeSheet: Identifiable {
         case .capture: "capture"
         case .sitWithMe: "sit with me"
         case .now: "now"
+        case .editHome: "edit home"
         case .tool(let tool): "tool \(tool.menuTitle)"
         }
     }
@@ -34,6 +35,8 @@ enum HomeSheet: Identifiable {
 @Observable
 final class HomeDoor {
     var sheet: HomeSheet?
+    /// The part last taken off by its own menu, while Undo is offered.
+    var removed: HomePart?
 }
 
 /// The home screen's sheets, the first run's walk-through, and what is handed over from outside.
@@ -57,6 +60,7 @@ struct HomeSheets: ViewModifier {
                     case .capture: CaptureView()
                     case .sitWithMe: SitWithMeView()
                     case .now: NowView()
+                    case .editHome: EditHomeSheet()
                     case .tool(let tool): HomeToolSheet(tool: tool)
                     }
                 }
@@ -133,6 +137,8 @@ struct HomeMoreMenu: View {
                 }
             }
             Divider()
+            Button("Edit home", systemImage: "square.grid.2x2") { door.sheet = .editHome }
+                .accessibilityHint("Changes what is on home, and the order")
             Button("Open Today in full", systemImage: "rectangle.portrait", action: openToday)
         } label: {
             Label("More", systemImage: "ellipsis.circle")
@@ -144,6 +150,8 @@ struct HomeMoreMenu: View {
 /// Sections made for a list, each as one of the home screen's cards: its header over it, its rows
 /// inside with a line between them, and its footer under it. One with nothing in it draws nothing.
 struct HomeCards<Content: View>: View {
+    /// The part of home they are, for the menu a touch and hold opens. Nil for what can't be taken off.
+    var part: HomePart?
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -164,6 +172,7 @@ struct HomeCards<Content: View>: View {
                 }
                 // Outside a list, a link centres words that wrap.
                 .multilineTextAlignment(.leading)
+                .homeMenu(part)
             }
         }
     }

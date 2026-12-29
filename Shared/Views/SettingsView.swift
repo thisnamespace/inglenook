@@ -1514,6 +1514,7 @@ struct KnowsView: View {
             EventOwnersKnownSection()
             BillsKnownSection()
             MovementKnownSection()
+            HomeLayoutKnownSection()
 
             if model.vault.gifts != .empty || model.vault.collections != .empty {
                 Section {

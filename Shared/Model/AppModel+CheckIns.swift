@@ -46,6 +46,13 @@ extension AppModel {
         }.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
     }
 
+    /// Those asking now, which home shows even with check-ins off it.
+    var checkInsAskingNow: [CheckIn] {
+        let now = Date()
+        let end = CheckInPlanner.lastEventEnds(events, calendar: .current)[CheckInPlanner.stamp(now, .current)]
+        return checkInsToday.filter { vault.checkInLog.isAsking($0, lastEventEnd: end, now: now, calendar: .current) }
+    }
+
     var checkInsTodayLine: String? {
         CheckInPlanner.todayLine(checkIns: checkIns, log: vault.checkInLog, now: Date(), calendar: .current)
     }
