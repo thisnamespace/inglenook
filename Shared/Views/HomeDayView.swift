@@ -160,9 +160,12 @@ struct HomeDayView: View {
                     }
                     if day.earlier > 0 {
                         if !day.rest.isEmpty { Divider() }
-                        Button("\(day.earlier) earlier") { show(.day(MealDay.stamp(now, calendar: .current))) }
+                        Button { show(.day(MealDay.stamp(now, calendar: .current))) } label: {
+                            Text("\(day.earlier) earlier")
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
                             .font(.subheadline)
-                            .frame(minHeight: 44)
                             .accessibilityHint("Shows the whole day")
                     }
                 }
@@ -261,9 +264,14 @@ private struct HomeSection<Content: View>: View {
                 Text(title).font(.headline).foregroundStyle(Color.primary).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 12)
                 if let more {
-                    Button(more, action: open)
+                    // The 44 points are inside the label, so they are the button's to tap: outside
+                    // it the frame added no hit area, and the audit found it too small (29 Dec 2026).
+                    Button(action: open) {
+                        Text(more)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
                         .font(.subheadline.weight(.semibold))
-                        .frame(minWidth: 44, minHeight: 44)
                         .accessibilityLabel("\(more), \(title)")
                 }
             }

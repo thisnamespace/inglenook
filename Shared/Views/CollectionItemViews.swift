@@ -236,10 +236,15 @@ struct CollectionItemView: View {
                 } else {
                     Toggle("I've bought it", isOn: Binding(get: { item.bought != nil }, set: { on in change { $0.bought = on ? BoughtMark(on: Date()) : nil } }))
                 }
+                // Each field says what it is once filled in: the audit found the code field with no
+                // name (29 Dec 2026).
                 TextField("Name", text: $name, axis: .vertical).onSubmit(saveWords)
+                    .accessibilityLabel("Name")
                 TextField("Code, such as FS-53", text: $code).plainInput().onSubmit(saveWords)
+                    .accessibilityLabel("Code")
                 if codeProblem { NoticeRow("A code is up to 12 letters and numbers with at least one number, or a barcode.", kind: .warning) }
                 TextField("A note", text: $note, axis: .vertical)
+                    .accessibilityLabel("Note")
                 if let barcode = item.barcode { ValueRow("Barcode", value: barcode.value) }
                 if let price = item.pricePence { ValueRow("Price in the catalogue", value: GiftPrice.text(price)) }
             } header: {
