@@ -7,8 +7,8 @@ enum PlacedPictures {
     /// The boxes, in the page's own space.
     static func boxes(on page: CGPDFPage) -> [CGRect] {
         let walk = Walk()
-        let stream: CGPDFContentStreamRef? = CGPDFContentStreamCreateWithPage(page)
-        guard let stream else { return [] }
+        let made: CGPDFContentStreamRef? = CGPDFContentStreamCreateWithPage(page)
+        guard let stream = made else { return [] }
         walk.scan(stream)
         CGPDFContentStreamRelease(stream)
         return walk.boxes
@@ -24,8 +24,8 @@ enum PlacedPictures {
         private static let most = 2_000
 
         func scan(_ stream: CGPDFContentStreamRef) {
-            let table: CGPDFOperatorTableRef? = CGPDFOperatorTableCreate()
-            guard let table else { return }
+            let made: CGPDFOperatorTableRef? = CGPDFOperatorTableCreate()
+            guard let table = made else { return }
             defer { CGPDFOperatorTableRelease(table) }
             CGPDFOperatorTableSetCallback(table, "q") { _, info in
                 guard let walk = Walk.from(info) else { return }
@@ -49,13 +49,13 @@ enum PlacedPictures {
             }
             CGPDFOperatorTableSetCallback(table, "Do") { scanner, info in
                 guard let walk = Walk.from(info) else { return }
-                var name: UnsafePointer<CChar>?
-                guard CGPDFScannerPopName(scanner, &name), let name else { return }
+                var popped: UnsafePointer<CChar>?
+                guard CGPDFScannerPopName(scanner, &popped), let name = popped else { return }
                 let stream: CGPDFContentStreamRef? = CGPDFScannerGetContentStream(scanner)
                 if let stream { walk.draw(name, in: stream) }
             }
-            let scanner: CGPDFScannerRef? = CGPDFScannerCreate(stream, table, Unmanaged.passUnretained(self).toOpaque())
-            guard let scanner else { return }
+            let reader: CGPDFScannerRef? = CGPDFScannerCreate(stream, table, Unmanaged.passUnretained(self).toOpaque())
+            guard let scanner = reader else { return }
             _ = CGPDFScannerScan(scanner)
             CGPDFScannerRelease(scanner)
         }
@@ -65,14 +65,14 @@ enum PlacedPictures {
         }
 
         private func draw(_ name: UnsafePointer<CChar>, in stream: CGPDFContentStreamRef) {
-            let object: CGPDFObjectRef? = CGPDFContentStreamGetResource(stream, "XObject", name)
-            guard boxes.count < Self.most, let object else { return }
-            var drawn: CGPDFStreamRef?
-            guard CGPDFObjectGetValue(object, .stream, &drawn), let drawn else { return }
-            let details: CGPDFDictionaryRef? = CGPDFStreamGetDictionary(drawn)
-            guard let details else { return }
-            var kind: UnsafePointer<CChar>?
-            guard CGPDFDictionaryGetName(details, "Subtype", &kind), let kind else { return }
+            let named: CGPDFObjectRef? = CGPDFContentStreamGetResource(stream, "XObject", name)
+            guard boxes.count < Self.most, let object = named else { return }
+            var value: CGPDFStreamRef?
+            guard CGPDFObjectGetValue(object, .stream, &value), let drawn = value else { return }
+            let about: CGPDFDictionaryRef? = CGPDFStreamGetDictionary(drawn)
+            guard let details = about else { return }
+            var subtype: UnsafePointer<CChar>?
+            guard CGPDFDictionaryGetName(details, "Subtype", &subtype), let kind = subtype else { return }
             switch String(cString: kind) {
             case "Image":
                 // A stencil is a shadow or a mark in one colour, not a picture.

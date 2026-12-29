@@ -32,7 +32,7 @@ struct CatalogueSheet: View {
                         tiles(plan, found)
                     } else if problem == nil {
                         ProgressView(value: step?.progress ?? 0) {
-                            Text(step?.words ?? "Opening the catalogue").foregroundStyle(Color.primary)
+                            Text(step?.line ?? "Opening the catalogue").foregroundStyle(Color.primary)
                         }
                         .accessibilityIdentifier("catalogue-progress")
                         Text("It is read on this device, and nothing is sent. Close this to stop.")

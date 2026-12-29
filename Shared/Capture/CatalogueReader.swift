@@ -18,7 +18,7 @@ actor CatalogueReader {
         case pictures(page: Int, of: Int)
 
         /// "Reading page 3 of 40".
-        var words: String {
+        var line: String {
             switch self {
             case .words(let page, let all): "Reading page \(page) of \(all)"
             case .pictures(let page, let all): "Looking for pictures on page \(page) of \(all)"
@@ -121,18 +121,18 @@ actor CatalogueReader {
     }
 
     private static func document(_ file: File, name: inout String) throws -> PDFDocument {
-        let document: PDFDocument?
+        let opened: PDFDocument?
         switch file {
         case .url(let url):
             if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > CataloguePlan.mostBytes { throw Failure.tooLarge }
             // From the address, so only the pages being read are in memory.
-            document = PDFDocument(url: url)
+            opened = PDFDocument(url: url)
             name = url.lastPathComponent
         case .data(let data, let called):
-            document = PDFDocument(data: data)
+            opened = PDFDocument(data: data)
             name = called
         }
-        guard let document else { throw Failure.unreadable }
+        guard let document = opened else { throw Failure.unreadable }
         guard !document.isLocked else { throw Failure.locked }
         return document
     }
