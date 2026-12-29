@@ -12,6 +12,8 @@ extension AppModel {
         // With the money lock on, prices go in only while it is open: the passphrase guards them then.
         // Each note keeps where its amounts are, so a copy restored on this device finds them again.
         travelling.due = billNotes
+        // The same for monthly totals and budgets.
+        travelling.moneyMonths = moneyMonths ?? .empty
         return try await Task.detached(priority: .userInitiated) {
             try VaultBackup.seal(travelling, passphrase: passphrase)
         }.value

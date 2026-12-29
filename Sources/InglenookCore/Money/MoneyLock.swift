@@ -33,6 +33,8 @@ public struct MoneyStore: Codable, Sendable, Hashable {
     }
 
     public private(set) var bills: [UUID: Amounts] = [:]
+    /// The monthly totals and budgets. Optional, so a store made before them opens.
+    public var months: MoneyMonths?
     /// When each amount no bill has was first seen to be, so it goes a month later.
     private var unusedSince: [UUID: Date]?
 
@@ -74,6 +76,15 @@ public struct MoneyStore: Codable, Sendable, Hashable {
         }
         unusedSince = unused.isEmpty ? nil : unused
         return bare
+    }
+
+    /// The same for monthly totals and budgets still in the vault: from before the lock, from an encrypted
+    /// copy, or kept while the lock was set aside. The vault's are cleared once the store is saved.
+    public mutating func absorb(_ waiting: MoneyMonths) {
+        guard !waiting.isEmpty else { return }
+        var all = months ?? .empty
+        all.merge(waiting)
+        months = all
     }
 
     /// The notes with their amounts put back, to show while the store is open.

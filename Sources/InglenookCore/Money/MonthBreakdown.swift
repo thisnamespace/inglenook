@@ -17,6 +17,7 @@ public struct MoneyMonth: Sendable, Hashable, Comparable, Identifiable {
     public var last: StatementDay { StatementDay(year: year, month: month, day: StatementDay.days(in: month, year: year))! }
     public var days: Int { StatementDay.days(in: month, year: year) }
     public var previous: MoneyMonth { MoneyMonth(first.adding(months: -1)) }
+    public var next: MoneyMonth { MoneyMonth(first.adding(months: 1)) }
 
     /// "December 2026".
     public var label: String { Dates.months[month - 1].capitalized + " \(year)" }

@@ -126,6 +126,12 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Settings, Money lock: with it, what each bill costs is in a locked file of its own and not in
     /// `due`. Nil when it is off. Belongs to this device, whose Keychain has half of the key.
     public var moneyLock: MoneyLock?
+    /// Each month's totals by category and the budgets, when the person keeps them (`MoneyMonths`): never a
+    /// payment. With the money lock on they are in its file, and any here wait, out of sight, until it opens.
+    /// No brain sees them, and they aren't in `OwnDeviceSection`. Listed in What Inglenook knows (rule 6).
+    public var moneyMonths: MoneyMonths = .empty
+    /// The day of the month for "Time to share a statement", or off. Never money.
+    public var statementReminder: StatementReminder = .off
     /// Opens the collection pictures kept beside the vault (`SealedPicture`). Made with the first one.
     public var pictureKey: Data?
     /// When each picture file no item has was first seen, so it goes a week later (`PictureTidying`).
@@ -252,6 +258,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, pictureKey, unusedPictures, unreadSections, dueMissing, shield, outings
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI, visitors
         case family, ownDevices, eventOwnersMissing, seenHere, movement
+        case moneyMonths, statementReminder
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -311,6 +318,8 @@ public struct Vault: Codable, Sendable, Equatable {
         due = ((try? c.decodeIfPresent([String: Lenient<DueExtras>].self, forKey: .due)) ?? [:]).compactMapValues(\.value)
         // Not lenient: with a lock that can't be read, the prices would be lost without a word.
         moneyLock = try c.decodeIfPresent(MoneyLock.self, forKey: .moneyLock)
+        moneyMonths = (try? c.decodeIfPresent(MoneyMonths.self, forKey: .moneyMonths)) ?? .empty
+        statementReminder = (try? c.decodeIfPresent(StatementReminder.self, forKey: .statementReminder)) ?? .off
         pictureKey = try? c.decodeIfPresent(Data.self, forKey: .pictureKey)
         dueMissing = (try? c.decodeIfPresent([String: Date].self, forKey: .dueMissing)) ?? [:]
         eventOwnersMissing = (try? c.decodeIfPresent([String: Date].self, forKey: .eventOwnersMissing)) ?? [:]
