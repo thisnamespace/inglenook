@@ -569,14 +569,15 @@ extension Vault {
     /// The shield for a send to this brain. Nil for Apple's on-device brain: nothing leaves the device.
     public func cloudShield(for kind: BrainKind, now: Date = Date(), calendar: Calendar = .current) -> CloudShield? {
         guard kind.leavesDevice else { return nil }
-        return CloudShield(rules: shield, names: NameMask.forBrain(kind, policy: policy, profiles: profiles, people: people),
+        return CloudShield(rules: shield, names: NameMask.forBrain(kind, policy: policy, profiles: profiles, people: people,
+                                                                    visitors: visitors.people.map(\.name)),
                            home: [travel.home?.name].compactMap { $0 }, now: now, calendar: calendar)
     }
 
     /// The shield for an app that isn't one of Inglenook's brains: the Claude app and AI apps on the
     /// Mac. They are never on the family's key, so they are never given names (rule 8).
     public func appShield(now: Date = Date(), calendar: Calendar = .current) -> CloudShield {
-        CloudShield(rules: shield, names: NameMask(profiles: profiles, people: people),
+        CloudShield(rules: shield, names: nameMask,
                     home: [travel.home?.name].compactMap { $0 }, now: now, calendar: calendar)
     }
 }

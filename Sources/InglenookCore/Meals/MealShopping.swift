@@ -40,8 +40,9 @@ extension MealBook {
 
     /// What the meals on these days need, and what that would change on the list. Nothing is
     /// changed until `list.apply` is called with the diff, on the user's tap.
-    public func proposal(for days: [String], people: [FamilyProfile]) -> GroceryProposal {
-        let needs = GroceryBuilder.needs(for: plan, days: days, recipes: recipes, portions: portionSizes(people: people),
+    /// - Parameter visitors: anyone counted in for a meal is bought for too, and stays out of the plan.
+    public func proposal(for days: [String], people: [FamilyProfile], visitors: VisitorBook = .empty) -> GroceryProposal {
+        let needs = GroceryBuilder.needs(for: visitors.countedIn(plan, recipes: recipes), days: days, recipes: recipes, portions: portionSizes(people: people),
                                          cupboard: Set(cupboard))
         return GroceryProposal(days: days, needs: needs, diff: list.diff(toCover: needs.toBuy))
     }

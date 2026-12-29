@@ -337,6 +337,7 @@ struct MealWeekView: View {
                 .foregroundStyle(Brand.inkMuted)
                 .accessibilityIdentifier("meal-elsewhere-\(day)-\(line.slot.rawValue)")
         }
+        VisitorDayRows(day: day)
         ForEach(MealSlot.allCases.filter { book.plan.meal(on: day, at: $0)?.dishes.isEmpty == false }, id: \.self) { slot in
             NavigationLink {
                 MealSlotEditor(day: day, slot: slot)
@@ -525,6 +526,7 @@ struct MealSlotEditor: View {
 
             MealWarningsSection(warnings: dishes.flatMap { MealCheck.warnings(for: $0, in: model.meals, people: model.mealPeople) },
                                 allergyMatters: MealCheck.allergyMatters(for: dishes, people: model.mealPeople))
+            VisitorMealSection(day: day, slot: slot)
 
             if !twice.isEmpty {
                 Section {

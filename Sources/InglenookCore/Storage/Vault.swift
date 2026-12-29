@@ -163,6 +163,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Gift ideas, yours alone: never shared with family joining or shown to a brain, and nothing of
     /// them outside the lock (`GiftBook`).
     public var gifts: GiftBook = .empty
+    /// People who visit, and when they are coming (`VisitorBook`). Kept apart from `profiles`, on this device
+    /// only, and shown to no brain. Listed in What Inglenook knows, to change or delete (rule 6).
+    public var visitors: VisitorBook = .empty
     /// What each person has and wants (`CollectionBook`). "Bought" marks are yours alone.
     public var collections: CollectionBook = .empty
     /// What AI added, to look over, and what the family's decisions teach it (`MadeByAIBook`).
@@ -244,7 +247,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
         case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, pictureKey, unusedPictures, unreadSections, dueMissing, shield, outings
-        case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI
+        case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI, visitors
         case family, ownDevices, eventOwnersMissing, seenHere
     }
 
@@ -321,6 +324,7 @@ public struct Vault: Codable, Sendable, Equatable {
         onlyMe = (try? c.decodeIfPresent(OnlyMe.self, forKey: .onlyMe)) ?? .none
         webSearch = (try? c.decodeIfPresent(WebSearchSettings.self, forKey: .webSearch)) ?? .off
         gifts = (try? c.decodeIfPresent(GiftBook.self, forKey: .gifts)) ?? .empty
+        visitors = (try? c.decodeIfPresent(VisitorBook.self, forKey: .visitors)) ?? .empty
         collections = (try? c.decodeIfPresent(CollectionBook.self, forKey: .collections)) ?? .empty
         madeByAI = (try? c.decodeIfPresent(MadeByAIBook.self, forKey: .madeByAI)) ?? MadeByAIBook()
         family = try? c.decodeIfPresent(FamilyState.self, forKey: .family)

@@ -1279,6 +1279,11 @@ struct PeopleView: View {
                     ValueRow("Only me", value: "\(model.vault.onlyMe.calendars.count + model.vault.onlyMe.marks.count)")
                 }
                 NavigationLink {
+                    VisitorsView()
+                } label: {
+                    ValueRow("People who visit", value: "\(model.vault.visitors.people.count)")
+                }
+                NavigationLink {
                     GiftsView()
                 } label: {
                     ValueRow("Gift ideas, only for you", value: "\(model.vault.gifts.ideas.count)")
@@ -1499,6 +1504,7 @@ struct KnowsView: View {
 
             CheckInsKnownSection()
             KnowsProfilesSections()
+            VisitorsKnownSection()
             EventOwnersKnownSection()
             BillsKnownSection()
 
