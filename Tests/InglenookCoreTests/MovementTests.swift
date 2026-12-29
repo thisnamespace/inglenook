@@ -468,13 +468,14 @@ struct MovementTests {
         #expect(Set(Self.plan(everything).map(\.key)).count == Self.plan(everything).count)
     }
 
-    /// The check-ins' asks go to iOS after these are taken away, and these again after them.
-    @Test func theAppHandsCheckInsToIOSFirst() throws {
+    /// These are cut to the room before the check-ins' asks go to iOS, and none is planned without asking for the room.
+    @Test func theAppMakesRoomBeforeTheAsksGoToIOS() throws {
         let sync = try #require(OutsideClearingSourceTests.body(of: "func syncCheckIns() async", in: OutsideClearingSourceTests.source("Shared/Model/AppModel+CheckIns.swift")))
-        let away = try #require(sync.range(of: "MovementScheduler.cancelAll()"))
+        let room = try #require(sync.range(of: "syncMovement()"))
         let asks = try #require(sync.range(of: "CheckInScheduler.reschedule("))
-        let again = try #require(sync.range(of: "syncMovement()"))
-        #expect(away.upperBound < asks.lowerBound && asks.upperBound < again.lowerBound)
+        #expect(room.upperBound < asks.lowerBound)
+        let plan = try #require(OutsideClearingSourceTests.body(of: "func syncMovement() async", in: OutsideClearingSourceTests.source("Shared/Model/AppModel+Movement.swift")))
+        #expect(plan.contains("MovementNudges.room(besideAsks: plannedCheckInAsks("))
         #expect(try OutsideClearingSourceTests.source("Shared/Model/MovementScheduler.swift").contains("prefix = LockScreenItem.movementPrefix"))
     }
 }
