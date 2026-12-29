@@ -42,6 +42,7 @@ struct FoodLabelsView: View {
                     .accessibilityLabel("Barcode digits")
                     #if os(iOS)
                     .keyboardType(.numberPad)
+                    .numberPadDone()
                     #endif
                     .onSubmit { lookUp(barcode) }
                 Button(looking ? "Looking up" : "Look up") { lookUp(barcode) }

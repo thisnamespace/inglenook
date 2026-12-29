@@ -40,6 +40,7 @@ struct SafetyCodeEntry: View {
                 .plainInput()
                 #if os(iOS)
                 .keyboardType(.numberPad)
+                .numberPadDone()
                 // Read from the other screen, so iOS isn't told it is a code it could fill in.
                 .textContentType(nil)
                 #endif

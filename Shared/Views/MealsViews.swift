@@ -272,6 +272,7 @@ struct RecipeEditor: View {
                 TextField("Minutes to make", text: $minutes)
                     #if os(iOS)
                     .keyboardType(.numberPad)
+                    .numberPadDone()
                     #endif
             } footer: {
                 TipText("Serves is in adult portions. A child's portion counts as half.")

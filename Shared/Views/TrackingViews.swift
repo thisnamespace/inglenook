@@ -162,6 +162,7 @@ private struct TargetSection: View {
                     .accessibilityLabel("\(pick.label) target for a day, in \(pick.unit)")
                     #if os(iOS)
                     .keyboardType(.decimalPad)
+                    .numberPadDone()
                     #endif
                     .onChange(of: amount) {
                         guard let value = Double(amount.replacingOccurrences(of: ",", with: ".")), value.isFinite, value >= 0,
