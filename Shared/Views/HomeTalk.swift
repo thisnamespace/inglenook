@@ -233,7 +233,7 @@ private struct HomeAnswerCard: View {
     }
 
     /// Rows only the conversation draws: what was done or refused, web results, weather's switch.
-    private func hasMore(_ result: AskResult) -> Bool {
+    private func hasMore(_ result: AppModel.AskResult) -> Bool {
         exchange.web != nil || exchange.weather?.isOff == true || !result.done.isEmpty || !result.doneForYou.isEmpty
             || !result.refused.isEmpty || result.proposedSkills > 0
     }
