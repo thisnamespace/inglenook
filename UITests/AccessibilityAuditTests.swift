@@ -1205,7 +1205,7 @@ final class AccessibilityAuditTests: XCTestCase {
     func testStepsAndStandingPassTheAudit() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
-                               "-InglenookOpenSettings", "healthSteps"]
+                               "-InglenookOwner", "Robin", "-InglenookOpenSettings", "healthSteps"]
         app.launch()
         var findings: [String] = []
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inglenook may'")).firstMatch, in: app)

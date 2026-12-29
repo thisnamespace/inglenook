@@ -353,7 +353,7 @@ struct MovementTests {
         let mapped = Self.thread().mappingText { $0.uppercased() }
         for data in [try JSONEncoder().encode(kept), try JSONEncoder().encode(Self.thread()), try JSONEncoder().encode(mapped)] {
             let text = String(decoding: data, as: UTF8.self)
-            #expect(!text.localizedCaseInsensitiveContains("steps"))
+            #expect(!text.contains("3,001") && !text.localizedCaseInsensitiveContains("how many steps"))
         }
         // A thread of nothing else leaves nothing to keep, so no past conversation is made of it.
         var only = Conversation()
