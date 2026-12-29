@@ -313,17 +313,6 @@ struct SettingsView: View {
                 .lookRows()
 
                 Section {
-                    Toggle(isOn: Binding(get: { model.vault.conversationHome }, set: { on in
-                        model.update { $0.conversationHome = on }
-                        HomeScreenChoice.shared.conversation = on
-                    })) {
-                        // Where Today and Ask go is said here, since both tabs change at once.
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("New home screen")
-                            Text("The conversation and your day together, in place of Today and Ask").font(.footnote).foregroundStyle(Brand.inkMuted)
-                        }
-                    }
-                    .id(SettingsScreen.home.row)
                     // This device's own look: Standard is Apple's, and sets no colour.
                     NavigationLink {
                         LookSettingsView()
@@ -351,13 +340,15 @@ struct SettingsView: View {
                     #endif
                     // Stage 3, switched off in this build: shown only when `MultiDevice` allows it,
                     // which a Release build never does until Michael says yes.
-                    if MultiDevice.inThisBuild || MultiDevice.debugOverride {
+                    if model.ownDevicesAvailable {
                         NavigationLink {
                             OwnDevicesView()
                         } label: {
                             SettingsRow("Your devices", value: model.vault.ownDevices == nil ? "Off" : "On",
                                         systemImage: "laptopcomputer.and.iphone", tint: .gray)
                         }
+                    }
+                    if MultiDevice.allows(.family, switchedOn: true) {
                         NavigationLink {
                             FamilyView()
                         } label: {

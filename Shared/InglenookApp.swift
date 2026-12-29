@@ -318,8 +318,8 @@ private struct WindowTabs: View {
         // A tab bar on iPhone; a sidebar on iPad and Mac.
         TabView(selection: selection) {
             // Five tabs is the most an iPhone shows without a "More" tab. Skills live under Settings.
-            // The conversation-first home screen in Today's place, for whoever switched it on in
-            // Settings (`ConversationHome`). Today for everyone else.
+            // The home screen, with the day and the conversation. Today and Ask are tabs of their own
+            // only for UI tests written for them (`ConversationHome`).
             if ConversationHome.isOn {
                 Tab("Home", systemImage: "house", value: AppTab.today) { ConversationHomeView() }
                     // As on Ask below, whose place it takes.

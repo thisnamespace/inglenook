@@ -99,13 +99,19 @@ extension ItemCollection {
         items(searching: words).filter(filter.takes)
     }
 
-    /// The things whose pictures stand for it on the shelf: ones they have first, then any other with a
-    /// picture, then ones they have without.
+    /// The things whose pictures stand for it on the shelf: ones they have first, then any other. None
+    /// without a picture: first letters in their place ("C, S, L") said nothing (Michael, 29 Dec 2026).
     public func covers(_ limit: Int = 3) -> [CollectionItem] {
         let pictured = items.filter { $0.picture != nil }
         let ordered = pictured.filter { $0.state == .have } + pictured.filter { $0.state != .have }
-            + items.filter { $0.picture == nil && $0.state == .have } + items.filter { $0.picture == nil && $0.state != .have }
         return Array(ordered.prefix(limit))
+    }
+
+    /// The things with no picture yet, for taking them one after another: the ones they have first, since
+    /// those are to hand, then the rest. Without the ones passed over.
+    public func withoutPicture(skipping passed: Set<CollectionItem.ID> = []) -> [CollectionItem] {
+        let bare = items.filter { $0.picture == nil && !passed.contains($0.id) }
+        return bare.filter { $0.state == .have } + bare.filter { $0.state != .have }
     }
 }
 

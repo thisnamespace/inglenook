@@ -360,7 +360,7 @@ struct ConversationThread: View {
                 AskBox(question: $question, typing: $typing,
                        placeholder: model.exchanges.isEmpty ? "What's on this week?" : "Reply",
                        thinking: thinking, send: send) { words in
-                    sendUnlessDistressed(words, spoken: true) { Task { await model.say(words, spoken: true) } }
+                    sendUnlessDistressed(words, spoken: true) { model.sayAloud(words) }
                 }
                 }
                 .padding(.horizontal)

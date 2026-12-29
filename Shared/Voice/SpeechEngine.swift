@@ -49,6 +49,10 @@ final class AnswerSpeaker {
     /// The last of those that was stopped, so the rest of it isn't read out.
     private var silenced: UUID?
 
+    /// What has been said since the last stop, to tell Inglenook's own voice in the microphone from yours
+    /// (`Interruption`). In memory only, and only the last of it.
+    private(set) var saying = ""
+
     /// Called when an answer has been read out in full, so a hands-free conversation can listen again.
     var onFinish: (() -> Void)? {
         didSet { VoicePresence.shared.handsFree = onFinish != nil }
@@ -58,6 +62,8 @@ final class AnswerSpeaker {
     /// it is switched off there.
     /// - Parameter plainly: true for words that are said as they are: a failure, or a session's prompts.
     func speak(_ text: String, voice settings: VoiceSettings, plainly: Bool = false) {
+        // Its question was stopped.
+        guard !Task.isCancelled else { return }
         let said = plainly ? (words: text, counts: false) : settings.said(text, turn: turn, language: VoiceLibrary.language)
         if said.counts { turn += 1 }
         speak(said.words, voice: settings.spoken, orPlainly: text)
@@ -80,7 +86,7 @@ final class AnswerSpeaker {
 
     /// The whole answer. Says what is left of one it has been following, or all of it.
     func finish(_ text: String, of id: UUID, voice settings: VoiceSettings) {
-        guard silenced != id else { return }
+        guard silenced != id, !Task.isCancelled else { return }
         guard streamed?.id == id else { return speak(text, voice: settings) }
         // The voice's own way of speaking, less any opening words: the answer has begun by now, and
         // whether they suit it can't be told from its first sentence.
@@ -142,6 +148,7 @@ final class AnswerSpeaker {
     private func say(_ text: String, voice: SpokenVoice, orPlainly: String? = nil, then: @escaping @MainActor () -> Void) {
         // The one way out for every word Inglenook says, so no other assistant in the room is woken by one.
         let text = OtherAssistants.safeToSay(text), orPlainly = orPlainly.map(OtherAssistants.safeToSay)
+        saying = String((saying + " " + text).suffix(1_500))
         let generation = generation
         let finished: @MainActor (Bool) -> Void = { [weak self] _ in
             guard let self, generation == self.generation else { return }
@@ -161,8 +168,15 @@ final class AnswerSpeaker {
         }
     }
 
+    /// Stops, and says nothing more of this answer, whether or not it had begun to.
+    func silence(_ id: UUID) {
+        stop()
+        silenced = id
+    }
+
     func stop() {
         generation += 1
+        saying = ""
         saysWait = false
         held = nil
         if let id = streamed?.id { silenced = id }

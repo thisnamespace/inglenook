@@ -244,7 +244,8 @@ private struct VoiceButtons: View {
         .buttonStyle(.plain)
         .disabled(speech.phase == .downloading)
         .onChange(of: speech.text) { _, heard in
-            if call.isOn, speech.phase == .listening { text = heard }
+            // Not while it answers: what is heard then may be its own voice.
+            if call.isOn, !call.answering, speech.phase == .listening { text = heard }
         }
         // From Siri's "Talk to Inglenook": start listening once Inglenook is unlocked and in front.
         .onChange(of: IntentInbox.shared.startTalking && scenePhase == .active, initial: true) { _, go in
@@ -252,23 +253,9 @@ private struct VoiceButtons: View {
             IntentInbox.shared.startTalking = false
             Task { await begin(.talk) }
         }
-        .alert("Download Apple's speech model?", isPresented: Binding(
-            get: { speech.phase == .needsModel },
-            set: { if !$0 { speech.dismissProblem() } }
-        )) {
-            Button("Download") { Task { await speech.downloadModel(); await begin(wanted) } }
-            Button("Not now", role: .cancel) { speech.dismissProblem() }
-        } message: {
-            Text("To turn speech into text on this iPhone, iOS needs Apple's speech model for your language. iOS downloads it from Apple once. No audio or text is sent, and after that it works offline.")
-        }
-        .alert("Can't listen", isPresented: Binding(
-            get: { if case .unavailable = speech.phase { true } else { false } },
-            set: { if !$0 { speech.dismissProblem() } }
-        )) {
-            Button("OK") { speech.dismissProblem() }
-        } message: {
-            if case .unavailable(let message) = speech.phase { Text(message) }
-        }
+        .modifier(SpeechProblems(speech: speech) { await begin(wanted) })
+        // A conversation begun on the home screen's day carries on here, sent from here.
+        .onAppear { call.carryOn { talked($0) } }
     }
 
     private func fill(when on: Bool) -> AnyShapeStyle {
@@ -284,11 +271,13 @@ private struct VoiceButtons: View {
         case .dictate:
             await call.dictate(after: text.wrappedValue) { text.wrappedValue = $0 }
         case .talk:
-            await call.begin { words in
-                text.wrappedValue = ""
-                onSpoken(words)
-            }
+            await call.begin { talked($0) }
         }
+    }
+
+    private func talked(_ words: String) {
+        text = ""
+        onSpoken(words)
     }
 }
 #endif

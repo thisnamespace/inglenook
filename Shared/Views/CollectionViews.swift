@@ -204,7 +204,7 @@ struct CollectionView: View {
     private var tileWidth: CGFloat { (widthClass == .compact ? 104 : 150) * textScale }
 
     private enum Sheet: Identifiable {
-        case lookUp, fix, typing, scan
+        case lookUp, fix, typing, scan, pictures
         /// What a shelf photo showed, to confirm.
         case found([CollectionDraft])
 
@@ -214,6 +214,7 @@ struct CollectionView: View {
             case .fix: "fix"
             case .typing: "typing"
             case .scan: "scan"
+            case .pictures: "pictures"
             case .found: "found"
             }
         }
@@ -240,6 +241,7 @@ struct CollectionView: View {
                     empty(collection)
                 } else {
                     CollectionProgress(collection: collection)
+                    if collection.covers(1).isEmpty { noPictures }
                     if collection.items.count > 6 { searchField }
                     if !collection.filters.isEmpty {
                         CollectionChips(choices: collection.filters, chosen: filter, label: "Show") { filter = $0 } title: {
@@ -309,6 +311,7 @@ struct CollectionView: View {
         case .lookUp: CollectionLookUpView(owner: collection.owner, collectionID: collectionID)
         case .fix: FixCollectionSheet(collectionID: collectionID)
         case .typing: CollectionTypeView(collectionID: collectionID)
+        case .pictures: CollectionPicturesView(collectionID: collectionID)
         case .found(let drafts): FoundItemsView(drafts: drafts, collectionID: collectionID)
         case .scan:
             #if os(iOS)
@@ -341,6 +344,18 @@ struct CollectionView: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// Until one thing has a picture: why there are none, and the quick way to add them.
+    private var noPictures: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("No pictures yet").font(.headline).foregroundStyle(Color.primary)
+            Text("Inglenook shows the photos you take of each thing. Go through them one after another.")
+                .font(.subheadline).foregroundStyle(Brand.inkMuted)
+            Button("Add pictures", systemImage: "camera") { sheet = .pictures }
+                .buttonStyle(CollectionFootButtonStyle(prominent: false))
+        }
+        .homeCard(padding: 14)
     }
 
     private var searchField: some View {
@@ -434,6 +449,9 @@ struct CollectionView: View {
             if BarcodeScanner.canScan { Button("Scan the box", systemImage: "barcode.viewfinder") { sheet = .scan } }
             #endif
             Button("Type it", systemImage: "keyboard") { sheet = .typing }
+            if !collection.withoutPicture().isEmpty {
+                Button("Pictures, one after another", systemImage: "camera") { sheet = .pictures }
+            }
             // A photo is matched against the list, so there has to be one.
             Button("From a photo of the shelf", systemImage: "text.viewfinder") { choosingPhoto = true }
                 .disabled(collection.items.isEmpty)

@@ -676,11 +676,38 @@ final class SpeechInput {
 @MainActor
 enum AudioSessionSwitch {
     private static var last: Task<Void, Never>?
+    /// A hands-free conversation you can talk over: one session for the microphone and the voice, kept
+    /// for the whole of it, so that neither switches the other off.
+    private static var both = false
+
+    /// Opens the session for both, with the phone taking its own voice out of the microphone.
+    /// - Returns: false where it can't and there are no headphones: the microphone would hear Inglenook, so
+    ///   the conversation takes turns instead.
+    static func beginBoth() async -> Bool {
+        both = true
+        do {
+            try await activate(.playAndRecord, mode: .default, options: .duckOthers)
+            let session = AVAudioSession.sharedInstance()
+            let headphones: Set<AVAudioSession.Port> = [.headphones, .bluetoothA2DP, .bluetoothHFP, .bluetoothLE, .usbAudio]
+            if session.isEchoCancelledInputEnabled || session.currentRoute.outputs.contains(where: { headphones.contains($0.portType) }) { return true }
+        } catch {}
+        endBoth()
+        return false
+    }
+
+    static func endBoth() {
+        guard both else { return }
+        both = false
+        deactivate()
+    }
 
     static func activate(
         _ category: AVAudioSession.Category, mode: AVAudioSession.Mode,
         options: AVAudioSession.CategoryOptions
     ) async throws {
+        let category = both ? .playAndRecord : category, mode = both ? .default : mode
+        let options = both ? [.duckOthers, .defaultToSpeaker, .allowBluetoothA2DP] : options
+        let cancelsEcho = both
         let previous = last
         let switching = Task { () throws -> Void in
             await previous?.value
@@ -689,6 +716,8 @@ enum AudioSessionSwitch {
             if session.category != category || session.mode != mode || session.categoryOptions != options {
                 try session.setCategory(category, mode: mode, options: options)
             }
+            // Not on every iPhone or iPad. Where it isn't, `beginBoth` sees that it isn't on.
+            if session.prefersEchoCancelledInput != cancelsEcho { try? session.setPrefersEchoCancelledInput(cancelsEcho) }
             _ = try await session.activate()
         }
         last = Task { _ = try? await switching.value }
@@ -697,6 +726,7 @@ enum AudioSessionSwitch {
 
     /// Lets music or a podcast that was ducked come back up.
     static func deactivate() {
+        guard !both else { return }
         let previous = last
         last = Task {
             await previous?.value

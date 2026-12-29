@@ -1,4 +1,5 @@
 import InglenookCore
+import PhotosUI
 import SwiftUI
 
 // The parts the collection screens share, from the design Michael chose on 27 Dec 2026: the shelf's covers,
@@ -356,6 +357,106 @@ struct CollectionTypeView: View {
         name = ""
         code = ""
         naming = true
+    }
+}
+
+/// A picture for each thing that has none, one after another: its name, then a photo or Skip, and the next
+/// comes up by itself. Kept as every collection picture is, and sent to no AI.
+struct CollectionPicturesView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let collectionID: ItemCollection.ID
+    @State private var passed: Set<CollectionItem.ID> = []
+    @State private var chosen: PhotosPickerItem?
+    /// The thing the camera or the picker was opened for, so a photo never lands on the one after it.
+    @State private var taking: CollectionItem?
+    @State private var working = false
+    @State private var added = 0
+    @State private var problem: String?
+
+    var body: some View {
+        let collection = model.vault.collections.collections.first { $0.id == collectionID }
+        let left = collection?.withoutPicture(skipping: passed) ?? []
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let item = left.first {
+                        Text(left.count == 1 ? "The last one" : "\(left.count) to go").font(.subheadline).foregroundStyle(Brand.inkMuted)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.name).font(.title2.bold()).foregroundStyle(Color.primary)
+                            Text([item.code?.value, item.stateWords].compactMap { $0 }.joined(separator: ", "))
+                                .font(.subheadline.monospacedDigit()).foregroundStyle(Brand.inkMuted)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("collection-pictures-item")
+                        if working { ProgressView("Adding the picture").frame(maxWidth: .infinity) }
+                        if let problem { NoticeRow(problem, kind: .problem) }
+                        buttons(item).disabled(working)
+                    } else {
+                        EmptyState(title: added > 0 ? "\(added) \(added == 1 ? "picture" : "pictures") added" : "Nothing left to photograph",
+                                   systemImage: "checkmark.circle", message: "You can change any of them on its own page.")
+                    }
+                }
+                .collectionPage()
+            }
+            .background(Brand.page.ignoresSafeArea())
+            .navigationTitle("Add pictures")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .onChange(of: chosen) { _, picked in
+            guard let picked, let item = left.first else { return }
+            chosen = nil
+            Task {
+                if let photo = try? await picked.loadTransferable(type: Data.self) { await add(photo, to: item) } else {
+                    problem = "Inglenook couldn't read that picture. Try another one."
+                }
+            }
+        }
+        #if os(iOS)
+        .fullScreenCover(item: $taking) { item in
+            PhotoTaker { photo in
+                taking = nil
+                if let photo { Task { await add(photo, to: item) } }
+            }
+            .ignoresSafeArea()
+        }
+        #else
+        .frame(minWidth: 420, minHeight: 360)
+        #endif
+    }
+
+    @ViewBuilder private func buttons(_ item: CollectionItem) -> some View {
+        #if os(iOS)
+        if PhotoTaker.canTake {
+            Button("Take a photo", systemImage: "camera") { taking = item }
+                .buttonStyle(CollectionFootButtonStyle(prominent: true))
+        }
+        #endif
+        PhotosPicker(selection: $chosen, matching: .images) {
+            Label("Choose a photo", systemImage: "photo.on.rectangle").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(CollectionFootButtonStyle(prominent: false))
+        Button("Skip") {
+            problem = nil
+            passed.insert(item.id)
+        }
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .accessibilityHint("Shows the next one")
+    }
+
+    private func add(_ photo: Data, to item: CollectionItem) async {
+        working = true
+        defer { working = false }
+        problem = nil
+        do {
+            try await model.setPicture(photo, on: item.id, in: collectionID)
+            added += 1
+        } catch {
+            problem = error.localizedDescription
+        }
     }
 }
 

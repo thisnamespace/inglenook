@@ -10,9 +10,8 @@ import SwiftUI
 /// made here wins over the next answer (`StageFollower`).
 struct StagePane: View {
     @Environment(AppModel.self) private var model
+    @Environment(HomeDoor.self) private var door
     @Binding var follower: StageFollower
-    /// A bar under the header, such as the switch at the largest text sizes.
-    var below: AnyView? = nil
     /// Today's own screen, whole, from the Show menu: the stage is in its place on the tab.
     @State private var showingToday = false
 
@@ -33,9 +32,17 @@ struct StagePane: View {
                             }
                         }
                         showMenu
+                        HomeMoreMenu { showingToday = true }
+                        if let day = dayShown, model.vault.policy.allows(.read, on: .calendar) {
+                            Button {
+                                door.sheet = .newEvent(EditorSeed(draft: model.blankDraft(on: day)))
+                            } label: {
+                                Label("Add event", systemImage: "plus")
+                            }
+                            .keyboardShortcut("n")
+                        }
                     }
                 }
-                .safeAreaInset(edge: .top, spacing: 0) { below }
                 .solidHeader()
                 .settingsWithinReach()
         }
@@ -62,10 +69,17 @@ struct StagePane: View {
                     }
                 }
             }
-            Divider()
-            Button("Open Today in full", systemImage: "rectangle.portrait") { showingToday = true }
         } label: {
             Label("Show", systemImage: "rectangle.on.rectangle")
+        }
+    }
+
+    /// The day on the stage, for a new event to start on. Nil for the rest, such as bills.
+    private var dayShown: Date? {
+        switch follower.showing {
+        case .today, .week: Date()
+        case .day(let stamp): MealDay.date(stamp, calendar: .current)
+        default: nil
         }
     }
 
