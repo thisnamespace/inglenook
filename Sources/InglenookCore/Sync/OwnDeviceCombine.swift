@@ -71,7 +71,32 @@ struct OwnDeviceCombine {
             let under = Self.totals.contains(name) ? name : key
             if let value = combine(base: base[key], mine: mine[key], theirs: theirs[key], under: under) { out[key] = value }
         }
+        if let answer = Self.answer(base: base, mine, theirs) {
+            for key in Self.answerKeys { out[key] = answer[key] }
+        }
         return out
+    }
+
+    /// How a check-in's day ended is one thing, never half of each device's.
+    private static let answerKeys = ["outcome", "at", "addedLater", "asks", "putOffs"]
+
+    /// One day of a check-in recorded differently on two devices: an answer beats Not marked, which only
+    /// says that one device never heard it, and of two answers the first stands. A day corrected by hand
+    /// is the person's own word, and beats both. Nil when it isn't one, or there is nothing to settle.
+    private static func answer(base: [String: JSONValue], _ mine: [String: JSONValue], _ theirs: [String: JSONValue]) -> [String: JSONValue]? {
+        guard mine["checkInID"] != nil, mine["day"] != nil, let left = mine["outcome"], let right = theirs["outcome"] else { return nil }
+        func same(_ one: [String: JSONValue], _ other: [String: JSONValue]) -> Bool { answerKeys.allSatisfy { one[$0] == other[$0] } }
+        // Changed on one device only since they were last in step: that change stands.
+        if !base.isEmpty {
+            if same(mine, base) { return theirs }
+            if same(theirs, base) { return mine }
+        }
+        let corrected = JSONValue.bool(true)
+        if (mine["addedLater"] == corrected) != (theirs["addedLater"] == corrected) { return mine["addedLater"] == corrected ? mine : theirs }
+        let unanswered = JSONValue.string(CheckInOutcome.notMarked.rawValue)
+        if (left == unanswered) != (right == unanswered) { return left == unanswered ? theirs : mine }
+        guard let here = mine["at"]?.number, let there = theirs["at"]?.number else { return mine["at"] != nil ? mine : theirs }
+        return here <= there ? mine : theirs
     }
 
     // MARK: Lists
@@ -143,7 +168,7 @@ struct OwnDeviceCombine {
 
     /// The details that say which entry it is, for the kinds that carry no identifier of their own.
     private static let naturalKeys: [[String]] = [
-        ["day", "slot"], ["checkInID"], ["barcode", "standsFor"], ["kind", "itemID"], ["kind", "listID"], ["itemKey", "shop"],
+        ["day", "slot"], ["checkInID", "day"], ["checkInID"], ["barcode", "standsFor"], ["kind", "itemID"], ["kind", "listID"], ["itemKey", "shop"],
         ["person", "target"]
     ]
 
@@ -181,6 +206,14 @@ struct OwnDeviceCombine {
 }
 
 extension JSONValue {
+    var number: Double? {
+        switch self {
+        case .int(let whole): Double(whole)
+        case .double(let value): value
+        default: nil
+        }
+    }
+
     var items: [JSONValue]? { if case .array(let items) = self { items } else { nil } }
 
     init?(data: Data?) {

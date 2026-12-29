@@ -13,6 +13,10 @@ extension AppModel {
     /// once or is a single question. `vault.checkIns` holds them as saved.
     var checkIns: [CheckIn] { vault.checkIns.map(vault.extraSupport.applied(to:)) }
 
+    /// Those this device asks. The others are asked on another of the person's devices, and can still be
+    /// answered here.
+    var checkInsAskedHere: [CheckIn] { checkIns.filter { vault.asksHere($0) } }
+
     var extraSupport: ExtraSupport { vault.extraSupport }
 
     /// The setup question's answer, or the main switch: on turns on the recommended set.
@@ -323,7 +327,7 @@ extension AppModel {
     func plannedCheckInAsks(log: CheckInLog, now: Date = Date()) -> [CheckInAsk] {
         var titles: [String: String] = [:]
         for reminder in remindersForOthers { titles[reminder.id] = reminder.title }
-        return CheckInPlanner.plan(checkIns: checkIns, now: now, log: log, level: vault.lockScreenSettings.level,
+        return CheckInPlanner.plan(checkIns: checkInsAskedHere, now: now, log: log, level: vault.lockScreenSettings.level,
                                    titles: titles,
                                    // Only the end times, for check-ins that wait for the day's last event.
                                    lastEventEnds: CheckInPlanner.lastEventEnds(events, calendar: .current),
@@ -369,14 +373,15 @@ extension AppModel {
             CheckInLedgerStore.clearTaken()
         }
         log.absorb(reminders: remindersOn ? reminders : [], checkIns: checkIns, now: now, calendar: calendar)
-        log.close(checkIns: checkIns, now: now, calendar: calendar, keepDays: vault.checkInHistory.days)
+        // A day is closed by the device that asked: another may not have heard the answer yet.
+        log.close(checkIns: checkInsAskedHere, now: now, calendar: calendar, keepDays: vault.checkInHistory.days)
         if log != vault.checkInLog { update { $0.checkInLog = log } }
         guard !isUITest else { return }
 
         var titles: [String: String] = [:]
         for reminder in reminders { titles[reminder.id] = reminder.title }
         let asks = plannedCheckInAsks(log: log, now: now)
-        for checkIn in checkIns {
+        for checkIn in checkInsAskedHere {
             log.noteAsks(asks.filter { $0.checkInID == checkIn.id }.map(\.fire), for: checkIn, now: now, calendar: calendar)
         }
         if log != vault.checkInLog { update { $0.checkInLog = log } }
@@ -385,7 +390,7 @@ extension AppModel {
         // one no longer wanted, as when its check-in is deleted, is removed.
         var sounds: [String: String] = [:]
         #if os(iOS)
-        let clips = CheckInPlanner.clips(checkIns: checkIns, level: vault.lockScreenSettings.level, titles: titles)
+        let clips = CheckInPlanner.clips(checkIns: checkInsAskedHere, level: vault.lockScreenSettings.level, titles: titles)
         let made = await CheckInClipStore.sync(clips, voice: VoiceLibrary.voice(saved: vault.voice.identifier))
         guard stillOpen(mark) else { return }
         for clip in clips where made.contains(clip.file) {

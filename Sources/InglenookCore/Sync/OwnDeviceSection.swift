@@ -18,7 +18,7 @@ import Foundation
 public enum OwnDeviceSection: String, CaseIterable, Sendable, Codable {
     case memory, skills, personTags, sharedWithOthers, profiles
     case eventOwners, onlyMe
-    case checkIns, checkInHistory, extraSupport, sitSessions
+    case checkIns, checkInLog, checkInHistory, extraSupport, sitSessions
     case stars, outings, due, meals, gifts, collections
     case voice, readAnswersAloud, shield, app, travel, weekCycle, removeLocationWhenSharing
 
@@ -43,6 +43,10 @@ public enum OwnDeviceSection: String, CaseIterable, Sendable, Codable {
             // reminders. The marks for meals eaten go with what this device wrote to Apple Health, and whose
             // meals show is this device's choice.
             return Set([MealBook.CodingKeys.outsideLists, .eaten, .thisPerson].map(\.rawValue))
+        case .checkInLog:
+            // Today's count of asks and Ask me later belong to the device whose notifications they are.
+            // The answers and the pauses travel.
+            return ["open"]
         default:
             return []
         }
