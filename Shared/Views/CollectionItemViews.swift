@@ -244,10 +244,12 @@ struct CollectionItemView: View {
                 } else {
                     Toggle("I've bought it", isOn: Binding(get: { item.bought != nil }, set: { on in change { $0.bought = on ? BoughtMark(on: Date()) : nil } }))
                 }
-                labelled("Name") { TextField("Name", text: $name, axis: .vertical).onSubmit(saveWords) }
-                labelled("Code") { TextField("Such as FS-53", text: $code).plainInput().onSubmit(saveWords).accessibilityLabel("Code, such as FS-53") }
+                // Each says what it is, in words and to VoiceOver: the audit found the code field with no
+                // name (29 Dec 2026).
+                labelled("Name") { TextField("Name", text: $name, axis: .vertical).onSubmit(saveWords).accessibilityLabel("Name") }
+                labelled("Code") { TextField("Such as FS-53", text: $code).plainInput().onSubmit(saveWords).accessibilityLabel("Code") }
                 if codeProblem { NoticeRow("A code is up to 12 letters and numbers with at least one number, or a barcode.", kind: .warning) }
-                labelled("Note") { TextField("Who it's from, or what's missing", text: $note, axis: .vertical).accessibilityLabel("A note") }
+                labelled("Note") { TextField("Who it's from, or what's missing", text: $note, axis: .vertical).accessibilityLabel("Note") }
                 if let barcode = item.barcode { ValueRow("Barcode", value: barcode.value) }
                 if let price = item.pricePence { ValueRow("Price in the catalogue", value: GiftPrice.text(price)) }
             } header: {

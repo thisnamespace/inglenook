@@ -1566,7 +1566,11 @@ final class AccessibilityAuditTests: XCTestCase {
                 app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedExtras", "-InglenookOpenSettings", screen]
                     + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
                 app.launch()
-                open("Settings", in: app)
+                // The asked screen opens Settings itself. Tapping Settings again on an iPad went
+                // back to its first page, so the audit read Settings, not the collection (29 Dec 2026).
+                settle(app)
+                if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                closeSidebarOverContent(app)
                 settle(app)
                 try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
                 if screen == "collection", !large {
@@ -1574,7 +1578,8 @@ final class AccessibilityAuditTests: XCTestCase {
                     let words = app.textFields["collection-look-up-words"].firstMatch
                     XCTAssertTrue(words.waitForExistence(timeout: 5))
                     words.tap()
-                    words.typeText("Goods wagon")
+                    // Return, as the other audits do: a field still being typed in reads as clipped.
+                    words.typeText("Goods wagon\n")
                     XCTAssertTrue(app.staticTexts["Yes, Pip has it"].waitForExistence(timeout: 5)
                         || app.buttons["collection-look-up-answer"].firstMatch.exists)
                     settle(app)
