@@ -26,6 +26,7 @@ struct HomeDayView: View {
     var body: some View {
         let today = Calendar.current.startOfDay(for: now)
         let events = calendarOn ? WeekStrip.events(model.events, on: today, calendar: .current) : []
+        let ahead = calendarOn ? HomeAhead(after: HomeDay(events, now: now), events: model.events, now: now, calendar: .current) : nil
         let _ = model.tickMoments
         let board = model.toDoBoard()
         let toDo = model.ticks.listed(board.items(.overdue) + board.items(.today), now: now)
@@ -47,22 +48,24 @@ struct HomeDayView: View {
                 }
                 if isWide {
                     HStack(alignment: .top, spacing: 20) {
-                        VStack(spacing: 20) { day(events, today) }
+                        VStack(spacing: 20) { day(events, today, ahead) }
                             .frame(maxWidth: .infinity)
                         VStack(spacing: 20) {
                             toDos(toDo, waiting)
-                            asides
+                            asides(shown: events + (ahead?.events ?? []))
                             HomeMovementCard()
                             house
+                            hardDay
                         }
                         .frame(maxWidth: .infinity)
                     }
                 } else {
-                    day(events, today)
+                    day(events, today, ahead)
                     toDos(toDo, waiting)
-                    asides
+                    asides(shown: events + (ahead?.events ?? []))
                     HomeMovementCard()
                     house
+                    hardDay
                 }
                 if model.weather(on: today) != nil { AppleWeatherLink().frame(maxWidth: .infinity) }
             }
@@ -154,7 +157,7 @@ struct HomeDayView: View {
 
     // MARK: The day
 
-    @ViewBuilder private func day(_ events: [FamilyEvent], _ today: Date) -> some View {
+    @ViewBuilder private func day(_ events: [FamilyEvent], _ today: Date, _ ahead: HomeAhead?) -> some View {
         let day = HomeDay(events, now: now)
         if !calendarOn {
             VStack(alignment: .leading, spacing: 12) { SourceOffRows(id: .calendar, brief: true) }.homeCard()
@@ -173,6 +176,8 @@ struct HomeDayView: View {
                 .homeCard(padding: 18, fill: Brand.tileWash)
                 .accessibilityElement(children: .combine)
             }
+            // Straight under a day that is over. With something all day still on, after that.
+            if day.rest.isEmpty { coming(ahead) }
             if !day.rest.isEmpty || day.earlier > 0 {
                 HomeSection(day.main == nil ? "Today" : "Also today") {
                     ForEach(day.rest) { event in
@@ -189,6 +194,28 @@ struct HomeDayView: View {
                             .font(.subheadline)
                             .accessibilityHint("Shows the whole day")
                     }
+                }
+            }
+            if !day.rest.isEmpty { coming(ahead) }
+        }
+    }
+
+    /// Tomorrow, or the next thing this week, once today has nothing more to look at.
+    @ViewBuilder private func coming(_ ahead: HomeAhead?) -> some View {
+        if let ahead {
+            HomeSection(ahead.kind == .tomorrow ? "Tomorrow" : "Coming up",
+                        more: ahead.kind == .tomorrow && ahead.total > ahead.events.count ? "All \(ahead.total)" : nil) {
+                show(.day(MealDay.stamp(ahead.day, calendar: .current)))
+            } content: {
+                if ahead.kind == .comingUp {
+                    // The rows give a time and no day, which could be any this week.
+                    Text(ahead.day.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Brand.tileInk)
+                }
+                ForEach(ahead.events) { event in
+                    if event.id != ahead.events.first?.id { Divider() }
+                    StageEventLine(event: event, day: ahead.day, now: now, countsDown: false) { viewing = event }.padding(.vertical, 6)
                 }
             }
         }
@@ -213,10 +240,10 @@ struct HomeDayView: View {
 
     // MARK: Asked now and then
 
-    /// What Today asks or offers once in a while, and the two buttons for a hard day.
-    @ViewBuilder private var asides: some View {
-        let elsewhere = calendarOn ? WeekStrip.clashesElsewhere(
-            model.clashes, shown: WeekStrip.events(model.events, on: Calendar.current.startOfDay(for: now), calendar: .current)) : []
+    /// What Today asks or offers once in a while.
+    /// - Parameter shown: the events with rows above, which say their own clashes.
+    @ViewBuilder private func asides(shown: [FamilyEvent]) -> some View {
+        let elsewhere = calendarOn ? WeekStrip.clashesElsewhere(model.clashes, shown: shown) : []
         HomeCards {
             if !elsewhere.isEmpty {
                 Section {
@@ -237,6 +264,10 @@ struct HomeDayView: View {
             GiftPromptSection()
             if !model.extraSupport.asked { ExtraSupportQuestion() }
         }
+    }
+
+    /// The two buttons for a hard day, at the end: they are there when wanted, and the day comes first.
+    @ViewBuilder private var hardDay: some View {
         let sits = model.extraSupport.has(.sitWithMe)
         let rough = model.extraSupport.has(.roughDay) && !model.roughDayProposal(now: now).isEmpty
         if sits || rough {
@@ -265,24 +296,20 @@ struct HomeDayView: View {
 
     private var house: some View {
         let house = AroundTheHouse(model.aroundTheHouseState, now: now, calendar: .current)
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 0) {
             // All beside the heading, as To do has: as a card among the rest, "More" looked like one of
             // them (Michael, 29 Dec 2026).
-            HStack(alignment: .firstTextBaseline) {
-                Text("Around the house").font(.headline).foregroundStyle(Color.primary).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 12)
+            HStack(spacing: 12) {
+                Text("Around the house").homeHeading()
                 NavigationLink {
                     AroundTheHouseMoreView(features: HouseFeature.allCases, openDaysOut: { door.sheet = .daysOut })
                 } label: {
-                    Text("All")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
+                    Text("All").homeHeadingButton()
                 }
                 .accessibilityLabel("All, Around the house")
                 .accessibilityHint("Lists each part, with what it is for")
             }
-            LazyVGrid(columns: isLarge ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .top)], spacing: 12) {
+            HomeTileLayout(oneToARow: isLarge) {
                 ForEach(house.rows) { row in tile(row.feature, value: row.value) }
                 // Nothing in any of them yet: the first few, to start with.
                 if house.rows.isEmpty { ForEach(house.more.prefix(4)) { feature in tile(feature, value: nil) } }
@@ -348,19 +375,11 @@ private struct HomeSection<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.headline).foregroundStyle(Color.primary).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 12)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                Text(title).homeHeading()
                 if let more {
-                    // The 44 points are inside the label, so they are the button's to tap: outside
-                    // it the frame added no hit area, and the audit found it too small (29 Dec 2026).
-                    Button(action: open) {
-                        Text(more)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                        .font(.subheadline.weight(.semibold))
+                    Button(action: open) { Text(more).homeHeadingButton() }
                         .accessibilityLabel("\(more), \(title)")
                 }
             }
@@ -410,6 +429,10 @@ private struct HomeMainEvent: View {
                     if let clash = EventRowStyle.clashLine(for: event, in: model.clashes) {
                         Label(clash, systemImage: "exclamationmark.triangle").font(.subheadline.weight(.semibold)).foregroundStyle(Brand.emberInk)
                     }
+                    // As the other rows say it (`DayEventLine`).
+                    if let leave = model.leaveBy(for: event).map({ LeaveByPlanner.label($0, calendar: .current) }) {
+                        Label(leave, systemImage: "figure.walk.departure").font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
+                    }
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -450,6 +473,47 @@ private struct HomeWaitingCard: View {
     }
 }
 
+/// The tiles in Around the house: as many to a row as fit, and one alone, or a last one left over, the
+/// full width (`HomeTiles`). A layout and not rows of views, so a tile keeps its identity as others come
+/// and go, and a screen opened from it stays open.
+private struct HomeTileLayout: Layout {
+    /// At the largest text sizes.
+    let oneToARow: Bool
+    private let spacing: CGFloat = 12
+    /// A width to try when none is offered, about an iPhone's.
+    private let usual: CGFloat = 360
+
+    /// Each tile's place, and how tall they are together.
+    private func places(_ total: CGFloat, _ subviews: Subviews) -> (frames: [CGRect], height: CGFloat) {
+        let columns = oneToARow ? 1 : HomeTiles.columns(width: total, minimum: 150, spacing: spacing)
+        var frames: [CGRect] = [], y: CGFloat = 0
+        for tiles in HomeTiles.rows(subviews.count, columns: columns) {
+            let width = CGFloat(HomeTiles.width(inRowOf: tiles, columns: columns, total: total, spacing: spacing))
+            let first = frames.count
+            let height = subviews[first..<(first + tiles)]
+                .map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }.max() ?? 0
+            for place in 0..<tiles {
+                frames.append(CGRect(x: CGFloat(place) * (width + spacing), y: y, width: width, height: height))
+            }
+            y += height + spacing
+        }
+        return (frames, max(0, y - spacing))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let offered = proposal.width ?? usual
+        let width = offered.isFinite ? offered : usual
+        return CGSize(width: width, height: places(width, subviews).height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, places(bounds.width, subviews).frames) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: frame.width, height: nil))
+        }
+    }
+}
+
 /// One part of the house: what it is, and the one thing worth knowing about it now.
 private struct HomeTile: View {
     let title: String
@@ -461,7 +525,8 @@ private struct HomeTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let collection {
-                CollectionCover(collection: collection, corner: 12, longestSide: 400)
+                // No wider than a tile beside another: across the whole screen it was half of it.
+                CollectionCover(collection: collection, corner: 12, longestSide: 400).frame(maxWidth: 260)
             } else {
                 Image(systemName: systemImage)
                     .font(.title3)

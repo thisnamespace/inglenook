@@ -47,6 +47,7 @@ struct BoardView: View {
                 // The same ground as the lists on the other tabs, with the cards raised on it.
                 .background(Surface.page)
                 .navigationTitle("Board")
+                .solidHeader()
                 .settingsWithinReach()
                 .asksFromHere()
                 #if os(iOS)
@@ -64,7 +65,7 @@ struct BoardView: View {
                 .onDisappear { ScreenAwake.board(keepOn: keepAwake, onScreen: false) }
                 #endif
                 .refreshable { await model.refresh() }
-                .sheet(item: $sharing) { DayShareSheet(person: $0.person) }
+                .sheet(item: $sharing) { DayShareSheet(person: $0.person).talksInFront() }
                 #if DEBUG
                 // A screenshot of a part below the fold: "-InglenookBoardShow people" beside the seed.
                 .task {
@@ -143,7 +144,8 @@ struct BoardView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(maxWidth: 320)
+            // As wide as the cards under it.
+            .frame(maxWidth: .infinity)
             .accessibilityIdentifier("board.show")
         }
     }

@@ -59,8 +59,8 @@ struct ConversationHomeView: View {
     @State private var showsStage = false
     /// Whether the day or the conversation comes first has been chosen for this visit.
     @State private var opened = false
-    /// Whether what is asked next was said on the day.
-    @State private var talk = HomeTalk()
+    /// What was said to the Talk button, here or on another screen, which is answered out loud.
+    @Environment(HomeTalk.self) private var talk
     /// The sheets the stage's buttons open.
     @State private var door = HomeDoor()
     #if DEBUG
@@ -93,15 +93,13 @@ struct ConversationHomeView: View {
         // Siri or another screen handed something over, or a lock put a screen back: the conversation
         // picks each up, so it has to be there.
         .onChange(of: isWanted, initial: true) { _, wanted in if wanted { showConversation() } }
-        // Something was asked. Said on the day, it is answered out loud and the day stays. From a to-do or another
-        // screen, the conversation is where it is. A thread put back after a lock was asked before, so
-        // the day stays.
+        // Something was asked. Said to the Talk button, on the day or on another screen, it is answered out
+        // loud and the day stays. From a to-do or another screen, the conversation is where it is. A
+        // thread put back after a lock was asked before, so the day stays.
         .onChange(of: model.exchanges.last?.id) {
-            if talk.asking {
-                talk.asking = false
-            } else if model.exchanges.last.map({ $0.result == nil && $0.error == nil }) == true, !seedHoldsStage {
-                showConversation()
-            }
+            guard let asked = model.exchanges.last, asked.result == nil, asked.error == nil,
+                  !talk.wasSaid(asked.question), !seedHoldsStage else { return }
+            showConversation()
         }
         .onChange(of: answeredTurn, initial: true) { _, turn in follow(turn) }
         // A new conversation: the stage goes back to today.
@@ -199,9 +197,8 @@ struct ConversationHomeView: View {
     /// The day, or whatever the stage shows, over the Talk button. A change is confirmed here, since the
     /// conversation isn't on show.
     private func day(openConversation: @escaping () -> Void) -> some View {
-        StagePane(follower: $follower) { HomeTalkBar(talk: talk, openConversation: openConversation) }
+        StagePane(follower: $follower) { HomeTalkBar(isHome: true, openConversation: openConversation) }
             .environment(\.conversationIsBeside, false)
-            .modifier(HomeTalkSheets(talk: talk))
     }
 
     /// The largest text sizes: one at a time. The conversation has the switch under its header.
@@ -276,13 +273,14 @@ struct ConversationHomeView: View {
 
 extension View {
     /// The header in the page's own colour, so nothing scrolled under it shows through, even at the
-    /// largest text sizes.
+    /// largest text sizes. Without the system's effect at the edge of what scrolls: that paints on below
+    /// the bar, and hid the date for about 50 points once home had moved (29 Dec 2026).
     func solidHeader() -> some View {
         #if os(iOS)
         self
             .toolbarBackground(Brand.page, for: .navigationBar)
             .toolbarBackgroundVisibility(.visible, for: .navigationBar)
-            .scrollEdgeEffectStyle(.hard, for: .top)
+            .scrollEdgeEffectHidden(true, for: .top)
         #else
         self
         #endif
