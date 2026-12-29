@@ -2,7 +2,7 @@ import InglenookCore
 import SwiftUI
 
 /// Which brain answers in Ask, and which of its models, chosen where you ask (Michael, 26 Dec 2026).
-/// The same choice as Settings, Brain, Ask, so there is one answer to "who is this going to?". It
+/// The same choice as Settings, Brain, Questions, so there is one answer to "who is this going to?". It
 /// also says whether that brain may look things up on the web, with the way to switch it on.
 struct AskBrainMenu: View {
     @Environment(AppModel.self) private var model
@@ -73,7 +73,7 @@ struct AskBrainMenu: View {
         }
         .accessibilityLabel("Who answers")
         .accessibilityValue(name)
-        .accessibilityHint("Chooses the AI and its model for Ask")
+        .accessibilityHint("Chooses the AI and its model for your questions")
         .accessibilityIdentifier("ask-brain")
         .confirmationDialog("Start a new conversation?", isPresented: Binding(get: { switching != nil }, set: { if !$0 { switching = nil } }),
                             titleVisibility: .visible, presenting: switching) { choice in

@@ -200,7 +200,7 @@ struct KeptPlaceTests {
 
     @Test func eachPartIsListed() throws {
         #expect(Self.everything.listings == [
-            "A question for Ask, not sent: \u{201C}What's on at the weekend for\u{201D}",
+            "A question not sent yet: \u{201C}What's on at the weekend for\u{201D}",
             "A new event, \u{201C}Swimming for Ella\u{201D}",
             "Meals for the week of 4 January, adding a dish \u{201C}Sausage and mash\u{201D} and a swap",
         ])

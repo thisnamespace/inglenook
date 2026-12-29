@@ -28,11 +28,11 @@ extension WebSearch {
         "Search with \(searcher(kind) ?? kind.name)"
     }
 
-    /// Why the screen asks again: Ask's brain isn't the one web search was agreed to for.
+    /// Why the screen asks again: the brain for Questions isn't the one web search was agreed to for.
     public static func askAgainReason(_ settings: WebSearchSettings, ask: BrainKind) -> String? {
         guard settings.agreedAt != nil, settings.kind != ask, supports(ask) else { return nil }
         let before = searcher(settings.kind) ?? settings.kind.name, after = searcher(ask) ?? ask.name
-        return "Web search was switched on for \(before). Ask now uses \(after), so searches would go to \(provider(ask) ?? after) instead. Read what is sent, then switch it on again for \(after)."
+        return "Web search was switched on for \(before). Questions now go to \(after), so searches would go to \(provider(ask) ?? after) instead. Read what is sent, then switch it on again for \(after)."
     }
 }
 

@@ -381,7 +381,7 @@ struct HandsFreeBar: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Opens Ask")
+            .accessibilityHint("Opens the conversation")
             Button {
                 Task { await call.end() }
             } label: {

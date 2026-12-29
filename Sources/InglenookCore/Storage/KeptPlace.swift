@@ -124,7 +124,7 @@ public struct KeptPlace: Codable, Sendable, Equatable {
             lines.append(parts.joined(separator: ", "))
         }
         if let askDraft {
-            lines.append("A question for Ask, not sent: \(KeptText.quoted(askDraft))")
+            lines.append("A question not sent yet: \(KeptText.quoted(askDraft))")
         }
         if let form { lines.append(form.listing) }
         if let capture { lines.append(capture.listing) }

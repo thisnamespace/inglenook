@@ -170,7 +170,7 @@ struct BrainRoutingTests {
         // Not a brain's name: a pasted answer is kept as "Claude".
         #expect(BrainKind.inSentence("Claude") == "Claude")
         let fact = ProfileTag(text: "Likes swimming", source: .ask, learnedBy: "On this device (Apple)")
-        #expect(fact.provenance == "Learned from a question in Ask, by Apple's on-device brain")
+        #expect(fact.provenance == "Learned from a question in the conversation, by Apple's on-device brain")
     }
 
     @Test func theOtherBrainsAreOfferedWhenOneCantAnswer() {

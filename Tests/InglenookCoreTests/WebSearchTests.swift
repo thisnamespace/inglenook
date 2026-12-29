@@ -223,7 +223,7 @@ struct WebSearchCapTests {
         #expect(WebSearch.problem(agreed, brain: .onDevice, on: true, hasKey: true)
                 == "Apple's on-device brain can't search the web. Claude, ChatGPT and Gemini on your own key can.")
         #expect(WebSearch.problem(agreed, brain: .gemini, on: true, hasKey: true)
-                == "Web search was switched on for Claude, so searches went to Anthropic. Ask now uses Gemini, so they would go to Google. Switch web search on again for Gemini in Settings, Connections, Web search.")
+                == "Web search was switched on for Claude, so searches went to Anthropic. Questions now go to Gemini, so searches would go to Google. Switch web search on again for Gemini in Settings, Connections, Web search.")
     }
 
     @Test func aBrainThatCantSearchIsOfferedOneThatCan() {

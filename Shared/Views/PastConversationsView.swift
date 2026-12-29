@@ -57,7 +57,7 @@ struct PastConversationsView: View {
                     EmptyState(title: query.isEmpty ? "No past conversations" : "Nothing found", systemImage: "bubble.left.and.bubble.right",
                                message: !query.isEmpty ? "No conversation has all of those words."
                                    : showsShelves && shelfShown == .family ? "Conversations you or your family share come here."
-                                   : "When you start a new conversation in Ask, the one before comes here.")
+                                   : "When you start a new conversation, the one before comes here.")
                 }
                 .lookRows()
             }
@@ -120,7 +120,7 @@ struct PastConversationsView: View {
                     PastConversationRow(conversation: conversation)
                 }
                 .tint(.primary)
-                .accessibilityHint("Opens it in Ask, to carry on")
+                .accessibilityHint("Opens it, to carry on")
                 .swipeActions(edge: .trailing) {
                     Button("Delete", role: .destructive) { delete(conversation) }
                 }

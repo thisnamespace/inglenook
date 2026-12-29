@@ -6,7 +6,7 @@ Two forms. **On this device**: `tile-wash` ground, lock symbol in `tile-ink`, te
 
 The same pair of colours marks rows in the **Sent log**: the host in `code`, the time in `ink-muted`, and one line saying which sources were sent at which level. The log never shows contents.
 
-You provide the destination, or nothing for the on-device form. The badge appears beside the chosen brain in Ask, on every ProposalCard, on each SourceRow and on anything shared.
+You provide the destination, or nothing for the on-device form. The badge appears beside the chosen brain in the conversation, on every ProposalCard, on each SourceRow and on anything shared.
 
 - The words do the work. The colour and symbol are support, and the badge must read correctly in greyscale.
 - Brass means "leaves the device" and nothing else. Do not use it for warnings, stars or highlights.

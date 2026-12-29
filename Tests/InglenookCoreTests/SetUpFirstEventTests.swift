@@ -83,9 +83,9 @@ struct SetUpFirstEventTests {
 
     @Test func theLastScreenSaysItShowsYourDayOnlyWithCalendarsOn() {
         var policy = AccessPolicy()
-        #expect(OnboardingStep.done.detail(policy: policy, brains: []) == "Today is ready.")
+        #expect(OnboardingStep.done.detail(policy: policy, brains: []) == "Home is ready.")
         policy.set(Grant(access: .read), for: .calendar)
-        #expect(OnboardingStep.done.detail(policy: policy, brains: []) == "Here is your day, as Today will show it.")
+        #expect(OnboardingStep.done.detail(policy: policy, brains: []) == "Here is your day, as Home will show it.")
     }
 
     @Test func itsWordsFollowTheVoice() {

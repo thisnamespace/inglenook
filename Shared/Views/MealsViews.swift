@@ -107,7 +107,7 @@ struct MealsSettingsView: View {
                 .lookRows()
 
                 Section {
-                    Picker("Today shows", selection: Binding(
+                    Picker("Meals to show", selection: Binding(
                         get: { model.meals.thisPerson.flatMap { id in people.contains { $0.id == id } ? id : nil } },
                         set: { person in model.setMeals { $0.thisPerson = person } })) {
                         Text("Everyone's").tag(UUID?.none)
@@ -116,7 +116,7 @@ struct MealsSettingsView: View {
                         }
                     }
                 } footer: {
-                    TipText("Whose meals Today shows.")
+                    TipText("Whose meals you see when you look at a day.")
                 }
                 .lookRows()
             }
@@ -124,14 +124,14 @@ struct MealsSettingsView: View {
             // The longer account of each row, with every privacy fact in full.
             Section {
                 HowThisWorksLink(paragraphs: [
-                    "This week's meals: who is eating what, for every meal of the week. Today shows today's meals, with the way to the week and to the shopping list.",
+                    "This week's meals: who is eating what, for every meal of the week. Home shows tonight's, and opens the week and the shopping list.",
                     "Shopping list: one list for everything, what the meals need and anything you add. Add by voice keeps it in step with a Reminders list, for Siri, or with Alexa's list through Home Assistant.",
                     "Recipes: what the family cooks. Kept in Inglenook's vault on this device, and in an encrypted copy if you make one.",
                     "Tracking: off for everyone until switched on. Variety, good sources of vitamins and minerals, or figures such as fibre and calories, for each person who wants them.",
                     "Food labels: what is on a packet, by its barcode, from Open Food Facts: its figures, allergens and brand. Off until switched on. A lookup sends the barcode's digits and nothing else, and each one is in the Sent log.",
                     "Eats elsewhere: who has which meals somewhere else, such as nursery, on the same days each week. They start off the family's dishes, so portions and shopping leave them out, and the week says where they are. Kept in the vault, and shown to no brain.",
                     "Shops: where you shop, and which kinds of item come from where. The list then splits into a list for each shop.",
-                    "Today shows: this person's meals, with a mark beside the ones they share. Everyone's shows every dish.",
+                    "Meals to show: this person's, with a mark beside the ones they share. Everyone's shows every dish.",
                 ])
             }
             .lookRows()

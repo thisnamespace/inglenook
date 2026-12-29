@@ -6,7 +6,7 @@ It shows, in order: the "Waiting for you" label with the ember dot, the action a
 
 You provide the proposed action (tool and arguments from `ProposedAction`), its origin (your question, a skill by name, the connector) and which brain made it. The card writes the sentence; never show tool names such as `calendar.create`.
 
-- On Today it is a row in the "Waiting for you" section of the list, as it is now, and takes the list's own shape and margins. It stands alone as a card, with `radius-lg`, only inside an Ask conversation.
+- On Home it is a row in the "Waiting for you" section of the list, as it is now, and takes the list's own shape and margins. It stands alone as a card, with `radius-lg`, only inside the conversation.
 - One proposal per row. Three proposals are three rows, newest first.
 - Nothing changes until Confirm. The card never times out and never confirms itself.
 - A proposal the validator refused is not a ProposalCard. Use the denied Notice.

@@ -48,7 +48,7 @@ The polish list. Each item is something Apple's own apps do and that people noti
 
 - `.swipeActions` on event and reminder rows: tick off, delete.
 - `.contextMenu` on every row, with the same actions as the swipe.
-- `.refreshable` on Today, To do and the Board. The Board has it already.
+- `.refreshable` on Home, To do and the Board. The Board has it already.
 - `.sensoryFeedback(.success, trigger:)` on Confirm and on ticking a chore; `.warning` on a refusal.
 - `.symbolEffect(.bounce, value:)` on the To do circle when it is ticked, and `.contentTransition(.numericText())` on counts that change.
 - `.searchable` on To do, and on lists once they exist.

@@ -229,7 +229,7 @@ struct SpeakingMarkOverlay: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { openAsk() }
         .accessibilityAction(named: "Hide") { presence.hide() }
-        .accessibilityAction(named: "Open Ask") { openAsk() }
+        .accessibilityAction(named: "Open the conversation") { openAsk() }
     }
 
     private func dragToCorner(layout: MarkLayout, from corner: MarkCorner) -> some Gesture {

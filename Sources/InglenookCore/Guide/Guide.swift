@@ -208,9 +208,9 @@ public enum OnboardingStep: String, Codable, Sendable, CaseIterable, Identifiabl
         case .people: "Names let Inglenook say whose day is whose. Add as many as you like, or none."
         case .calendars, .reminders: PrivacyLines.readLineWhateverTheState
         case .briefing: "The morning notification, the widget and Siri work without Face ID, so you choose how much they may show."
-        case .brain: "A brain answers in Ask and proposes changes for you to confirm. Inglenook works without one."
+        case .brain: "A brain answers your questions and proposes changes for you to confirm. Inglenook works without one."
         case .lock: "Inglenook opens with Face ID, Touch ID or your passcode."
-        case .done: "Today is ready."
+        case .done: "Home is ready."
         }
     }
 
@@ -222,7 +222,7 @@ public enum OnboardingStep: String, Codable, Sendable, CaseIterable, Identifiabl
         case .calendars: PrivacyLines.readLine(for: .calendar, policy: policy, brains: brains)
         case .reminders: PrivacyLines.readLine(for: .reminders, policy: policy, brains: brains)
         // With calendars on, the screen opens on the family's own day.
-        case .done where policy.grant(for: .calendar).access >= .read: "Here is your day, as Today will show it."
+        case .done where policy.grant(for: .calendar).access >= .read: "Here is your day, as Home will show it."
         default: detail
         }
     }

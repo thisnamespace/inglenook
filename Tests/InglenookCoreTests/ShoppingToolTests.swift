@@ -55,6 +55,6 @@ struct ShoppingToolTests {
         if let bread = list.items.first(where: { $0.name == "bread" }) { list.tick(bread.id) }
         list.removeUnticked(outcome.added)
         #expect(list.items.map(\.name) == ["Milk", "bread"])
-        #expect(GroceryReason.ask.text == "Added from Ask")
+        #expect(GroceryReason.ask.text == "Added from the conversation")
     }
 }

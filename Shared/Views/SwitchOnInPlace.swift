@@ -195,8 +195,8 @@ struct AskSourceOffRows: View {
 
     private var line: String {
         switch (id, underAnswer) {
-        case (.reminders, false): "Reminders are off, so Ask can't see what's to do."
-        case (_, false): "Calendars are off, so Ask can't see what's on."
+        case (.reminders, false): "Reminders are off, so Inglenook can't see what's to do."
+        case (_, false): "Calendars are off, so Inglenook can't see what's on."
         default: "\(id.offTitle), so this answer couldn't see them."
         }
     }
