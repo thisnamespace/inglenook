@@ -52,50 +52,50 @@ struct StickerDrawingTests {
     // MARK: Each kind of bad drawing
 
     static let bad: [(String, StickerDrawing.Refusal)] = [
-        (#"{"type": "text", "x": 1, "y": 1, "fill": "#000000"}"#, .shape("text")),
-        (#"{"type": "image", "x": 1, "y": 1}"#, .shape("image")),
-        (#"{"type": "script"}"#, .shape("script")),
-        (#"{"type": "use", "href": "#a"}"#, .shape("use")),
-        (#"{"type": "g", "shapes": []}"#, .shape("g")),
-        (#"{"type": "circle", "cx": 5, "cy": 5, "r": 5, "fill": "#000000", "href": "https://example.com"}"#, .part("href")),
-        (#"{"type": "circle", "cx": 5, "cy": 5, "r": 5, "fill": "#000000", "onclick": "x()"}"#, .part("onclick")),
-        (#"{"type": "circle", "cx": 5, "cy": 5, "r": 5, "fill": "#000000", "transform": "scale(9)"}"#, .part("transform")),
-        (#"{"type": "circle", "cx": 5, "cy": 5, "r": 5, "fill": "#000000", "d": "M0 0"}"#, .part("d")),
-        (#"{"type": "circle", "cx": 5, "cy": 5, "r": 5, "fill": "url(https://example.com/a.png)"}"#, .colour),
-        (#"{"type": "circle", "cx": 5, "cy": 5, "r": 5, "fill": "red"}"#, .colour),
-        (#"{"type": "circle", "cx": 5, "cy": 5, "r": 5, "fill": 7}"#, .colour),
-        (#"{"type": "circle", "cx": 5, "cy": 5, "r": 5}"#, .colour),
-        (#"{"type": "circle", "cx": 5, "cy": 5, "r": 5, "fill": "none"}"#, .colour),
-        (#"{"type": "circle", "cx": 500, "cy": 5, "r": 5, "fill": "#000000"}"#, .number),
-        (#"{"type": "circle", "cx": 5, "cy": 5, "r": 0, "fill": "#000000"}"#, .number),
-        (#"{"type": "circle", "cx": 5, "cy": 5, "r": 900, "fill": "#000000"}"#, .number),
-        (#"{"type": "circle", "cx": "5px", "cy": 5, "r": 5, "fill": "#000000"}"#, .number),
-        (#"{"type": "circle", "cx": 5, "cy": 5, "fill": "#000000"}"#, .number),
-        (#"{"type": "circle", "cx": 5, "cy": 5, "r": 5, "stroke": "#000000", "stroke-width": 90}"#, .number),
-        (#"{"type": "rect", "x": 0, "y": 0, "width": -5, "height": 5, "fill": "#000000"}"#, .number),
-        (#"{"type": "polygon", "points": "1,2 3,4", "fill": "#000000"}"#, .path),
-        (#"{"type": "polygon", "points": "1,2 3,4 5", "fill": "#000000"}"#, .path),
-        (#"{"type": "polygon", "points": "1,2 3,4 5,1e9", "fill": "#000000"}"#, .path),
-        (#"{"type": "path", "d": "M0 0 A5 5 0 0 1 9 9", "fill": "#000000"}"#, .path),
-        (#"{"type": "path", "d": "m0 0 l5 5", "fill": "#000000"}"#, .path),
-        (#"{"type": "path", "d": "L5 5 L6 6", "fill": "#000000"}"#, .path),
-        (#"{"type": "path", "d": "M0 0 L5", "fill": "#000000"}"#, .path),
-        (#"{"type": "path", "d": "M0 0", "fill": "#000000"}"#, .path),
-        (#"{"type": "path", "d": "M0 0 L url(#a)", "fill": "#000000"}"#, .path),
-        (#"{"type": "path", "d": "", "fill": "#000000"}"#, .path),
-        (#""circle""#, .unreadable),
-        (#"{"cx": 5}"#, .unreadable),
+        (##"{"type": "text", "x": 1, "y": 1, "fill": "#000000"}"##, .shape("text")),
+        (##"{"type": "image", "x": 1, "y": 1}"##, .shape("image")),
+        (##"{"type": "script"}"##, .shape("script")),
+        (##"{"type": "use", "href": "#a"}"##, .shape("use")),
+        (##"{"type": "g", "shapes": []}"##, .shape("g")),
+        (##"{"type": "circle", "cx": 5, "cy": 5, "r": 5, "fill": "#000000", "href": "https://example.com"}"##, .part("href")),
+        (##"{"type": "circle", "cx": 5, "cy": 5, "r": 5, "fill": "#000000", "onclick": "x()"}"##, .part("onclick")),
+        (##"{"type": "circle", "cx": 5, "cy": 5, "r": 5, "fill": "#000000", "transform": "scale(9)"}"##, .part("transform")),
+        (##"{"type": "circle", "cx": 5, "cy": 5, "r": 5, "fill": "#000000", "d": "M0 0"}"##, .part("d")),
+        (##"{"type": "circle", "cx": 5, "cy": 5, "r": 5, "fill": "url(https://example.com/a.png)"}"##, .colour),
+        (##"{"type": "circle", "cx": 5, "cy": 5, "r": 5, "fill": "red"}"##, .colour),
+        (##"{"type": "circle", "cx": 5, "cy": 5, "r": 5, "fill": 7}"##, .colour),
+        (##"{"type": "circle", "cx": 5, "cy": 5, "r": 5}"##, .colour),
+        (##"{"type": "circle", "cx": 5, "cy": 5, "r": 5, "fill": "none"}"##, .colour),
+        (##"{"type": "circle", "cx": 500, "cy": 5, "r": 5, "fill": "#000000"}"##, .number),
+        (##"{"type": "circle", "cx": 5, "cy": 5, "r": 0, "fill": "#000000"}"##, .number),
+        (##"{"type": "circle", "cx": 5, "cy": 5, "r": 900, "fill": "#000000"}"##, .number),
+        (##"{"type": "circle", "cx": "5px", "cy": 5, "r": 5, "fill": "#000000"}"##, .number),
+        (##"{"type": "circle", "cx": 5, "cy": 5, "fill": "#000000"}"##, .number),
+        (##"{"type": "circle", "cx": 5, "cy": 5, "r": 5, "stroke": "#000000", "stroke-width": 90}"##, .number),
+        (##"{"type": "rect", "x": 0, "y": 0, "width": -5, "height": 5, "fill": "#000000"}"##, .number),
+        (##"{"type": "polygon", "points": "1,2 3,4", "fill": "#000000"}"##, .path),
+        (##"{"type": "polygon", "points": "1,2 3,4 5", "fill": "#000000"}"##, .path),
+        (##"{"type": "polygon", "points": "1,2 3,4 5,1e9", "fill": "#000000"}"##, .path),
+        (##"{"type": "path", "d": "M0 0 A5 5 0 0 1 9 9", "fill": "#000000"}"##, .path),
+        (##"{"type": "path", "d": "m0 0 l5 5", "fill": "#000000"}"##, .path),
+        (##"{"type": "path", "d": "L5 5 L6 6", "fill": "#000000"}"##, .path),
+        (##"{"type": "path", "d": "M0 0 L5", "fill": "#000000"}"##, .path),
+        (##"{"type": "path", "d": "M0 0", "fill": "#000000"}"##, .path),
+        (##"{"type": "path", "d": "M0 0 L url(#a)", "fill": "#000000"}"##, .path),
+        (##"{"type": "path", "d": "", "fill": "#000000"}"##, .path),
+        (##""circle""##, .unreadable),
+        (##"{"cx": 5}"##, .unreadable),
     ]
 
     @Test(arguments: bad)
     func anythingElseRefusesTheWholeDrawing(text: String, refusal: StickerDrawing.Refusal) {
         // Even beside a shape that is fine.
-        let fine = #"{"type": "circle", "cx": 50, "cy": 50, "r": 5, "fill": "#000000"}"#
+        let fine = ##"{"type": "circle", "cx": 50, "cy": 50, "r": 5, "fill": "#000000"}"##
         #expect(Self.refusal(Self.shape(fine + ", " + text)) == refusal, "\(text)")
     }
 
     @Test func tooManyOrTooMuchIsRefused() {
-        let one = #"{"type": "circle", "cx": 50, "cy": 50, "r": 5, "fill": "#000000"}"#
+        let one = ##"{"type": "circle", "cx": 50, "cy": 50, "r": 5, "fill": "#000000"}"##
         func many(_ count: Int) -> Data { Self.shape(Array(repeating: one, count: count).joined(separator: ",")) }
         #expect(Self.refusal(many(StickerDrawing.maxShapes)) == nil)
         #expect(Self.refusal(many(StickerDrawing.maxShapes + 1)) == .tooManyShapes)
@@ -106,7 +106,7 @@ struct StickerDrawingTests {
         #expect(Self.refusal(Self.shape("{\"type\": \"path\", \"d\": \"M0 0\(closes)\", \"fill\": \"#000000\"}")) == .tooBig)
         #expect(Self.refusal(Data(repeating: 0x20, count: StickerDrawing.maxBytes + 1)) == .tooBig)
         #expect(Self.refusal(Data("<svg><script>x()</script></svg>".utf8)) == .unreadable)
-        #expect(Self.refusal(Data(#"{"shapes": [{"type": "circle", "cx": 5, "cy": 5, "r": 5, "fill": "#000000"}], "style": "x"}"#.utf8)) == .part("style"))
+        #expect(Self.refusal(Data(##"{"shapes": [{"type": "circle", "cx": 5, "cy": 5, "r": 5, "fill": "#000000"}], "style": "x"}"##.utf8)) == .part("style"))
     }
 
     /// One written by hand into the vault or another phone's record is checked as one from Claude is.
@@ -197,9 +197,9 @@ struct StickerDrawingTests {
         }
         #expect(drawing.shapes.count == 5)
         #expect(try StickerArtist.answer(from: Self.reply("```json\n" + Self.dragon + "\n```")) == .drawing(drawing))
-        #expect(try StickerArtist.answer(from: Self.reply(#"{"instead": "a brave blue puppy."}"#)) == .instead("a brave blue puppy"))
-        for bad in ["Here is your dragon: <svg/>", #"{"instead": "go to https://example.com"}"#, #"{"instead": ""}"#, "[1, 2]",
-                    #"{"instead": "a cat", "shapes": []}"#] {
+        #expect(try StickerArtist.answer(from: Self.reply(##"{"instead": "a brave blue puppy."}"##)) == .instead("a brave blue puppy"))
+        for bad in ["Here is your dragon: <svg/>", ##"{"instead": "go to https://example.com"}"##, ##"{"instead": ""}"##, "[1, 2]",
+                    ##"{"instead": "a cat", "shapes": []}"##] {
             #expect(throws: StickerDrawing.Refusal.self) { try StickerArtist.answer(from: Self.reply(bad)) }
         }
     }
