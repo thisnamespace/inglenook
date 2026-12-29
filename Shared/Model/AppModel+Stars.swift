@@ -8,14 +8,16 @@ extension AppModel {
     /// Awards a ticked chore's stars, once a day, when its person collects them.
     func awardStars(for reminder: FamilyReminder, at date: Date = Date()) {
         var book = vault.stars
+        // Asked for before the star is written, unless its tick already asked: a chore finished with its timer.
+        if !stickerDesk.asked.contains(reminder.id) { askForSticker(reminder, at: date) }
         guard let award = book.award(for: reminder.id, person: reminder.person, on: date, calendar: .current) else { return }
-        update { $0.stars = book }
+        update { $0.setStars(book) }
         lastStar = award
     }
 
     /// Takes back the stars of the last tick.
     func undoStar(_ award: StarAward) {
-        update { $0.stars.undoAward(choreID: award.choreID, day: award.day) }
+        setStars { $0.undoAward(choreID: award.choreID, day: award.day) }
         if lastStar?.id == award.id { lastStar = nil }
     }
 
@@ -23,7 +25,7 @@ extension AppModel {
         var book = vault.stars
         change(&book)
         guard book != vault.stars else { return }
-        update { $0.stars = book }
+        update { $0.setStars(book) }
     }
 
     /// Trades a child's stars for a reward, once the phone's owner agrees with Face ID or the
@@ -37,7 +39,7 @@ extension AppModel {
         guard state == .unlocked else { return nil }
         var book = vault.stars
         guard let trade = book.trade(reward.id, for: person, on: Date(), calendar: .current) else { return nil }
-        update { $0.stars = book }
+        update { $0.setStars(book) }
         return trade
     }
 

@@ -510,6 +510,7 @@ final class AppModel {
         guard !isUITest, state == .unlocked else { return }
         // Anything ticked and waiting for its Undo time is written now, so a lock loses no tick.
         for tick in ticks.all() { try? setReminder(tick.reminder, done: true) }
+        stickerDesk.clear()
         // Where you were goes into the vault, sealed with the rest of it (see `KeptPlace`).
         vault.keptPlace = packKeptPlace()
         // The conversation in Ask and the changes waiting for a tap, for as long as Settings says.
@@ -1253,6 +1254,7 @@ final class AppModel {
     func tick(_ reminder: FamilyReminder) {
         guard canWriteReminders else { return tickProblem = DeviceSourceError.remindersReadOnly.localizedDescription }
         ticks.tick(reminder, at: Date())
+        askForSticker(reminder)
         Task {
             try? await Task.sleep(for: .seconds(TickQueue.leaveAfter))
             tickMoments += 1
@@ -1264,6 +1266,7 @@ final class AppModel {
     /// Undo, or a second tap before it leaves: nothing was written, so nothing changes.
     func undoTick(_ id: String) {
         ticks.undo(id)
+        takeBackSticker(id)
         tickMoments += 1
     }
 
@@ -1276,6 +1279,7 @@ final class AppModel {
             do {
                 try setReminder(tick.reminder, done: true)
             } catch {
+                takeBackSticker(tick.id)
                 tickProblem = "\(tick.reminder.title) wasn't ticked off. \(error.localizedDescription)"
             }
         }
