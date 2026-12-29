@@ -73,7 +73,7 @@ struct ConnectionsView: View {
 
     /// Off, Read, or Read and write. A planned source says nothing: its section does.
     private func status(for manifest: ConnectorManifest) -> String? {
-        if manifest.status == .planned { return nil }
+        if !manifest.isSwitchable { return nil }
         if manifest.id == .webSearch { return model.vault.webSearchOn ? "On" : "Off" }
         return manifest.label(for: model.vault.policy.grant(for: manifest.id).access)
     }
@@ -887,7 +887,7 @@ struct ConnectorView: View {
     // Several statements before the view: without @ViewBuilder the property has no single return.
     @ViewBuilder private var standard: some View {
         let grant = model.vault.policy.grant(for: manifest.id)
-        let ready = manifest.status == .ready
+        let ready = manifest.isSwitchable
         Form {
             Section {
                 Picker("Inglenook may", selection: Binding(
