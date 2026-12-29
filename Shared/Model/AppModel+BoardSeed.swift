@@ -62,6 +62,7 @@ enum BoardSeed {
             vault.stars = StarBook()
             vault.weekCycle.on = false
         }
+        if StickerSeed.isOn { vault = StickerSeed.vault(vault, now: now) }
         return vault
     }
 

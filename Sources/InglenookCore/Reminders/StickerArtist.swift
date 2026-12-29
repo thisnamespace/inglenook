@@ -96,7 +96,10 @@ public enum StickerArtist {
         guard on else { throw Refusal.off }
         let key = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !key.isEmpty else { throw Refusal.noKey }
-        return try BrainRequest.make(settings: BrainSettings(kind: .claude, model: model), apiKey: key, system: system, user: words)
+        var request = try BrainRequest.make(settings: BrainSettings(kind: .claude, model: model), apiKey: key, system: system, user: words)
+        // A drawing takes longer to write than an answer.
+        request.timeoutInterval = 120
+        return request
     }
 
     public enum Answer: Sendable, Equatable {
