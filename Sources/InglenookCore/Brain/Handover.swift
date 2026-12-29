@@ -27,6 +27,8 @@ public struct Handover: Sendable, Equatable {
                             model: (@Sendable (String) async throws -> ShieldModelResult)?) async throws -> Handover {
         // Cut to what a cloud brain may see first, so nothing it may not see reaches the shield's note.
         let visible = shared(context, policy: policy)
+        // The turns with Apple Health's figures never go, whoever answered them.
+        let conversation = conversation.withoutHealth
         let turns = conversation.turns
         let clean = try await shield.clean(CloudWords(question: question.trimmingCharacters(in: .whitespacesAndNewlines), items: visible,
                                                       history: turns, questionTyped: questionTyped), model: model)
@@ -58,6 +60,7 @@ public struct Handover: Sendable, Equatable {
     public static func make(question: String, conversation: Conversation, context: [ContextItem],
                             policy: AccessPolicy, note: String? = nil) -> Handover {
         let visible = shared(context, policy: policy)
+        let conversation = conversation.withoutHealth
 
         // Inglenook's answers are made of what its brain read. An answer from a cloud brain under the
         // same settings only holds what Claude may see; one from Apple's model may hold more.

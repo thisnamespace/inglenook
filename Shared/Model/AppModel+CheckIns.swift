@@ -397,6 +397,8 @@ extension AppModel {
             sounds[CheckInScheduler.soundKey(clip.checkInID, clip.step)] = clip.file
         }
         #endif
+        // The nudges to move give way first and come back after, in the room the asks leave.
+        await MovementScheduler.cancelAll()
         let pending = await CheckInScheduler.reschedule(asks, routines: routines, sounds: sounds, calendar: calendar, now: now)
         // Locked meanwhile: the vault in memory is empty, and the file written from it would empty
         // the widget. The next unlock writes it again.
@@ -410,6 +412,8 @@ extension AppModel {
             #endif
         }
         InglenookShortcuts.updateAppShortcutParameters()
+        await syncMovement()
+        guard stillOpen(mark) else { return }
         // The asks were just replaced, so the first notification's line goes on again if it was on one.
         await placeOutsideHint()
         #if DEBUG

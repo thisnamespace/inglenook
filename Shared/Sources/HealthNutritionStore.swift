@@ -16,7 +16,8 @@ enum HealthNutritionStore {
     }
 
     #if os(iOS)
-    private static let store = HKHealthStore()
+    /// One for the app, shared with `HealthMovementStore`.
+    static let store = HKHealthStore()
 
     static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 

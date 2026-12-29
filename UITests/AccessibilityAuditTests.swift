@@ -1199,6 +1199,30 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Steps and standing: each switched on from Connections for an invented adult, then the home day's card
+    /// and the page behind it. HealthKit's sheet can't be answered here, so the figures are invented (rule 7).
+    @MainActor
+    func testStepsAndStandingPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+                               "-InglenookOpenSettings", "healthSteps"]
+        app.launch()
+        var findings: [String] = []
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inglenook may'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons["Read only"].firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Apple Health: steps", into: &findings)
+        tapWhenVisible(app.buttons["Steps and standing"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '3,450 steps'")).firstMatch.waitForExistence(timeout: 5)
+                      || reveal(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '3,450 steps'")).firstMatch, in: app))
+        try auditAtLargeText(app, "Steps and standing", into: &findings)
+        tapWhenVisible(app.buttons["Set a goal"].firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Steps and standing, with a goal", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Food labels: off until switched on, then a barcode typed in and looked up, the label kept,
     /// and the label's own screen. UI tests have no network, so the product is invented (rule 7).
     @MainActor

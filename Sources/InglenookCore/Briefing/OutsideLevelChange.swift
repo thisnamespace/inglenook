@@ -5,7 +5,8 @@ import Foundation
 public enum LockScreenItem: String, CaseIterable, Sendable {
     /// The morning briefing's notifications (`BriefingBuilder`).
     case briefing
-    /// Nudges: a new clash, chores overdue, a birthday, time to leave (`NudgeBuilder`, `LeaveByPlanner`).
+    /// Nudges: a new clash, chores overdue, a birthday, time to leave (`NudgeBuilder`, `LeaveByPlanner`),
+    /// and a walk or a stretch, which say the same at every level (`MovementNudges`).
     case nudge
     /// A check-in's asks (`CheckInPlanner.wording`).
     case checkIn
@@ -20,6 +21,8 @@ public enum LockScreenItem: String, CaseIterable, Sendable {
     public static let briefingPrefix = "briefing-"
     public static let nudgePrefix = "nudge-"
     public static let checkInPrefix = "checkin-"
+    /// A nudge too, with a prefix of its own so that the other nudges being planned again leaves it alone.
+    public static let movementPrefix = "move-"
 
     /// The kind of a notification, from its identifier. Nil for one Inglenook didn't make.
     public init?(notificationID id: String) {
@@ -27,7 +30,7 @@ public enum LockScreenItem: String, CaseIterable, Sendable {
             self = .taskTimer
         } else if id.hasPrefix(Self.briefingPrefix) {
             self = .briefing
-        } else if id.hasPrefix(Self.nudgePrefix) {
+        } else if id.hasPrefix(Self.nudgePrefix) || id.hasPrefix(Self.movementPrefix) {
             self = .nudge
         } else if id.hasPrefix(Self.checkInPrefix) {
             self = .checkIn
