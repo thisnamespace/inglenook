@@ -37,7 +37,10 @@ struct FamilyModelTests {
         .eatsElsewhere(SharedEatsElsewhere(EatsElsewhere(person: sam, place: "nursery", weekdays: [2, 3], slots: [.lunch]), memberID: ella)),
         .voicePick(SharedVoicePick(MadeVoice.crispAndCheerful, from: sam)),
         .conversation(SharedConversation(from: sam, turns: [.init(question: "When is swimming?", reply: "Tuesday at half past five.")],
-                                         at: Date(timeIntervalSince1970: 1_800_000_000)))
+                                         at: Date(timeIntervalSince1970: 1_800_000_000))),
+        .familySetting(SharedFamilySetting(.shops(SharedShops(ShopRules(shops: [.tesco, .custom("Butcher")],
+                                                                        rules: [.aisle(.meatAndFish, at: .custom("Butcher"))]))),
+                                           previous: .shops(SharedShops(ShopRules(shops: [.tesco])))))
     ]
 
     // MARK: Off by default, no host

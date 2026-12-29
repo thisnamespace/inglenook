@@ -36,6 +36,7 @@ struct ShopsSettingsView: View {
                 // Upright, so the prompt wraps at large text on a narrow iPad instead of being cut off.
                 AddRow("Somewhere else, such as Butcher", text: $newShop, addLabel: "Add this shop", wraps: true,
                        fieldLabel: "Another shop's name", add: addShop)
+                FamilySettingNote(.shops)
             } header: {
                 SectionHeader("Your shops")
             } footer: {

@@ -9,6 +9,7 @@ import Foundation
 // - a fact: its mark, by the memory fact's id (a fact shared from memory keeps that id);
 // - who does a chore, and a child's stars for it: whether the reminder is in an Only me list;
 // - who an event is for: whether the event is only in Only me calendars;
+// - what each chore is worth: whether its reminder is in an Only me list, and it is left out;
 // - a child's collection: the marks on its items, which are left out rather than the whole list.
 // Members, requests, answers and meals carry no mark.
 
@@ -45,6 +46,8 @@ public struct FamilyOnlyMe: FamilyPrivateMarks {
             return privateEvents.contains(owner.eventExternalID)
         case .collection(let collection):
             return collection.items.contains { !onlyMe.maySend(.listItem, $0.id.uuidString, to: adult) }
+        case .familySetting(let setting):
+            return setting.names(anyOf: privateReminders)
         case .member, .request, .answer, .personTag, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation:
             return false
         }
@@ -82,6 +85,10 @@ extension FamilyReplica {
                     write(.collection(kept), now: now)
                     continue
                 }
+            }
+            if case .familySetting(let setting) = item {
+                write(.familySetting(setting.without(chores: marks.privateReminders)), now: now)
+                continue
             }
             if entry.serverTag == nil {
                 // Never reached iCloud: nothing to take back, so nothing is sent.

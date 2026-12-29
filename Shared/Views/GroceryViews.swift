@@ -336,6 +336,7 @@ struct CupboardView: View {
             Section {
                 InlineAddRow(prompt: "Add a staple, such as olive oil", fieldLabel: "Staple to add",
                        buttonLabel: "Add to the cupboard", text: $newItem, add: add)
+                FamilySettingNote(.cupboard)
             }
             .lookRows()
             Section {
