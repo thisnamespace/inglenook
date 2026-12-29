@@ -1221,6 +1221,52 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Food photos, on a drawn plate with a face the checks find until it is cropped: Ask Claude isn't there,
+    /// then it is, the screen before a send says who gets it, and a meal is confirmed, saved and undone.
+    @MainActor
+    func testFoodPhotosPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+                               "-InglenookSeedFoodPhoto", "face", "-InglenookOpenSettings", "foodPhotos"]
+        app.launch()
+        var findings: [String] = []
+        func words(_ text: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        }
+
+        XCTAssertTrue(reveal(words("There is a face in this picture, so it can't be sent."), in: app, below: true))
+        XCTAssertFalse(app.buttons["food-photo-ask"].exists, "A picture with a face in it was offered to Claude")
+        try auditAtLargeText(app, "Food photos, stopped", into: &findings)
+
+        tapWhenVisible(app.buttons["Crop the picture"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.descendants(matching: .any)["Top left corner"].firstMatch.waitForExistence(timeout: 5))
+        try auditAtLargeText(app, "Food photos, crop", into: &findings)
+        let corner = app.descendants(matching: .any)["Top left corner"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        corner.press(forDuration: 0.2, thenDragTo: corner.withOffset(CGVector(dx: 40, dy: 40)))
+        app.navigationBars.buttons["Crop"].firstMatch.tap()
+
+        tapWhenVisible(app.buttons["food-photo-ask"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.navigationBars["Send to Claude?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(reveal(words("api.anthropic.com"), in: app, below: true))
+        try auditAtLargeText(app, "Food photos, before a send", into: &findings)
+        app.navigationBars.buttons["Send"].firstMatch.tap()
+        XCTAssertTrue(reveal(words("Claude named these."), in: app))
+
+        tapWhenVisible(app.buttons["food-photo-confirm"].firstMatch, in: app)
+        try auditAtLargeText(app, "Food photos, confirmed", into: &findings)
+        tapWhenVisible(app.buttons["food-photo-save"].firstMatch, in: app)
+        XCTAssertTrue(words("saved to Apple Health").waitForExistence(timeout: 5))
+        tapWhenVisible(app.buttons["food-photo-undo"].firstMatch, in: app)
+        XCTAssertTrue(app.buttons["Type it in instead"].firstMatch.waitForExistence(timeout: 5))
+        app.navigationBars.buttons["Cancel"].firstMatch.tap()
+        settle(app)
+        XCTAssertTrue(reveal(words("Nothing logged here this week."), in: app))
+        try auditAtLargeText(app, "Food photos", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Food labels: off until switched on, then a barcode typed in and looked up, the label kept,
     /// and the label's own screen. UI tests have no network, so the product is invented (rule 7).
     @MainActor

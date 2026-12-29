@@ -13,6 +13,8 @@ struct FoodLabelsView: View {
     @Environment(AppModel.self) private var model
     /// The ingredient or shopping item a lookup is for, when opened from one.
     var standsFor = ""
+    /// Digits already read, such as from a food photo, to look up with a tap.
+    var digits = ""
     @State private var barcode = ""
     @State private var note: String?
     /// True when the last lookup found a product, so its note reads as done and not as a warning.
@@ -98,6 +100,7 @@ struct FoodLabelsView: View {
         }
         .lookPage()
         .navigationTitle("Food labels")
+        .onAppear { if barcode.isEmpty { barcode = digits } }
         #if os(iOS)
         .sheet(isPresented: $scanning) {
             NavigationStack {

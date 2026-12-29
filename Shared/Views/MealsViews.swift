@@ -81,6 +81,17 @@ struct MealsSettingsView: View {
 
             Section {
                 NavigationLink {
+                    FoodPhotosView()
+                } label: {
+                    SettingsRow("Food photos", value: model.foodPhotosOn ? "On" : "Off", systemImage: "camera", tint: .accentColor)
+                }
+            } footer: {
+                FooterText("Off until switched on. For your own meals: what is on your plate, from a photo.")
+            }
+            .lookRows()
+
+            Section {
+                NavigationLink {
                     ShopsSettingsView()
                 } label: {
                     SettingsRow("Shops", value: model.meals.shops.shops.isEmpty ? "None" : String(model.meals.shops.shops.count),
@@ -129,6 +140,7 @@ struct MealsSettingsView: View {
                     "Recipes: what the family cooks. Kept in Inglenook's vault on this device, and in an encrypted copy if you make one.",
                     "Tracking: off for everyone until switched on. Variety, good sources of vitamins and minerals, or figures such as fibre and calories, for each person who wants them.",
                     "Food labels: what is on a packet, by its barcode, from Open Food Facts: its figures, allergens and brand. Off until switched on. A lookup sends the barcode's digits and nothing else, and each one is in the Sent log.",
+                    "Food photos: for an adult's own meals. Names the foods in a photo and gives a rough range of calories, on this device. Off until switched on. A picture goes to Claude only if you tap Ask Claude, look at it and tap Send.",
                     "Eats elsewhere: who has which meals somewhere else, such as nursery, on the same days each week. They start off the family's dishes, so portions and shopping leave them out, and the week says where they are. Kept in the vault, and shown to no brain.",
                     "Shops: where you shop, and which kinds of item come from where. The list then splits into a list for each shop.",
                     "Meals to show: this person's, with a mark beside the ones they share. Everyone's shows every dish.",

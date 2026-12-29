@@ -180,6 +180,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Which parts are on home, in what order, and which tiles stay when empty (`HomeLayout`). On this device
     /// only: a copy never carries it. Listed in What Inglenook knows once it is changed (rule 6).
     public var homeLayout: HomeLayout = .standard
+    /// Food photos: the meals logged, by name and mark, and the Claude model to ask (`FoodPhotoBook`). Never a
+    /// picture or a figure. On this device only: a copy never carries it. Listed in What Inglenook knows (rule 6).
+    public var foodLog: FoodPhotoBook = .empty
     /// What AI added, to look over, and what the family's decisions teach it (`MadeByAIBook`).
     public var madeByAI = MadeByAIBook()
     /// The family this device joined, and what it shares (stage 3, switched off in this build).
@@ -261,7 +264,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, pictureKey, unusedPictures, unreadSections, dueMissing, shield, outings
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI, visitors
         case family, ownDevices, eventOwnersMissing, seenHere, movement
-        case moneyMonths, statementReminder, homeLayout
+        case moneyMonths, statementReminder, homeLayout, foodLog
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -344,6 +347,7 @@ public struct Vault: Codable, Sendable, Equatable {
         madeByAI = (try? c.decodeIfPresent(MadeByAIBook.self, forKey: .madeByAI)) ?? MadeByAIBook()
         movement = (try? c.decodeIfPresent(MovementSettings.self, forKey: .movement)) ?? .off
         homeLayout = (try? c.decodeIfPresent(HomeLayout.self, forKey: .homeLayout)) ?? .standard
+        foodLog = (try? c.decodeIfPresent(FoodPhotoBook.self, forKey: .foodLog)) ?? .empty
         family = try? c.decodeIfPresent(FamilyState.self, forKey: .family)
         ownDevices = try? c.decodeIfPresent(OwnDeviceState.self, forKey: .ownDevices)
         // A vault saved before there was an owner: whoever Settings, Meals said this device was
@@ -536,6 +540,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.taskTimer = nil
         copy.movement = .off
         copy.homeLayout = .standard
+        copy.foodLog = .empty
         copy.keptPlace = nil
         copy.keptThread = nil
         copy.conversations = ConversationShelf()
@@ -580,6 +585,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.taskTimer = taskTimer
         next.movement = movement
         next.homeLayout = homeLayout
+        next.foodLog = foodLog
         // A copy never holds conversations, so restoring one leaves this device's alone.
         next.conversations = conversations
         next.family = family

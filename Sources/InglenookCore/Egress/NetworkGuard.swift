@@ -19,7 +19,8 @@ public struct NetworkGuard: Sendable, Equatable {
         var hosts = Set<String>()
         // Web search has its own guard, for the one company it was agreed to (`Vault.webSearchGuard`):
         // its row names all three brains' hosts, and switching it on must not open the other two.
-        for id in policy.enabledConnectors where id != .webSearch {
+        // So has a food photo (`Vault.foodPhotoGuard`), so switching it on opens Claude's host to nothing else.
+        for id in policy.enabledConnectors where id != .webSearch && id != .foodPhotos {
             let manifest = ConnectorManifest.manifest(for: id)
             hosts.formUnion(manifest.hosts)
             if manifest.userSuppliedHost, id == .homeAssistant, let host = HostName.host(of: homeAssistantHost) {

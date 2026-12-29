@@ -31,6 +31,8 @@ struct NetworkGuardTests {
         // Web search opens none of its hosts here: a search has its own guard, for the one company
         // agreed to (`Vault.webSearchGuard`).
         if id == .webSearch { expected = [] }
+        // Nor does a food photo, for the same reason (`Vault.foodPhotoGuard`).
+        if id == .foodPhotos { expected = [] }
         #expect(guardian.allowedHosts == expected)
     }
 
