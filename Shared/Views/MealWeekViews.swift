@@ -256,15 +256,16 @@ struct MealWeekView: View {
                 Section {
                     Button("Ask for meal ideas") {
                         // A goal goes with it only once this company has been agreed to in these words.
-                        if model.mealGoalNeedsAsking { askingGoal = true } else { mealIdeas.start(prompt, for: .mealIdeas, model: model) }
+                        if model.mealGoalNeedsAsking { askingGoal = true } else { mealIdeas.start(prompt, for: .mealIdeas, withMealGoal: true, model: model) }
                     }
                         .disabled(mealIdeas.isWorking)
                         .hosts(mealIdeas, model: model)
-                        .mealGoalSheet($askingGoal) { mealIdeas.start(prompt, for: .mealIdeas, model: model) }
+                        .mealGoalSheet($askingGoal) { mealIdeas.start(prompt, for: .mealIdeas, withMealGoal: true, model: model) }
                     InlineAskRows(ask: mealIdeas)
                 } footer: {
                     FooterText("Asks \(model.brain(for: .mealIdeas).kind.noun) for dinners on the empty days. "
                         + (eveningsToSay.isEmpty ? "" : "It is told only whether each evening is busy or free, never what is on. ")
+                        + (model.mealGoalGoes ? "Your goal and portion size go with it, as you chose in your health plan. " : "")
                         + "Each one waits for your Confirm.")
                 }
                 .lookRows()
@@ -297,6 +298,8 @@ struct MealWeekView: View {
         // Again for another week, and when the calendar changes.
         .onChange(of: shownDays, initial: true) { _, days in readEvenings(days) }
         .onChange(of: model.events) { _, _ in readEvenings(shownDays) }
+        // So what would be said of a goal is known before it is asked about.
+        .task { await model.readHealthPlan() }
         .toolbar {
             if offset != 0 {
                 ToolbarItem(placement: .primaryAction) {

@@ -7,9 +7,19 @@ import Observation
 @MainActor
 final class HealthNumbers {
     static let shared = HealthNumbers()
-    var onHide: (() -> Void)?
+    /// Asked for before Inglenook was listening, so it isn't lost.
+    private var waiting = false
+    var onHide: (() -> Void)? {
+        didSet {
+            guard waiting, let onHide else { return }
+            waiting = false
+            onHide()
+        }
+    }
 
-    func hide() { onHide?() }
+    func hide() {
+        if let onHide { onHide() } else { waiting = true }
+    }
 }
 
 /// A health plan (Michael's yes in principle, 28 Dec 2026), for the adult whose device this is. Off until
@@ -171,6 +181,12 @@ extension AppModel {
     var mealGoalNeedsAsking: Bool {
         guard vault.healthPlan.usesGoalInMealPlans, let note = mealGoalPreview else { return false }
         return !note.mayGo(to: brain(for: .mealIdeas), consent: vault.healthPlan.goalConsent)
+    }
+
+    /// True when a goal would go with Ask for meal ideas as things stand.
+    var mealGoalGoes: Bool {
+        guard vault.healthPlan.usesGoalInMealPlans, let note = mealGoalPreview else { return false }
+        return note.mayGo(to: brain(for: .mealIdeas), consent: vault.healthPlan.goalConsent)
     }
 
     /// The person agreed on the sheet, to this company and these words.

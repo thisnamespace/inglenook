@@ -2099,12 +2099,13 @@ final class AppModel {
     ///   in the context, the earlier turns or words someone else wrote, is still taken out.
     /// - Parameter aboutHealth: the question is about steps or standing, from Ask, for Apple's on-device
     ///   brain. It is shown the figures, and its answer is words only: it can propose nothing.
+    /// - Parameter withMealGoal: from Ask for meal ideas, the one question a health plan's goal may go with.
     /// - Parameter progress: given the words that may show so far, with names put back, as the answer
     ///   is written. Changes are never in it: they are read from the whole answer below.
     func ask(_ question: String, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
              fromSkill skill: Skill? = nil, history: [ConversationTurn] = [],
              consentFrom origin: ConsentOrigin? = nil, mustConfirm: Bool = false,
-             ownThreadSawOthers: Bool? = nil, typed: Bool = false, aboutHealth: Bool = false, sendMark: SendMark? = nil,
+             ownThreadSawOthers: Bool? = nil, typed: Bool = false, aboutHealth: Bool = false, withMealGoal: Bool = false, sendMark: SendMark? = nil,
              progress: ((String) -> Void)? = nil) async throws -> AskResult {
         let feature = skill != nil ? .skills : feature
         let settings = brain ?? self.brain(for: feature)
@@ -2113,9 +2114,9 @@ final class AppModel {
         let mark = openMark
         try await requireConsent(from: origin, settings: settings)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
-        // A goal goes only with meal ideas asked for in place, never into Ask's conversation, and only to a
+        // A goal goes only with Ask for meal ideas, which is never part of Ask's conversation, and only to a
         // brain that was agreed to (`MealGoalNote`).
-        let goalNote = feature == .mealIdeas && skill == nil && ownThreadSawOthers != nil ? await mealGoalNote(for: settings) : nil
+        let goalNote = withMealGoal && feature == .mealIdeas && skill == nil ? await mealGoalNote(for: settings) : nil
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         let (read, seen) = await context(for: question)
         guard stillOpen(mark) else { throw LockedMeanwhile() }

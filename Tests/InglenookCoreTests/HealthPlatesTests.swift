@@ -345,7 +345,9 @@ struct HealthPlatesTests {
     @Test func theAppTellsOnlyTheMealIdeasBrainAndChecksWhatItSays() throws {
         let model = try OutsideClearingSourceTests.source(OutsideClearingSourceTests.model)
         let ask = try #require(OutsideClearingSourceTests.body(of: "    func ask(_ question: String", in: model))
-        #expect(ask.contains("feature == .mealIdeas && skill == nil && ownThreadSawOthers != nil ? await mealGoalNote(for: settings) : nil"))
+        #expect(ask.contains("withMealGoal && feature == .mealIdeas && skill == nil ? await mealGoalNote(for: settings) : nil"))
+        // Only Ask for meal ideas asks for it: not Ask AI to build it, and nothing in the conversation.
+        for file in try RepositoryRulesTests.swiftFiles(in: ["Shared"]) where file.source.contains("withMealGoal: true") { #expect(file.path.hasSuffix("MealWeekViews.swift")) }
         let checked = try #require(ask.range(of: "MealGoalCheck.refusal(of:")), queued = try #require(ask.range(of: "ActionValidator.decide(action"))
         #expect(checked.upperBound < queued.lowerBound && ask.contains("MealGoalCheck.reply("))
         let app = try OutsideClearingSourceTests.source("Shared/Model/AppModel+HealthPlan.swift")
