@@ -202,8 +202,9 @@ extension Vault {
 
     private mutating func take(_ shown: FamilySettingShown, before: FamilySettingLocal?, chores: [String: String]) {
         let whole = apply(shown.setting.value, chores: chores)
-        family?.settings.taken[shown.key] = FamilySettingTaken(stamp: shown.stamp, local: localSetting(shown.key),
-                                                               before: shown.byMe ? nil : before, byMe: shown.byMe, whole: whole)
+        let taken = FamilySettingTaken(stamp: shown.stamp, local: localSetting(shown.key), before: shown.byMe ? nil : before,
+                                       byMe: shown.byMe, whole: whole)
+        family?.settings.taken[shown.key] = taken
     }
 
     // MARK: Where each one lives

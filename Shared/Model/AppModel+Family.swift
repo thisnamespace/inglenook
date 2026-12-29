@@ -99,7 +99,7 @@ extension AppModel {
     }
 
     /// A change to the family on this phone, then a sync so the others see it.
-    func changeFamily(_ change: (inout FamilyState) throws -> Void) async -> String? {
+    private func changeFamily(_ change: (inout FamilyState) throws -> Void) async -> String? {
         guard var family = vault.family else { return FamilyWords.notInFamily }
         do {
             try change(&family)
