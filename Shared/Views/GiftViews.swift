@@ -30,7 +30,12 @@ struct GiftsView: View {
                 }
             } footer: {
                 // The example is here, not in the field, where the largest text cut it to "Such as Mu".
-                FooterText("Write it as you'd say it, such as \u{201C}Mum said she'd like a blue scarf\u{201D}. Only on this device and only for you. No AI sees them, and they're never shared with your family or shown outside the lock.")
+                // With Your devices on, they go to your other devices too: gifts are one of the parts
+                // that travel (`OwnDeviceSection`). Seen in the two-device test, 28 Dec 2026.
+                let whereKept = model.vault.ownDevices == nil
+                    ? "Only on this device and only for you."
+                    : "Only for you, on this device and your others that keep in step."
+                FooterText("Write it as you'd say it, such as \u{201C}Mum said she'd like a blue scarf\u{201D}. \(whereKept) No AI sees them, and they're never shared with your family or shown outside the lock.")
             }
             .lookRows()
             Section {
