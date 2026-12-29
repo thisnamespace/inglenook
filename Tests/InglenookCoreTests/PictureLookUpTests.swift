@@ -46,26 +46,28 @@ struct PictureLookUpTests {
 
     /// The whole request, so anything added to it later fails here.
     @Test func onlyTheBarcodeGoes() throws {
-        let item = secretItem
-        let request = try #require(PictureLookUp.request(for: try #require(item.pictureCode)))
+        let sent = try #require(secretItem.pictureCode)
+        let request = try #require(PictureLookUp.request(for: sent))
         #expect(request.url?.absoluteString
             == "https://world.openproductsfacts.org/api/v2/product/5012345678900?fields=code,product_name,image_front_url")
         #expect(request.httpMethod == "GET" && request.httpBody == nil)
         #expect(request.allHTTPHeaderFields == ["User-Agent": FoodLabels.userAgent, "Accept": "application/json"])
 
         let answer = try #require(try PictureLookUp.answer(from: try reply(["image_front_url": front]), for: code))
-        let download = PictureLookUp.request(forPicture: try #require(answer.picture))
+        let picture = try #require(answer.picture)
+        let download = PictureLookUp.request(forPicture: picture)
         #expect(download.url?.absoluteString == front)
         #expect(download.httpMethod == "GET" && download.httpBody == nil)
         #expect(download.allHTTPHeaderFields == ["User-Agent": FoodLabels.userAgent, "Accept": "image/jpeg"])
-        for sent in [request, download] {
-            let words = "\(sent.url?.absoluteString ?? "") \(sent.allHTTPHeaderFields ?? [:])".lowercased()
+        for each in [request, download] {
+            let words = "\(each.url?.absoluteString ?? "") \(each.allHTTPHeaderFields ?? [:])".lowercased()
             for secret in ["acorn", "4101", "2200", "birthday", "loft", "want"] { #expect(!words.contains(secret), "\(secret)") }
         }
     }
 
     @Test func aMakersNumberIsNeverSent() throws {
-        #expect(PictureLookUp.request(for: try #require(ProductCode("4101"))) == nil)
+        let number = try #require(ProductCode("4101"))
+        #expect(PictureLookUp.request(for: number) == nil)
         #expect(CollectionItem(name: "Acorn cart", code: ProductCode("4101")).pictureCode == nil)
         #expect(CollectionItem(name: "A picture book", code: ProductCode("9780306406157")).pictureCode?.value == "9780306406157")
     }
@@ -151,14 +153,17 @@ struct PictureLookUpTests {
         #expect(collection.picturesToFind(skipping: [bare.id]).isEmpty)
         var book = CollectionBook(collections: [collection])
         let found = ItemPicture(from: .openProductsFacts, added: now, barcode: code.value)
-        #expect(!book.addLookedUp(found, to: mine.id, in: collection.id))
+        let overMine = book.addLookedUp(found, to: mine.id, in: collection.id)
+        #expect(!overMine)
         #expect(book.collections[0].items[0].picture == mine.picture)
-        #expect(book.addLookedUp(found, to: bare.id, in: collection.id))
+        let overNone = book.addLookedUp(found, to: bare.id, in: collection.id)
+        #expect(overNone)
         // The picture and nothing else.
         var expected = bare
         expected.picture = found
         #expect(book.collections[0].items[1] == expected)
-        #expect(!book.addLookedUp(found, to: UUID(), in: collection.id))
+        let toNothing = book.addLookedUp(found, to: UUID(), in: collection.id)
+        #expect(!toNothing)
     }
 
     @Test func undoTakesBackOnlyWhatWasAdded() {
