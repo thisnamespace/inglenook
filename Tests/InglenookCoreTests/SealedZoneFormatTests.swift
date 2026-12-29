@@ -126,7 +126,9 @@ import Testing
                                   "actionLog", "cloudConsents", "captureInboxKey", "localConnectorEnabled", "taskTimer",
                                   "keptPlace", "keptThread", "conversations", "family", "ownDevices", "webSearch",
                                   // What shows outside this device's lock, and what names its own calendars.
-                                  "briefing", "nudges", "nudgeHistory", "hiddenCalendars", "seenHere", "dueMissing", "eventOwnersMissing"]
+                                  "briefing", "nudges", "nudgeHistory", "hiddenCalendars", "seenHere", "dueMissing", "eventOwnersMissing",
+                                  // How this device's home is arranged.
+                                  "homeLayout"]
         #expect(never.isDisjoint(with: OwnDeviceSection.allCases.map(\.rawValue)))
     }
 

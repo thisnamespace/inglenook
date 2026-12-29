@@ -202,15 +202,27 @@ extension Vault {
     /// - Parameter events: the calendar as read now, or empty with Calendars off.
     public func visitCard(events: [FamilyEvent], now: Date, calendar: Calendar) -> VisitCard? {
         guard !visitors.people.isEmpty else { return nil }
+        let soon = visitsToShow(now: now, calendar: calendar)
+        if let plan = soon.first(where: { !$0.serious.isEmpty }) ?? soon.first { return .ready(plan) }
+        return visitOffers(in: events, now: now, calendar: calendar).first.map(VisitCard.offer)
+    }
+
+    /// The card for a home without visitors on it: only one with an allergy warning, a dish they can't have
+    /// before anything else. Never an offer.
+    public func visitWarning(now: Date, calendar: Calendar) -> VisitCard? {
+        let soon = visitsToShow(now: now, calendar: calendar).filter(\.hasAllergyWarning)
+        return (soon.first { !$0.serious.isEmpty } ?? soon.first).map(VisitCard.ready)
+    }
+
+    /// The visits home may say something about, soonest first.
+    private func visitsToShow(now: Date, calendar: Calendar) -> [VisitPlan] {
         let today = MealDay.stamp(now, calendar: calendar)
         let last = calendar.date(byAdding: .day, value: Self.visitCardDays, to: now).map { MealDay.stamp($0, calendar: calendar) } ?? today
-        let soon = visitors.upcoming(today: today).filter { $0.day <= last }.compactMap { visitPlan($0.id) }
+        return visitors.upcoming(today: today).filter { $0.day <= last }.compactMap { visitPlan($0.id) }
             .filter { plan in
                 // Once they are here there is nothing left to get ready, only what they can't have.
                 plan.wantsAttention && (plan.visit.day >= today || !plan.serious.isEmpty)
             }
-        if let plan = soon.first(where: { !$0.serious.isEmpty }) ?? soon.first { return .ready(plan) }
-        return visitOffers(in: events, now: now, calendar: calendar).first.map(VisitCard.offer)
     }
 
     /// Events that may mean someone is coming, leaving out anything marked Only me.
