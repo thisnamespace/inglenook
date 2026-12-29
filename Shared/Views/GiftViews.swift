@@ -11,6 +11,7 @@ struct GiftsView: View {
     @State private var sentence = ""
     @State private var draft: DraftSheet?
     @State private var newPerson = ""
+    @State private var addingPerson = false
 
     struct DraftSheet: Identifiable {
         let id = UUID()
@@ -44,11 +45,9 @@ struct GiftsView: View {
                         ValueRow(person.name, value: summary(person, book))
                     }
                 }
-                AddRow("Someone's name", text: $newPerson, addLabel: "Add them") {
-                    let name = newPerson
-                    model.update { vault in _ = vault.gifts.addPerson(named: name, profiles: vault.profiles) }
-                    newPerson = ""
-                }
+                // A button, not a second field: the page had two add fields, each with its own
+                // button, and the idea above adds its person anyway (two-device test, 28 Dec 2026).
+                Button("Add someone with no ideas yet") { addingPerson = true }
             } header: {
                 SectionHeader("Who for")
             }
@@ -64,6 +63,15 @@ struct GiftsView: View {
         }
         .navigationTitle("Gift ideas")
         .sheet(item: $draft) { GiftDraftView(draft: $0.draft) }
+        .alert("Add someone", isPresented: $addingPerson) {
+            TextField("Their name", text: $newPerson)
+            Button("Add") {
+                let name = newPerson
+                model.update { vault in _ = vault.gifts.addPerson(named: name, profiles: vault.profiles) }
+                newPerson = ""
+            }
+            Button("Cancel", role: .cancel) { newPerson = "" }
+        }
         .lookPage()
     }
 
@@ -108,6 +116,7 @@ struct GiftDraftView: View {
                     TextField("Price, if you know it", text: $price)
                         #if os(iOS)
                         .keyboardType(.decimalPad)
+                        .numberPadDone()
                         #endif
                     if priceIsWrong { NoticeRow("Type an amount such as 24.99.", kind: .warning) }
                 }
@@ -276,6 +285,7 @@ struct GiftPersonView: View {
             TextField("Most you'd spend", text: $budget)
                 #if os(iOS)
                 .keyboardType(.decimalPad)
+                .numberPadDone()
                 #endif
             if typed {
                 ForEach(found, id: \.self) { Text($0.line) }

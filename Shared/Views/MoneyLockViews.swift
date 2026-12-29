@@ -426,6 +426,7 @@ private struct MoneySecretField: View {
             .plainInput()
             #if os(iOS)
             .keyboardType(kind == .pin ? .numberPad : .default)
+            .numberPadDone()
             // Not offered as this app's saved password: it isn't one, and iOS would fill it for anyone
             // who can unlock the phone.
             .textContentType(isNew ? .oneTimeCode : nil)

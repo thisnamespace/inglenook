@@ -15,6 +15,7 @@ struct OwnDevicesView: View {
 
     private var own: OwnDeviceState? { model.vault.ownDevices }
     private var busy: Bool { model.ownDevicesActivity.syncing }
+    private var isMember: Bool { if case .member = own?.phase { true } else { false } }
 
     var body: some View {
         Form {
@@ -50,6 +51,9 @@ struct OwnDevicesView: View {
                 }
             }
         }
+        // What was said while joining ("Thanks… once one of them approves it") is out of date once
+        // another device has approved this one: it stayed after that (two-device test, 28 Dec 2026).
+        .onChange(of: isMember) { _, member in if member, noticeKind == .done { notice = nil } }
         .pushedTitle("Your devices")
         .confirmationDialog("Keep this device in step with your others?", isPresented: $confirmOn, titleVisibility: .visible) {
             Button("Keep in step") { model.switchOnOwnDevices() }

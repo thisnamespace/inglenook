@@ -402,6 +402,7 @@ struct BillForm: View {
                         .accessibilityLabel("Price in pounds")
                         #if os(iOS)
                         .keyboardType(.decimalPad)
+                        .numberPadDone()
                         #endif
                     Picker("Paid", selection: $fields.period) {
                         ForEach(BillingPeriod.allCases) { Text($0.label).tag($0) }
