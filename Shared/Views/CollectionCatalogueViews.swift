@@ -176,7 +176,7 @@ struct CutPicture: View {
     private static var used: Set<String> = []
 
     static func catalogue(_ model: AppModel) -> CatalogueReader.File? {
-        file("InglenookUITestCatalogue", model).map { .data($0, name: "test.pdf") }
+        file("InglenookUITestCatalogue", model).map { CatalogueReader.File.data($0, name: "test.pdf") }
     }
 
     static func shelf(_ model: AppModel) -> Data? { file("InglenookUITestShelf", model) }

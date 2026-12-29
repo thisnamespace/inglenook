@@ -202,6 +202,8 @@ struct CollectionView: View {
     /// What that photo has marked and pictured so far, for one line and one Undo.
     @State private var shelfAdded = 0
     @State private var shelfPictures = 0
+    /// The collection as that photo left it. Once anything else has changed, an answer has an Undo of its own.
+    @State private var afterShelf: ItemCollection?
     /// A barcode nothing here knows, waiting for the name on the box.
     @State private var unknown: ProductCode?
     @State private var boxName = ""
@@ -322,8 +324,10 @@ struct CollectionView: View {
         let open = asked.filter { find in collection.items.contains { $0.id == find.id && $0.state != .have } }
         if !open.isEmpty {
             // Over a table, a few at a time: the rest follow as these are answered.
-            ShelfQuestions(finds: Array(open.prefix(layout == .table ? 3 : ShelfFinds.mostAsked)), cuts: cuts, owner: collection.owner) { find, isThere in Task { await answered(find, isThere: isThere) } }
-                .id("shelf-questions")
+            ShelfQuestions(finds: Array(open.prefix(layout == .table ? 3 : ShelfFinds.mostAsked)), cuts: cuts, owner: collection.owner) { find, isThere in
+                Task { await answered(find, isThere: isThere) }
+            }
+            .id("shelf-questions")
         }
     }
 
@@ -687,12 +691,13 @@ struct CollectionView: View {
         do {
             guard let was = try await model.addPictures(cuts.filter { ids.contains($0.key) }, from: .shelfPhoto, to: collectionID, with: { $0.markHad(ids) }),
                   let now = collection else { return false }
-            if before == nil || was != afterScan {
+            if before == nil || was != afterShelf {
                 before = was
                 shelfAdded = 0
                 shelfPictures = 0
             }
             afterScan = now
+            afterShelf = now
             shelfAdded += zip(was.items, now.items).count { $0.state != .have && $1.state == .have }
             shelfPictures += zip(was.items, now.items).count { $0.picture == nil && $1.picture != nil }
             if shelfAdded + shelfPictures == 0 { before = nil }
