@@ -1628,6 +1628,24 @@ final class AppModel {
 
     // MARK: Brain
 
+    /// The turn a hands-free conversation is waiting for, so that talking over it can drop it.
+    @ObservationIgnored private var spokenTurn: Task<Void, Never>?
+
+    /// What you said in a hands-free conversation, once you paused. Read out, and dropped at once if you
+    /// say something else meanwhile (`Interruption`).
+    func sayAloud(_ words: String) {
+        spokenTurn = Task { await say(words, spoken: true) }
+        #if os(iOS)
+        HandsFreeCall.shared.cutOff = { [weak self] in self?.dropSpokenTurn() }
+        #endif
+    }
+
+    private func dropSpokenTurn() {
+        spokenTurn?.cancel()
+        spokenTurn = nil
+        if let last = exchanges.last { AnswerSpeaker.shared.silence(last.id) }
+    }
+
     /// One turn of the conversation in Ask: the earlier turns go with the question, if the brain
     /// and access haven't changed since they were said.
     /// - Parameters:
@@ -1704,6 +1722,12 @@ final class AppModel {
             }
         } catch {
             guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
+            // You talked over it before the answer was here: that is not a failure, and isn't said.
+            guard !Task.isCancelled else {
+                exchanges[index].error = "Stopped, as you said something else."
+                exchanges[index].partial = nil
+                return
+            }
             let reason = error is ConsentError ? error.localizedDescription : BrainRouting.reason(error, brain: settings)
             exchanges[index].error = reason
             exchanges[index].partial = nil

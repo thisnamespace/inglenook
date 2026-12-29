@@ -244,7 +244,8 @@ private struct VoiceButtons: View {
         .buttonStyle(.plain)
         .disabled(speech.phase == .downloading)
         .onChange(of: speech.text) { _, heard in
-            if call.isOn, speech.phase == .listening { text = heard }
+            // Not while it answers: what is heard then may be its own voice.
+            if call.isOn, !call.answering, speech.phase == .listening { text = heard }
         }
         // From Siri's "Talk to Inglenook": start listening once Inglenook is unlocked and in front.
         .onChange(of: IntentInbox.shared.startTalking && scenePhase == .active, initial: true) { _, go in

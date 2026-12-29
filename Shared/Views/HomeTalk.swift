@@ -7,7 +7,7 @@ import SwiftUI
 // at it"). So it is all out loud: the answer is read out and not written here, and so is that something
 // went wrong or waits for a tap. The conversation has the words, for whoever wants them. Nothing here is a
 // new way to a brain: what is said goes the way Ask's own Talk button sends it, through the same distress
-// check, consent and shield.
+// check, consent and shield. You can talk over it (`Interruption`).
 
 /// Whether the next turn is one said on the day, so that asking it doesn't open the conversation.
 @MainActor
@@ -82,21 +82,24 @@ struct HomeTalkBar: View {
     /// How the conversation stands, on the button itself: there is nothing else on screen to say it.
     private var standing: String {
         if VoicePresence.shared.speaking { return "Speaking" }
-        if HandsFreeCall.shared.speech.phase == .listening { return "Listening" }
-        return "Thinking"
+        return HandsFreeCall.shared.answering ? "Thinking" : "Listening"
     }
     #endif
 
     @ViewBuilder private var mainButton: some View {
         #if os(iOS)
         if model.brainAvailable {
-            let on = HandsFreeCall.shared.isOn
-            Button(on ? standing : typeSize.isAccessibilitySize ? "Talk" : "Talk to \(name)", systemImage: on ? "stop.fill" : "waveform") {
-                Task { if on { await HandsFreeCall.shared.end() } else { await begin() } }
+            let on = HandsFreeCall.shared.isOn, answering = HandsFreeCall.shared.answering
+            Button(on ? standing : typeSize.isAccessibilitySize ? "Talk" : "Talk to \(name)", systemImage: on && !answering ? "stop.fill" : "waveform") {
+                // While it thinks or speaks a tap interrupts, as talking over it does. While it listens
+                // a tap ends the conversation.
+                Task {
+                    if answering { await HandsFreeCall.shared.interrupt() } else if on { await HandsFreeCall.shared.end() } else { await begin() }
+                }
             }
             .buttonStyle(CollectionFootButtonStyle(prominent: true))
             .disabled(HandsFreeCall.shared.speech.phase == .downloading)
-            .accessibilityLabel(on ? "Stop the conversation" : "Talk to \(name)")
+            .accessibilityLabel(answering ? "Interrupt" : on ? "Stop the conversation" : "Talk to \(name)")
             .accessibilityValue(on ? standing : "")
             .accessibilityHint(on ? "" : "Starts listening. A pause sends what you said, and the answer is read aloud")
             .accessibilityIdentifier("home-talk")
@@ -133,7 +136,7 @@ struct HomeTalkBar: View {
         if model.askDraft == words { model.askDraft = "" }
         let send: () -> Void = {
             talk.asking = true
-            Task { await model.say(words, spoken: true) }
+            model.sayAloud(words)
         }
         if let card = DistressCardRequest.holding(words, send: send) {
             distressCard = card

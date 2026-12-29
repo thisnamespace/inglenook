@@ -23,6 +23,17 @@ final class HandsFreeCall {
 
     /// A conversation is going.
     private(set) var isOn = false
+    /// What you said is being answered: Inglenook is thinking or speaking.
+    private(set) var answering = false
+    /// The microphone stays on while it does, so you can talk over it (`Interruption`). Where the phone
+    /// can't take its own voice out of the microphone and there are no headphones, a tap interrupts.
+    private(set) var canTalkOver = false
+    /// What was last sent, for adding to it before it is answered.
+    private var asked = ""
+    /// Anything of the answer has been heard.
+    private var answerBegan = false
+    /// Drops the answer being thought of or read out. Set by whoever sends.
+    var cutOff: (() -> Void)?
     /// The screen is dimmed and the call screen covers the app. `ScreenDimmer` does the dimming.
     var dimmed: Bool { isOn && ScreenDimmer.shared.dimmed }
     /// The microphone, shared with the buttons in Ask's box so they show what's being heard.
@@ -51,21 +62,25 @@ final class HandsFreeCall {
         if dictating { await end() }
         AnswerSpeaker.shared.stop()
         self.send = send
+        speech.onHeard = { [weak self] words in self?.heardOver(words) }
         speech.onPause = { [weak self] in
-            Task { await self?.turnOver() }
+            // Its own voice, or a "mm", while it answers: nobody's turn has ended.
+            guard let self, !self.answering else { return }
+            Task { await self.turnOver() }
         }
-        // Nothing said: the conversation is over.
+        // Nothing said: the conversation is over. Not while it is Inglenook's turn.
         speech.onSilence = { [weak self] in
-            Task { await self?.end() }
+            guard let self, !self.answering else { return }
+            Task { await self.end() }
         }
         AnswerSpeaker.shared.onFinish = { [weak self] in
             guard let self, self.isOn else { return }
-            Task {
-                await self.speech.start()
-                if self.speech.phase != .listening { await self.end() }
-            }
+            Task { await self.listenAgain() }
         }
         isOn = true
+        answering = false
+        asked = ""
+        canTalkOver = await AudioSessionSwitch.beginBoth()
         await speech.start()
         guard speech.phase == .listening else {
             await end()
@@ -84,13 +99,18 @@ final class HandsFreeCall {
     func end() async {
         let wasOn = isOn
         isOn = false
+        answering = false
+        canTalkOver = false
+        asked = ""
         send = nil
+        cutOff = nil
         speech.onPause = nil
         speech.onSilence = nil
         AnswerSpeaker.shared.onFinish = nil
         if wasOn { AnswerSpeaker.shared.stop() }
         // The last words settle as listening stops, so dictation is let go of only after it.
         await speech.stop()
+        AudioSessionSwitch.endBoth()
         letGoOfDictation()
         sleepAgain()
     }
@@ -164,9 +184,67 @@ final class HandsFreeCall {
     // MARK: Turns
 
     private func turnOver() async {
-        let words = speech.text
+        // The last words settle as listening stops. What was heard of Inglenook's own voice at the
+        // front of them, before you talked over it, isn't yours.
+        let over = spokenOver
+        spokenOver = ""
         await speech.stop()
-        send?(words)
+        guard isOn else { return }
+        let words = Interruption.yours(speech.text, over: over)
+        guard words.contains(where: { $0.isLetter || $0.isNumber }) else { return await listenAgain() }
+        asked = Interruption.joined(adding, words)
+        adding = ""
+        answering = true
+        answerBegan = false
+        send?(asked)
+        guard canTalkOver, answering, isOn else { return }
+        await speech.start()
+    }
+
+    /// What Inglenook was saying when you talked over it.
+    private var spokenOver = ""
+    /// A question you added to before it was answered.
+    private var adding = ""
+
+    /// Your turn, from nothing: whatever the microphone heard while it was Inglenook's is dropped.
+    private func listenAgain() async {
+        answering = false
+        await speech.stop()
+        guard isOn else { return }
+        await speech.start()
+        if speech.phase != .listening { await end() }
+    }
+
+    /// Heard while Inglenook thinks or speaks. Yours stops it at once, and what you are saying becomes
+    /// the next turn as soon as you pause.
+    private func heardOver(_ words: String) {
+        guard isOn, answering else { return }
+        if VoicePresence.shared.speaking { answerBegan = true }
+        switch Interruption.read(words, over: AnswerSpeaker.shared.saying) {
+        case .carryOn:
+            break
+        case .hush:
+            stopAnswering()
+            Task { await listenAgain() }
+        case .yours:
+            // Added before a word of the answer: one question in two halves.
+            if !answerBegan { adding = asked }
+            spokenOver = AnswerSpeaker.shared.saying
+            stopAnswering()
+        }
+    }
+
+    private func stopAnswering() {
+        answering = false
+        cutOff?()
+        AnswerSpeaker.shared.stop()
+    }
+
+    /// A tap while it thinks or speaks: quiet, and your turn. Works where talking over it can't.
+    func interrupt() async {
+        guard isOn, answering else { return }
+        stopAnswering()
+        await listenAgain()
     }
 
     // MARK: The screen
@@ -195,7 +273,7 @@ final class HandsFreeCall {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(5))
                 guard let self, !Task.isCancelled, self.isOn else { return }
-                if self.speech.phase == .listening || VoicePresence.shared.speaking {
+                if (self.speech.phase == .listening && !self.answering) || VoicePresence.shared.speaking {
                     quietSince = .now
                 } else if ContinuousClock.now - quietSince > Self.stallLimit {
                     await self.end()
@@ -214,7 +292,7 @@ struct HandsFreeCallScreen: View {
 
     private var mood: HearthMark.Mood {
         if presence.speaking { return .speaking }
-        if call.speech.phase == .listening { return .listening }
+        if call.speech.phase == .listening, !call.answering { return .listening }
         return .idle
     }
 
@@ -240,7 +318,7 @@ struct HandsFreeCallScreen: View {
                 Text(status)
                     .font(.title3)
                     .foregroundStyle(.white)
-                if call.speech.phase == .listening, !call.speech.text.isEmpty {
+                if call.speech.phase == .listening, !call.answering, !call.speech.text.isEmpty {
                     Text(call.speech.text)
                         .font(.body)
                         .foregroundStyle(.white.opacity(0.85))
@@ -277,7 +355,7 @@ struct HandsFreeBar: View {
 
     private var status: String {
         if VoicePresence.shared.speaking { return "Inglenook is speaking" }
-        if call.speech.phase == .listening { return "Listening" }
+        if call.speech.phase == .listening, !call.answering { return "Listening" }
         return VoicePresence.shared.doing ?? "Thinking"
     }
 
