@@ -397,6 +397,9 @@ extension AppModel {
             sounds[CheckInScheduler.soundKey(clip.checkInID, clip.step)] = clip.file
         }
         #endif
+        // The nudges to move are planned first, into the room these asks leave, so the asks always fit. Not
+        // taken away and put back: a lock part-way would leave none until Inglenook was next opened.
+        await syncMovement()
         let pending = await CheckInScheduler.reschedule(asks, routines: routines, sounds: sounds, calendar: calendar, now: now)
         // Locked meanwhile: the vault in memory is empty, and the file written from it would empty
         // the widget. The next unlock writes it again.

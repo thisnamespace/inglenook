@@ -100,6 +100,8 @@ final class AppModel {
         var proposed: [PendingAction.ID] = []
         /// The brain was shown something another person wrote, such as an invitation.
         var sawOthers = false
+        /// The answer holds Apple Health's figures, so it is never kept and goes to no other brain.
+        var sawHealth = false
         /// The kinds of detail the shield took out before the question went. Empty for a turn put
         /// back after a lock.
         var removed: [ShieldDetail] = []
@@ -169,6 +171,8 @@ final class AppModel {
     var checkingPrices = false
     /// Why Apple Health couldn't be switched on, or what removing Inglenook's entries did.
     var healthNote: String?
+    /// Steps and standing (`AppModel+Movement.swift`). In memory only.
+    let movement = MovementReads()
     var priceNote: String?
     @ObservationIgnored lazy var travelTimes = TravelTimes(isUITest: isUITest)
     @ObservationIgnored lazy var locationFinder = LocationFinder()
@@ -202,6 +206,9 @@ final class AppModel {
         /// A question about what's on or what's left to do that plain code answered, so "And Sunday?"
         /// can follow it. In memory only.
         var diary: DiaryQuestion?
+        /// A question about steps or standing that plain code answered, so "And yesterday?" can follow
+        /// it. In memory only.
+        var movement: MovementQuestion?
         /// Plain code on this device answered it, so no brain is named under it.
         var plainly = false
     }
@@ -532,6 +539,7 @@ final class AppModel {
         skillResults = []
         clearThread()
         shieldReads.clear()
+        movement.clear()
         // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
         SitWithMeSession.shared.forgetConversation()
         forgetTravel()
@@ -716,6 +724,12 @@ final class AppModel {
             healthNote = await openHealth(writing: grant.access == .readWrite)
             if healthNote != nil { grant = .off }
         }
+        // Steps and standing: the same, each for its own kind of figure and nothing else.
+        if [.healthSteps, .healthStanding].contains(id) {
+            movement.figures = nil
+            movement.note = grant.access > .off ? await openMovement(id) : nil
+            if movement.note != nil { grant = .off }
+        }
         // Locked while iOS asked: the choice is made again after unlocking.
         guard stillOpen(mark) else { return }
         update {
@@ -780,6 +794,7 @@ final class AppModel {
         undone = []
         unloggedSends = UnloggedSends()
         clearThread()
+        movement.clear()
         askDraft = ""
         reopenScreen = nil
         reopenSheet = nil
@@ -1494,6 +1509,8 @@ final class AppModel {
         // The clashes now known go outside the vault too, so the background check doesn't repeat them.
         let outside = lockScreenNow
         if outside != LockScreenStore.load() { LockScreenStore.save(outside) }
+        await syncMovement()
+        guard stillOpen(mark) else { return }
         // The briefing and nudges were just replaced, so the first notification's line goes on again.
         await placeOutsideHint()
     }
@@ -1690,13 +1707,17 @@ final class AppModel {
             if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice) }
             return
         }
+        // Steps and standing, read from Apple Health by plain code: no brain, and nothing sent.
+        if feature == .ask, brain == nil, !handedOver, await answerMovement(asked, exchange: exchange.id, spoken: spoken) { return }
+        // One plain code can't answer goes to Apple's on-device brain with the figures, and to no other.
+        let aboutHealth = feature == .ask && !handedOver && asksAboutMovement(asked, exchange: exchange.id, brain: settings.kind)
         // What's on and what's left to do, read here by plain code: no brain, and no wait.
         if feature == .ask, brain == nil, !handedOver, answerDiary(asked, exchange: exchange.id, spoken: spoken) { return }
         // The weather, from Apple Weather: no brain, and no web search.
         if feature == .ask, brain == nil, !handedOver, await answerWeather(asked, exchange: exchange.id, spoken: spoken) { return }
         // A question for the web, or an answer to "Shall I search the web?", goes to web search
         // instead of the brain. Only from Ask's own brain: a brain tapped after a failure answers as asked.
-        if feature == .ask, brain == nil,
+        if feature == .ask, brain == nil, !aboutHealth,
            await answerFromWeb(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         let mark = SendMark()
         do {
@@ -1704,8 +1725,9 @@ final class AppModel {
             // Only words typed or said in Ask are the user's own question: not Siri's, a Shortcut's
             // or a screen's such as Break this down, whose price goes as a label (rule 4).
             var result = try await ask(asked, feature: feature, using: settings,
-                                       history: conversation.history(brain: settings.kind, policy: policy),
-                                       consentFrom: .ask, mustConfirm: handedOver, typed: feature == .ask && !handedOver, sendMark: mark,
+                                       history: conversation.history(brain: settings.kind, policy: policy, aboutHealth: aboutHealth),
+                                       consentFrom: .ask, mustConfirm: handedOver, typed: feature == .ask && !handedOver,
+                                       aboutHealth: aboutHealth, sendMark: mark,
                                        progress: { [weak self] words in self?.write(words, for: exchange.id, spoken: spoken) })
             // A refused change never sits under the brain saying it was made ("Adding it now.").
             result.reply = RefusedChangeWords.reply(
@@ -1715,7 +1737,7 @@ final class AppModel {
             guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             exchanges[index].result = result
             exchanges[index].partial = nil
-            conversation.record(question: asked, reply: result.reply, brain: settings.kind, policy: policy)
+            conversation.record(question: asked, reply: result.reply, brain: settings.kind, policy: policy, sawHealth: result.sawHealth)
             threadTouchedAt = Date()
             // An empty reply is spoken as "No answer.", so a hands-free conversation still hears it end and
             // listens again. A change waiting for a tap is said too (`SpokenAnswer`).
@@ -1745,12 +1767,15 @@ final class AppModel {
     /// said aloud, are what hands-free hears; they are not history for the brain, since a web page
     /// is someone else's words.
     func answer(_ id: Exchange.ID, reply: String, web: WebTurn?, weather: WeatherTurn? = nil, sentTo: String? = nil,
-                diary: DiaryQuestion? = nil, showing items: [ContextItem] = [], plainly: Bool = false) {
+                diary: DiaryQuestion? = nil, showing items: [ContextItem] = [], plainly: Bool = false,
+                movement: MovementQuestion? = nil) {
         guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
         var result = AskResult(reply: reply)
         result.sentTo = sentTo
         result.mentions = items
+        result.sawHealth = movement != nil
         exchanges[index].diary = diary
+        exchanges[index].movement = movement
         exchanges[index].plainly = plainly
         if sentTo != nil { result.sentSources = [weather == nil ? .webSearch : .weather] }
         exchanges[index].result = result
@@ -1761,8 +1786,8 @@ final class AppModel {
     }
 
     /// A turn plain code answered, put with those the brain is told of when the next question goes to it.
-    func remember(question: String, reply: String, for brain: BrainKind) {
-        conversation.record(question: question, reply: reply, brain: brain, policy: vault.policy)
+    func remember(question: String, reply: String, for brain: BrainKind, sawHealth: Bool = false) {
+        conversation.record(question: question, reply: reply, brain: brain, policy: vault.policy, sawHealth: sawHealth)
     }
 
     /// The words so far of an answer still being written.
@@ -1947,7 +1972,8 @@ final class AppModel {
                                 brain: exchange.brain, pasted: exchange.pasted, reply: result.reply,
                                 done: result.done + result.doneForYou.map(\.summary), refused: result.refused,
                                 sentTo: result.sentTo, proposed: result.proposed, sawOthers: result.sawOthers,
-                                refusedSources: result.refusedSources.isEmpty ? nil : result.refusedSources)
+                                refusedSources: result.refusedSources.isEmpty ? nil : result.refusedSources,
+                                sawHealth: result.sawHealth)
         }
         let waiting = pending.map {
             KeptPending(id: $0.id, action: $0.action, summary: $0.summary, from: $0.from, proposer: $0.proposer, by: $0.by)
@@ -2065,12 +2091,14 @@ final class AppModel {
     /// - Parameter typed: the user typed or said the question in Ask, so a price in it goes to a
     ///   brain off the device as written (Michael's answer 95, 27 Dec 2026). Every other amount,
     ///   in the context, the earlier turns or words someone else wrote, is still taken out.
+    /// - Parameter aboutHealth: the question is about steps or standing, from Ask, for Apple's on-device
+    ///   brain. It is shown the figures, and its answer is words only: it can propose nothing.
     /// - Parameter progress: given the words that may show so far, with names put back, as the answer
     ///   is written. Changes are never in it: they are read from the whole answer below.
     func ask(_ question: String, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
              fromSkill skill: Skill? = nil, history: [ConversationTurn] = [],
              consentFrom origin: ConsentOrigin? = nil, mustConfirm: Bool = false,
-             ownThreadSawOthers: Bool? = nil, typed: Bool = false, sendMark: SendMark? = nil,
+             ownThreadSawOthers: Bool? = nil, typed: Bool = false, aboutHealth: Bool = false, sendMark: SendMark? = nil,
              progress: ((String) -> Void)? = nil) async throws -> AskResult {
         let feature = skill != nil ? .skills : feature
         let settings = brain ?? self.brain(for: feature)
@@ -2079,7 +2107,11 @@ final class AppModel {
         let mark = openMark
         try await requireConsent(from: origin, settings: settings)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
-        let (all, seen) = await context(for: question)
+        let (read, seen) = await context(for: question)
+        guard stillOpen(mark) else { throw LockedMeanwhile() }
+        // Asked again here of the brain that answers, whatever the caller said.
+        let showsHealth = aboutHealth && kind == .onDevice
+        let all = showsHealth ? await movementContext() + read : read
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         // What this brain may see, asked of `AccessPolicy.cloudVisibility(for:yourKey:)` for the
         // brain actually used, never Standard (rule 8).
@@ -2091,7 +2123,7 @@ final class AppModel {
         // Apple's models take a set number of items: how many depends on the phone (OnDeviceBudget).
         // They are shared fairly between sources, the nearest of each first, every allergy always
         // goes, and long notes are cut (`ContextShare`).
-        let namedIDs = Set(named.map(\.id))
+        let namedIDs = Set(named.map(\.id)).union(visible.filter { MovementBrief.sources.contains($0.source) }.map(\.id))
         if kind == .onDevice {
             visible = ContextShare.fit(visible, limit: OnDeviceBrain.contextItemLimit, keeping: namedIDs)
         }
@@ -2122,8 +2154,11 @@ final class AppModel {
         // A brain off the device is sent labels such as "Child B" in place of family names, unless
         // Profiles is at Everything on the user's own key (rule 8). The names are put back below.
         let mask = NameMask.forBrain(kind, policy: vault.policy, profiles: vault.profiles, people: vault.people,
-                                      visitors: vault.visitors.people.map(\.name))
-        let system = [mask?.masking(instructions) ?? instructions, shielded?.note].compactMap { $0 }.joined(separator: "\n\n")
+                                     visitors: vault.visitors.people.map(\.name))
+        let system = [mask?.masking(instructions) ?? instructions, shielded?.note, showsHealth ? MovementBrief.manner : nil]
+            .compactMap { $0 }.joined(separator: "
+
+")
         let user = mask?.masking(asked) ?? asked
         let sentHistory = words.history
 
@@ -2213,6 +2248,12 @@ final class AppModel {
         // answer stays in memory. The send is in the Sent log above, or from the next unlock.
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         reply = reply.unmasking(labels)
+        if showsHealth {
+            // Nothing with a Health figure in it goes into an event, a reminder, a message or a fact kept (rule 6).
+            result.sawHealth = true
+            if reply.proposesSomething { result.refused.append(MovementBrief.noChanges) }
+            reply = reply.wordsOnly
+        }
 
         // Words only: no ids or JSON copied from the context. The items it names show beneath it.
         let said = reply.readable(shown: visible)
@@ -2223,7 +2264,7 @@ final class AppModel {
         if cutOff { result.reply = CutOffReply.words(result.reply) }
         // A profile isn't an event or reminder to show under the answer, and its row would show the label.
         // Nor is the note that a source couldn't be read: Ask says that under the answer itself.
-        result.mentions = reply.mentioned(in: visible.filter { $0.source != .profiles && !UnreadableSource.isNote($0) })
+        result.mentions = reply.mentioned(in: visible.filter { $0.source != .profiles && !MovementBrief.sources.contains($0.source) && !UnreadableSource.isNote($0) })
 
         // Anything from a brain that was shown an email or another person's words waits for a tap.
         result.sawOthers = visible.contains(where: \.fromOthers)

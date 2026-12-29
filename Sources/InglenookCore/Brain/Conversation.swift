@@ -7,11 +7,17 @@ public struct ConversationTurn: Codable, Sendable, Equatable {
     public var role: Role
     /// For the user, the question as asked, without the context block. For Inglenook, its reply.
     public var text: String
+    /// Apple Health's figures may be in it, or were behind it. Such a turn goes to nobody but Apple's
+    /// on-device brain, and is never written down: `Conversation` leaves it out when it is encoded.
+    public var sawHealth = false
 
-    public init(role: Role, text: String) {
+    public init(role: Role, text: String, sawHealth: Bool = false) {
         self.role = role
         self.text = text
+        self.sawHealth = sawHealth
     }
+
+    enum CodingKeys: String, CodingKey { case role, text }
 
     /// What the brain sees for this turn. Inglenook's earlier replies are shown in the JSON shape the
     /// brain is asked to answer in, so it keeps answering in that shape.
@@ -42,21 +48,45 @@ public struct Conversation: Codable, Sendable, Equatable {
     public var isEmpty: Bool { turns.isEmpty }
 
     /// The earlier turns to send with the next question, or none if the brain or access changed.
-    public func history(brain: BrainKind, policy: AccessPolicy) -> [ConversationTurn] {
+    /// - Parameter aboutHealth: the question is about Apple Health's figures, so Apple's on-device brain
+    ///   may have the turns that hold them. No other question gets them, so its answer may be kept and
+    ///   may propose a change, and no brain off the device ever does.
+    public func history(brain: BrainKind, policy: AccessPolicy, aboutHealth: Bool = false) -> [ConversationTurn] {
         guard self.brain == brain, self.policy == policy else { return [] }
         let limit = brain == .onDevice ? Self.maxOnDeviceTurns : Self.maxTurns
-        return Array(turns.suffix(limit))
+        let given = aboutHealth && !brain.leavesDevice ? turns : withoutHealth.turns
+        return Array(given.suffix(limit))
+    }
+
+    /// The same conversation without the turns that hold Apple Health's figures.
+    public var withoutHealth: Conversation {
+        var copy = self
+        copy.turns = turns.filter { !$0.sawHealth }
+        return copy
+    }
+
+    enum CodingKeys: String, CodingKey { case turns, brain, policy }
+
+    /// Health's figures are read live and never kept (rule 6), so the turns that hold them are never written.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(withoutHealth.turns, forKey: .turns)
+        try c.encodeIfPresent(brain, forKey: .brain)
+        try c.encodeIfPresent(policy, forKey: .policy)
     }
 
     /// Records a question and its reply. Starts afresh if the brain or access changed since the last turn.
-    public mutating func record(question: String, reply: String, brain: BrainKind, policy: AccessPolicy) {
+    /// - Parameter sawHealth: the answer was worked out from Apple Health's figures. Only a turn on this
+    ///   device can be: one said to come from any other brain is not recorded at all.
+    public mutating func record(question: String, reply: String, brain: BrainKind, policy: AccessPolicy, sawHealth: Bool = false) {
+        guard !(sawHealth && brain.leavesDevice) else { return }
         if self.brain != brain || self.policy != policy {
             turns = []
             self.brain = brain
             self.policy = policy
         }
-        turns.append(ConversationTurn(role: .user, text: question))
-        turns.append(ConversationTurn(role: .assistant, text: reply))
+        turns.append(ConversationTurn(role: .user, text: question, sawHealth: sawHealth))
+        turns.append(ConversationTurn(role: .assistant, text: reply, sawHealth: sawHealth))
     }
 
     public mutating func clear() {
@@ -67,7 +97,7 @@ public struct Conversation: Codable, Sendable, Equatable {
     /// they belong to. `KeptThread` uses it to keep labels in place of names.
     public func mappingText(_ transform: (String) -> String) -> Conversation {
         var copy = self
-        copy.turns = turns.map { ConversationTurn(role: $0.role, text: transform($0.text)) }
+        copy.turns = turns.map { ConversationTurn(role: $0.role, text: transform($0.text), sawHealth: $0.sawHealth) }
         return copy
     }
 
@@ -75,7 +105,7 @@ public struct Conversation: Codable, Sendable, Equatable {
     func withTexts(_ texts: [String]) -> Conversation {
         guard texts.count == turns.count else { return Conversation() }
         var copy = self
-        copy.turns = zip(turns, texts).map { ConversationTurn(role: $0.role, text: $1) }
+        copy.turns = zip(turns, texts).map { ConversationTurn(role: $0.role, text: $1, sawHealth: $0.sawHealth) }
         return copy
     }
 }
