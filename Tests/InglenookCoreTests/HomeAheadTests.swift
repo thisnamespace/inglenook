@@ -24,14 +24,14 @@ struct HomeAheadTests {
         return event
     }
 
-    private func ahead(_ events: [FamilyEvent]) -> HomeAhead? {
+    private func coming(_ events: [FamilyEvent]) -> HomeAhead? {
         let today = HomeDay(WeekStrip.events(events, on: noon, calendar: calendar), now: noon)
         return HomeAhead(after: today, events: events, now: noon, calendar: calendar)
     }
 
     @Test("An empty day shows tomorrow's first three, and how many there are")
     func tomorrow() throws {
-        let ahead = try #require(ahead([
+        let ahead = try #require(coming([
             event("Choir", day: 1, hour: 19), event("Dentist", day: 1, hour: 9), event("Swimming", day: 1, hour: 16),
             event("Market", day: 1, hour: 0, hours: 24, allDay: true), event("Football", day: 2, hour: 10),
         ]))
@@ -43,24 +43,24 @@ struct HomeAheadTests {
 
     @Test("Once today's events are over, tomorrow shows")
     func afterToday() {
-        #expect(ahead([event("School", day: 0, hour: 9), event("Dentist", day: 1, hour: 9)])?.events.map(\.title) == ["Dentist"])
+        #expect(coming([event("School", day: 0, hour: 9), event("Dentist", day: 1, hour: 9)])?.events.map(\.title) == ["Dentist"])
     }
 
     @Test("Something on now, or still to come, is what to look at")
     func notYet() {
-        #expect(ahead([event("Party", day: 0, hour: 11, hours: 3), event("Dentist", day: 1, hour: 9)]) == nil)
-        #expect(ahead([event("Dinner", day: 0, hour: 18), event("Dentist", day: 1, hour: 9)]) == nil)
+        #expect(coming([event("Party", day: 0, hour: 11, hours: 3), event("Dentist", day: 1, hour: 9)]) == nil)
+        #expect(coming([event("Dinner", day: 0, hour: 18), event("Dentist", day: 1, hour: 9)]) == nil)
     }
 
     @Test("An all-day event today doesn't hide what is coming")
     func allDayToday() {
         let events = [event("Half term", day: 0, hour: 0, hours: 24, allDay: true), event("Dentist", day: 1, hour: 9)]
-        #expect(ahead(events)?.events.map(\.title) == ["Dentist"])
+        #expect(coming(events)?.events.map(\.title) == ["Dentist"])
     }
 
     @Test("With nothing on tomorrow, the next event this week, and only that one")
     func comingUp() throws {
-        let ahead = try #require(ahead([event("Haircut", day: 4, hour: 15), event("Football", day: 3, hour: 14),
+        let ahead = try #require(coming([event("Haircut", day: 4, hour: 15), event("Football", day: 3, hour: 14),
                                         event("Piano", day: 3, hour: 10)]))
         #expect(ahead.kind == .comingUp)
         #expect(ahead.events.map(\.title) == ["Piano"])
@@ -71,15 +71,15 @@ struct HomeAheadTests {
     func leftOut() {
         let events = [event("Choir", day: 1, hour: 9, cancelled: true), event("Meeting", day: 1, hour: 10, declined: true),
                       event("Football", day: 2, hour: 10)]
-        #expect(ahead(events)?.kind == .comingUp)
-        #expect(ahead(events)?.events.map(\.title) == ["Football"])
+        #expect(coming(events)?.kind == .comingUp)
+        #expect(coming(events)?.events.map(\.title) == ["Football"])
     }
 
     @Test("Nothing past the week, and nothing at all, shows nothing")
     func empty() {
-        #expect(ahead([]) == nil)
-        #expect(ahead([event("Concert", day: 7, hour: 9)]) == nil)
-        #expect(ahead([event("Haircut", day: 6, hour: 9)])?.kind == .comingUp)
+        #expect(coming([]) == nil)
+        #expect(coming([event("Concert", day: 7, hour: 9)]) == nil)
+        #expect(coming([event("Haircut", day: 6, hour: 9)])?.kind == .comingUp)
     }
 }
 
