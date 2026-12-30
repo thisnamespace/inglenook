@@ -29,7 +29,7 @@ struct PersonCollectionsSection: View {
         } header: {
             SectionHeader("Collections")
         } footer: {
-            FooterText("What \(profile.name) has, wants and still needs. No AI sees what is in them, except the names and numbers in one when you tap Fix on its page.")
+            FooterText("What \(profile.name) has, wants and still needs. No AI sees what is in them, except the names and numbers in one when you tap Fix or Find pictures on its page.")
         }
         .lookRows()
     }
@@ -107,70 +107,6 @@ struct AllCollectionsView: View {
     }
 }
 
-/// Fix: one tap and no words to think of (Michael, 28 Dec 2026). AI looks at what is there, puts the names
-/// right and adds the rest of the range, as a draft to read and confirm. In a sheet of its own, which asks as
-/// it opens, so the tap on Fix is the only one there is.
-struct FixCollectionSheet: View {
-    @Environment(AppModel.self) private var model
-    let collectionID: ItemCollection.ID
-
-    var body: some View {
-        NavigationStack {
-            List {
-                if let collection = model.vault.collections.collections.first(where: { $0.id == collectionID }) {
-                    FixCollectionSection(collection: collection)
-                }
-            }
-            .lookPage()
-            .navigationTitle("Fix")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar { CloseToolbarItem() }
-        }
-        #if os(macOS)
-        .frame(minWidth: 460, minHeight: 420)
-        #endif
-    }
-}
-
-struct FixCollectionSection: View {
-    @Environment(AppModel.self) private var model
-    let collection: ItemCollection
-    @State private var ask = InlineAsk()
-    @State private var asked = false
-
-    var body: some View {
-        if model.brainAvailable(for: .ask) {
-            let allowed = model.vault.policy.allows(.write, on: .profiles)
-            Section {
-                if allowed {
-                    Button(collection.items.isEmpty ? "Fill it in" : "Fix", systemImage: "wand.and.sparkles") {
-                        ask.start(CollectionBuild.fixPrompt(collection), for: .ask, model: model)
-                    }
-                    .disabled(ask.isWorking)
-                    .accessibilityIdentifier("collection-fix")
-                    // Once, as the sheet opens: the tap that opened it was the ask.
-                    .task {
-                        guard !asked else { return }
-                        asked = true
-                        if case .idle = ask.phase { ask.start(CollectionBuild.fixPrompt(collection), for: .ask, model: model) }
-                    }
-                    .hosts(ask, model: model)
-                    InlineAskRows(ask: ask, into: collection.name)
-                } else {
-                    NavigationLink("Let AI fix this") { ConnectorView(manifest: ConnectorManifest.manifest(for: .profiles)) }
-                }
-            } footer: {
-                FooterText(allowed
-                    ? "\(model.brain(for: .ask).kind.noun.capitalisedFirst) corrects the names and adds the rest of the range, for you to check first. It sees each thing's name and number, never prices, notes or what you've bought."
-                    : "Choose Read and write for Profiles, and AI can correct the names and add the rest of the range, for you to check first.")
-            }
-            .lookRows()
-        }
-    }
-}
-
 /// One collection: how much of it they have, then the things themselves, as pictures or a list.
 struct CollectionView: View {
     @Environment(AppModel.self) private var model
@@ -213,14 +149,16 @@ struct CollectionView: View {
     private var tileWidth: CGFloat { (widthClass == .compact ? 104 : 150) * textScale }
 
     private enum Sheet: Identifiable {
-        case lookUp, fix, typing, scan, pictures
+        case lookUp, typing, scan, pictures
+        /// Fix, or Find pictures (`CollectionJobSheet`).
+        case job(CollectionJob.Kind)
         /// A catalogue to read, and whether only for its pictures.
         case catalogue(CatalogueReader.File, picturesOnly: Bool)
 
         var id: String {
             switch self {
             case .lookUp: "lookUp"
-            case .fix: "fix"
+            case .job(let kind): kind == .fix ? "fix" : "findPictures"
             case .typing: "typing"
             case .scan: "scan"
             case .pictures: "pictures"
@@ -301,7 +239,7 @@ struct CollectionView: View {
     @ViewBuilder private func top(_ collection: ItemCollection) -> some View {
         questions(collection)
         CollectionProgress(collection: collection)
-        if collection.covers(1).isEmpty { noPictures }
+        if collection.covers(1).isEmpty { noPictures } else { CollectionJobLine(collection: collection) { sheet = .job($0) } }
         if collection.items.count > 6 { searchField }
         if !collection.filters.isEmpty {
             CollectionChips(choices: collection.filters, chosen: filter, label: "Show") { filter = $0 } title: {
@@ -387,7 +325,7 @@ struct CollectionView: View {
     @ViewBuilder private func shown(in sheet: Sheet, _ collection: ItemCollection) -> some View {
         switch sheet {
         case .lookUp: CollectionLookUpView(owner: collection.owner, collectionID: collectionID)
-        case .fix: FixCollectionSheet(collectionID: collectionID)
+        case .job(let kind): CollectionJobSheet(kind: kind, collectionID: collectionID)
         case .typing: CollectionTypeView(collectionID: collectionID)
         case .pictures: CollectionPicturesView(collectionID: collectionID)
         case .catalogue(let file, let picturesOnly):
@@ -420,8 +358,10 @@ struct CollectionView: View {
         VStack(spacing: 16) {
             EmptyState(title: "Nothing in it yet", systemImage: "square.stack.3d.up",
                        message: "Scan what \(collection.owner) has, type it, or start with the whole range from a catalogue.")
+            // Only while it is being filled in: with nothing here, there is no picture missing.
+            CollectionJobLine(collection: collection) { sheet = .job($0) }
             if model.brainAvailable(for: .ask) {
-                Button("Fill it in with AI", systemImage: "wand.and.sparkles") { sheet = .fix }
+                Button("Fill it in with AI", systemImage: "wand.and.sparkles") { sheet = .job(.fix) }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
             }
@@ -433,9 +373,10 @@ struct CollectionView: View {
     private var noPictures: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("No pictures yet").font(.headline).foregroundStyle(Color.primary)
-            Text("Inglenook shows a photo you take of each thing, or its picture cut from a catalogue.")
+            Text("Inglenook can find a picture of each thing on the web, or show a photo you take or one cut from a catalogue.")
                 .font(.subheadline).foregroundStyle(Brand.inkMuted)
-            Button("Add pictures", systemImage: "camera") { sheet = .pictures }
+            if let collection { CollectionJobLine(collection: collection) { sheet = .job($0) } }
+            Button("Take or choose photos", systemImage: "camera") { sheet = .pictures }
                 .buttonStyle(CollectionFootButtonStyle(prominent: false))
             if collection?.codesWithoutPicture.isEmpty == false {
                 Button("Pictures from a catalogue", systemImage: "doc.text.image") { importCatalogue(picturesOnly: true) }
@@ -539,7 +480,8 @@ struct CollectionView: View {
             #endif
             Button("Type it", systemImage: "keyboard") { sheet = .typing }
             if !collection.withoutPicture().isEmpty {
-                Button("Pictures, one after another", systemImage: "camera") { sheet = .pictures }
+                Button("Find pictures", systemImage: "photo.badge.magnifyingglass") { sheet = .job(.pictures(only: nil)) }
+                Button("Your own photos, one after another", systemImage: "camera") { sheet = .pictures }
             }
             // A photo is matched against the list, so there has to be one.
             Button("From a photo of the shelf", systemImage: "text.viewfinder") { choosingPhoto = true }
@@ -560,8 +502,8 @@ struct CollectionView: View {
     @ToolbarContentBuilder private func tools(_ collection: ItemCollection) -> some ToolbarContent {
         if model.brainAvailable(for: .ask), !collection.items.isEmpty {
             ToolbarItem(placement: .primaryAction) {
-                Button("Fix", systemImage: "wand.and.sparkles") { sheet = .fix }
-                    .accessibilityHint("AI corrects the names and adds the rest of the range, for you to check first")
+                Button("Fix", systemImage: "wand.and.sparkles") { sheet = .job(.fix) }
+                    .accessibilityHint("Corrects the names, adds the rest of the range and finds pictures, for you to check first")
                     .accessibilityIdentifier("collection-fix-open")
             }
         }

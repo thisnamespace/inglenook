@@ -77,6 +77,7 @@ struct ConnectionsView: View {
         if !manifest.isSwitchable { return nil }
         if manifest.id == .webSearch { return model.vault.webSearchOn ? "On" : "Off" }
         if manifest.id == .newStickers { return model.vault.newStickersOn ? "On" : "Off" }
+        if manifest.id == .productPictures { return model.vault.productPicturesOn ? "On" : "Off" }
         if manifest.id == .placeSorting { return model.vault.placeSortingOn ? "On" : "Off" }
         // Not set up in this build, or signed out by Google.
         if manifest.id == .gmail, let value = model.mailState.rowValue { return value }
@@ -123,6 +124,7 @@ struct ConnectionsView: View {
         case .healthWeight: "scalemass"
         case .foodLabels: "barcode"
         case .foodPhotos: "camera"
+        case .productPictures: "photo.badge.magnifyingglass"
         case .webSearch: "magnifyingglass"
         case .ownDevices: "laptopcomputer.and.iphone"
         case .newStickers: "paintbrush"
@@ -915,6 +917,8 @@ struct ConnectorView: View {
             FoodPhotosView()
         } else if manifest.id == .newStickers {
             NewStickersView()
+        } else if manifest.id == .productPictures {
+            ProductPicturesView()
         } else if manifest.id == .placeSorting {
             PlaceSortingView(places: [], payments: []) { _ in }
         } else if manifest.id == .homeLink || manifest.id == .homeControl {
@@ -1592,7 +1596,7 @@ struct KnowsView: View {
                 } header: {
                     SectionHeader("Gifts and collections")
                 } footer: {
-                    FooterText("What you typed, scanned or read from a catalogue. No AI sees these, except the names and numbers in a collection when you tap Fix on its page. What you've bought is yours alone.")
+                    FooterText("What you typed, scanned or read from a catalogue. No AI sees these, except the names and numbers in a collection when you tap Fix or Find pictures on its page. What you've bought is yours alone.")
                 }
                 .lookRows()
             }

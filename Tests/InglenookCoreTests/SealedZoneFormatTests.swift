@@ -138,7 +138,9 @@ import Testing
                                   // The link with the home, which is this phone's own keys.
                                   "homeLink",
                                   // What another adult shared of their steps today.
-                                  "stepsTogether"]
+                                  "stepsTogether",
+                                  // Which sites were agreed to for pictures on this device.
+                                  "pictureSites", "pictureKey", "unusedPictures"]
         #expect(never.isDisjoint(with: OwnDeviceSection.allCases.map(\.rawValue)))
     }
 

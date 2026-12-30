@@ -154,6 +154,9 @@ public struct Vault: Codable, Sendable, Equatable {
     public var pictureKey: Data?
     /// When each picture file no item has was first seen, so it goes a week later (`PictureTidying`).
     public var unusedPictures: [UUID: Date] = [:]
+    /// The sites a collection's pictures may come from, each agreed to by name (`PictureSites`). On this device
+    /// only: a copy never carries it. Listed in Settings, Connections, Product pictures (rule 6).
+    public var pictureSites: PictureSites = .none
     /// The parts of this vault a version of Inglenook couldn't read all of (`VaultLoss.sections`). The file
     /// they were in is kept beside this one, and brought back by a version that can (`VaultOpening`).
     public var unreadSections: [String] = []
@@ -285,7 +288,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
         case removeLocationWhenSharing, voice, checkIns, checkInLog, checkInHistory, extraSupport, sitSessions, suggestionSkips, cloudConsents, brainKeys, sharedWithOthers, homeAssistantToken
         case captureInboxKey
-        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, pictureKey, unusedPictures, unreadSections, dueMissing, shield, outings
+        case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, pictureKey, unusedPictures, pictureSites, unreadSections, dueMissing, shield, outings
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI, visitors, wishes
         case family, ownDevices, eventOwnersMissing, seenHere, movement
         case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers, homeLink, aims, stepsTogether
@@ -362,6 +365,7 @@ public struct Vault: Codable, Sendable, Equatable {
         seenHere = (try? c.decodeIfPresent(SeenHere.self, forKey: .seenHere)) ?? .nothing
         unreadSections = (try? c.decodeIfPresent([String].self, forKey: .unreadSections)) ?? []
         unusedPictures = (try? c.decodeIfPresent([UUID: Date].self, forKey: .unusedPictures)) ?? [:]
+        pictureSites = (try? c.decodeIfPresent(PictureSites.self, forKey: .pictureSites)) ?? .none
         keptPlace = try? c.decodeIfPresent(KeptPlace.self, forKey: .keptPlace)
         keptThread = try? c.decodeIfPresent(KeptThread.self, forKey: .keptThread)
         conversations = (try? c.decodeIfPresent(ConversationShelf.self, forKey: .conversations)) ?? ConversationShelf()
@@ -589,6 +593,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.moneyLock = nil
         copy.pictureKey = nil
         copy.unusedPictures = [:]
+        copy.pictureSites = .none
         copy.unreadSections = []
         copy.dueMissing = [:]
         copy.eventOwnersMissing = [:]
@@ -635,6 +640,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.moneyLock = moneyLock
         next.pictureKey = pictureKey
         next.unusedPictures = unusedPictures
+        next.pictureSites = pictureSites
         next.unreadSections = unreadSections
         next.seenHere = seenHere
         next.ownDevices = ownDevices

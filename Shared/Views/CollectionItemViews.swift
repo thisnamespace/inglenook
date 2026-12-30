@@ -3,8 +3,8 @@ import PhotosUI
 import SwiftUI
 
 // One thing in a collection, with its picture (Michael, 27 Dec 2026): the tile in the grid and the page it
-// opens. Pictures are the family's own photos, or cut from a catalogue they chose, kept encrypted on this
-// device and deleted a week after the item.
+// opens. Pictures are the family's own photos, cut from a catalogue they chose or found on a product's page, kept
+// encrypted on this device and deleted a week after the item.
 
 /// A picture from the sealed files, or its code or first letter while there is none.
 struct CollectionPicture: View {
@@ -19,8 +19,9 @@ struct CollectionPicture: View {
     var body: some View {
         ZStack {
             if let image {
-                // A photo fills its place. A picture cut from a catalogue is the thing and no more, so it is shown whole.
-                Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: picture?.from == .catalogue ? .fit : .fill)
+                // A photo fills its place. A picture cut from a catalogue or found on a product's page is the thing
+                // and no more, so it is shown whole.
+                Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: picture?.from.isOnlyTheThing == true ? .fit : .fill)
             } else {
                 Brand.tileWash
                 if let standIn {
@@ -187,6 +188,7 @@ struct CollectionItemView: View {
     @State private var codeProblem = false
     @State private var confirmingDelete = false
     @State private var taking = false
+    @State private var finding = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var widthClass
 
@@ -261,6 +263,10 @@ struct CollectionItemView: View {
             }
             .lookRows()
             Section {
+                if item.picture == nil {
+                    Button("Find a picture", systemImage: "photo.badge.magnifyingglass") { finding = true }
+                        .accessibilityIdentifier("collection-item-find-picture")
+                }
                 #if os(iOS)
                 if PhotoTaker.canTake {
                     Button("Take a photo", systemImage: "camera") { taking = true }.disabled(working)
@@ -271,14 +277,15 @@ struct CollectionItemView: View {
                 }
                 .disabled(working)
                 if let picture = item.picture {
-                    ValueRow(picture.from.words, value: picture.added.formatted(date: .abbreviated, time: .omitted))
+                    ValueRow(picture.fromWords, value: picture.added.formatted(date: .abbreviated, time: .omitted))
+                    if picture.from == .openProductsFacts { PictureCredit(picture: picture) }
                     Button("Remove the picture", role: .destructive) { model.removePicture(from: itemID, in: collectionID) }
                 }
                 if let problem { NoticeRow(problem, kind: .problem) }
             } header: {
                 SectionHeader("Picture")
             } footer: {
-                FooterText("A small copy is kept encrypted on this device, without where or when it was taken. No AI is sent it, and it goes when you delete this.")
+                FooterText("A small copy is kept encrypted on this device, without where or when a photo was taken. No AI is sent it, it is never shared, and it goes when you delete this.")
             }
             .lookRows()
             Section {
@@ -302,6 +309,7 @@ struct CollectionItemView: View {
                 await add(data)
             }
         }
+        .sheet(isPresented: $finding) { CollectionJobSheet(kind: .pictures(only: [itemID]), collectionID: collectionID).talksInFront() }
         #if os(iOS)
         .fullScreenCover(isPresented: $taking) {
             PhotoTaker { data in

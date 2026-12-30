@@ -211,6 +211,39 @@ enum GuardedHTTP {
         return Result(data: data, host: host, bytesSent: request.httpBody?.count ?? 0)
     }
 
+    /// What came back for a picture or the page that names it.
+    struct Fetched {
+        let data: Data
+        /// Where the answer said to go instead. Nothing has gone there: whoever asked decides, and asks again.
+        let movedTo: String?
+        /// "text/html".
+        let kind: String?
+        /// More would have come than was asked for.
+        let wasCut: Bool
+    }
+
+    /// Like `send`, for something public that could be any size: the same guard, and it stops as soon as `limit`
+    /// bytes have come. A redirect isn't followed here either, only told of.
+    static func fetch(_ request: URLRequest, networkGuard: NetworkGuard, atMost limit: Int) async throws -> Fetched {
+        guard let url = request.url else { throw NetworkGuardError.noHost }
+        try networkGuard.check(url)
+        let session = URLSession(configuration: .ephemeral)
+        // Stops the connection too when enough has come.
+        defer { session.invalidateAndCancel() }
+        let (bytes, response) = try await session.bytes(for: request, delegate: NoRedirects())
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        if (300..<400).contains(http.statusCode), let place = http.value(forHTTPHeaderField: "Location") {
+            return Fetched(data: Data(), movedTo: place, kind: nil, wasCut: false)
+        }
+        guard (200..<300).contains(http.statusCode) else { throw BrainError.provider(status: http.statusCode, message: "") }
+        var data = Data()
+        for try await byte in bytes {
+            data.append(byte)
+            if data.count >= limit { return Fetched(data: data, movedTo: nil, kind: http.mimeType, wasCut: true) }
+        }
+        return Fetched(data: data, movedTo: nil, kind: http.mimeType, wasCut: false)
+    }
+
     /// Like `send`, for an answer that comes a line at a time. The same guard, the same refusal of
     /// redirects and the same errors; only the reading differs. Returns the host it went to.
     @MainActor
