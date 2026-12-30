@@ -62,6 +62,9 @@ public struct ShieldBlock: Sendable, Hashable {
     /// What "search anyway" would send: text plain code cleaned and checked. Nil when there is none,
     /// and then the search can't go at all.
     public var fallback: CleanSearch?
+    /// The words taken for a name, as they were written, when that is what held the search back
+    /// (`Vault.heldWords`).
+    public var heldNames: [String] = []
 
     /// What Inglenook says, then asks "skip, or search anyway?" when there is a fallback.
     public var spoken: String {
@@ -172,20 +175,27 @@ public enum WebSearchShield {
     /// Steps 1 to 3. `model` is Apple's on-device model, or nil when it isn't available.
     /// - Parameter ownWords: the user typed or said the search in Ask, so a price in it stays
     ///   (Michael's answer 96, 27 Dec 2026). Any other search loses every amount of money.
+    /// - Parameter placeWords: words the user marked as places (`Vault.webSearchPlaceWords`). They pass the
+    ///   check for names and no other.
     public static func clean(_ query: String, people: [ShieldPerson], places: [String] = [],
-                             now: Date = Date(), calendar: Calendar = .current, ownWords: Bool = false,
+                             now: Date = Date(), calendar: Calendar = .current, ownWords: Bool = false, placeWords: PlaceWords = .none,
                              model: (@Sendable (String) async throws -> ShieldModelResult)?) async -> ShieldOutcome {
         // Step 1.
-        let first = SearchShield.scrub(query, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords)
+        let first = SearchShield.scrub(query, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords, placeWords: placeWords)
+        func takenForNames() -> [String] {
+            SearchShield.takenForNames(in: query, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords, placeWords: placeWords)
+        }
         guard first.text.contains(where: { $0.isLetter || $0.isNumber }) else {
             return .blocked(ShieldBlock(reason: .nothingLeft, fallback: nil))
         }
         // Plain code checks its own work too, so "search anyway" never sends what step 1 missed.
-        let missed = SearchShield.check(first.text, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords)
-        guard missed.isEmpty else { return .blocked(ShieldBlock(reason: .stillFound(missed), fallback: nil)) }
+        let missed = SearchShield.check(first.text, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords, placeWords: placeWords)
+        guard missed.isEmpty else {
+            return .blocked(ShieldBlock(reason: .stillFound(missed), fallback: nil, heldNames: missed.contains(.name) ? takenForNames() : []))
+        }
         // Nor does it send a search with its subject gone.
         guard first.removed.isEmpty || !SearchSubject.isLost(from: query, to: first.text) else {
-            return .blocked(ShieldBlock(reason: .subjectHeldBack(first.removed), fallback: nil))
+            return .blocked(ShieldBlock(reason: .subjectHeldBack(first.removed), fallback: nil, heldNames: takenForNames()))
         }
         let fallback = CleanSearch(text: first.text, removed: first.removed, byModel: false)
 
@@ -193,13 +203,15 @@ public enum WebSearchShield {
         // at what's left.
         guard let model else { return .blocked(ShieldBlock(reason: .modelUnavailable, fallback: fallback)) }
         let masked = SearchShield.scrub(query, people: people.map { ShieldPerson(names: $0.names, description: $0.mask) },
-                                        places: places, now: now, calendar: calendar, ownWords: ownWords)
-        let second: ShieldModelResult
+                                        places: places, now: now, calendar: calendar, ownWords: ownWords, placeWords: placeWords)
+        var second: ShieldModelResult
         do {
             second = try await model(masked.text)
         } catch {
             return .blocked(ShieldBlock(reason: .modelFailed, fallback: fallback))
         }
+        // A word marked as a place isn't somebody's name. Pointed at as anything else, it goes as before.
+        second.found.removeAll { isName($0) && placeWords.holds(trimmed($0.text).joined(separator: " ")) }
         // A health word stays only when it describes a place or a product, as "autism friendly
         // cinema" does, and then the search says nothing of who it is for (Michael's decision of
         // 26 Dec 2026). Describing a person, a condition, a medicine or a symptom, it goes.
@@ -211,7 +223,7 @@ public enum WebSearchShield {
         }
         let base = staying.isEmpty ? first.text
             : SearchShield.scrub(query, people: people, places: places, now: now, calendar: calendar, omitPeople: true,
-                                     ownWords: ownWords).text
+                                     ownWords: ownWords, placeWords: placeWords).text
         let (text, byModel) = removing(second.found.filter { !staying.contains($0) }, from: base)
         guard text.contains(where: { $0.isLetter || $0.isNumber }) else {
             return .blocked(ShieldBlock(reason: .nothingLeft, fallback: fallback))
@@ -220,15 +232,21 @@ public enum WebSearchShield {
         guard added.isEmpty else { return .blocked(ShieldBlock(reason: .modelAdded(added), fallback: fallback)) }
 
         // Step 3.
-        let found = SearchShield.check(text, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords)
-        guard found.isEmpty else { return .blocked(ShieldBlock(reason: .stillFound(found), fallback: fallback)) }
+        let found = SearchShield.check(text, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords, placeWords: placeWords)
+        guard found.isEmpty else {
+            return .blocked(ShieldBlock(reason: .stillFound(found), fallback: fallback, heldNames: found.contains(.name) ? takenForNames() : []))
+        }
         // The model pointed at what the search was about. There is no way to send it as it was: the words
-        // may be someone's name that plain code doesn't know.
+        // may be someone's name that plain code doesn't know. When they are a place, the user can say so.
         guard byModel.isEmpty || !SearchSubject.isLost(from: query, to: text) else {
-            return .blocked(ShieldBlock(reason: .subjectHeldBack(Array(Set(byModel)).sorted()), fallback: nil))
+            let pointedAt = second.found.filter { isName($0) && !removing([$0], from: base).removed.isEmpty }
+                .map { SearchShield.withoutPossessive(trimmed($0.text).joined(separator: " ")) }
+            return .blocked(ShieldBlock(reason: .subjectHeldBack(Array(Set(byModel)).sorted()), fallback: nil, heldNames: takenForNames() + pointedAt))
         }
         return .ready(CleanSearch(text: text, removed: first.removed + byModel, byModel: true))
     }
+
+    private static func isName(_ finding: ShieldFinding) -> Bool { finding.detail == .name || finding.detail == .otherName }
 
     /// Sends only what the shield passed. A blocked search goes only when you said "search anyway",
     /// and then only its plain-code fallback. Returns nil, having sent nothing, otherwise.

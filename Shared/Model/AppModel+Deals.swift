@@ -22,7 +22,7 @@ extension AppModel {
         // `ownWords` false: any amount comes out too, whoever typed it.
         let search: CleanSearch
         switch await WebSearchShield.clean(words, people: vault.webSearchPeople(query: words), places: vault.webSearchPlaces, ownWords: false,
-                                           model: isUITest ? nil : ShieldOnDevice.step) {
+                                           placeWords: vault.webSearchPlaceWords, model: isUITest ? nil : ShieldOnDevice.step) {
         case .ready(let ready): search = ready
         case .blocked: return .stopped("Nothing was sent: those words may hold something private. Say only what kind of thing to look for.")
         }

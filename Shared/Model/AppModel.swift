@@ -2641,7 +2641,7 @@ final class AppModel {
             $0.dropOldSearchText()
             $0.madeByAI.dropOld()
             $0.visitors.dropOld(now: Date(), calendar: .current)
-            $0.foodLog.dropOld(now: Date(), calendar: .current)
+            $0.dropOldFoodPhotos(now: Date(), calendar: .current)
         }
         guard !unloggedSends.isEmpty else { return }
         var held = unloggedSends

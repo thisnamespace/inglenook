@@ -32,6 +32,9 @@ extension AppModel {
     var activityOn: Bool { movementOn(.healthActivity) }
     var weightOn: Bool { movementOn(.healthWeight) }
     var numbersHidden: Bool { vault.healthPlan.numbersHidden }
+    /// About what the person weighs, for what a rate of gain comes to in kilograms. From what was last read
+    /// of Health, and never kept.
+    var weightForGain: Double? { weightOn && !numbersHidden ? movement.plan?.roughWeight(now: Date(), calendar: .current) : nil }
 
     // MARK: What the person chooses
 
@@ -236,13 +239,19 @@ extension AppModel {
 #if DEBUG
 extension AppModel {
     /// "-InglenookSeedHealthPlan": an invented adult's plan to lose weight, with activity, weight and steps
-    /// at Read only, and dinner today. Test mode only, in its throwaway vault (rule 7).
+    /// at Read only, and dinner today. With "bulk" after it the plan is to bulk, near the top of how fast.
+    /// Test mode only, in its throwaway vault (rule 7).
     static func seededWithHealthPlan(_ fresh: Vault) -> Vault {
         var vault = fresh
         for id in [ConnectorID.healthActivity, .healthWeight, .healthSteps] { vault.policy.set(Grant(access: .read), for: id) }
         vault.healthPlan = HealthPlanSettings(targets: PlanTargets(workouts: 3, minutes: 90, strengthDays: 1))
         try? vault.healthPlan.start(HealthPlanRequest(goal: .lose, height: 172, weightNow: 78, anyApply: false),
                                     person: vault.profiles.ownerProfile, now: Date(), calendar: .current)
+        let arguments = ProcessInfo.processInfo.arguments
+        if let flag = arguments.firstIndex(of: "-InglenookSeedHealthPlan"), flag + 1 < arguments.count, arguments[flag + 1] == "bulk" {
+            try? vault.healthPlan.start(HealthPlanRequest(goal: .bulk, anyApply: false, gainRate: GainRate(hundredths: 45)),
+                                        person: vault.profiles.ownerProfile, now: Date(), calendar: .current)
+        }
         // Dinner today from a recipe, so there is a plate to look at.
         if let owner = vault.profiles.owner, let recipe = try? vault.meals.save(Recipe(title: "Chicken curry", serves: 4, ingredients: IngredientParser.ingredients(from: "600 g chicken breast\n300 g rice\n2 onions\n200 g peas"))) {
             vault.meals.plan.add(Dish(recipeID: recipe.id, title: recipe.title, eaters: [owner]), on: MealDay.stamp(Date(), calendar: .current), at: .dinner)

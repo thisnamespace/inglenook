@@ -140,7 +140,9 @@ import Testing
                                   // What another adult shared of their steps today.
                                   "stepsTogether",
                                   // Which sites were agreed to for pictures on this device.
-                                  "pictureSites", "pictureKey", "unusedPictures"]
+                                  "pictureSites", "pictureKey", "unusedPictures",
+                                  // Words marked as places when this device's web search held them back.
+                                  "placeWords"]
         #expect(never.isDisjoint(with: OwnDeviceSection.allCases.map(\.rawValue)))
     }
 

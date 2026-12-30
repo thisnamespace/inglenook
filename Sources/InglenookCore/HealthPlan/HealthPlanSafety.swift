@@ -9,6 +9,11 @@ import Foundation
 //   www.nhs.uk/health-assessment-tools/calculate-your-body-mass-index/calculate-bmi-for-adults
 // - 150 active minutes a week, strength work on 2 days, and a GP first after a long time without exercise:
 //   www.nhs.uk/live-well/exercise/physical-activity-guidelines-for-adults-aged-19-to-64/
+// The most to gain in a week was checked on 30 Dec 2026. The NHS gives no figure for building muscle, so it is
+// the top of the 0.25 to 0.5% of body weight a week in a published review, "Nutrition Recommendations for
+// Bodybuilders in the Off-Season" (Iraki and others, Sports, 2019): pmc.ncbi.nlm.nih.gov/articles/PMC6680710
+// That gaining faster mostly adds fat is from a small trial by Helms and others (Sports Medicine - Open, 2023),
+// which gives the same range: pmc.ncbi.nlm.nih.gov/articles/PMC10620361
 
 /// What someone asks for when a plan is started. The height and the weight now are used to check the goal
 /// and are not kept.
@@ -25,9 +30,11 @@ public struct HealthPlanRequest: Sendable, Hashable {
     public var anyApply: Bool?
     /// They have talked to their GP or a dietitian, who is happy with it.
     public var hasAsked: Bool
+    /// How fast to gain, for Bulk. Nil keeps the rate there is, or starts at `GainRate.start`.
+    public var gainRate: GainRate?
 
     public init(goal: HealthGoal, height: Double? = nil, weightNow: Double? = nil, goalWeight: Double? = nil, by: Date? = nil,
-                anyApply: Bool? = nil, hasAsked: Bool = false) {
+                anyApply: Bool? = nil, hasAsked: Bool = false, gainRate: GainRate? = nil) {
         self.goal = goal
         self.height = height
         self.weightNow = weightNow
@@ -35,12 +42,15 @@ public struct HealthPlanRequest: Sendable, Hashable {
         self.by = by
         self.anyApply = anyApply
         self.hasAsked = hasAsked
+        self.gainRate = gainRate
     }
 }
 
 public enum HealthPlanSafety {
     /// The most a plan to lose weight may lose in a week, in kilograms.
     public static let mostAWeek = 1.0
+    /// The most a plan to bulk may aim to gain in a week, as a percentage of body weight.
+    public static let mostGainAWeek = 0.5
     /// The bottom of the healthy range of body mass index.
     public static let lowestIndex = 18.5
     public static let heightRange = 120.0...230.0

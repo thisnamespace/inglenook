@@ -76,6 +76,8 @@ public struct HealthPlanSettings: Codable, Sendable, Hashable {
     /// The lowest weight the plan will encourage, in kilograms: the bottom of the healthy range for the
     /// height typed at set-up. Only for losing weight.
     public private(set) var lowest: Double?
+    /// How fast the person chose to gain, as a percentage of their weight. Only for Bulk, where there is always one.
+    public private(set) var gainRate: GainRate?
     /// Activities the person counts as strength work, beyond those that always are (`ActivityKind`).
     public private(set) var strengthKinds: Set<ActivityKind>
     /// The person's figures are out of sight, and the plan says nothing to encourage them, until they
@@ -123,6 +125,7 @@ public struct HealthPlanSettings: Codable, Sendable, Hashable {
         goal = request.goal
         goalWeight = request.goal == .lose ? request.goalWeight : nil
         lowest = request.goal == .lose ? request.height.map(HealthPlanSafety.lowestHealthyWeight(height:)) : nil
+        gainRate = request.goal == .bulk ? (request.gainRate ?? gainRate ?? GainRate.start) : nil
         paused = false
         answeredWeek = nil
     }
@@ -133,6 +136,9 @@ public struct HealthPlanSettings: Codable, Sendable, Hashable {
         self = .off
         numbersHidden = hidden
     }
+
+    /// Nothing for any goal but Bulk.
+    public mutating func setGainRate(_ rate: GainRate) { if goal == .bulk { gainRate = rate } }
 
     public mutating func setStrength(_ kind: ActivityKind, _ on: Bool) {
         guard !kind.isStrength else { return }
@@ -180,7 +186,7 @@ public struct HealthPlanSettings: Codable, Sendable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case goal, paused, targets, goalWeight, lowest, strengthKinds, numbersHidden, reviewDay, reviewNudge, reviewAt, answeredWeek
+        case goal, paused, targets, goalWeight, lowest, gainRate, strengthKinds, numbersHidden, reviewDay, reviewNudge, reviewAt, answeredWeek
         case otherAdults, usesGoalInMealPlans, goalConsent
     }
 
@@ -199,6 +205,8 @@ public struct HealthPlanSettings: Codable, Sendable, Hashable {
         lowest = read(Double.self, .lowest)
         if goal == .lose, lowest == nil { goal = nil }
         goalWeight = goal == .lose ? read(Double.self, .goalWeight) : nil
+        // A plan to bulk from before there was a rate starts where a new one does.
+        gainRate = goal == .bulk ? (read(GainRate.self, .gainRate) ?? GainRate.start) : nil
         otherAdults = (read([Lenient<OtherAdult>].self, .otherAdults) ?? []).compactMap(\.value)
         usesGoalInMealPlans = read(Bool.self, .usesGoalInMealPlans) ?? false
         goalConsent = read(MealGoalConsent.self, .goalConsent)
@@ -211,6 +219,7 @@ public struct HealthPlanSettings: Codable, Sendable, Hashable {
         if !numbersHidden {
             if let goalWeight { lines.append("The weight you chose to stop at: \(PlanWords.kilograms(goalWeight))") }
             if let lowest { lines.append("The lowest weight the plan will encourage: \(PlanWords.kilograms(lowest))") }
+            if let gainRate { lines.append("How fast you chose to gain: \(gainRate.words)") }
             if let line = targets.line { lines.append("Targets: \(line)") }
         }
         if !strengthKinds.isEmpty {

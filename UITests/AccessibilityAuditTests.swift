@@ -1267,6 +1267,32 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Food photos after a few months ("-InglenookSeedFoodPhoto months"): each month's counts under the week, and the
+    /// same in What Inglenook knows, where they are deleted.
+    @MainActor
+    func testFoodPhotosMonthByMonthPassTheAudit() throws {
+        let app = XCUIApplication()
+        let large = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL", "-InglenookSeedFoodPhoto", "months"]
+        var findings: [String] = []
+        func words(_ text: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        }
+        app.launchArguments = large + ["-InglenookOpenSettings", "foodPhotos"]
+        app.launch()
+        XCTAssertTrue(reveal(words("part of the month: "), in: app, below: true), "A month logged in part doesn't say so")
+        try auditAtLargeText(app, "Food photos, month by month", into: &findings)
+        app.terminate()
+
+        app.launchArguments = large + ["-InglenookOpenSettings", "knows"]
+        app.launch()
+        let delete = app.buttons["Delete the monthly counts"].firstMatch
+        XCTAssertTrue(reveal(delete, in: app, below: true, reach: 20), "The counts aren't in What Inglenook knows")
+        try auditAtLargeText(app, "What Inglenook knows, food by the month", into: &findings)
+        tapWhenVisible(delete, in: app)
+        XCTAssertTrue(delete.waitForNonExistence(timeout: 5), "The counts are still there")
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// A health plan: the page with nothing on it, set up for an invented adult, then with activity on.
     @MainActor
     func testHealthPlanPassesTheAudit() throws {
@@ -1301,6 +1327,28 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["Finding eating hard?"].firstMatch, in: app, reach: 20)
         settle(app)
         try auditAtLargeText(app, "Support with eating", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// A plan to bulk, near the top of how fast ("-InglenookSeedHealthPlan bulk"): the rate, what it comes to and
+    /// what faster gain is, then the same on the screen that changes the goal.
+    @MainActor
+    func testBulkingInAHealthPlanPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+                               "-InglenookOwner", "Robin", "-InglenookSeedHealthPlan", "bulk", "-InglenookOpenSettings", "healthPlan"]
+        app.launch()
+        var findings: [String] = []
+        func words(_ text: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        }
+        XCTAssertTrue(reveal(words("kg a week at your weight now"), in: app, below: true, reach: 8), "The rate isn't shown in kilograms")
+        XCTAssertTrue(reveal(words("mostly adds fat"), in: app, below: true), "Near the top, it doesn't say what faster gain is")
+        try auditAtLargeText(app, "Health plan, bulking", into: &findings)
+        tapWhenVisible(app.buttons["Change the goal"].firstMatch, in: app, reach: 20)
+        settle(app)
+        XCTAssertTrue(reveal(words("mostly adds fat"), in: app, below: true, reach: 12), "Changing the goal lost the rate")
+        try auditAtLargeText(app, "Changing the goal, bulking", into: &findings)
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 

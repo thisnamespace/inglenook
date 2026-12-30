@@ -40,6 +40,27 @@ extension FlowTests {
                       "A follow-up lost what it was about.")
     }
 
+    /// The shield takes a town for somebody's name ("-InglenookSeedPlaceAsName"). Said to be a place, once, the
+    /// search is checked again and goes, and the next one doesn't ask.
+    @MainActor
+    func testAPlaceTakenForANameCanBeMarkedOnce() throws {
+        try launch(brain: .scripted, arguments: ["-InglenookSeedWebSearch", "-InglenookSeedPlaceAsName"])
+        open("Ask")
+        say("Search the web for things to do in Sampleton")
+        let place = app.buttons["Sampleton is a place"].firstMatch
+        XCTAssertTrue(place.waitForExistence(timeout: 10), "A place that was held back can't be marked.")
+        XCTAssertFalse(app.buttons["Search anyway"].exists, "It offered to send what it held back.")
+        hideKeyboard()
+        snap("A place taken for a name")
+        try auditElements(labelled: ["Sampleton is a place", "Change the words"], on: "a search held back")
+        reach(place)
+        XCTAssertTrue(answer("I saw a price of £12.00 at Argos.").waitForExistence(timeout: 10), "It wasn't checked again and sent.")
+        XCTAssertFalse(place.exists, "The button is still there once it is answered.")
+
+        say("Search the web for places to eat in Sampleton")
+        XCTAssertFalse(app.buttons["Sampleton is a place"].firstMatch.waitForExistence(timeout: 4), "It asked about the same word twice.")
+    }
+
     @MainActor
     func testAskingForACollectionsPicturesIsNotAWebSearch() throws {
         try launch(brain: .scripted, arguments: ["-InglenookSeedBoard", "-InglenookSeedExtras", "-InglenookSeedWebSearch"])

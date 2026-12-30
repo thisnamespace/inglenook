@@ -113,9 +113,10 @@ public enum SearchShield {
     /// - Parameter ownWords: the user typed or said these words themselves in Ask, so a price in
     ///   them is theirs to search for and stays. False for anything else, such as words from Siri
     ///   or a Shortcut, and then every amount of money goes.
+    /// - Parameter placeWords: words the user marked as places, which are never misheard names.
     public static func scrub(_ text: String, people: [ShieldPerson], places: [String] = [],
                              now: Date = Date(), calendar: Calendar = .current, omitPeople: Bool = false,
-                             ownWords: Bool = false) -> ShieldedText {
+                             ownWords: Bool = false, placeWords: PlaceWords = .none) -> ShieldedText {
         // Contact details first, so a name inside an email address doesn't break the address up.
         let (cleaned, details) = removingDetails(from: normalised(text), places: places, now: now, calendar: calendar,
                                                  ownWords: ownWords)
@@ -127,7 +128,7 @@ public enum SearchShield {
         if health.removed { removed.append(.health) }
         let omit = omitPeople || health.keptDescribing
         let who = omit ? people.map { ShieldPerson(names: $0.names, description: removedMark) } : people
-        var (named, foundName) = replacingNames(in: health.text, people: who)
+        var (named, foundName) = replacingNames(in: health.text, people: who, placeWords: placeWords)
         if foundName { removed.append(.name) }
         if omit { named = withoutWhoItsFor(named) }
         return ShieldedText(text: tidied(named), removed: removed)
@@ -137,11 +138,13 @@ public enum SearchShield {
 
     /// Every kind of plain-code detail still in the text: empty when it may be sent.
     /// - Parameter ownWords: as for `scrub`: an amount of money in the user's own words isn't found.
+    /// - Parameter placeWords: as for `scrub`.
     public static func check(_ text: String, people: [ShieldPerson], places: [String] = [],
-                             now: Date = Date(), calendar: Calendar = .current, ownWords: Bool = false) -> [ShieldDetail] {
+                             now: Date = Date(), calendar: Calendar = .current, ownWords: Bool = false,
+                             placeWords: PlaceWords = .none) -> [ShieldDetail] {
         var found: [ShieldDetail] = []
         let text = normalised(text)
-        if replacingNames(in: text, people: people).found { found.append(.name) }
+        if replacingNames(in: text, people: people, placeWords: placeWords).found { found.append(.name) }
         found += removingDetails(from: text, places: places, now: now, calendar: calendar, ownWords: ownWords).found
         found += generalisingPlaces(in: text).found
         if hasPersonalHealth(text) { found.append(.health) }
@@ -171,7 +174,7 @@ public enum SearchShield {
     // MARK: Names
 
     /// The text with every known name and nickname replaced, and whether any was.
-    static func replacingNames(in text: String, people: [ShieldPerson]) -> (text: String, found: Bool) {
+    static func replacingNames(in text: String, people: [ShieldPerson], placeWords: PlaceWords = .none) -> (text: String, found: Bool) {
         let entries = nameEntries(people)
         guard !entries.isEmpty else { return (text, false) }
         let pieces = tokens(text)
@@ -188,13 +191,13 @@ public enum SearchShield {
                 index += 1
                 continue
             }
-            if let match = longestMatch(at: position, words: wordIndices.map { pieces[$0].text }, entries: entries) {
+            if let match = longestMatch(at: position, words: wordIndices.map { pieces[$0].text }, entries: entries, placeWords: placeWords) {
                 found = true
                 var match = match
                 // A surname straight after a first name: "Isla Okafur" is one person.
                 let gapAfter = wordIndices[position + match.length - 1] + 1
                 if match.person != nil, position + match.length < wordIndices.count, gapAfter < pieces.count, pieces[gapAfter].text == " ",
-                   let next = longestMatch(at: position + match.length, words: wordIndices.map { pieces[$0].text }, entries: entries),
+                   let next = longestMatch(at: position + match.length, words: wordIndices.map { pieces[$0].text }, entries: entries, placeWords: placeWords),
                    next.length == 1, next.surname, next.person == nil || next.person == match.person {
                     match.length += 1
                     match.possessive = next.possessive
@@ -288,10 +291,12 @@ public enum SearchShield {
     }
 
     /// The longest known name starting at word `position`: exact in any case, with or without
-    /// "'s", or a single word heard slightly wrong.
-    static func longestMatch(at position: Int, words: [String], entries: [NameEntry]) -> NameMatch? {
+    /// "'s", or a single word heard slightly wrong. A word marked as a place isn't one heard wrong, but it is
+    /// still a name when it is one exactly.
+    static func longestMatch(at position: Int, words: [String], entries: [NameEntry], placeWords: PlaceWords = .none) -> NameMatch? {
         // Exact names first, everywhere, so a near match never wins over a real name further on.
         for fuzzy in [false, true] {
+            if fuzzy, placeWords.holds(words[position]) { return nil }
             for entry in entries where position + entry.words.count <= words.count {
                 if fuzzy && entry.words.count > 1 { continue }
                 let slice = Array(words[position..<(position + entry.words.count)])

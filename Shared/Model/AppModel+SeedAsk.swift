@@ -16,6 +16,13 @@ extension AppModel {
         return vault
     }
 
+    /// "-InglenookSeedPlaceAsName", with the one above: the shield's second step takes Sampleton for somebody's
+    /// name, as Apple's on-device model can with a town. Without it a UI test has no model.
+    nonisolated static var seededWebShieldStep: (@Sendable (String) async throws -> ShieldModelResult)? {
+        guard ProcessInfo.processInfo.arguments.contains("-InglenookSeedPlaceAsName") else { return nil }
+        return { @Sendable _ in ShieldModelResult(found: [ShieldFinding("Sampleton", .otherName)]) }
+    }
+
     /// For a screenshot of Ask with a thread in it, which needs no taps: `-InglenookSeedAskThread`
     /// in UI test mode puts back an invented conversation of a few turns, one answered by a cloud
     /// brain, with a change waiting for Confirm under the last. Only in the throwaway vault a UI
