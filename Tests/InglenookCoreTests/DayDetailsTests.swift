@@ -138,6 +138,21 @@ struct DayDetailsTests {
         #expect(EventMatcher.match(forElla, in: [Self.event("b", "Ballet", ballet.start, person: "Sam")], calendar: Self.calendar) == nil)
     }
 
+    // MARK: For both parents
+
+    @Test func tellingTheFamilyNamesTheCalendarAndNobodyOnAGuess() throws {
+        #expect(TellTheFamily.line(calendar: "Home") == "Goes in Home. Anyone you share Home with in Apple's Calendar sees it.")
+        #expect(TellTheFamily.line(calendar: nil).contains("You choose which, once."))
+        let start = Self.date(2027, 1, 16, 16)
+        func match(in calendar: String) -> EventMatch {
+            EventMatch(event: Self.event("b", "Ballet", start, calendar: calendar), differs: [], toAdd: .none)
+        }
+        #expect(TellTheFamily.isOffered(match: nil, familyCalendar: "family"))
+        #expect(!TellTheFamily.isOffered(match: match(in: "Family"), familyCalendar: "family"))
+        // In one parent's own calendar, it is still worth telling the other.
+        #expect(TellTheFamily.isOffered(match: match(in: "Robin"), familyCalendar: "family"))
+    }
+
     // MARK: Said
 
     @Test func whatAnEventNeedsIsReadFromItsNotesWithTheFamilysFacts() {

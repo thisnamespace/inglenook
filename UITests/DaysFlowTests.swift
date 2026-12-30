@@ -23,6 +23,19 @@ final class DaysFlowTests: FlowTestCase {
         snap("The form, with what to wear")
     }
 
+    /// What one parent was sent goes in the calendar both have, which is named, with who sees it, before it is saved.
+    @MainActor
+    func testTellTheFamilyOpensInTheirCalendar() throws {
+        try launch(arguments: ["-InglenookSeedMail", "-InglenookSeedToday", "-InglenookSeedDays", "-InglenookOpenSettings", "maildates"])
+        XCTAssertTrue(find(text(containing: "Goes in Home. Anyone you share Home with")), "It doesn't say which calendar, and who sees it.")
+        let tell = app.buttons["tell-the-family"].firstMatch
+        XCTAssertTrue(find(tell))
+        snap("Tell the family")
+        tell.tap()
+        XCTAssertTrue(app.navigationBars["New event"].waitForExistence(timeout: 5), "The form didn't open to be saved.")
+        snap("The form, in the family's calendar")
+    }
+
     /// An email with a different time from the calendar's says both, and where each came from, and changes nothing
     /// by itself.
     @MainActor

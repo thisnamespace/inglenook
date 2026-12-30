@@ -15,6 +15,7 @@ struct FoundDayActions: View {
     let onOpen: (EditorSeed) -> Void
     let onSkip: () -> Void
     @State private var match: EventMatch?
+    @State private var choosingFamily = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -34,6 +35,7 @@ struct FoundDayActions: View {
                 }
             }
             buttons
+            tellTheFamily
         }
         // Read once for each thing found, and again when something else changes the calendar.
         .task(id: model.calendarReads) { match = model.eventMatching(found) }
@@ -49,6 +51,41 @@ struct FoundDayActions: View {
             ConfirmSkipButtons(confirmTitle: onAddReminder != nil ? "Add reminder" : match == nil ? "Add event" : "Add as a new event",
                                onConfirm: add, onSkip: onSkip)
         }
+    }
+
+    /// In the calendar the family shares, so it isn't in one person's inbox alone. It says which calendar, and who sees it.
+    @ViewBuilder private var tellTheFamily: some View {
+        let choices = model.familyCalendarChoices, family = model.familyCalendar
+        if !choices.isEmpty, TellTheFamily.isOffered(match: match, familyCalendar: family?.id) {
+            VStack(alignment: .leading, spacing: 2) {
+                Button("Tell the family") {
+                    if let family { tell(family.id) } else { choosingFamily = true }
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("tell-the-family")
+                Text(TellTheFamily.line(calendar: family?.title))
+                    .font(.footnote)
+                    .foregroundStyle(Brand.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .confirmationDialog("Which calendar does your family share?", isPresented: $choosingFamily, titleVisibility: .visible) {
+                ForEach(choices) { calendar in
+                    Button(calendar.title) {
+                        model.update { $0.daysThatMatter.familyCalendar = calendar.id }
+                        tell(calendar.id)
+                    }
+                }
+            } message: {
+                Text("Remembered for next time. Change it in Settings, What Inglenook knows.")
+            }
+        }
+    }
+
+    /// The form, in the family's calendar. Its Save is what tells them.
+    private func tell(_ calendarID: String) {
+        var seed = EditorSeed(draft: EventMatcher.newDraft(draft, found: found, calendar: .current))
+        seed.calendarID = calendarID
+        onOpen(seed)
     }
 
     private func seed(_ match: EventMatch) -> EditorSeed {
