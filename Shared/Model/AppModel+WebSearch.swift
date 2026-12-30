@@ -40,6 +40,8 @@ struct WebTurn {
     var searcher: BrainKind?
     /// A short answer with the page it came from, when a page answered the search.
     var answer: WebAnswer?
+    /// The words that held it back as names, for "Sampleton is a place".
+    var held: [HeldWord] = []
 
     /// True while the turn waits for a tap or a spoken answer.
     var waits: Bool {
@@ -51,6 +53,8 @@ struct WebTurn {
 
     /// True for one held back, whose words can be changed and sent again.
     var isHeldBack: Bool { if case .heldBack = stage { true } else { false } }
+    /// True while the shield is holding it back, whether or not there is something it could send.
+    var isBlocked: Bool { if case .blocked = stage { true } else { isHeldBack } }
     /// True after "What would you like me to look up?"
     var asksWhat: Bool { if case .whatFor = stage { true } else { false } }
 
@@ -150,6 +154,26 @@ extension AppModel {
         await reply(to: turn, saying: answer, in: exchange.id, spoken: false)
     }
 
+    /// "Sampleton is a place": the user's own correction, remembered, and then the search as it was asked is
+    /// checked again from the start. Nothing is sent that the shield doesn't pass (rule 8).
+    func markPlace(_ word: HeldWord, for id: Exchange.ID) async {
+        guard state == .unlocked, let turn = exchanges.first(where: { $0.id == id })?.web, turn.isBlocked,
+              turn.held.contains(word), vault.placeRefusal(word.text) == nil else { return }
+        update { $0.markPlace(word.text) }
+        settle(id)
+        let exchange = Exchange(question: "\(word.text) is a place", brain: brain(for: .ask))
+        appendExchange(exchange)
+        await search(turn.query, in: exchange.id, spoken: false, ownWords: turn.ownWords)
+    }
+
+    /// Apple's on-device model for the shield's second step. None in a UI test, unless its seed stands in for it.
+    private var webShieldStep: (@Sendable (String) async throws -> ShieldModelResult)? {
+        #if DEBUG
+        if isUITest { return Self.seededWebShieldStep }
+        #endif
+        return ShieldOnDevice.step
+    }
+
     /// The Search the web button under an answer from the brain: the same question, through the
     /// shield, as if it had said "search the web for".
     func searchWeb(for exchange: Exchange) async {
@@ -205,13 +229,15 @@ extension AppModel {
             doing(.checkingWords)
             let outcome = await WebSearchShield.clean(query, people: vault.webSearchPeople(query: query),
                                                       places: vault.webSearchPlaces, ownWords: ownWords,
-                                                      model: isUITest ? nil : ShieldOnDevice.step)
+                                                      placeWords: vault.webSearchPlaceWords, model: webShieldStep)
             switch outcome {
             case .ready(let ready):
                 search = ready
             case .blocked(let block):
                 let stage: WebTurn.Stage = block.fallback.map { .blocked(fallback: $0) } ?? .heldBack
-                tell(block.spoken, to: id, web: WebTurn(query: query, stage: stage, ownWords: ownWords), spoken: spoken)
+                let held = vault.heldWords(block)
+                tell([block.spoken, PlaceWords.offer(held)].compactMap { $0 }.joined(separator: " "), to: id,
+                     web: WebTurn(query: query, stage: stage, ownWords: ownWords, held: held), spoken: spoken)
                 return
             }
         }

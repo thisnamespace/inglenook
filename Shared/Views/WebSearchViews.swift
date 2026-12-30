@@ -30,8 +30,10 @@ struct WebTurnRows: View {
         case .shallI:
             buttons(yes: "Search the web", no: "Don't search")
         case .blocked:
+            HeldWordRows(exchange: exchange, held: turn.held, disabled: disabled)
             buttons(yes: "Search anyway", no: "Skip it")
         case .heldBack:
+            HeldWordRows(exchange: exchange, held: turn.held, disabled: disabled)
             // Back in the field, to change and send again. There is no way to send it as it is.
             Button("Change the words") { model.askDraft = turn.query }
                 .disabled(disabled)
@@ -47,6 +49,61 @@ struct WebTurnRows: View {
             .disabled(disabled)
         Button(no) { Task { await model.answerWebTurn(exchange.id, .no) } }
             .disabled(disabled)
+    }
+}
+
+/// Each word that held a search back as a name: a button that says it is a place, or why it can't be one.
+private struct HeldWordRows: View {
+    @Environment(AppModel.self) private var model
+    let exchange: AppModel.Exchange
+    let held: [HeldWord]
+    var disabled = false
+
+    var body: some View {
+        ForEach(held) { word in
+            if let refusal = word.refusal {
+                NoticeRow(refusal.message(for: word.text))
+            } else {
+                Button("\(word.text) is a place") { Task { await model.markPlace(word, for: exchange.id) } }
+                    .disabled(disabled)
+                    .accessibilityHint("Remembers it, and checks the search again")
+            }
+        }
+    }
+}
+
+/// What Inglenook knows: the words marked as places, to delete (rule 6).
+struct PlaceWordsKnownSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let words = model.vault.placeWords.words
+        if !words.isEmpty {
+            Section {
+                ForEach(words, id: \.self) { word in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(word)
+                        if model.vault.placeRefusal(word) != nil {
+                            Text("Not used now: it is someone's name or part of an address")
+                                .font(.footnote)
+                                .foregroundStyle(Brand.inkMuted)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
+                }
+                .onDelete { offsets in
+                    let gone = offsets.compactMap { words.indices.contains($0) ? words[$0] : nil }
+                    model.update { vault in gone.forEach { vault.placeWords.remove($0) } }
+                }
+                Button("Delete all the places", role: .destructive) { model.update { $0.placeWords = .none } }
+            } header: {
+                SectionHeader("Words that are places")
+            } footer: {
+                FooterText("You said each of these is a place when a web search took it for a name. A search may say it. In a question to a brain it is still checked as before. Delete one and a search may ask again.")
+            }
+            .lookRows()
+        }
     }
 }
 

@@ -306,7 +306,8 @@ extension AppModel {
     /// nothing else the shield takes out. They go as they are or not at all (rule 8).
     private var collectionWordsAreClear: (String) -> Bool {
         let now = Date(), shield = vault.appShield(now: now), people = vault.webSearchPeople(query: ""), places = vault.webSearchPlaces
-        return { words in shield.leavesAlone(words) && SearchShield.check(words, people: people, places: places, now: now).isEmpty }
+        let placeWords = vault.webSearchPlaceWords
+        return { words in shield.leavesAlone(words) && SearchShield.check(words, people: people, places: places, now: now, placeWords: placeWords).isEmpty }
     }
 
     private func noteHeld(_ count: Int) {
