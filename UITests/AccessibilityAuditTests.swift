@@ -2171,7 +2171,8 @@ final class AccessibilityAuditTests: XCTestCase {
             ("Family aims, none", ["-InglenookOpenSettings", "aims"], true),
             // Steps together: Robin's figure, whom to share with, home's card and the list of what is kept.
             ("Family aims with steps", ["-InglenookSeedSteps", "-InglenookOpenSettings", "aims"], true),
-            ("Share steps", ["-InglenookSeedSteps", "-InglenookOpenSettings", "stepstogether"], true),
+            ("Share steps, no home linked", ["-InglenookSeedSteps", "-InglenookOpenSettings", "stepstogether"], true),
+            ("Share steps, home linked", ["-InglenookSeedSteps", "-InglenookHomeLink", "YES", "-InglenookSeedHomeLink", "-InglenookOpenSettings", "stepstogether"], true),
             ("Home with steps shared", ["-InglenookSeedSteps"] + home, false),
             ("Known, with steps shared", ["-InglenookSeedSteps", "-InglenookOpenSettings", "knows"], true)
         ]

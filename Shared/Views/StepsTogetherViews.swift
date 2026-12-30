@@ -56,6 +56,8 @@ struct StepsTodaySection: View {
                 if !model.stepsAdults.isEmpty { NavigationLink("Share steps") { StepsTogetherView() } }
             } header: {
                 SectionHeader("Steps today")
+            } footer: {
+                if !model.stepsAdults.isEmpty, model.stepsHome == .notLinked { FooterText(StepsHome.needsHome) }
             }
             .lookRows()
         }
@@ -73,6 +75,17 @@ struct StepsTogetherView: View {
             if model.stepsAdults.isEmpty {
                 Section { NoticeRow("Steps are shared between adults in the same family. Join one in Settings, Family first.") }.lookRows()
             } else {
+                if let notice = model.stepsHome.notice {
+                    Section {
+                        NoticeRow(notice, kind: .warning)
+                            .accessibilityIdentifier("steps-needs-home")
+                        if HomeLink.isShown {
+                            NavigationLink(model.stepsHome == .notLinked ? "Link this phone to your home" : "Open your home") { HomeLinkView() }
+                        }
+                    }
+                    .lookRows()
+                }
+
                 Section {
                     ForEach(model.stepsAdults) { adult in
                         Toggle("Share my steps with \(adult.name)", isOn: Binding(
@@ -88,15 +101,12 @@ struct StepsTogetherView: View {
                 } header: {
                     SectionHeader("What you share")
                 } footer: {
-                    FooterText("Your steps today and your goal, and nothing else from Apple Health. Switching it off tells their phone to delete it, the next time the two can reach each other. It goes at midnight in any case.")
+                    FooterText("Your steps today and your goal, and nothing else from Apple Health. Switching it off tells their phone to delete it, the next time it asks your home. It goes at midnight in any case.")
                 }
                 .lookRows()
 
                 Section {
                     Toggle("Show steps shared with me", isOn: Binding(get: { kept.receives }, set: { on in model.setReceivesSteps(on) }))
-                    if model.stepsSession.isRefused {
-                        NoticeRow("Local Network is off for Inglenook in the Settings app, so it can't find a phone nearby.", kind: .warning)
-                    }
                 } footer: {
                     FooterText("Nobody is told whether you share, or whether you look.")
                 }
@@ -104,8 +114,8 @@ struct StepsTogetherView: View {
 
                 Section {
                     HowThisWorksLink(paragraphs: [
-                        "Your steps go sealed, so only the phone you chose can open them. They go straight there when the two phones are near each other, and through your home once Inglenook is linked to it. Your home can't open them, and throws them away at midnight.",
-                        "They never go through iCloud.",
+                        "Your steps go through your home, and no other way, so both phones need to be linked to it. They go sealed, so only the phone you chose can open them. Your home can't open them, and throws them away at midnight.",
+                        "They never go through iCloud, or straight from one phone to the other.",
                         "It happens while Inglenook is open and unlocked. Apple Health can't be read while a phone is locked, so each figure says when it was read.",
                         "What someone shares with you is kept on this phone until midnight. It is listed in Settings, What Inglenook knows, where you can clear it. It is never on the Board, a widget, a notification or another of your devices, and no AI sees it."
                     ])

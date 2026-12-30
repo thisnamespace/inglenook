@@ -11,8 +11,8 @@ import Crypto
 // this is what stands for a signature. Nobody else can make one, read one or change one, the home included.
 //
 // The name on the outside (`mailbox`) is worked out from the two phones' keys and the day, so it says nothing to
-// anyone else and is different each day. The counter and the midnight it ends at are outside too, for whoever carries
-// it to keep only the newest and to throw it away, and are sealed in as associated data so they can't be altered.
+// anyone else and is different each day. The counter and the midnight it ends at are outside too, for the home to
+// keep only the newest and to throw it away, and are sealed in as associated data so they can't be altered.
 
 /// Another adult's phone that could be sent a figure, or send one.
 struct StepsPeer: Sendable, Hashable {
@@ -89,9 +89,6 @@ public struct StepsEnvelope: Codable, Sendable, Hashable {
         try c.encode(Self.text(encapsulatedKey), forKey: .encapsulatedKey)
         try c.encode(Self.text(box), forKey: .box)
     }
-
-    /// For the Sent log.
-    public var byteCount: Int { (try? JSONEncoder().encode(self).count) ?? 0 }
 
     /// The lines sealed in beside the figure: the label, the mailbox, the counter and the time.
     static func header(mailbox: String, counter: UInt64, until: Date) -> Data {
