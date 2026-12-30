@@ -4,7 +4,8 @@ import SwiftUI
 // The children's clothes, in The house (30 Dec 2026): the sizes they are in, what they need, and what is put away for
 // later. A size is only a size: no chart, no measure of a child, and no child beside another. For adults only.
 
-/// The house's part about clothes. Draws nothing without a child in People, or on a child's own device.
+/// The house's part about clothes: what is put away. Each child's sizes are on their own page in Family. Draws nothing
+/// without a child in People, or on a child's own device.
 struct ClothesSection: View {
     @Environment(AppModel.self) private var model
 
@@ -12,15 +13,6 @@ struct ClothesSection: View {
         let children = model.clothesChildren
         if !children.isEmpty {
             Section {
-                ForEach(children) { child in
-                    NavigationLink { ChildClothesView(childID: child.id) } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(child.name)
-                            Text(line(model.clothes.child(child.id))).font(.footnote).foregroundStyle(Brand.inkMuted)
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                }
                 NavigationLink { StoredClothesView() } label: {
                     ValueRow("Put away for later", value: model.clothes.stored.isEmpty ? "Nothing" : "\(model.clothes.stored.count)")
                 }
@@ -34,11 +26,6 @@ struct ClothesSection: View {
             }
             .lookRows()
         }
-    }
-
-    private func line(_ clothes: ChildClothes) -> String {
-        let sizes = ClothesSays.summary(clothes) ?? "No sizes yet"
-        return clothes.needed.isEmpty ? sizes : "\(sizes). Needs \(clothes.needed.count == 1 ? "1 thing" : "\(clothes.needed.count) things")"
     }
 }
 

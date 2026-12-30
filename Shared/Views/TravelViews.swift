@@ -60,7 +60,7 @@ struct DirectionsMenu: View {
     }
 }
 
-/// Settings, Travel: which app opens each journey, and how leave-by times are worked out.
+/// You, Home, work and travel: which app opens each journey, how leave-by times are worked out, and where home is.
 struct TravelSettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var address = ""
@@ -92,7 +92,7 @@ struct TravelSettingsView: View {
             Section {
                 NavigationLink { WaysView() } label: { ValueRow("How we get there", value: WaysView.count(model.vault.ways.ways.count)) }
             } footer: {
-                FooterText("Say once how you get somewhere, and Inglenook can say when there's a problem on the way.")
+                FooterText("Say once how you get somewhere, such as work, and Inglenook can say when there's a problem on the way.")
             }
             .lookRows()
 
@@ -177,7 +177,7 @@ struct TravelSettingsView: View {
             }
             .lookRows()
         }
-        .navigationTitle("Travel")
+        .pushedTitle("Home, work and travel")
         .lookPage()
     }
 

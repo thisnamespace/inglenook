@@ -3,7 +3,7 @@ import SwiftUI
 
 // The stage beside the conversation (docs/plans/conversation-first.md). What it shows is picked by
 // `StagePicker` in InglenookCore and drawn here from what is on the device, with the same rows and
-// screens as Today, To do, Meals and the rest. A brain never draws it or puts words on it. Confirm
+// screens as Calendar, To do, Meals and the rest. A brain never draws it or puts words on it. Confirm
 // on the stage is `PendingRow`, the same path as everywhere else, through `ActionValidator` (rule 4).
 
 /// The stage: what is being talked about, with a Show menu to choose something yourself. A choice
@@ -14,8 +14,6 @@ struct StagePane<Foot: View>: View {
     @Binding var follower: StageFollower
     /// What sits at the foot of what is shown: the Talk button, where the conversation isn't beside it.
     @ViewBuilder let foot: Foot
-    /// Today's own screen, whole, from the Show menu: the stage is in its place on the tab.
-    @State private var showingToday = false
 
     var body: some View {
         NavigationStack {
@@ -37,7 +35,7 @@ struct StagePane<Foot: View>: View {
                             }
                         }
                         showMenu
-                        HomeMoreMenu { showingToday = true }
+                        HomeMoreMenu()
                         if let day = dayShown, model.vault.policy.allows(.read, on: .calendar) {
                             Button {
                                 door.sheet = .newEvent(EditorSeed(draft: model.blankDraft(on: day)))
@@ -50,10 +48,6 @@ struct StagePane<Foot: View>: View {
                 }
                 .solidHeader()
                 .settingsWithinReach()
-        }
-        .sheet(isPresented: $showingToday) {
-            // Its own foot has Talk on it.
-            TodayInFull().talksInFront()
         }
     }
 
@@ -94,30 +88,6 @@ struct StagePane<Foot: View>: View {
 
     private var tomorrow: String? {
         Calendar.current.date(byAdding: .day, value: 1, to: Date()).map { MealDay.stamp($0, calendar: .current) }
-    }
-}
-
-/// Today's own screen over the stage, from the Show menu. Today has its own navigation bar, so on
-/// the Mac, where a sheet can't be swiped away, Done sits in a bar above it.
-private struct TodayInFull: View {
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        TodayView()
-            #if os(macOS)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                HStack {
-                    Spacer()
-                    Button("Done") { dismiss() }
-                        .keyboardShortcut(.defaultAction)
-                }
-                .padding(10)
-                .background(Brand.page)
-            }
-            .frame(minWidth: 520, minHeight: 600)
-            #else
-            .presentationDragIndicator(.visible)
-            #endif
     }
 }
 
@@ -495,7 +465,7 @@ private struct StageToDoList: View {
     }
 }
 
-/// One person: their week's events, their to-dos and their collections, with their page a tap away.
+/// One person: their week's events and their to-dos, with their own page a tap away.
 private struct StagePersonList: View {
     @Environment(AppModel.self) private var model
     let profile: FamilyProfile
@@ -511,7 +481,7 @@ private struct StagePersonList: View {
         List {
             StageWaitingSection(items: model.pending)
             Section {
-                NavigationLink { ProfileEditor(profileID: profile.id) } label: {
+                NavigationLink { PersonPage(personID: profile.id) } label: {
                     ProfileRow(profile: profile)
                 }
             }
@@ -536,7 +506,6 @@ private struct StagePersonList: View {
                 }
                 .lookRows()
             }
-            PersonCollectionsSection(profile: profile)
         }
         .lookPage()
         .opensEvents($viewing)

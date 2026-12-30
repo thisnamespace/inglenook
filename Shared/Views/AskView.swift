@@ -1,19 +1,9 @@
 import InglenookCore
 import SwiftUI
 
-/// The Ask tab: the conversation at full size. It is the main way in: Siri, a Shortcut, "Break this
-/// down", the Go menu and the speaking mark all open it, and with no brain it is Quick add (rule 12).
-/// The conversation button at the foot of To do and the Board opens the same `AskPage` in a sheet (`AskSheet`).
-struct AskView: View {
-    var body: some View {
-        NavigationStack {
-            AskPage(overAnotherScreen: false)
-                .solidHeader()
-                // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
-                .reopensKeptPlace(.ask)
-        }
-    }
-}
+// The conversation. On Home it is beside the day or in its place, and Siri, a Shortcut, "Break this down" and the
+// speaking mark all open it there. From the bar on any other tab it is a sheet over the page (`AskSheet`). With no
+// brain it is Quick add (rule 12).
 
 /// Ask, whole: the thread or Quick add, and its toolbar. The Ask tab and the sheet over another screen
 /// both show this and nothing else, so the two can't drift apart. The consent sheet and the distress card

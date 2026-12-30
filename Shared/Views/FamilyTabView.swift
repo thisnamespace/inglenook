@@ -1,0 +1,357 @@
+import InglenookCore
+import SwiftUI
+
+// Family (Michael, 30 Dec 2026): the search, a face for each person, and nine places that are always in the same
+// order. A face opens that person's one page (`PersonPage`). The search finds people, places and every setting,
+// wherever each one is (`SettingsPlace`).
+
+/// What Family opens on, asked for from outside it or by a tap on a face.
+enum FamilyStop: Hashable {
+    case place(FamilyPlace), person(FamilyProfile.ID)
+    /// To do with its search open, from the menu bar or Command-F.
+    case finding
+    /// People, to add someone.
+    case people
+}
+
+struct FamilyTabView: View {
+    let stop: FamilyStop?
+
+    var body: some View {
+        NavigationStack { FamilyFrontView(stop: stop) }
+    }
+}
+
+private struct FamilyFrontView: View {
+    @Environment(AppModel.self) private var model
+    let stop: FamilyStop?
+    @State private var opened: FamilyStop?
+    /// Once for each visit: coming back here isn't being asked again.
+    @State private var hasOpened = false
+    @State private var typed = ""
+
+    var body: some View {
+        List {
+            if typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                FamilyFaces { opened = $0 }
+                Section {
+                    ForEach(FamilyPlace.allCases.filter { $0.isOffered(by: model) }) { place in
+                        NavigationLink { place.page } label: {
+                            PlaceRow(place.title, value: value(place), systemImage: place.systemImage)
+                        }
+                        .accessibilityIdentifier("family-\(place.rawValue)")
+                    }
+                }
+                .lookRows()
+            } else {
+                FamilySearchResults(typed: typed)
+            }
+        }
+        .searchable(text: $typed, placement: placement, prompt: "Find anything, or a setting")
+        .navigationTitle(MainPlace.family.title)
+        .settingsWithinReach()
+        .navigationDestination(item: $opened) { stop in
+            switch stop {
+            case .place(let place): place.page
+            case .person(let id): PersonPage(personID: id)
+            case .finding: ToDoView(findRequest: 1)
+            case .people: PeopleView()
+            }
+        }
+        .onAppear {
+            guard !hasOpened else { return }
+            hasOpened = true
+            opened = stop
+        }
+        // Test mode only: "-InglenookOpenSettings gifts" opens that page here, for a screenshot.
+        .opensAskedScreen(in: .family)
+        .lookPage()
+    }
+
+    /// Always there: it is how anything is found.
+    private var placement: SearchFieldPlacement {
+        #if os(iOS)
+        .navigationBarDrawer(displayMode: .always)
+        #else
+        .automatic
+        #endif
+    }
+
+    /// How three of them stand. Money, gifts and health say nothing here: someone may be looking over your shoulder.
+    private func value(_ place: FamilyPlace) -> String? {
+        let house = model.aroundTheHouseState
+        switch place {
+        case .toDo:
+            guard model.remindersOn, !model.systemRefusesReminders else { return nil }
+            let board = model.toDoBoard(), late = board.items(.overdue).count, today = board.items(.today).count
+            return late > 0 ? "\(late + today) due" : today > 0 ? "\(today) today" : nil
+        case .shopping: return house.shoppingToBuy > 0 ? "\(house.shoppingToBuy)" : nil
+        case .meals: return house.tonight
+        case .house, .daysOut, .money, .health, .stories, .tidyUp: return nil
+        }
+    }
+}
+
+/// A face for each person, yours last, then Add. At the largest text sizes they are rows, so no name is cut.
+private struct FamilyFaces: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let open: (FamilyStop) -> Void
+
+    private var people: [FamilyProfile] {
+        let book = model.vault.profiles
+        return book.people.filter { $0.id != book.owner } + book.people.filter { $0.id == book.owner }
+    }
+
+    var body: some View {
+        Section {
+            if typeSize.isAccessibilitySize {
+                ForEach(people) { person in
+                    NavigationLink { PersonPage(personID: person.id) } label: { Text(name(person)) }
+                        .accessibilityIdentifier("face-\(person.name)")
+                }
+                NavigationLink("Add someone") { PeopleView() }
+                    .accessibilityIdentifier("face-add")
+            } else {
+                // Buttons, not links: several links in one row of a list open one another's pages.
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: 18) {
+                        ForEach(people) { person in
+                            Button { open(.person(person.id)) } label: {
+                                face(name(person)) {
+                                    PersonAvatar(person: person.name, slot: EventRowStyle.colourSlot(for: person.name, among: model.vault.people))
+                                }
+                            }
+                            .accessibilityLabel(name(person))
+                            .accessibilityHint("Opens \(person.id == model.vault.profiles.owner ? "your" : "their") page")
+                            .accessibilityIdentifier("face-\(person.name)")
+                        }
+                        Button { open(.people) } label: {
+                            face("Add") {
+                                Image(systemName: "plus")
+                                    .font(.title3)
+                                    .foregroundStyle(Brand.tileInk)
+                                    .frame(width: 44, height: 44)
+                                    .background(Surface.card, in: .circle)
+                            }
+                        }
+                        .accessibilityLabel("Add someone")
+                        .accessibilityIdentifier("face-add")
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 4)
+                }
+                .scrollIndicators(.hidden)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            }
+        }
+        .lookRows()
+    }
+
+    private func name(_ person: FamilyProfile) -> String { person.id == model.vault.profiles.owner ? "You" : person.name }
+
+    private func face(_ name: String, @ViewBuilder disc: () -> some View) -> some View {
+        VStack(spacing: 4) {
+            disc()
+            Text(name)
+                .font(.footnote)
+                .foregroundStyle(Color.primary)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+        }
+        .frame(minWidth: 52, maxWidth: 88)
+        .contentShape(Rectangle())
+    }
+}
+
+/// People, places, settings and sources with the words typed in them. Each setting says where it is.
+private struct FamilySearchResults: View {
+    @Environment(AppModel.self) private var model
+    let typed: String
+
+    var body: some View {
+        let wanted = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        let people = model.vault.profiles.people.filter { person in
+            ([person.name] + person.alsoCalled).contains { $0.localizedStandardContains(wanted) }
+        }
+        let places = FamilyPlace.find(typed).filter { $0.isOffered(by: model) }
+        let settings = SettingsPlace.find(typed).filter { $0.familyPlace == nil && $0.isOffered(by: model) }
+        let sources = SettingsPlace.sources(for: typed).filter { model.offersSource($0) }
+        if !people.isEmpty || !places.isEmpty {
+            Section {
+                ForEach(people) { person in
+                    NavigationLink { PersonPage(personID: person.id) } label: { PlaceRow(person.name, systemImage: "person.crop.circle") }
+                        .accessibilityIdentifier("find-person-\(person.name)")
+                }
+                ForEach(places) { place in
+                    NavigationLink { place.page } label: { PlaceRow(place.title, systemImage: place.systemImage) }
+                        .accessibilityIdentifier("find-\(place.rawValue)")
+                }
+            }
+            .lookRows()
+        }
+        if !settings.isEmpty {
+            Section {
+                ForEach(settings) { setting in
+                    if setting == .whatIUse {
+                        WhatIUseSettingsRow()
+                    } else {
+                        NavigationLink { setting.page } label: { line(setting.title, setting.whereItIs) }
+                            .accessibilityIdentifier("find-\(setting.rawValue)")
+                    }
+                }
+            } header: {
+                SectionHeader("Pages and settings")
+            }
+            .lookRows()
+        }
+        if !sources.isEmpty {
+            Section {
+                ForEach(sources, id: \.self) { source in
+                    let manifest = ConnectorManifest.manifest(for: source)
+                    NavigationLink { ConnectorView(manifest: manifest) } label: { line(manifest.name, "Settings, Connections") }
+                        .accessibilityIdentifier("find-source-\(source.rawValue)")
+                }
+            } header: {
+                SectionHeader("What it may use")
+            }
+            .lookRows()
+        }
+        if people.isEmpty, places.isEmpty, settings.isEmpty, sources.isEmpty {
+            Section {
+                Text("Nothing by that name. Try one word, such as bills.").foregroundStyle(Brand.inkMuted)
+            }
+            .lookRows()
+        }
+    }
+
+    private func line(_ title: String, _ place: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).foregroundStyle(Color.primary)
+            Text(place).font(.footnote).foregroundStyle(Brand.inkMuted)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension FamilyPlace {
+    var systemImage: String {
+        switch self {
+        case .toDo: "checklist"
+        case .shopping: "cart"
+        case .meals: "fork.knife"
+        case .house: "house"
+        case .daysOut: "map"
+        case .money: "sterlingsign.circle"
+        case .health: "heart"
+        case .stories: "book.pages"
+        case .tidyUp: "sparkles"
+        }
+    }
+
+    /// Stories are for the grown-ups, on their own devices.
+    @MainActor func isOffered(by model: AppModel) -> Bool { self != .stories || model.mayKeepStories }
+
+    /// The place itself, on whichever pages it was opened from.
+    @MainActor @ViewBuilder var page: some View {
+        switch self {
+        case .toDo: ToDoView()
+        case .shopping: GroceryListView()
+        case .meals: MealWeekView()
+        case .house: HouseView()
+        case .daysOut: DaysOutView()
+        case .money: MoneyView()
+        case .health: HealthHomeView()
+        case .stories: StoriesView()
+        case .tidyUp: TidyUpView()
+        }
+    }
+}
+
+extension SettingsPlace {
+    /// Its page, on whichever pages it was opened from.
+    @MainActor @ViewBuilder var page: some View {
+        switch self {
+        case .brain: BrainSettingsView()
+        case .connections: ConnectionsView()
+        case .skills: SkillsView()
+        case .sentLog: LedgerView()
+        case .knows: KnowsView()
+        case .madeByAI: MadeByAIView()
+        case .doneWithoutAsking: ActionLogView()
+        case .spending: SpendingView()
+        // A sheet, so its row opens it.
+        case .whatIUse: EmptyView()
+        case .editHome: EditHomeView()
+        case .people: PeopleView()
+        case .onlyMe: OnlyMeView()
+        case .briefing: BriefingSettingsView()
+        case .evenings: EveningsView()
+        case .weekNames: WeekNamesView()
+        case .travel: TravelSettingsView()
+        case .visitors: VisitorsView()
+        case .checkIns: CheckInsSettingsView()
+        case .meals: MealWeekView()
+        case .shopping: GroceryListView()
+        case .house: HouseView()
+        case .stars: StarsSettingsView()
+        case .firsts: FirstsView()
+        case .collections: AllCollectionsView()
+        case .daysOut: DaysOutView()
+        case .money: MoneyView()
+        case .bills: BillsView()
+        case .moneyLock: MoneyLockView()
+        case .gifts: GiftsView()
+        case .steps: MovementView()
+        case .extraSupport: ExtraSupportView()
+        case .nextWeek: NextWeekSettingsView()
+        case .emails: EmailsThatMatterView()
+        case .savePayments: SavePaymentsView()
+        case .healthPlan: HealthPlanView()
+        case .books: BooksView()
+        case .stories: StoriesView()
+        case .aims: AimsView()
+        case .wishes: WishListsView()
+        case .recipes: RecipesView()
+        case .ways: WaysView()
+        case .pastConversations: PastConversationsView()
+        case .look: LookSettingsView()
+        case .voice: VoiceSettingsView()
+        case .lock: LockSettingsView()
+        case .backup: BackupView()
+        case .watch: WatchSettingsView()
+        case .about: AboutView()
+        }
+    }
+
+    /// Whether this device has it at all. What a child's device doesn't show, the search doesn't find there.
+    @MainActor func isOffered(by model: AppModel) -> Bool {
+        switch self {
+        case .firsts, .nextWeek: return model.isGrownUpsDevice
+        case .watch: return AppModel.offersWatch
+        case .backup, .emails, .savePayments, .steps, .healthPlan:
+            #if os(iOS)
+            return true
+            #else
+            return false
+            #endif
+        default: return true
+        }
+    }
+}
+
+extension AppModel {
+    /// Whether Connections lists a source on this device, in this build.
+    func offersSource(_ id: ConnectorID) -> Bool {
+        guard ConnectorManifest.manifest(for: id).status != .planned else { return false }
+        switch id {
+        case .homeLink, .homeControl, .homeAbilities: return HomeLink.isShown
+        case .companyLogos: return offersLogoDownload || vault.companyLogosOn
+        case .watch: return Self.offersWatch
+        case .placeLogos: return offersPlaceLogos
+        default: return true
+        }
+    }
+}

@@ -36,6 +36,36 @@ struct ConversationMenu: View {
     }
 }
 
+/// You, Private chats: what one is, and the way to start one.
+struct PrivateChatsPage: View {
+    @Environment(AppModel.self) private var model
+    /// Shows the conversation, once there is one.
+    let started: () -> Void
+
+    var body: some View {
+        Form {
+            Section {
+                Text(PrivateChatWords.goes)
+                Text(PrivateChatWords.sentLog)
+                Text(PrivateChatWords.changes)
+            }
+            .lookRows()
+            Section {
+                Button(model.privateChat == nil ? "Start a private chat" : "Back to the private chat") {
+                    model.startPrivateChat()
+                    started()
+                }
+                .accessibilityIdentifier("private-chat-start")
+            } footer: {
+                FooterText("Or say \u{201C}private chat\u{201D}.")
+            }
+            .lookRows()
+        }
+        .pushedTitle("Private chats")
+        .lookPage()
+    }
+}
+
 /// Puts the bar over a private chat, and says out loud for VoiceOver when one starts or ends.
 struct PrivateChatMark: ViewModifier {
     @Environment(AppModel.self) private var model

@@ -1,66 +1,13 @@
 import InglenookCore
 import SwiftUI
 
-// Around the house (design pass, 26 Dec 2026): a way in to the family's own features from Today.
-// They were found only under Settings, so the tab bar said Settings while you planned a day out.
-// Opened from here, each one is pushed on Today's own stack and stays in the Today tab; Settings
-// keeps its own way in. Which rows show is `AroundTheHouse`, in InglenookCore.
+// Around the house (design pass, 26 Dec 2026): the family's own features, listed from Home with what each is for. Each
+// is a place in Family too. Which are on Home is `AroundTheHouse`, in InglenookCore.
 //
-// Gift ideas never show a count, a name or a title here, and stay off the Board, the widget and
-// Siri. A bill's amount stays off its row too.
+// Gift ideas never show a count, a name or a title here, and stay out of Everyone, the widget and Siri. A bill's
+// amount stays off its row too.
 
-/// Today's foot: a row for each feature that is on or has something in it, then More. In a wide
-/// window it goes in the second column, beside the day, as `ReadingList` puts every section that
-/// isn't marked for the first.
-struct AroundTheHouseSection: View {
-    @Environment(AppModel.self) private var model
-    /// Days out is a sheet of its own, with its own bar, so Today presents it.
-    let openDaysOut: () -> Void
-
-    var body: some View {
-        let _ = model.tickMoments
-        let house = AroundTheHouse(model.aroundTheHouseState, now: Date(), calendar: .current)
-        Section {
-            ForEach(house.rows) { row in
-                HouseFeatureLink(feature: row.feature, value: row.value, openDaysOut: openDaysOut)
-            }
-            NavigationLink {
-                AroundTheHouseMoreView(features: house.more, openDaysOut: openDaysOut)
-            } label: {
-                SettingsRow("More", systemImage: "ellipsis", tint: .accentColor)
-            }
-            .accessibilityHint("Lists the rest, with what each is for")
-        } header: {
-            SectionHeader("Around the house")
-        }
-        .lookRows()
-    }
-}
-
-/// One feature's row, opening it within Today.
-private struct HouseFeatureLink: View {
-    let feature: HouseFeature
-    let value: String?
-    let openDaysOut: () -> Void
-
-    var body: some View {
-        if feature == .daysOut {
-            // A sheet with its own bar and Done, as from Today's More menu.
-            Button(action: openDaysOut) {
-                SettingsRow(feature.title, value: value, systemImage: feature.systemImage, tint: .accentColor)
-                    .foregroundStyle(Color.primary)
-            }
-        } else {
-            NavigationLink {
-                feature.destination
-            } label: {
-                SettingsRow(feature.title, value: value, systemImage: feature.systemImage, tint: .accentColor)
-            }
-        }
-    }
-}
-
-/// What More opens: the features not shown on Today, each with one line on what it is for.
+/// The features, each with one line on what it is for.
 struct AroundTheHouseMoreView: View {
     let features: [HouseFeature]
     let openDaysOut: () -> Void
@@ -87,7 +34,7 @@ struct AroundTheHouseMoreView: View {
                     }
                 }
             } footer: {
-                FooterText("Each is on Home, or under the line at its foot, once it is on or has something in it, unless you took it off there. Settings has them too.")
+                FooterText("Each is on Home, or under the line at its foot, once it is on or has something in it, unless you took it off there. Family has them too.")
             }
             .lookRows()
             if !model.vault.whatIUse.putAway.isEmpty {

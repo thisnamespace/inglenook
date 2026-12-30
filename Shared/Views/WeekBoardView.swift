@@ -1,7 +1,7 @@
 import InglenookCore
 import SwiftUI
 
-/// The Board's week: seven columns where they fit, an iPad, a Mac or a turned iPhone, and a day
+/// Calendar's week: seven columns where they fit, an iPad, a Mac or a turned iPhone, and a day
 /// under a day where they don't, on an upright iPhone and at the largest text sizes. Everyone has
 /// their colour, and every event says whose it is in words too.
 ///
@@ -14,6 +14,9 @@ struct WeekBoardView: View {
     /// The page's width, which decides columns or a list.
     let width: CGFloat
     let now: Date
+    /// Opens an event to read. With it the week is yours, and holds what you marked Only me. Without it, it is a
+    /// week anyone in the room may see.
+    var open: ((FamilyEvent) -> Void)?
     @State private var offset = 0
     /// The week's events, read live as it is shown and held only while it is.
     @State private var events: [FamilyEvent] = []
@@ -52,7 +55,7 @@ struct WeekBoardView: View {
                     return order.earlier.contains(day.date) ? 0.5 : 1
                 }) {
                     ForEach(week.days) { day in
-                        WeekColumn(day: day, past: order.earlier.contains(day.date), clashes: clashes)
+                        WeekColumn(day: day, past: order.earlier.contains(day.date), clashes: clashes, open: open)
                     }
                 }
             } else {
@@ -97,7 +100,7 @@ struct WeekBoardView: View {
     @ViewBuilder private func dayCards(_ days: [WeekBoard.Day], clashes: [Clash]) -> some View {
         ForEach(WeekBoard.cards(days), id: \.[0].id) { card in
             if card.count == 1, let day = card.first, !day.isEmpty {
-                WeekDaySection(day: day, now: now, clashes: clashes)
+                WeekDaySection(day: day, now: now, clashes: clashes, open: open)
             } else {
                 EmptyDaysCard(days: card)
             }
@@ -107,7 +110,7 @@ struct WeekBoardView: View {
     private func read(_ days: [Date]) {
         guard calendarOn, let first = days.first, let last = days.last,
               let end = Calendar.current.date(byAdding: .day, value: 1, to: last) else { return events = [] }
-        events = model.eventsForOthers(from: first, to: end)
+        events = open == nil ? model.eventsForOthers(from: first, to: end) : model.events(from: first, to: end)
     }
 
     private var title: String {
@@ -153,6 +156,7 @@ private struct WeekColumn: View {
     let day: WeekBoard.Day
     let past: Bool
     let clashes: [Clash]
+    let open: ((FamilyEvent) -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -170,13 +174,32 @@ private struct WeekColumn: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityLabel((day.isToday ? "Today, " : "") + day.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
             WeatherLine(day: day.date).font(.caption)
-            ForEach(day.events) { WeekEventCard(event: $0, day: day.date, clashes: clashes) }
+            ForEach(day.events) { event in
+                OpensFromWeek(event: event, open: open) { WeekEventCard(event: event, day: day.date, clashes: clashes) }
+            }
             WeekExtras(day: day, font: .caption)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .padding(8)
         .background(past ? Color.clear : Surface.card, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// An event in the week: a button where a tap opens it, and only words where it doesn't.
+private struct OpensFromWeek<Line: View>: View {
+    let event: FamilyEvent
+    let open: ((FamilyEvent) -> Void)?
+    @ViewBuilder let line: Line
+
+    var body: some View {
+        if let open {
+            Button { open(event) } label: { line.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens it")
+        } else {
+            line.accessibilityAddTraits(.isStaticText)
+        }
     }
 }
 
@@ -209,7 +232,6 @@ private struct WeekEventCard: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel("\(time), \(event.title), \(name)" + (clash ? ", clashes" : ""))
     }
 }
@@ -219,6 +241,7 @@ private struct WeekDaySection: View {
     let day: WeekBoard.Day
     let now: Date
     let clashes: [Clash]
+    let open: ((FamilyEvent) -> Void)?
 
     var body: some View {
         BoardSection((day.isToday ? "Today, " : "") + day.date.formatted(.dateTime.weekday(.wide).day().month(.wide))) {
@@ -226,8 +249,9 @@ private struct WeekDaySection: View {
                 WeatherLine(day: day.date).font(.subheadline)
                 ForEach(day.events) { event in
                     if event.id != day.events.first?.id { Divider() }
-                    DayEventLine(event: event, now: now, scale: .list, clashes: clashes, day: day.date)
-                        .accessibilityAddTraits(.isStaticText)
+                    OpensFromWeek(event: event, open: open) {
+                        DayEventLine(event: event, now: now, scale: .list, clashes: clashes, day: day.date)
+                    }
                 }
                 WeekExtras(day: day, font: .subheadline)
             }

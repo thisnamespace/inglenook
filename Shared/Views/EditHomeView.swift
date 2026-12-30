@@ -94,12 +94,16 @@ struct EditHomeView: View {
             } header: {
                 SectionHeader("More to add")
             } footer: {
-                FooterText("Taken off home, each is still in Settings, the tabs, or All beside Around the house.")
+                FooterText("Taken off home, each is still in Calendar or Family.")
             }
             .lookRows()
 
-            Section { WhatIUseSettingsRow() } footer: {
-                FooterText("What you want a hand with. The rest is out of sight, here too.")
+            Section {
+                WhatIUseSettingsRow()
+                NavigationLink { ExtraSupportView() } label: { ValueRow("Extra support", value: model.extraSupport.isOn ? "On" : "Off") }
+                    .accessibilityIdentifier("edit-home-support")
+            } footer: {
+                FooterText("What you want a hand with. The rest is out of sight, here too. Extra support is more help with remembering and starting things.")
             }
             .lookRows()
 

@@ -24,55 +24,7 @@ struct DockedBoardSettingsRow: View {
     }
 }
 
-extension View {
-    /// The Board's own button for it, on an iPad.
-    func offersDockedBoard() -> some View {
-        modifier(OffersDockedBoard())
-    }
-}
-
-private struct OffersDockedBoard: ViewModifier {
-    #if os(iOS)
-    @State private var showing = false
-    #endif
-
-    func body(content: Content) -> some View {
-        #if os(iOS)
-        content
-            .toolbar {
-                if AppModel.offersDockedBoard {
-                    ToolbarItem {
-                        Button {
-                            showing = true
-                        } label: {
-                            Label("Show the Board as a screen", systemImage: "ipad.landscape")
-                        }
-                    }
-                }
-            }
-            .sheet(isPresented: $showing) { DockedBoardSheet() }
-        #else
-        content
-        #endif
-    }
-}
-
 #if os(iOS)
-private struct DockedBoardSheet: View {
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            DockedBoardSettingsView()
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Close") { dismiss() }
-                    }
-                }
-        }
-    }
-}
-
 struct DockedBoardSettingsView: View {
     @Environment(AppModel.self) private var model
 

@@ -5,24 +5,6 @@ import SwiftUI
 // Health holds beside them, for the adult whose device this is. Off until they start one. Drawn from what
 // Health answers as it opens. Never on the Board or a widget.
 
-/// The way in, among the features in Settings. Apple Health is on iPhone and iPad, so it isn't there on a Mac.
-struct HealthPlanSettingsRow: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        #if os(iOS)
-        NavigationLink {
-            HealthPlanView()
-        } label: {
-            SettingsRow("Health plan", value: !model.planOn ? "Off" : model.vault.healthPlan.paused ? "Paused" : "On",
-                        systemImage: "heart.text.square", tint: .accentColor)
-        }
-        #else
-        EmptyView()
-        #endif
-    }
-}
-
 /// The home day's card: the week in a line. Nothing with no plan, or while it is paused.
 struct HomePlanCard: View {
     @Environment(AppModel.self) private var model

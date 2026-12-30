@@ -358,12 +358,6 @@ struct ProfileEditor: View {
 
             if profile.stage == .child { RoutineSection(profile: profile) }
 
-            PersonOutingsSection(person: profileID)
-
-            PersonCollectionsSection(profile: profile)
-
-            PersonWishesSection(profile: profile)
-
             Section {
                 TextField("Such as gets tired after 2 hours", text: $notes, axis: .vertical)
                     .onChange(of: notes) { _, value in

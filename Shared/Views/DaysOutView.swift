@@ -1,14 +1,14 @@
 import InglenookCore
 import SwiftUI
 
-// Days out that learn (Michael, 26 Dec 2026), from Home's More menu: who is going, when, and up to three whole
+// Days out that learn (Michael, 26 Dec 2026), a place in Family: who is going, when, and up to three whole
 // days that suit exactly those people (30 Dec 2026; `DayOutViews.swift`), or something small.
 
 struct DaysOutView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// Shown as a sheet, with its own bar and Done. Pushed, as Settings does, it has only Back.
+    /// Shown as a sheet, with its own bar and Done. Pushed, as Family does, it has only Back.
     let inSheet: Bool
     @State private var start: Date
     @State private var end: Date
@@ -90,6 +90,11 @@ struct DaysOutView: View {
                     ValueRow("Days out so far", value: "\(model.vault.outings.outings.count)")
                 }
                 NavigationLink("What have you noticed?") { NoticedView() }
+                // At home, it is offered among the answers as well.
+                NavigationLink("Things to make") { CraftsView() }
+                    .accessibilityIdentifier("days-out-crafts")
+                NavigationLink("Where home is, how far and how much") { DaysOutChoicesView() }
+                    .accessibilityIdentifier("days-out-choices")
             } footer: {
                 FooterText(model.vault.outings.mayAskWhatWasNoticed
                            ? "Ideas get better as you say how each day went. It stays on this device, unless you tap Send in What have you noticed?, which never sends a name."
@@ -547,6 +552,15 @@ private struct OutingForm: View {
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 480)
         #endif
+    }
+}
+
+/// Days out, its choices: the town ideas start from, how far you'll go and what to spend.
+struct DaysOutChoicesView: View {
+    var body: some View {
+        Form { DaysOutSection() }
+            .pushedTitle("Home and days out")
+            .lookPage()
     }
 }
 

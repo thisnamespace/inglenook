@@ -3,22 +3,11 @@ import SwiftUI
 
 // Conversation first (Michael, 26 Dec 2026; docs/plans/conversation-first.md, steps 1 to 3): one
 // home screen with the conversation and, beside it, the stage showing what it is about. It is the first
-// tab for everyone, in place of Today and Ask, with no switch (Michael, 29 Dec 2026). The Lock Screen
+// tab for everyone, with no switch (Michael, 29 Dec 2026). The Lock Screen
 // control and widgets opening it (step 4) are not built.
 
-/// Whether the home screen shows in place of Today, and what a screenshot asks the stage to show.
+/// What a screenshot asks Home to show.
 enum ConversationHome {
-    /// Always, but for a debug run that asked otherwise with "-InglenookConversationFirst NO", and for UI
-    /// tests that don't ask: most were written for the Today and Ask tabs, and move over one by one.
-    static let isOn: Bool = {
-        #if DEBUG
-        if let asked = argument(after: "-InglenookConversationFirst") { return ["yes", "true", "1"].contains(asked.lowercased()) }
-        return !ProcessInfo.processInfo.arguments.contains("-InglenookUITestMode")
-        #else
-        return true
-        #endif
-    }()
-
     #if DEBUG
     /// "-InglenookStageShow meals" (or "day:tomorrow", "person:Ella", any name from
     /// `StageView.names`) opens the stage on that view in UI test mode, for a screenshot with no taps.
@@ -39,7 +28,7 @@ enum ConversationHome {
 /// The home screen: the stage and the conversation. Stage on the left and conversation on the right
 /// when wide, as on a call. On an iPhone the conversation has the screen, with the stage as a slim strip
 /// over it that opens to the whole of it (Michael, 27 Dec 2026: half each left neither enough room). It
-/// opens on the day, which has a Talk button of its own, so the conversation is a choice and not where
+/// opens on the day, over the bar to ask or tell Inglenook, so the conversation is a choice and not where
 /// you have to go (Michael, 29 Dec 2026: `HomeTalk`).
 /// At the largest text sizes it is one at a time, with a clear switch between them. A change waits
 /// with its Confirm in the conversation; the stage beside it only marks it, so it isn't asked twice.
@@ -178,7 +167,7 @@ struct ConversationHomeView: View {
         showsStage = false
     }
 
-    /// An iPhone: the day with its Talk button, or the conversation with the day as a strip over it.
+    /// An iPhone: the day with its bar, or the conversation with the day as a strip over it.
     /// One at a time, and not one behind the other: VoiceOver could reach what was covered (audit, 29 Dec
     /// 2026), and two of them would both take what the microphone heard. The model holds the thread and
     /// the question being typed, so nothing is lost by going between them.
@@ -194,11 +183,16 @@ struct ConversationHomeView: View {
         .animation(.snappy, value: stageOpen)
     }
 
-    /// The day, or whatever the stage shows, over the Talk button. A change is confirmed here, since the
+    /// The day, or whatever the stage shows, over the bar. A change is confirmed here, since the
     /// conversation isn't on show.
     private func day(openConversation: @escaping () -> Void) -> some View {
-        StagePane(follower: $follower) { HomeTalkBar(isHome: true, openConversation: openConversation) }
-            .environment(\.conversationIsBeside, false)
+        // Under the stack, so a page opened from the day has the bar as well.
+        OverTheBar {
+            StagePane(follower: $follower) { EmptyView() }
+        } bar: {
+            HomeTalkBar(isHome: true, openConversation: openConversation)
+        }
+        .environment(\.conversationIsBeside, false)
     }
 
     /// The largest text sizes: one at a time. The conversation has the switch under its header.

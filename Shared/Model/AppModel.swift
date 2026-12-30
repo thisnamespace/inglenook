@@ -408,14 +408,19 @@ final class AppModel {
             vault = WhatIUseSeed.beforeSupports(vault)
             // Show tips switched off, to look at the quieter screens.
             if ProcessInfo.processInfo.arguments.contains("-InglenookHideTips") { vault.app.showTips = false }
-            // "-InglenookOpenTab Board" opens on that tab, so a screenshot of it needs no taps.
+            // "-InglenookOpenTab Family" opens on that tab, so a screenshot of it needs no taps. A place inside one
+            // works too, such as "To do", "Week" or "You", and so do the tabs there were before (`StartingPlace`).
             let arguments = ProcessInfo.processInfo.arguments
             if let flag = arguments.firstIndex(of: "-InglenookOpenTab"), flag + 1 < arguments.count,
-               let tab = AppTab.allCases.first(where: { $0.title == arguments[flag + 1] }) {
-                selectedTab = tab
+               let start = StartingPlace(named: arguments[flag + 1]) {
+                startingPlace = start
+                selectedTab = AppTab(start.place)
             }
-            // "-InglenookOpenSettings sent" opens that screen in Settings (see `SettingsScreen`).
-            if SettingsScreen.asked != nil { selectedTab = .settings }
+            // "-InglenookOpenSettings sent" opens that screen, on the tab it is in (see `SettingsScreen`).
+            if let asked = SettingsScreen.asked {
+                selectedTab = AppTab(asked.place)
+                startingPlace = asked.place == .you ? .you : nil
+            }
             // "-InglenookSeedSetUp" is the set-up guide gone through: three invented people, calendars
             // and reminders at Read only, the briefing at Counts only.
             if arguments.contains("-InglenookSeedSetUp") { vault = Self.seededAfterSetUp(vault) }
@@ -492,7 +497,9 @@ final class AppModel {
     /// The tab last in front. In memory only, and kept through a lock, so unlocking returns to it.
     /// Which tab was open says nothing about the family.
     var selectedTab = AppTab.today
-    /// Set by Today's summary line to open To do at what is overdue; To do puts it back. In memory only.
+    /// Test mode only: the place inside a tab a launch asked to begin on, until the window has it.
+    @ObservationIgnored var startingPlace: StartingPlace?
+    /// Set by the summary line in Calendar to open To do at what is overdue; To do puts it back. In memory only.
     var toDoShowsOverdue = false
     /// When Inglenook left the foreground with a grace before locking, on a clock that can't be set back.
     @ObservationIgnored private var leftForegroundAt: ContinuousClock.Instant?

@@ -666,32 +666,6 @@ private struct FoundBillsView: View {
     }
 }
 
-/// On Today: what is inside its notice, with no amounts. A tap opens the list.
-struct BillsTodaySection: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let _ = model.tickMoments
-        let lines = model.billsComingUp
-        StatementReminderSection()
-        if !lines.isEmpty {
-            Section {
-                ForEach(lines.prefix(3)) { line in
-                    NavigationLink { BillsView() } label: {
-                        Marked(PlaceFace(kind: line.kind, names: [line.text])) { Text(line.text) }
-                    }
-                }
-                if lines.count > 3 {
-                    NavigationLink("And \(lines.count - 3) more") { BillsView() }
-                }
-            } header: {
-                SectionHeader("Coming up")
-            }
-            .lookRows()
-        }
-    }
-}
-
 /// Settings, What Inglenook knows: Inglenook's own note on each bill or renewal, to clear (rule 6).
 struct BillsKnownSection: View {
     @Environment(AppModel.self) private var model

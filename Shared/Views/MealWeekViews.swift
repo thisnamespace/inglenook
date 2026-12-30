@@ -282,11 +282,6 @@ struct MealWeekView: View {
             Section {
                 if days.contains(where: { $0 >= today }) { NavigationLink("Put the week's shopping together") { WeekShopView(days: days.filter { $0 >= today }) } }
                 NavigationLink("Add what these meals need to the list") { GroceryBuildView() }
-                // Only once someone has switched tracking on, and only for the people this device shows.
-                if !model.trackedPeople.isEmpty {
-                    NavigationLink("Tracking for this week") { TrackingWeekView(days: days) }
-                }
-                if model.foodPhotosOn { NavigationLink("Log a meal from a photo") { FoodPhotosView() } }
             }
             .lookRows()
 
@@ -315,6 +310,10 @@ struct MealWeekView: View {
                 ToolbarItem(placement: .primaryAction) {
                     Button("This week") { offset = 0 }
                 }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink { MealsSettingsView() } label: { Label("Recipes and choices", systemImage: "book") }
+                    .accessibilityIdentifier("meals-choices")
             }
         }
         .sheet(item: $adding) { new in

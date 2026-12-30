@@ -47,7 +47,7 @@ struct GroceryListView: View {
     @State private var newItem = ""
 
     var body: some View {
-        let list = model.meals.list
+        let list = model.meals.list, left = list.items.filter { !$0.ticked }.count
         Form {
             Section {
                 InlineAddRow(prompt: "Add an item, such as loo roll", fieldLabel: "Item to add",
@@ -128,6 +128,8 @@ struct GroceryListView: View {
             }
             .lookRows()
 
+            ShoppingChoicesSection()
+
             if model.meals.pantry.isOn {
                 Section {
                     NavigationLink { WhatWeHaveView() } label: { ValueRow("What we have in", value: WhatWeHaveView.count(model.meals.pantry)) }
@@ -138,6 +140,7 @@ struct GroceryListView: View {
             }
         }
         .pushedTitle("Shopping list")
+        .navigationSubtitle(left == 0 ? "" : "\(left) to get")
         .scrollDismissesKeyboard(.immediately)
         // A tap for an item ticked off, not for one put back or cleared.
         .sensoryFeedback(trigger: list.bought.count) { before, after in after > before ? .success : nil }
@@ -154,6 +157,28 @@ struct GroceryListView: View {
         guard !name.isEmpty else { return }
         model.setMeals { $0.list.add(name, reason: .added(by: nil)) }
         newItem = ""
+    }
+}
+
+/// The list's own choices, at its foot: where you shop, lists joined to it, and what is in a packet.
+private struct ShoppingChoicesSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let joined = model.meals.outsideLists.filter { $0.access != .off }, labels = model.meals.labels.count
+        Section {
+            NavigationLink { ShopsSettingsView() } label: {
+                ValueRow("Shops", value: model.meals.shops.shops.isEmpty ? "None" : String(model.meals.shops.shops.count))
+            }
+            .accessibilityIdentifier("shopping-shops")
+            NavigationLink { OutsideListsView() } label: {
+                ValueRow("Add by voice", value: joined.isEmpty ? "Off" : joined.map(\.kind.label).joined(separator: ", "))
+            }
+            .accessibilityIdentifier("shopping-by-voice")
+            NavigationLink { FoodLabelsView() } label: { ValueRow("Food labels", value: labels > 0 ? String(labels) : model.foodLabelsOn ? "On" : "Off") }
+                .accessibilityIdentifier("shopping-labels")
+        }
+        .lookRows()
     }
 }
 

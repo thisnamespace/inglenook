@@ -1,17 +1,18 @@
 import InglenookCore
 import SwiftUI
 
-/// Opens one of Settings' inner screens as the app starts, since a screenshot can't tap. Only
+/// Opens a page inside Calendar, Family, Settings or You as the app starts, since a screenshot can't tap. Only
 /// with "-InglenookUITestMode -InglenookOpenSettings <name>", in the throwaway vault a UI test
-/// runs with (rule 7). The names:
+/// runs with (rule 7). They were all in Settings once, so the names say so, and each opens where the page is now
+/// (`place`). The names:
 ///
 /// - `brain`, `connections` (or `grants`), `skills`
 /// - `sent`, `knows`, `done` (Done without asking), `madebyai`
-/// - `keep`, `help`, `device`: no screen of their own, so Settings opens scrolled to Keep
-///   conversations for, to Help (Show tips and Set-up guide) or to This device
+/// - `keep` (Privacy, with Keep conversations for), `help`, `device` (Lock), `screens`, `privacy`
 /// - `people`, `briefing` (or `lock`), `checkins`, `meals`, `weeknames`, `travel`, `support`, `voice`
 /// - a source by its id, which opens its screen in Connections: `calendars`, `reminders`,
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
+/// - `healthhome` (Health in Family), `tidyup`, `person` (Percy's page, or the first person's), `yourhealth`
 /// - screens opened from elsewhere, for the design review's shots: `bills`, `months` (with "-InglenookSeedMonths"), `stars`, `starshistory`,
 ///   `chores` (Percy's), `daysout` (with "-InglenookSeedDayOut" for whole days, `DayOutSeed`), `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
 ///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `findpictures`, `fixcollection`, `checkprices` and `collectionnames` (their sheets over the first collection, with "-InglenookSeedPictures", see `CollectionJobSeed`), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlist` and `wish` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed, `maildates` and `mailcleanup` (with "-InglenookSeedMail"), `dockedboard` (iPad), `whatwehave`, `plandinners` (both with "-InglenookSeedPantry"), `aims`, `aim` (the first, with "-InglenookSeedAims"), `newaim` (the form), `stepstogether` (with "-InglenookSeedSteps"), `house`, `laundry`, `replace`, `bins` and `taketurns` (with "-InglenookSeedHouse", see `HouseSeed`), `clothes`, `stillfits`, `storedclothes`, `ways`, `way` (the first) and `newway` (with "-InglenookSeedWays", see `WaysSeed`). Use with "-InglenookSeedBoard" and
@@ -25,7 +26,8 @@ import SwiftUI
 enum SettingsScreen: Hashable {
     case brain, connections, skills
     case sent, knows, done, madeByAI
-    case keep, help, device
+    case keep, help, device, screens, privacy
+    case health, tidyUp, person, yourHealth
     case people, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
     case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, findPictures, fixCollection, checkPrices, collectionNames, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan, usualBuys, recipe, dish, brainDump, breakDown, wishes, wishList, wish, dockedBoard, whatWeHave, planDinners, homeLinkNext, homeControl, homeAutomations
@@ -92,7 +94,7 @@ enum SettingsScreen: Hashable {
     /// "What shall we eat?", with "-InglenookSeedFavourites", and the week's shopping. `cookerybook` is Recipes, whose
     /// sheet opens by itself with "-InglenookSeedRecipePages", and `pastelist` is a list pasted, ready to look over.
     case whatToEat, favourites, pasteList, cookeryBook, weekShop
-    /// Every screen, to look through. `whatiuse` is the short set-up over it, as the sheet it is, with "-InglenookSeedUse days,meals" for
+    /// Family, where the search finds every screen. `whatiuse` is the short set-up over Help, as the sheet it is, with "-InglenookSeedUse days,meals" for
     /// what was chosen.
     case findSetting, whatIUse
     /// The set-up guide over it, as the sheet it is: its list of answers, or the question "-InglenookWalkThroughStep" names.
@@ -110,6 +112,12 @@ enum SettingsScreen: Hashable {
         case "keep": self = .keep
         case "help": self = .help
         case "device": self = .device
+        case "screens": self = .screens
+        case "privacy": self = .privacy
+        case "healthhome": self = .health
+        case "tidyup": self = .tidyUp
+        case "person": self = .person
+        case "yourhealth": self = .yourHealth
         case "people": self = .people
         case "briefing", "lock": self = .briefing
         case "checkins": self = .checkIns
@@ -281,13 +289,18 @@ enum SettingsScreen: Hashable {
         #endif
     }
 
-    /// The row in Settings' own list to scroll to, for a part of it that has no screen.
-    var row: String? {
+    /// The tab it is in, or You.
+    var place: MainPlace {
         switch self {
-        case .keep: "keep-conversations"
-        case .help: "show-tips"
-        case .device: "lock-when-you-leave"
-        default: nil
+        case .weekNames: .calendar
+        case .device, .briefing, .travel, .ways, .way, .newWay, .support, .voice, .look, .editHome, .evenings, .newsHeadlines, .thenPlay,
+             .nextWeek, .nextWeekAsk, .nextWeekOffers, .nextWeekHard, .yourHealth: .you
+        case .brain, .connections, .skills, .sent, .knows, .done, .madeByAI, .keep, .help, .screens, .privacy, .people, .source, .visitors, .visitor,
+             .onlyMe, .shield, .webSearch, .devices, .family, .familyKey, .dockedBoard, .outsidePlaces, .spending, .spendingLimits, .spendingDay,
+             .modelSizes, .sizeCheck, .emails, .emailsFound, .companyLogosSites, .bundledLogos, .whatIUse, .setUpGuide,
+             .homeLinkNext, .spokenAtHome, .fromHome, .fromHomeRead, .fromHomeChange, .homePeople,
+             .familyChats, .familyChat, .familyChatOption, .familyChatStart, .familyChatAbout: .settings
+        default: .family
         }
     }
 
@@ -300,7 +313,19 @@ enum SettingsScreen: Hashable {
         case .knows: KnowsView()
         case .done: ActionLogView()
         case .madeByAI: MadeByAIView()
-        case .keep, .help, .device: EmptyView()
+        case .keep, .privacy: PrivacySettingsView()
+        case .help: HelpSettingsView()
+        case .device: LockSettingsView()
+        case .screens:
+            #if os(iOS)
+            ScreensSettingsView()
+            #else
+            EmptyView()
+            #endif
+        case .health: HealthHomeView()
+        case .tidyUp: TidyUpView()
+        case .person: FirstPersonScreen()
+        case .yourHealth: YourHealthView()
         case .people: PeopleView()
         case .briefing: BriefingSettingsView()
         case .checkIns: CheckInsSettingsView()
@@ -427,7 +452,7 @@ enum SettingsScreen: Hashable {
         case .brainDump: BreakDownShot(dump: true)
         case .breakDown: BreakDownShot(dump: false)
         case .editHome: EditHomeView()
-        case .findSetting: FindSettingView()
+        case .findSetting: EmptyView()
         case .whatIUse: WhatIUseShot()
         case .setUpGuide: SetUpGuideShot()
         case .devices: OwnDevicesView()
@@ -593,34 +618,55 @@ private struct CollectionJobScreen: View {
     }
 }
 
-/// Opens the screen a test asked for, once, the first time Settings shows.
-private struct OpensAskedSettingsScreen: ViewModifier {
+/// Opens the page a test asked for, once, the first time the place it is in shows.
+private struct OpensAskedScreen: ViewModifier {
     @Environment(AppModel.self) private var model
+    let place: MainPlace
     @State private var opened: SettingsScreen?
     @State private var looked = false
 
     func body(content: Content) -> some View {
-        ScrollViewReader { proxy in
-            content
-                .navigationDestination(item: $opened) { $0.destination }
-                .onAppear {
-                    guard !looked else { return }
-                    looked = true
-                    guard model.isUITest, let asked = SettingsScreen.asked else { return }
-                    if let row = asked.row {
-                        proxy.scrollTo(row, anchor: .top)
-                    } else {
-                        opened = asked
-                    }
-                }
-        }
+        content
+            .navigationDestination(item: $opened) { $0.destination }
+            .onAppear {
+                guard !looked else { return }
+                looked = true
+                // Family's own front page is what `findsetting` asks for.
+                guard model.isUITest, let asked = SettingsScreen.asked, asked.place == place, asked != .findSetting else { return }
+                opened = asked
+            }
     }
 }
 
 extension View {
-    /// In test mode, opens the Settings screen named after "-InglenookOpenSettings".
-    func opensAskedSettingsScreen() -> some View {
-        modifier(OpensAskedSettingsScreen())
+    /// In test mode, opens the page named after "-InglenookOpenSettings" if it is in this place.
+    func opensAskedScreen(in place: MainPlace) -> some View {
+        modifier(OpensAskedScreen(place: place))
+    }
+}
+
+/// The short set-up as the sheet it is, over Help, for a shot and for a test.
+private struct WhatIUseShot: View {
+    @State private var showing = false
+
+    var body: some View {
+        HelpSettingsView()
+            .task {
+                // A sheet opened as the tabs appear is sometimes dropped.
+                try? await Task.sleep(for: .seconds(0.7))
+                showing = true
+            }
+            .sheet(isPresented: $showing) { WhatIUseView().talksInFront() }
+    }
+}
+
+/// Percy's page, or the first person's, for a shot.
+private struct FirstPersonScreen: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let people = model.vault.profiles.people
+        if let person = people.first(where: { $0.name == "Percy" }) ?? people.first { PersonPage(personID: person.id) }
     }
 }
 

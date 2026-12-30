@@ -2,15 +2,8 @@ import InglenookCore
 import SwiftUI
 
 // The house (30 Dec 2026): what runs out, what needs replacing, where the washing dries, and little jobs to pick
-// from. Reached from Settings, and shown on home as one small card only when there is something to say. Everything on
+// from. A place in Family, and shown on home as one small card only when there is something to say. Everything on
 // it can be said in the conversation as well.
-
-/// The way in, in Settings.
-struct HouseSettingsRow: View {
-    var body: some View {
-        NavigationLink { HouseView() } label: { SettingsRow("The house", systemImage: "washer", tint: .accentColor) }
-    }
-}
 
 /// A sheet over the house's screen.
 enum HouseSheet: Identifiable {
@@ -35,6 +28,11 @@ struct HouseView: View {
     var body: some View {
         let house = model.vault.house
         List {
+            // The rooms at home, once the home is linked and may be asked to do things. Hidden in a normal build.
+            if HomeLink.isShown, model.vault.homeControlOn {
+                Section { NavigationLink { HomeControlView() } label: { ValueRow("Rooms", value: "Lights, heating and locks") } }
+                    .lookRows()
+            }
             runningSection(house)
             replacingSection(house)
             Section {

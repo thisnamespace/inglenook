@@ -114,7 +114,7 @@ extension View {
     }
 }
 
-/// Settings, Look: a card for each look with a small preview, and Hear it for the two voices it
+/// You, Look and voice: a card for each look with a small preview, and Hear it for the two voices it
 /// suggests, a woman's and a man's. Choosing a look that suggests a voice asks once whether to use
 /// one of them too, and nothing changes the voice without that tap.
 struct LookSettingsView: View {
@@ -166,7 +166,7 @@ struct LookSettingsView: View {
                 .lookRows()
             }
         }
-        .navigationTitle("Look")
+        .pushedTitle("Look and voice")
         .confirmationDialog("Use its voice too?", isPresented: Binding(
             get: { asking != nil },
             set: { if !$0 { asking = nil } }), titleVisibility: .visible, presenting: asking) { look in

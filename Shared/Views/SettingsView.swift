@@ -157,368 +157,6 @@ struct ConnectionsView: View {
     }
 }
 
-struct SettingsView: View {
-    @Environment(AppModel.self) private var model
-    @State private var confirmErase = false
-    @State private var showGuide = false
-    /// A shorter time chosen for conversations, waiting for a yes because it deletes some.
-    @State private var shorter: ConversationKeep?
-
-    var body: some View {
-        // What this person has a hand with. The rest is under Find a setting, in Help.
-        let use = model.vault.whatIUse, servers = model.vault.allowedServers
-        NavigationStack {
-            Form {
-                Section {
-                    NavigationLink {
-                        BrainSettingsView()
-                    } label: {
-                        SettingsRow("Brain", value: brainSummary, systemImage: "brain", tint: .accentColor)
-                    }
-                    NavigationLink {
-                        ConnectionsView()
-                    } label: {
-                        SettingsRow("Connections", value: connectionsSummary, systemImage: "switch.2", tint: .accentColor)
-                    }
-                    NavigationLink {
-                        SkillsView()
-                    } label: {
-                        SettingsRow("Skills", value: skillsSummary, systemImage: "list.bullet.rectangle", tint: .accentColor)
-                    }
-                } header: {
-                    SectionHeader("Brain and connections")
-                } footer: {
-                    // About the brain only, and true whichever brain is chosen. The Sent log is the row below.
-                    FooterText(BrainSends.line(for: model.vault.brainsInUse) { model.vault.brainKey(for: $0) != nil })
-                }
-                .lookRows()
-
-                // Second, so the screens that let you see, correct and delete are in reach without a
-                // scroll. The Sent log is first: the line above this section points to it.
-                Section {
-                    // Brass: the record of what left this device (brand.md).
-                    NavigationLink {
-                        LedgerView()
-                    } label: {
-                        SettingsRow("Sent log", systemImage: "arrow.up.right", tint: Brand.brass)
-                    }
-                    NavigationLink {
-                        KnowsView()
-                    } label: {
-                        SettingsRow("What Inglenook knows", systemImage: "book.closed", tint: .accentColor)
-                    }
-                    if use.uses(.money) || model.vault.moneyLock != nil {
-                        NavigationLink {
-                            MoneyLockView()
-                        } label: {
-                            SettingsRow("Money lock", value: model.moneyLockLabel, systemImage: "lock", tint: .accentColor)
-                        }
-                    }
-                    #if os(iOS)
-                    if use.uses(.money) || model.savingPayments {
-                        NavigationLink {
-                            SavePaymentsView()
-                        } label: {
-                            SettingsRow("Save payments as you spend", value: model.savingPayments ? "On" : "Off", systemImage: "creditcard", tint: .accentColor)
-                        }
-                    }
-                    NavigationLink {
-                        EmailsThatMatterView()
-                    } label: {
-                        SettingsRow("Emails that matter", systemImage: "envelope", tint: .accentColor)
-                    }
-                    #endif
-                    NavigationLink {
-                        MadeByAIView()
-                    } label: {
-                        SettingsRow("Made by AI", value: model.vault.madeByAI.waiting.isEmpty ? nil : "\(model.vault.madeByAI.waiting.count) to check",
-                                    systemImage: "sparkles", tint: .accentColor)
-                    }
-                    NavigationLink {
-                        ActionLogView()
-                    } label: {
-                        SettingsRow("Done without asking", systemImage: "clock.arrow.circlepath", tint: .accentColor)
-                    }
-                    // How long Ask's conversation lasts across a lock (Michael's decision, 24 Dec 2026).
-                    // The label is its own text, so it grows and wraps: a menu picker's own label
-                    // measured 0 points high at an accessibility text size in the audit. The picker
-                    // keeps the name too, so its button says what it changes.
-                    LabeledContent {
-                        Picker("Keep conversations for", selection: Binding(
-                            get: { model.vault.app.keepConversations },
-                            set: { keep in
-                                // A shorter time deletes what is older, so it says how many first.
-                                if model.vault.conversations.wouldGo(keeping: keep, now: Date()) > 0 { shorter = keep } else { model.setKeepConversations(keep) }
-                            })) {
-                            ForEach(ConversationKeep.allCases) { Text($0.label).tag($0) }
-                        }
-                        .labelsHidden()
-                    } label: {
-                        Text("Keep conversations for")
-                    }
-                    .id(SettingsScreen.keep.row)
-                    .confirmationDialog("Delete older conversations?", isPresented: Binding(get: { shorter != nil }, set: { if !$0 { shorter = nil } }),
-                                        titleVisibility: .visible, presenting: shorter) { keep in
-                        Button("Keep for \(keep.label.lowercased()), and delete \(model.vault.conversations.wouldGo(keeping: keep, now: Date()))", role: .destructive) {
-                            model.setKeepConversations(keep)
-                        }
-                    } message: { _ in
-                        Text("Past conversations older than that go now, and can't be put back.")
-                    }
-                } header: {
-                    SectionHeader("Privacy")
-                } footer: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        FooterText(model.vault.app.keepConversations.footer)
-                        if servers.isEmpty { FooterText("Inglenook may not contact any server right now.") }
-                    }
-                }
-                .lookRows()
-
-                // Each host on a row of its own, never in a footer, where iOS may hyphenate one into
-                // a different address (Michael's answer 97, 27 Dec 2026).
-                if !servers.isEmpty {
-                    Section {
-                        ForEach(servers.hosts, id: \.self) { HostRow(host: $0) }
-                        ForEach(servers.sites, id: \.self) { Text($0).fixedSize(horizontal: false, vertical: true) }
-                    } header: {
-                        SectionHeader("The only servers Inglenook may contact")
-                    }
-                    .lookRows()
-                }
-
-                #if os(macOS)
-                Section {
-                    Toggle("Let AI apps on this Mac use Inglenook", isOn: Binding(
-                        get: { model.vault.localConnectorEnabled },
-                        set: { on in model.update { $0.localConnectorEnabled = on } }))
-                    // Plain text: the Mac flow test reads this row as it stands.
-                    Text(connectorStatus).foregroundStyle(Brand.inkMuted)
-                    NavigationLink("Connect Claude Desktop") { ConnectorHelpView() }
-                } header: {
-                    SectionHeader("AI apps on this Mac")
-                } footer: {
-                    FooterText("Claude Desktop, or any app that supports MCP connectors, can then read the sources switched on in Settings, Connections, each at its cloud brain setting, using your normal plan. Anything it proposes waits for you on Home. It only works while Inglenook is open and unlocked.")
-                }
-                .lookRows()
-                #endif
-
-                // The people, apart from the features below.
-                Section {
-                    // No value, so the row reads as People alone.
-                    NavigationLink {
-                        PeopleView()
-                    } label: {
-                        SettingsRow("People", systemImage: "person.2", tint: .accentColor)
-                    }
-                } header: {
-                    SectionHeader("Family")
-                }
-                .lookRows()
-
-                if HomeLink.isShown { HomeLinkSettingsSection() }
-
-                Section {
-                    WhatIUseSettingsRow()
-                    NavigationLink {
-                        BriefingSettingsView()
-                    } label: {
-                        SettingsRow("Briefing", value: model.vault.briefing.level.label, systemImage: "sun.horizon", tint: .accentColor)
-                    }
-                    if use.uses(.remembering) || !model.checkIns.isEmpty {
-                        NavigationLink {
-                            CheckInsSettingsView()
-                        } label: {
-                            SettingsRow("Check-ins", value: model.checkIns.isEmpty ? "None" : String(model.checkIns.count),
-                                        systemImage: "checkmark.bubble", tint: .accentColor)
-                        }
-                    }
-                    if use.uses(.meals) {
-                        NavigationLink {
-                            MealsSettingsView()
-                        } label: {
-                            SettingsRow("Meals", value: RecipesView.count(model.meals.recipes.count), systemImage: "fork.knife", tint: .accentColor)
-                        }
-                    }
-                    if use.uses(.house) { HouseSettingsRow() }
-                    if use.uses(.money) {
-                        NavigationLink {
-                            MoneyView()
-                        } label: {
-                            SettingsRow("Money", systemImage: "sterlingsign.circle", tint: .accentColor)
-                        }
-                    }
-                    if use.uses(.myself) { HealthPlanSettingsRow() }
-                    if use.uses(.days) {
-                        NavigationLink {
-                            WeekNamesView()
-                        } label: {
-                            SettingsRow("Week names", value: model.weekName(on: Date()) ?? "Off", systemImage: "calendar", tint: .accentColor)
-                        }
-                    }
-                    if use.uses(anyOf: SettingsPlace.travel.areas) {
-                        NavigationLink {
-                            TravelSettingsView()
-                        } label: {
-                            SettingsRow("Travel", value: model.vault.travel.usualMode.label, systemImage: "car", tint: .accentColor)
-                        }
-                    }
-                    if use.uses(anyOf: SettingsPlace.extraSupport.areas) {
-                        NavigationLink {
-                            ExtraSupportView()
-                        } label: {
-                            SettingsRow("Extra support", value: model.extraSupport.isOn ? "On" : "Off",
-                                        systemImage: "hand.raised", tint: .accentColor)
-                        }
-                    }
-                } header: {
-                    SectionHeader("Features")
-                }
-                .lookRows()
-
-                // In a section of their own, so they are not looked for under This device.
-                Section {
-                    // The short how-to lines under lists. What says where something goes stays.
-                    Toggle("Show tips", isOn: Binding(
-                        get: { model.vault.app.showTips },
-                        set: { on in model.update { $0.app.showTips = on } }))
-                    .id(SettingsScreen.help.row)
-                    // Every screen, whether or not it is on this page.
-                    NavigationLink("Find a setting") { FindSettingView() }
-                    // Who is in the family, what shows while locked and the rest, a question to a screen, as it is set now.
-                    Button("Set-up guide") { showGuide = true }
-                    // The version, and the notices for the voice model and its dictionaries.
-                    NavigationLink("About") { AboutView() }
-                } header: {
-                    SectionHeader("Help")
-                }
-                .lookRows()
-
-                Section {
-                    // This device's own look: Standard is Apple's, and sets no colour.
-                    NavigationLink {
-                        LookSettingsView()
-                    } label: {
-                        SettingsRow("Look", value: model.vault.app.look.name, systemImage: "paintpalette", tint: .gray)
-                    }
-                    NavigationLink {
-                        VoiceSettingsView()
-                    } label: {
-                        SettingsRow("Voice", value: model.vault.readAnswersAloud ? "Reads answers aloud" : "Off",
-                                    systemImage: "speaker.wave.2", tint: .gray)
-                    }
-                    #if os(iOS)
-                    // iPhone and iPad for now: the Mac's sandbox has no entitlement for the open and
-                    // save panels, and adding one is a decision of its own.
-                    // Brass: the copy is a file that goes where the person saves it.
-                    NavigationLink {
-                        BackupView()
-                    } label: {
-                        SettingsRow("Encrypted copy",
-                                    value: EncryptedCopyReminder.rowValue(last: model.vault.lastEncryptedCopyAt,
-                                                                          due: model.encryptedCopyDue),
-                                    systemImage: "lock.doc", tint: Brand.brass)
-                    }
-                    #endif
-                    DockedBoardSettingsRow()
-                    WatchSettingsRow()
-                    // Stage 3, switched off in this build: shown only when `MultiDevice` allows it,
-                    // which a Release build never does until Michael says yes.
-                    if model.ownDevicesAvailable {
-                        NavigationLink {
-                            OwnDevicesView()
-                        } label: {
-                            SettingsRow("Your devices", value: model.vault.ownDevices == nil ? "Off" : "On",
-                                        systemImage: "laptopcomputer.and.iphone", tint: .gray)
-                        }
-                    }
-                    if MultiDevice.allows(.family, switchedOn: true) {
-                        NavigationLink {
-                            FamilyView()
-                        } label: {
-                            SettingsRow("Family", value: model.vault.family == nil ? "Off" : "On",
-                                        systemImage: "person.2", tint: .gray)
-                        }
-                    }
-                    Picker("Lock when you leave", selection: Binding(
-                        get: { model.vault.app.lockAfter },
-                        set: { delay in model.update { $0.app.lockAfter = delay } })) {
-                        ForEach(LockDelay.allCases) { Text($0.label).tag($0) }
-                    }
-                    .id(SettingsScreen.device.row)
-                    Button("Lock now") { model.lockNow() }
-                } header: {
-                    SectionHeader("This device")
-                } footer: {
-                    FooterText(model.vault.app.lockAfter.footer)
-                }
-                .lookRows()
-
-                // Alone, and last, so it is never beside Lock now. Text only: a list button with a
-                // symbol is reported as clipped by the audit.
-                Section {
-                    Button("Erase all Inglenook data", role: .destructive) { confirmErase = true }
-                } footer: {
-                    FooterText("Asks first, then for Face ID, Touch ID or your passcode. Your calendars and reminders are not touched.")
-                }
-                .lookRows()
-            }
-            .lookPage()
-            // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
-            .reopensKeptPlace(.settings)
-            .reopensEmailGuide()
-            #if DEBUG
-            // "-InglenookOpenSetting calendar", for a screenshot of that screen. Test mode only.
-            .opensSettingForTest()
-            #endif
-            // Test mode only: "-InglenookOpenSettings sent" opens that screen for a screenshot.
-            .opensAskedSettingsScreen()
-            .navigationTitle("Settings")
-            .sheet(isPresented: $showGuide) { OnboardingView().talksInFront() }
-            .onChange(of: model.reopenSetUp, initial: true) { _, reopens in if reopens { showGuide = true } }
-            // An alert, not a confirmation dialog: on an iPhone the dialog opened as a popover with
-            // no Cancel, its arrow at the row above (simulator check, 28 Dec 2026). The way out of
-            // erasing everything should be a button.
-            .alert("Erase everything Inglenook has stored on this device?", isPresented: $confirmErase) {
-                Button("Cancel", role: .cancel) {}
-                Button("Erase", role: .destructive) { Task { await model.eraseEverythingIfOwnerAgrees() } }
-            } message: {
-                Text("People, meals, collections, gift ideas, stars, check-ins, conversations, settings and AI keys are all deleted. If you want to keep them, make an encrypted copy first. Your calendars, reminders and photos are not touched.")
-            }
-        }
-    }
-
-    #if os(macOS)
-    private var connectorStatus: String {
-        if let error = model.connectorError { return error }
-        if !model.vault.localConnectorEnabled { return "Off" }
-        return model.connectorRunning ? "On: AI apps on this Mac can connect now" : "Starting"
-    }
-    #endif
-
-    /// The Standard brain, and how many features have a brain of their own.
-    private var brainSummary: String {
-        let own = BrainFeature.allCases.filter { model.vault.brainChoice(for: $0) != nil }.count
-        let standard = model.vault.brain.kind.name
-        return own == 0 ? standard : "\(standard), \(own) other\(own == 1 ? "" : "s")"
-    }
-
-    private var skillsSummary: String {
-        let skills = model.vault.skills
-        let waiting = skills.filter { $0.status == .proposed }.count
-        if waiting > 0 { return "\(waiting) waiting for approval" }
-        let running = skills.filter { $0.status == .approved }.count
-        return running == 0 ? "None running" : "\(running) running"
-    }
-
-    private var connectionsSummary: String {
-        let on = ConnectorManifest.all.filter {
-            $0.status != .planned && model.vault.policy.grant(for: $0.id).access != .off
-        }.count
-        return on == 0 ? "All off" : "\(on) on"
-    }
-}
-
 struct BrainSettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var textSize
@@ -677,8 +315,11 @@ struct BrainSettingsView: View {
                 }
                 .lookRows()
             }
+
+            // Skills, and the AI apps on a Mac (`SettingsFront.swift`).
+            AIMoreSections()
         }
-        .navigationTitle("Brain")
+        .navigationTitle("AI")
         .onChange(of: brain.kind) { _, _ in
             checkResult = nil
             offered = []
@@ -1420,45 +1061,16 @@ struct PeopleView: View {
 
             OwnerSection()
             ProfilesSection()
-            DaysOutSection()
 
             Section {
-                NavigationLink {
-                    OnlyMeView()
-                } label: {
-                    ValueRow("Only me", value: "\(model.vault.onlyMe.calendars.count + model.vault.onlyMe.marks.count)")
-                }
                 NavigationLink {
                     VisitorsView()
                 } label: {
                     ValueRow("People who visit", value: "\(model.vault.visitors.people.count)")
                 }
-                NavigationLink {
-                    GiftsView()
-                } label: {
-                    ValueRow("Gift ideas, only for you", value: "\(model.vault.gifts.ideas.count)")
-                }
-                WishListsLink()
-                NavigationLink { BooksView() } label: {
-                    ValueRow("My books", value: !model.vault.booksAreYours || !model.booksOpen ? "Off" : "\(model.vault.books.books.count)")
-                }
-                NavigationLink {
-                    StarsSettingsView()
-                } label: {
-                    ValueRow("Chore stars", value: model.vault.stars.on ? "On" : "Off")
-                }
-                NavigationLink {
-                    AimsView()
-                } label: {
-                    ValueRow("Family aims", value: "\(model.vault.aims.aims.count)")
-                }
-                if model.mayKeepFirsts {
-                    NavigationLink("Firsts and questions") { FirstsView() }
-                    NavigationLink("Stories") { StoriesView() }
-                    NavigationLink { NextWeekSettingsView() } label: { ValueRow("One question a week", value: model.vault.nextWeek.isOn ? "On" : "Off") }
-                }
             }
             .lookRows()
+            FamilySharingLinkSection()
         }
         .navigationTitle("People")
         // Names feed the briefing, so bring the widget and notifications up to date.
@@ -1467,7 +1079,7 @@ struct PeopleView: View {
     }
 }
 
-/// What may show outside Inglenook's lock, and when the morning notification arrives.
+/// You, Notifications: what may show outside Inglenook's lock, when the morning notification arrives, and nudges.
 struct BriefingSettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
@@ -1535,6 +1147,9 @@ struct BriefingSettingsView: View {
                 NavigationLink { EveningsView() } label: {
                     ValueRow("Mornings and evenings", value: "Quiet from \(CheckInText.clock(model.vault.daysThatMatter.evening.quietFrom))")
                 }
+                if model.mayKeepFirsts {
+                    NavigationLink { NextWeekSettingsView() } label: { ValueRow("One question a week", value: model.vault.nextWeek.isOn ? "On" : "Off") }
+                }
             }
             .lookRows()
 
@@ -1570,17 +1185,8 @@ struct BriefingSettingsView: View {
                 SectionHeader("Siri")
             }
             .lookRows()
-
-            #if os(iOS)
-            Section {
-                NavigationLink("Where to put Inglenook") { OutsidePlacesView() }
-            } footer: {
-                FooterText("Buttons for Control Centre, the Lock Screen and the Action button, and the widgets.")
-            }
-            .lookRows()
-            #endif
         }
-        .navigationTitle("Briefing")
+        .navigationTitle("Notifications")
         // iOS's Show Previews for Inglenook, read each time the screen opens, since it is changed in
         // the Settings app. Notifications follow it, so this screen says what it is set to.
         .task { showPreviews = await Self.readShowPreviews() }

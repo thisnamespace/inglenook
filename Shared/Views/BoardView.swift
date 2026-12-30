@@ -1,21 +1,15 @@
 import InglenookCore
 import SwiftUI
-#if os(iOS)
-import UIKit
-#endif
 
-/// The family board, made for an iPad on the kitchen wall or a Mac window left open, and one
-/// column on an iPhone. It answers a glance in the order a family asks: what is on now and what
-/// comes next, then the day as one list in time order for everyone, tomorrow under it, and
-/// beside them the day's meals and each person's stars, next thing and reminders.
+/// Everyone, in Calendar: the family's day at a glance, in one column on an iPhone and two on an iPad or a
+/// Mac. It answers in the order a family asks: what is on now and what comes next, then the day as one list
+/// in time order for everyone, tomorrow under it, and beside them the day's meals and each person's stars,
+/// next thing and reminders. The Board as a screen on a wall is `DockedBoardView`, set up in Settings, Screens.
 /// The layout is worked out by `BoardDay`: plain code, no brain (rule 12), from sources read live.
-struct BoardView: View {
+struct EveryoneView: View {
     @Environment(AppModel.self) private var model
-    @State private var keepAwake = false
     @State private var pageWidth: CGFloat = 0
     @State private var sharing: ShareTarget?
-    /// The week in place of the day. Starts on the day each time: that is the glance the Board is for.
-    @State private var showsWeek = false
     @Environment(\.horizontalSizeClass) private var widthClass
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -32,53 +26,27 @@ struct BoardView: View {
     private var twoColumns: Bool { pageWidth >= 760 && !typeSize.isAccessibilitySize }
 
     var body: some View {
-        NavigationStack {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    // Each minute: the clock, what is on now and the countdown to what is next.
-                    TimelineView(.everyMinute) { context in
-                        page(now: context.date)
-                    }
-                    // The other tabs' margin on an iPhone, and more room on an iPad or a Mac.
-                    .padding(margin)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        ScrollViewReader { proxy in
+            ScrollView {
+                // Each minute: the clock, what is on now and the countdown to what is next.
+                TimelineView(.everyMinute) { context in
+                    page(now: context.date)
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
-                .fadesUnderHeader()
-                // The same ground as the lists on the other tabs, with the cards raised on it.
-                .background(Surface.page)
-                .navigationTitle("Board")
-                .solidHeader()
-                .settingsWithinReach()
-                .asksFromHere()
-                #if os(iOS)
-                // The date below is the Board's headline, so the bar's own title stays small.
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    Toggle(isOn: $keepAwake) {
-                        Label("Keep screen on", systemImage: keepAwake ? "sun.max.fill" : "sun.max")
-                    }
-                    .toggleStyle(.button)
-                }
-                // Held while the Board is on screen, and held again on coming back from another tab.
-                .onChange(of: keepAwake) { _, on in ScreenAwake.board(keepOn: on, onScreen: true) }
-                .onAppear { ScreenAwake.board(keepOn: keepAwake, onScreen: true) }
-                .onDisappear { ScreenAwake.board(keepOn: keepAwake, onScreen: false) }
-                #endif
-                .offersDockedBoard()
-                .refreshable { await model.refresh() }
-                .sheet(item: $sharing) { DayShareSheet(person: $0.person).talksInFront() }
-                #if DEBUG
-                // A screenshot of a part below the fold: "-InglenookBoardShow people" beside the seed.
-                .task {
-                    guard let part = BoardSeed.partToShow else { return }
-                    // "-InglenookBoardShow week" opens the week rather than scrolling.
-                    if part == "week" { showsWeek = true; return }
-                    try? await Task.sleep(for: .seconds(1))
-                    proxy.scrollTo(part, anchor: .top)
-                }
-                #endif
+                // The other tabs' margin on an iPhone, and more room on an iPad or a Mac.
+                .padding(margin)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+            .refreshable { await model.refresh() }
+            .sheet(item: $sharing) { DayShareSheet(person: $0.person).talksInFront() }
+            #if DEBUG
+            // A screenshot of a part below the fold: "-InglenookBoardShow people" beside the seed.
+            .task {
+                guard let part = BoardSeed.partToShow, part != "week" else { return }
+                try? await Task.sleep(for: .seconds(1))
+                proxy.scrollTo(part, anchor: .top)
+            }
+            #endif
         }
     }
 
@@ -88,12 +56,9 @@ struct BoardView: View {
         let meals = model.meals.lines(on: MealDay.stamp(now, calendar: .current), for: nil, people: model.mealPeople)
         return VStack(alignment: .leading, spacing: 24) {
             header(now)
-            if !showsWeek { weather(now) }
-            if !showsWeek { AimsLine(now: now) }
-            showControl
-            if showsWeek {
-                WeekBoardView(width: pageWidth, now: now)
-            } else if twoColumns {
+            weather(now)
+            AimsLine(now: now)
+            if twoColumns {
                 HStack(alignment: .top, spacing: 24) {
                     VStack(alignment: .leading, spacing: 24) { dayColumn(day, now: now) }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -129,48 +94,6 @@ struct BoardView: View {
             }
         }
         .accessibilityElement(children: .combine)
-    }
-
-    /// Day or Week. A segmented control stays small while the text round it grows, so at the
-    /// accessibility sizes it is two full-width buttons, the one on show ticked.
-    @ViewBuilder private var showControl: some View {
-        if typeSize.isAccessibilitySize {
-            VStack(spacing: 8) {
-                showButton("Day", week: false)
-                showButton("Week", week: true)
-            }
-            .accessibilityIdentifier("board.show")
-        } else {
-            Picker("Show", selection: $showsWeek) {
-                Text("Day").tag(false)
-                Text("Week").tag(true)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            // As wide as the cards under it.
-            .frame(maxWidth: .infinity)
-            .accessibilityIdentifier("board.show")
-        }
-    }
-
-    private func showButton(_ title: String, week: Bool) -> some View {
-        let shown = showsWeek == week
-        return Button {
-            showsWeek = week
-        } label: {
-            HStack {
-                Text(title)
-                Spacer(minLength: 8)
-                Image(systemName: "checkmark")
-                    .opacity(shown ? 1 : 0)
-                    .accessibilityHidden(true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.bordered)
-        .accessibilityLabel(title)
-        .accessibilityAddTraits(shown ? .isSelected : [])
     }
 
     /// Today's weather, under the date. At the accessibility sizes the link goes under the
