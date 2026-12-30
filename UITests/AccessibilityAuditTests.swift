@@ -2190,6 +2190,85 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// The Board as a screen of its own (30 Dec 2026): each level, a quiet day, the evening's dark one, and the
+    /// screen in Settings that puts it up, at both sizes.
+    @MainActor
+    func testDockedBoardPassesTheAudit() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Only an iPad shows the Board as a screen")
+        var findings: [String] = []
+        for (seed, name) in [(["-InglenookSeedBills"], "The docked Board"), (["-InglenookSeedQuiet"], "The docked Board, a quiet day"),
+                             (["-InglenookDockedLevel", "summary"], "The docked Board, counts only"),
+                             (["-InglenookDockedDim"], "The docked Board, dimmed")] as [([String], String)] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedDocked"] + seed
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                XCTAssertTrue(app.buttons["docked-open"].firstMatch.waitForExistence(timeout: 8), "\(name) doesn't show.")
+                settle(app)
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        for level in ["off", "details"] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookOpenSettings", "dockedboard",
+                                       "-InglenookDockedLevel", level]
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                closeSidebarOverContent(app)
+                settle(app)
+                try auditAtLargeText(app, "Board as a screen, \(level)" + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Putting the Board up locks Inglenook: no tabs, and the only way off it is the lock screen. Here with the
+    /// audit, and not with the flows, because these tests run on an iPad.
+    @MainActor
+    func testLeavingTheDockedBoardAsksToUnlock() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Only an iPad shows the Board as a screen")
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookOpenTab", "Board", "-InglenookDockedLevel", "details"]
+        app.launch()
+        let offer = app.buttons["Show the Board as a screen"].firstMatch
+        XCTAssertTrue(offer.waitForExistence(timeout: 8), "The Board has no button for it.")
+        offer.tap()
+        XCTAssertTrue(app.navigationBars["Board as a screen"].waitForExistence(timeout: 5), "Its sheet doesn't open.")
+        settle(app)
+        // The sheet's own button: the Board's, behind it, has the same words.
+        let show = app.collectionViews.buttons["Show the Board as a screen"].firstMatch
+        XCTAssertTrue(show.waitForExistence(timeout: 5), "The sheet has no button to put the Board up.")
+        show.tap()
+
+        let leave = app.buttons["docked-open"].firstMatch
+        XCTAssertTrue(leave.waitForExistence(timeout: 8), "The Board isn't up.")
+        XCTAssertFalse(app.tab("Settings").exists, "The tabs are still in reach.")
+        let dentist = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Dentist")).firstMatch
+        XCTAssertTrue(dentist.waitForExistence(timeout: 5), "The day isn't on the docked Board.")
+
+        // A check-in can be marked done, as on the widget, and an event does nothing when tapped.
+        let checkIn = app.buttons["Mark done: Have you fed the fish?"].firstMatch
+        XCTAssertTrue(checkIn.waitForExistence(timeout: 5), "The check-in isn't there.")
+        checkIn.tap()
+        XCTAssertTrue(checkIn.waitForNonExistence(timeout: 5), "Done doesn't take the check-in away.")
+        dentist.tap()
+        XCTAssertTrue(leave.exists, "Tapping an event left the docked Board.")
+
+        leave.tap()
+        XCTAssertTrue(app.staticTexts["Inglenook is locked"].firstMatch.waitForExistence(timeout: 5), "Leaving it doesn't ask to unlock.")
+        XCTAssertTrue(app.buttons["Unlock"].firstMatch.exists)
+        XCTAssertFalse(app.tab("Settings").exists, "The tabs show before Face ID.")
+        XCTAssertFalse(dentist.exists, "The day is still on the lock screen.")
+        app.buttons["Back to the Board"].firstMatch.tap()
+        XCTAssertTrue(leave.waitForExistence(timeout: 5), "Back doesn't put the Board up again.")
+    }
+
     /// On an iPad at an accessibility text size the top tab bar has no room for Settings, so the
     /// other tabs carry a Settings button. It opens Settings, and a sheet from inside Settings
     /// still opens: the sidebar tried first broke that (25 Dec 2026).

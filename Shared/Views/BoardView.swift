@@ -64,6 +64,7 @@ struct BoardView: View {
                 .onAppear { ScreenAwake.board(keepOn: keepAwake, onScreen: true) }
                 .onDisappear { ScreenAwake.board(keepOn: keepAwake, onScreen: false) }
                 #endif
+                .offersDockedBoard()
                 .refreshable { await model.refresh() }
                 .sheet(item: $sharing) { DayShareSheet(person: $0.person).talksInFront() }
                 #if DEBUG

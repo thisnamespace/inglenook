@@ -5,7 +5,7 @@ import UIKit
 import UIKit.UIGestureRecognizerSubclass
 
 /// Keeps the screen from sleeping while anything holds it (`AwakeHolds`): the Board's Keep screen
-/// on, a hands-free conversation, a Sit with me session. Each holds and lets go of its own, so one
+/// on, the Board as a screen of its own, a hands-free conversation, a Sit with me session. Each holds and lets go of its own, so one
 /// ending never lets the screen sleep under another.
 @MainActor
 enum ScreenAwake {

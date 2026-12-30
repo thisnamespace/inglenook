@@ -14,7 +14,7 @@ import SwiftUI
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
 /// - screens opened from elsewhere, for the design review's shots: `bills`, `months` (with "-InglenookSeedMonths"), `stars`, `starshistory`,
 ///   `chores` (Pip's), `daysout`, `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
-///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`. Use with "-InglenookSeedBoard" and
+///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `dockedboard` (iPad). Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 enum SettingsScreen: Hashable {
     case brain, connections, skills
@@ -22,7 +22,7 @@ enum SettingsScreen: Hashable {
     case keep, help, device
     case people, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
-    case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan
+    case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan, dockedBoard
     /// Pip's, with "-InglenookSeedStickers" (`StickerSeed`).
     case stickers, stickerSheet, stickersChosen
     /// Where you could save, with "-InglenookSeedBills" and "-InglenookSeedMonths".
@@ -80,6 +80,7 @@ enum SettingsScreen: Hashable {
         case "devices": self = .devices
         case "family": self = .family
         case "healthplan": self = .healthPlan
+        case "dockedboard": self = .dockedBoard
         default:
             guard let id = ConnectorID.allCases.first(where: { $0.rawValue.lowercased() == name.lowercased() }) else { return nil }
             self = .source(id)
@@ -156,6 +157,12 @@ enum SettingsScreen: Hashable {
         case .devices: OwnDevicesView()
         case .family: FamilyView()
         case .healthPlan: HealthPlanView()
+        case .dockedBoard:
+            #if os(iOS)
+            DockedBoardSettingsView()
+            #else
+            EmptyView()
+            #endif
         }
     }
 }

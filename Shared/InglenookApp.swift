@@ -270,7 +270,16 @@ struct RootView<Unlocked: View>: View {
         case .unlocked:
             unlocked().modifier(TalksInThisWindow())
         case .locked, .unlocking, .failed:
+            #if os(iOS)
+            // The Board as a screen on an iPad, up while Inglenook is locked. Anything else on it asks to unlock.
+            if model.docked != nil {
+                DockedBoardView()
+            } else {
+                LockView()
+            }
+            #else
             LockView()
+            #endif
         }
     }
 }

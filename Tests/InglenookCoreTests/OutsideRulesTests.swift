@@ -62,7 +62,9 @@ struct OutsideRulesTests {
         #expect(!text.contains("Telescope"))
         let keys = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any]).keys
         let allowed: Set<String> = ["level", "hour", "minute", "personTags", "remindersReadable", "clashNudges", "checkIns",
-                                    "leaveBy", "weekCycle", "meals", "hiddenCalendars", "bills", "eventOwners"]
+                                    "leaveBy", "weekCycle", "meals", "hiddenCalendars", "bills", "eventOwners",
+                                    // Only while the Board is up on an iPad: times and switches (`DockedBoardTests`).
+                                    "docked"]
         #expect(Set(keys).isSubset(of: allowed))
         // A bill outside the lock is a day and a title: never an amount.
         let bill = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(outside.bills![0])) as? [String: Any])

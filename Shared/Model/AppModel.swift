@@ -294,6 +294,10 @@ final class AppModel {
                let look = Look(rawValue: ProcessInfo.processInfo.arguments[flag + 1]) {
                 vault.app.look = look
             }
+            #if os(iOS)
+            // "-InglenookDockedLevel details" is the briefing on, to put the Board up from (`DockedSeed`).
+            if let level = DockedSeed.level { vault.briefing.level = level }
+            #endif
             vault = Self.seededOwner(vault)
             if FoodPhotoSeed.isOn { vault = FoodPhotoSeed.vault(vault) }
             if ProcessInfo.processInfo.arguments.contains("-InglenookSeedAskThread") { seedAskThread() }
@@ -330,6 +334,9 @@ final class AppModel {
         }
         #else
         isUITest = false
+        #endif
+        #if os(iOS)
+        docked = Self.dockedAtLaunch()
         #endif
         // Before unlock: anything left in Capture's inbox over 24 hours is deleted unread.
         sweepCaptureInbox()
@@ -412,6 +419,9 @@ final class AppModel {
     /// True after Lock now, until Inglenook is left or Unlock is tapped, so the lock screen doesn't
     /// ask for Face ID at once and open again.
     var staysLocked = false
+    /// Set while the Board is up as a screen on an iPad, which is only ever while Inglenook is locked
+    /// (`AppModel+DockedBoard.swift`).
+    var docked: LockScreenDocked?
     /// Goes up with each erase, so every window goes back to Today, where the welcome opens.
     private(set) var erasures = 0
     /// The stars the last ticked chore earned, for To do's "+1 star" with Undo. Cleared after a moment.
@@ -478,6 +488,7 @@ final class AppModel {
             }
             vaultFailure = nil
             state = .unlocked
+            dockedBoardEnded()
             if leftWhileUnlocking {
                 leftWhileUnlocking = false
                 // Counted as left from now, so coming back locks it as it would have. Not locked here: iOS's own
@@ -558,6 +569,13 @@ final class AppModel {
         state = .locked
         syncConnector()
     }
+
+    #if DEBUG
+    /// A UI test has no key, so `lock()` leaves it open. Putting the Board up has to show it locked.
+    func lockForTest() {
+        if isUITest { state = .locked }
+    }
+    #endif
 
     // MARK: Vault
 
@@ -833,6 +851,7 @@ final class AppModel {
     /// would rewrite the small file never runs, and its names and questions would stay (rule 10).
     private func clearOutsideNow() {
         LockScreenStore.save(.off)
+        docked = nil
         #if os(iOS)
         CheckInClipStore.eraseAll()
         CheckInAlarmScheduler.cancelAll()

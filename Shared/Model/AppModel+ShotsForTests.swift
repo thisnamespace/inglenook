@@ -6,9 +6,13 @@ import InglenookCore
 // put back after a lock, and the consent sheet. UI test mode only, where the vault is a throwaway
 // one in memory. None of this is in a release build.
 extension AppModel {
-    /// "-InglenookStartLocked": opens on the lock screen and stays there.
+    /// "-InglenookStartLocked": opens on the lock screen and stays there. The docked Board is only up while
+    /// Inglenook is locked, so its seed starts locked too.
     static var startsLockedForTest: Bool {
-        ProcessInfo.processInfo.arguments.contains("-InglenookStartLocked")
+        #if os(iOS)
+        if dockedAtLaunch() != nil { return true }
+        #endif
+        return ProcessInfo.processInfo.arguments.contains("-InglenookStartLocked")
     }
 
     /// Runs once the tabs are on screen.
