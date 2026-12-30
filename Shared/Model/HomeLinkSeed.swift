@@ -12,10 +12,13 @@ import InglenookCore
 /// - Neither: not linked, with nothing pasted.
 ///
 /// - "-InglenookSeedHomeControl" beside "-InglenookSeedHomeLink": control is on too, with a small invented home.
-///   "-InglenookFaceID no" is Face ID failing.
+///   "-InglenookFaceID no" is Face ID failing. The children's charts and two rooms to warm are there as well, and with
+///   "-InglenookSeedHomeBare" this phone may have them and there are none.
+/// - "-InglenookSeedSpoken" beside "-InglenookSeedHomeLink": Spoken at home is on, with a few invented questions waiting.
 ///
 /// "-InglenookOpenSettings" opens `homelink`, `homelinknext` for See exactly what goes, `homecontrol` for the rooms,
-/// and `homeautomations`.
+/// `homeautomations`, `homecharts`, `homechart`, `homechores` and `homepresents` for one child's, `homestickers`,
+/// `homestays` and `spokenathome`.
 @MainActor
 enum HomeLinkSeed {
     static let arguments = ProcessInfo.processInfo.arguments
@@ -23,6 +26,8 @@ enum HomeLinkSeed {
     static let hasOffer = BoardSeed.isOn && arguments.contains("-InglenookSeedHomeOffer")
 
     static let controls = isLinked && arguments.contains("-InglenookSeedHomeControl")
+    static let isBare = arguments.contains("-InglenookSeedHomeBare")
+    static let hasSpoken = isLinked && arguments.contains("-InglenookSeedSpoken")
     static let faceIDSaysNo: Bool = {
         guard let flag = arguments.firstIndex(of: "-InglenookFaceID"), flag + 1 < arguments.count else { return false }
         return arguments[flag + 1] == "no"
@@ -50,6 +55,7 @@ enum HomeLinkSeed {
               let answer = try? home.answer(path: message.kind.path, body: body, now: now),
               var link = try? HomeLinkState.linked(by: answer, to: message, offer: offer, keys: keys, at: now) else { return vault }
         link.choose { $0 = HomeLinkChoices(calendars: ["seed-family", "seed-pip"], meals: true, chores: true, shopping: true) }
+        if hasSpoken { link.spoken.setOn(true) }
         vault.setHomeLink(link)
         // After anything this phone notices as it opens, so the tick is the newest.
         let later = now.addingTimeInterval(10 * 60)
@@ -57,8 +63,20 @@ enum HomeLinkSeed {
         home.happen("shopping.add", "add-1", at: later, text: "Oat milk")
         if controls {
             home.things = PretendHome.seaview(now: now)
-            if vault.profiles.ownerProfile == nil { vault.profiles.owner = vault.profiles.people.first { $0.stage == .adult }?.id }
+            home.things.also = ["charts", "visitors"]
+            if !isBare { home.extras = PretendExtras.seaview(now: now) }
             vault.policy.set(Grant(access: .readWrite), for: .homeControl)
+        }
+        // Both are only for an adult's own phone.
+        if controls || arguments.contains("-InglenookSeedSpoken") || arguments.contains("-InglenookSeedHomeAdult"), vault.profiles.ownerProfile == nil {
+            vault.profiles.owner = vault.profiles.people.first { $0.stage == .adult }?.id
+        }
+        home.things.also.insert("spoken")
+        if hasSpoken, !isBare {
+            for (question, answer, room, minutes) in [("How long do you boil an egg?", "About eight minutes for a hard one.", "Kitchen", 25.0),
+                                                      ("Will it rain tomorrow?", "Yes, from about eleven until three.", "Lounge", 90), ("Tell me a joke", "What do you call a sleeping dinosaur? A dino-snore.", "Kitchen", 26 * 60)] {
+                try? home.say(question, answer, room: room, at: now.addingTimeInterval(-minutes * 60))
+            }
         }
         return vault
     }

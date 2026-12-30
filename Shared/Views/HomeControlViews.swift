@@ -20,6 +20,7 @@ struct HomeControlSwitchSection: View {
             if on {
                 NavigationLink("Rooms") { HomeControlView() }
                 NavigationLink("Automations") { HomeAutomationsView() }
+                HomeExtrasLinks()
                 // A brain is only ever told the words it may use, never what is at home.
                 Picker("When AI suggests a light, music, heating, a blind or a scene", selection: Binding(
                     get: { model.vault.policy.grant(for: .homeControl).approval(for: HomeTools.control) },
@@ -60,7 +61,7 @@ struct HomeControlView: View {
                     NoticeRow("Control of your home is off on this phone. Switch it on in Settings, Home.")
                 } else if session.home == nil, session.reading {
                     NoticeRow("Asking your home.")
-                } else if let home = session.home, home.on, home.things.isEmpty {
+                } else if let home = session.home, home.on, home.things.isEmpty, home.also.isEmpty {
                     NoticeRow("Your home hasn't chosen anything for this phone to control yet.")
                 }
                 Button(session.reading ? "Asking your home" : "Look again") { Task { await model.readHome() } }
@@ -69,7 +70,8 @@ struct HomeControlView: View {
                 FooterText("You can also type or say it in the conversation, such as \u{201C}turn off the kitchen lights\u{201D} or \u{201C}make it 20 in the lounge\u{201D}. A scene your home can't tell the contents of isn't listed.")
             }
             .lookRows()
-            if let home = session.home {
+            if model.vault.homeControlOn, let home = session.home {
+                if home.hasCharts || home.hasStays { Section { HomeExtrasLinks() }.lookRows() }
                 ForEach(home.rooms) { room in things(home.things(in: room), titled: room.name) }
                 things(home.things(in: nil), titled: "The whole home")
             }

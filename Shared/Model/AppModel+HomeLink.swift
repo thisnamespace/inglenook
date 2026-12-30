@@ -173,6 +173,7 @@ extension AppModel {
     func syncHomeLink() async {
         homeLinkActivity.readSince = openMark
         await runHomeLink(asked: false)
+        await collectSpoken()
     }
 
     /// Try now, on its own screen.

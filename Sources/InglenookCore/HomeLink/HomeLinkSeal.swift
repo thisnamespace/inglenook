@@ -27,6 +27,8 @@ public enum HomeLinkKind: String, Codable, Sendable, CaseIterable {
     case things, control, ready, secure, automations
     /// Sealed envelopes left for another adult's phone, and collected (`HomeStepsCarrier`).
     case steps
+    /// The children's sticker charts, what was asked aloud, and keeping a room warm for a stay (30 Dec 2026).
+    case charts, spoken, visitors
 
     public var path: String { "/api/inglenook/phone/\(rawValue)" }
 }
@@ -94,7 +96,35 @@ public enum HomeLinkSeal {
 
     /// The header's six lines. None of the fields can hold a new line: `open` checks the ones that arrive.
     static func header(_ way: Way, kind: HomeLinkKind, phone: String, n: Int, t: String) -> Data {
-        Data([label, way.rawValue, kind.rawValue, phone, String(n), t].joined(separator: "\n").utf8)
+        header(way, what: kind.rawValue, phone: phone, which: String(n), t: t)
+    }
+
+    private static func header(_ way: Way, what: String, phone: String, which: String, t: String) -> Data {
+        Data([label, way.rawValue, what, phone, which, t].joined(separator: "\n").utf8)
+    }
+
+    // MARK: Something asked aloud
+
+    /// What something asked aloud is sealed under, by itself, the moment it is asked: "said" in place of a kind, its own id
+    /// in place of a counter, and when it was asked. So the home keeps only what it can't open, and one can't be passed off
+    /// as another or as a message. Nil when a field couldn't be a line of it.
+    private static func saidHeader(id: String, at: String, phone: String) -> Data? {
+        guard (8...64).contains(id.utf8.count), id.utf8.allSatisfy(alphabet.contains), HomeLink.date(at) != nil, UUID(uuidString: phone) != nil else { return nil }
+        return header(.toPhone, what: "said", phone: phone, which: id, t: at)
+    }
+
+    /// Opens one. It has no signature of its own: the answer that carried it was signed by the home.
+    static func openSaid(_ text: String, id: String, at: String, phone: String, with mine: HomeLinkKeys) throws -> Data {
+        guard let header = saidHeader(id: id, at: at, phone: phone), let box = data(text), box.count > encapsulatedKeyBytes + tagBytes else { throw HomeLinkError.cannotOpen }
+        return try unseal(box, header, with: mine)
+    }
+
+    /// The home's half, for the pretend home and the tests.
+    static func sealSaid(_ plain: Data, id: String, at: String, phone: String, to other: HomeLinkPublicKeys) throws -> String {
+        guard let header = saidHeader(id: id, at: at, phone: phone), let key = try? Curve25519.KeyAgreement.PublicKey(rawRepresentation: other.seal) else { throw HomeLinkError.badKey }
+        var sender = try HPKE.Sender(recipientKey: key, ciphersuite: suite, info: header)
+        let ciphertext = try sender.seal(plain)
+        return text(sender.encapsulatedKey + ciphertext)
     }
 
     public static func seal(_ plain: Data, _ way: Way, kind: HomeLinkKind, phone: String, n: Int, at: Date,
@@ -133,6 +163,10 @@ public enum HomeLinkSeal {
 
     static func unseal(_ envelope: HomeLinkEnvelope, _ way: Way, with mine: HomeLinkKeys) throws -> Data {
         let (header, box) = try parts(of: envelope, way)
+        return try unseal(box, header, with: mine)
+    }
+
+    private static func unseal(_ box: Data, _ header: Data, with mine: HomeLinkKeys) throws -> Data {
         do {
             let key = try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: mine.seal)
             var recipient = try HPKE.Recipient(privateKey: key, ciphersuite: suite, info: header,

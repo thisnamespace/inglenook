@@ -325,7 +325,7 @@ struct HomeControlTests {
         // A light waits for the first to be a minute old. A lock needn't.
         #expect(abs(pace.wait(for: .control, now: full) - 54) < 0.001 && pace.wait(for: .ready, now: full) == 0 && pace.wait(for: .secure, now: full) == 0)
         #expect(pace.wait(for: .control, now: full.addingTimeInterval(54.05)) == 0)
-        for kind in HomeLinkKind.allCases { #expect(HomePace.mayWait(kind) == [.fridge, .changes, .steps].contains(kind)) }
+        for kind in HomeLinkKind.allCases { #expect(HomePace.mayWait(kind) == [.fridge, .changes, .steps, .spoken].contains(kind)) }
         #expect(HomeLink.words(for: HomeLinkError.tooMany, during: .change).contains("nothing was changed"))
     }
 

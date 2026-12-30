@@ -55,6 +55,7 @@ final class HomeControlSession {
         problem = nil
         card = nil
         automations = nil
+        HomeExtrasSession.shared.clear()
     }
 }
 
@@ -106,7 +107,7 @@ extension AppModel {
             session.home = home
             session.readAt = Date()
             if home.on, vault.homeLink?.heardYes == false { update { $0.homeLink?.heard(home) } }
-            session.problem = home.on ? nil : HomeThings.offWords(for: vault.homeLink, now: Date())
+            session.problem = home.on || !home.also.isEmpty ? nil : HomeThings.offWords(for: vault.homeLink, now: Date())
             return home
         } catch {
             guard stillOpen(mark), !Task.isCancelled else { return nil }

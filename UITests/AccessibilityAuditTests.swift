@@ -2363,6 +2363,35 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// The children's charts, a room kept warm for a stay and what was asked aloud, by way of the pretend home, full and
+    /// with nothing there, at both sizes.
+    @MainActor
+    func testHomeChartsStaysAndSpokenPassTheAudit() throws {
+        let home = ["-InglenookSeedHomeLink", "-InglenookSeedHomeControl"], bare = home + ["-InglenookSeedHomeBare"]
+        var findings: [String] = []
+        for (screen, seed, name) in [("homecharts", home, "Whose chart"), ("homecharts", bare, "Whose chart, none"), ("homecharts", [], "Sticker charts, off"),
+                                     ("homechart", home, "A child's chart"), ("homechores", home, "Chores on the frame"), ("homepresents", home, "Presents"),
+                                     ("homestickers", home + ["-InglenookSeedStickers"], "The family's own stickers"), ("homestickers", bare, "The family's own stickers, none"),
+                                     ("homestays", home, "Warm a room for a stay"), ("homestays", bare, "Warm a room for a stay, no rooms"),
+                                     ("spokenathome", ["-InglenookSeedHomeLink", "-InglenookSeedSpoken"], "Spoken at home"),
+                                     ("spokenathome", ["-InglenookSeedHomeLink", "-InglenookSeedSpoken", "-InglenookSeedHomeBare"], "Spoken at home, nothing yet"),
+                                     ("spokenathome", ["-InglenookSeedHomeLink", "-InglenookSeedHomeAdult"], "Spoken at home, off")] as [(String, [String], String)] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookHomeLink", "YES", "-InglenookOpenSettings", screen] + seed
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                closeSidebarOverContent(app)
+                settle(app)
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Email (30 Dec 2026), from the pretend mailbox (`MailSeed`): dates waiting and none, newsletters and none,
     /// signed out by Google, and Gmail's own screen in each state, at both sizes.
     @MainActor

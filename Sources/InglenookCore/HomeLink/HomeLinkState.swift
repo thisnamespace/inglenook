@@ -149,6 +149,9 @@ public struct HomeLinkState: Codable, Sendable, Equatable {
     public var isRefused = false
     /// The home has shown that someone there said yes to this phone.
     public private(set) var heardYes = false
+    /// What was asked aloud at home, for this adult to look back on. Here, so that Unlink deletes it, and no copy or other
+    /// device gets it, as with the rest of the link.
+    public var spoken = SpokenAtHome()
 
     /// The events, meals and parts the home last answered for, as a fingerprint.
     var digest: String?
@@ -170,7 +173,7 @@ public struct HomeLinkState: Codable, Sendable, Equatable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case phone, keys, home, address, away, name, linkedAt, choices, counter, lastSent, isRefused, heardYes, digest, chores, shopping, cursor, handled
+        case phone, keys, home, address, away, name, linkedAt, choices, counter, lastSent, isRefused, heardYes, spoken, digest, chores, shopping, cursor, handled
     }
 
     /// Without its keys or its address there is no link. Anything else missing only means more is sent again.
@@ -188,6 +191,7 @@ public struct HomeLinkState: Codable, Sendable, Equatable {
         lastSent = try? c.decodeIfPresent(Date.self, forKey: .lastSent)
         isRefused = (try? c.decodeIfPresent(Bool.self, forKey: .isRefused)) ?? false
         heardYes = (try? c.decodeIfPresent(Bool.self, forKey: .heardYes)) ?? false
+        spoken = (try? c.decodeIfPresent(SpokenAtHome.self, forKey: .spoken)) ?? SpokenAtHome()
         digest = try? c.decodeIfPresent(String.self, forKey: .digest)
         chores = (try? c.decodeIfPresent(HomeLinkMarks.self, forKey: .chores)) ?? HomeLinkMarks()
         shopping = (try? c.decodeIfPresent(HomeLinkMarks.self, forKey: .shopping)) ?? HomeLinkMarks()
@@ -224,7 +228,7 @@ public struct HomeLinkState: Codable, Sendable, Equatable {
 
     /// The home let this phone control something, so someone said yes.
     public mutating func heard(_ things: HomeThings) {
-        if things.on { heardYes = true }
+        if things.on || !things.also.isEmpty { heardYes = true }
     }
 
     // MARK: The counter
@@ -380,6 +384,14 @@ extension Vault {
     func homeLinkGuard(shown: Bool) -> NetworkGuard {
         guard homeLinkOn(shown: shown), let homeLink else { return NetworkGuard(allowing: []) }
         return HomeLink.networkGuard(for: homeLink.address, away: homeLink.away)
+    }
+
+    /// True while what was asked aloud at home may be fetched: the link is on, this is an adult's own phone, and they
+    /// switched it on.
+    public var spokenAtHomeOn: Bool { spokenAtHomeOn(shown: HomeLink.isShown) }
+
+    func spokenAtHomeOn(shown: Bool) -> Bool {
+        homeLinkOn(shown: shown) && homeLink?.isRefused == false && isAnAdultsPhone && homeLink?.spoken.isOn == true
     }
 
     /// Keeps a new link, on, with nothing chosen to send and nothing at home to control.
