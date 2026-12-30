@@ -21,9 +21,10 @@ final class HomeTalk {
     @ObservationIgnored private var said: String?
     /// Words held back, whoever held them: `HomeTalkSheets` shows the card over whatever is in front.
     var distressCard: DistressCardRequest?
-    /// The sheets that are up and can show the card and the consent sheet, the one in front last. With
-    /// none, the screens under them do.
-    fileprivate(set) var sheets: [UUID] = []
+    /// The sheets that are up, and each bar or box with Talk on it, by the layer it is in. The sheet in
+    /// front shows the card and the consent sheet, or with none the screens under them do. It also says
+    /// which one control shows (`TalkControl`).
+    var layers = TalkLayers()
     /// What to start once Apple's speech model has arrived. Set by whoever began.
     @ObservationIgnored var startAgain: (@MainActor () async -> Void)?
 
@@ -50,10 +51,31 @@ struct TalksInThisWindow: ViewModifier {
 extension View {
     /// For the content of a sheet that can be up while a conversation goes on. The screens underneath
     /// can't show the distress card or the consent sheet over it, so it shows them itself, and a bar that
-    /// says how the conversation stands and ends it, unless the sheet has a Talk button of its own.
+    /// says how the conversation stands and ends it, while the sheet shows no Talk button of its own.
     /// Every sheet inside a tab has this (`TalksInFrontTests`).
-    func talksInFront(hasTalkButton: Bool = false) -> some View {
-        modifier(TalkBarInSheet(hasTalkButton: hasTalkButton)).modifier(HomeTalkSheets(isSheet: true))
+    func talksInFront() -> some View {
+        modifier(TalkBarInSheet()).modifier(HomeTalkSheets(isSheet: true))
+    }
+
+    /// On a bar or a box that says how the conversation stands and stops it, so that while it is on screen
+    /// the floating tile, or the sheet's bar, isn't there as well.
+    func isTalkControl() -> some View { modifier(IsTalkControl()) }
+}
+
+extension EnvironmentValues {
+    /// The sheet this is in, by its id in `HomeTalk.layers`. Nil in the screens under them.
+    @Entry var talkSheet: UUID?
+}
+
+private struct IsTalkControl: ViewModifier {
+    @Environment(HomeTalk.self) private var talk
+    @Environment(\.talkSheet) private var sheet
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { talk.layers.ownCame(id, in: sheet) }
+            .onDisappear { talk.layers.ownWent(id) }
     }
 }
 
@@ -67,10 +89,11 @@ private struct HomeTalkSheets: ViewModifier {
     let isSheet: Bool
     @State private var id = UUID()
 
-    private var isInFront: Bool { isSheet ? talk.sheets.last == id : talk.sheets.isEmpty }
+    private var isInFront: Bool { isSheet ? talk.layers.sheets.last == id : talk.layers.sheets.isEmpty }
 
     func body(content: Content) -> some View {
         content
+            .environment(\.talkSheet, isSheet ? id : nil)
             // Each on a view of its own: two sheets on one view get in each other's way.
             .background {
                 Color.clear.cloudConsentSheet(for: .ask, model: model, when: isInFront)
@@ -79,9 +102,9 @@ private struct HomeTalkSheets: ViewModifier {
                 Color.clear.sheet(item: card) { card in DistressCardView(carryOn: card.carryOn) }
             }
             .onAppear {
-                if isSheet, !talk.sheets.contains(id) { talk.sheets.append(id) }
+                if isSheet { talk.layers.sheetCame(id) }
             }
-            .onDisappear { talk.sheets.removeAll { $0 == id } }
+            .onDisappear { if isSheet { talk.layers.sheetWent(id) } }
             // Held words stay in memory only, and not past a lock.
             .onChange(of: model.state) { _, state in if state != .unlocked { talk.distressCard = nil } }
             #if os(iOS)
@@ -112,7 +135,6 @@ struct HomeTalkBar: View {
     /// add, which the other screens have buttons of their own for.
     var isHome = false
     let openConversation: () -> Void
-    @State private var id = UUID()
 
     private var name: String { model.vault.app.assistantName ?? AssistantName.standard }
 
@@ -128,6 +150,7 @@ struct HomeTalkBar: View {
         .frame(maxWidth: .infinity)
         .background(Brand.page)
         .overlay(alignment: .top) { Divider() }
+        .isTalkControl()
         #if os(iOS)
         // From Siri's "Talk to Inglenook": start listening once Inglenook is unlocked and in front.
         .onChange(of: IntentInbox.shared.startTalking && scenePhase == .active, initial: true) { _, go in
@@ -138,14 +161,10 @@ struct HomeTalkBar: View {
             Task { await begin() }
         }
         // A conversation begun on another screen carries on here, sent from here.
-        .onAppear {
-            HandsFreeCall.shared.ownButton(id, isOnScreen: true)
-            HandsFreeCall.shared.carryOn { said($0) }
-        }
-        .onDisappear { HandsFreeCall.shared.ownButton(id, isOnScreen: false) }
+        .onAppear { HandsFreeCall.shared.carryOn { said($0) } }
         // Back from a sheet, such as Ask over the Board, whose conversation sent what was said while it
         // was up.
-        .onChange(of: talk.sheets) { old, new in
+        .onChange(of: talk.layers.sheets) { old, new in
             if new.count < old.count { HandsFreeCall.shared.carryOn { said($0) } }
         }
         #endif
@@ -176,38 +195,42 @@ struct HomeTalkBar: View {
         .accessibilityIdentifier("home-conversation")
     }
 
-    #if os(iOS)
     /// How the conversation stands, on the button itself: there is nothing else on screen to say it.
-    private var standing: String {
-        // What you said over it is kept, and goes when it has finished.
-        if HandsFreeCall.shared.hasQueued { return "Got that" }
-        if VoicePresence.shared.speaking { return "Speaking" }
-        return HandsFreeCall.shared.answering ? "Thinking" : "Listening"
-    }
-    #endif
-
     @ViewBuilder private var mainButton: some View {
+        // An answer can be read out with no conversation going, and with nothing to talk to: this stops it.
+        let standing = TalkNow.standing
+        let tap = TalkNow.tap
         #if os(iOS)
-        if model.brainAvailable {
-            let on = HandsFreeCall.shared.isOn, answering = HandsFreeCall.shared.answering
-            Button(on ? standing : typeSize.isAccessibilitySize ? "Talk" : "Talk to \(name)", systemImage: on && !answering ? "stop.fill" : "waveform") {
+        if model.brainAvailable || standing != .idle {
+            Button(standing != .idle ? standing.words : typeSize.isAccessibilitySize ? "Talk" : "Talk to \(name)", systemImage: symbol(standing)) {
                 // While it thinks or speaks a tap stops it, as saying "stop" does. Talking over it doesn't:
                 // that waits its turn. While it listens a tap ends the conversation.
                 Task {
-                    if answering { await HandsFreeCall.shared.interrupt() } else if on { await HandsFreeCall.shared.end() } else { await begin() }
+                    switch TalkNow.tap {
+                    case .begin: await begin()
+                    case .interrupt: await HandsFreeCall.shared.interrupt()
+                    case .end: await HandsFreeCall.shared.end()
+                    case .hush: AnswerSpeaker.shared.stop()
+                    }
                 }
             }
             .buttonStyle(CollectionFootButtonStyle(prominent: true))
             .disabled(HandsFreeCall.shared.speech.phase == .downloading)
-            .accessibilityLabel(answering ? "Interrupt" : on ? "Stop the conversation" : "Talk to \(name)")
-            .accessibilityValue(on ? standing : "")
-            .accessibilityHint(on ? "" : "Starts listening. A pause sends what you said, and the answer is read aloud")
+            .accessibilityLabel(label(tap))
+            .accessibilityValue(standing == .idle ? "" : standing.words)
+            .accessibilityHint(tap == .begin ? "Starts listening. A pause sends what you said, and the answer is read aloud" : "")
             .accessibilityIdentifier("home-talk")
         } else {
             withNoBrain
         }
         #else
-        if model.brainAvailable {
+        if standing != .idle {
+            Button(standing.words, systemImage: symbol(standing)) { AnswerSpeaker.shared.stop() }
+                .buttonStyle(CollectionFootButtonStyle(prominent: true))
+                .accessibilityLabel(label(tap))
+                .accessibilityValue(standing.words)
+                .accessibilityIdentifier("home-talk")
+        } else if model.brainAvailable {
             Button("Ask \(name)", systemImage: "bubble.left", action: openConversation)
                 .buttonStyle(CollectionFootButtonStyle(prominent: true))
                 .accessibilityIdentifier("home-talk")
@@ -215,6 +238,23 @@ struct HomeTalkBar: View {
             withNoBrain
         }
         #endif
+    }
+
+    /// The stop square wherever a tap leaves it quiet. Thinking, there is nothing to hear yet.
+    private func symbol(_ standing: TalkStanding) -> String {
+        switch standing {
+        case .idle, .thinking, .gotThat: "waveform"
+        case .listening, .speaking: "stop.fill"
+        }
+    }
+
+    private func label(_ tap: TalkTap) -> String {
+        switch tap {
+        case .begin: "Talk to \(name)"
+        case .interrupt: "Interrupt"
+        case .end: "Stop the conversation"
+        case .hush: "Stop reading aloud"
+        }
     }
 
     /// No brain can run here, so there is nobody to talk to: a typed line still becomes an event (rule 12).

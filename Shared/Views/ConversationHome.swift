@@ -287,6 +287,31 @@ extension View {
     }
 }
 
+extension View {
+    /// On one thing that scrolls, straight under a solid header: it fades out below the header once it has
+    /// moved, as iOS's own soft edge does. Without it the date was cut in half by a hard line (Michael's
+    /// iPhone, 30 Dec 2026). Nothing is painted over it at rest.
+    func fadesUnderHeader() -> some View { modifier(FadesUnderHeader()) }
+}
+
+private struct FadesUnderHeader: ViewModifier {
+    @State private var hasMoved = false
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 1 } action: { _, moved in
+                hasMoved = moved
+            }
+            .overlay(alignment: .top) {
+                LinearGradient(colors: [Brand.page, Brand.page.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 28)
+                    .opacity(hasMoved ? 1 : 0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+    }
+}
+
 /// The slim strip over the conversation on an iPhone: what the stage would show, in a line. A tap or a
 /// pull down opens it. One line at most, cut with an ellipsis, and whole for VoiceOver.
 struct StageStripBar: View {

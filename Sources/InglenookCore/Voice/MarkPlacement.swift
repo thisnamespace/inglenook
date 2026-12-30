@@ -23,7 +23,9 @@ public struct MarkPoint: Sendable, Equatable {
 /// keep the tile off the navigation bar at the top and the tab bar and Ask field at the bottom.
 public struct MarkLayout: Sendable, Equatable {
     public static let tileWidth = 84.0
-    public static let tileHeight = 108.0
+    public static let tileHeight = 152.0
+    /// The part of the tile's height that is its Stop.
+    public static let stopHeight = 44.0
     public static let tabWidth = 26.0
     public static let tabHeight = 56.0
     /// How far in from the edges the tile rests.

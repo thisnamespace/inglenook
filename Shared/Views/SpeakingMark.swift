@@ -121,11 +121,13 @@ struct HearthMark: View {
     }
 }
 
-/// Floats over the app while an answer is read aloud. See docs/design/components/SpeakingMark.md.
-/// Shown only inside the app, only while unlocked (it lives in `MainTabs`), and only while reading
-/// answers aloud or hands-free voice is on.
+/// Floats over a screen with no Talk bar of its own, such as Settings, while an answer is read aloud. See
+/// docs/design/components/SpeakingMark.md. Shown only inside the app, only while unlocked (it lives in
+/// `MainTabs`), and only while reading answers aloud or hands-free voice is on. Never where the bar at the
+/// foot or the conversation's box says the same (`TalkControl`; Michael, 30 Dec 2026).
 struct SpeakingMarkOverlay: View {
     @Environment(AppModel.self) private var model
+    @Environment(HomeTalk.self) private var talk
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
@@ -139,7 +141,7 @@ struct SpeakingMarkOverlay: View {
     }
 
     var body: some View {
-        if isOn {
+        if isOn, talk.layers.inFront == .tile {
             GeometryReader { geometry in
                 let layout = MarkLayout(width: geometry.size.width, height: geometry.size.height,
                                         clearTop: clearTop, clearBottom: clearBottom)
@@ -174,7 +176,7 @@ struct SpeakingMarkOverlay: View {
         #endif
     }
 
-    /// Above the tab bar and the Ask field on iPhone; above the Ask field elsewhere.
+    /// Above the tab bar on iPhone, and whatever a pushed page has at its foot.
     private var clearBottom: Double {
         #if os(iOS)
         sizeClass == .regular ? 60 : 64 + 56
@@ -212,24 +214,44 @@ struct SpeakingMarkOverlay: View {
             }
             .buttonStyle(.plain)
             .frame(height: 28)
+            // Hide is an action on the mark.
+            .accessibilityHidden(true)
 
             HearthMark(mood: mood, level: presence.level)
                 .frame(width: 64, height: 64)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
                 .onTapGesture(perform: openAsk)
+                // One thing for VoiceOver, with Hide on it, and Stop beside it. Never focused by itself.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(spokenName)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { openAsk() }
+                .accessibilityAction(named: "Hide") { presence.hide() }
+                .accessibilityAction(named: "Open the conversation") { openAsk() }
+                .accessibilityIdentifier("speaking-mark")
+
+            // There is no bar here to stop it with. Its place is kept once there is nothing left to stop.
+            Button { TalkNow.stop() } label: {
+                Image(systemName: "stop.fill")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(MarkColours.arch)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .frame(height: MarkLayout.stopHeight)
+            .accessibilityLabel("Stop the conversation")
+            .accessibilityIdentifier("speaking-mark-stop")
+            .opacity(TalkNow.standing == .idle ? 0 : 1)
+            .disabled(TalkNow.standing == .idle)
+            .accessibilityHidden(TalkNow.standing == .idle)
         }
         .frame(width: MarkLayout.tileWidth, height: MarkLayout.tileHeight)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(MarkColours.ground))
         .overlay(MarkRing(shape: RoundedRectangle(cornerRadius: 16, style: .continuous)))
         .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
-        // One element for VoiceOver, never focused by itself.
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spokenName)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { openAsk() }
-        .accessibilityAction(named: "Hide") { presence.hide() }
-        .accessibilityAction(named: "Open the conversation") { openAsk() }
+        .accessibilityElement(children: .contain)
     }
 
     private func dragToCorner(layout: MarkLayout, from corner: MarkCorner) -> some Gesture {
@@ -291,6 +313,14 @@ struct StopReadingButton: View {
     var body: some View {
         if VoicePresence.shared.speaking {
             Button {
+                #if os(iOS)
+                // In a conversation out loud it listens again. Stopping the voice alone left it waiting for
+                // an end that never came.
+                if HandsFreeCall.shared.isOn, HandsFreeCall.shared.answering {
+                    Task { await HandsFreeCall.shared.interrupt() }
+                    return
+                }
+                #endif
                 AnswerSpeaker.shared.stop()
             } label: {
                 // With Reduce Motion the ember holds still, so the words say what's happening.

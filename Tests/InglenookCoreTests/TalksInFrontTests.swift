@@ -49,10 +49,12 @@ import Testing
 
     @Test func aSheetHasAWayToEndTheConversation() throws {
         let home = try String(contentsOf: Self.views.appending(path: "HomeTalk.swift"), encoding: .utf8)
-        #expect(home.contains("modifier(TalkBarInSheet(hasTalkButton: hasTalkButton)).modifier(HomeTalkSheets(isSheet: true))"))
+        #expect(home.contains("modifier(TalkBarInSheet()).modifier(HomeTalkSheets(isSheet: true))"))
         let bar = try String(contentsOf: Self.views.appending(path: "TalkBarInSheet.swift"), encoding: .utf8)
-        #expect(bar.contains("if HandsFreeCall.shared.isOn, !hasTalkButton { TalkBarOverSheet() }"))
-        #expect(bar.contains("await call.end()"))
+        // Not where the sheet shows a Talk button of its own (`TalkControlTests`).
+        #expect(bar.contains("if isTalking, talk.layers.control(in: sheet) == .sheetBar { TalkBarOverSheet() }"))
+        #expect(bar.contains("Button(\"Stop talking\", systemImage: \"stop.fill\") { TalkNow.stop() }"))
+        #expect(bar.contains("await HandsFreeCall.shared.end()"))
         #expect(bar.contains("if HandsFreeCall.shared.dimmed { HandsFreeCallScreen() }"))
     }
 }

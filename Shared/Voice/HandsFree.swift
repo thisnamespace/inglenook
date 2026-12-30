@@ -41,17 +41,6 @@ final class HandsFreeCall {
     /// The microphone, shared with the buttons in Ask's box so they show what's being heard.
     let speech = SpeechInput()
 
-    /// The screens showing a button of their own that says how the conversation stands and ends it. Each
-    /// one by itself, not a yes or no: as one tab takes another's place, the new one can come on screen
-    /// before the old one says it has gone.
-    private var ownButtons: Set<UUID> = []
-    /// The screen in front has such a button, so the bar over the tabs isn't there as well.
-    var hasOwnButton: Bool { !ownButtons.isEmpty }
-
-    func ownButton(_ id: UUID, isOnScreen: Bool) {
-        if isOnScreen { ownButtons.insert(id) } else { ownButtons.remove(id) }
-    }
-
     /// The mic is turning speech into text in Ask's box. Not a conversation: nothing is sent and
     /// nothing is read aloud. Here because there is one microphone, so starting either ends the other.
     private(set) var dictating = false
@@ -375,51 +364,17 @@ struct HandsFreeCallScreen: View {
     }
 }
 
-/// Shown below every tab while a conversation goes on, like the bar for a call in progress.
-struct HandsFreeBar: View {
-    let openAsk: () -> Void
-    private var call: HandsFreeCall { .shared }
-
-    private var status: String {
-        if VoicePresence.shared.speaking { return "Inglenook is speaking" }
-        if call.speech.phase == .listening, !call.answering { return "Listening" }
-        return VoicePresence.shared.doing ?? "Thinking"
-    }
-
-    var body: some View {
-        HStack {
-            Button(action: openAsk) {
-                Label(status, systemImage: "waveform")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Opens the conversation")
-            Button {
-                Task { await call.end() }
-            } label: {
-                Image(systemName: "phone.down.fill")
-                    .accessibilityLabel("End conversation")
-            }
-            .tint(.red)
-        }
-        .padding(.horizontal)
-    }
-}
-
 extension View {
-    /// The bar below the tabs and the dimmed call screen, while a hands-free conversation goes on.
-    func handsFreeCall(openAsk: @escaping () -> Void) -> some View {
-        modifier(HandsFreeCallChrome(openAsk: openAsk))
-    }
+    /// The dimmed call screen while a hands-free conversation goes on, and what ends one. How it stands is
+    /// on the one control there is on each screen (`TalkControl`).
+    func handsFreeCall() -> some View { modifier(HandsFreeCallChrome()) }
 }
 
 private struct HandsFreeCallChrome: ViewModifier {
-    let openAsk: () -> Void
     @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
-        bar(content)
+        content
             .overlay {
                 if HandsFreeCall.shared.dimmed { HandsFreeCallScreen() }
             }
@@ -434,12 +389,6 @@ private struct HandsFreeCallChrome: ViewModifier {
                 HandsFreeCall.shared.dropDictation()
                 Task { await HandsFreeCall.shared.end() }
             }
-    }
-
-    private func bar(_ content: Content) -> some View {
-        content.tabViewBottomAccessory(isEnabled: HandsFreeCall.shared.isOn && !HandsFreeCall.shared.hasOwnButton) {
-            HandsFreeBar(openAsk: openAsk)
-        }
     }
 }
 #endif

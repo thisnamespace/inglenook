@@ -69,6 +69,8 @@ struct AskBox: View {
             .padding(.bottom, 6)
         }
         .glassEffect(.regular, in: .rect(cornerRadius: 28))
+        // It has Talk on it, and Stop reading over it.
+        .isTalkControl()
         // The whole box, for a UI test to know what floats over the thread.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ask-box")
