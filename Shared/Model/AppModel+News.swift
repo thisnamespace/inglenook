@@ -107,7 +107,7 @@ extension AppModel {
         return true
     }
 
-    /// The day, then the headlines and what to play, each only if it was chosen. True when there was more than the day.
+    /// The day, then the headlines and what to play, each only if it was chosen.
     /// - Parameter id: the turn it answers. Nil from the button in Settings, which only says it.
     func sayMorning(_ words: String, in id: Exchange.ID?) async {
         let mark = openMark, mornings = vault.mornings
