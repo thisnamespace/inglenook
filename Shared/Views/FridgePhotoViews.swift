@@ -26,6 +26,7 @@ struct FridgePhotoButton: View {
                 .sheet(isPresented: $looking, onDismiss: finish) {
                     FridgePhotoSheet(needUsing: needUsing) { result = $0 }
                         .environment(model)
+                        .talksInFront()
                 }
                 #if DEBUG
                 .task {

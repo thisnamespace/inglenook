@@ -76,8 +76,10 @@ struct StepsTogetherTests {
 
         // Nothing on the outside says whose it is, whose it is for or what is in it.
         let json = String(decoding: try JSONEncoder().encode(letters[0].envelope), as: UTF8.self)
+        // The counter is a time, 1800000000 here, which has 8000 in it.
+        let outside = json.replacingOccurrences(of: "1800000000", with: "")
         for word in ["6200", "8000", "steps", "Alex", sam.replica.deviceID.uuidString, alex.replica.deviceID.uuidString, sam.member.uuidString] {
-            #expect(!json.lowercased().contains(word.lowercased()), "\(word)")
+            #expect(!outside.lowercased().contains(word.lowercased()), "\(word)")
         }
         let object = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
         #expect(Set(object.keys) == ["v", "mailbox", "n", "until", "key", "box"])

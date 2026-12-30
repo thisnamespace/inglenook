@@ -11,14 +11,14 @@ on:
   # skipped when main hasn't changed since the last one passed.
   schedule:
     - cron: '17 4 * * 1'
-  # Choose "core" to run only the core tests on Linux, which need no Mac: the Mac runners are few, and a job
+  # Choose "core" to run only the core tests on Linux, or "build" for those and one build for iPhone and iPad: the Mac runners are few, and a job
   # that waits too long for one is cancelled and shows as a failure (Michael, 29 Dec 2026).
   workflow_dispatch:
     inputs:
       only:
         description: What to run
         type: choice
-        options: [everything, core]
+        options: [everything, core, build]
         default: everything
 
 permissions:
@@ -249,7 +249,7 @@ jobs:
   ios:
     name: ${{ matrix.name }} (Xcode 27)
     needs: [changes, ios-build]
-    if: needs.changes.outputs.ios == 'true'
+    if: needs.changes.outputs.ios == 'true' && inputs.only != 'build'
     runs-on: xcode-27
     # Room for the tests twice, should the runner stall once. Each step's own limit stops a hung
     # run sooner.
