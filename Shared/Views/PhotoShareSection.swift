@@ -42,6 +42,7 @@ struct PhotoShareSection: View {
                 choosingAlbum = false
                 result = message
             }
+            .talksInFront()
         }
         .lookRows()
     }

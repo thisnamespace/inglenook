@@ -113,7 +113,7 @@ struct NowView: View {
                     now = Date()
                 }
             }
-            .sheet(item: $checkIn) { item in CheckInSheet(checkIn: item) }
+            .sheet(item: $checkIn) { item in CheckInSheet(checkIn: item).talksInFront() }
             .alert("To do", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
                 Button("OK") { message = nil }
             } message: {

@@ -203,9 +203,10 @@ struct TodayView: View {
                 // Today moves to the day the event is now on, so it is there to see.
                 EventEditorView(seed: seed, onDelete: seed.existing.map { event in { deleting = event } },
                                 onSaved: { show($0) })
+                    .talksInFront()
             }
             .sheet(isPresented: $goingToDate) {
-                GoToDateSheet(day: selectedDay) { show($0) }
+                GoToDateSheet(day: selectedDay) { show($0) }.talksInFront()
             }
             // The week Inglenook holds was read again, after a change or a pull to refresh: a
             // week paged to is read again with it.
@@ -227,6 +228,7 @@ struct TodayView: View {
             }) { event in
                 EventDetailView(event: event, onEdit: model.canChange(event) ? { editAfterViewing = event } : nil,
                                 clashes: shownClashes, onMove: { moveAfterViewing = $0 })
+                    .talksInFront()
             }
             #if DEBUG
             // Test mode only: opens the day and the event a screenshot asks for (see `TodaySeed`).
@@ -257,16 +259,16 @@ struct TodayView: View {
             .sheet(isPresented: Binding(
                 get: { !model.vault.app.setupHidden && !model.vault.app.welcomeSeen },
                 set: { if !$0 { model.update { $0.app.welcomeSeen = true } } }
-            )) { OnboardingView() }
-            .sheet(item: $editingReminder) { seed in ReminderEditorView(seed: seed) }
-            .sheet(isPresented: $capturing) { CaptureView() }
-            .sheet(item: $checkIn) { item in CheckInSheet(checkIn: item) }
-            .sheet(item: $roughDay) { proposal in RoughDaySheet(proposal: proposal) }
-            .sheet(isPresented: $showingNow) { NowView() }
-            .sheet(isPresented: $sharingDay) { DayShareSheet() }
-            .sheet(isPresented: $sitting) { SitWithMeView() }
-            .sheet(isPresented: $findingDayOut) { DaysOutView(inSheet: true) }
-            .sheet(isPresented: $findingTime, onDismiss: { Task { await model.refresh() } }) { FindTimeView() }
+            )) { OnboardingView().talksInFront() }
+            .sheet(item: $editingReminder) { seed in ReminderEditorView(seed: seed).talksInFront() }
+            .sheet(isPresented: $capturing) { CaptureView().talksInFront() }
+            .sheet(item: $checkIn) { item in CheckInSheet(checkIn: item).talksInFront() }
+            .sheet(item: $roughDay) { proposal in RoughDaySheet(proposal: proposal).talksInFront() }
+            .sheet(isPresented: $showingNow) { NowView().talksInFront() }
+            .sheet(isPresented: $sharingDay) { DayShareSheet().talksInFront() }
+            .sheet(isPresented: $sitting) { SitWithMeView().talksInFront() }
+            .sheet(isPresented: $findingDayOut) { DaysOutView(inSheet: true).talksInFront() }
+            .sheet(isPresented: $findingTime, onDismiss: { Task { await model.refresh() } }) { FindTimeView().talksInFront() }
             // "Read this in Inglenook": Capture picks the item up. If Capture is off, it is dropped unread.
             .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
                 guard pending else { return }

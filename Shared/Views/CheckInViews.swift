@@ -293,7 +293,7 @@ struct CheckInsSettingsView: View {
                 Label("Add a check-in", systemImage: "plus")
             }
         }
-        .sheet(item: $editing) { checkIn in CheckInEditor(checkIn: checkIn) }
+        .sheet(item: $editing) { checkIn in CheckInEditor(checkIn: checkIn).talksInFront() }
         .lookPage()
     }
 }
@@ -684,7 +684,7 @@ struct CheckInHistoryView: View {
             }
         }
         .sheet(item: Binding(get: { correcting.map(DayToCorrect.init) }, set: { correcting = $0?.entry })) { item in
-            CheckInDayEditor(checkIn: checkIn, entry: item.entry)
+            CheckInDayEditor(checkIn: checkIn, entry: item.entry).talksInFront()
         }
         .lookPage()
     }

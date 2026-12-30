@@ -40,7 +40,7 @@ struct MadeVoicesSection: View {
                 Button("Add a voice pack") { picking = true }
                     .accessibilityHint("Opens a file with a voice made outside Inglenook.")
                     .fileImporter(isPresented: $picking, allowedContentTypes: [.json], onCompletion: read)
-                    .sheet(item: $found) { AddVoicePackView(voice: $0) }
+                    .sheet(item: $found) { AddVoicePackView(voice: $0).talksInFront() }
             }
             if let problem { NoticeRow(problem, kind: .problem) }
         } header: {

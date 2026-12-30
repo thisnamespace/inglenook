@@ -69,8 +69,9 @@ struct AskSheet: View {
         // A change waiting for a tap opens at full height, so its Confirm and Skip are in view.
         .onAppear { if !model.pending.isEmpty { detent = .large } }
         #endif
-        // While this is up, it shows the consent sheet and the distress card: one request, one sheet.
-        .talksInFront()
+        // While this is up, it shows the consent sheet and the distress card: one request, one sheet. The
+        // box has the button that ends the conversation.
+        .talksInFront(hasTalkButton: true)
     }
 }
 

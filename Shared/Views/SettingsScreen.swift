@@ -219,7 +219,7 @@ private struct CollectionLookUpScreen: View {
         let arguments = ProcessInfo.processInfo.arguments
         let words = arguments.firstIndex(of: "-InglenookLookUpWords").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? ""
         FirstCollectionScreen()
-            .sheet(isPresented: $showing) { CollectionLookUpView(owner: owner, collectionID: nil, startWords: words) }
+            .sheet(isPresented: $showing) { CollectionLookUpView(owner: owner, collectionID: nil, startWords: words).talksInFront() }
     }
 }
 

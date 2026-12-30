@@ -702,7 +702,7 @@ struct FindTimeView: View {
                     : []
             }
             .sheet(item: $editor, onDismiss: { version += 1 }) { seed in
-                EventEditorView(seed: seed)
+                EventEditorView(seed: seed).talksInFront()
             }
             .lookPage()
         }

@@ -69,7 +69,7 @@ struct FoodPhotosView: View {
         .lookPage()
         // Swiped away counts as Cancel: the picture goes.
         .sheet(isPresented: $logging, onDismiss: { model.foodPhoto.clear() }) {
-            FoodPhotoSheet().environment(model)
+            FoodPhotoSheet().environment(model).talksInFront()
         }
         #if DEBUG
         .task {
@@ -197,8 +197,8 @@ struct FoodPhotoSheet: View {
             if aboutEating { HealthNumbers.shared.hide() }
             card = DistressCardRequest()
         }
-        .sheet(isPresented: $cropping) { FoodPhotoCropView().environment(model) }
-        .sheet(isPresented: $sending) { FoodPhotoSendView().environment(model) }
+        .sheet(isPresented: $cropping) { FoodPhotoCropView().environment(model).talksInFront() }
+        .sheet(isPresented: $sending) { FoodPhotoSendView().environment(model).talksInFront() }
         .sheet(item: $card) { DistressCardView(carryOn: $0.carryOn, about: aboutEating ? .eating : .distress) }
         #if os(iOS)
         .fullScreenCover(isPresented: $taking) {

@@ -88,8 +88,8 @@ struct PastConversationsView: View {
         .lookPage()
         .pushedTitle("Past conversations")
         .searchable(text: $query, prompt: "Search what was said")
-        .sheet(item: $choosing) { TidyConversationsView(conversations: $0.conversations) }
-        .sheet(item: $sharing) { ShareConversationView(id: $0.id, check: $0.check) }
+        .sheet(item: $choosing) { TidyConversationsView(conversations: $0.conversations).talksInFront() }
+        .sheet(item: $sharing) { ShareConversationView(id: $0.id, check: $0.check).talksInFront() }
         .confirmationDialog(FamilyConversationWords.deleteTitle, isPresented: Binding(
             get: { deletingShared != nil },
             set: { if !$0 { deletingShared = nil } }), titleVisibility: .visible, presenting: deletingShared) { conversation in

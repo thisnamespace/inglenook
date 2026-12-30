@@ -162,7 +162,7 @@ struct CollectionDraftRow: View {
                 }
             }
             .padding(.vertical, 6)
-            .sheet(isPresented: $checking) { list(build) }
+            .sheet(isPresented: $checking) { list(build).talksInFront() }
         } else {
             PendingRow(item: item, onResult: onResult)
         }

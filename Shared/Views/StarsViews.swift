@@ -133,7 +133,7 @@ struct StarsSettingsView: View {
             }
         }
         .navigationTitle("Chore stars")
-        .sheet(item: $editing) { RewardForm(subject: $0) }
+        .sheet(item: $editing) { RewardForm(subject: $0).talksInFront() }
         .lookPage()
     }
 

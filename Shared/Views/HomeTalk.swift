@@ -49,8 +49,12 @@ struct TalksInThisWindow: ViewModifier {
 
 extension View {
     /// For the content of a sheet that can be up while a conversation goes on. The screens underneath
-    /// can't show the distress card or the consent sheet over it, so it shows them itself.
-    func talksInFront() -> some View { modifier(HomeTalkSheets(isSheet: true)) }
+    /// can't show the distress card or the consent sheet over it, so it shows them itself, and a bar that
+    /// says how the conversation stands and ends it, unless the sheet has a Talk button of its own.
+    /// Every sheet inside a tab has this (`TalksInFrontTests`).
+    func talksInFront(hasTalkButton: Bool = false) -> some View {
+        modifier(TalkBarInSheet(hasTalkButton: hasTalkButton)).modifier(HomeTalkSheets(isSheet: true))
+    }
 }
 
 /// What talking and asking may have to show on the screen: the distress card, the consent sheet before a

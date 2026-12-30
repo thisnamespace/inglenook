@@ -105,7 +105,7 @@ struct DaysOutView: View {
         .resultBanner($notice)
         .sheet(isPresented: $searching) { AskSheet().environment(model) }
         .sheet(item: $adding) { adding in
-            EventEditorView(seed: adding.seed) { _ in added(adding) }
+            EventEditorView(seed: adding.seed) { _ in added(adding) }.talksInFront()
         }
         .onAppear(perform: pickWhoIsFree)
         .onChange(of: start) { old, new in
@@ -485,7 +485,7 @@ struct OutingHistoryView: View {
             }
         }
         .pushedTitle("Days out so far")
-        .sheet(item: $editing) { OutingForm(outing: $0) }
+        .sheet(item: $editing) { OutingForm(outing: $0).talksInFront() }
         .lookPage()
     }
 

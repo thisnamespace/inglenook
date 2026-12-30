@@ -62,7 +62,7 @@ struct GiftsView: View {
             }
         }
         .navigationTitle("Gift ideas")
-        .sheet(item: $draft) { GiftDraftView(draft: $0.draft) }
+        .sheet(item: $draft) { GiftDraftView(draft: $0.draft).talksInFront() }
         .alert("Add someone", isPresented: $addingPerson) {
             TextField("Their name", text: $newPerson)
             Button("Add") {
@@ -254,7 +254,7 @@ struct GiftPersonView: View {
             .lookRows()
         }
         .pushedTitle("Ideas for \(person.name)")
-        .sheet(item: $adding) { GiftDraftView(draft: $0.draft) }
+        .sheet(item: $adding) { GiftDraftView(draft: $0.draft).talksInFront() }
         .confirmationDialog(buying?.warning ?? "", isPresented: Binding(get: { buying != nil }, set: { if !$0 { buying = nil } }),
                             titleVisibility: .visible, presenting: buying) { buying in
             Button("Mark it bought anyway") { mark(buying.idea) }

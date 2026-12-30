@@ -469,6 +469,7 @@ struct ReminderRow: View {
             if let prompt = DayShaping.breakDown(title: reminder.title) {
                 InlineAskSheet(title: "Break this down", about: reminder.title, prompt: prompt, feature: .breakDown)
                     .environment(model)
+                    .talksInFront()
             }
         }
         // Deleting always takes a second tap, as it does for an event: a shared list loses it on

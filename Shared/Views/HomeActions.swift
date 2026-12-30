@@ -71,7 +71,7 @@ struct HomeSheets: ViewModifier {
             .sheet(isPresented: Binding(
                 get: { !model.vault.app.setupHidden && !model.vault.app.welcomeSeen },
                 set: { if !$0 { model.update { $0.app.welcomeSeen = true } } }
-            )) { OnboardingView() }
+            )) { OnboardingView().talksInFront() }
             // "Read this in Inglenook": Capture picks the item up. If Capture is off, it is dropped unread.
             .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
                 guard pending else { return }

@@ -312,6 +312,7 @@ struct MealWeekView: View {
             NavigationStack {
                 DishEditor(day: new.day, slot: new.slot, dishID: nil, inSheet: true)
             }
+            .talksInFront()
         }
         .confirmationDialog("Replace this week's meals with the week before?", isPresented: $confirmingRepeat, titleVisibility: .visible) {
             Button("Replace this week", role: .destructive) { repeatWeek() }
@@ -551,6 +552,7 @@ struct MealSlotEditor: View {
             NavigationStack {
                 DishEditor(day: day, slot: slot, dishID: nil, inSheet: true)
             }
+            .talksInFront()
         }
         .navigationDestination(item: $reopening) { dish in
             DishEditor(day: day, slot: slot, dishID: dish.dishID, resuming: dish)

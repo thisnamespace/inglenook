@@ -38,20 +38,23 @@ private struct ReopensKeptForm: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(item: Bindable(model).reopenSheet) { sheet in
-                switch sheet.form {
-                case .event(let event):
-                    EventEditorView(kept: event)
-                case .reminder(let reminder):
-                    ReminderEditorView(kept: reminder)
-                case .recipe:
-                    // Reopened as a screen on its tab instead.
-                    EmptyView()
+                Group {
+                    switch sheet.form {
+                    case .event(let event):
+                        EventEditorView(kept: event)
+                    case .reminder(let reminder):
+                        ReminderEditorView(kept: reminder)
+                    case .recipe:
+                        // Reopened as a screen on its tab instead.
+                        EmptyView()
+                    }
                 }
+                .talksInFront()
             }
             // Capture with its drafts (Michael's decision, 26 Dec 2026). Never at the same time as
             // the sheet above: a form open over Capture comes back inside it.
             .sheet(item: Bindable(model).reopenCapture) { reopened in
-                CaptureView(resuming: reopened)
+                CaptureView(resuming: reopened).talksInFront()
             }
     }
 }

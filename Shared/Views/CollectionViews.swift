@@ -96,8 +96,8 @@ struct AllCollectionsView: View {
             }
         }
         .navigationDestination(item: $opened) { CollectionView(collectionID: $0) }
-        .sheet(isPresented: $starting) { NewCollectionSheet { opened = $0 } }
-        .sheet(isPresented: $lookingUp) { CollectionLookUpView(owner: who, collectionID: nil) }
+        .sheet(isPresented: $starting) { NewCollectionSheet { opened = $0 }.talksInFront() }
+        .sheet(isPresented: $lookingUp) { CollectionLookUpView(owner: who, collectionID: nil).talksInFront() }
     }
 
     private var lookUpButton: some View {
@@ -364,7 +364,7 @@ struct CollectionView: View {
             .task { if let photo = CollectionTestFiles.shelf(model) { await readShelf(photo) } }
             .task { if sheet == nil, let file = CollectionTestFiles.catalogue(model) { sheet = .catalogue(file, picturesOnly: false) } }
             #endif
-            .sheet(item: $sheet) { shown(in: $0, collection) }
+            .sheet(item: $sheet) { shown(in: $0, collection).talksInFront() }
             // An alert, as Erase is, so there is a Cancel on an iPhone too (Michael, 29 Dec 2026).
             .alert("Delete \(collection.name)?", isPresented: $confirmingDelete) {
                 Button("Cancel", role: .cancel) {}

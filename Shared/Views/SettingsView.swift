@@ -399,7 +399,7 @@ struct SettingsView: View {
             // Test mode only: "-InglenookOpenSettings sent" opens that screen for a screenshot.
             .opensAskedSettingsScreen()
             .navigationTitle("Settings")
-            .sheet(isPresented: $showGuide) { OnboardingView(fromSettings: true) }
+            .sheet(isPresented: $showGuide) { OnboardingView(fromSettings: true).talksInFront() }
             // An alert, not a confirmation dialog: on an iPhone the dialog opened as a popover with
             // no Cancel, its arrow at the row above (simulator check, 28 Dec 2026). The way out of
             // erasing everything should be a button.

@@ -166,11 +166,14 @@ private struct AskAddMenu: View {
             .accessibilityLabel("Add")
             .accessibilityIdentifier("ask-add")
             .sheet(item: $opened) { adding in
-                switch adding {
-                case .event(let seed): EventEditorView(seed: seed)
-                case .reminder(let seed): ReminderEditorView(seed: seed)
-                case .capture: CaptureView()
+                Group {
+                    switch adding {
+                    case .event(let seed): EventEditorView(seed: seed)
+                    case .reminder(let seed): ReminderEditorView(seed: seed)
+                    case .capture: CaptureView()
+                    }
                 }
+                .talksInFront()
             }
         }
     }
