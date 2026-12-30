@@ -326,8 +326,7 @@ struct SpentPaymentView: View {
                 Section { SpentRow(one: one, category: kind) }
                     .lookRows()
                 if let kind {
-                    PlaceLookSection(name: one.placeName, payee: one.placeName, category: kind,
-                                     payments: book.everything(accounts: kept.accounts))
+                    PlaceLookSection(name: one.placeName, payee: one.placeName, category: kind)
                     Section {
                         Picker("Kind of place", selection: Binding(get: { kind }, set: { choose($0, for: one) })) {
                             ForEach(MoneyCategory.allCases) { Label($0.label, systemImage: $0.symbol).tag($0) }

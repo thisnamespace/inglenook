@@ -5,7 +5,10 @@
 /// - The kind is a `MoneyCategory`, or "-" where the name says too little: a bank, or a shop that sells many things.
 /// - The words start a statement's line. "!" is for a word others use too, such as "shell!": only the whole name, or
 ///   the name with a branch number after it.
-/// - At most `CompanyLogos.most`, so one run stays inside what Logo.dev gives a free account in a month.
+/// - The web address is the company's own site, without "www.", and it is where its logo comes from (`CompanyLogos`): this
+///   list is every site that source may ask, and no other. Any in doubt were looked up on 30 Dec 2026. When a company moves, change it here:
+///   an old address that leads to another site gets no logo, never the wrong one.
+/// - At most `CompanyLogos.most`, so a run takes a few minutes.
 extension KnownPlaces {
     static let table = """
     Tesco|tesco.com|groceries|tesco
@@ -62,7 +65,7 @@ extension KnownPlaces {
     Decathlon|decathlon.co.uk|shopping|decathlon
     Mountain Warehouse|mountainwarehouse.com|shopping|mountain warehouse
     Waterstones|waterstones.com|leisure|waterstones
-    WHSmith|whsmith.co.uk|shopping|whsmith, wh smith, w h smith
+    WHSmith|whsmithplc.co.uk|shopping|whsmith, wh smith, w h smith
     The Works|theworks.co.uk|shopping|the works!, the works stores, theworks
     Card Factory|cardfactory.co.uk|shopping|card factory, cardfactory
     Smyths Toys|smythstoys.com|children|smyths toys, smythstoys, smyths!
@@ -78,7 +81,7 @@ extension KnownPlaces {
     AO|ao.com|shopping|ao com, ao retail
     B&M|bmstores.co.uk|shopping|b and m!, b and m retail, b and m stores, b and m bargains, b and m home
     Poundland|poundland.co.uk|shopping|poundland
-    Home Bargains|homebargains.co.uk|shopping|home bargains, tj morris
+    Home Bargains|home.bargains|shopping|home bargains, tj morris
     The Range|therange.co.uk|shopping|the range!, therange, cds superstores
     Dunelm|dunelm.com|shopping|dunelm
     IKEA|ikea.com|shopping|ikea
@@ -145,7 +148,7 @@ extension KnownPlaces {
     British Gas|britishgas.co.uk|household|british gas, britishgas
     Octopus Energy|octopus.energy|household|octopus energy
     EDF|edfenergy.com|household|edf
-    E.ON|eonenergy.com|household|eon!, eon next, eon energy, e on next, e on energy, e on uk
+    E.ON|eonnext.com|household|eon!, eon next, eon energy, e on next, e on energy, e on uk
     OVO Energy|ovoenergy.com|household|ovo!, ovo energy
     ScottishPower|scottishpower.co.uk|household|scottishpower, scottish power
     Utilita|utilita.co.uk|household|utilita

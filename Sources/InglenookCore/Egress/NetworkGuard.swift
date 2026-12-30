@@ -21,7 +21,8 @@ public struct NetworkGuard: Sendable, Equatable {
         // its row names all three brains' hosts, and switching it on must not open the other two.
         // So has a food photo (`Vault.foodPhotoGuard`), so switching it on opens Claude's host to nothing else,
         // and a photo of the fridge (`Vault.fridgePhotoGuard`).
-        for id in policy.enabledConnectors where id != .webSearch && id != .foodPhotos && id != .fridgePhotos {
+        // Company logos names a couple of hundred sites, each opened only for its own logo (`Vault.companyLogosGuard`).
+        for id in policy.enabledConnectors where id != .webSearch && id != .foodPhotos && id != .fridgePhotos && id != .companyLogos {
             let manifest = ConnectorManifest.manifest(for: id)
             hosts.formUnion(manifest.hosts)
             if manifest.userSuppliedHost, id == .homeAssistant, let host = HostName.host(of: homeAssistantHost) {

@@ -45,7 +45,7 @@ The three providers differ in what they keep:
 | Photos | Photo ids, dates and labels. Inglenook's own code reads the photos, text in them and places (for duplicates), but no brain is given those | Photo ids, dates and labels. Never the photos, places or text in them | Same as standard. Nothing more is sent to any brain yet |
 | Food labels (products looked up by barcode) | Nothing. Inglenook's own code checks their allergens and counts their figures | Nothing | Nothing |
 | Product pictures (a collection's things, looked up for their pictures) | Nothing. No brain is shown a picture. Web search is sent the things' names and makers' numbers | Nothing | Nothing |
-| Company logos | Nothing. A place is matched to a fixed list by Inglenook's own code | Nothing | Nothing |
+| Company logos, and your own photos of places | Nothing. A place is matched to a fixed list by Inglenook's own code, and each logo comes from its company's own site | Nothing | Nothing |
 | Food photos | One photo of a meal at a time, to name the foods in it | Nothing | One checked picture, to Claude only, after you see it and tap Send. No other brain is ever sent one |
 | Fridge photos | One photo of a fridge, cupboard or freezer at a time, to name the foods in it | Nothing | One checked picture, to Claude only, after you see it and tap Send. No other brain is ever sent one |
 | Apple Health: nutrition | Nothing. Inglenook's own code shows the figures; no brain is given them | Nothing | Nothing |

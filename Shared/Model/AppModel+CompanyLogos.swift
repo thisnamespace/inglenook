@@ -17,7 +17,9 @@ final class CompanyLogoShelf {
     fileprivate(set) var problem: String?
     @ObservationIgnored fileprivate var opening = false
     @ObservationIgnored fileprivate var run: Task<Void, Never>?
-    /// Each picture drawn once, by its address, or for one looked up by its bytes.
+    /// Whether a file from an earlier source, which nothing can open, has been cleared away.
+    @ObservationIgnored fileprivate var isSwept = false
+    /// Each picture drawn once, by its address, or for the person's own photo by its bytes.
     @ObservationIgnored private var drawn: [String: CGImage] = [:]
     @ObservationIgnored private var drawnBytes: [Data: CGImage] = [:]
 
@@ -26,14 +28,14 @@ final class CompanyLogoShelf {
     func image(for domain: String) -> CGImage? {
         guard let bytes = book?.logos[domain] else { return nil }
         if let image = drawn[domain] { return image }
-        let image = PictureSizing.image(from: bytes, longestSide: 128)
+        let image = PictureSizing.image(from: bytes, longestSide: CompanyLogos.side)
         drawn[domain] = image
         return image
     }
 
     func image(from bytes: Data) -> CGImage? {
         if let image = drawnBytes[bytes] { return image }
-        let image = PictureSizing.image(from: bytes, longestSide: 128)
+        let image = PictureSizing.image(from: bytes, longestSide: CompanyLogos.side)
         drawnBytes[bytes] = image
         return image
     }
@@ -56,36 +58,20 @@ final class CompanyLogoShelf {
     }
 }
 
-/// Company logos (Michael, 30 Dec 2026). A run asks for the whole of the fixed list, whatever this family has bought:
-/// nothing here is given a payment, a place or a bill (`CompanyLogosTests` checks it).
+/// Company logos (Michael, 30 Dec 2026). A run asks for the whole of the fixed list, each company at its own site,
+/// whatever this family has bought: nothing here is given a payment, a place or a bill (`CompanyLogosTests` checks it).
 extension AppModel {
     var companyLogoShelf: CompanyLogoShelf { .shared }
-    var companyLogosHaveKey: Bool { vault.companyLogos?.apiKey != nil }
 
-    // MARK: The switch and the key
+    // MARK: The switch
 
-    /// Keeps the key typed, after a check that it is the right kind of one, and starts the first run.
-    func setLogoKey(_ typed: String) throws {
-        let key = try CompanyLogos.key(typed: typed)
-        guard state == .unlocked, vault.companyLogosOn else { return }
-        update { vault in
-            var kept = vault.companyLogos ?? CompanyLogosState()
-            kept.apiKey = key
-            vault.companyLogos = kept
-        }
-        askForCompanyLogos()
-    }
-
-    /// To type another, such as when Logo.dev refused this one. The logos that came stay.
-    func removeLogoKey() { update { $0.companyLogos?.apiKey = nil } }
-
-    /// As it is switched off: the file, its key and the Logo.dev key. A logo looked up for one place goes too, now if
-    /// money is open and as it next opens if it isn't. Nothing shows one meanwhile.
+    /// As it is switched off: the file and its key.
     func forgetCompanyLogos() {
         eraseCompanyLogos()
         if vault.companyLogos != nil { update { $0.forgetCompanyLogos() } }
-        if moneyOpen != nil { try? changeOpenMoney { $0.forgetLogos() } }
     }
+
+    func setLogosUseMobileData(_ on: Bool) { update { $0.companyLogos?.usesMobileData = on } }
 
     func eraseCompanyLogos() {
         companyLogoShelf.clear()
@@ -97,6 +83,10 @@ extension AppModel {
     /// Opens the file the first time a mark is on screen.
     func openCompanyLogos() async {
         let shelf = companyLogoShelf
+        if state == .unlocked, vault.companyLogos == nil, !shelf.isSwept, !isUITest {
+            shelf.isSwept = true
+            CompanyLogoStore().erase()
+        }
         guard state == .unlocked, vault.companyLogosOn, shelf.book == nil, !shelf.opening, !isUITest, let key = vault.companyLogos?.fileKey else { return }
         shelf.opening = true
         let mark = openMark
@@ -112,7 +102,9 @@ extension AppModel {
     /// Asks for the whole list, or carries on where the last run stopped. `again` starts it over.
     func askForCompanyLogos(again: Bool = false) {
         let shelf = companyLogoShelf
-        guard state == .unlocked, vault.companyLogosOn, companyLogosHaveKey, !shelf.isRunning, !isUITest else { return }
+        guard state == .unlocked, vault.companyLogosOn, !shelf.isRunning, !isUITest else { return }
+        // Kept from the first run on, so the vault knows which source was said yes to.
+        if vault.companyLogos == nil { update { $0.companyLogos = CompanyLogosState() } }
         shelf.done = 0
         shelf.problem = nil
         shelf.run = Task { await runCompanyLogos(again: again) }
@@ -121,68 +113,61 @@ extension AppModel {
     private func runCompanyLogos(again: Bool) async {
         let shelf = companyLogoShelf, mark = openMark
         await openCompanyLogos()
-        guard stillOpen(mark), vault.companyLogosOn, let key = vault.companyLogos?.apiKey else { return }
-        var book = shelf.book ?? LogoBook()
-        if again { book.askAgain() }
-        let list = CompanyLogos.toAsk(book)
+        guard stillOpen(mark), !Task.isCancelled, vault.companyLogosOn, let settings = vault.companyLogos else { return }
+        var run = LogoRun(shelf.book ?? LogoBook(), again: again)
+        let list = run.list, mobile = settings.usesMobileData
         shelf.asking = list.count
         guard !list.isEmpty else { return shelf.done = nil }
         // The key to the file is saved before the file is.
-        let fileKey = vault.companyLogos?.fileKey ?? SealedPicture.newKey()
+        let fileKey = settings.fileKey ?? SealedPicture.newKey()
         update { $0.companyLogos?.fileKey = fileKey }
         // One line for the run, before anything goes.
-        let line = beginSend(EgressRecord(host: CompanyLogos.host, purpose: CompanyLogos.purpose(asking: list.count), sources: [.companyLogos], bytesSent: 0))
-        var sent = 0, failures = 0, outcome = SendOutcome.answered, problem: String?
-        for domain in list {
-            guard !Task.isCancelled, stillOpen(mark), vault.companyLogosOn else { break }
-            do {
-                sent += domain.utf8.count
-                if let request = CompanyLogos.request(domain: domain, key: key) {
-                    switch try await companyLogo(request) {
-                    case .logo(let picture): book.keep(picture, for: domain)
-                    case .nothing: book.keep(nil, for: domain)
-                    case .notYet: break
-                    }
-                }
-                failures = 0
-            } catch BrainError.provider(404, _) {
-                book.keep(nil, for: domain)
-                failures = 0
-            } catch BrainError.provider(let status, _) {
-                if let why = CompanyLogos.stops(status: status) {
-                    problem = why
-                    outcome = .refused
+        let line = beginSend(EgressRecord(host: CompanyLogos.sentTo(asking: list.count), purpose: CompanyLogos.purpose(asking: list.count),
+                                          sources: [.companyLogos], bytesSent: 0))
+        // A few sites at a time, each begun in the list's own order.
+        await withTaskGroup(of: LogoFind.self) { group in
+            var next = 0
+            while next < min(CompanyLogos.atOnce, list.count) {
+                let domain = list[next]
+                next += 1
+                group.addTask { await self.findCompanyLogo(domain, usingMobileData: mobile) }
+            }
+            while let find = await group.next() {
+                run.take(find)
+                guard !Task.isCancelled, stillOpen(mark), vault.companyLogosOn, run.stop == nil else {
+                    group.cancelAll()
                     break
                 }
-                failures += 1
-            } catch {
-                failures += 1
+                shelf.done = run.done
+                if run.done > 0, run.done % CompanyLogos.batch == 0 { await keepCompanyLogos(run.book, key: fileKey, mark: mark) }
+                if next < list.count {
+                    let domain = list[next]
+                    next += 1
+                    group.addTask { await self.findCompanyLogo(domain, usingMobileData: mobile) }
+                }
             }
-            if failures >= CompanyLogos.givesUpAfter {
-                problem = "Logo.dev isn't answering. Check the connection, then carry on: what came is kept."
-                outcome = .failed
-                break
-            }
-            guard !Task.isCancelled, stillOpen(mark) else { break }
-            shelf.done = (shelf.done ?? 0) + 1
-            if (shelf.done ?? 0) % CompanyLogos.batch == 0 { await keepCompanyLogos(book, key: fileKey, mark: mark) }
         }
-        finishSend(line, outcome, bytesSent: sent)
-        await keepCompanyLogos(book, key: fileKey, mark: mark)
+        let finished = !Task.isCancelled && stillOpen(mark) && vault.companyLogosOn
+        if finished { run.finish() }
+        finishSend(line, run.stop == nil ? .answered : .failed, bytesSent: run.bytes)
+        // Switched off meanwhile, and maybe on again: this run's logos aren't the new one's.
+        guard finished, !Task.isCancelled else { return }
+        await keepCompanyLogos(run.book, key: fileKey, mark: mark)
         guard !Task.isCancelled, stillOpen(mark) else { return }
         shelf.done = nil
         shelf.run = nil
-        shelf.problem = problem
+        // One that couldn't be saved has said so already.
+        shelf.problem = run.stop?.words(usingMobileData: mobile) ?? shelf.problem
     }
 
     /// Writes the file, then what the vault says of it.
     private func keepCompanyLogos(_ book: LogoBook, key: Data, mark: LockWatch.Mark) async {
-        guard stillOpen(mark), vault.companyLogosOn, vault.companyLogos != nil else { return }
+        guard stillOpen(mark), vault.companyLogosOn, vault.companyLogos?.fileKey == key else { return }
         let saved = await Task.detached(priority: .utility) { (try? CompanyLogoStore().save(book.sealed(key: key))) != nil }.value
         // Locked meanwhile: the file is there with its key in the vault, and the next run counts it. Switched off
         // meanwhile: it goes again.
         guard stillOpen(mark) else { return }
-        guard vault.companyLogosOn, vault.companyLogos != nil else { return CompanyLogoStore().erase() }
+        guard vault.companyLogosOn, vault.companyLogos?.fileKey == key else { return CompanyLogoStore().erase() }
         guard saved else { return companyLogoShelf.problem = "Inglenook couldn't save the logos on this device. Try again." }
         companyLogoShelf.show(book)
         update { vault in
@@ -192,60 +177,62 @@ extension AppModel {
         }
     }
 
-    private enum OneLogo {
-        case logo(Data)
-        case nothing, notYet
-    }
+    // MARK: One company
 
-    /// Where it is, then the picture itself. Both through the guard, which allows Logo.dev and nobody else.
-    private func companyLogo(_ request: URLRequest) async throws -> OneLogo {
-        let networkGuard = vault.companyLogosGuard
-        switch CompanyLogos.read(try await GuardedHTTP.send(request, networkGuard: networkGuard).data) {
-        case .nothing: return .nothing
-        case .notYet: return .notYet
-        case .picture(let url):
-            let data = try await GuardedHTTP.send(CompanyLogos.request(picture: url), networkGuard: networkGuard).data
-            return CompanyLogos.isPicture(data) ? .logo(data) : .nothing
-        }
-    }
-
-    // MARK: One place
-
-    enum LogoLookUp {
-        case found(Data)
-        case problem(String)
-    }
-
-    /// Asks for one logo by the name on the screen, after the person's own tap. Nothing is kept until they say it's right.
-    func lookUpLogo(named name: String) async -> LogoLookUp {
-        guard state == .unlocked else { return .problem("Unlock Inglenook first.") }
-        guard vault.companyLogosOn else { return .problem("Company logos is off, so nothing was sent.") }
-        guard PlaceSorter.mayBeSent(name, shield: vault.appShield(now: Date())) else { return .problem("That name may say something private, so it wasn't sent.") }
-        #if DEBUG
-        // No network in UI tests: a drawing, never a company's.
-        if isUITest { return CompanyLogosSeed.drawing.map(LogoLookUp.found) ?? .problem("There is no drawing.") }
-        #endif
-        guard let key = vault.companyLogos?.apiKey, let request = CompanyLogos.request(name: name, key: key) else {
-            return .problem(CompanyLogos.KeyProblem.missing.message)
-        }
-        let mark = openMark
-        do {
-            let answer = try await logged(EgressRecord(host: CompanyLogos.host, purpose: CompanyLogos.onePurpose, sources: [.companyLogos], bytesSent: name.utf8.count)) {
-                try await companyLogo(request)
+    /// Looks for one company's logo on its own site, a request at a time (`LogoHunt`).
+    private func findCompanyLogo(_ domain: String, usingMobileData mobile: Bool) async -> LogoFind {
+        var best: Data?, bytes = 0
+        func end(_ otherwise: LogoFind.End) -> LogoFind { LogoFind(domain: domain, end: best.map(LogoFind.End.logo) ?? otherwise, bytes: bytes) }
+        guard var hunt = LogoHunt(domain: domain) else { return end(.nothing) }
+        while let step = hunt.next() {
+            // Where the answer was in the end, after any redirect on the same site.
+            var at = step.url
+            do {
+                var answer: GuardedHTTP.Fetched?
+                for _ in 0...ShopAddress.mostRedirects {
+                    // No sooner than a person would, and not at all once stopped.
+                    if bytes > 0 { try await Task.sleep(for: .seconds(CompanyLogos.pause)) }
+                    try Task.checkCancellation()
+                    var request = step.request(at: at)
+                    request.allowsCellularAccess = mobile
+                    request.allowsExpensiveNetworkAccess = mobile
+                    let networkGuard = vault.companyLogosGuard(for: at, of: domain)
+                    try networkGuard.check(at)
+                    bytes += at.absoluteString.utf8.count
+                    let got = try await GuardedHTTP.fetch(request, networkGuard: networkGuard, atMost: step.mostBytes)
+                    guard let place = got.movedTo else {
+                        answer = got
+                        break
+                    }
+                    guard let next = ShopAddress.next(place, from: at) else { throw CompanyLogos.LedAway() }
+                    at = next
+                }
+                guard let last = answer else { throw CompanyLogos.LedAway() }
+                switch step.want {
+                case .picture:
+                    guard !last.wasCut else { continue }
+                    let data = last.data
+                    let drawn = await Task.detached(priority: .utility) { PlacePicture.logo(from: data) }.value
+                    if let drawn, hunt.took(side: drawn.side) { best = drawn.jpeg }
+                case .page:
+                    if last.kind?.lowercased().contains("html") == true { hunt.read(page: last.data, at: at) }
+                case .manifest:
+                    if !last.wasCut { hunt.read(manifest: last.data, at: at) }
+                }
+            } catch {
+                // iOS says so in its own way when only mobile data is left and this may not use it.
+                if (error as? URLError)?.networkUnavailableReason != nil { return end(.offline) }
+                switch CompanyLogos.trouble(error) {
+                case .offline: return end(.offline)
+                case .leftAlone: return end(.nothing)
+                case .notThere: continue
+                case .noAnswer: if !hunt.triesWithoutWWW() { return end(.noAnswer) }
+                case .timedOut: return end(.noAnswer)
+                case .stopped: return end(.stopped)
+                }
             }
-            guard stillOpen(mark) else { return .problem("Locked before the answer came back.") }
-            switch answer {
-            case .logo(let picture): return .found(picture)
-            case .nothing: return .problem("Logo.dev has no logo for that name.")
-            case .notYet: return .problem("Logo.dev is still finding that one. Try again in a few minutes.")
-            }
-        } catch BrainError.provider(404, _) {
-            return .problem("Logo.dev has no logo for that name.")
-        } catch BrainError.provider(let status, _) {
-            return .problem(CompanyLogos.stops(status: status) ?? "Logo.dev answered with an error (\(status)).")
-        } catch {
-            return .problem("The answer didn't come. Check the connection and try again.")
         }
+        return end(.nothing)
     }
 }
 
@@ -259,4 +246,18 @@ extension AppModel {
     func setPlaceLook(_ look: PlaceLook?, for place: String) throws { try changeOpenMoney { $0.setLook(look, for: place) } }
 
     func clearPlaceLooks() throws { try changeOpenMoney { $0.looks = nil } }
+
+    /// The person's own photos of places. Off deletes them.
+    func setUsesPlacePhotos(_ on: Bool) throws { try changeOpenMoney { $0.setUsesPhotos(on) } }
+
+    /// Their photo for one place, cut square and drawn again small (Michael's decision, 30 Dec 2026). The one they chose
+    /// is held in memory while that is done, and no longer.
+    func setPlacePhoto(_ photo: Data, for place: String) async throws {
+        let mark = openMark
+        guard let small = await Task.detached(priority: .userInitiated, operation: { PlacePicture.photo(from: photo) }).value else {
+            throw PictureProblem.unreadable
+        }
+        guard stillOpen(mark) else { throw LockedMeanwhile() }
+        try setPlaceLook(PlaceLook(photo: small), for: place)
+    }
 }

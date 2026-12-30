@@ -201,7 +201,9 @@ struct PrivacyLinesTests {
             var policy = AccessPolicy()
             policy.set(Grant(access: manifest.maxAccess, cloudVisibility: .full), for: manifest.id)
             let line = PrivacyLines.sendsTo(manifest, policy: policy, brains: [.claude])
-            #expect(line.hasPrefix(manifest.hosts.joined(separator: ", ")))
+            // A couple of hundred would be no line at all: how many, and its own screen names each.
+            let named = manifest.id == .companyLogos ? "\(KnownPlaces.all.count) companies' own sites" : manifest.hosts.joined(separator: ", ")
+            #expect(line.hasPrefix(named))
         }
     }
 

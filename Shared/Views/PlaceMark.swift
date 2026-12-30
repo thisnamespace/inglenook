@@ -16,8 +16,8 @@ struct PlaceMark: View {
         let side = min(side, 44)
         let look = face.key.flatMap { model.placeLooks?.byPlace[$0] }
         Group {
-            if let logo = logo(look) {
-                LogoSquare(image: logo, side: side)
+            if let picture = picture(look) {
+                LogoSquare(image: picture, side: side)
             } else {
                 TileSquare(tile: look?.tile ?? face.tile, side: side)
             }
@@ -26,15 +26,15 @@ struct PlaceMark: View {
         .task { await model.openCompanyLogos() }
     }
 
-    /// Nothing with Company logos off, even one still in the money lock's file.
-    private func logo(_ look: PlaceLook?) -> CGImage? {
+    /// The person's own photo, or the company's logo unless they chose a symbol.
+    private func picture(_ look: PlaceLook?) -> CGImage? {
+        if let photo = look?.photo { return model.companyLogoShelf.image(from: photo) }
         guard model.vault.companyLogosOn, look?.tile == nil else { return nil }
-        if let bytes = look?.logo { return model.companyLogoShelf.image(from: bytes) }
         return face.domain.flatMap { model.companyLogoShelf.image(for: $0) }
     }
 }
 
-/// A logo, whole and on white, as a company draws it to be seen, in light and dark alike.
+/// A logo, whole and on white, as a company draws it to be seen, in light and dark alike. Or a photo, already square.
 struct LogoSquare: View {
     let image: CGImage
     let side: CGFloat

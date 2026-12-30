@@ -81,6 +81,9 @@ public enum PrivacyLines {
     public static func sendsTo(_ manifest: ConnectorManifest, policy: AccessPolicy, brains: [BrainKind]) -> String {
         let itself: String? = if let through = manifest.leavesDeviceThrough {
             "Only what you send yourself, through \(through)"
+        } else if manifest.id == .companyLogos {
+            // Too many for a line. Its own screen names them all.
+            CompanyLogos.sentTo(asking: manifest.hosts.count)
         } else if !manifest.hosts.isEmpty {
             manifest.hosts.joined(separator: ", ")
         } else if manifest.userSuppliedHost {

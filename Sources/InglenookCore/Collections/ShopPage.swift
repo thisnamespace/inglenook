@@ -45,6 +45,7 @@ public struct ShopPage: Sendable, Hashable {
             case .data(let bytes):
                 guard bytes.count <= Self.mostData, let json = try? JSONSerialization.jsonObject(with: bytes) else { return }
                 Self.collect(json, on: address, depth: 0, left: &left, into: &products)
+            case .link: break
             }
         }
         title = ["og:title", "title", "twitter:title"].compactMap { titles[$0] }.joined(separator: " ")
@@ -170,20 +171,24 @@ public struct ShopPage: Sendable, Hashable {
     }
 }
 
-/// The few tags read from a page: its title, its meta tags and its data for search engines. Everything else,
-/// scripts included, is stepped over.
+/// The few tags read from a page: its title, its meta tags, its data for search engines and, when asked for, its links
+/// to icons (`LogoHunt`). Everything else, scripts included, is stepped over.
 struct PageTags {
     enum Tag {
         case title(String)
         case meta(String, String)
         case data(Data)
+        /// A link tag's attributes.
+        case link([String: String])
     }
 
     private let bytes: [UInt8]
 
     init(_ data: Data) { bytes = [UInt8](data) }
 
-    func read(_ found: (Tag) -> Void) {
+    func read(links: Bool = false, _ found: (Tag) -> Void) {
+        let names = links ? ["meta", "script", "title", "style", "link"] : ["meta", "script", "title", "style"]
+        let firsts = Set(names.compactMap(\.utf8.first))
         var at = 0, tags = 0, scripts = 0, hasTitle = false
         while at < bytes.count, let open = bytes[at...].firstIndex(of: 0x3C) {
             at = open + 1
@@ -193,8 +198,8 @@ struct PageTags {
                 continue
             }
             // Nearly every tag is none of these, and this is the quick way to say so.
-            guard at < bytes.count, [0x6D, 0x73, 0x74].contains(Self.lower(bytes[at])),
-                  let name = ["meta", "script", "title", "style"].first(where: { starts($0, at: at) && isEnd(at + $0.count) }) else { continue }
+            guard at < bytes.count, firsts.contains(Self.lower(bytes[at])),
+                  let name = names.first(where: { starts($0, at: at) && isEnd(at + $0.count) }) else { continue }
             tags += 1
             guard tags <= ShopPage.mostTags, let close = tagEnd(from: at) else { return }
             let attributes = Self.attributes(bytes[(at + name.count)..<close])
@@ -202,6 +207,8 @@ struct PageTags {
             switch name {
             case "meta":
                 if let key = attributes["property"] ?? attributes["name"], let content = attributes["content"] { found(.meta(key.lowercased(), content)) }
+            case "link":
+                found(.link(attributes))
             case "script":
                 guard let end = find("</script", from: at) else { return }
                 if attributes["type"]?.lowercased().contains("ld+json") == true, scripts < ShopPage.mostScripts {

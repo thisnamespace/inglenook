@@ -1,72 +1,46 @@
 import InglenookCore
 import SwiftUI
 
-/// Settings, Connections, Company logos: the switch, the person's own Logo.dev key, and how the list is getting on.
+/// Settings, Connections, Company logos: the switch, every site it asks, and how the list is getting on.
 struct CompanyLogosView: View {
     @Environment(AppModel.self) private var model
-    @State private var typed = ""
-    @State private var problem: String?
-    @FocusState private var typing: Bool
 
     private static var facts: [String] {
         [
-            "Asking for the logo of one shop would say you use it. So Inglenook never does that by itself: it asks for the whole of one list of \(KnownPlaces.all.count) well-known UK companies, in the same order for everybody, whether you've been to any of them or not.",
-            "Logo.dev learns that someone with your key wanted the list. It isn't told your name, what you bought, or that you have a statement.",
+            "Asking for the logo of one shop would say you use it. So Inglenook never does that: it asks for the whole of one list of \(KnownPlaces.all.count) well-known UK companies, in the same order for everybody, whether you've been to any of them or not.",
+            "Each logo comes from that company's own site: the icon it puts there for a phone's Home Screen or a browser. If that isn't there, Inglenook reads the site's home page to see where its icon is.",
+            "Each company sees that somebody's Inglenook asked for its icon, and this device's internet address, as any website does. It isn't told your name, what you bought, or that you have a statement. No cookies are sent or kept, and a site that says no is left alone.",
             "Matching a payment to a company is done on this device, with this switched off too.",
-            "The logos are sealed in a file on this device, in no backup. It's the same for everyone who has the list, so bills can show a logo while money is locked.",
-            "Your key is sealed in Inglenook's vault and goes only to Logo.dev. Make one just for this, and delete it on Logo.dev's website if you stop. Logo.dev's advice to people who publish apps is to keep a secret key out of them: yours is never in the app, only on your own device.",
-            "Each logo uses 2 of your Logo.dev credits. When this was written, a free account's monthly credits covered the whole list once.",
-            "Switching this off deletes the logos, the key and any logo you looked up."
+            "The logos are drawn again small and sealed in a file on this device, in no backup. It's the same list for everyone, so bills can show a logo while money is locked.",
+            "Some companies' sites won't answer an app, or have no icon that's clear enough. Those keep their symbol or first letters.",
+            "Switching this off deletes the logos."
         ]
     }
 
     var body: some View {
-        let on = model.vault.companyLogosOn, state = model.vault.companyLogos
+        let on = model.vault.companyLogosOn
         Form {
             Section {
                 Toggle("Company logos", isOn: Binding(
                     get: { on },
-                    set: { on in Task { await model.setGrant(Grant(access: on ? .read : .off), for: .companyLogos) } }))
+                    set: { on in
+                        Task {
+                            await model.setGrant(Grant(access: on ? .read : .off), for: .companyLogos)
+                            if on { model.askForCompanyLogos() }
+                        }
+                    }))
                     .accessibilityIdentifier("company-logos")
-                HowThisWorksLink("What Logo.dev learns", paragraphs: Self.facts)
-                ForEach(ConnectorManifest.manifest(for: .companyLogos).hosts, id: \.self) { AddressRow("Goes to", address: $0) }
+                NavigationLink { CompanyLogosListView() } label: { ValueRow("Every site it asks", value: "\(KnownPlaces.all.count)") }
+                    .accessibilityIdentifier("company-logos-sites")
+                HowThisWorksLink("What the companies learn", paragraphs: Self.facts)
             } footer: {
-                FooterText("Off until you switch it on. It gets the logos of \(KnownPlaces.all.count) well-known UK companies, the same list for everyone, so nothing says where you spend. Without it, every place still has a symbol or its first letters.")
+                FooterText("Off until you switch it on. It then gets the logos of \(KnownPlaces.all.count) well-known UK companies, each from its own site. It's the same list for everyone, so nothing says where you spend. Without it, every place still has a symbol or its first letters.")
             }
             .lookRows()
-            if on {
-                if model.companyLogosHaveKey { list(state) } else { key }
-            }
+            if on { list(model.vault.companyLogos) }
         }
         .pushedTitle("Company logos")
         .lookPage()
-    }
-
-    private var key: some View {
-        Section {
-            SecureField("Logo.dev secret key", text: $typed)
-                .plainInput()
-                .focused($typing)
-                .accessibilityIdentifier("company-logos-key")
-            Button("Save the key and get the logos") {
-                do {
-                    try model.setLogoKey(typed)
-                    typed = ""
-                    typing = false
-                    problem = nil
-                } catch {
-                    problem = (error as? CompanyLogos.KeyProblem)?.message ?? error.localizedDescription
-                }
-            }
-            .disabled(typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            if let problem { NoticeRow(problem, kind: .problem) }
-            if let page = URL(string: CompanyLogos.keysPage) { Link("Get a key from Logo.dev", destination: page) }
-        } header: {
-            SectionHeader("Your key")
-        } footer: {
-            FooterText("Logo.dev needs an account of your own, which is free for this. Copy the secret key, which starts with sk_.")
-        }
-        .lookRows()
     }
 
     private func list(_ state: CompanyLogosState?) -> some View {
@@ -76,8 +50,10 @@ struct CompanyLogosView: View {
                 ProgressView(value: Double(min(done, shelf.asking)), total: Double(max(shelf.asking, 1))) { Text("Getting the logos") }
                     .accessibilityValue("\(done) of \(shelf.asking)")
             } else {
-                ValueRow("Logos kept", value: "\(state?.count ?? 0)")
-                if let last = state?.lastAsked { ValueRow("Last asked", value: last.formatted(date: .abbreviated, time: .omitted)) }
+                if let state, let last = state.lastAsked {
+                    Text(CompanyLogos.got(state.count))
+                    ValueRow("Last asked", value: last.formatted(date: .abbreviated, time: .omitted))
+                }
                 if state?.lastAsked == nil {
                     Button("Get the logos", systemImage: "arrow.down.circle") { model.askForCompanyLogos() }
                 } else if let left = state?.left, left > 0 {
@@ -89,14 +65,33 @@ struct CompanyLogosView: View {
                 }
             }
             if let problem = shelf.problem { NoticeRow(problem, kind: .problem) }
-            if !shelf.isRunning { Button("Use another key", systemImage: "key") { model.removeLogoKey() } }
-            if let site = URL(string: CompanyLogos.site) { Link("Logos provided by Logo.dev", destination: site) }
+            if state != nil {
+                Toggle("Use mobile data", isOn: Binding(get: { state?.usesMobileData == true }, set: { model.setLogosUseMobileData($0) }))
+                    .disabled(shelf.isRunning)
+                    .accessibilityIdentifier("company-logos-mobile")
+            }
         } header: {
             SectionHeader("The list")
         } footer: {
-            FooterText("Keep Inglenook open while it gets them, for a few minutes. It never asks again by itself, and never for one place by itself. The logos belong to their companies.")
+            FooterText("Keep Inglenook open while it gets them, for a few minutes. It uses Wi-Fi unless you allow mobile data. It never asks again by itself. The logos belong to their companies.")
         }
         .lookRows()
+    }
+}
+
+/// Every site Company logos may ask, by name, in the order they are asked. The same in every copy of Inglenook.
+struct CompanyLogosListView: View {
+    var body: some View {
+        List {
+            Section {
+                ForEach(KnownPlaces.all) { ValueRow($0.name, value: $0.domain) }
+            } footer: {
+                FooterText("Each is asked only for its icon and, if need be, its home page, and only while Company logos is on.")
+            }
+            .lookRows()
+        }
+        .pushedTitle("Every site it asks")
+        .lookPage()
     }
 }
 
@@ -113,18 +108,18 @@ struct CompanyLogosLink: View {
     }
 }
 
-/// Settings, What Inglenook knows: the logos in one line, and the pictures chosen for places, to delete (rule 6).
+/// Settings, What Inglenook knows: the logos in one line, and the pictures and photos chosen for places, to delete (rule 6).
 struct CompanyLogosKnownSection: View {
     @Environment(AppModel.self) private var model
     @State private var problem: String?
 
     var body: some View {
-        let state = model.vault.companyLogos, chosen = model.placeLooks?.byPlace.count ?? 0
-        if state != nil || chosen > 0 {
+        let state = model.vault.companyLogos, looks = model.placeLooks, chosen = looks?.byPlace.count ?? 0
+        if state != nil || looks != nil {
             Section {
                 if let state {
                     NavigationLink { CompanyLogosView() } label: { ValueRow("Company logos", value: "\(state.count)") }
-                    Button("Delete the logos and the Logo.dev key", role: .destructive) { Task { await model.setGrant(.off, for: .companyLogos) } }
+                    Button("Delete the logos", role: .destructive) { Task { await model.setGrant(.off, for: .companyLogos) } }
                 }
                 if chosen > 0 {
                     ValueRow("Places with a picture you chose", value: "\(chosen)")
@@ -132,11 +127,12 @@ struct CompanyLogosKnownSection: View {
                         do { try model.clearPlaceLooks() } catch { problem = error.localizedDescription }
                     }
                 }
+                if looks?.usesPhotos == true { PlacePhotosToggle() }
                 if let problem { NoticeRow(problem, kind: .problem) }
             } header: {
                 SectionHeader("Logos and pictures for places")
             } footer: {
-                FooterText("The logos are of a fixed list, the same for everyone, and say nothing about you. A picture you chose or looked up names the place, so it's behind the money lock. No AI sees these, and none goes to your family or another device.")
+                FooterText("The logos are of a fixed list, the same for everyone, and say nothing about you. A picture or photo you chose names the place, so it's behind the money lock, and switching photos off deletes them. No AI sees these, and none goes to your family or another device.")
             }
             .lookRows()
         }
