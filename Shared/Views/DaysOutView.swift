@@ -175,7 +175,7 @@ struct DaysOutView: View {
             })
     }
 
-    private static let whatItSends = "Asks Apple Maps for places near your area, how long each journey takes, and car parks and cafés near the best three. Apple gets the area, the places and words such as \u{201C}castle\u{201D}, never who is going. Each look-up is in the Sent log."
+    private static let whatItSends = "Asks Apple Maps for places near your area, how long each journey takes, and car parks and cafés near the best three. Apple gets your area to about a kilometre, the places, the day and time you'd arrive, and words such as \u{201C}castle\u{201D}, never who is going. Each look-up is in the Sent log."
 
     /// While Days out is off: the switch and what it sends, above the form.
     private var turnOn: some View {

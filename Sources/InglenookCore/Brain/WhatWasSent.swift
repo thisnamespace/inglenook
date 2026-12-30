@@ -58,7 +58,7 @@ public struct WhatWasSent: Sendable, Equatable {
     /// Whole days out, found by plain code with Apple Maps.
     /// - Parameter weather: Weather is on, so Apple Weather was asked about each place too.
     public static func dayOut(weather: Bool) -> WhatWasSent {
-        WhatWasSent(lines: ["Apple Maps was asked for places near your area, how long each journey takes, and car parks and places to eat close by."
+        WhatWasSent(lines: ["Apple Maps was asked for places near your area, how long each journey takes, and car parks and places to eat close by. It got your area to about a kilometre, and the day and time you'd arrive."
                                 + (weather ? " Apple Weather was asked for the forecast there, to about a kilometre." : ""),
                             "Apple never got your question, who is going or why. No AI was asked, and none was told."], listedInSentLog: true)
     }

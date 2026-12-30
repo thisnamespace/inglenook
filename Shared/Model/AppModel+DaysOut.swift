@@ -50,7 +50,8 @@ extension AppModel {
     func findDaysOut(_ plan: OutingPlan, by mode: TravelMode) async throws -> DaysFound {
         guard daysOutOn else { return DaysFound() }
         let mark = openMark
-        let area = try await familyPoint(for: .daysOut, purpose: "Finding your area for days out")
+        // To about a kilometre, for the searches and for where each journey starts: never the house.
+        let area = WeatherRules.area(try await familyPoint(for: .daysOut, purpose: "Finding your area for days out"))
         guard stillOpen(mark) else { return DaysFound() }
         // A kind at a time, the likeliest for this group first.
         var found: [[FoundPlace]] = []

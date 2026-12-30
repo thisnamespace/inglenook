@@ -231,7 +231,7 @@ extension HelpArea {
     public static func whatGoes(_ id: ConnectorID, policy: AccessPolicy, brains: [BrainKind]) -> String {
         switch id {
         case .calendar, .reminders: PrivacyLines.readLine(for: id, policy: policy, brains: brains)
-        case .daysOut: "Apple gets your area, a kind of place such as \u{201C}castle\u{201D}, and the places it works out a journey to. Never who is going. Each look is in the Sent log."
+        case .daysOut: "Apple gets your area to about a kilometre, a kind of place such as \u{201C}castle\u{201D}, the places it works out a journey to, and the day and time you'd arrive. Never who is going. Each look is in the Sent log."
         default: ConnectorManifest.manifest(for: id).reads
         }
     }

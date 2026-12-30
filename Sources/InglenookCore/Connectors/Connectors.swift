@@ -335,9 +335,9 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             id: .daysOut, name: "Days out",
             reads: "Places to visit near you, from Apple Maps, how long the journey takes, and car parks and places to eat near the best three. With Weather on, the forecast there",
             writes: "In the vault: the days out you add or choose, what to take, who went and how each person liked them, how you like to go, and ideas you passed over. All of it is in What Inglenook knows. A day you tap Go with this one for also goes in your calendar, when Calendars is set to read and write",
-            // MapKit makes the request itself, as for travel times. Apple gets your area, a kind of
-            // place such as "castle", and each place whose journey is asked for or that is looked round for
-            // car parks and cafés. Never who is going. Prices are Web search's, on a tap of their own.
+            // MapKit makes the request itself, as for travel times. Apple gets your area to about a kilometre,
+            // a kind of place such as "castle", each place whose journey is asked for, with the day and time to be
+            // there, or that is looked round for car parks and cafés. Never who is going. Prices are Web search's, on a tap of their own.
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .ownDevices, name: "Your devices",
