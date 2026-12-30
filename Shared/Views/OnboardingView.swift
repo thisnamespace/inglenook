@@ -29,6 +29,9 @@ struct OnboardingView: View {
     @State private var drafts: [ConnectorID: PersonTagDraft] = [:]
     /// Skip was tapped under "Which one are you?". Only on screen: nothing is kept for it (rule 6).
     @State private var skippedOwner = false
+    /// The phone's owner is being asked, or didn't agree, to change who you are.
+    @State private var askingOwner = false
+    @State private var ownerRefused = false
 
     /// At the largest text sizes the question and a pinned Continue filled the screen, and every
     /// question could be passed without seeing a choice. There the header is a few words, what
@@ -240,9 +243,11 @@ struct OnboardingView: View {
                 ForEach(offered) { person in
                     ChoiceRow(title: person.name, line: "", selected: mine?.id == person.id) {
                         skippedOwner = false
-                        model.update { $0.chooseOwner(person.id) }
+                        choose(person)
                     }
+                    .disabled(askingOwner)
                 }
+                if ownerRefused { NoticeRow(OwnerChange.refused, kind: .problem) }
                 // Once someone is chosen there is nothing to skip: Settings, People changes it.
                 if mine == nil {
                     ChoiceRow(title: "Skip", line: "Leave it for now.", selected: skippedOwner) {
@@ -255,6 +260,16 @@ struct OnboardingView: View {
                 FooterText(OnboardingStep.whichOneLine)
             }
             .lookRows()
+        }
+    }
+
+    /// Asks for the phone's owner first, unless this is a new phone (`OwnerChange`).
+    private func choose(_ person: FamilyProfile) {
+        askingOwner = true
+        ownerRefused = false
+        Task {
+            ownerRefused = await !model.chooseOwner(person.id)
+            askingOwner = false
         }
     }
 

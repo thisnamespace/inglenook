@@ -57,6 +57,22 @@ struct RepositoryRulesTests {
         }
     }
 
+    /// Whose device this is changes in one place, which asks for the phone's owner first (`OwnerChange`). The rest are
+    /// a UI test's throwaway vaults.
+    @Test func whoYouAreIsChangedInOnePlace() throws {
+        let asks = "Shared/Model/AppModel+OwnerChange.swift"
+        let seeds = ["Shared/Model/AppModel+ToDoSeed.swift", "Shared/Model/FoodPhotoSeed.swift", "Shared/Model/TestHousehold.swift"]
+        let changes = ["$0.chooseOwner(", "$0.claimJustMe(", "$0.deleteJustMeAside(", "vault.chooseOwner(", "vault.claimJustMe(", "vault.deleteJustMeAside("]
+        let files = try Self.swiftFiles(in: ["Shared", "Widget", "ShareExtension", "Watch", "WatchWidget"])
+        let asking = files.first { $0.path.hasSuffix(asks) }?.source ?? ""
+        for word in changes.prefix(3) { #expect(asking.contains(word), "\(word) has moved: name its new file here") }
+        for file in files where !file.path.hasSuffix(asks) && !seeds.contains(where: { file.path.hasSuffix($0) }) {
+            for word in changes {
+                #expect(!file.source.contains(word), "\(file.path) has \(word): go through AppModel, which asks first")
+            }
+        }
+    }
+
     /// Apple has one model on the device and one on its servers. Everything said to stay on the device
     /// names the first, in one place, and the second is used only by the brain the user has to choose.
     @Test func whatStaysOnTheDeviceNamesApplesOnDeviceModel() throws {

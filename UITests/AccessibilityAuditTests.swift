@@ -2533,6 +2533,7 @@ final class AccessibilityAuditTests: XCTestCase {
             ("A new question", seeded + ["-InglenookOpenSettings", "newquestion"], false),
             ("Home with questions, on a birthday", seeded + ["-InglenookSeedBirthday"] + home, false),
             ("Known, with firsts", seeded + ["-InglenookOpenSettings", "knows"], true),
+            ("Known, with some kept aside", seeded + ["-InglenookSeedJustMeAside", "-InglenookOpenSettings", "knows"], true),
             ("One child's firsts, just begun", quiet + ["-InglenookOpenSettings", "childfirsts"], true),
             ("Looking back, just begun", quiet + ["-InglenookOpenSettings", "lookback"], true),
             ("Home with firsts, a quiet day", quiet + home, false),

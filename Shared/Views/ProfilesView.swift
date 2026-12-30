@@ -207,6 +207,8 @@ struct ProfileRow: View {
 /// Which profile is you on this device. Your own likes, food and Apple Health link are kept in it.
 struct OwnerSection: View {
     @Environment(AppModel.self) private var model
+    @State private var asking = false
+    @State private var refused = false
 
     var body: some View {
         let book = model.vault.profiles
@@ -214,7 +216,7 @@ struct OwnerSection: View {
             Section {
                 Picker("You are", selection: Binding(
                     get: { book.ownerProfile?.id },
-                    set: { id in if let id { model.update { $0.chooseOwner(id) } } })) {
+                    set: { id in if let id { choose(id) } })) {
                     if book.ownerProfile == nil {
                         Text("Not chosen").tag(UUID?.none)
                     }
@@ -222,12 +224,25 @@ struct OwnerSection: View {
                         Text(person.name).tag(UUID?.some(person.id))
                     }
                 }
+                // Drawn again once it has asked, so it shows who you are and not who was tapped.
+                .disabled(asking)
+                if refused { NoticeRow(OwnerChange.refused, kind: .problem) }
             } header: {
                 SectionHeader("You")
             } footer: {
-                FooterText("Your own likes, food and Apple Health link are kept in this profile. Inglenook started it as Me: rename it, or pick your own profile. It stays on this device, so a copy opened on someone else's phone doesn't make them you.")
+                FooterText("Your own likes, food and Apple Health link are kept in this profile. Inglenook started it as Me: rename it, or pick your own profile. It stays on this device, so a copy opened on someone else's phone doesn't make them you. Once it's you, changing it asks for Face ID, Touch ID or your passcode.")
             }
             .lookRows()
+        }
+    }
+
+    private func choose(_ id: FamilyProfile.ID) {
+        guard !asking else { return }
+        asking = true
+        refused = false
+        Task {
+            refused = await !model.chooseOwner(id)
+            asking = false
         }
     }
 }

@@ -896,6 +896,8 @@ struct StoriesKnownSection: View {
 struct JustMeAsideKnownSection: View {
     @Environment(AppModel.self) private var model
     @State private var confirmingDelete = false
+    @State private var asking = false
+    @State private var refused = false
 
     var body: some View {
         let aside = model.vault.justMeAside
@@ -903,21 +905,34 @@ struct JustMeAsideKnownSection: View {
             Section {
                 ForEach(aside) { one in Text(one.words) }
                 if model.isGrownUpsDevice, aside.contains(where: { $0.person == nil }) {
-                    Button("They're mine") { model.update { $0.claimJustMe() } }
+                    Button("They're mine") { ask { await model.claimJustMe() } }
+                        .disabled(asking)
                         .accessibilityHint("Puts them back with your firsts and stories")
                 }
                 Button("Delete them", role: .destructive) { confirmingDelete = true }
+                    .disabled(asking)
                     .confirmationDialog("Delete what someone marked Just me?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                        Button("Delete", role: .destructive) { model.update { $0.deleteJustMeAside() } }
+                        Button("Delete", role: .destructive) { ask { await model.deleteJustMeAside() } }
                     } message: {
                         Text("It goes from this device for good. It can't be put back, except from an encrypted copy.")
                     }
+                if refused { NoticeRow(OwnerChange.refused, kind: .problem) }
             } header: {
                 SectionHeader("Just me")
             } footer: {
-                FooterText("They came in an encrypted copy, or \u{201C}You are\u{201D} was changed in Settings, People. The person who wrote them sees them again once this device is theirs.")
+                FooterText("They came in an encrypted copy, or \u{201C}You are\u{201D} was changed in Settings, People. The person who wrote them sees them again once this device is theirs. Putting them back or deleting them asks for Face ID, Touch ID or your passcode.")
             }
             .lookRows()
+        }
+    }
+
+    private func ask(_ step: @escaping () async -> Bool) {
+        guard !asking else { return }
+        asking = true
+        refused = false
+        Task {
+            refused = await !step()
+            asking = false
         }
     }
 }

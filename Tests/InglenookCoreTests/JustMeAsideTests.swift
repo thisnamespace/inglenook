@@ -147,4 +147,65 @@ struct JustMeAsideTests {
         opened.unreadSections = read.lost
         #expect(!opened.readsAll(of: "stories", "costs") && opened.readsAll(of: "stories", "profiles"))
     }
+
+    // MARK: Changing who you are
+
+    /// A phone just set up, with "Me" as Inglenook made it and the family's names added.
+    static func freshPhone() -> Vault {
+        var phone = Vault.fresh
+        phone.profiles.ensureOwner(now: now)
+        phone.profiles.people += [sam, robin, ella]
+        return phone
+    }
+
+    @Test func sayingWhoYouAreOnANewPhoneNeedsNoCheckAndOnlyOnce() {
+        var phone = Self.freshPhone()
+        #expect(phone.ownerChange(to: Self.robin.id) == .free)
+        phone.chooseOwner(Self.robin.id)
+        #expect(phone.ownerChange(to: Self.sam.id) == .asksOwner)
+        #expect(phone.ownerChange(to: Self.ella.id) == .asksOwner)
+        // Yourself again, and nobody at all, change nothing.
+        #expect(phone.ownerChange(to: Self.robin.id) == .nothing)
+        #expect(phone.ownerChange(to: UUID()) == .nothing)
+    }
+
+    @Test func anythingMarkedJustMeAsksFirstWhoeverYouAre() throws {
+        var first = Self.freshPhone()
+        try first.firsts.add("Clapped", on: "2027-01-10", for: Self.ella.id, now: Self.now, calendar: Self.calendar)
+        #expect(!first.holdsJustMe && first.ownerChange(to: Self.sam.id) == .free)
+        try first.firsts.add("Said moon", on: "2027-01-11", for: Self.ella.id, justMe: true, now: Self.now, calendar: Self.calendar)
+        #expect(first.holdsJustMe && first.ownerChange(to: Self.sam.id) == .asksOwner)
+
+        var question = Self.freshPhone()
+        try question.firsts.ask("Is it a cold?", to: .doctor, about: Self.ella.id, justMe: true, now: Self.now)
+        #expect(question.ownerChange(to: Self.sam.id) == .asksOwner)
+
+        // Out of sight counts too: a copy of Sam's opened on a new phone.
+        var copy = Vault.fresh
+        copy.profiles.ensureOwner(now: Self.now)
+        copy = copy.restoring(try Self.samsPhone().forAnotherDevice())
+        #expect(copy.holdsJustMe && !copy.justMeAside.isEmpty)
+        #expect(copy.ownerChange(to: Self.sam.id) == .asksOwner && copy.ownerChange(to: Self.robin.id) == .asksOwner)
+    }
+
+    @Test func aMeWithAnythingInItOrNobodyMarkedAsksFirst() throws {
+        var renamed = Self.freshPhone()
+        let me = try #require(renamed.profiles.owner)
+        let index = try #require(renamed.profiles.people.firstIndex { $0.id == me })
+        renamed.profiles.people[index].name = "Juno"
+        #expect(renamed.ownerChange(to: Self.sam.id) == .asksOwner)
+        // Your own profile deleted leaves nobody marked. Picking someone else then still asks.
+        var gone = Self.freshPhone()
+        gone.chooseOwner(Self.sam.id)
+        _ = gone.profiles.remove(Self.sam.id)
+        gone.profiles.owner = nil
+        #expect(gone.ownerChange(to: Self.robin.id) == .asksOwner)
+    }
+
+    @Test func whatItAsksReadsPlainly() {
+        for words in [OwnerChange.reason, OwnerChange.claimReason, OwnerChange.deleteReason, OwnerChange.refused] {
+            #expect(!words.isEmpty && !words.contains("\u{2014}"))
+        }
+        #expect(OwnerChange.refused.contains("nothing has changed"))
+    }
 }
