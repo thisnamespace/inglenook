@@ -106,7 +106,7 @@ final class AppModel {
         var sawHealth = false
         /// The answer holds something from an email, so it is never kept, and no brain is told of it.
         var sawMail = false
-        /// About a child's firsts, or a question to ask: never kept with the conversation, and never handed on.
+        /// About a child's firsts, a question to ask, or what would make next week easier: never kept with the conversation, and never handed on.
         var staysHere = false
         /// The kinds of detail the shield took out before the question went. Empty for a turn put
         /// back after a lock.
@@ -241,6 +241,8 @@ final class AppModel {
         var calendarCheck: CalendarCheckTurn?
         /// A child's first, or a question to ask (`AppModel+Firsts.swift`). In memory only.
         var firsts: FirstsTurn?
+        /// The one question about next week, or its answer (`AppModel+NextWeek.swift`). In memory only.
+        var nextWeek: NextWeekTurn?
         /// When it was asked. Nil for a turn put back from before turns had a time of their own.
         var at: Date? = Date()
         /// It waits at a spending limit and nothing has gone, with the ways on under it. In memory only.
@@ -1835,6 +1837,8 @@ final class AppModel {
         if handedOver { threadSawOthers = true }
         // A child's first, or a question to ask: kept by plain code, before any brain could be shown it.
         if feature == .ask, brain == nil, answerFirsts(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+        // The one question about next week, and what this person says to it.
+        if feature == .ask, brain == nil, answerNextWeek(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // Gift ideas and collections, answered by plain code: no brain is ever shown them, and the
         // answer isn't history for one. Words from Siri or a Shortcut could be anyone's, so not those.
         if feature == .ask, brain == nil, !handedOver,
@@ -1949,10 +1953,11 @@ final class AppModel {
     }
 
     /// Marks an answered turn as staying on this device, with what goes under it.
-    func keepHere(_ id: Exchange.ID, firsts: FirstsTurn) {
+    func keepHere(_ id: Exchange.ID, firsts: FirstsTurn? = nil, nextWeek: NextWeekTurn? = nil) {
         guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
         exchanges[index].result?.staysHere = true
         exchanges[index].firsts = firsts
+        exchanges[index].nextWeek = nextWeek
     }
 
     /// A question that waits at a spending limit: what it means, with the ways on under it.
@@ -2090,7 +2095,7 @@ final class AppModel {
     }
 
     private func pickUpThread(for question: String) {
-        guard vault.conversations.picksUp, !isAboutFirsts(question),
+        guard vault.conversations.picksUp, !staysHere(question),
               OwnAnswers.answer(question, gifts: vault.gifts, collections: vault.collections, profiles: vault.profiles, aloud: false) == nil else { return }
         pickedUp = vault.conversations.pickUps(question, names: vault.people + vault.profiles.people.map(\.name)).compactMap { match in
             vault.conversations.conversation(match.id).map {
@@ -2129,6 +2134,7 @@ final class AppModel {
     /// if the person chose that. What it cleared is said in Ask, with a way to put it back.
     func tidyConversations(now: Date = Date()) {
         purgeSpokenAtHome(now: now)
+        tidyNextWeek(now: now)
         var shelf = vault.conversations
         shelf.purge(keep: vault.app.keepConversations, now: now)
         tidiedConversations = shelf.tidyByItself(now: now)

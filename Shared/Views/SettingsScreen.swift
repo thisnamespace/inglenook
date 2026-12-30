@@ -38,6 +38,8 @@ enum SettingsScreen: Hashable {
     case stepsTogether
     /// With "-InglenookSeedFirsts" (`FirstsSeed`).
     case firsts, childFirsts, newFirst, lookBack, questions, newQuestion
+    /// With "-InglenookSeedNextWeek" (`NextWeekSeed`).
+    case nextWeek, nextWeekAsk, nextWeekOffers, nextWeekHard
     /// Where you could save, with "-InglenookSeedBills" and "-InglenookSeedMonths".
     case savings
     /// Money's own screen, with the same or with nothing. `statement` is Read a bank statement over it, with an invented
@@ -108,6 +110,10 @@ enum SettingsScreen: Hashable {
         case "lookback": self = .lookBack
         case "questions": self = .questions
         case "newquestion": self = .newQuestion
+        case "nextweek": self = .nextWeek
+        case "nextweekask": self = .nextWeekAsk
+        case "nextweekoffers": self = .nextWeekOffers
+        case "nextweekhard": self = .nextWeekHard
         case "chores": self = .chores
         case "daysout": self = .daysOut
         case "outings": self = .outings
@@ -234,6 +240,10 @@ enum SettingsScreen: Hashable {
         case .lookBack: FirstsShot(part: .lookBack)
         case .questions: QuestionsView(who: nil)
         case .newQuestion: FirstsShot(part: .newQuestion)
+        case .nextWeek: NextWeekSettingsView()
+        case .nextWeekAsk: NextWeekShot(words: "")
+        case .nextWeekOffers: NextWeekShot(words: "Not having choir on top of the big shop")
+        case .nextWeekHard: NextWeekShot(words: "I can't cope with it all")
         case .chores: ChildChoresView(person: "Pip")
         case .daysOut: DaysOutView()
         case .outings: OutingHistoryView()

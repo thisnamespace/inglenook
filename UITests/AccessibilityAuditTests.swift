@@ -2358,6 +2358,24 @@ final class AccessibilityAuditTests: XCTestCase {
         ])
     }
 
+    /// One question a week (30 Dec 2026): its settings on and off, the question, what an answer could become and what
+    /// comes in its place, home with each of its two lines, and what is known, at both sizes.
+    @MainActor
+    func testOneQuestionAWeekPassesTheAudit() throws {
+        let seeded = ["-InglenookSeedNextWeek"], helped = ["-InglenookSeedNextWeek", "-InglenookSeedNextWeekHelped"]
+        let home = ["-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
+        try auditSeeded([
+            ("One question a week", helped + ["-InglenookOpenSettings", "nextweek"], true),
+            ("The question about next week", seeded + ["-InglenookOpenSettings", "nextweekask"], false),
+            ("What it could become", seeded + ["-InglenookOpenSettings", "nextweekoffers"], false),
+            ("When it's a lot", seeded + ["-InglenookOpenSettings", "nextweekhard"], false),
+            ("Home with the question", seeded + home, false),
+            ("Home, did it help", helped + ["-InglenookSeedQuiet"] + home, false),
+            ("Known, with an answer", helped + ["-InglenookOpenSettings", "knows"], true),
+            ("One question a week, off", ["-InglenookOpenSettings", "nextweek"], true)
+        ])
+    }
+
     /// Each screen, opened beside the invented family by its arguments, at the usual and a large text size.
     @MainActor
     private func auditSeeded(_ screens: [(name: String, arguments: [String], inSettings: Bool)]) throws {

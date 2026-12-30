@@ -9,7 +9,7 @@ import SwiftUI
 /// A sheet over the home screen, asked for by a button on the stage.
 enum HomeSheet: Identifiable {
     case newEvent(EditorSeed), reminder(ReminderSeed), checkIn(CheckIn), roughDay(RoughDayProposal)
-    case findTime, daysOut, shareDay, capture, sitWithMe, now, editHome, brainDump, firsts
+    case findTime, daysOut, shareDay, capture, sitWithMe, now, editHome, brainDump, firsts, nextWeek
     case tool(AskShortcut)
 
     var id: String {
@@ -27,6 +27,7 @@ enum HomeSheet: Identifiable {
         case .editHome: "edit home"
         case .brainDump: "what's on my mind"
         case .firsts: "firsts"
+        case .nextWeek: "next week"
         case .tool(let tool): "tool \(tool.menuTitle)"
         }
     }
@@ -65,6 +66,7 @@ struct HomeSheets: ViewModifier {
                     case .editHome: EditHomeSheet()
                     case .brainDump: BrainDumpSheet()
                     case .firsts: FirstsSheet()
+                    case .nextWeek: NextWeekSheet()
                     case .tool(let tool): HomeToolSheet(tool: tool)
                     }
                 }

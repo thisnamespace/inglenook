@@ -5,8 +5,10 @@ import InglenookCore
 /// is said in the conversation is read here before any brain is asked, and the turn stays on this device
 /// (`AskResult.staysHere`): it isn't kept with the conversation, told to a brain later or handed to the Claude app.
 extension AppModel {
+    var isGrownUpsDevice: Bool { vault.profiles.ownerProfile?.stage != .child }
+
     /// On a grown-up's device. On a child's own there is nothing to see, say or add.
-    var mayKeepFirsts: Bool { state == .unlocked && vault.profiles.ownerProfile?.stage != .child }
+    var mayKeepFirsts: Bool { state == .unlocked && isGrownUpsDevice }
 
     /// The children in People, in the family's order.
     var firstsChildren: [FamilyProfile] { vault.profiles.people.filter { $0.stage == .child } }
@@ -53,8 +55,9 @@ extension AppModel {
     // MARK: In the conversation
 
     /// Whether plain code answers this and keeps it here, so nothing offers to ask it again somewhere else.
-    func isAboutFirsts(_ question: String) -> Bool {
+    func staysHere(_ question: String) -> Bool {
         FirstsAsk.read(question, people: vault.profiles.people, follows: true, now: Date(), calendar: .current) != nil
+            || (nextWeekOn && NextWeekAsk.read(question, after: nil) != nil)
     }
 
     /// "Ottilie took her first steps today", "Read me my questions" and "Is this normal?", with no brain. False for

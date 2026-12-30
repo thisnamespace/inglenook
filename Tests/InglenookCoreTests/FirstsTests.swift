@@ -357,7 +357,7 @@ struct FirstsTests {
         // Not kept with the conversation, not handed to the Claude app, and not offered for another conversation.
         #expect(app.contains("sawHealth: result.sawHealth || result.sawMail || result.staysHere"))
         #expect(app.contains("exchanges.last(where: { !$0.pasted && $0.result?.staysHere != true })"))
-        #expect(app.contains("guard vault.conversations.picksUp, !isAboutFirsts(question)"))
+        #expect(app.contains("guard vault.conversations.picksUp, !staysHere(question)"))
         let thread = KeptThread(touchedAt: Self.now, exchanges: [KeptExchange(question: "Ottilie took her first steps", reply: "Kept.", sawHealth: true)])
         #expect(thread.exchanges.isEmpty)
         // "Search the web" isn't offered under one.
@@ -368,7 +368,7 @@ struct FirstsTests {
 
     @Test func onlyOnAGrownUpsDevice() throws {
         let app = try OutsideClearingSourceTests.source("Shared/Model/AppModel+Firsts.swift")
-        #expect(app.contains("vault.profiles.ownerProfile?.stage != .child"))
+        #expect(app.contains("vault.profiles.ownerProfile?.stage != .child") && app.contains("state == .unlocked && isGrownUpsDevice"))
         for part in ["func changeFirsts(", "func questionsVisit(", "func birthdayLookBack("] {
             let body = try #require(OutsideClearingSourceTests.body(of: part, in: app))
             #expect(body.contains("guard mayKeepFirsts"), "\(part)")
