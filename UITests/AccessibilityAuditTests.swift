@@ -2776,9 +2776,11 @@ final class AccessibilityAuditTests: XCTestCase {
     func testEmailsAndHeadlinesPassTheAudit() throws {
         func settings(_ screen: String, _ seed: String...) -> [String] { seed + ["-InglenookOpenSettings", screen] }
         try auditSeeded([
-            ("Emails from school and clubs, Capture off", settings("schoolemails", "-InglenookSeedEmails", "off"), true),
-            ("Emails from school and clubs, nobody listed", settings("schoolemails", "-InglenookSeedEmails", "none"), true),
-            ("Emails from school and clubs", settings("schoolemails", "-InglenookSeedEmails"), true),
+            ("Emails that matter, Capture off", settings("emails", "-InglenookSeedEmails", "off"), true),
+            ("Emails that matter, nobody listed", settings("emails", "-InglenookSeedEmails", "none"), true),
+            ("Emails that matter", settings("emails", "-InglenookSeedEmails"), true),
+            ("What the emails had in them", settings("emailsfound", "-InglenookSeedEmails", "-InglenookSeedSpent", "-InglenookSeedBills"), false),
+            ("What the emails had in them, no bills or payments kept", settings("emailsfound", "-InglenookSeedEmails"), false),
             ("Home with emails waiting", ["-InglenookSeedEmails", "-InglenookConversationFirst", "YES"], false),
             ("Home with details from Siri waiting", ["-InglenookSeedDetails", "-InglenookConversationFirst", "YES"], false),
             ("News headlines, off", settings("newsheadlines", "-InglenookSeedNews", "off"), true),

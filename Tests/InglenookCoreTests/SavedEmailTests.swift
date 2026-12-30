@@ -3,7 +3,7 @@ import Testing
 @testable import InglenookCore
 
 /// Emails that come by themselves, from an Email automation in Shortcuts. Invented senders and words only (rule 7).
-@Suite("Emails from school and clubs")
+@Suite("Emails that matter")
 struct SavedEmailTests {
     static let calendar = MailDatesTests.calendar
     static let school = "Riverside School <office@riverside-school.example.com>"
@@ -228,7 +228,12 @@ struct SavedEmailTests {
         #expect(wide.contains { $0.contains("Tap Account") })
         #expect(!wide.contains { $0.contains("Tap Sender") })
         #expect(EmailWatch.words(.everyone).contains("an advert"))
-        #expect(EmailWatch.words(.everyone).hasSuffix(EmailWatch.wordsForTheModel))
+        #expect(EmailWatch.words(.everyone).hasPrefix(EmailWatch.wordsForTheModel) && EmailWatch.words(.everyone).hasSuffix("The email:"))
+        // Every word it is told to start a line with is one plain code reads.
+        for word in ["Event", "To do", "Bring", "Wear", "Pay", "Renews", "Paid", "Refund"] {
+            #expect(EmailWatch.wordsForTheModel.contains("\n\(word): "))
+            #expect(EmailLines.raws(in: "\(word): something").raws.count == 1, "\(word)")
+        }
         for said in ["Nothing to add", "Nothing to add.", " nothing to add \n", "**Nothing to add.**"] { #expect(EmailWatch.isNothingToAdd(said), "\(said)") }
         for said in ["Nothing to add but bring a towel", "Friday 9 January: fairy outfit", "", nil] as [String?] { #expect(!EmailWatch.isNothingToAdd(said)) }
     }

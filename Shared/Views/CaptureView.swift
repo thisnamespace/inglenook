@@ -46,9 +46,6 @@ struct CaptureView: View {
     @State private var noteKind = NoticeRow.Kind.note
     /// What you handed over, in memory only while the sheet is open, for a brain to read.
     @State private var captured = ""
-    /// Emails an automation handed over, in memory while the sheet is open. Apart from `captured`, so none is offered to
-    /// an AI off this device.
-    @State private var emails: [SavedEmail] = []
     @State private var cleaning = false
     @State private var readingOnDevice = false
     @State private var askingCloud = false
@@ -69,6 +66,8 @@ struct CaptureView: View {
     @State private var shared: [CapturePicture] = []
     /// The event or reminder form Add opened, over the sheet.
     @State private var form: CaptureForm?
+    /// What a lock kept from emails is on show again, so it isn't put back twice.
+    @State private var thingsAreBack = false
 
     init(resuming: ReopenedCapture? = nil) {
         self.resuming = resuming
@@ -81,9 +80,12 @@ struct CaptureView: View {
     var body: some View {
         NavigationStack {
             List {
+                // Apart from `captured`, so nothing in an email is offered to an AI off this device.
+                EmailThingsSections(onForm: { thing, kind in form = CaptureForm(draftID: thing.id.uuidString, kind: kind) }, onSay: say)
+
                 Section {
                     // Before anything is read: what Capture is for, and what it does with a picture.
-                    if !hasRead && !reading {
+                    if !hasRead && !reading && model.savedEmails.isEmpty {
                         EmptyState(title: "Read the dates in a letter",
                                    systemImage: "doc.text.viewfinder",
                                    message: "Inglenook reads a picture or some text on this device and proposes what to add. The picture is never kept.")
@@ -137,17 +139,6 @@ struct CaptureView: View {
                 }
 
                 SavedDetailsWaitingSection()
-
-                if !emails.isEmpty {
-                    Section {
-                        ForEach(emails) { SavedEmailRow(email: $0) }
-                    } header: {
-                        SectionHeader("From your email")
-                    } footer: {
-                        FooterText("Gone from here when you close this. The email itself is still in Mail. Inglenook can't check who really sent it.")
-                    }
-                    .lookRows()
-                }
 
                 if reading {
                     Section { ProgressView("Reading") }
@@ -240,10 +231,6 @@ struct CaptureView: View {
                 IntentInbox.shared.pendingCapture = nil
                 Task { await readHandover(handover) }
             }
-            // From Home's card, or Read above.
-            .onChange(of: model.savedEmails.opened.count, initial: true) { _, count in
-                if count > 0 { readEmails() }
-            }
             // What Siri handed over fills the drafts as it is. It isn't kept in `captured`, so no brain is offered it.
             .onChange(of: model.savedDetails.opened.count, initial: true) { _, count in
                 if count > 0 { merge(model.takeOpenedDetails()) }
@@ -269,7 +256,7 @@ struct CaptureView: View {
             // A lock keeps the drafts not yet added or skipped, and which one's form is open
             // (Michael's decision, 26 Dec 2026). The form keeps itself.
             .keepsPlaceOnLock { place in
-                place.capture = KeptCapture.keeping(drafts, formDraftID: form?.draftID)
+                place.capture = KeptCapture.keeping(drafts, things: model.savedEmails.things, withAmounts: !model.moneyLockIsOn, formDraftID: form?.draftID)
             }
             .onAppear { reopenForm() }
             .lookPage()
@@ -286,6 +273,8 @@ struct CaptureView: View {
                     ReminderEditorView(seed: seed, onSaved: { saved(open.draftID) })
                 case .keptReminder(let kept):
                     ReminderEditorView(kept: kept, onSaved: { saved(open.draftID) })
+                case .bill(let subject):
+                    BillForm(subject: subject, onSaved: { saved(open.draftID) })
                 }
             }
             .talksInFront()
@@ -417,18 +406,6 @@ struct CaptureView: View {
         if model.captureReadsOnDevice, !words.isEmpty { Task { await readOnDevice(words, origin: origin) } }
     }
 
-    /// Emails were screened as they were sealed. Each date found says who sent it.
-    private func readEmails() {
-        let opened = model.savedEmails.opened
-        model.savedEmails.opened = []
-        emails += opened
-        for email in opened {
-            merge(model.drafts(in: email))
-            // Apple's model counts "tomorrow" from today, so it reads only what came today.
-            if model.captureReadsOnDevice, Calendar.current.isDateInToday(email.cameAt) { Task { await readOnDevice(email.words, email: email) } }
-        }
-    }
-
     /// Read it anyway: the lines left out are read too, from the words still on the sheet.
     private func readAnyway() {
         let held = heldBack
@@ -442,14 +419,14 @@ struct CaptureView: View {
     }
 
     /// Apple's model reads it after plain code, and adds anything plain code missed.
-    private func readOnDevice(_ text: String, origin: UUID? = nil, email: SavedEmail? = nil) async {
+    private func readOnDevice(_ text: String, origin: UUID? = nil) async {
         readingOnDevice = true
         defer {
             readingOnDevice = false
             offerToDelete()
         }
         do {
-            let found = try await model.captureDraftsOnDevice(from: text, readCodes: true).map { email?.marked($0) ?? $0 }
+            let found = try await model.captureDraftsOnDevice(from: text, readCodes: true)
             merge(found)
             // What Apple's model found in a picture is the picture's too.
             if let index = origins.firstIndex(where: { $0.id == origin }) {
@@ -480,6 +457,10 @@ struct CaptureView: View {
 
     /// The form opened by Add was saved: its draft is done.
     private func saved(_ draftID: String) {
+        if let thing = model.savedEmails.things.first(where: { $0.id.uuidString == draftID }) {
+            say("Added \(thing.title).", .done)
+            return model.savedEmails.finish(thing)
+        }
         guard let draft = drafts.first(where: { $0.id == draftID }) else { return }
         say("Added \(draft.title).", .done)
         remove(draft)
@@ -487,6 +468,11 @@ struct CaptureView: View {
 
     /// After a lock: the form that was open over the sheet opens again, as it was left.
     private func reopenForm() {
+        // What emails had in them, back as cards. The emails themselves aren't kept.
+        if !thingsAreBack, let things = resuming?.capture.things {
+            thingsAreBack = true
+            model.savedEmails.things = things
+        }
         guard form == nil, let resuming, let draftID = resuming.capture.formDraftID else { return }
         switch resuming.form {
         case .event(let kept): form = CaptureForm(draftID: draftID, kind: .keptEvent(kept))
@@ -543,13 +529,15 @@ private struct HeldBack {
     let assetID: String?
 }
 
-/// The event or reminder form Add opened over the Capture sheet.
+/// The event, reminder or bill form Add opened over the Capture sheet.
 struct CaptureForm: Identifiable {
     enum Kind {
         case event(EditorSeed)
         case keptEvent(KeptEvent)
         case reminder(ReminderSeed)
         case keptReminder(KeptReminder)
+        /// Something in an email, for Bills and renewals.
+        case bill(BillForm.Subject)
     }
 
     let id = UUID()

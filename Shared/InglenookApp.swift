@@ -93,7 +93,10 @@ struct InglenookApp: App {
                 model.cameToForeground()
                 model.sweepCaptureInbox()
                 // Siri may have handed something over while Inglenook was open.
-                if model.state == .unlocked { model.countSavedDetails() }
+                if model.state == .unlocked {
+                    model.countSavedDetails()
+                    model.countSavedEmails()
+                }
                 model.syncDevicesIfOn()
                 Task { await model.refresh() }
             default: break

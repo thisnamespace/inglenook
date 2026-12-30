@@ -207,7 +207,7 @@ extension QuietInboxFolder {
 
 // MARK: The guide's words
 
-/// "Ask Siri", in Settings, Emails from school and clubs: what works on which iOS, as Apple's pages had it on 30 Dec 2026.
+/// "Ask Siri", in Settings, Emails that matter: what works on which iOS, as Apple's pages had it on 30 Dec 2026.
 public enum AskSiriGuide {
     public static let phrase = "Add details to Inglenook"
     public static let findingPhrase = "Find the ballet email and add the dress-up day to Inglenook"

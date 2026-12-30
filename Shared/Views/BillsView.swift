@@ -334,12 +334,15 @@ struct BillForm: View {
         var reminder: FamilyReminder?
         /// A payment found on a statement, to say what it is.
         var found: RegularPayment?
+        /// What an email said, filled in to check. With an item, it is a change to that one.
+        var email: EmailThing?
 
-        init(item: DueItem? = nil, reminder: FamilyReminder? = nil, found: RegularPayment? = nil) {
+        init(item: DueItem? = nil, reminder: FamilyReminder? = nil, found: RegularPayment? = nil, email: EmailThing? = nil) {
             self.item = item
             self.reminder = reminder
             self.found = found
-            id = item?.id ?? found?.id ?? "new"
+            self.email = email
+            id = item?.id ?? found?.id ?? email?.id.uuidString ?? "new"
         }
     }
 
@@ -361,6 +364,8 @@ struct BillForm: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let subject: Subject
+    /// Told once it is saved, as Capture takes its card off the list.
+    private let onSaved: (() -> Void)?
     private let opened: Fields
     @State private var fields: Fields
     @State private var error: String?
@@ -369,16 +374,34 @@ struct BillForm: View {
     /// Money was open while this was: a price in it then goes out of sight when money locks itself.
     @State private var wasOpen = false
 
-    init(subject: Subject) {
+    init(subject: Subject, onSaved: (() -> Void)? = nil) {
         self.subject = subject
+        self.onSaved = onSaved
         let extras = subject.item?.extras, found = subject.found
-        let start = Fields(
+        var start = Fields(
             kind: extras?.kind ?? (found?.isByArrangement == false ? .subscription : .bill), title: subject.item?.title ?? found?.suggestedName ?? "",
             hasDate: subject.item.map { $0.due != nil } ?? true,
             due: subject.item?.due ?? found?.next.date(in: .current) ?? Calendar.current.startOfDay(for: Date()),
             price: (extras?.price ?? found?.price).map { String(Price.pounds($0.pence).dropFirst()) } ?? "",
             period: (extras?.price ?? found?.price)?.period ?? .monthly, leadDays: extras?.leadDays, compareFirst: extras?.compareFirst,
             people: Set(extras?.people ?? []))
+        if let email = subject.email {
+            if subject.item == nil {
+                start.kind = email.dueKind ?? .bill
+                start.title = email.title
+                // A day that couldn't be read is left for the person.
+                start.hasDate = email.day != nil
+            }
+            if let day = email.day {
+                start.hasDate = true
+                start.due = day
+            }
+            // A bill that is there says how often it is paid. One whose price is out of sight keeps it.
+            if let pence = email.pence, let period = email.price?.period ?? extras?.price?.period {
+                start.price = String(Price.pounds(pence).dropFirst())
+                start.period = email.period ?? extras?.price?.period ?? period
+            }
+        }
         opened = start
         _fields = State(initialValue: start)
     }
@@ -415,6 +438,14 @@ struct BillForm: View {
                         FooterText(found.isVague
                             ? "Type what this one is, such as iCloud storage. Your receipts, or Subscriptions in your phone's Settings, will say."
                             : "Change the name to whatever you call it.")
+                    }
+                    .lookRows()
+                }
+                if let email = subject.email {
+                    Section {
+                        NoticeRow("From an email. Check the day and the amount against it.")
+                        if !priceIsLocked, fields.price.isEmpty, let note = email.amountNote { NoticeRow(note) }
+                        NoticeRow(EmailScrub.caution, kind: .warning)
                     }
                     .lookRows()
                 }
@@ -548,6 +579,7 @@ struct BillForm: View {
     private func save() {
         do {
             try model.saveBill(title: name, due: fields.hasDate ? fields.due : nil, extras: extras, changing: subject.reminder)
+            onSaved?()
             dismiss()
         } catch {
             self.error = error.localizedDescription

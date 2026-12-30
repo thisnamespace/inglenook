@@ -12,10 +12,37 @@ final class MorningFlowTests: FlowTestCase {
         XCTAssertFalse(text(containing: "Ballet show").exists, "It says what is in it before it is opened.")
         snap("Emails, on Home")
         card.tap()
-        XCTAssertTrue(find(text(containing: "Ballet show")), "The email isn't on the sheet.")
+        XCTAssertTrue(find(text(containing: "Ballet show"), swipes: 15), "The email isn't on the sheet.")
         XCTAssertTrue(find(text(containing: "office@riverside-school.example.com")), "It doesn't say who sent it.")
-        XCTAssertTrue(find(text(containing: "New lockers")), "One with no date isn't shown.")
+        XCTAssertTrue(find(text(containing: "New lockers"), swipes: 15), "One with no date isn't shown.")
         snap("Emails, opened")
+        let skip = app.buttons["emails-skip-rest"].firstMatch
+        XCTAssertTrue(find(skip, swipes: 5))
+        skip.tap()
+        XCTAssertFalse(text(containing: "New lockers").waitForExistence(timeout: 2), "Skip the rest left something.")
+    }
+
+    /// A bill in an email opens Bills' own form, filled in, and nothing is added before its Add.
+    @MainActor
+    func testABillInAnEmailFillsTheBillForm() throws {
+        try launch(arguments: ["-InglenookSeedEmails", "-InglenookOpenSettings", "emailsfound"])
+        XCTAssertTrue(find(text(containing: "Quayside Energy"), swipes: 15), "The bill isn't on the sheet.")
+        XCTAssertTrue(text(containing: "Inglenook can't check who sent this").exists, "It doesn't say nobody checked the sender.")
+        let add = app.buttons["Add to Bills"].firstMatch
+        XCTAssertTrue(find(add, swipes: 5))
+        snap("A bill in an email")
+        add.tap()
+        XCTAssertTrue(app.navigationBars["New bill or renewal"].waitForExistence(timeout: 10), "The form didn't open.")
+        XCTAssertTrue(text(containing: "The email says £84.20").exists, "The form doesn't say the amount.")
+        snap("The bill form, filled in")
+    }
+
+    /// A renewal that is in Bills already is offered as a change.
+    @MainActor
+    func testARenewalThatIsThereIsChanged() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedBills", "-InglenookSeedEmails", "-InglenookOpenSettings", "emailsfound"])
+        XCTAssertTrue(find(text(containing: "Already in Bills"), swipes: 15), "It doesn't say it is there already.")
+        snap("A renewal that is there")
     }
 
     /// What Siri handed over is one line on Home. A tap opens it, and Add has every field in the form.
@@ -44,7 +71,7 @@ final class MorningFlowTests: FlowTestCase {
     /// The guide says whether it works, has each address to copy, and offers the test.
     @MainActor
     func testTheGuideSaysWhetherItWorks() throws {
-        try launch(arguments: ["-InglenookSeedEmails", "-InglenookOpenSettings", "schoolemails"])
+        try launch(arguments: ["-InglenookSeedEmails", "-InglenookOpenSettings", "emails"])
         XCTAssertTrue(text(containing: "Working: last one came today at 09:12").waitForExistence(timeout: 10), "It doesn't say that it works.")
         let copy = app.buttons["Copy Riverside School's address"].firstMatch
         XCTAssertTrue(find(copy))

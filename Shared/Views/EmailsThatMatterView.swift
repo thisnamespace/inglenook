@@ -5,12 +5,12 @@ import Contacts
 import ContactsUI
 #endif
 
-// "Emails from school and clubs" (30 Dec 2026): how to have the emails that matter come to Inglenook by themselves, from
+// "Emails that matter" (30 Dec 2026): how to have the emails that matter come to Inglenook by themselves, from
 // any account in Apple's Mail app, with an automation the person makes in Shortcuts. Inglenook reads no mailbox, signs in
 // to nothing and sends nothing. The rules are `EmailWatch` and `SavedEmail` in InglenookCore.
 
 /// The guide: who, what to tap in Shortcuts, a test, and whether it works.
-struct SchoolEmailsView: View {
+struct EmailsThatMatterView: View {
     @Environment(AppModel.self) private var model
     @State private var typed = ""
     @State private var yours = ""
@@ -30,10 +30,11 @@ struct SchoolEmailsView: View {
         "Apple's Mail app gets your email as it always has. When one comes that you asked for, the Shortcuts app hands it to Inglenook on this device. Nobody signs in to anything, and nothing is sent.",
         "It works with every account in Mail: iCloud, Gmail, Hotmail, Outlook and your own domain.",
         "With Only the details, Apple's AI reads the email inside Shortcuts, on this device while you choose On-Device there. Inglenook gets what it picked out, the subject and the sender. When it says there was nothing, none of that is kept.",
-        "What comes waits sealed, so only Inglenook can open it, for up to 3 days. At most 20 wait at once, or fewer if you keep less in Settings, Connections, Capture, and the oldest gives way when something you saved yourself or a payment needs the room. Home says how many are waiting. A tap opens them and deletes the sealed copies. The email itself stays in Mail.",
-        "Nothing goes in a calendar or a list until you add it. Links in an email are never opened, and a one-time code or a sign-in message is never kept.",
+        "What it picks out is one line for each thing, such as an event, a bill or a refund. Plain code reads each line on this device, and a day or an amount it can't read is left empty for you. What comes waits sealed, so only Inglenook can open it, for up to 3 days. At most 20 wait at once, or fewer if you keep less in Settings, Connections, Capture, and the oldest gives way when something you saved yourself or a payment needs the room. Home says how many are waiting. A tap opens them and deletes the sealed copies. The email itself stays in Mail.",
+        "Nothing goes in a calendar, a list or Bills until you add it. If a bill or an event is there already, Inglenook says so and offers to change it. Payments made are offered only with Save payments as you spend on, and while money is unlocked.",
+        "Links in an email are never opened. A one-time code or a sign-in message is never kept. Bank account numbers, sort codes and card numbers are left out of every email, and links are left out of one about money.",
         "No AI off this device is shown them. With Apple's on-device brain chosen for Capture, it looks for dates in them here.",
-        "Inglenook can't check who really sent an email. If one asks for money, look at it in Mail first.",
+        "Inglenook can't check who really sent an email. If one asks for money, look at it in Mail first, and pay on the company's own website or app. No amount shows outside Inglenook, or on these cards while money is locked.",
         "To stop, turn the automation off in Shortcuts. Switching Capture off deletes anything waiting."
     ]
 
@@ -41,7 +42,7 @@ struct SchoolEmailsView: View {
         let watch = model.vault.emailWatch
         List {
             Section { status(watch) } footer: {
-                FooterText("Emails from the people who matter come here by themselves. Any account in Apple's Mail app works, with no sign-in and nothing sent.")
+                FooterText("Any email with something in it comes here by itself: appointments, bookings, tickets, travel, school and clubs, bills, renewals, trials ending and refunds. Any account in Apple's Mail app works, with no sign-in and nothing sent.")
             }
             .lookRows()
             if model.captureOn {
@@ -55,7 +56,7 @@ struct SchoolEmailsView: View {
             Section { HowThisWorksLink("What is kept, and where", paragraphs: Self.facts) }
                 .lookRows()
         }
-        .pushedTitle("Emails from school and clubs")
+        .pushedTitle("Emails that matter")
         .lookPage()
         .onAppear {
             model.savedEmails.guideIsOpen = true
@@ -142,7 +143,7 @@ struct SchoolEmailsView: View {
         } header: {
             SectionHeader("Who matters")
         } footer: {
-            FooterText("The school, a club, the surgery. Use the exact address they write from.")
+            FooterText("The bank, the surgery, the school. Use the exact address they write from.")
         }
         .lookRows()
     }
@@ -254,11 +255,11 @@ struct SchoolEmailsView: View {
 // MARK: The ways to it
 
 /// A row that opens the guide. Shortcuts has an Email automation on iPhone and iPad only.
-struct SchoolEmailsLink: View {
+struct EmailsThatMatterLink: View {
     var body: some View {
         #if os(iOS)
-        NavigationLink("Emails from school and clubs") { SchoolEmailsView() }
-            .accessibilityIdentifier("school-emails")
+        NavigationLink("Emails that matter") { EmailsThatMatterView() }
+            .accessibilityIdentifier("emails-that-matter")
         #endif
     }
 }
@@ -268,7 +269,7 @@ struct SimplerThanGmailSection: View {
     var body: some View {
         #if os(iOS)
         Section {
-            SchoolEmailsLink()
+            EmailsThatMatterLink()
         } header: {
             SectionHeader("A simpler way first")
         } footer: {
@@ -285,7 +286,7 @@ private struct ReopensEmailGuide: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .navigationDestination(isPresented: $isOpen) { SchoolEmailsView() }
+            .navigationDestination(isPresented: $isOpen) { EmailsThatMatterView() }
             .onAppear { if model.savedEmails.guideIsOpen { isOpen = true } }
     }
 }
@@ -297,29 +298,29 @@ extension View {
 
 // MARK: What came
 
-/// On Home, straight under the date, while emails are waiting: how many. A tap opens them in Capture.
+/// On Home, straight under the date, in one line however many there are: emails waiting, and what is left from ones
+/// opened. A tap opens them on the Capture sheet.
 struct SavedEmailsSection: View {
     @Environment(AppModel.self) private var model
     @Environment(HomeDoor.self) private var door
 
     var body: some View {
-        let waiting = model.savedEmails.waiting
-        if waiting > 0 {
+        if let line = EmailThing.homeLine(emails: model.savedEmails.waiting, things: model.savedEmails.things.count) {
             Section {
                 Button {
                     model.openSavedEmails()
                     door.sheet = .capture
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(waiting == 1 ? "1 email came for you" : "\(waiting) emails came for you").foregroundStyle(Color.primary)
-                        Text("Through your automation in Shortcuts").font(.footnote).foregroundStyle(Brand.inkMuted)
+                        Text(line).foregroundStyle(Color.primary)
+                        Text("Emails that matter").font(.footnote).foregroundStyle(Brand.inkMuted)
                     }
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("home-saved-emails")
-                .accessibilityHint("Opens them, with any dates to add or skip")
+                .accessibilityHint("Opens them, with each thing to add or skip")
             }
             .lookRows()
         }
@@ -328,6 +329,7 @@ struct SavedEmailsSection: View {
 
 /// One email on the Capture sheet: who it says it is from, its subject and, a tap away, its words. Gone with the sheet.
 struct SavedEmailRow: View {
+    @Environment(AppModel.self) private var model
     let email: SavedEmail
 
     var body: some View {
@@ -338,8 +340,9 @@ struct SavedEmailRow: View {
                 .font(.footnote).foregroundStyle(Brand.inkMuted)
         }
         .accessibilityElement(children: .combine)
-        if !email.body.isEmpty {
-            DisclosureGroup("What it says") {
+        // While money is locked no amount shows.
+        if !email.body.isEmpty, !(model.moneyIsLocked && email.asksForMoney) {
+            DisclosureGroup(email.isLines ? "What was picked out" : "What it says") {
                 // Plain text: a link in it is words, and nothing opens.
                 Text(verbatim: email.body).fixedSize(horizontal: false, vertical: true)
             }
@@ -366,11 +369,11 @@ struct EmailWatchKnownSection: View {
                 if let last = watch.lastCame {
                     ValueRow("Last email came", value: last.formatted(date: .abbreviated, time: .shortened))
                 }
-                SchoolEmailsLink()
+                EmailsThatMatterLink()
                 Button("Clear", role: .destructive) { model.update { $0.emailWatch = .none } }
                     .accessibilityLabel("Clear the senders")
             } header: {
-                SectionHeader("Emails from school and clubs")
+                SectionHeader("Emails that matter")
             } footer: {
                 FooterText("The senders you listed, to copy into Shortcuts, and when the last email came. Never what one says. No AI sees these.")
             }

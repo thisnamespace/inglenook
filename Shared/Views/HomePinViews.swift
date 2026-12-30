@@ -181,6 +181,7 @@ struct HomePinSheet: View {
                 case .keptEvent(let kept): EventEditorView(kept: kept, onSaved: { _ in drop(open.draftID) })
                 case .reminder(let seed): ReminderEditorView(seed: seed, onSaved: { drop(open.draftID) })
                 case .keptReminder(let kept): ReminderEditorView(kept: kept, onSaved: { drop(open.draftID) })
+                case .bill(let subject): BillForm(subject: subject, onSaved: { drop(open.draftID) })
                 }
             }
             .talksInFront()
