@@ -10,8 +10,8 @@ struct HealthPlatesTests {
     static func tag(_ text: String) -> ProfileTag { ProfileTag(text: text) }
     static let robin = FamilyProfile(name: "Robin")
     static let sam = FamilyProfile(name: "Sam")
-    static let pip = FamilyProfile(name: "Pip", stage: .child)
-    static let family = [robin, sam, pip]
+    static let percy = FamilyProfile(name: "Percy", stage: .child)
+    static let family = [robin, sam, percy]
 
     static func recipe(_ title: String, serves: Int = 4, _ lines: String...) -> Recipe {
         Recipe(title: title, serves: serves, ingredients: lines.compactMap(IngredientParser.ingredient(from:)))
@@ -71,12 +71,12 @@ struct HealthPlatesTests {
 
     @Test func aChildNeverHasOne() {
         var settings = Self.plan(.lose)
-        settings.setAdult(OtherAdult(id: Self.pip.id, goal: .lose))
+        settings.setAdult(OtherAdult(id: Self.percy.id, goal: .lose))
         settings.setAdult(OtherAdult(id: Self.sam.id, portion: 1.5))
         #expect(Self.fits(settings) == [Self.robin.id: .lighter, Self.sam.id: .portion(1.5)])
         // Even one handed straight to the plates, and even from an adult who turns out to be 16.
         let dish = Self.dish(), book = Self.book(dish)
-        let forced = HealthPlates.fitted(book, to: [Self.pip.id: .lighter], people: Self.family)
+        let forced = HealthPlates.fitted(book, to: [Self.percy.id: .lighter], people: Self.family)
         #expect(forced == book)
         let ella = FamilyProfile(name: "Ella", stage: .adult, birthMonth: 1, birthYear: 2011)
         settings.setAdult(OtherAdult(id: ella.id, goal: .lose))
@@ -94,7 +94,7 @@ struct HealthPlatesTests {
             let mine = try #require(fitted.plan.dish(dish.id))
             #expect(mine.title == dish.title && mine.recipeID == dish.recipeID && mine.eaters == dish.eaters && fitted.recipes == book.recipes)
             // The child, and the adult with a usual portion.
-            for person in [Self.pip, Self.sam] {
+            for person in [Self.percy, Self.sam] {
                 #expect(mine.portions[person.id] == nil && mine.swap(for: person.id) == nil)
                 #expect(Self.onPlate(person, mine, fitted, recipe: Self.curry) == Self.onPlate(person, dish, book, recipe: Self.curry))
             }
@@ -181,7 +181,7 @@ struct HealthPlatesTests {
         // Someone at the table can't have what is in the dish: it isn't plated until that is sorted out.
         let allergic = FamilyProfile(name: "Sam", allergies: [Self.tag("Peanuts")])
         let satay = Self.recipe("Satay chicken", "500 g chicken breast", "300 g rice", "100 g peanut butter")
-        let people = [Self.robin, allergic, Self.pip]
+        let people = [Self.robin, allergic, Self.percy]
         let dish = Self.dish(satay, eaters: people)
         var book = Self.book(dish, people: people)
         book.recipes.append(satay)
@@ -190,7 +190,7 @@ struct HealthPlatesTests {
         #expect(HealthPlates.fitted(book, to: Self.fits(Self.plan(.lose), people: people), people: people) == book)
 
         // A side is one nobody at the table is allergic to, and one its eater likes.
-        let peas = FamilyProfile(name: "Pip", stage: .child, allergies: [Self.tag("Peas")])
+        let peas = FamilyProfile(name: "Percy", stage: .child, allergies: [Self.tag("Peas")])
         let fussy = FamilyProfile(id: Self.robin.id, name: "Robin", dislikes: [Self.tag("Broccoli")])
         let plain = Self.recipe("Roast chicken", "1 chicken", "300 g rice")
         let supper = Self.dish(plain, eaters: [fussy, peas])
@@ -249,7 +249,7 @@ struct HealthPlatesTests {
         // Sam hasn't agreed to it.
         #expect(try #require(Self.note(settings)).lines == ["Adult 1 wants to lose weight: a little less of the starchy or rich part, extra vegetables and enough protein."])
         settings.setAdult(OtherAdult(id: Self.sam.id, portion: 1.5, agreesToBrain: true))
-        settings.setAdult(OtherAdult(id: Self.pip.id, goal: .lose, agreesToBrain: true))
+        settings.setAdult(OtherAdult(id: Self.percy.id, goal: .lose, agreesToBrain: true))
         let note = try #require(Self.note(settings))
         #expect(note.lines.count == 2 && note.lines[1] == "Adult 2 has one and a half portions.")
         for name in Self.family.map(\.name) { #expect(!note.text.contains(name)) }
@@ -303,11 +303,11 @@ struct HealthPlatesTests {
     @Test func whatComesBackIsChecked() {
         let nuts = FamilyProfile(name: "Sam", allergies: [Self.tag("Peanuts")])
         let satay = Self.recipe("Satay chicken", "500 g chicken breast", "100 g peanut butter")
-        let book = MealBook(recipes: [Self.curry, satay]), profiles = ProfileBook(people: [Self.robin, nuts, Self.pip], owner: Self.robin.id)
+        let book = MealBook(recipes: [Self.curry, satay]), profiles = ProfileBook(people: [Self.robin, nuts, Self.percy], owner: Self.robin.id)
         func refusal(_ action: ProposedAction) -> String? { MealGoalCheck.refusal(of: action, book: book, profiles: profiles, now: Plan.now, calendar: Plan.utc) }
         #expect(refusal(Self.action("Chicken curry")) == nil)
         #expect(refusal(Self.action("Satay chicken"))?.contains("because of an allergy") == true)
-        #expect(refusal(Self.action("Small portion of curry", person: "Pip"))?.contains("never changes what a child is given") == true)
+        #expect(refusal(Self.action("Small portion of curry", person: "Percy"))?.contains("never changes what a child is given") == true)
         #expect(refusal(Self.action("Low calorie curry"))?.contains("child") == true)
         // The same words for an adult alone are theirs to weigh up.
         #expect(refusal(Self.action("Lighter curry", person: "Robin")) == nil)

@@ -49,7 +49,7 @@ extension AppModel {
     /// Only in the throwaway vault UI test mode runs with (rule 7). iOS still has to allow each.
     static func seededAfterSetUp(_ fresh: Vault) -> Vault {
         var vault = fresh
-        for name in ["Sam", "Ella", "Pip"] { _ = try? vault.profiles.addProfile(named: name) }
+        for name in ["Sam", "Ella", "Percy"] { _ = try? vault.profiles.addProfile(named: name) }
         for id in [ConnectorID.calendar, .reminders] {
             var grant = vault.policy.grant(for: id)
             grant.access = .read

@@ -118,12 +118,12 @@ import Testing
 
     @Test func aChoiceFromAnotherDeviceWaitsForItsEventAndItsPerson() throws {
         var vault = Vault()
-        let pip = FamilyProfile(name: "Pip", stage: .child)
-        vault.eventOwners.set(pip.id, for: "swim", wholeSeries: true)
-        // Neither the event nor Pip's profile has come here yet.
+        let percy = FamilyProfile(name: "Percy", stage: .child)
+        vault.eventOwners.set(percy.id, for: "swim", wholeSeries: true)
+        // Neither the event nor Percy's profile has come here yet.
         for day in 0..<30 { _ = vault.forgetGoneEventOwners(now: Self.days(Double(day))) { _ in .gone } }
         #expect(vault.eventOwners.entries.count == 1)
-        vault.profiles.people.append(pip)
+        vault.profiles.people.append(percy)
         _ = vault.forgetGoneEventOwners(now: Self.days(30)) { _ in .here }
         #expect(vault.eventOwners.entries.count == 1)
         // With People unread by this version, no one is taken to be deleted.

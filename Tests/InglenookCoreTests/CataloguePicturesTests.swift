@@ -145,7 +145,7 @@ struct CatalogueLayoutTests {
         let known: Set = [code("4531"), code("12"), code("FS-53"), code("25/165"), code("399")]
         func found(_ text: String) -> [String] { CatalogueLayout.codes(in: text, known: known).map { ($0.code.value) } }
         #expect(found("Goods wagon 4531, from £399") == ["4531"])
-        #expect(found("Acorn cart (fs-53)\n25/165 Pip the badger") == ["FS-53", "25/165"])
+        #expect(found("Acorn cart (fs-53)\n25/165 Percy the badger") == ["FS-53", "25/165"])
         #expect(found("12 Hollow oak\nFor 12 months and over\n#12") == ["12", "12"])
         #expect(found("45310 14531 4531.50").isEmpty)
         let text = "Café ☕️ 4531"
@@ -311,7 +311,7 @@ struct CataloguePlanTests {
     private func collection() -> ItemCollection {
         var wagon = CollectionItem(name: "My wagon", code: code("4531"), state: .have, bought: nil)
         wagon.picture = ItemPicture(from: .yourPhoto, added: Date(timeIntervalSince1970: 0))
-        return ItemCollection(name: "Train set", owner: "Pip", items: [wagon, CollectionItem(name: "Signal box", code: code("4532"), state: .want)])
+        return ItemCollection(name: "Train set", owner: "Percy", items: [wagon, CollectionItem(name: "Signal box", code: code("4532"), state: .want)])
     }
 
     @Test func newThingsAreAddedAndEverythingWithoutAPictureGetsOne() {
@@ -348,7 +348,7 @@ struct CataloguePlanTests {
     }
 
     @Test func whatHadNoClearPictureIsSaid() {
-        let empty = ItemCollection(name: "Train set", owner: "Pip")
+        let empty = ItemCollection(name: "Train set", owner: "Percy")
         #expect(CataloguePlan(entries, pictured: [code("4531")], to: empty, from: nil, picturesOnly: false).leftWords?.hasPrefix("2 had no clear picture") == true)
         #expect(CataloguePlan(entries, pictured: [], to: empty, from: nil, picturesOnly: false).leftWords?.hasPrefix("No picture was clearly") == true)
         #expect(CataloguePlan(entries, pictured: Set(entries.map(\.code)), to: empty, from: nil, picturesOnly: false).leftWords == nil)
@@ -362,7 +362,7 @@ struct CataloguePlanTests {
     }
 
     @Test func aBarcodeFindsItsThingToo() {
-        let scanned = ItemCollection(name: "Train set", owner: "Pip", items: [CollectionItem(name: "Tunnel", state: .have, barcode: code("5012345678900"))])
+        let scanned = ItemCollection(name: "Train set", owner: "Percy", items: [CollectionItem(name: "Tunnel", state: .have, barcode: code("5012345678900"))])
         let plan = CataloguePlan([], pictured: [code("5012345678900")], to: scanned, from: nil, picturesOnly: true)
         #expect(plan.pictured == [scanned.items[0].id: code("5012345678900")])
     }

@@ -733,7 +733,7 @@ final class DeviceSources {
         return Array(Set(names)).sorted()
     }
 
-    /// A list for someone's chores, "Pip's chores", made beside the usual list the first time. One
+    /// A list for someone's chores, "Percy's chores", made beside the usual list the first time. One
     /// already called that is used rather than a second made. Only after the person confirmed a chore.
     func choreListID(titled title: String) throws -> String {
         guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }

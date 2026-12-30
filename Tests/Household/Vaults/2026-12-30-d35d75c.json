@@ -182,7 +182,7 @@
           }
         ],
         "name" : "Train set",
-        "owner" : "Pip",
+        "owner" : "Percy",
         "profileID" : "C9B2EE22-17D9-45FA-9836-9D760B4C1D18"
       },
       {
@@ -481,7 +481,7 @@
         "likes" : [
 
         ],
-        "name" : "Pip",
+        "name" : "Percy",
         "profileID" : "C9B2EE22-17D9-45FA-9836-9D760B4C1D18"
       },
       {
@@ -857,9 +857,9 @@
     "2DF5C01F-5966-48E4-869A-22CFB13F8822" : "Sam",
     "48339CD6-6D37-40AF-84A1-98CC6B4FC841" : "Ella",
     "6ABB65B8-98F6-4A96-8652-800483730123" : "Sam",
-    "6D47ED06-7242-412F-9396-22070CECFD14" : "Pip",
+    "6D47ED06-7242-412F-9396-22070CECFD14" : "Percy",
     "BABC54A0-3F80-450E-ADE7-124287766D18" : "Ella",
-    "BD6F5134-FCC7-44F8-865B-B578CD5CBF7D" : "Pip"
+    "BD6F5134-FCC7-44F8-865B-B578CD5CBF7D" : "Percy"
   },
   "pictureSites" : {
     "sites" : [
@@ -1019,7 +1019,7 @@
         "memberships" : [
 
         ],
-        "name" : "Pip",
+        "name" : "Percy",
         "noKnownAllergies" : false,
         "notes" : "",
         "stage" : "child"
@@ -1064,35 +1064,35 @@
         "choreID" : "10EB89D0-C0BC-4486-828A-5DE11618FB03",
         "day" : "2026-12-29",
         "id" : "21824427-423E-4B1A-B5B0-040C95F0CFBD",
-        "person" : "Pip",
+        "person" : "Percy",
         "stars" : 3
       },
       {
         "choreID" : "C0BE7C34-4308-4323-B60E-47CE18F5A17B",
         "day" : "2026-12-29",
         "id" : "68F3A95F-9D1A-4D18-9FD6-99D39BA09F67",
-        "person" : "Pip",
+        "person" : "Percy",
         "stars" : 4
       },
       {
         "choreID" : "10EB89D0-C0BC-4486-828A-5DE11618FB03",
         "day" : "2026-12-28",
         "id" : "17078E05-1D0C-4365-AF53-3C3752191138",
-        "person" : "Pip",
+        "person" : "Percy",
         "stars" : 3
       },
       {
         "choreID" : "C0BE7C34-4308-4323-B60E-47CE18F5A17B",
         "day" : "2026-12-28",
         "id" : "F2445BF3-4212-4AE7-A08A-5015ED005D47",
-        "person" : "Pip",
+        "person" : "Percy",
         "stars" : 4
       },
       {
         "choreID" : "10EB89D0-C0BC-4486-828A-5DE11618FB03",
         "day" : "2026-12-27",
         "id" : "C8AAFA61-15E0-4117-8D15-9A379DBB13B7",
-        "person" : "Pip",
+        "person" : "Percy",
         "stars" : 3
       }
     ],
@@ -1102,13 +1102,13 @@
     "goals" : [
       {
         "name" : "Cinema trip",
-        "person" : "Pip",
+        "person" : "Percy",
         "target" : 20
       }
     ],
     "on" : true,
     "people" : [
-      "Pip"
+      "Percy"
     ],
     "rewards" : [
       {
@@ -1119,7 +1119,7 @@
       {
         "id" : "86557207-D40D-4CB4-A151-454A9EE4A8FE",
         "name" : "Later bedtime",
-        "person" : "Pip",
+        "person" : "Percy",
         "stars" : 10
       },
       {
@@ -1163,7 +1163,7 @@
   },
   "stickers" : {
     "children" : {
-      "Pip" : {
+      "Percy" : {
         "at" : 820282401.1780001,
         "needed" : 6,
         "pathAt" : -978307200,
@@ -1450,7 +1450,7 @@
       }
     ],
     "people" : [
-      "Pip"
+      "Percy"
     ],
     "picked" : {
 
@@ -1461,7 +1461,7 @@
         "choreID" : "10EB89D0-C0BC-4486-828A-5DE11618FB03",
         "day" : "2026-12-29",
         "first" : 820278801.177,
-        "person" : "Pip",
+        "person" : "Percy",
         "sticker" : "unicorn"
       },
       {
@@ -1469,7 +1469,7 @@
         "choreID" : "C0BE7C34-4308-4323-B60E-47CE18F5A17B",
         "day" : "2026-12-29",
         "first" : 820278801.178,
-        "person" : "Pip",
+        "person" : "Percy",
         "sticker" : "octopus"
       },
       {
@@ -1477,7 +1477,7 @@
         "choreID" : "10EB89D0-C0BC-4486-828A-5DE11618FB03",
         "day" : "2026-12-28",
         "first" : 820278801.1789999,
-        "person" : "Pip",
+        "person" : "Percy",
         "sticker" : "rocket"
       },
       {
@@ -1485,7 +1485,7 @@
         "choreID" : "C0BE7C34-4308-4323-B60E-47CE18F5A17B",
         "day" : "2026-12-28",
         "first" : 820278801.1800001,
-        "person" : "Pip",
+        "person" : "Percy",
         "sticker" : "unicorn"
       }
     ]

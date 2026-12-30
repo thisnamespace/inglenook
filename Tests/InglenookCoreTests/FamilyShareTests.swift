@@ -37,8 +37,8 @@ struct FamilyShareTests {
     }
 
     @Test func someoneWaitingToBeLetInStays() {
-        // Robin has asked, Pip has opened the invite and not asked, Ottilie hasn't opened it.
-        let list = [Self.owner, Self.joined("alex"), Self.joined("robin"), Self.joined("pip"),
+        // Robin has asked, Percy has opened the invite and not asked, Ottilie hasn't opened it.
+        let list = [Self.owner, Self.joined("alex"), Self.joined("robin"), Self.joined("percy"),
                     FamilyParticipant(account: "ottilie", standing: .invited)]
         #expect(FamilyShareRules.toTakeOff(list, staying: [], leaving: [Self.device("alex")], asking: ["robin"]) == ["alex"])
     }

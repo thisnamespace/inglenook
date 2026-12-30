@@ -11,7 +11,7 @@ struct ShelfFindsTests {
     }
 
     private var trains: ItemCollection {
-        ItemCollection(name: "Pocket Railway", owner: "Pip", items: [
+        ItemCollection(name: "Pocket Railway", owner: "Percy", items: [
             item("Goods wagon", "4531"), item("Signal box", "4532"), item("Tunnel"), item("Tank engine", "4534", .have),
             item("Bonsai tree", "10281"), item("Flower", "10282"), item("Flower bouquet", "10283"), item("Millennium stop", "2026"),
             item("Hollow oak", "12"), item("Acorn cart", "FS-53"), item("Water tower", "120"), item("Night train", nil, .want),

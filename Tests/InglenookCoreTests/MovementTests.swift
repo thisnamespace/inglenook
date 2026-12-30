@@ -82,7 +82,7 @@ struct MovementTests {
     @Test func onlyForTheAdultWhoseDeviceItIs() throws {
         var book = ProfileBook.empty
         #expect(HealthNutrition.person(in: book) == nil)
-        let child = try book.addProfile(named: "Pip", stage: .child)
+        let child = try book.addProfile(named: "Percy", stage: .child)
         let adult = try book.addProfile(named: "Robin")
         book.owner = child.id
         #expect(HealthNutrition.person(in: book) == nil)

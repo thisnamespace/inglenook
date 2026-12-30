@@ -132,6 +132,12 @@ public struct OnlyMe: Codable, Sendable, Hashable {
             shown.person = first.person
             shown.calendarMayChange = first.mayChange
             shown.copies = shared.count > 1 ? shared : []
+            // The private copy came first, so the notes and the place are its own: they stay with it.
+            if calendars.contains(event.calendarID) {
+                shown.notes = nil
+                shown.location = nil
+                shown.place = nil
+            }
             return shown
         }
     }

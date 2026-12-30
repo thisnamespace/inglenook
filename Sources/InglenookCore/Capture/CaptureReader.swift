@@ -23,11 +23,14 @@ public struct CaptureDraft: Codable, Sendable, Equatable, Identifiable {
     public var readBy: String?
     /// Who the email it was read from is from (`SavedEmail`). Nil for anything else, and never kept.
     public var sentBy: String?
+    /// What the words around it ask for: what to wear, bring, pay or sign, when to be there and where. Nil on a
+    /// draft kept by an older version, and when they ask for nothing.
+    public var details: DayDetails?
 
     public var id: String { "\(kind.rawValue)|\(title.lowercased())|\(start.timeIntervalSince1970)" }
 
     public init(kind: Kind, title: String, start: Date, end: Date, isAllDay: Bool, person: String? = nil, line: String,
-                link: String? = nil, weekdayDiffers: Bool = false, readBy: String? = nil) {
+                link: String? = nil, weekdayDiffers: Bool = false, readBy: String? = nil, details: DayDetails? = nil) {
         self.kind = kind
         self.title = title
         self.start = start
@@ -38,6 +41,7 @@ public struct CaptureDraft: Codable, Sendable, Equatable, Identifiable {
         self.link = link
         self.weekdayDiffers = weekdayDiffers
         self.readBy = readBy
+        self.details = details
     }
 
     /// The event form's draft, for Add: the form opens filled in, and nothing is added until Save.
@@ -110,7 +114,7 @@ public enum CaptureReader {
             drafts.append(draft)
             if drafts.count == maxDrafts { break }
         }
-        return drafts
+        return DayDetailsReader.adding(to: drafts, from: text, calendar: calendar)
     }
 
     /// Lines, with each sentence on its own line, so a pasted paragraph gives one draft per date.
@@ -194,6 +198,8 @@ public enum CaptureReader {
         var rest = text
         rest.replaceSubrange(dayRange, with: " ")
 
+        // "Please arrive by 9.45 for a 10am start" starts at 10: the time to be there is read on its own.
+        rest = ArriveBy.without(rest)
         var start = day
         var duration: TimeInterval?
         var timeText: String?

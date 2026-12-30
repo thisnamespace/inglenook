@@ -39,7 +39,7 @@ enum HomeLinkSeed {
 
     static let calendars = [
         DeviceSources.CalendarInfo(id: "seed-family", title: "Home", account: "iCloud"),
-        DeviceSources.CalendarInfo(id: "seed-pip", title: "Pip", account: "iCloud"),
+        DeviceSources.CalendarInfo(id: "seed-percy", title: "Percy", account: "iCloud"),
         DeviceSources.CalendarInfo(id: "seed-sam", title: "Sam", account: "iCloud"),
     ]
 
@@ -54,7 +54,7 @@ enum HomeLinkSeed {
               let body = try? HomeLink.request(message, to: offer.address).httpBody,
               let answer = try? home.answer(path: message.kind.path, body: body, now: now),
               var link = try? HomeLinkState.linked(by: answer, to: message, offer: offer, keys: keys, at: now) else { return vault }
-        link.choose { $0 = HomeLinkChoices(calendars: ["seed-family", "seed-pip"], meals: true, chores: true, shopping: true) }
+        link.choose { $0 = HomeLinkChoices(calendars: ["seed-family", "seed-percy"], meals: true, chores: true, shopping: true) }
         if hasSpoken { link.spoken.setOn(true) }
         vault.setHomeLink(link)
         // After anything this phone notices as it opens, so the tick is the newest.

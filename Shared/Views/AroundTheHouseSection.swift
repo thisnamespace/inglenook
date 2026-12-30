@@ -153,7 +153,7 @@ extension AppModel {
         let next = BillsPage.build(dueItems, now: Date(), calendar: .current).next
         return AroundTheHouse.State(
             mealsPlanned: !book.plan.meals.isEmpty,
-            recipes: book.recipes.count,
+            recipes: book.recipes.count + book.favourites.count,
             tonight: tonight,
             shoppingItems: book.list.items.count,
             shoppingToBuy: book.list.items.filter { !$0.ticked }.count,

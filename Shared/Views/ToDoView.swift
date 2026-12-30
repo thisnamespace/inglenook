@@ -604,6 +604,9 @@ struct ReminderEditorView: View {
     @State private var due: Date
     @State private var repeats: ReminderRepeat
     @State private var listID: String
+    /// Who takes turns at it, for a chore shared out by the week. Off unless someone chooses it.
+    @State private var turns: ChoreTurns?
+    @State private var turnsAtFirst: ChoreTurns?
     /// A person chosen under Who who has no list of their own here, so the list stayed as it was.
     /// Only on screen: otherwise Who is read from whose the list is, and nothing is kept.
     @State private var unmatchedWho: FormWho?
@@ -652,6 +655,7 @@ struct ReminderEditorView: View {
         _due = State(initialValue: kept.due)
         _repeats = State(initialValue: kept.repeats)
         _listID = State(initialValue: kept.listID)
+        _turns = State(initialValue: kept.turns)
     }
 
     private var draft: ReminderDraft {
@@ -669,7 +673,8 @@ struct ReminderEditorView: View {
     /// The form as it stands, for keeping across a lock.
     private var kept: KeptReminder {
         KeptReminder(existingID: existingID, person: person, title: title, hasDue: hasDue, hasTime: hasTime, due: due,
-                     repeats: repeats, listID: listID)
+                     repeats: repeats, listID: listID,
+                     turns: turns == turnsAtFirst ? nil : turns ?? ChoreTurns(people: [], now: Date(), calendar: .current))
     }
 
     /// The usual choices, plus "Repeats" when this reminder already has a rule Inglenook doesn't offer.
@@ -711,6 +716,8 @@ struct ReminderEditorView: View {
                     TipText("A chore is a reminder that repeats.")
                 }
                 .lookRows()
+
+                if repeats != .never { TakeTurnsSection(turns: $turns) }
 
                 if !lists.isEmpty {
                     Section {
@@ -754,6 +761,10 @@ struct ReminderEditorView: View {
                 // Once, as it first opens, after the list below is picked: coming back from a
                 // picker shows it again.
                 defer { if baseline == nil { baseline = kept } }
+                if baseline == nil {
+                    turnsAtFirst = existingID.flatMap { model.choreTurns($0) }
+                    if turns == nil { turns = turnsAtFirst }
+                }
                 if listID.isEmpty {
                     listID = model.sources.reminderListID(forPerson: person, personTags: model.vault.personTags) ?? ""
                 }
@@ -790,7 +801,7 @@ struct ReminderEditorView: View {
 
     private func save() {
         do {
-            _ = try model.saveReminder(draft, from: original, listID: listID.isEmpty ? nil : listID, id: existingID)
+            try model.saveReminder(draft, from: original, listID: listID.isEmpty ? nil : listID, id: existingID, turns: turns)
             onSaved?()
             dismiss()
         } catch {

@@ -43,9 +43,9 @@ extension AppModel {
             KeptExchange(question: "What's on this week?", brain: .onDevice,
                          reply: "A quiet week. Sam swims on Tuesday at half past five, and Ella has choir on Thursday evening."),
             KeptExchange(question: "Is there anything to buy before Saturday?", brain: claude,
-                         reply: "Pip's fish food is on the shopping list, and Ella asked for new choir folders.",
+                         reply: "Percy's fish food is on the shopping list, and Ella asked for new choir folders.",
                          done: ["Added reminder: Buy fish food"], sentTo: claude.hosts.first),
-            KeptExchange(question: "Add the vet for Pip on Saturday at 10", brain: .onDevice,
+            KeptExchange(question: "Add the vet for Percy on Saturday at 10", brain: .onDevice,
                          reply: "I can add that for you.", proposed: [waiting])
         ]
         if ending == "refused" {
@@ -67,8 +67,8 @@ extension AppModel {
         guard ending != "cloud" else { return }
         pending.append(PendingAction(id: waiting,
                                      action: ProposedAction(tool: "calendar.create",
-                                                            arguments: ["title": "Vet for Pip"]),
-                                     summary: "Add event: Vet for Pip, Saturday at 10:00",
+                                                            arguments: ["title": "Vet for Percy"]),
+                                     summary: "Add event: Vet for Percy, Saturday at 10:00",
                                      from: nil))
     }
 

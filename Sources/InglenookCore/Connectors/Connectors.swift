@@ -295,7 +295,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .weather, name: "Weather",
-            reads: "The week's forecast for your area: home if you save it in Settings, Travel, or the home area in Settings, People. In the conversation, any other place you ask about",
+            reads: "The week's forecast for your area: home if you save it in Settings, Travel, or the home area in Settings, People. In the conversation, any other place you ask about. For a whole day out, each place shown",
             writes: "Nothing. The forecast is kept in memory only, while Inglenook is open, or outside the lock while the Board is up as a screen on an iPad",
             // WeatherKit makes the request itself, as MapKit does, so there is no host for NetworkGuard
             // (rule 1 names Apple Weather). Apple gets the area, to about a kilometre, or as rough as
@@ -304,10 +304,11 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .daysOut, name: "Days out",
-            reads: "Places to visit near you, from Apple Maps, and how long the drive takes",
-            writes: "In the vault: the days out you add or tap Add for, who went and how each person liked them, and ideas you passed over. All of it is in What Inglenook knows",
+            reads: "Places to visit near you, from Apple Maps, how long the journey takes, and car parks and places to eat near the best three. With Weather on, the forecast there",
+            writes: "In the vault: the days out you add or choose, what to take, who went and how each person liked them, how you like to go, and ideas you passed over. All of it is in What Inglenook knows. A day you tap Go with this one for also goes in your calendar, when Calendars is set to read and write",
             // MapKit makes the request itself, as for travel times. Apple gets your area, a kind of
-            // place such as "castle", and each place whose drive is asked for. Never who is going.
+            // place such as "castle", and each place whose journey is asked for or that is looked round for
+            // car parks and cafés. Never who is going. Prices are Web search's, on a tap of their own.
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .ownDevices, name: "Your devices",

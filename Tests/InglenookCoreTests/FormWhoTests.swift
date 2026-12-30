@@ -5,10 +5,10 @@ import Testing
 /// The Who row on the event and reminder forms. The names and calendars are invented (rule 7).
 @Suite("Form who")
 struct FormWhoTests {
-    static let tags = ["cal-sam": "Sam", "cal-ella": "Ella", "list-pip": "Pip"]
+    static let tags = ["cal-sam": "Sam", "cal-ella": "Ella", "list-percy": "Percy"]
     static let calendars = ["cal-home", "cal-ella", "cal-work", "cal-sam"]
 
-    static func matcher(names: [String] = ["Sam", "Ella", "Pip"]) -> FormWhoMatcher {
+    static func matcher(names: [String] = ["Sam", "Ella", "Percy"]) -> FormWhoMatcher {
         FormWhoMatcher(names: names, tags: tags, calendarIDs: calendars)
     }
 
@@ -16,7 +16,7 @@ struct FormWhoTests {
     func choices() {
         let matcher = FormWhoMatcher(names: ["Ella", "sam", " "], tags: Self.tags.merging(["cal-work": "Robin"]) { $1 },
                                      calendarIDs: Self.calendars)
-        #expect(matcher.choices == [.everyone, .person("Ella"), .person("sam"), .person("Robin"), .person("Pip")])
+        #expect(matcher.choices == [.everyone, .person("Ella"), .person("sam"), .person("Robin"), .person("Percy")])
     }
 
     @Test("A calendar with a name is that person's, and one without is everyone's")
@@ -40,8 +40,8 @@ struct FormWhoTests {
     @Test("A person with no calendar here picks nothing, so the form keeps the one it has")
     func personWithoutCalendar() {
         let matcher = Self.matcher()
-        // Pip's name is on a Reminders list, not on a calendar the event form offers.
-        #expect(matcher.calendar(for: .person("Pip"), current: "cal-home") == nil)
+        // Percy's name is on a Reminders list, not on a calendar the event form offers.
+        #expect(matcher.calendar(for: .person("Percy"), current: "cal-home") == nil)
         #expect(matcher.calendar(for: .person("Robin"), current: "cal-home") == nil)
     }
 
@@ -75,8 +75,8 @@ struct FormWhoTests {
 
     @Test("The footer says the person has no calendar or list, and where it stays")
     func note() {
-        #expect(FormWhoMatcher.note(for: .person("Pip"), reminder: false, stayingIn: "Home")
-                == "Pip has no calendar of their own, so the event stays in Home. Choose whose each calendar is in Settings, People.")
+        #expect(FormWhoMatcher.note(for: .person("Percy"), reminder: false, stayingIn: "Home")
+                == "Percy has no calendar of their own, so the event stays in Home. Choose whose each calendar is in Settings, People.")
         #expect(FormWhoMatcher.note(for: .person("Sam"), reminder: true, stayingIn: "House jobs")
                 == "Sam has no list of their own, so the reminder stays in House jobs. Choose whose each list is in Settings, People.")
         #expect(FormWhoMatcher.note(for: .everyone, reminder: false, stayingIn: "Sam's calendar")

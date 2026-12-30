@@ -86,9 +86,12 @@ public struct KeptReminder: Codable, Sendable, Equatable {
     public var due: Date
     public var repeats: ReminderRepeat
     public var listID: String
+    /// Who takes turns at it, for a chore shared out by the week. Nil for one that isn't.
+    public var turns: ChoreTurns?
 
     public init(existingID: String?, person: String?, title: String, hasDue: Bool, hasTime: Bool, due: Date,
-                repeats: ReminderRepeat, listID: String) {
+                repeats: ReminderRepeat, listID: String, turns: ChoreTurns? = nil) {
+        self.turns = turns
         self.existingID = existingID
         self.person = person
         self.title = title
@@ -115,9 +118,11 @@ public struct KeptRecipe: Codable, Sendable, Equatable {
     public var ingredients: String
     public var steps: String
     public var tags: String
+    /// The cookery book and page it was read from. Nil for one typed, and in a form kept before there were any.
+    public var book: String?
 
     public init(recipeID: UUID?, title: String, serves: Int, minutes: String, ingredients: String, steps: String,
-                tags: String) {
+                tags: String, book: String? = nil) {
         self.recipeID = recipeID
         self.title = title
         self.serves = serves
@@ -125,6 +130,7 @@ public struct KeptRecipe: Codable, Sendable, Equatable {
         self.ingredients = ingredients
         self.steps = steps
         self.tags = tags
+        self.book = book
     }
 }
 

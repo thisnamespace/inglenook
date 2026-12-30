@@ -8,7 +8,7 @@ import Foundation
 public enum HomePart: String, CaseIterable, Sendable, Hashable, Identifiable {
     // In the order home starts with. A part added later goes in its place here, and so into its place on a
     // home arranged before there was one.
-    case week, checkIns, today, coming, toDos, visitors, aims, movement
+    case week, checkIns, today, coming, toDos, visitors, house, aims, movement
     // Around the house, a tile each, named as `HouseFeature` is.
     case meals, shopping, bills, money, chores, daysOut, collections, gifts
     case support
@@ -40,6 +40,7 @@ public enum HomePart: String, CaseIterable, Sendable, Hashable, Identifiable {
         case .coming: "Coming up"
         case .toDos: "To do"
         case .visitors: "Visitors"
+        case .house: "The house"
         case .aims: "Family aims"
         case .movement: "Steps and standing"
         case .support: "Sit with me and Rough day"
@@ -56,6 +57,7 @@ public enum HomePart: String, CaseIterable, Sendable, Hashable, Identifiable {
         case .coming: "Shows once today has nothing more on"
         case .toDos: "Shows when something is due"
         case .visitors: "Shows in the days before a visit"
+        case .house: "Shows when something is running low, due or worth saying"
         case .aims: "Shows while you have an aim"
         case .movement: "Shows with steps or standing on"
         case .support: "Shows with Extra support on"

@@ -55,7 +55,7 @@ struct EatsElsewhereView: View {
     }
 }
 
-/// "Pip, at nursery" over "Lunch, on Mon, Tue and Wed".
+/// "Percy, at nursery" over "Lunch, on Mon, Tue and Wed".
 private struct EatsElsewhereRow: View {
     let entry: EatsElsewhere
     let name: String

@@ -10,6 +10,16 @@ struct FirstRecipeScreen: View {
     }
 }
 
+/// The table a pasted list is looked over in, with an invented one.
+struct PastedListScreen: View {
+    var body: some View {
+        Color.clear.sheet(isPresented: .constant(true)) {
+            DishListSheet(text: "Quick ones:\n- Tomato pasta\n\u{2713} Omelettes (Sam makes these)\nMon: Vegetable curry\n3. Shepherd's pie\nTry the new recipe that Gran sent us for the slow cooker one day") { _ in }
+                .talksInFront()
+        }
+    }
+}
+
 struct FirstDishScreen: View {
     @Environment(AppModel.self) private var model
     var body: some View {

@@ -12,30 +12,30 @@ struct OwnDeviceWishTests {
         WishPrice(pence: pence, shop: shop, seenAt: Date(timeIntervalSinceReferenceDate: 800_000_000 + day * 86_400))
     }
 
-    /// Pip, with a telescope and a kite on the list, on both devices.
-    static func inStep(_ zone: FakePrivateZone) async throws -> (Device, Device, pip: UUID, telescope: UUID, kite: UUID) {
+    /// Percy, with a telescope and a kite on the list, on both devices.
+    static func inStep(_ zone: FakePrivateZone) async throws -> (Device, Device, percy: UUID, telescope: UUID, kite: UUID) {
         var vault = OwnDevicesTests.samsVault()
-        let pip = try vault.profiles.addProfile(named: "Pip", stage: .child)
+        let percy = try vault.profiles.addProfile(named: "Percy", stage: .child)
         // Added first: the checks can't change what they are given.
-        let added = (vault.wishes.add("Telescope", for: pip.id, targetPence: 2_000), vault.wishes.add("Kite", for: pip.id))
+        let added = (vault.wishes.add("Telescope", for: percy.id, targetPence: 2_000), vault.wishes.add("Kite", for: percy.id))
         let telescope = try #require(added.0), kite = try #require(added.1)
         vault.wishes.change(telescope.id) { $0.see(price(2_499, "Meadow Toys", day: 0)) }
         let (phone, pad) = try await OwnDevicesTests.inStep(zone, phone: vault)
         #expect(pad.vault.wishes == vault.wishes)
-        return (phone, pad, pip.id, telescope.id, kite.id)
+        return (phone, pad, percy.id, telescope.id, kite.id)
     }
 
     @Test func changesOnBothAreKeptAndADeletionCarries() async throws {
         let zone = FakePrivateZone(account: "sam")
-        var (phone, pad, pip, telescope, kite) = try await Self.inStep(zone)
+        var (phone, pad, percy, telescope, kite) = try await Self.inStep(zone)
         try await OwnDeviceCombineTests.apart(zone, &phone, &pad) { phone, pad in
             phone.wishes.change(telescope) { $0.targetPence = 2_200 }
             phone.wishes.change(telescope) { $0.see(Self.price(2_199, "Harbour Books", day: 1)) }
-            phone.wishes.add("Skates", for: pip)
+            phone.wishes.add("Skates", for: percy)
             phone.wishes.delete(kite)
             pad.wishes.change(telescope) { $0.what = "Beginner's telescope" }
             pad.wishes.change(telescope) { $0.see(Self.price(1_899, "Hilltop Hobbies", day: 2)) }
-            pad.wishes.add("Whale book", for: pip)
+            pad.wishes.add("Whale book", for: percy)
         }
         #expect(phone.vault.wishes == pad.vault.wishes)
         #expect(Set(phone.vault.wishes.wishes.map(\.what)) == ["Beginner's telescope", "Skates", "Whale book"])
@@ -61,26 +61,26 @@ struct OwnDeviceWishTests {
 
     @Test func theSameWishAddedOnBothIsOne() async throws {
         let zone = FakePrivateZone(account: "sam")
-        var (phone, pad, pip, _, _) = try await Self.inStep(zone)
+        var (phone, pad, percy, _, _) = try await Self.inStep(zone)
         try await OwnDeviceCombineTests.apart(zone, &phone, &pad) { phone, pad in
-            phone.wishes.add("Skates", for: pip, targetPence: 3_500)
-            pad.wishes.add("skates", for: pip)
+            phone.wishes.add("Skates", for: percy, targetPence: 3_500)
+            pad.wishes.add("skates", for: percy)
         }
-        let skates = phone.vault.wishes.open(for: pip).filter { $0.what.lowercased() == "skates" }
+        let skates = phone.vault.wishes.open(for: percy).filter { $0.what.lowercased() == "skates" }
         #expect(skates.count == 1 && skates.first?.targetPence == 3_500)
         #expect(pad.vault.wishes == phone.vault.wishes)
     }
 
     @Test func giftIdeasAndWishesStayApart() async throws {
         let zone = FakePrivateZone(account: "sam")
-        var (phone, pad, pip, _, _) = try await Self.inStep(zone)
+        var (phone, pad, percy, _, _) = try await Self.inStep(zone)
         try await OwnDeviceCombineTests.apart(zone, &phone, &pad) { phone, pad in
             // The same thing as a secret idea on one device and a wish on the other.
-            let added = phone.gifts.addPerson(named: "Pip", profiles: phone.profiles)
+            let added = phone.gifts.addPerson(named: "Percy", profiles: phone.profiles)
             let person = try #require(added)
             phone.gifts.ideas.append(GiftIdea(personID: person.id, what: "Skates"))
             phone.gifts.ideas.append(GiftIdea(personID: person.id, what: "CANARY drum"))
-            pad.wishes.add("Skates", for: pip)
+            pad.wishes.add("Skates", for: percy)
         }
         for vault in [phone.vault, pad.vault] {
             #expect(vault.gifts.ideas.map(\.what).sorted() == ["CANARY drum", "Skates"])
@@ -95,7 +95,7 @@ struct OwnDeviceWishTests {
     /// opens what it held, and what was added on each device is kept.
     @Test func aDeviceThatUpdatesOpensWhatItHeld() async throws {
         let zone = FakePrivateZone(account: "sam")
-        var (phone, pad, pip, _, _) = try await Self.inStep(zone)
+        var (phone, pad, percy, _, _) = try await Self.inStep(zone)
         let record = try #require(await zone.records[Self.name]?.record)
         // As the older version left it: the record held, and nothing in the vault.
         pad.vault.wishes = .empty
@@ -103,7 +103,7 @@ struct OwnDeviceWishTests {
         pad.vault.ownDevices?.held[Self.name] = record
         pad.vault.ownDevices?.newerVersion.insert(Self.name)
         #expect(pad.state.updateNote != nil)
-        pad.vault.wishes.add("Whale book", for: pip)
+        pad.vault.wishes.add("Whale book", for: percy)
         try await OwnDeviceCombineTests.settle(&phone, &pad)
         #expect(pad.state.updateNote == nil)
         #expect(Set(pad.vault.wishes.wishes.map(\.what)) == ["Telescope", "Kite", "Whale book"])
@@ -111,11 +111,11 @@ struct OwnDeviceWishTests {
     }
 
     @Test func aWishForSomeoneDeletedCanStillBeSeen() {
-        let pip = FamilyProfile(name: "Pip"), sam = FamilyProfile(name: "Sam")
+        let percy = FamilyProfile(name: "Percy"), sam = FamilyProfile(name: "Sam")
         var book = WishBook.empty
-        book.add("Telescope", for: pip.id)
+        book.add("Telescope", for: percy.id)
         book.add("Kite", for: sam.id)
         #expect(book.leftBehind(by: [sam]).map(\.what) == ["Telescope"])
-        #expect(book.leftBehind(by: [sam, pip]).isEmpty)
+        #expect(book.leftBehind(by: [sam, percy]).isEmpty)
     }
 }

@@ -40,7 +40,7 @@ extension AppModel {
         // What was just ticked off the list is probably in, with Use what we have on.
         book.noticeBought(since: vault.meals.list, now: Date(), calendar: .current)
         guard book != vault.meals else { return }
-        update { $0.meals = book }
+        update { $0.takeMeals(book, now: Date(), calendar: .current) }
         syncMealsOutside()
     }
 

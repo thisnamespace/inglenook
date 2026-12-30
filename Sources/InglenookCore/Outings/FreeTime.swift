@@ -130,14 +130,18 @@ public enum FreeTimeAnswer {
     static let show = 3
 
     /// The ideas that suit exactly these people, the best first, each with whose like it came from.
-    static func ideas(for going: [FamilyProfile], start: Date, end: Date, weather: WeatherDay?, calendar: Calendar) -> [(words: String, because: String?)] {
+    /// - Parameters:
+    ///   - outdoors: only ideas for outside, or only for home. Nil for either.
+    ///   - most: how many, at most.
+    static func ideas(for going: [FamilyProfile], start: Date, end: Date, weather: WeatherDay?, outdoors: Bool? = nil, most: Int = show,
+                      calendar: Calendar) -> [(words: String, because: String?)] {
         let minutes = Int(end.timeIntervalSince(start) / 60)
         let children = going.filter { $0.stage == .child }
         // A different few to start from each day, so the same three aren't said every week.
         let turn = calendar.ordinality(of: .day, in: .era, for: start) ?? 0
         let count = FreeTimeIdea.all.count
         let scored = FreeTimeIdea.all.enumerated().compactMap { index, idea -> (words: String, because: String?, score: Double, place: Int)? in
-            guard idea.minutes <= minutes, !(idea.adultsOnly && !children.isEmpty) else { return nil }
+            guard idea.minutes <= minutes, outdoors.map({ $0 == idea.outdoors }) ?? true, !(idea.adultsOnly && !children.isEmpty) else { return nil }
             var score = 0.0
             for child in children {
                 // With no birth year, taken for the middle of childhood.
@@ -159,7 +163,7 @@ public enum FreeTimeAnswer {
             guard score > -5 else { return nil }
             return (idea.words, likes.isEmpty ? nil : Recipients.list(likes), score, (index + turn) % count)
         }.sorted { $0.score != $1.score ? $0.score > $1.score : $0.place < $1.place }
-        return scored.prefix(show).map { ($0.words, $0.because) }
+        return scored.prefix(most).map { ($0.words, $0.because) }
     }
 
     private static func says(_ tag: String, _ idea: FreeTimeIdea) -> Bool { !idea.about.isDisjoint(with: EventNeeds.words(tag)) }

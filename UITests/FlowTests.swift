@@ -539,19 +539,19 @@ final class FlowTests: FlowTestCase {
     func testAChildTradesStarsForAReward() throws {
         try launch(arguments: ["-InglenookSeedBoard"])
         open("Board")
-        let link = app.buttons["Pip's chores and rewards"].firstMatch
-        XCTAssertTrue(find(link, swipes: 12), "The Board has no way into Pip's chores and rewards.")
+        let link = app.buttons["Percy's chores and rewards"].firstMatch
+        XCTAssertTrue(find(link, swipes: 12), "The Board has no way into Percy's chores and rewards.")
         link.tap()
-        XCTAssertTrue(app.navigationBars["Pip's stars"].waitForExistence(timeout: 5), "Pip's screen didn't open.")
-        XCTAssertTrue(text(containing: "17 stars").waitForExistence(timeout: 5), "Pip's stars aren't at the top.")
-        XCTAssertTrue(find(text(containing: "Feed the fish")), "Today's chore isn't on Pip's screen.")
-        snap("Pip's chores")
+        XCTAssertTrue(app.navigationBars["Percy's stars"].waitForExistence(timeout: 5), "Percy's screen didn't open.")
+        XCTAssertTrue(text(containing: "17 stars").waitForExistence(timeout: 5), "Percy's stars aren't at the top.")
+        XCTAssertTrue(find(text(containing: "Feed the fish")), "Today's chore isn't on Percy's screen.")
+        snap("Percy's chores")
         try auditElements(labelled: ["17 stars", "Feed the fish"], on: "a child's chores")
 
         let trade = app.buttons["Trade for Choose the film"].firstMatch
         XCTAssertTrue(find(trade, swipes: 8), "Choose the film can't be traded for, with stars to spare.")
         XCTAssertFalse(app.buttons["Trade for Cinema trip"].exists, "Cinema trip can be traded for without enough stars.")
-        snap("Pip's rewards")
+        snap("Percy's rewards")
         trade.tap()
         let agree = app.buttons["Trade 5 stars"].firstMatch
         XCTAssertTrue(agree.waitForExistence(timeout: 5), "Trading doesn't ask first.")
@@ -572,12 +572,12 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(text(containing: "Feed the fish").exists, "The sheet doesn't say which chore it is for.")
         snap("Choosing a sticker")
         let unicorn = app.buttons["unicorn"].firstMatch
-        XCTAssertTrue(unicorn.waitForExistence(timeout: 5), "Pip's favourite isn't there.")
+        XCTAssertTrue(unicorn.waitForExistence(timeout: 5), "Percy's favourite isn't there.")
         unicorn.tap()
         XCTAssertTrue(text(containing: "Tidy the room").waitForExistence(timeout: 10), "The second chore didn't come next.")
         app.buttons["Not now"].firstMatch.tap()
         XCTAssertTrue(find(text(containing: "5 of 6 stickers for Cinema trip")), "The path didn't take the sticker.")
-        snap("Pip's path")
+        snap("Percy's path")
     }
 
     @MainActor
@@ -726,12 +726,12 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testAStickerGoesOnTheFrameAtHome() throws {
         try launch(arguments: Self.controlledHome + ["-InglenookOpenSettings", "homecharts"])
-        let pip = app.buttons["Pip"].firstMatch
-        XCTAssertTrue(pip.waitForExistence(timeout: 10), "Pip's chart isn't listed.")
+        let percy = app.buttons["Percy"].firstMatch
+        XCTAssertTrue(percy.waitForExistence(timeout: 10), "Percy's chart isn't listed.")
         snap("Whose chart")
-        pip.tap()
+        percy.tap()
         XCTAssertTrue(text(containing: "4 of 5 stickers towards Swimming with Gran").waitForExistence(timeout: 10), "The way to the present isn't there.")
-        XCTAssertFalse(text(containing: "Ella").exists, "Another child is on Pip's chart.")
+        XCTAssertFalse(text(containing: "Ella").exists, "Another child is on Percy's chart.")
         reach(app.buttons["Choose a sticker, Tidy toys"].firstMatch)
         let robot = app.buttons["robot"].firstMatch
         XCTAssertTrue(find(robot), "The stickers didn't open.")
@@ -741,7 +741,7 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(find(text(containing: "All 5 stickers towards Swimming with Gran")), "The sticker isn't on the way to the present.")
         XCTAssertTrue(find(app.buttons["Take back, Tidy toys"].firstMatch), "It can't be taken back.")
         XCTAssertTrue(find(text(containing: "They aren't the ones in Reminders")), "It doesn't say which chores these are.")
-        snap("Pip's chart")
+        snap("Percy's chart")
     }
 
     /// A room is kept warm only after a tap on the sentence that says all of it, and can be ended.
@@ -1356,7 +1356,7 @@ final class FlowTests: FlowTestCase {
     @MainActor
     func testAProfileKeepsAnAllergyAndCanBeDeleted() throws {
         try launch()
-        addProfile("Pip")
+        addProfile("Percy")
         let allergy = app.textFields["Add an allergy"].firstMatch
         type("sesame", into: allergy)
         // Return adds it, as the add button does.
@@ -1366,7 +1366,7 @@ final class FlowTests: FlowTestCase {
 
         openSettings()
         reach(app.buttons["What Inglenook knows"].firstMatch)
-        let row = button(startingWith: "Pip")
+        let row = button(startingWith: "Percy")
         XCTAssertTrue(find(row), "The profile isn't in What Inglenook knows.")
         snap("Profile in What Inglenook knows")
         row.swipeLeft()
@@ -1381,7 +1381,7 @@ final class FlowTests: FlowTestCase {
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "There's no Undo after deleting a profile.")
         undo.tap()
-        XCTAssertTrue(button(startingWith: "Pip").waitForExistence(timeout: 5), "Undo didn't put the profile back.")
+        XCTAssertTrue(button(startingWith: "Percy").waitForExistence(timeout: 5), "Undo didn't put the profile back.")
     }
 
     /// The line at the top of Today says what matters, and each part opens what it names. The
@@ -1504,9 +1504,9 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(find(picker("Who", showing: "Everyone")), "A new reminder doesn't start in the list that is no one's.")
         XCTAssertTrue(picker("List", showing: "House jobs").exists)
 
-        choose("Pip", for: "Who")
-        XCTAssertTrue(picker("List", showing: "Pip's jobs").waitForExistence(timeout: 5), "Pip didn't pick Pip's list.")
-        snap("Who picked Pip's list")
+        choose("Percy", for: "Who")
+        XCTAssertTrue(picker("List", showing: "Percy's jobs").waitForExistence(timeout: 5), "Percy didn't pick Percy's list.")
+        snap("Who picked Percy's list")
 
         choose("Sam's jobs", for: "List")
         XCTAssertTrue(picker("Who", showing: "Sam").waitForExistence(timeout: 5), "Sam's list didn't show Sam under Who.")
@@ -1606,7 +1606,7 @@ final class FlowTests: FlowTestCase {
         if !said.waitForExistence(timeout: 8), conversation.exists { conversation.tap() }
         XCTAssertTrue(said.waitForExistence(timeout: 10), "What was said wasn't answered.")
         XCTAssertFalse(text(containing: "Is there anything to buy before Saturday?").exists, "It went in the old conversation.")
-        XCTAssertTrue(find(text(containing: "Add event: Vet for Pip")), "The change that was waiting has gone.")
+        XCTAssertTrue(find(text(containing: "Add event: Vet for Percy")), "The change that was waiting has gone.")
         snap("A conversation of its own")
         app.buttons["Past conversations"].firstMatch.tap()
         XCTAssertTrue(button(startingWith: "What's on this week?").waitForExistence(timeout: 5), "The old one isn't in Past conversations.")
@@ -1680,7 +1680,7 @@ final class FlowTests: FlowTestCase {
         type("Yes please", into: growingField)
         app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
         XCTAssertTrue(app.buttons["carry-on-from-it"].firstMatch.waitForNonExistence(timeout: 5), "A yes didn't take it up.")
-        XCTAssertTrue(find(text(containing: "Is there anything to buy before Saturday?")) || text(containing: "Add the vet for Pip").exists,
+        XCTAssertTrue(find(text(containing: "Is there anything to buy before Saturday?")) || text(containing: "Add the vet for Percy").exists,
                       "It didn't go back to the earlier conversation.")
         app.terminate()
 

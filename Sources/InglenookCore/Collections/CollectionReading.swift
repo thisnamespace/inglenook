@@ -50,7 +50,7 @@ public enum Catalogue {
             found.append(CatalogueEntry(name: String(name.prefix(CollectionItem.maxNameLength)), code: code, pricePence: price))
             if found.count == maxEntries { break }
         }
-        // Cards, stickers and small figures: "25/165 Pip the badger", "FS-53 Acorn cart", "12 Hollow oak".
+        // Cards, stickers and small figures: "25/165 Percy the badger", "FS-53 Acorn cart", "12 Hollow oak".
         if found.isEmpty { found = shortCodes(in: text) }
         return found.isEmpty ? codesOnTheirOwnLines(in: text) : found
     }

@@ -28,14 +28,14 @@ public enum MailDates {
         let provenance = MailProvenance(message, warnings: SenderChecks.warnings(for: message, knownSenders: knownSenders))
 
         if let draft = schemaDraft(for: message, now: now, calendar: calendar) {
-            return MailSuggestion(kind: .event, draft: draft, provenance: provenance)
+            return MailSuggestion(kind: .event, draft: draft, provenance: provenance).asking(from: message, calendar: calendar)
         }
 
         guard worthReading(message, knownSenders: knownSenders) else { return nil }
         guard let found = find(in: message, calendar: calendar), isAhead(found.draft, now: now, calendar: calendar) else {
             return nil
         }
-        return MailSuggestion(kind: found.kind, draft: found.draft, provenance: provenance)
+        return MailSuggestion(kind: found.kind, draft: found.draft, provenance: provenance).asking(from: message, calendar: calendar)
     }
 
     /// The event in the sender's schema.org data, used only when Gmail checked the sender and the
@@ -65,12 +65,16 @@ public enum MailDates {
 
         for (index, line) in lines.enumerated() {
             guard let day = findDay(in: line, reference: message.date, calendar: calendar) else { continue }
-            var time = findTime(in: line, avoiding: day.range)
+            // "Arrive by 9:45 for a 10:00 start" starts at 10:00 (`ArriveBy`).
+            let rest = ArriveBy.without(line)
+            var time = rest == line ? findTime(in: line, avoiding: day.range)
+                : findTime(in: rest, avoiding: findDay(in: rest, reference: message.date, calendar: calendar)?.range)
             // "Sports day on Friday" in the subject, "starts at 14:00" in the text.
             if time == nil, index == 0 {
-                time = bodyLines.lazy
-                    .filter { findDay(in: $0, reference: message.date, calendar: calendar) == nil }
-                    .compactMap { findTime(in: $0, avoiding: nil) }
+                let undated = bodyLines.filter { findDay(in: $0, reference: message.date, calendar: calendar) == nil }
+                // A line that only says when to arrive is read for the start last.
+                time = (undated.filter { !ArriveBy.isOnlyArriving($0) } + undated.filter { ArriveBy.isOnlyArriving($0) }).lazy
+                    .compactMap { findTime(in: ArriveBy.without($0), avoiding: nil) }
                     .first
             }
 

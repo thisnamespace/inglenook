@@ -103,9 +103,9 @@ enum CalendarCheckSeed {
             FamilyEvent(id: "\(title)-\(day)-\(calendar)", title: title, start: start(day, hour, now: now), end: start(day, hour + 1, now: now),
                         calendarID: calendar, calendarTitle: name, person: calendar == "seed-copy" ? nil : "Ella")
         }
-        let own = [event("Choir", 2, 16, "seed-family", "Family"), event("Vet for Pip", 5, 10, "seed-family", "Family")]
+        let own = [event("Choir", 2, 16, "seed-family", "Family"), event("Vet for Percy", 5, 10, "seed-family", "Family")]
         guard !isQuiet else { return own }
-        return own + [event("Choir", 2, 16, "seed-copy", "Family"), event("Vet for Pip", 5, 10, "seed-copy", "Family"),
+        return own + [event("Choir", 2, 16, "seed-copy", "Family"), event("Vet for Percy", 5, 10, "seed-copy", "Family"),
                       event("Swimming gala", 2, 16, "seed-school", "School")]
     }
 

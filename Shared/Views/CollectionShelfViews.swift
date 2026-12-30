@@ -648,7 +648,7 @@ struct CollectionLookUpView: View {
                         Text(place(match)).font(.subheadline.monospacedDigit()).foregroundStyle(Brand.inkMuted)
                     }
                     .multilineTextAlignment(.leading)
-                    // Wraps in full: at the largest text the answer was cut to "No, Pip still…" (29 Dec 2026).
+                    // Wraps in full: at the largest text the answer was cut to "No, Percy still…" (29 Dec 2026).
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }

@@ -31,7 +31,7 @@ extension AppModel {
             try? await Task.sleep(for: .seconds(8))
             print("[voice] model in app: \(KokoroSpeechEngine.isInApp)")
             AnswerSpeaker.shared.onFinish = { print("[voice] finished") }
-            AnswerSpeaker.shared.speak("Good morning! Now then, swimming is at half past four, and Pip needs her kit.",
+            AnswerSpeaker.shared.speak("Good morning! Now then, swimming is at half past four, and Percy needs her kit.",
                                        voice: .made(crisp, fallback: nil))
         }
         // "-InglenookSeedSpeaking": the controls as while an answer is read out, with no sound, until they stop it.

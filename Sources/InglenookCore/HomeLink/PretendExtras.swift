@@ -52,18 +52,18 @@ public struct PretendExtras: Sendable {
         var extras = PretendExtras()
         extras.calendar = calendar
         extras.stickers = ["Space": ["rocket", "comet", "robot", "full-moon-face"], "Animals": ["fox", "cat-face", "dog-face", "rabbit-face"]]
-        var pip = Chart(id: "chart-pip", name: "Pip", chores: ["Brush teeth", "Feed the fish", "Tidy toys"])
-        pip.often = ["Brush teeth"]
-        pip.known = ["Water plants"]
-        pip.presents = [HomePresent(id: "present-1", name: "Swimming with Gran", goal: 5), HomePresent(id: "present-2", name: "New crayons", goal: 10)]
+        var percy = Chart(id: "chart-percy", name: "Percy", chores: ["Brush teeth", "Feed the fish", "Tidy toys"])
+        percy.often = ["Brush teeth"]
+        percy.known = ["Water plants"]
+        percy.presents = [HomePresent(id: "present-1", name: "Swimming with Gran", goal: 5), HomePresent(id: "present-2", name: "New crayons", goal: 10)]
         let today = extras.days(now).last { $0 <= MealDay.stamp(now, calendar: calendar) } ?? MealDay.stamp(now, calendar: calendar)
-        pip.week = [today: ["Brush teeth": ["rocket", "fox"], "Feed the fish": ["comet"]]]
-        pip.path = ["cat-face", "rocket", "fox", "comet"]
+        percy.week = [today: ["Brush teeth": ["rocket", "fox"], "Feed the fish": ["comet"]]]
+        percy.path = ["cat-face", "rocket", "fox", "comet"]
         var ella = Chart(id: "chart-ella", name: "Ella", chores: ["Make bed", "Reading"])
         ella.theme = "sea"
         ella.path = ["fox", "robot", "comet"]
         ella.presents = [HomePresent(id: "present-3", name: "Cinema", goal: 3)]
-        extras.charts = [pip, ella]
+        extras.charts = [percy, ella]
         extras.rooms = [HomeStayRoom(id: "spare_room", name: "Spare room", min: 12, max: 24), HomeStayRoom(id: "study", name: "Study", min: 12, max: 22)]
         return extras
     }

@@ -144,7 +144,7 @@ struct BrainDumpSheet: View {
             List {
                 Section {
                     // The example doesn't fit in the field at the largest text.
-                    TextField(typeSize.isAccessibilitySize ? "Type it all" : "Ring the plumber, new shoes for Pip, the car needs its MOT", text: $words, axis: .vertical)
+                    TextField(typeSize.isAccessibilitySize ? "Type it all" : "Ring the plumber, new shoes for Percy, the car needs its MOT", text: $words, axis: .vertical)
                         .lineLimit(4...12)
                         .accessibilityLabel("Everything on your mind")
                         .accessibilityIdentifier("brain-dump-words")
@@ -235,7 +235,7 @@ struct BreakDownShot: View {
             .sheet(isPresented: $isOpen) {
                 Group {
                     if dump {
-                        BrainDumpSheet(words: "ring the plumber, new shoes for Pip, and the car needs its MOT")
+                        BrainDumpSheet(words: "ring the plumber, new shoes for Percy, and the car needs its MOT")
                     } else {
                         BreakDownSheet(reminder: FamilyReminder(id: "seed-shed", title: "Sort the shed", due: nil, listID: "seed-family", listTitle: "Home"),
                                        words: "Clear the bench\nFill two bags")

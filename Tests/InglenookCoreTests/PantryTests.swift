@@ -22,7 +22,7 @@ struct PantryTests {
 
     static let sam = FamilyProfile(name: "Sam")
     static let ella = FamilyProfile(name: "Ella", allergies: [ProfileTag(text: "nuts")])
-    static let pip = FamilyProfile(name: "Pip", stage: .child)
+    static let percy = FamilyProfile(name: "Percy", stage: .child)
 
     static func recipe(_ title: String, minutes: Int? = nil, serves: Int = 4, _ lines: String...) -> Recipe {
         Recipe(title: title, serves: serves, ingredients: lines.compactMap(IngredientParser.ingredient(from:)), minutes: minutes)
@@ -147,12 +147,12 @@ struct PantryTests {
         let mince = try #require(book.pantry.items.first { $0.food == "mince" }), rice = try #require(book.pantry.items.first { $0.food == "rice" })
         #expect(!mince.isAgeKnown && rice.isAgeKnown)
         #expect(mince.mayBeUsed(on: Self.monday, byChild: false) && !mince.mayBeUsed(on: Self.monday, byChild: true))
-        book.plan.add(Self.dish(Self.pie, [Self.sam, Self.pip]), on: Self.monday, at: .dinner)
-        #expect(Self.shopping(book, [Self.monday], people: [Self.sam, Self.pip]).needs.toBuy.contains { $0.key == "mince" })
+        book.plan.add(Self.dish(Self.pie, [Self.sam, Self.percy]), on: Self.monday, at: .dinner)
+        #expect(Self.shopping(book, [Self.monday], people: [Self.sam, Self.percy]).needs.toBuy.contains { $0.key == "mince" })
         // Once someone says when it was bought, it counts.
         Self.say("mince from yesterday", on: Self.sunday, &book)
         #expect(book.pantry.items.first { $0.food == "mince" }?.boughtOn == "2027-01-09")
-        #expect(!Self.shopping(book, [Self.monday], people: [Self.sam, Self.pip]).needs.toBuy.contains { $0.key == "mince" })
+        #expect(!Self.shopping(book, [Self.monday], people: [Self.sam, Self.percy]).needs.toBuy.contains { $0.key == "mince" })
     }
 
     @Test func aNutDishsLeftoversAreRefusedForSomeoneWithANutAllergy() throws {
@@ -326,7 +326,7 @@ struct PantryTests {
 
     @Test func withNothingKnownMealsWorkExactlyAsTheyDid() throws {
         var plain = MealBook(recipes: [Self.pie, Self.curry], cupboard: ["Onions"])
-        plain.plan.add(Self.dish(Self.pie, [Self.sam, Self.pip]), on: Self.monday, at: .dinner)
+        plain.plan.add(Self.dish(Self.pie, [Self.sam, Self.percy]), on: Self.monday, at: .dinner)
         plain.plan.add(Self.dish(Self.curry, [Self.sam]), on: Self.tuesday, at: .dinner)
         let curry = try #require(plain.plan.meal(on: Self.tuesday, at: .dinner)?.dishes.first)
         plain.plan.add(Dish(title: "Chicken curry", eaters: [Self.sam.id], leftoverOf: curry.id), on: Self.wednesday, at: .lunch)
@@ -335,7 +335,7 @@ struct PantryTests {
         var on = plain
         on.useWhatWeHave(now: Self.at(Self.sunday), calendar: Self.calendar)
         #expect(on.pantry.isOn && !on.pantry.knowsSomething)
-        let days = [Self.monday, Self.tuesday, Self.wednesday], people = [Self.sam, Self.pip]
+        let days = [Self.monday, Self.tuesday, Self.wednesday], people = [Self.sam, Self.percy]
         let before = Self.shopping(plain, days, people: people), after = Self.shopping(on, days, people: people)
         #expect(before == after && before.needs.haveIn.isEmpty)
         // Off, what was noted earlier isn't used either.
@@ -399,7 +399,7 @@ struct PantryTests {
             for need in shopping { #expect(abs(HealthPlatesTests.total(need) - (cooked[need.key] ?? 0)) < 0.01, "\(goal) \(need.name)") }
             #expect(!second.needs.contains { $0.key.hasPrefix("chicken") })
             // The child's portion is what it always was.
-            #expect(fitted.plan.dish(curry.id)?.portions[HealthPlatesTests.pip.id] == nil)
+            #expect(fitted.plan.dish(curry.id)?.portions[HealthPlatesTests.percy.id] == nil)
         }
     }
 
@@ -422,9 +422,9 @@ struct PantryTests {
         #expect(Self.ideas(book, [Self.monday], people: [fan]).first?.dish.title == "Chicken curry")
         #expect(Self.ideas(book, [Self.monday]).first?.dish.title == "Tomato pasta")
         // Nobody's portion is set, and no dinner comes round twice in a week.
-        let week = Self.ideas(book, [Self.monday, Self.tuesday, Self.wednesday, Self.thursday], people: [Self.sam, Self.pip])
+        let week = Self.ideas(book, [Self.monday, Self.tuesday, Self.wednesday, Self.thursday], people: [Self.sam, Self.percy])
         #expect(week.map(\.dish.title).sorted() == ["Chicken curry", "Cottage pie", "Tomato pasta"])
-        #expect(week.allSatisfy { $0.dish.portions.isEmpty && $0.dish.eaters == [Self.sam.id, Self.pip.id] })
+        #expect(week.allSatisfy { $0.dish.portions.isEmpty && $0.dish.eaters == [Self.sam.id, Self.percy.id] })
         // Something else, when it is asked for.
         let first = try #require(week.first)
         #expect(Self.ideas(book, [Self.monday], passed: [Self.monday: [first.pick]]).first?.pick != first.pick)
@@ -491,7 +491,7 @@ struct PantryTests {
         #expect(using.first?.needsUsing == true)
         #expect(PantryTyped.read("We've run out of eggs and milk", now: Self.at(Self.sunday), calendar: Self.calendar) == .gone(["eggs", "milk"]))
         #expect(PantryTyped.read("We've run out of time", now: Self.at(Self.sunday), calendar: Self.calendar) == nil)
-        #expect(PantryTyped.words(added: items, children: ["Pip"]) == "Noted: chicken and mince are in.")
+        #expect(PantryTyped.words(added: items, children: ["Percy"]) == "Noted: chicken and mince are in.")
         guard case .problem = PantryTyped.foods("leftover curry", now: Self.at(Self.sunday), calendar: Self.calendar) else { throw Missing() }
     }
 
@@ -521,10 +521,10 @@ struct PantryTests {
         book.prices = [PriceSeen(itemKey: "mince", shop: .tesco, pence: 400, seenAt: Self.at(Self.sunday))]
         Self.say("500 g mince bought today that needs using up, half a cabbage, some rice", on: Self.sunday, &book)
         Self.say("500 g mince bought today, half a cabbage bought today", on: Self.sunday, &book)
-        let foods = OddBits.foods(in: book.pantry, today: Self.sunday, people: [Self.sam, Self.pip]) { !$0.contains("cabbage") }
+        let foods = OddBits.foods(in: book.pantry, today: Self.sunday, people: [Self.sam, Self.percy]) { !$0.contains("cabbage") }
         #expect(foods == ["mince"])
         let sent = OddBits.system + OddBits.prompt(foods)
-        for word in ["Sam", "Pip", "500", "tesco", "Tesco", "£", "nut allergy", Self.sunday] { #expect(!OddBits.prompt(foods).contains(word), "\(word)") }
+        for word in ["Sam", "Percy", "500", "tesco", "Tesco", "£", "nut allergy", Self.sunday] { #expect(!OddBits.prompt(foods).contains(word), "\(word)") }
         #expect(sent.hasSuffix("Foods to use up:\n- mince"))
         var policy = AccessPolicy()
         #expect(OddBits.problem(kind: .onDevice, policy: policy) != nil)

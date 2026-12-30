@@ -77,7 +77,7 @@ public struct AimBuild: Sendable, Hashable {
         }
     }
 
-    /// The card: "Start a family aim: Family walks, 5 times by Sunday 31 January, with Sam, Ella and Pip."
+    /// The card: "Start a family aim: Family walks, 5 times by Sunday 31 January, with Sam, Ella and Percy."
     public func sentence(calendar: Calendar) -> String {
         let count = times == 1 ? "once" : "\(times) times"
         return "Start a family aim: \(ProposalSentence.clean(title)), \(count) by \(AimWords.day(ends, calendar: calendar)), with \(Recipients.list(people.map { ProposalSentence.clean($0.name) }))."

@@ -188,7 +188,8 @@ enum BriefingReader {
         guard settings.level != .off, CalendarReader.allowed else { return nil }
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: now)
-        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? now
+        // Tomorrow's too, for a booked visit's line the day before (`BookedVisits`).
+        let end = calendar.date(byAdding: .day, value: 2, to: start) ?? now
         // Each event in no one's calendar goes to whoever "Who is it for?" chose, as in the app.
         let events = settings.withOwners(CalendarReader.events(store: EKEventStore(), from: start, to: end, personTags: settings.personTags,
                                                                hidden: settings.hidden, leavingOut: settings.onlyMe))

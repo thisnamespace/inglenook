@@ -30,7 +30,7 @@ struct DictatedTextTests {
         var text = DictatedText(before: "")
         _ = text.heard("Add the vet")
         #expect(!text.wasChanged(to: "Add the vet"))
-        #expect(text.wasChanged(to: "Add the vet for Pip"))
+        #expect(text.wasChanged(to: "Add the vet for Percy"))
         // Sent: the box is empty again.
         #expect(text.wasChanged(to: ""))
     }

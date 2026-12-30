@@ -58,7 +58,7 @@ public enum MealAnswer {
             let dishes = meals.plan.meal(on: MealDay.stamp(day, calendar: calendar), at: slot)?.dishes ?? []
             guard !dishes.isEmpty else { return "Nothing is planned for \(slot.label.lowercased()) \(when)." }
             guard dishes.count > 1 else { return "\(dishes[0].title), for \(slot.label.lowercased()) \(when)." }
-            // Who has what, once there is more than one dish: "Curry for Sam and Ella, and pasta for Pip."
+            // Who has what, once there is more than one dish: "Curry for Sam and Ella, and pasta for Percy."
             let each = dishes.map { dish in
                 let who = dish.eaters.compactMap { names[$0] }
                 return who.isEmpty ? dish.title : "\(dish.title) for \(list(who))"

@@ -18,12 +18,17 @@ public enum MailExtraction {
         public var start: String
         /// ISO 8601 local end time, or empty.
         public var end: String
+        /// What it says to wear and to bring, in its own words with commas between, or empty.
+        public var wear: String
+        public var bring: String
 
-        public init(kind: String, title: String, start: String, end: String = "") {
+        public init(kind: String, title: String, start: String, end: String = "", wear: String = "", bring: String = "") {
             self.kind = kind
             self.title = title
             self.start = start
             self.end = end
+            self.wear = wear
+            self.bring = bring
         }
     }
 
@@ -83,7 +88,8 @@ public enum MailExtraction {
         Find the one event or reminder in it that the family would want in their calendar. \
         Something to bring, return or do by a date is a reminder. \
         Give a short title with no links, a start in ISO 8601 local time, or a date alone for a whole day, \
-        and an end time if the email gives one. If it has no date, the kind is none.
+        and an end time if the email gives one. If it has no date, the kind is none. \
+        If it says what to wear or bring that day, copy those things in its own words, and nothing it doesn't say.
         """
     }
 
@@ -147,7 +153,16 @@ public enum MailExtraction {
         guard MailDates.isAhead(draft, now: now, calendar: calendar) else { return nil }
 
         let provenance = MailProvenance(message, warnings: SenderChecks.warnings(for: message, knownSenders: knownSenders))
-        return MailSuggestion(kind: kind, draft: draft, provenance: provenance, readBy: readBy)
+        var suggestion = MailSuggestion(kind: kind, draft: draft, provenance: provenance, readBy: readBy)
+            .asking(from: message, calendar: calendar)
+        // Only where plain code found nothing, and only words that are in the email.
+        let words = [message.subject, message.body ?? message.snippet].joined(separator: "\n").lowercased()
+        func said(_ text: String, _ kind: DayDetails.Kind) -> [String] {
+            DayDetailsReader.list(withoutLinks(text), kind: kind).filter { words.contains($0.lowercased()) }
+        }
+        if suggestion.details.wear.isEmpty { suggestion.details.add(said(found.wear, .wear), to: .wear) }
+        if suggestion.details.bring.isEmpty { suggestion.details.add(said(found.bring, .bring), to: .bring) }
+        return suggestion
     }
 
     /// No links go into events, so a title can't carry one from the email.

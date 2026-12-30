@@ -129,12 +129,12 @@ struct FamilySettingsTests {
 
     @Test func someonesHealthAndSomeoneNotMatchedStay() throws {
         var vault = try Self.organiser()
-        try vault.family?.replica?.addChild(name: "Pip", colour: .pink, now: Self.now)
-        vault.meals.cupboard = ["Pip's allergy milk"]
+        try vault.family?.replica?.addChild(name: "Percy", colour: .pink, now: Self.now)
+        vault.meals.cupboard = ["Percy's allergy milk"]
         #expect(throws: FamilyReplicaError.self) { try vault.shareFamilySetting(.cupboard) }
-        // Pip isn't matched to a profile here, so whose reward it is can't be said.
-        vault.stars.setReward(StarReward(name: "Cinema", stars: 20, person: "Pip"))
-        #expect(throws: FamilyReplicaError.refused(FamilySettingWords.notMatched("Pip"))) { try vault.shareFamilySetting(.rewards) }
+        // Percy isn't matched to a profile here, so whose reward it is can't be said.
+        vault.stars.setReward(StarReward(name: "Cinema", stars: 20, person: "Percy"))
+        #expect(throws: FamilyReplicaError.refused(FamilySettingWords.notMatched("Percy"))) { try vault.shareFamilySetting(.rewards) }
     }
 
     // MARK: Yours, else the family's, else the default

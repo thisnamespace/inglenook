@@ -118,10 +118,21 @@ public struct Vault: Codable, Sendable, Equatable {
     /// for a person or from Apple Health. None on a fresh install, and no brain sees it. Listed in What Inglenook
     /// knows (rule 6). It travels to a new phone, but not what shows on this one's Board or is offered here.
     public var aims: AimBook = .empty
+    /// The house: what runs out and what needs replacing, where the washing dries and whose turn a chore is
+    /// (`HouseBook`). Empty on a fresh install, and no brain sees it. Listed in What Inglenook knows (rule 6).
+    public var house: HouseBook = .empty
     /// Steps together (Michael's decision, 30 Dec 2026): which adults this phone shares its steps with, and what
     /// others shared with it today (`StepsTogether`), deleted at midnight. On this device only: never in a copy, an
     /// own-device section, iCloud or outside the lock, and shown to no brain. Listed in What Inglenook knows (rule 6).
     public var stepsTogether: StepsTogether = .off
+    /// Each child's firsts, and questions to ask the health visitor, the nursery or the doctor (`FirstsBook`), for the
+    /// parents. No brain, AI app, home, Board, widget or notification sees any of it, and nothing is learned from it.
+    /// An encrypted copy carries it; an own-device section never does. Listed in What Inglenook knows (rule 6).
+    public var firsts: FirstsBook = .empty
+    /// One question a week, for the adult whose device this is: when it is asked, and last week's answer until it has
+    /// been asked whether it helped (`NextWeekBook`). On this device only: a copy never carries it. Listed in What
+    /// Inglenook knows (rule 6).
+    public var nextWeek: NextWeekBook = .off
     /// Days out: where the family went, who went and how each liked it, and ideas passed over. No
     /// brain sees it. Listed in What Inglenook knows and on each person's page (rule 6).
     public var outings: OutingBook = .empty
@@ -205,6 +216,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// People who visit, and when they are coming (`VisitorBook`). Kept apart from `profiles`, on this device
     /// only, and shown to no brain. Listed in What Inglenook knows, to change or delete (rule 6).
     public var visitors: VisitorBook = .empty
+    /// The calendar the family shares, what the family sees in place of an event of yours, and the rest of what is
+    /// chosen for the days that matter (`DaysThatMatter`). Never an event's title. Listed in What Inglenook knows (rule 6).
+    public var daysThatMatter: DaysThatMatter = .none
     /// What each person has and wants (`CollectionBook`). "Bought" marks are yours alone.
     public var collections: CollectionBook = .empty
     /// Steps and standing: the goal, the afternoon nudge and the reminders to stand (`MovementSettings`).
@@ -304,7 +318,8 @@ public struct Vault: Codable, Sendable, Equatable {
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI, visitors, wishes
         case family, ownDevices, eventOwnersMissing, seenHere, movement
         case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers, homeLink, aims, stepsTogether
-        case mail, companyLogos, placeWords, costs, emailWatch
+        case mail, companyLogos, placeWords, costs, firsts, nextWeek, daysThatMatter
+        case house, emailWatch
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -361,7 +376,10 @@ public struct Vault: Codable, Sendable, Equatable {
         stars = (try? c.decodeIfPresent(StarBook.self, forKey: .stars)) ?? .off
         stickers = (try? c.decodeIfPresent(StickerBook.self, forKey: .stickers)) ?? .off
         aims = (try? c.decodeIfPresent(AimBook.self, forKey: .aims)) ?? .empty
+        house = (try? c.decodeIfPresent(HouseBook.self, forKey: .house)) ?? .empty
         stepsTogether = (try? c.decodeIfPresent(StepsTogether.self, forKey: .stepsTogether)) ?? .off
+        firsts = (try? c.decodeIfPresent(FirstsBook.self, forKey: .firsts)) ?? .empty
+        nextWeek = (try? c.decodeIfPresent(NextWeekBook.self, forKey: .nextWeek)) ?? .off
         meals = (try? c.decodeIfPresent(MealBook.self, forKey: .meals)) ?? .empty
         outings = (try? c.decodeIfPresent(OutingBook.self, forKey: .outings)) ?? .empty
         wishes = (try? c.decodeIfPresent(WishBook.self, forKey: .wishes)) ?? .empty
@@ -395,6 +413,7 @@ public struct Vault: Codable, Sendable, Equatable {
         webSearch = (try? c.decodeIfPresent(WebSearchSettings.self, forKey: .webSearch)) ?? .off
         gifts = (try? c.decodeIfPresent(GiftBook.self, forKey: .gifts)) ?? .empty
         visitors = (try? c.decodeIfPresent(VisitorBook.self, forKey: .visitors)) ?? .empty
+        daysThatMatter = (try? c.decodeIfPresent(DaysThatMatter.self, forKey: .daysThatMatter)) ?? .none
         collections = (try? c.decodeIfPresent(CollectionBook.self, forKey: .collections)) ?? .empty
         madeByAI = (try? c.decodeIfPresent(MadeByAIBook.self, forKey: .madeByAI)) ?? MadeByAIBook()
         movement = (try? c.decodeIfPresent(MovementSettings.self, forKey: .movement)) ?? .off
@@ -471,7 +490,7 @@ public struct Vault: Codable, Sendable, Equatable {
 
     /// The cut-down copy that may sit outside the vault for the widget and Siri.
     public var lockScreenSettings: LockScreenSettings {
-        LockScreenSettings.make(
+        var outside = LockScreenSettings.make(
             briefing: briefing,
             calendarReadable: policy.grant(for: .calendar).access >= .read,
             personTags: personTags,
@@ -481,6 +500,8 @@ public struct Vault: Codable, Sendable, Equatable {
             hiddenCalendars: hiddenCalendars.hidden,
             eventOwners: eventOwners.lockScreenNames(profiles: profiles),
             privateCalendars: onlyMe.calendars)
+        if outside.level != .off, daysThatMatter.evening != .standard { outside.evening = daysThatMatter.evening }
+        return outside
     }
 
     /// The hosts of every switched-on source and of every brain a feature uses.
@@ -600,7 +621,10 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.foodLog = .empty
         copy.healthPlan = .off
         copy.aims = aims.forAnotherDevice
+        copy.firsts = firsts.forAnotherDevice
+        copy.nextWeek = .off
         copy.stepsTogether = .off
+        copy.daysThatMatter = daysThatMatter.forAnotherDevice
         copy.keptPlace = nil
         copy.keptThread = nil
         copy.conversations = ConversationShelf()
@@ -656,6 +680,8 @@ public struct Vault: Codable, Sendable, Equatable {
         next.healthPlan = healthPlan
         next.aims = next.aims.keepingChoices(of: aims)
         next.stepsTogether = stepsTogether
+        next.nextWeek = nextWeek
+        next.daysThatMatter = next.daysThatMatter.keepingOwn(of: daysThatMatter)
         // A copy never holds conversations, so restoring one leaves this device's alone.
         next.conversations = conversations
         next.family = family

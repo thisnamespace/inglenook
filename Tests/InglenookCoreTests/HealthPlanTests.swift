@@ -70,7 +70,7 @@ struct HealthPlanTests {
     }
 
     @Test func onlyAnAdultCanHaveOne() {
-        let child = FamilyProfile(name: "Pip", stage: .child)
+        let child = FamilyProfile(name: "Percy", stage: .child)
         // Set down as an adult, with a birthday that says otherwise.
         let sixteen = FamilyProfile(name: "Ella", stage: .adult, birthMonth: 1, birthYear: 2011)
         for person in [nil, child, sixteen] {
@@ -541,7 +541,7 @@ struct HealthPlanTests {
         for text in ["How's my health plan going?", "How is my plan going?", "How many workouts have I done this week?", "What's my weight doing?"] {
             #expect(PlanQuestion.reads(text), "\(text)")
         }
-        for text in ["What's the plan?", "How is my plan for Saturday going?", "Is Pip's weight on his record?", "What's on this week?"] { #expect(!PlanQuestion.reads(text), "\(text)") }
+        for text in ["What's the plan?", "How is my plan for Saturday going?", "Is Percy's weight on his record?", "What's on this week?"] { #expect(!PlanQuestion.reads(text), "\(text)") }
         for text in ["Is that enough exercise?", "Why has my weight gone up?", "Am I doing enough strength days?", "Is my health plan too much?"] { #expect(PlanQuestion.isAbout(text), "\(text)") }
         for text in ["Remind me to log my weight", "Add my workouts to the calendar", "What's on tomorrow?"] { #expect(!PlanQuestion.isAbout(text), "\(text)") }
     }
@@ -602,7 +602,7 @@ struct EatingSupportTests {
     }
 
     @Test(arguments: [
-        "I binged the whole series", "Binge watching tonight", "Purge the old photos", "Pip barely touched his tea", "I'm not eating meat this week", "I'm not eating at Gran's on Sunday",
+        "I binged the whole series", "Binge watching tonight", "Purge the old photos", "Percy barely touched his tea", "I'm not eating meat this week", "I'm not eating at Gran's on Sunday",
         "I've stopped eating bread", "I'm starving, what's for tea?", "I felt sick after dinner", "What are we eating tonight?", "Ella is off sick", ""
     ])
     func everydayWordsShowNothing(_ words: String) {

@@ -17,7 +17,7 @@ struct MultiDayEventTests {
     /// Thursday 10 December at 18:00 to Saturday 12 December at 10:00.
     var camp: FamilyEvent {
         FamilyEvent(id: "camp", title: "Scout camp", start: date("2026-12-10T18:00:00Z"), end: date("2026-12-12T10:00:00Z"),
-                    calendarID: "c", person: "Pip")
+                    calendarID: "c", person: "Percy")
     }
 
     /// All day, Thursday 10 to Saturday 12 December, ending as EventKit ends one, a second before midnight.
@@ -37,7 +37,7 @@ struct MultiDayEventTests {
     }
 
     @Test func theBoardShowsItTodayAndTomorrow() {
-        let day = BoardDay.build(now: date("2026-12-10T19:00:00Z"), events: [camp], reminders: [], people: ["Pip"],
+        let day = BoardDay.build(now: date("2026-12-10T19:00:00Z"), events: [camp], reminders: [], people: ["Percy"],
                                  calendar: utc)
         #expect(day.today.map(\.id) == ["camp"])
         #expect(day.tomorrow.map(\.id) == ["camp"])
@@ -47,10 +47,10 @@ struct MultiDayEventTests {
     @Test func theBriefingSaysTheDaysPartNotAnotherDaysStart() throws {
         let middle = try #require(BriefingBuilder.build(for: date("2026-12-11T06:00:00Z"), events: [camp], level: .details,
                                                         calendar: utc))
-        #expect(middle.lines == ["All day Scout camp (Pip)"])
+        #expect(middle.lines == ["All day Scout camp (Percy)"])
         let last = try #require(BriefingBuilder.build(for: date("2026-12-12T06:00:00Z"), events: [camp], level: .details,
                                                       calendar: utc))
-        #expect(last.lines == ["Until 10:00 Scout camp (Pip)"])
+        #expect(last.lines == ["Until 10:00 Scout camp (Percy)"])
     }
 
     @Test func aBrainIsToldEveryDayItCovers() {

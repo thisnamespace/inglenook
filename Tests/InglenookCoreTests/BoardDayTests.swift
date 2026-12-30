@@ -24,7 +24,7 @@ struct BoardDayTests {
     var events: [FamilyEvent] {
         [
             event("early", "2026-12-10T08:00:00Z", "2026-12-10T09:00:00Z", who: "Sam"),
-            event("swim", "2026-12-10T16:30:00Z", "2026-12-10T17:30:00Z", who: "Pip"),
+            event("swim", "2026-12-10T16:30:00Z", "2026-12-10T17:30:00Z", who: "Percy"),
             event("dentist", "2026-12-10T18:00:00Z", "2026-12-10T18:30:00Z", who: "Sam"),
             event("choir", "2026-12-10T18:00:00Z", "2026-12-10T19:30:00Z", who: "Ella"),
             event("film", "2026-12-10T20:00:00Z", "2026-12-10T22:00:00Z"),
@@ -35,7 +35,7 @@ struct BoardDayTests {
         ]
     }
 
-    let people = ["Ella", "Pip", "Sam"]
+    let people = ["Ella", "Percy", "Sam"]
     var now: Date { date("2026-12-10T17:00:00Z") }
 
     func board(_ events: [FamilyEvent]? = nil, reminders: [FamilyReminder] = [], at time: Date? = nil) -> BoardDay {
@@ -78,13 +78,13 @@ struct BoardDayTests {
 
     @Test func eachPersonHasTheirNextThingThenEveryone() {
         let day = board()
-        #expect(day.people.map(\.name) == ["Ella", "Pip", "Sam", nil])
+        #expect(day.people.map(\.name) == ["Ella", "Percy", "Sam", nil])
         #expect(day.people.map { $0.next?.id } == ["choir", "swim", "dentist", "film"])
     }
 
     @Test func aPersonWithNothingToShowIsLeftOut() {
-        let day = board([event("swim", "2026-12-10T16:30:00Z", "2026-12-10T17:30:00Z", who: "Pip")])
-        #expect(day.people.map(\.name) == ["Pip"])
+        let day = board([event("swim", "2026-12-10T16:30:00Z", "2026-12-10T17:30:00Z", who: "Percy")])
+        #expect(day.people.map(\.name) == ["Percy"])
     }
 
     @Test func someoneNotAmongThePeopleStillShows() {
@@ -94,14 +94,14 @@ struct BoardDayTests {
 
     @Test func openRemindersGoToTheirPersonSoonestFirst() {
         let reminders = [
-            reminder("undated", who: "Pip"),
-            reminder("today", who: "Pip", due: "2026-12-10T00:00:00Z"),
-            reminder("overdue", who: "Pip", due: "2026-12-08T00:00:00Z"),
-            reminder("done", who: "Pip", due: "2026-12-10T00:00:00Z", done: true),
+            reminder("undated", who: "Percy"),
+            reminder("today", who: "Percy", due: "2026-12-10T00:00:00Z"),
+            reminder("overdue", who: "Percy", due: "2026-12-08T00:00:00Z"),
+            reminder("done", who: "Percy", due: "2026-12-10T00:00:00Z", done: true),
             reminder("milk")
         ]
         let day = board([], reminders: reminders)
-        #expect(day.people.map(\.name) == ["Pip", nil])
+        #expect(day.people.map(\.name) == ["Percy", nil])
         #expect(day.people[0].reminders.map(\.id) == ["overdue", "today", "undated"])
         #expect(day.people[0].moreReminders == 0)
         #expect(day.people[1].reminders.map(\.id) == ["milk"])

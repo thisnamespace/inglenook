@@ -179,7 +179,7 @@ import Testing
 /// A job for one of the family's collections is not a search.
 @Suite("Asking for something for a collection") struct CollectionAskTests {
     static let ellas = ItemCollection(name: "Thimble Row family", owner: "Ella"), sams = ItemCollection(name: "Thimble Row", owner: "Sam")
-    static let trains = ItemCollection(name: "Train set", owner: "Pip")
+    static let trains = ItemCollection(name: "Train set", owner: "Percy")
     static let one = CollectionBook(collections: [ellas, trains]), two = CollectionBook(collections: [ellas, sams, trains])
 
     @Test(arguments: ["Can you get the product images for the Thimble Row family??", "find pictures for Thimble Row", "Add the photos for Ella's Thimble Row please",
@@ -209,8 +209,8 @@ import Testing
     @Test func itAsksWhichWhenItCantTell() throws {
         let asked = try #require(CollectionAsk.read("Fix the three added and build out the rest of the catalogue", in: Self.one))
         #expect(asked.job == .fix && asked.collections == [Self.ellas.id, Self.trains.id] && asked.one == nil)
-        #expect(CollectionAsk.which([Self.ellas, Self.trains]) == "Which one: Ella's Thimble Row family or Pip's Train set?")
-        #expect(CollectionAsk.read("Pip's", in: Self.one, after: asked)?.one == Self.trains.id)
+        #expect(CollectionAsk.which([Self.ellas, Self.trains]) == "Which one: Ella's Thimble Row family or Percy's Train set?")
+        #expect(CollectionAsk.read("Percy's", in: Self.one, after: asked)?.one == Self.trains.id)
         // Two people with the same one: the name says whose.
         let same = try #require(CollectionAsk.read("find pictures for Thimble Row", in: Self.two))
         #expect(same.collections == [Self.ellas.id, Self.sams.id])
@@ -356,7 +356,7 @@ import Testing
         let words = sent.lines.joined(separator: " ")
         for part in ["Claude searched the web", "Anthropic", "a family name", "Leeds", "30 days"] { #expect(words.contains(part), "\(part)") }
         // Apple Weather's answer never says a brain's company got it.
-        for plain in [WhatWasSent.weather(named: true), .weather(named: false), .plainly, .mail, .placeNotFound] {
+        for plain in [WhatWasSent.weather(named: true), .weather(named: false), .plainly, .mail, .placeNotFound, .dayOut(weather: true)] {
             #expect(!plain.lines.joined().contains("Anthropic") && plain.lines.joined().contains("No AI was asked"))
         }
         let brain = WhatWasSent.brain(AskFooterWords.words(.init(brain: .claude, outcome: .answered, sentTo: "api.anthropic.com", sources: [])), removed: [.school])

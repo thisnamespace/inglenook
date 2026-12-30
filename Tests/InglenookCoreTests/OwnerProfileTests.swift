@@ -28,10 +28,10 @@ struct OwnerProfileTests {
     @Test func anExistingFamilyKeepsItsProfilesAndGetsAMeBesideThem() throws {
         var book = ProfileBook()
         let robin = try book.addProfile(named: "Robin")
-        let pip = try book.addProfile(named: "Pip", stage: .child)
+        let percy = try book.addProfile(named: "Percy", stage: .child)
         book.ensureOwner(now: Self.now)
-        #expect(book.people.map(\.name) == ["Robin", "Pip", "Me"])
-        #expect(book.owner != robin.id && book.owner != pip.id)
+        #expect(book.people.map(\.name) == ["Robin", "Percy", "Me"])
+        #expect(book.owner != robin.id && book.owner != percy.id)
     }
 
     @Test func aProfileAlreadyCalledMeIsNeverTakenOver() throws {
@@ -115,16 +115,16 @@ struct OwnerProfileTests {
     @Test func todaysMealsFollowYouWhenTheyShowedTheOldOwner() throws {
         var vault = Vault()
         let robin = try vault.profiles.addProfile(named: "Robin")
-        let pip = try vault.profiles.addProfile(named: "Pip", stage: .child)
+        let percy = try vault.profiles.addProfile(named: "Percy", stage: .child)
         vault.profiles.ensureOwner(now: Self.now)
         vault.meals.thisPerson = vault.profiles.owner
         vault.chooseOwner(robin.id)
         #expect(vault.meals.thisPerson == robin.id)
         // Showing someone else's is left alone.
-        vault.meals.thisPerson = pip.id
+        vault.meals.thisPerson = percy.id
         let alex = try vault.profiles.addProfile(named: "Alex")
         vault.chooseOwner(alex.id)
-        #expect(vault.meals.thisPerson == pip.id)
+        #expect(vault.meals.thisPerson == percy.id)
     }
 
     @Test func noOneUnknownCanBeChosen() throws {
@@ -176,8 +176,8 @@ struct OwnerProfileTests {
     @Test func aVaultSavedWithNoOwnerIsNotGivenOneFromTheMealsChoice() throws {
         // Once this build has saved it, Today's choice in Settings, Meals is only that.
         var vault = Vault()
-        let pip = try vault.profiles.addProfile(named: "Pip", stage: .child)
-        vault.meals.thisPerson = pip.id
+        let percy = try vault.profiles.addProfile(named: "Percy", stage: .child)
+        vault.meals.thisPerson = percy.id
         let opened = try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault))
         #expect(opened.profiles.owner == nil)
     }
@@ -237,7 +237,7 @@ struct OwnerProfileTests {
     @Test func aBrainIsToldWhichLabelOwnsThisDeviceAndNeverTheName() throws {
         var book = ProfileBook()
         let robin = try book.addProfile(named: "Robin")
-        try book.addProfile(named: "Pip", stage: .child)
+        try book.addProfile(named: "Percy", stage: .child)
         book.owner = robin.id
         let items = ProfileBrief.items(book, level: .summary, now: Self.now, calendar: Calendar(identifier: .gregorian))
         #expect(items[0].title.hasPrefix("Adult A. \(ProfileBrief.ownerNote)"))

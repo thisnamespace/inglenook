@@ -19,7 +19,7 @@ enum PantrySeed {
         vault.meals.useWhatWeHave(now: day(-2), calendar: calendar)
         if let flag = arguments.firstIndex(of: "-InglenookSeedPantry"), flag + 1 < arguments.count, arguments[flag + 1] == "empty" { return vault }
 
-        if vault.profiles.people.count < 2 { vault.profiles.people += [FamilyProfile(name: "Ella"), FamilyProfile(name: "Pip", stage: .child)] }
+        if vault.profiles.people.count < 2 { vault.profiles.people += [FamilyProfile(name: "Ella"), FamilyProfile(name: "Percy", stage: .child)] }
         let everyone = vault.profiles.people.map(\.id)
         func recipe(_ title: String, _ minutes: Int, _ lines: String) -> Recipe {
             Recipe(title: title, serves: 4, ingredients: IngredientParser.ingredients(from: lines), minutes: minutes)

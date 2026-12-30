@@ -99,11 +99,11 @@ struct CollectionLookTests {
     func twoOwners() {
         var pips = set
         pips.id = UUID()
-        pips.owner = "Pip"
+        pips.owner = "Percy"
         pips.items = [item("Treehouse", .have, code: "4152")]
         let found = CollectionLookUp("Treehouse", in: [set, pips])
         #expect(found.answer == nil)
-        #expect(found.matches.map(CollectionLookUp.answer) == ["No, Ella still needs it", "Yes, Pip has it"])
+        #expect(found.matches.map(CollectionLookUp.answer) == ["No, Ella still needs it", "Yes, Percy has it"])
     }
 
     @Test("A budget shows what is left within it, wanted first")

@@ -527,7 +527,7 @@ struct HomeControlTests {
     @Test func itStartsOffAndIsNeverOnAChildsPhone() throws {
         var vault = Vault.fresh
         let robin = try vault.profiles.addProfile(named: "Robin")
-        let pip = try vault.profiles.addProfile(named: "Pip", stage: .child)
+        let percy = try vault.profiles.addProfile(named: "Percy", stage: .child)
         vault.profiles.owner = robin.id
         vault.setHomeLink(try Self.linked().phone)
         // Linking alone lets this phone control nothing.
@@ -539,7 +539,7 @@ struct HomeControlTests {
         vault.homeLink = HomeLinkState(phone: link.phone, keys: link.keys, home: link.home, address: link.address, away: "http://100.64.0.10:8123",
                                        name: link.name, linkedAt: Self.now, counter: 1)
         #expect(vault.homeControlGuard(shown: true).allowedHosts == ["homeassistant.local", "100.64.0.10"])
-        vault.profiles.owner = pip.id
+        vault.profiles.owner = percy.id
         #expect(!vault.homeControlOn(shown: true) && vault.homeControlGuard(shown: true).allowedHosts.isEmpty)
         // Nobody marked as you isn't an adult either.
         vault.profiles.owner = nil

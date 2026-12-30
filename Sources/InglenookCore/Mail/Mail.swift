@@ -128,6 +128,10 @@ public struct MailSuggestion: Sendable, Equatable, Identifiable {
     public var provenance: MailProvenance
     /// Who read the date out of the message, shown on the card: Apple's model, or nil for plain rules.
     public var readBy: String?
+    /// What the email asks for that day: what to wear, bring, pay or sign, when to be there and where.
+    public var details: DayDetails = .none
+    /// When the email was sent, for "Time from an email from ..., 3 December". Nil when it isn't known.
+    public var sent: Date?
 
     public init(kind: Kind = .event, draft: EventDraft, provenance: MailProvenance, readBy: String? = nil) {
         self.kind = kind
@@ -155,6 +159,17 @@ public struct MailSuggestion: Sendable, Equatable, Identifiable {
 
     /// The warning line for the card, or nil when the sender checks found nothing.
     public var warning: String? { provenance.warning }
+}
+
+extension MailSuggestion {
+    /// The suggestion with what the email asks for that day, read by plain code, and when it was sent.
+    func asking(from message: MailSummary, calendar: Calendar) -> MailSuggestion {
+        var suggestion = self
+        suggestion.details = DayDetailsReader.read(message.subject + "\n" + (message.body ?? message.snippet), start: draft.start,
+                                                   isAllDay: draft.isAllDay, calendar: calendar)
+        suggestion.sent = message.date
+        return suggestion
+    }
 }
 
 public enum MailRule {

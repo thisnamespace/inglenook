@@ -15,7 +15,7 @@ import Testing
         // The distress card itself, and food photos' camera.
         "FoodPhotoViews.swift": 2, "RoughDayView.swift": 1, "SitWithMeView.swift": 1, "HealthPlanViews.swift": 2,
         // The camera again.
-        "FridgePhotoViews.swift": 1,
+        "FridgePhotoViews.swift": 1, "RecipePageViews.swift": 1,
         "HomeTalk.swift": 1,
         // The conversation's own sheet, which has it inside.
         "AskFromHere.swift": 1, "DaysOutView.swift": 1,
@@ -25,6 +25,8 @@ import Testing
         "MoneyLockViews.swift": -1,
         // The aim form's distress card, and the camera that reads the home's code.
         "AimViews.swift": 1, "HomeLinkViews.swift": 1,
+        // The distress card, over the question about next week.
+        "NextWeekViews.swift": 1,
         // The Board as a screen locks Inglenook, so no conversation carries on behind it.
         "DockedBoardSettingsView.swift": 1,
         // Not a sheet at all: the sums for a plate.

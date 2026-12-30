@@ -37,7 +37,7 @@ struct DockedBoardTests {
     }
 
     static let reminders = [
-        reminder("1", "Feed the fish", due: "2026-12-08T00:00:00Z", person: "Pip", repeats: .daily),
+        reminder("1", "Feed the fish", due: "2026-12-08T00:00:00Z", person: "Percy", repeats: .daily),
         reminder("2", "Put the bins out", due: "2026-12-07T00:00:00Z", person: "Sam"),
         reminder("3", "Water the plants", due: "2026-12-08T00:00:00Z", done: "2026-12-08T08:00:00Z"),
         // Not today, not a chore, and in a private list.
@@ -108,7 +108,7 @@ struct DockedBoardTests {
         #expect(board.checkIns.count == 1)
         #expect(board.hint == OutsideHint.line)
         let shown = String(describing: board)
-        for word in ["Swimming", "Piano", "Dentist", "Football", "Ella", "Sam", "Pip", "fish", "bins", "Cottage", "Council"] {
+        for word in ["Swimming", "Piano", "Dentist", "Football", "Ella", "Sam", "Percy", "fish", "bins", "Cottage", "Council"] {
             #expect(!shown.contains(word), "\(word) shows at Counts only")
         }
     }

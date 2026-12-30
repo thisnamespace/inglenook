@@ -29,7 +29,7 @@ import Testing
         #expect(voice.says(words, turn: 2) == words)
         #expect(voice.says(words, turn: 4) == "\(words) Chin up.")
         // Never beside health, bad news or a question.
-        #expect(voice.says("Pip's allergy tablets are due.", turn: 0) == "Pip's allergy tablets are due.")
+        #expect(voice.says("Percy's allergy tablets are due.", turn: 0) == "Percy's allergy tablets are due.")
         #expect(voice.says("Shall I add it?", turn: 1) == "Shall I add it?")
     }
 

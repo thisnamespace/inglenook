@@ -174,7 +174,7 @@ public enum OutingScorer {
             if theirs > 0, person.id == turn(plan.going, book) { theirs += 1.5 }
             score += theirs
         }
-        // In their own words, from their profile: "Sam likes dinosaurs and Pip likes animals".
+        // In their own words, from their profile: "Sam likes dinosaurs and Percy likes animals".
         if !likes.isEmpty { reasons.append(Recipients.list(likes.map { "\($0.person.name) likes \($0.tag)" })) }
         let lovers = plan.going.filter { person in together.contains { $0.rating(for: person.id) == .loved } && !likes.contains { $0.person.id == person.id } }
         if !lovers.isEmpty { reasons.append("\(names(lovers)) loved one before") }

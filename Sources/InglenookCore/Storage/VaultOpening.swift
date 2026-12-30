@@ -60,6 +60,9 @@ enum VaultLoss {
         "meals": "Meals", "outings": "Days out", "gifts": "Gift ideas", "wishes": "Wish lists", "visitors": "People who visit", "collections": "Collections",
         "due": "Bills and renewals", "conversations": "Past conversations", "family": "Family", "ownDevices": "Your devices",
         "moneyMonths": "Monthly totals and budgets", "mail": "Gmail", "homeLink": "Your home",
+        "house": "The house",
+        "firsts": "Firsts and questions", "nextWeek": "One question a week",
+        "daysThatMatter": "Days that matter",
         "emailWatch": "Emails from school and clubs"
     ]
 

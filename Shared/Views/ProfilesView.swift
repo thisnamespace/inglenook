@@ -79,7 +79,7 @@ struct DeletableProfileRow: View {
     }
 }
 
-/// "Deleted Pip's profile", with Undo, under the profiles just after one was swiped away.
+/// "Deleted Percy's profile", with Undo, under the profiles just after one was swiped away.
 struct DeletedProfileRow: View {
     @Environment(AppModel.self) private var model
 
@@ -329,6 +329,8 @@ struct ProfileEditor: View {
             ForEach(FamilyProfile.Field.allCases, id: \.self) { field in
                 tagSection(field, in: profile)
             }
+
+            if profile.stage == .child { RoutineSection(profile: profile) }
 
             PersonOutingsSection(person: profileID)
 

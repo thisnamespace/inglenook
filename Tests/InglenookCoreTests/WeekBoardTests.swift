@@ -22,7 +22,7 @@ struct WeekBoardTests {
                     calendarTitle: "Home", person: person)
     }
 
-    static let events = [event("Assembly", day: 4), event("Swimming", day: 7, hour: 17, person: "Pip"), event("Vet", day: 7, hour: 9, person: "Alex"),
+    static let events = [event("Assembly", day: 4), event("Swimming", day: 7, hour: 17, person: "Percy"), event("Vet", day: 7, hour: 9, person: "Alex"),
                          event("Call", day: 7, hour: 9, person: "Alex"), event("Film", day: 9)]
 
     static func board(_ events: [FamilyEvent] = events, offset: Int = 0, due: [DueItem] = []) -> WeekBoard {

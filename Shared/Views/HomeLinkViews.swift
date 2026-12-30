@@ -433,7 +433,7 @@ struct HomeLinkNextView: View {
         }
     }
 
-    /// "For Pip, due Wed 30 Dec".
+    /// "For Percy, due Wed 30 Dec".
     private static func about(_ chore: HomeLinkFridge.Chore) -> String {
         let due = chore.due.map { "due " + HomeLinkFridge.dayText($0, calendar: .current) } ?? "no date"
         guard let who = chore.who else { return due.prefix(1).uppercased() + due.dropFirst() }

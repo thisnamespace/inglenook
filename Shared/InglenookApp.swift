@@ -268,7 +268,12 @@ struct RootView<Unlocked: View>: View {
     @ViewBuilder private var content: some View {
         switch model.state {
         case .unlocked:
-            unlocked().modifier(TalksInThisWindow())
+            // The sitter's sheet takes the place of everything, so nothing behind it can be reached.
+            if let page = model.dayDesk.sitter {
+                SitterOnlyView(page: page)
+            } else {
+                unlocked().modifier(TalksInThisWindow())
+            }
         case .locked, .unlocking, .failed:
             #if os(iOS)
             // The Board as a screen on an iPad, up while Inglenook is locked. Anything else on it asks to unlock.

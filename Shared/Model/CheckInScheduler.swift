@@ -131,6 +131,14 @@ final class NotificationResponder: NSObject, UNUserNotificationCenterDelegate {
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
+        // The evening's line about tomorrow, with Read it to me on: heard once Inglenook is unlocked.
+        if let part = (info["hear"] as? String).flatMap(HeardPart.init(rawValue:)), response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+            await MainActor.run {
+                IntentInbox.shared.pendingHeard = part
+                IntentInbox.shared.startTalking = true
+            }
+            return
+        }
         guard let id = info["checkIn"] as? String, let day = info["day"] as? String else { return }
         let action = CheckInScheduler.Action(rawValue: response.actionIdentifier)
         if action == .tick {

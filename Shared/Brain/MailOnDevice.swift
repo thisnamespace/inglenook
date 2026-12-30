@@ -17,6 +17,10 @@ struct MailExtractionGuided {
     var start: String
     @Guide(description: "ISO 8601 local end time, or empty")
     var end: String
+    @Guide(description: "What the email says to wear that day, in its own words with commas between, such as fairy outfit. Empty when it doesn't say.")
+    var wear: String
+    @Guide(description: "What the email says to bring that day, in its own words with commas between, such as a drink, a towel. Empty when it doesn't say.")
+    var bring: String
 
     /// Low, as for `GuidedReply`: it should copy what the email says, not invent.
     static let options = GenerationOptions(temperature: 0.2)
@@ -45,7 +49,8 @@ enum MailOnDevice {
             let response = try await session.respond(to: prompt, generating: MailExtractionGuided.self,
                                                      options: MailExtractionGuided.options)
             let item = response.content
-            return MailExtraction.Found(kind: item.kind, title: item.title, start: item.start, end: item.end)
+            return MailExtraction.Found(kind: item.kind, title: item.title, start: item.start, end: item.end,
+                                         wear: item.wear, bring: item.bring)
         }
         #endif
         throw BrainError.unreadableResponse(OnDeviceBrain.unavailableReason)

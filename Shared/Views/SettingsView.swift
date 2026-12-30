@@ -315,6 +315,7 @@ struct SettingsView: View {
                     } label: {
                         SettingsRow("Meals", value: RecipesView.count(model.meals.recipes.count), systemImage: "fork.knife", tint: .accentColor)
                     }
+                    HouseSettingsRow()
                     NavigationLink {
                         MoneyView()
                     } label: {
@@ -1387,6 +1388,10 @@ struct PeopleView: View {
                 } label: {
                     ValueRow("Family aims", value: "\(model.vault.aims.aims.count)")
                 }
+                if model.mayKeepFirsts {
+                    NavigationLink("Firsts and questions") { FirstsView() }
+                    NavigationLink { NextWeekSettingsView() } label: { ValueRow("One question a week", value: model.vault.nextWeek.isOn ? "On" : "Off") }
+                }
             }
             .lookRows()
         }
@@ -1458,6 +1463,13 @@ struct BriefingSettingsView: View {
                 SectionHeader("Nudges")
             } footer: {
                 FooterText("Each nudge comes once, at the morning notification time. " + nudgeLevel(briefing.level))
+            }
+            .lookRows()
+
+            Section {
+                NavigationLink { EveningsView() } label: {
+                    ValueRow("Mornings and evenings", value: "Quiet from \(CheckInText.clock(model.vault.daysThatMatter.evening.quietFrom))")
+                }
             }
             .lookRows()
 
@@ -1599,6 +1611,8 @@ struct KnowsView: View {
             CheckInsKnownSection()
             KnowsProfilesSections()
             VisitorsKnownSection()
+            HouseKnownSection()
+            DaysKnownSection()
             PlaceWordsKnownSection()
             CostsKnownSection()
             EventOwnersKnownSection()
@@ -1617,6 +1631,8 @@ struct KnowsView: View {
             HomeLinkKnownSection()
             AimsKnownSection()
             StepsKnownSection()
+            FirstsKnownSection()
+            NextWeekKnownSection()
             LeftBehindWishesSection()
 
             if model.vault.gifts != .empty || model.vault.collections != .empty {
@@ -1640,8 +1656,9 @@ struct KnowsView: View {
                     NavigationLink { OutingHistoryView() } label: {
                         ValueRow("Days out", value: "\(model.vault.outings.outings.count)")
                     }
+                    if model.craftBook != CraftBook() { NavigationLink("Things to make") { CraftsView() } }
                 } footer: {
-                    FooterText("Where you went, who went and how each person liked it, and ideas you passed over. No AI sees these.")
+                    FooterText("Where you went, who went and how each person liked it, what you take, and ideas you passed over. No AI sees these. Things to make tells one the materials, an age band, the time and the mess, and only when you tap Ask.")
                 }
                 .lookRows()
             }
@@ -1703,11 +1720,12 @@ struct KnowsView: View {
                 } label: {
                     ValueRow("Recipes", value: RecipesView.count(model.meals.recipes.count))
                 }
+                NavigationLink { FavouritesView() } label: { ValueRow("Favourite dinners", value: FavouritesView.count(model.meals.favourites.count)) }
                 UsualBuysLink()
             } header: {
                 SectionHeader("Meals")
             } footer: {
-                FooterText("Recipes you added, and what you usually buy. Tap to change or delete them.")
+                FooterText("Recipes and favourites you added, and what you usually buy. Tap to change or delete them.")
             }
             .lookRows()
             PantryKnownSection()

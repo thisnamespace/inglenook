@@ -100,7 +100,7 @@ struct ChildFrameView: View {
         }
     }
 
-    /// "Pip's frame, Space. Brush teeth, done, unicorn. Make the bed. 4 of 10 stickers for Cinema trip."
+    /// "Percy's frame, Space. Brush teeth, done, unicorn. Make the bed. 4 of 10 stickers for Cinema trip."
     private var spoken: String {
         var lines = ["\(Possessive.of(frame.name)) frame, \(frame.theme.label)"]
         for chore in frame.chores {

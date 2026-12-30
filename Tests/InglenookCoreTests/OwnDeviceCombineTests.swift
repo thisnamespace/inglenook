@@ -278,8 +278,8 @@ import Testing
     @Test func totalsAddUpAndWholeEntriesStayWhole() throws {
         var combine = OwnDeviceCombine(mineWins: true)
         let spent = combine.combine(base: try Self.value("{\"spent\":{\"Ella\":10}}"), mine: try Self.value("{\"spent\":{\"Ella\":15}}"),
-                                    theirs: try Self.value("{\"spent\":{\"Ella\":12,\"Pip\":3}}"))
-        #expect(try spent == Self.value("{\"spent\":{\"Ella\":17,\"Pip\":3}}"))
+                                    theirs: try Self.value("{\"spent\":{\"Ella\":12,\"Percy\":3}}"))
+        #expect(try spent == Self.value("{\"spent\":{\"Ella\":17,\"Percy\":3}}"))
         // Two different choices, each with its details, can't be both.
         var whole = OwnDeviceCombine(mineWins: false, whole: true)
         let start = whole.combine(base: try Self.value("{\"start\":{\"home\":{}}}"), mine: try Self.value("{\"start\":{\"ask\":{}}}"),

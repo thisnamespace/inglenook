@@ -41,6 +41,8 @@ public struct MealBook: Codable, Sendable, Equatable {
     /// What is in the kitchen, and the leftovers (`Pantry`). Off and empty to start with, and shown to no brain but
     /// as the foods on the list someone taps to send (`OddBits`).
     public var pantry = Pantry()
+    /// The dinners the family likes, some of them only a name (`FavouriteDish`). Shown to no brain.
+    public internal(set) var favourites: [FavouriteDish] = []
 
     public mutating func removeElsewhere(_ id: EatsElsewhere.ID) { eatsElsewhere.removeAll { $0.id == id } }
 
@@ -67,7 +69,7 @@ public struct MealBook: Codable, Sendable, Equatable {
         self.thisPerson = thisPerson
     }
 
-    enum CodingKeys: String, CodingKey { case recipes, plan, list, cupboard, shops, portions, thisPerson, outsideLists, tracking, prices, priceChecks, eaten, labels, evenings, eatsElsewhere, usuals, pantry }
+    enum CodingKeys: String, CodingKey { case recipes, plan, list, cupboard, shops, portions, thisPerson, outsideLists, tracking, prices, priceChecks, eaten, labels, evenings, eatsElsewhere, usuals, pantry, favourites }
 
     /// Each part is read on its own, and each recipe on its own, so one thing a newer build wrote
     /// that this one can't read doesn't lose the rest of the book.
@@ -90,6 +92,7 @@ public struct MealBook: Codable, Sendable, Equatable {
         eatsElsewhere = (try? c.decodeIfPresent([Lenient<EatsElsewhere>].self, forKey: .eatsElsewhere))?.compactMap(\.value) ?? []
         usuals = (try? c.decodeIfPresent([String].self, forKey: .usuals)) ?? []
         pantry = (try? c.decodeIfPresent(Pantry.self, forKey: .pantry)) ?? Pantry()
+        favourites = (try? c.decodeIfPresent([Lenient<FavouriteDish>].self, forKey: .favourites))?.compactMap(\.value) ?? []
     }
 
     public var isEmpty: Bool { self == .empty }
@@ -123,6 +126,7 @@ public struct MealBook: Codable, Sendable, Equatable {
             guard recipes.count < Self.maxRecipes else { throw BookError.full }
             recipes.append(clean)
         }
+        matchFavourites(to: clean)
         return clean
     }
 
@@ -130,6 +134,8 @@ public struct MealBook: Codable, Sendable, Equatable {
     public mutating func deleteRecipe(_ id: UUID) {
         recipes.removeAll { $0.id == id }
         plan.forget(recipe: id)
+        // Still a favourite, by its name.
+        for index in favourites.indices where favourites[index].recipeID == id { favourites[index].recipeID = nil }
     }
 }
 

@@ -26,39 +26,40 @@ enum BoardSeed {
 
     private static let sam = FamilyProfile(name: "Sam")
     private static let ella = FamilyProfile(name: "Ella")
-    private static let pip = FamilyProfile(name: "Pip", stage: .child)
+    private static let percy = FamilyProfile(name: "Percy", stage: .child)
 
-    /// Calendars and Reminders on, three people, today's meals, Pip's stars and the week's name.
+    /// Calendars and Reminders on, three people, today's meals, Percy's stars and the week's name.
     static func vault(_ fresh: Vault, now: Date = Date(), withEverything: Bool = false) -> Vault {
         var vault = fresh
-        vault.personTags = ["seed-sam": "Sam", "seed-ella": "Ella", "seed-pip": "Pip"]
+        vault.personTags = ["seed-sam": "Sam", "seed-ella": "Ella", "seed-percy": "Percy"]
         vault.policy.set(Grant(access: .read), for: .calendar)
         vault.policy.set(Grant(access: .read), for: .reminders)
         if onlyMeCall { vault.onlyMe.calendars.insert("seed-private") }
-        vault.profiles.people = [sam, ella, pip]
-        let everyone = [sam.id, ella.id, pip.id]
+        vault.profiles.people = [sam, ella, percy]
+        let everyone = [sam.id, ella.id, percy.id]
         let day = MealDay.stamp(now, calendar: .current)
-        vault.meals.plan.set([Dish(title: "Porridge", eaters: [ella.id, pip.id])], on: day, at: .breakfast)
-        vault.meals.plan.set([Dish(title: "Packed lunch", eaters: [pip.id])], on: day, at: .lunch)
+        vault.meals.plan.set([Dish(title: "Porridge", eaters: [ella.id, percy.id])], on: day, at: .breakfast)
+        vault.meals.plan.set([Dish(title: "Packed lunch", eaters: [percy.id])], on: day, at: .lunch)
         vault.meals.plan.set([Dish(title: "Cottage pie", eaters: everyone)], on: day, at: .dinner)
-        vault.stars = StarBook(on: true, people: ["Pip"])
+        vault.stars = StarBook(on: true, people: ["Percy"])
         vault.stars.setValue(3, for: "seed-fish")
         vault.stars.setValue(4, for: "seed-room")
         for (back, chore) in [(1, "seed-fish"), (1, "seed-room"), (2, "seed-fish"), (2, "seed-room"), (3, "seed-fish")] {
             if let then = Calendar.current.date(byAdding: .day, value: -back, to: now) {
-                vault.stars.award(for: chore, person: "Pip", on: then, calendar: .current)
+                vault.stars.award(for: chore, person: "Percy", on: then, calendar: .current)
             }
         }
         let trip = StarReward(name: "Cinema trip", stars: 20)
-        for reward in [StarReward(name: "Choose the film", stars: 5), StarReward(name: "Later bedtime", stars: 10, person: "Pip"), trip] {
+        for reward in [StarReward(name: "Choose the film", stars: 5), StarReward(name: "Later bedtime", stars: 10, person: "Percy"), trip] {
             vault.stars.setReward(reward)
         }
-        vault.stars.save("Pip", for: trip)
+        vault.stars.save("Percy", for: trip)
         vault.weekCycle.on = true
         if hasBills || withEverything { vault.due = billNotes }
         if MoneyMonthsSeed.isOn { MoneyMonthsSeed.add(to: &vault, now: now) }
         if hasExtras || withEverything { vault = extras(vault, now: now) }
         if ShoppingSeed.isOn { vault = ShoppingSeed.vault(vault, now: now) }
+        if DayOutSeed.isOn { vault = DayOutSeed.vault(vault, now: now) }
         if isQuiet {
             vault.meals = .empty
             vault.stars = StarBook()
@@ -66,9 +67,12 @@ enum BoardSeed {
         }
         if ProcessInfo.processInfo.arguments.contains("-InglenookSeedHomeEdited") { vault.homeLayout = editedHome }
         if StickerSeed.isOn { vault = StickerSeed.vault(vault, now: now) }
+        if HouseSeed.isOn { vault = HouseSeed.vault(vault, now: now) }
         if AimSeed.isOn { vault = AimSeed.vault(vault, now: now) }
         if CollectionJobSeed.isOn { vault = CollectionJobSeed.vault(vault, now: now) }
         if StepsSeed.isOn { vault = StepsSeed.vault(vault, now: now) }
+        if FirstsSeed.isOn { vault = FirstsSeed.vault(vault, now: now) }
+        if NextWeekSeed.isOn { vault = NextWeekSeed.vault(vault, now: now) }
         return vault
     }
 
@@ -99,16 +103,16 @@ enum BoardSeed {
         // "-InglenookSeedTable" beside the extras shows collections as a table, on an iPad or a Mac.
         if ProcessInfo.processInfo.arguments.contains("-InglenookSeedTable") { vault.app.collectionLayout = .table }
         let gran = GiftPerson(name: "Gran")
-        let pipGifts = GiftPerson(name: "Pip", profileID: pip.id)
-        vault.gifts = GiftBook(people: [pipGifts, gran], ideas: [
-            GiftIdea(personID: pipGifts.id, what: "Dinosaur torch", pricePence: 1_299, occasion: .birthday),
-            GiftIdea(personID: pipGifts.id, what: "Swimming goggles", colour: "Blue"),
+        let percyGifts = GiftPerson(name: "Percy", profileID: percy.id)
+        vault.gifts = GiftBook(people: [percyGifts, gran], ideas: [
+            GiftIdea(personID: percyGifts.id, what: "Dinosaur torch", pricePence: 1_299, occasion: .birthday),
+            GiftIdea(personID: percyGifts.id, what: "Swimming goggles", colour: "Blue"),
             GiftIdea(personID: gran.id, what: "Bird feeder", occasion: .christmas),
         ])
         var spare = pictured(CollectionItem(name: "Station lamp", code: ProductCode("4538"), pricePence: 450, state: .have))
         spare.count = 2
         vault.collections = CollectionBook(collections: [
-            ItemCollection(name: "Train set", owner: "Pip", profileID: pip.id, items: [
+            ItemCollection(name: "Train set", owner: "Percy", profileID: percy.id, items: [
                 pictured(CollectionItem(name: "Goods wagon", code: ProductCode("4531"), pricePence: 1_400, state: .have)),
                 pictured(CollectionItem(name: "Signal box", code: ProductCode("4532"), pricePence: 1_850)),
                 CollectionItem(name: "Tunnel"),
@@ -132,12 +136,12 @@ enum BoardSeed {
             let parts = calendar.dateComponents([.year, .month, .day], from: date)
             return String(format: "%04d-%02d-%02d", parts.year ?? 2026, parts.month ?? 1, parts.day ?? 1)
         }
-        var castle = Outing(place: OutingPlace(name: "Hilltop Castle", kind: .castle), day: day(9), who: [sam.id, ella.id, pip.id],
+        var castle = Outing(place: OutingPlace(name: "Hilltop Castle", kind: .castle), day: day(9), who: [sam.id, ella.id, percy.id],
                             goAgain: true, asked: true)
-        castle.rate(.loved, for: pip.id)
+        castle.rate(.loved, for: percy.id)
         castle.rate(.fine, for: sam.id)
         vault.outings.set(castle)
-        vault.outings.set(Outing(place: OutingPlace(name: "Riverside Farm", kind: .farm), day: day(2), who: [ella.id, pip.id]))
+        vault.outings.set(Outing(place: OutingPlace(name: "Riverside Farm", kind: .farm), day: day(2), who: [ella.id, percy.id]))
         let ottilie = Visitor(name: "Auntie Ottilie", kind: .regular, allergies: [ProfileTag(text: "nuts")], haveIn: [ProfileTag(text: "Oat milk"), ProfileTag(text: "Ginger beer")],
                           room: "Spare room", warmth: 20.5)
         vault.visitors = VisitorBook(people: [ottilie], visits: [Visit(visitorID: ottilie.id, day: day(-1), arrives: 14 * 60)])
@@ -167,7 +171,7 @@ enum BoardSeed {
         }
         return [
             event("bins", "Recycling goes out", today, minutes: 24 * 60, who: nil, allDay: true),
-            event("swim", "Swimming lesson", soon(-15), minutes: 60, who: "Pip", place: "Leisure centre"),
+            event("swim", "Swimming lesson", soon(-15), minutes: 60, who: "Percy", place: "Leisure centre"),
             event("dentist", "Dentist", soon(45), minutes: 30, who: "Sam", place: "High Street"),
             onlyMeCall
                 ? FamilyEvent(id: "seed-call", title: "Call the plumber", start: soon(60), end: soon(90), isAllDay: false,
@@ -176,9 +180,9 @@ enum BoardSeed {
             event("choir", "Choir practice", soon(90), minutes: 90, who: "Ella", place: "Village hall"),
             event("film", "Film night", soon(180), minutes: 120, who: nil),
             event("run", "Park run", next(9), minutes: 60, who: "Ella"),
-            event("party", "Robin's party", next(14), minutes: 120, who: "Pip", place: "Soft play"),
+            event("party", "Robin's party", next(14), minutes: 120, who: "Percy", place: "Soft play"),
             event("market", "Farmers' market", tomorrow, minutes: 24 * 60, who: nil, allDay: true),
-        ].sorted { $0.start < $1.start }
+        ].sorted { $0.start < $1.start } + FirstsSeed.events(now: now)
     }
 
     /// Chores and one-off reminders, some with a person.
@@ -192,8 +196,8 @@ enum BoardSeed {
         }
         if isQuiet { return [item("form", "Sign the school trip form", who: "Ella", days: -20)] }
         return [
-            item("fish", "Feed the fish", who: "Pip", repeats: .daily),
-            item("room", "Tidy your room", who: "Pip", repeats: .weekly),
+            item("fish", "Feed the fish", who: "Percy", repeats: .daily),
+            item("room", "Tidy your room", who: "Percy", repeats: .weekly),
             item("bins", "Put the bins out", who: "Sam", repeats: .weekly),
             item("form", "Sign the school trip form", who: "Ella", days: -1),
             item("milk", "Order the milk", who: nil),
@@ -210,7 +214,7 @@ enum BoardSeed {
                            listID: "seed-bills", listTitle: DueList.renewals.title, repeats: repeats)
         }
         return [bill("tax", "Council tax", days: 2, repeats: .monthly), bill("films", "Film service", days: 12, repeats: .monthly),
-                bill("mot", "MOT", days: 25, repeats: .yearly), bill("passport", "Pip's passport", days: 80)]
+                bill("mot", "MOT", days: 25, repeats: .yearly), bill("passport", "Percy's passport", days: 80)]
     }
 
     /// What Inglenook adds to them: the kind and, for some, a price.
@@ -219,7 +223,7 @@ enum BoardSeed {
         "seed-films": DueExtras(kind: .subscription, price: Price(pence: 1_099, period: .monthly), service: "Film service",
                                 was: Price(pence: 999, period: .monthly)),
         "seed-mot": DueExtras(kind: .mot),
-        "seed-passport": DueExtras(kind: .passport, people: [pip.id]),
+        "seed-passport": DueExtras(kind: .passport, people: [percy.id]),
     ]
 }
 #endif

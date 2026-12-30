@@ -11,7 +11,8 @@ import Foundation
 // - who an event is for: whether the event is only in Only me calendars;
 // - what each chore is worth: whether its reminder is in an Only me list, and it is left out;
 // - a child's collection: the marks on its items, which are left out rather than the whole list.
-// Members, requests, answers, meals and family aims carry no mark.
+// Members, requests, answers, meals and family aims carry no mark. A first or a question has its own, Just me,
+// and one that has it is never made into an item to share (`FamilyFirstsSharing`).
 
 public struct FamilyOnlyMe: FamilyPrivateMarks {
     public var onlyMe: OnlyMe
@@ -50,7 +51,7 @@ public struct FamilyOnlyMe: FamilyPrivateMarks {
             return setting.names(anyOf: privateReminders)
         case .stickers(.placed(let placed)):
             return privateReminders.contains(placed.choreExternalID)
-        case .stickers, .aims, .member, .request, .answer, .personTag, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation:
+        case .stickers, .aims, .firsts, .member, .request, .answer, .personTag, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation:
             return false
         }
     }

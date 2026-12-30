@@ -32,7 +32,7 @@ extension FlowTests {
         let result = app.descendants(matching: .any)["result.text"].firstMatch
         XCTAssertTrue(result.waitForExistence(timeout: 40), "The photo wasn't read.")
         XCTAssertTrue(result.label.contains("Added 2"), result.label)
-        let yes = app.buttons["Yes, Pip has Footbridge"].firstMatch
+        let yes = app.buttons["Yes, Percy has Footbridge"].firstMatch
         XCTAssertTrue(yes.waitForExistence(timeout: 5), "It didn't ask about the footbridge.")
         snap("What a photo of a shelf showed")
         yes.tap()

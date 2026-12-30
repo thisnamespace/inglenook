@@ -203,7 +203,7 @@ struct BackgroundNudgeTests {
         let json = String(decoding: try JSONEncoder().encode(outside), as: UTF8.self)
         for secret in ["Swimming", "Piano", "Ella", "Sam", "\"a\"", "\"b\""] { #expect(!json.contains(secret)) }
         for key in (background.history.knownClashes ?? []) + Array(background.history.scheduled.keys) {
-            #expect(key.count == 32 && key.allSatisfy(\.isHexDigit))
+            #expect(key.count == 32 && key.allSatisfy { $0.isHexDigit })
         }
     }
 

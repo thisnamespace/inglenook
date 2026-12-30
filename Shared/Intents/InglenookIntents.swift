@@ -17,6 +17,8 @@ final class IntentInbox {
     var pendingChore: String?
     /// From "Talk to Inglenook": Ask starts a hands-free conversation once Inglenook is unlocked.
     var startTalking = false
+    /// A part of the day to be heard, from a tap, the evening's notification or a Shortcut (`HeardPart`).
+    var pendingHeard: HeardPart?
     /// From "Read this in Inglenook": text, a picture or a PDF for the Capture sheet. Read only once
     /// Inglenook is unlocked; dropped unread if Capture is off.
     var pendingCapture: CaptureHandover?
@@ -76,6 +78,21 @@ struct TalkIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        IntentInbox.shared.startTalking = true
+        return .result()
+    }
+}
+
+/// "Good morning Inglenook", and an action for Shortcuts, such as when an alarm is stopped. Opens Inglenook, which
+/// unlocks with Face ID and says the day aloud. Siri is handed nothing of the family's (rule 10).
+struct GoodMorningIntent: AppIntent {
+    static let title: LocalizedStringResource = "Good morning"
+    static let description = IntentDescription("Opens Inglenook and says the day aloud, in under a minute.")
+    static let openAppWhenRun = true
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        IntentInbox.shared.pendingHeard = .morning
         IntentInbox.shared.startTalking = true
         return .result()
     }
@@ -269,6 +286,14 @@ struct InglenookShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Talk",
             systemImageName: "waveform")
+        AppShortcut(
+            intent: GoodMorningIntent(),
+            phrases: [
+                "Good morning \(.applicationName)",
+                "Good morning in \(.applicationName)"
+            ],
+            shortTitle: "Good morning",
+            systemImageName: "sunrise")
         AppShortcut(
             intent: TodayBriefingIntent(),
             phrases: [

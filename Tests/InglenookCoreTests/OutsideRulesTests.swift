@@ -63,6 +63,8 @@ struct OutsideRulesTests {
         let keys = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any]).keys
         let allowed: Set<String> = ["level", "hour", "minute", "personTags", "remindersReadable", "clashNudges", "checkIns",
                                     "leaveBy", "weekCycle", "meals", "hiddenCalendars", "bills", "eventOwners",
+                                    // When this phone goes quiet: times and switches (`EveningTests`).
+                                    "evening",
                                     // Only while the Board is up on an iPad: times and switches (`DockedBoardTests`).
                                     "docked"]
         #expect(Set(keys).isSubset(of: allowed))
@@ -72,7 +74,7 @@ struct OutsideRulesTests {
     }
 
     @Test func everyKindHasALabel() {
-        #expect(NeverOutside.Kind.allCases.count == 6)
+        #expect(NeverOutside.Kind.allCases.count == 7)
         #expect(NeverOutside.Kind.allCases.allSatisfy { !$0.label.isEmpty })
     }
 
