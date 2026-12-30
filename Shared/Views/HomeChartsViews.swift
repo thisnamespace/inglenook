@@ -13,6 +13,7 @@ struct HomeExtrasLinks: View {
         let home = model.homeControl.home
         if home?.hasCharts ?? true { NavigationLink("Sticker charts") { HomeChartsView() } }
         if home?.hasStays ?? true { NavigationLink("Warm a room for a stay") { HomeStaysView() } }
+        if home?.hasPins ?? true { NavigationLink("Pin a picture at home") { HomePinsView() } }
     }
 }
 

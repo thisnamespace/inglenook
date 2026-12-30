@@ -23,6 +23,8 @@ final class HomeExtrasSession {
 
     var charts: HomeCharts?
     var stays: HomeStays?
+    /// The pictures up at home (`AppModel+HomePins.swift`).
+    var pins: HomePins?
     var reading = false
     /// A change is on its way.
     var busy = false
@@ -43,6 +45,8 @@ final class HomeExtrasSession {
     func clear() {
         charts = nil
         stays = nil
+        pins = nil
+        HomePinSession.shared.clear()
         note = nil
         problem = nil
         pictures = [:]
@@ -70,7 +74,7 @@ extension AppModel {
         }
     }
 
-    private func readExtra<Answer: Decodable & Sendable>(_ kind: HomeLinkKind, _ plain: Data, purpose: String, _ take: (Answer) -> Void) async {
+    func readExtra<Answer: Decodable & Sendable>(_ kind: HomeLinkKind, _ plain: Data, purpose: String, _ take: (Answer) -> Void) async {
         let session = homeExtras, mark = openMark
         guard state == .unlocked, vault.homeControlOn, !session.reading, !session.busy else { return }
         session.reading = true
@@ -87,7 +91,7 @@ extension AppModel {
         }
     }
 
-    private func askExtra(_ kind: HomeLinkKind, _ plain: Data, purpose: String) async throws -> Data {
+    func askExtra(_ kind: HomeLinkKind, _ plain: Data, purpose: String) async throws -> Data {
         guard vault.homeControlOn else { throw HomeTrouble("Control of your home is off on this phone.") }
         return try await askHome(kind, plain, networkGuard: vault.homeControlGuard, purpose: purpose, sources: [.homeControl])
     }
@@ -129,7 +133,7 @@ extension AppModel {
         }
     }
 
-    private func changeExtra(said: String, _ change: @MainActor () async throws -> Void) async -> Bool {
+    func changeExtra(said: String, _ change: @MainActor () async throws -> Void) async -> Bool {
         let session = homeExtras, mark = openMark
         guard state == .unlocked, !session.busy else { return false }
         session.busy = true
@@ -152,7 +156,7 @@ extension AppModel {
     }
 
     /// Sends one change until the home has said how it went, with the same word each time so it is done once (`HomeOnce`).
-    private func doOnce<Answer: Decodable & Sendable>(_ kind: HomeLinkKind, key: String, purpose: String, plain: (String) throws -> Data,
+    func doOnce<Answer: Decodable & Sendable>(_ kind: HomeLinkKind, key: String, purpose: String, plain: (String) throws -> Data,
                                                       result: (Answer) -> HomeResult?, take: (Answer) -> Void) async throws -> Answer {
         let session = homeExtras, mark = openMark
         var once = HomeOnce(word: session.words.word(for: key))

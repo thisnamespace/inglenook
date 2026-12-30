@@ -175,6 +175,7 @@ struct TodayView: View {
                 case .tidy: TidyView()
                 case .mailDates: MailDatesView()
                 case .cleanUpMail: MailCleanUpView()
+                case .pinAtHome: HomePinsView()
                 }
             }
             .navigationDestination(isPresented: $showingMeals) { MealWeekView() }
@@ -787,6 +788,7 @@ extension AskShortcut {
         case .tidy: "Tidy calendars and reminders"
         case .mailDates: "Dates in your email"
         case .cleanUpMail: "Clean up email"
+        case .pinAtHome: "Pin a picture at home"
         }
     }
 
@@ -797,6 +799,7 @@ extension AskShortcut {
         case .tidy: "calendar.badge.checkmark"
         case .mailDates: "envelope.open"
         case .cleanUpMail: "envelope.badge"
+        case .pinAtHome: "pin"
         }
     }
 }

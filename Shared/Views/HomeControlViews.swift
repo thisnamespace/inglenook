@@ -71,7 +71,7 @@ struct HomeControlView: View {
             }
             .lookRows()
             if model.vault.homeControlOn, let home = session.home {
-                if home.hasCharts || home.hasStays { Section { HomeExtrasLinks() }.lookRows() }
+                if home.hasCharts || home.hasStays || home.hasPins { Section { HomeExtrasLinks() }.lookRows() }
                 ForEach(home.rooms) { room in things(home.things(in: room), titled: room.name) }
                 things(home.things(in: nil), titled: "The whole home")
             }

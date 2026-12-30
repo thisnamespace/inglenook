@@ -18,7 +18,7 @@ import InglenookCore
 ///
 /// "-InglenookOpenSettings" opens `homelink`, `homelinknext` for See exactly what goes, `homecontrol` for the rooms,
 /// `homeautomations`, `homecharts`, `homechart`, `homechores` and `homepresents` for one child's, `homestickers`,
-/// `homestays` and `spokenathome`.
+/// `homestays`, `homepins` (`HomePinSeed`) and `spokenathome`.
 @MainActor
 enum HomeLinkSeed {
     static let arguments = ProcessInfo.processInfo.arguments
@@ -63,8 +63,9 @@ enum HomeLinkSeed {
         home.happen("shopping.add", "add-1", at: later, text: "Oat milk")
         if controls {
             home.things = PretendHome.seaview(now: now)
-            home.things.also = ["charts", "visitors"]
+            home.things.also = ["charts", "visitors", "pin"]
             if !isBare { home.extras = PretendExtras.seaview(now: now) }
+            home.extras.pins = HomePinSeed.pins(isBare: isBare)
             vault.policy.set(Grant(access: .readWrite), for: .homeControl)
         }
         // Both are only for an adult's own phone.

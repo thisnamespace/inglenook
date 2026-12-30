@@ -6,7 +6,7 @@ import Foundation
 // - The picture is drawn again and rebuilt as pixels only (`PlainJPEG`), so nothing of where or when it was taken goes.
 // - It goes at the person's tap, under the exact picture, with what plain checks on this phone found in it.
 // - This phone keeps no copy and no list. What is pinned is read from the home when someone looks.
-// - No brain is shown a picture, its name or that there is one, on this device or off it.
+// - No brain is shown a picture, its name or the words on it, on this device or off it.
 
 /// A picture fit to go: small enough for one message, and pixels only. Not `Codable` on purpose, so there is no way to
 /// put one in the vault, a copy or another device's section.

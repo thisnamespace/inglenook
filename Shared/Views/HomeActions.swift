@@ -115,6 +115,7 @@ private struct HomeToolSheet: View {
                 case .tidy: TidyView()
                 case .mailDates: MailDatesView()
                 case .cleanUpMail: MailCleanUpView()
+                case .pinAtHome: HomePinsView()
                 }
             }
             .toolbar { CloseToolbarItem() }
