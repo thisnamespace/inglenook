@@ -112,7 +112,7 @@ struct CollectionSearchTests {
     }
 
     @Test func oneNumberForTwoThingsIsKeptForNeither() {
-        let page = shop + "all", pages: [String: String?] = [page: .some(nil)]
+        let page = shop + "all", pages: [String: String?] = [page: nil as String?]
         let reply = WebSearch.Reply(text: "ITEM|Treehouse|4120|\(page)\nITEM|Moon Boat|4120|\(page)\nITEM|Bakery|4130|\(page)",
                                     citations: ["Treehouse 4120", "Moon Boat 4120", "Bakery 4130"].map { WebSearch.Citation(url: page, citedText: $0) },
                                     pages: pages, searches: 1, paused: nil)
@@ -134,8 +134,8 @@ struct CollectionSearchTests {
     }
 
     @Test func aSearchCarriedOnIsReadWhole() {
-        let first = WebSearch.Reply(text: "PAGE|1|\(shop)a\nPA", citations: [], pages: [shop + "a": .some(nil)], searches: 2, paused: [[:]])
-        let next = WebSearch.Reply(text: "GE|2|\(shop)b", citations: [], pages: [shop + "b": .some(nil)], searches: 1, paused: nil)
+        let first = WebSearch.Reply(text: "PAGE|1|\(shop)a\nPA", citations: [], pages: [shop + "a": nil as String?], searches: 2, paused: [[:]])
+        let next = WebSearch.Reply(text: "GE|2|\(shop)b", citations: [], pages: [shop + "b": nil as String?], searches: 1, paused: nil)
         let whole = first.carriedOn(by: next)
         #expect(whole.searches == 3 && whole.paused == nil)
         #expect(CollectionSearch.pages(from: whole, asked: asked([CollectionItem(name: "One thing"), CollectionItem(name: "Another thing")]).asked).count == 2)
