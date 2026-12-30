@@ -98,6 +98,13 @@ extension AppModel {
         return .added("Added \(what).")
     }
 
+    /// What kind of place each is counted as, for its mark.
+    func kinds(of spent: [SpentPayment]) -> [SpentPayment.ID: MoneyCategory] {
+        guard let book = keptPayments, let kept = moneyMonths else { return [:] }
+        let bills = dueItems
+        return Dictionary(spent.compactMap { one in book.kind(of: one, kept: kept, bills: bills).map { (one.id, $0) } }) { $1 }
+    }
+
     func changePayments(_ change: (inout PaymentBook) -> Void) throws { try changeOpenMoney { $0.changePayments(change) } }
 
     /// Its line on the statement takes its place.

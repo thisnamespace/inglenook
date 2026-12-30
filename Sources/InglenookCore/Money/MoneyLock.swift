@@ -44,6 +44,10 @@ public struct MoneyStore: Codable, Sendable, Hashable {
     public var payments: PaymentBook?
     /// Opens the payments that wait in the vault while money is locked. Made when saving them is first switched on.
     var paymentsKey: Data?
+    /// The picture the person chose for a place (`PlaceLooks`). Here since it names where they spend.
+    public var looks: PlaceLooks?
+    /// The rules its months were last added up by (`PayeeRules.version`).
+    var rules: Int?
     /// When each amount no bill has was first seen to be, so it goes a month later.
     private var unusedSince: [UUID: Date]?
 

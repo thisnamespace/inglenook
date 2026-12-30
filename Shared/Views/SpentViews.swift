@@ -130,7 +130,7 @@ struct SpentAsksSections: View {
             if !maybes.isEmpty {
                 Section {
                     ForEach(maybes) { maybe in
-                        Text(maybe.text)
+                        Marked(PlaceFace(payee: maybe.spent.placeName)) { Text(maybe.text) }
                         Button("The same payment") { attempt { try model.isSamePayment(maybe) } }
                             .accessibilityHint(maybe.spent.placeName)
                         Button("Two payments") { attempt { try model.changePayments { $0.areTwo(maybe) } } }
@@ -146,7 +146,7 @@ struct SpentAsksSections: View {
             if !old.isEmpty {
                 Section {
                     ForEach(old) { one in
-                        Text("\(one.amountText) at \(one.placeName), \(MoneyText.day(one.day))")
+                        Marked(PlaceFace(payee: one.placeName)) { Text("\(one.amountText) at \(one.placeName), \(MoneyText.day(one.day))") }
                         Button("Keep it") { attempt { try model.changePayments { $0.keep(one.id) } } }
                             .accessibilityHint(one.placeName)
                         Button("Remove it", role: .destructive) { attempt { try model.changePayments { $0.remove(one.id) } } }
@@ -246,13 +246,14 @@ struct SpentPaymentsView: View {
             if model.moneyLockIsOn { MoneyLockedSection(sheet: $sheet) }
             if !model.moneyIsLocked {
                 let spent = Array((model.keptPayments?.spent ?? []).reversed())
+                let kinds = model.kinds(of: spent)
                 Section {
                     if spent.isEmpty {
                         EmptyState(title: "Nothing waiting", systemImage: "creditcard",
                                    message: "A payment saved as you spend, or added by hand, is here until a statement has it.")
                     }
                     ForEach(spent) { one in
-                        NavigationLink { SpentPaymentView(paymentID: one.id) } label: { SpentRow(one: one) }
+                        NavigationLink { SpentPaymentView(paymentID: one.id) } label: { SpentRow(one: one, category: kinds[one.id]) }
                     }
                     .onDelete { offsets in
                         let gone = offsets.map { spent[$0].id }
@@ -292,6 +293,8 @@ struct SpentPaymentsView: View {
 
 private struct SpentRow: View {
     let one: SpentPayment
+    /// What kind of place it is counted as. Nil for one with no name to go by.
+    let category: MoneyCategory?
 
     private var detail: String {
         if one.byHand { return MoneyText.day(one.day) + ". By hand" }
@@ -300,10 +303,12 @@ private struct SpentRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ValueRow(one.placeName, value: one.amountText)
-            Text(detail).font(.footnote).foregroundStyle(Brand.inkMuted)
-            if let note = one.note { Text(note).font(.footnote).foregroundStyle(Color.primary) }
+        Marked(PlaceFace(payee: one.placeName, category: category)) {
+            VStack(alignment: .leading, spacing: 2) {
+                ValueRow(one.placeName, value: one.amountText)
+                Text(detail).font(.footnote).foregroundStyle(Brand.inkMuted)
+                if let note = one.note { Text(note).font(.footnote).foregroundStyle(Color.primary) }
+            }
         }
         .accessibilityElement(children: .combine)
     }
@@ -320,12 +325,15 @@ struct SpentPaymentView: View {
     var body: some View {
         List {
             if let book = model.keptPayments, let kept = model.moneyMonths, let one = book.spent.first(where: { $0.id == paymentID }) {
-                Section { SpentRow(one: one) }
+                let kind = book.kind(of: one, kept: kept, bills: model.dueItems)
+                Section { SpentRow(one: one, category: kind) }
                     .lookRows()
-                if let kind = book.kind(of: one, kept: kept, bills: model.dueItems) {
+                if let kind {
+                    PlaceLookSection(name: one.placeName, payee: one.placeName, category: kind,
+                                     payments: book.everything(accounts: kept.accounts))
                     Section {
                         Picker("Kind of place", selection: Binding(get: { kind }, set: { choose($0, for: one) })) {
-                            ForEach(MoneyCategory.allCases) { Text($0.label).tag($0) }
+                            ForEach(MoneyCategory.allCases) { Label($0.label, systemImage: $0.symbol).tag($0) }
                         }
                         .tint(Brand.inkMuted)
                     } footer: {

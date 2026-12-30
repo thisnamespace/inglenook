@@ -1968,6 +1968,32 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Company logos: the switch off and on, choosing a picture for a place, and the money screens with a chosen
+    /// picture, a white logo and tiles on them, at both sizes.
+    @MainActor
+    func testCompanyLogosPassTheAudit() throws {
+        var findings: [String] = []
+        for (screen, seed, name) in [("companylogos", [], "Company logos, off"), ("companylogos", ["-InglenookSeedLogos"], "Company logos, on"),
+                                     ("placelook", ["-InglenookSeedSpent", "-InglenookSeedLogos"], "Choose a picture"),
+                                     ("spent", ["-InglenookSeedSpent", "-InglenookSeedLogos"], "Places with pictures"),
+                                     ("bills", ["-InglenookSeedBills", "-InglenookSeedMonths"], "Bills with tiles"),
+                                     ("months", ["-InglenookSeedBills", "-InglenookSeedMonths", "-InglenookSeedPayments"], "Kinds and places with tiles")] as [(String, [String], String)] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookOpenSettings", screen] + seed
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                closeSidebarOverContent(app)
+                settle(app)
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Stickers (29 Dec 2026): the sheet a child picks from, a child's theme and frame, what is kept, and
     /// asking for a new one, at both sizes, and the first two again with nothing earned yet.
     @MainActor

@@ -40,7 +40,8 @@ enum SpentSeed {
 
 extension AppModel {
     func seedSpent() {
-        guard let store = try? SpentSeed.store(now: Date()) else { return }
+        guard var store = try? SpentSeed.store(now: Date()) else { return }
+        if CompanyLogosSeed.isOn { CompanyLogosSeed.add(to: &store) }
         update { $0.policy.set(Grant(access: .read), for: .capture) }
         try? openSeededMoney(store)
         savingPayments = !SpentSeed.isOff

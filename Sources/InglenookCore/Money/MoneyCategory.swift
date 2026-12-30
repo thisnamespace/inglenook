@@ -47,9 +47,12 @@ public enum MoneyCategory: String, Sendable, Hashable, CaseIterable, Identifiabl
     public var isSpending: Bool { ![.transfers, .moneyIn].contains(self) }
 }
 
-/// Guesses from the payee's words. Generic words, and a few household names any UK statement
-/// carries; never anything learned from the family.
+/// Guesses from the payee's words. Generic words, a few household names any UK statement carries, then the
+/// well-known places (`KnownPlaces`); never anything learned from the family.
 public enum PayeeRules {
+    /// Goes up when the same payee may be guessed differently, so months kept before are added up again (`MoneyStore.addUpWithNewRules`).
+    static let version = 1
+
     static let words: [(MoneyCategory, [String])] = [
         (.groceries, ["corner shop", "supermarket", "grocer", "greengrocer", "butcher", "baker", "bakery", "farm shop", "market", "food hall",
                       "tesco", "sainsbury", "asda", "morrisons", "waitrose", "aldi", "lidl", "co op", "coop", "iceland", "ocado"]),
@@ -90,6 +93,6 @@ public enum PayeeRules {
         for (category, list) in words where list.contains(where: { plain.contains(" \($0) ") }) {
             return category
         }
-        return .other
+        return KnownPlaces.find(payee)?.category ?? .other
     }
 }

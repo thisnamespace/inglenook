@@ -44,6 +44,7 @@ The three providers differ in what they keep:
 | Capture (something you paste or share) | All of it | Only the lines with a date, and only after you tap Ask, then Send | All of it, if you choose "All of it" |
 | Photos | Photo ids, dates and labels. Inglenook's own code reads the photos, text in them and places (for duplicates), but no brain is given those | Photo ids, dates and labels. Never the photos, places or text in them | Same as standard. Nothing more is sent to any brain yet |
 | Food labels (products looked up by barcode) | Nothing. Inglenook's own code checks their allergens and counts their figures | Nothing | Nothing |
+| Company logos | Nothing. A place is matched to a fixed list by Inglenook's own code | Nothing | Nothing |
 | Food photos | One photo of a meal at a time, to name the foods in it | Nothing | One checked picture, to Claude only, after you see it and tap Send. No other brain is ever sent one |
 | Apple Health: nutrition | Nothing. Inglenook's own code shows the figures; no brain is given them | Nothing | Nothing |
 | Apple Health: steps, and standing | The last 7 days' counts and your step goal, only for a question about them | Nothing | Nothing |

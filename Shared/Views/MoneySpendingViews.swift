@@ -67,7 +67,9 @@ struct SpendingSections: View {
         Section {
             ForEach(worked.spending.groups) { group in
                 NavigationLink { SpendingGroupView(group: group, worked: worked, bills: bills) } label: {
-                    SpendingRow(name: group.group.label, pence: group.pence, before: group.before, split: group.split)
+                    Marked(PlaceFace(group.group)) {
+                        SpendingRow(name: group.group.label, pence: group.pence, before: group.before, split: group.split)
+                    }
                 }
                 .accessibilityIdentifier("spending-\(group.id)")
             }
@@ -82,7 +84,9 @@ struct SpendingSections: View {
     private func unplanned(_ worked: Worked) -> some View {
         Section {
             ForEach(worked.spending.unplannedPlaces) { place in
-                NavigationLink { SpendingPlaceView(place: place, worked: worked, bills: bills) } label: { ValueRow(place.payee, value: place.text) }
+                NavigationLink { SpendingPlaceView(place: place, worked: worked, bills: bills) } label: {
+                    Marked(PlaceFace(place)) { ValueRow(place.name, value: place.text) }
+                }
             }
         } header: {
             SectionHeader("Most of the unplanned")
@@ -144,10 +148,12 @@ struct SpendingGroupView: View {
             ForEach(group.kinds) { kind in
                 Section {
                     ForEach(kind.places) { place in
-                        NavigationLink { SpendingPlaceView(place: place, worked: worked, bills: bills) } label: { ValueRow(place.payee, value: place.text) }
+                        NavigationLink { SpendingPlaceView(place: place, worked: worked, bills: bills) } label: {
+                            Marked(PlaceFace(place)) { ValueRow(place.name, value: place.text) }
+                        }
                     }
                 } header: {
-                    SectionHeader("\(kind.category.label), \(MoneyText.pounds(kind.pence))")
+                    Marked(PlaceFace(kind.category)) { SectionHeader("\(kind.category.label), \(MoneyText.pounds(kind.pence))") }
                 }
                 .lookRows()
             }
@@ -183,9 +189,10 @@ struct SpendingPlaceView: View {
                 SectionHeader(worked.spending.month.label)
             }
             .lookRows()
+            PlaceLookSection(name: place.name, payee: place.payee, category: place.category, payments: worked.all)
             Section {
                 Picker("Kind of place", selection: Binding(get: { place.category }, set: { choose($0) })) {
-                    ForEach(MoneyCategory.allCases) { Text($0.label).tag($0) }
+                    ForEach(MoneyCategory.allCases) { Label($0.label, systemImage: $0.symbol).tag($0) }
                 }
                 .tint(Brand.inkMuted)
                 if let problem { NoticeRow(problem, kind: .problem) }
@@ -204,7 +211,7 @@ struct SpendingPlaceView: View {
                 .lookRows()
             }
         }
-        .pushedTitle(place.payee)
+        .pushedTitle(place.name)
         .lookPage()
     }
 

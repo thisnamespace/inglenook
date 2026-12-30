@@ -42,6 +42,7 @@ public struct RegularPayment: Sendable, Hashable, Identifiable {
     /// A name to start from: "Harbour Broadband". Empty when the statement doesn't say what it is.
     public var suggestedName: String {
         guard !isVague else { return "" }
+        if let known = KnownPlaces.find(payee) { return known.name }
         let words = key.split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }
         return words.enumerated().map { $0.offset == 0 ? $0.element : $0.element.lowercased() }.joined(separator: " ")
     }
@@ -88,7 +89,7 @@ public enum RegularPayments {
         // One thing, whose price may have changed: every one comes the same time after the last.
         if let (period, run) = latestRun(theirs, sameAmount: false) { return [made(run, key: key, period: period, byAmount: false)] }
         if theirs.count == 1, let only = theirs.first {
-            let known = PayeeRules.guess(payee: only.payee) == .subscriptions
+            let known = SubscriptionGroup.guess(for: only.payee) != .other
             return arranged(only) || known ? [made(theirs, key: key, period: .monthly, byAmount: false)] : []
         }
         // Several things from one payee: each amount on its own.

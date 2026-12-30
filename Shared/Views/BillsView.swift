@@ -54,10 +54,12 @@ struct BillsView: View {
                 }
                 if let next = page.next, let due = next.due {
                     Section {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(next.title).font(.title2.bold())
-                            Text(Bills.when(due, now: Date(), calendar: .current))
-                            if let price = next.extras.price { Text(price.text).foregroundStyle(Brand.inkMuted) }
+                        Marked(PlaceFace(next)) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(next.title).font(.title2.bold())
+                                Text(Bills.when(due, now: Date(), calendar: .current))
+                                if let price = next.extras.price { Text(price.text).foregroundStyle(Brand.inkMuted) }
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, 4)
@@ -261,6 +263,10 @@ private struct BillRow: View {
     }
 
     private var words: some View {
+        Marked(PlaceFace(item)) { lines }.contentShape(Rectangle())
+    }
+
+    private var lines: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(item.title)
             Text(item.due.map { Bills.when($0, now: Date(), calendar: .current) } ?? "No date yet, so it can't remind you")
@@ -389,7 +395,7 @@ struct BillForm: View {
             Form {
                 if let found = subject.found {
                     Section {
-                        Text(found.payee).font(.headline)
+                        Marked(PlaceFace(payee: found.payee)) { Text(found.payee).font(.headline) }
                         Text(found.text).foregroundStyle(Brand.inkMuted)
                     } header: {
                         SectionHeader("On your statement")
@@ -557,10 +563,12 @@ private struct FoundBillsView: View {
                         Toggle(isOn: Binding(
                             get: { !left.contains(proposal.id) },
                             set: { on in if on { left.remove(proposal.id) } else { left.insert(proposal.id) } })) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(proposal.title)
-                                Text(line(proposal)).foregroundStyle(Brand.inkMuted)
-                                Text("Read from: \(proposal.from)").font(.footnote).foregroundStyle(Brand.inkMuted)
+                            Marked(PlaceFace(kind: proposal.kind, names: [proposal.title])) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(proposal.title)
+                                    Text(line(proposal)).foregroundStyle(Brand.inkMuted)
+                                    Text("Read from: \(proposal.from)").font(.footnote).foregroundStyle(Brand.inkMuted)
+                                }
                             }
                         }
                     }
@@ -622,7 +630,9 @@ struct BillsTodaySection: View {
         if !lines.isEmpty {
             Section {
                 ForEach(lines.prefix(3)) { line in
-                    NavigationLink { BillsView() } label: { Text(line.text) }
+                    NavigationLink { BillsView() } label: {
+                        Marked(PlaceFace(kind: line.kind, names: [line.text])) { Text(line.text) }
+                    }
                 }
                 if lines.count > 3 {
                     NavigationLink("And \(lines.count - 3) more") { BillsView() }

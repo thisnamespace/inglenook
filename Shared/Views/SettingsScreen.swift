@@ -35,6 +35,8 @@ enum SettingsScreen: Hashable {
     /// Where you could save, with "-InglenookSeedBills" and "-InglenookSeedMonths".
     case savings
     case savePayments, spent
+    /// Choosing a picture for a place, with "-InglenookSeedSpent".
+    case placeLook
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -62,6 +64,7 @@ enum SettingsScreen: Hashable {
         case "savings": self = .savings
         case "savepayments": self = .savePayments
         case "spent": self = .spent
+        case "placelook": self = .placeLook
         case "maildates": self = .mailDates
         case "mailcleanup": self = .mailCleanUp
         case "stars": self = .stars
@@ -162,6 +165,7 @@ enum SettingsScreen: Hashable {
         case .savings: MoneySavingsView()
         case .savePayments: SavePaymentsView()
         case .spent: SpentPaymentsView()
+        case .placeLook: PlaceLookPicker(name: "Coffee cart", place: "coffee cart", category: .eatingOut)
         case .mailDates: MailDatesView()
         case .mailCleanUp: MailCleanUpView()
         case .stars: StarsSettingsView()

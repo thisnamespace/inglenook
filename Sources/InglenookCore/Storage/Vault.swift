@@ -154,6 +154,9 @@ public struct Vault: Codable, Sendable, Equatable {
     public var pictureKey: Data?
     /// When each picture file no item has was first seen, so it goes a week later (`PictureTidying`).
     public var unusedPictures: [UUID: Date] = [:]
+    /// Company logos, while the person has them on: their Logo.dev key and the key to the file (`CompanyLogosState`).
+    /// This device's own: a copy never carries it. Listed in What Inglenook knows (rule 6).
+    public var companyLogos: CompanyLogosState?
     /// The parts of this vault a version of Inglenook couldn't read all of (`VaultLoss.sections`). The file
     /// they were in is kept beside this one, and brought back by a version that can (`VaultOpening`).
     public var unreadSections: [String] = []
@@ -289,7 +292,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI, visitors, wishes
         case family, ownDevices, eventOwnersMissing, seenHere, movement
         case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers, homeLink, aims, stepsTogether
-        case mail
+        case mail, companyLogos
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -357,6 +360,7 @@ public struct Vault: Codable, Sendable, Equatable {
         moneyMonths = (try? c.decodeIfPresent(MoneyMonths.self, forKey: .moneyMonths)) ?? .empty
         statementReminder = (try? c.decodeIfPresent(StatementReminder.self, forKey: .statementReminder)) ?? .off
         pictureKey = try? c.decodeIfPresent(Data.self, forKey: .pictureKey)
+        companyLogos = try? c.decodeIfPresent(CompanyLogosState.self, forKey: .companyLogos)
         dueMissing = (try? c.decodeIfPresent([String: Date].self, forKey: .dueMissing)) ?? [:]
         eventOwnersMissing = (try? c.decodeIfPresent([String: Date].self, forKey: .eventOwnersMissing)) ?? [:]
         seenHere = (try? c.decodeIfPresent(SeenHere.self, forKey: .seenHere)) ?? .nothing
@@ -588,6 +592,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.homeLink = nil
         copy.moneyLock = nil
         copy.pictureKey = nil
+        copy.companyLogos = nil
         copy.unusedPictures = [:]
         copy.unreadSections = []
         copy.dueMissing = [:]
@@ -634,6 +639,9 @@ public struct Vault: Codable, Sendable, Equatable {
         // The lock stays on. Prices the copy holds are out of sight until money is next opened.
         next.moneyLock = moneyLock
         next.pictureKey = pictureKey
+        // The switch stays with the logos and the key that are here.
+        next.companyLogos = companyLogos
+        next.policy.set(policy.grant(for: .companyLogos), for: .companyLogos)
         next.unusedPictures = unusedPictures
         next.unreadSections = unreadSections
         next.seenHere = seenHere

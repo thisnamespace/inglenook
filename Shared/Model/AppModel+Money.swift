@@ -138,6 +138,8 @@ extension AppModel {
     func deleteKeptPayments() throws {
         guard var open = moneyOpen else { throw MoneyProblem.notOpen }
         open.store.payments = nil
+        // They name the places.
+        open.store.looks = nil
         try saveMoney(open)
         moneyOpen = open
     }
@@ -213,6 +215,9 @@ extension AppModel {
         open.store.absorb(vault.moneyMonths)
         let waiting = vault.moneyLock
         if let waiting { open.store.takeIn(waiting) }
+        if !vault.companyLogosOn { open.store.forgetLogos() }
+        // Not before the bills have been read, or one named as a subscription would lose its place.
+        if remindersOn, !reminders.isEmpty { open.store.addUpWithNewRules(bills: dueItems) }
         // The locked file first: until it is written, a price that waited stays in the vault, and so does a payment.
         if open.store != before { try saveMoney(open) }
         moneyOpen = open

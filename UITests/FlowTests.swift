@@ -423,6 +423,32 @@ final class FlowTests: FlowTestCase {
         snap("A payment by hand")
     }
 
+    /// A place is given a symbol and put back, one that isn't on the list has its logo looked up and used.
+    @MainActor
+    func testAPlaceIsGivenAPicture() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedSpent", "-InglenookSeedLogos", "-InglenookOpenSettings", "spent"])
+        XCTAssertTrue(app.navigationBars["Not on a statement yet"].waitForExistence(timeout: 8), "The payments didn't open.")
+        snap("Payments with pictures and tiles")
+        reach(button(startingWith: "Clothing store"))
+        reach(app.buttons["place-look-choose"].firstMatch)
+        reach(app.buttons["Star"].firstMatch)
+        reach(app.buttons["Teal"].firstMatch)
+        XCTAssertTrue(app.buttons["Teal"].firstMatch.isSelected, "The colour tapped isn't the one chosen.")
+        snap("Choosing a picture")
+        let save = app.buttons["place-look-save"].firstMatch
+        XCTAssertTrue(findAbove(save), "There's no way to use it.")
+        save.tap()
+        let reset = app.buttons["place-look-reset"].firstMatch
+        XCTAssertTrue(find(reset), "The picture chosen wasn't kept.")
+        reset.tap()
+        XCTAssertTrue(reset.waitForNonExistence(timeout: 5), "It wasn't put back.")
+        reach(app.buttons["place-look-up"].firstMatch)
+        XCTAssertTrue(app.buttons["place-look-use"].firstMatch.waitForExistence(timeout: 5), "It doesn't ask whether the logo is right.")
+        snap("Is this the one?")
+        reach(app.buttons["place-look-use"].firstMatch)
+        XCTAssertTrue(find(reset), "The logo wasn't kept.")
+    }
+
     /// A child's own screen, from the Board: today's chores, and stars traded for a reward the
     /// parents made, then put back with Undo. Face ID isn't asked for in test mode.
     @MainActor

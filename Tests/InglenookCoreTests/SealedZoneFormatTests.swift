@@ -130,7 +130,7 @@ import Testing
                                   // What shows outside this device's lock, and what names its own calendars.
                                   "briefing", "nudges", "nudgeHistory", "hiddenCalendars", "seenHere", "dueMissing", "eventOwnersMissing",
                                   // Money kept by the month, and what guards it.
-                                  "moneyMonths", "statementReminder", "moneyLock",
+                                  "moneyMonths", "statementReminder", "moneyLock", "companyLogos",
                                   // How this device's home is arranged.
                                   "homeLayout",
                                   // Google's sign-in, and which emails were dealt with here.

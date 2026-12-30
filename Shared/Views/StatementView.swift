@@ -198,7 +198,7 @@ struct StatementView: View {
                     NavigationLink {
                         CategoryPayments(category: total.category, month: month.month, payments: payments, categories: work.categories, sort: sort)
                     } label: {
-                        Text(total.text(previous: month.month.previous))
+                        Marked(PlaceFace(total.category)) { Text(total.text(previous: month.month.previous)) }
                     }
                 }
             } header: {
@@ -211,7 +211,9 @@ struct StatementView: View {
 
         if !work.places.isEmpty {
             Section {
-                ForEach(work.places.prefix(5)) { place in ValueRow(place.payee, value: place.text) }
+                ForEach(work.places.prefix(5)) { place in
+                    Marked(PlaceFace(place)) { ValueRow(place.name, value: place.text) }
+                }
                 if work.places.count > 5 {
                     NavigationLink("Every place") { PlacesView(month: month.month, places: work.places, sort: sort) }
                 }
@@ -234,7 +236,7 @@ struct StatementView: View {
         if !month.bills.matched.isEmpty {
             Section {
                 ForEach(month.bills.matched) { match in
-                    Text("\(title(match.expected)), \(MoneyText.day(match.found.day))")
+                    Marked(face(match.expected)) { Text("\(title(match.expected)), \(MoneyText.day(match.found.day))") }
                 }
             } header: {
                 SectionHeader("Bills found on the statement")
@@ -247,6 +249,11 @@ struct StatementView: View {
     private func title(_ payment: Payment) -> String {
         if case let .bill(id) = payment.origin, let item = listed.first(where: { $0.id == id }) { return item.title }
         return payment.payee
+    }
+
+    private func face(_ payment: Payment) -> PlaceFace {
+        if case let .bill(id) = payment.origin, let item = listed.first(where: { $0.id == id }) { return PlaceFace(item) }
+        return PlaceFace(payee: payment.payee)
     }
 
     /// Rises, payments taken twice, and where the statement and Bills disagree.
@@ -323,7 +330,8 @@ private struct CategoryPayments: View {
             Section {
                 if these.isEmpty { Text("None now.") }
                 ForEach(these) { payment in
-                    CategoryMenu(name: payment.payee, detail: "\(MoneyText.payment(payment.pence)) · \(MoneyText.day(payment.day))", category: current(payment)) {
+                    CategoryMenu(face: PlaceFace(payee: payment.payee, category: current(payment)), name: payment.payee,
+                                 detail: "\(MoneyText.payment(payment.pence)) · \(MoneyText.day(payment.day))", category: current(payment)) {
                         sort(PaymentKey.payee(payment.payee), $0)
                     }
                 }
@@ -363,11 +371,12 @@ private struct PlaceRow: View {
     let sort: (String, MoneyCategory) -> Void
 
     var body: some View {
-        CategoryMenu(name: place.payee, detail: "\(place.text) · \(place.category.label)", category: place.category) { sort(place.key, $0) }
+        CategoryMenu(face: PlaceFace(place), name: place.name, detail: "\(place.text) · \(place.category.label)", category: place.category) { sort(place.key, $0) }
     }
 }
 
 private struct CategoryMenu: View {
+    let face: PlaceFace
     let name: String
     let detail: String
     let category: MoneyCategory
@@ -376,12 +385,15 @@ private struct CategoryMenu: View {
     var body: some View {
         Menu {
             Picker("Category", selection: Binding(get: { category }, set: { choose($0) })) {
-                ForEach(MoneyCategory.allCases) { Text($0.label).tag($0) }
+                ForEach(MoneyCategory.allCases) { Label($0.label, systemImage: $0.symbol).tag($0) }
             }
         } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name).foregroundStyle(Color.primary)
-                Text(detail).font(.footnote).foregroundStyle(Brand.inkMuted)
+            Marked(face) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).foregroundStyle(Color.primary)
+                    Text(detail).font(.footnote).foregroundStyle(Brand.inkMuted)
+                }
+                .multilineTextAlignment(.leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())

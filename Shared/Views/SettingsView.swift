@@ -28,7 +28,7 @@ struct ConnectionsView: View {
             switch self {
             case .apple: "Read on this device, through iOS. Messages, Mail, Event invites and Shortcuts only hand over something for you to send."
             case .own: "Kept in Inglenook's vault on this device."
-            case .beyond: "Each reaches one place and sends only what its screen says: your own Home Assistant, Gmail, Open Food Facts, Apple Maps, or the AI you chose."
+            case .beyond: "Each reaches one place and sends only what its screen says: your own Home Assistant, Gmail, Open Food Facts, Logo.dev, Apple Maps, or the AI you chose."
             case .later: "Planned for a later version. Nothing is read or sent."
             }
         }
@@ -78,6 +78,7 @@ struct ConnectionsView: View {
         if manifest.id == .webSearch { return model.vault.webSearchOn ? "On" : "Off" }
         if manifest.id == .newStickers { return model.vault.newStickersOn ? "On" : "Off" }
         if manifest.id == .placeSorting { return model.vault.placeSortingOn ? "On" : "Off" }
+        if manifest.id == .companyLogos { return model.vault.companyLogosOn ? "On" : "Off" }
         // Not set up in this build, or signed out by Google.
         if manifest.id == .gmail, let value = model.mailState.rowValue { return value }
         return manifest.label(for: model.vault.policy.grant(for: manifest.id).access)
@@ -127,6 +128,7 @@ struct ConnectionsView: View {
         case .ownDevices: "laptopcomputer.and.iphone"
         case .newStickers: "paintbrush"
         case .placeSorting: "tag"
+        case .companyLogos: "building.2"
         case .homeLink: "house.and.flag"
         case .homeControl: "lightbulb"
         }
@@ -917,6 +919,8 @@ struct ConnectorView: View {
             NewStickersView()
         } else if manifest.id == .placeSorting {
             PlaceSortingView(places: [], payments: []) { _ in }
+        } else if manifest.id == .companyLogos {
+            CompanyLogosView()
         } else if manifest.id == .homeLink || manifest.id == .homeControl {
             HomeLinkView()
         } else {
@@ -1569,6 +1573,7 @@ struct KnowsView: View {
             BillsKnownSection()
             MoneyMonthsKnownSection()
             SpentKnownSection()
+            CompanyLogosKnownSection()
             MovementKnownSection()
             HomeLayoutKnownSection()
             FoodPhotosKnownSection()
