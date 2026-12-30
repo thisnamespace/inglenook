@@ -86,9 +86,12 @@ public struct KeptReminder: Codable, Sendable, Equatable {
     public var due: Date
     public var repeats: ReminderRepeat
     public var listID: String
+    /// Who takes turns at it, for a chore shared out by the week. Nil for one that isn't.
+    public var turns: ChoreTurns?
 
     public init(existingID: String?, person: String?, title: String, hasDue: Bool, hasTime: Bool, due: Date,
-                repeats: ReminderRepeat, listID: String) {
+                repeats: ReminderRepeat, listID: String, turns: ChoreTurns? = nil) {
+        self.turns = turns
         self.existingID = existingID
         self.person = person
         self.title = title

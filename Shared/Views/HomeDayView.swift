@@ -125,6 +125,7 @@ struct HomeDayView: View {
             if !(home.comingFollowsToday && HomeDay(home.events, now: now).rest.isEmpty) { coming(home.ahead) }
         case .toDos: toDos(home)
         case .visitors: HomeCards(part: .visitors) { VisitCardSection() }
+        case .house: if !model.houseNow(now: now).isEmpty { HouseCard(now: now).homeMenu(.house) }
         case .aims: if !model.aimsShowing(now: now).isEmpty || model.hasStepsFromOthers(now: now) { HomeAimsCard().homeMenu(.aims) }
         case .movement: if model.stepsOn || model.standingOn { HomeMovementCard().homeMenu(.movement) }
         case .support: hardDay

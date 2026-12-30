@@ -26,6 +26,7 @@ extension AppModel {
         if !homeToDos(now: now).isEmpty { parts.insert(.toDos) }
         if !checkInsToday.isEmpty { parts.insert(.checkIns) }
         if visitCard != nil { parts.insert(.visitors) }
+        if !houseNow(now: now).isEmpty { parts.insert(.house) }
         if !aimsShowing(now: now).isEmpty || hasStepsFromOthers(now: now) { parts.insert(.aims) }
         if stepsOn || standingOn { parts.insert(.movement) }
         if extraSupport.has(.sitWithMe) || (extraSupport.has(.roughDay) && !roughDayProposal(now: now).isEmpty) { parts.insert(.support) }
