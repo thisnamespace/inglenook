@@ -21,8 +21,8 @@ struct RepositoryRulesTests {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     }
 
-    /// Everything the apps, the widget, the share extension and the connector helper are built from.
-    static let appFolders = ["Shared", "Sources", "Widget", "ShareExtension"]
+    /// Everything the apps, the widget, the share extension, the watch app and the connector helper are built from.
+    static let appFolders = ["Shared", "Sources", "Widget", "ShareExtension", "Watch", "WatchWidget"]
 
     /// Every Swift file under these folders, however deep.
     static func swiftFiles(in folders: [String]) throws -> [SourceFile] {

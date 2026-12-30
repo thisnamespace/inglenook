@@ -359,6 +359,7 @@ final class AppModel {
             if TodaySeed.isOn { vault = TodaySeed.vault(vault) }
             if Self.seedsToDo { vault = Self.seededForToDo(vault) }
             if BoardSeed.isOn { vault = BoardSeed.vault(vault) }
+            if WatchSeed.isOn { vault = WatchSeed.vault(vault) }
             if BoardSeed.isOn, HomeLink.isShown { vault = HomeLinkSeed.vault(vault) }
             // "-InglenookLook warm" (or future) opens in that look, for the design review's shots.
             if let flag = ProcessInfo.processInfo.arguments.firstIndex(of: "-InglenookLook"),
@@ -433,6 +434,10 @@ final class AppModel {
         #endif
         #if os(iOS)
         docked = Self.dockedAtLaunch()
+        #endif
+        #if os(iOS)
+        // The watch may ask for something while Inglenook is locked, or not open at all.
+        if !isUITest { WatchLink.shared.attach(self) }
         #endif
         // Before unlock: anything left in Capture's inbox over 24 hours is deleted unread.
         sweepCaptureInbox()
@@ -584,6 +589,8 @@ final class AppModel {
             }
             vaultFailure = nil
             state = .unlocked
+            // Before anything writes the small file outside the vault, which holds what the watch was sent.
+            watchUnlocked()
             dockedBoardEnded()
             if leftWhileUnlocking {
                 leftWhileUnlocking = false
@@ -720,6 +727,7 @@ final class AppModel {
         syncConnector()
         ownDevicesChanged()
         homeLinkChanged()
+        watchChanged()
     }
 
     // MARK: Brain keys
@@ -990,6 +998,7 @@ final class AppModel {
         CheckInClipStore.eraseAll()
         CheckInAlarmScheduler.cancelAll()
         WidgetCenter.shared.reloadAllTimelines()
+        WatchLink.shared.clear()
         #endif
     }
 
@@ -1609,6 +1618,7 @@ final class AppModel {
         #if os(iOS)
         WidgetCenter.shared.reloadAllTimelines()
         #endif
+        watchMayRead()
         await BriefingScheduler.reschedule(
             level: outside.level, hour: outside.hour, minute: outside.minute, events: eventsForOthers, leaveBy: leaveByTimes,
             weekCycle: outside.weekCycle, calendarsReadable: !systemRefusesCalendars,

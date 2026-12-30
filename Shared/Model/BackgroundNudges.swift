@@ -44,6 +44,7 @@ enum BackgroundNudges {
         let events = settings.withOwners(CalendarReader.events(store: store, from: start, to: end, personTags: settings.personTags,
                                                                hidden: settings.hidden, leavingOut: settings.onlyMe))
         await rebuildBriefing(settings: settings, events: events, store: store, now: now, calendar: calendar)
+        await WatchLink.shared.changed()
         guard CalendarReader.allowed, let plan = NudgeBuilder.background(now: now, lockScreen: settings, events: events, calendar: calendar) else { return }
 
         let added = await NudgeScheduler.add(plan.nudges, now: now, calendar: calendar)

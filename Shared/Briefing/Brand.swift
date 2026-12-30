@@ -47,6 +47,9 @@ enum Brand {
     static var systemPage: Color {
         #if os(iOS)
         Color(uiColor: .systemGroupedBackground)
+        #elseif os(watchOS)
+        // The watch app takes this file too, and a watch's page is black.
+        Color.black
         #else
         Color(nsColor: .windowBackgroundColor)
         #endif

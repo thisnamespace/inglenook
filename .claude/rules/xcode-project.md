@@ -4,6 +4,8 @@ paths:
   - "Shared/**"
   - "Widget/**"
   - "ShareExtension/**"
+  - "Watch/**"
+  - "WatchWidget/**"
   - "UITests/**"
   - "MacUITests/**"
 ---

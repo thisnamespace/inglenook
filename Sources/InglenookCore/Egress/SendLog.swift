@@ -55,6 +55,7 @@ public enum SendLog {
 
     /// "Answered", "Refused", "No answer: it timed out", said under each line.
     public static func outcomeText(_ record: EgressRecord, now: Date = Date()) -> String {
+        if record.host == WatchRules.destination { return "Handed to your watch" }
         if let tallies = record.tallies { return outcomeText(tallies, now: now) }
         switch record.outcome {
         case .sending:

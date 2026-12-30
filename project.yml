@@ -6,6 +6,9 @@
 # and two extensions, embedded in Inglenook:
 #   InglenookWidget  the home screen briefing widget
 #   InglenookShare   Inglenook in the share sheet, which seals what you share for the app to read
+# and one app for Apple Watch, with its complications, built only by its own scheme until a line under
+# Inglenook's dependencies puts it in the iPhone app:
+#   InglenookWatch, InglenookWatchWidget    a glance and a voice, on the person's own watch
 # The flows a person goes through are tested on each: InglenookUITests on iPhone and iPad,
 # InglenookMacUITests on the Mac.
 name: Inglenook
@@ -14,6 +17,7 @@ options:
   deploymentTarget:
     iOS: "27.0"
     macOS: "26.0"
+    watchOS: "26.0"
   createIntermediateGroups: true
 packages:
   InglenookCore:
@@ -72,6 +76,10 @@ targets:
         product: InglenookSpeech
       - target: InglenookWidget
       - target: InglenookShare
+      # Apple Watch. A watch app reaches a watch only inside its iPhone app, so take the # off the next line to put it
+      # there, once the InglenookWatch scheme builds and signs, then run scripts/setup-mac.sh again. While it is off,
+      # nothing about the watch can stop the iPhone app building.
+      # - target: InglenookWatch
     # Entitlements: Platforms/iOS/Inglenook.entitlements for Release and Inglenook-Debug.entitlements
     # for Debug, named in settings below. XcodeGen's entitlements key wrote its own path into
     # Debug too, so the two files are kept by hand. Each key, and why:
@@ -239,6 +247,82 @@ targets:
         SKIP_INSTALL: YES
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
 
+  InglenookWatch:
+    type: application
+    platform: watchOS
+    # Only these files, as for the share extension: no InglenookCore, so no vault, no keys, no brain and no network
+    # (rule 10). WatchPage.swift, which has the design at its top, and WatchTalk.swift use Foundation alone.
+    sources:
+      - Watch
+      - Sources/InglenookCore/Watch/WatchPage.swift
+      - Sources/InglenookCore/Watch/WatchTalk.swift
+      - Shared/Briefing/Brand.swift
+      - Assets/Widget/Assets.xcassets
+      # The iPhone's icon, in a circle. A copy of Assets/AppIcon.icon, so the iPhone's stays as it is.
+      - Assets/Watch/AppIcon.icon
+    dependencies:
+      - target: InglenookWatchWidget
+    entitlements:
+      path: Platforms/watchOS/InglenookWatch.entitlements
+      properties:
+        # Between the watch app and its complications. On the watch it is the watch's own folder, not the iPhone's.
+        com.apple.security.application-groups: [group.com.thisnamespace.inglenook]
+    info:
+      path: Platforms/watchOS/InglenookWatch-Info.plist
+      properties:
+        CFBundleDisplayName: Inglenook
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.thisnamespace.inglenook
+    settings:
+      base:
+        # A watch app's id starts with its iPhone app's.
+        PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.inglenook.watchkitapp
+        TARGETED_DEVICE_FAMILY: "4"
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+        ENABLE_PREVIEWS: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # Not tried on watchOS yet.
+        ENABLE_ENHANCED_SECURITY: NO
+
+  InglenookWatchWidget:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - WatchWidget
+      - Watch/ShelfStore.swift
+      - Watch/PrivacyInfo.xcprivacy
+      - Sources/InglenookCore/Watch/WatchPage.swift
+      - Sources/InglenookCore/Watch/WatchTalk.swift
+      - Assets/Widget/Assets.xcassets
+    entitlements:
+      path: Platforms/watchOS/InglenookWatchWidget.entitlements
+      properties:
+        # While the watch is locked the complications get no moment to run and nothing to read, and watchOS draws a
+        # placeholder. It can still take in a new page then.
+        com.apple.developer.default-data-protection: NSFileProtectionCompleteUnlessOpen
+        com.apple.security.application-groups: [group.com.thisnamespace.inglenook]
+    info:
+      path: Platforms/watchOS/InglenookWatchWidget-Info.plist
+      properties:
+        CFBundleDisplayName: Inglenook
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.inglenook.watchkitapp.widget
+        TARGETED_DEVICE_FAMILY: "4"
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_ENHANCED_SECURITY: NO
+
   InglenookMac:
     type: application
     platform: macOS
@@ -369,3 +453,8 @@ schemes:
     test:
       targets:
         - InglenookMacUITests
+  # Apple Watch on its own, so nothing about it is built with the iPhone app.
+  InglenookWatch:
+    build:
+      targets:
+        InglenookWatch: all

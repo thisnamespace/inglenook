@@ -74,6 +74,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     /// What that home can do through the services it holds, such as films, downloads and photos (30 Dec 2026).
     /// Planned, and hidden as the link is.
     case homeAbilities
+    /// The person's own Apple Watch, shown what the briefing's level allows outside the lock (30 Dec 2026).
+    case watch = "appleWatch"
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -416,7 +418,14 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             // The linked home's address, with a guard of its own (`Vault.homeAbilitiesGuard`). No brain is shown what the
             // home can do or an answer. A brain on the person's own key may be told the kept facts, with labels for names,
             // if they choose: never one from a photo (`HomeAbilityBook.contextItems`).
-            hosts: [], userSuppliedHost: true, status: .planned, maxCloudVisibility: .none, ownKeyMaxCloudVisibility: .summary)
+            hosts: [], userSuppliedHost: true, status: .planned, maxCloudVisibility: .none, ownKeyMaxCloudVisibility: .summary),
+        ConnectorManifest(
+            id: .watch, name: "Apple Watch",
+            reads: "Nothing new. What the widget may show, at the level chosen in Settings, Briefing: today's and tomorrow's events, leave-by times and the check-ins waiting. The shopping list too, if you switch that on. A question or a note you say to the watch goes to this phone",
+            writes: "Done on a check-in, and things ticked off the shopping list. A note is sealed for Capture. Anything else you ask for waits on this phone for your tap",
+            // Device to device, by Apple's WatchConnectivity, which iOS runs itself, so no host for NetworkGuard (rule 1).
+            // Each day's sends are a line in the Sent log. What may go is decided in `WatchRules`. No brain is shown it.
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read)
     ]
 
     /// Where a weather look-up goes, as the Sent log names it.
