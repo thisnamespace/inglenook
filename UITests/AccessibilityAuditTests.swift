@@ -2336,6 +2336,44 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// The house (30 Dec 2026): its list, the washing, each form, home with its card, and what is kept, at both sizes,
+    /// then the list and the washing with nothing in them.
+    @MainActor
+    func testTheHousePassesTheAudit() throws {
+        var findings: [String] = []
+        let seeded = ["-InglenookSeedHouse"]
+        let home = ["-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
+        let screens: [(name: String, arguments: [String], inSettings: Bool)] = [
+            ("The house", seeded + ["-InglenookOpenSettings", "house"], true),
+            ("The washing", seeded + ["-InglenookOpenSettings", "laundry"], true),
+            ("Needs replacing", seeded + ["-InglenookOpenSettings", "replace"], false),
+            ("Bins", seeded + ["-InglenookOpenSettings", "bins"], false),
+            ("A chore that takes turns", seeded + ["-InglenookOpenSettings", "taketurns"], false),
+            ("Home with the house", seeded + home, false),
+            ("Known, with the house", seeded + ["-InglenookOpenSettings", "knows"], true),
+            ("The house, a quiet day", seeded + ["-InglenookSeedQuiet"] + home, false),
+            ("The house, nothing yet", ["-InglenookOpenSettings", "house"], true),
+            ("The washing, not set up", ["-InglenookOpenSettings", "laundry"], true)
+        ]
+        for screen in screens {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard"] + screen.arguments
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                if screen.inSettings {
+                    if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                    closeSidebarOverContent(app)
+                }
+                settle(app)
+                try auditAtLargeText(app, screen.name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// The link with the home (29 Dec 2026), which a normal build hides: not linked, asked whether it is your home,
     /// linked, and what goes, at both sizes. The home is played on the device, so nothing is sent.
     @MainActor

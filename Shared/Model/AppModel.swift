@@ -1479,10 +1479,10 @@ final class AppModel {
         let read = await sources.reminders(personTags: vault.personTags).filter { $0.listID != shopping }
         // Locked while reading: nothing read stays in memory.
         guard stillOpen(mark) else { return }
-        reminders = read
+        reminders = sharedOut(read)
         forgetGoneBills()
         #if DEBUG
-        if BoardSeed.isOn { reminders = BoardSeed.reminders() }
+        if BoardSeed.isOn { reminders = sharedOut(BoardSeed.reminders()) }
         #endif
     }
 
@@ -1851,6 +1851,8 @@ final class AppModel {
         let aboutHealth = feature == .ask && !handedOver && asksAboutMovement(asked, exchange: exchange.id, brain: settings.kind)
         // Whether someone has emailed, looked up in Gmail by plain code: no brain, on this device or off it.
         if feature == .ask, brain == nil, !handedOver, await answerMail(asked, exchange: exchange.id, spoken: spoken) { return }
+        // "We're low on nappies", "When should I do the washing?": the house, by plain code, and shown to no brain.
+        if feature == .ask, brain == nil, !handedOver, answerHouse(asked, exchange: exchange.id, spoken: spoken) { return }
         // What's on and what's left to do, read here by plain code: no brain, and no wait.
         if feature == .ask, brain == nil, !handedOver, answerDiary(asked, exchange: exchange.id, spoken: spoken) { return }
         // The weather, from Apple Weather: no brain, and no web search.

@@ -165,7 +165,7 @@ struct HomeLayoutTests {
         let home = try back(#"{"order":["toDos","today","coming","movement","meals","shopping"],"hidden":["today"]}"#)
         #expect(home.isShown(.visitors) && home.isShown(.checkIns) && home.isShown(.week))
         // The week, first of all, is first. Visitors are under the to-dos, wherever those went.
-        #expect(home.parts.prefix(6) == [.week, .checkIns, .toDos, .visitors, .aims, .today])
+        #expect(home.parts.prefix(7) == [.week, .checkIns, .toDos, .visitors, .house, .aims, .today])
         #expect(home.shown.suffix(7) == [.bills, .money, .chores, .daysOut, .collections, .gifts, .support])
         #expect(Set(home.parts).count == HomePart.allCases.count)
     }
@@ -206,7 +206,7 @@ struct HomeLayoutTests {
     func oneColumn() {
         let tiles: [HomePart] = [.meals, .shopping, .bills, .money, .chores, .daysOut, .collections, .gifts]
         #expect(HomeLayout.standard.blocks(drawn: full) == [
-            .part(.week), .part(.checkIns), .part(.today), .part(.coming), .part(.toDos), .asides, .part(.visitors), .part(.aims), .part(.movement),
+            .part(.week), .part(.checkIns), .part(.today), .part(.coming), .part(.toDos), .asides, .part(.visitors), .part(.house), .part(.aims), .part(.movement),
             .tiles(0, tiles, headed: true), .part(.support),
         ])
     }
@@ -230,7 +230,7 @@ struct HomeLayoutTests {
         var home = HomeLayout.standard
         for part in HomePart.allCases where part.isTile || part == .toDos { home.hide(part) }
         #expect(home.blocks(drawn: home.drawn(with: full)) == [
-            .part(.week), .part(.checkIns), .part(.today), .part(.coming), .asides, .part(.visitors), .part(.aims), .part(.movement),
+            .part(.week), .part(.checkIns), .part(.today), .part(.coming), .asides, .part(.visitors), .part(.house), .part(.aims), .part(.movement),
             .tiles(0, [], headed: true), .part(.support),
         ])
         // Everything that can go is gone. The heading and the questions are still there.

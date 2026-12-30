@@ -310,6 +310,7 @@ struct SettingsView: View {
                     } label: {
                         SettingsRow("Meals", value: RecipesView.count(model.meals.recipes.count), systemImage: "fork.knife", tint: .accentColor)
                     }
+                    HouseSettingsRow()
                     NavigationLink {
                         MoneyView()
                     } label: {
@@ -1593,6 +1594,7 @@ struct KnowsView: View {
             CheckInsKnownSection()
             KnowsProfilesSections()
             VisitorsKnownSection()
+            HouseKnownSection()
             PlaceWordsKnownSection()
             CostsKnownSection()
             EventOwnersKnownSection()
