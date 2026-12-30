@@ -204,7 +204,6 @@ private struct FamilyMemberSections: View {
     @Binding var problem: String?
     #if !os(macOS)
     @State private var gettingInvite = false
-    @State private var ready: FamilyInvite?
     #endif
     @State private var childName = ""
     @State private var childColour: FamilyColour = .pink
@@ -380,9 +379,6 @@ private struct FamilyMemberSections: View {
                 FooterText(Self.inviteFooter)
             }
             .lookRows()
-            .sheet(item: $ready) { invite in
-                FamilyShareSheet(invite: invite) { problem = $0 }.ignoresSafeArea()
-            }
         }
     }
 
@@ -390,7 +386,10 @@ private struct FamilyMemberSections: View {
         gettingInvite = true
         problem = nil
         switch await model.prepareFamilyInvite() {
-        case .success(let invite): ready = invite
+        case .success(let invite):
+            if !FamilyShareSheet.present(invite, failed: { problem = $0 }) {
+                problem = "Inglenook couldn't open iOS's sharing sheet. Try again."
+            }
         case .failure(let why): problem = why.words
         }
         gettingInvite = false
