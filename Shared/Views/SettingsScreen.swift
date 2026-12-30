@@ -20,6 +20,7 @@ import SwiftUI
 /// - `spending`, `spendinglimits` and `spendingday` (today's uses), with "-InglenookSeedSpending over" or with nothing (`CostSeed`)
 /// - `schoolemails` (Emails from school and clubs), with "-InglenookSeedEmails", which takes `off` or `none` (`EmailsSeed`)
 /// - `newsheadlines` (News headlines) and `thenplay` (Then play), with "-InglenookSeedNews" (`NewsSeed`)
+/// - `modelsizes` (Choose the model for me), with "-InglenookSeedSizes" or with nothing (`SizeSeed`), and `sizecheck`
 /// - `savepayments` (Save payments as you spend) and `spent` (Not on a statement yet), with "-InglenookSeedSpent" (`SpentSeed`)
 enum SettingsScreen: Hashable {
     case brain, connections, skills
@@ -64,6 +65,8 @@ enum SettingsScreen: Hashable {
     case placeLook
     /// What the person's own keys spend, with "-InglenookSeedSpending" (`CostSeed`). `spendinglimits` is its limits.
     case spending, spendingLimits, spendingDay
+    /// Choose the model for me, with "-InglenookSeedSizes" (`SizeSeed`), and in a Debug build Check sizes.
+    case modelSizes, sizeCheck
     /// Every site Company logos asks. Needs no seed: the list is in the app.
     case companyLogosSites
     /// When the phone goes quiet and the line about tomorrow, with "-InglenookSeedDays" (`DaysSeed`).
@@ -124,6 +127,8 @@ enum SettingsScreen: Hashable {
         case "spending": self = .spending
         case "spendinglimits": self = .spendingLimits
         case "spendingday": self = .spendingDay
+        case "modelsizes": self = .modelSizes
+        case "sizecheck": self = .sizeCheck
         case "maildates": self = .mailDates
         case "mailcleanup": self = .mailCleanUp
         case "stars": self = .stars
@@ -285,6 +290,13 @@ enum SettingsScreen: Hashable {
         case .spending: SpendingView()
         case .spendingLimits: SpendingLimitsView(kind: .claude)
         case .spendingDay: SpendingDayView(kind: .claude, day: CostDay(Date(), calendar: .current))
+        case .modelSizes: ModelChoosingView()
+        case .sizeCheck:
+            #if DEBUG
+            SizeCheckView()
+            #else
+            EmptyView()
+            #endif
         case .mailDates: MailDatesView()
         case .mailCleanUp: MailCleanUpView()
         case .stars: StarsSettingsView()

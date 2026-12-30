@@ -32,7 +32,7 @@ struct BrainRequestTests {
         #expect(request.value(forHTTPHeaderField: "anthropic-version") == "2023-06-01")
         let json = try body(request)
         #expect(json["system"] as? String == "sys")
-        #expect(json["model"] as? String == "claude-sonnet-5-5")
+        #expect(json["model"] as? String == "claude-sonnet-5-6")
     }
 
     @Test func openAIRequestAsksNotToStore() throws {

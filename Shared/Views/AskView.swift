@@ -541,6 +541,7 @@ struct ConversationThread: View {
         if let check = exchange.calendarCheck { return CalendarCheckRows.hasAny(check) }
         if exchange.cost != nil { return exchange.id == model.exchanges.last?.id }
         if exchange.web == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id { return true }
+        if StrongerRows.hasAny(exchange, model: model) { return true }
         return !result.done.isEmpty || !result.doneForYou.isEmpty || !result.refused.isEmpty || !result.mentions.isEmpty
             || result.proposedSkills > 0
             || result.proposed.contains { id in model.pending.contains { $0.id == id } || outcomes[id] != nil }
@@ -600,6 +601,8 @@ struct ConversationThread: View {
                     Label(outcome, systemImage: "checkmark.circle")
                 }
             }
+            // The same question to the next model up, where one was chosen for it.
+            StrongerRows(exchange: exchange, disabled: thinking)
             // Web search is on, and the brain answered: the same question can go to the web instead.
             if exchange.web == nil, exchange.collection == nil, exchange.calendarCheck == nil, exchange.eat == nil, exchange.news == nil, exchange.result?.staysHere != true, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id {
                 Button("Search the web") { Task { await model.searchWeb(for: exchange) } }
@@ -721,7 +724,8 @@ enum AskAttribution {
         guard let brain = exchange.brain else {
             return exchange.pasted ? "Claude's answer, pasted by you. Read on this device." : "Answered by Inglenook"
         }
-        let name = brain.kind.noun
+        // The model by its own name, on the user's own key: "Claude (Anthropic), Sonnet 5.6".
+        let name = [brain.kind.noun, SizeWords.badge(exchange.result?.usage?.model ?? brain.model, brain.kind)].compactMap { $0 }.joined(separator: ", ")
         return exchange.feature == .ask ? name : "\(exchange.feature.name), \(name)"
     }
 

@@ -158,6 +158,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// What brains on the user's own keys have cost by day and by what it was for, and the limits on it (`CostBook`).
     /// Times, tokens and amounts, and never a word of a question. Listed in What Inglenook knows, with Clear (rule 6).
     public var costs: CostBook = .empty
+    /// Choose the model for me (`ModelSizing`): the companies it is on for, the model for each size, and counts by kind of
+    /// job, never a question. Off by default. On this device only. Listed in What Inglenook knows, with Clear (rule 6).
+    public var sizing: ModelSizing = .off
     /// Bills and renewals: what Inglenook adds to a reminder in its due lists, such as the kind, the
     /// price and the notice, by the reminder's identifier. Never its title or date, which stay in
     /// Reminders. No brain sees it. Listed in What Inglenook knows, and deleted once the reminder
@@ -328,7 +331,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI, visitors, wishes
         case family, ownDevices, eventOwnersMissing, seenHere, movement
         case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers, homeLink, aims, stepsTogether
-        case mail, companyLogos, placeWords, costs, firsts, nextWeek, daysThatMatter, books, stories
+        case mail, companyLogos, placeWords, costs, sizing, firsts, nextWeek, daysThatMatter, books, stories
         case house, emailWatch, mornings
     }
 
@@ -399,6 +402,7 @@ public struct Vault: Codable, Sendable, Equatable {
         shield = (try? c.decodeIfPresent(ShieldRules.self, forKey: .shield)) ?? .standard
         placeWords = (try? c.decodeIfPresent(PlaceWords.self, forKey: .placeWords)) ?? .none
         costs = (try? c.decodeIfPresent(CostBook.self, forKey: .costs)) ?? .empty
+        sizing = (try? c.decodeIfPresent(ModelSizing.self, forKey: .sizing)) ?? .off
         // A note this build can't read is dropped, not the rest.
         due = ((try? c.decodeIfPresent([String: Lenient<DueExtras>].self, forKey: .due)) ?? [:]).compactMapValues(\.value)
         // Not lenient: with a lock that can't be read, the prices would be lost without a word.
@@ -488,10 +492,13 @@ public struct Vault: Codable, Sendable, Equatable {
         brainModels[kind.rawValue] ?? []
     }
 
+    static let mostOffered = 50
+
     /// Keeps the models a provider listed, so each feature can offer them. Only names.
     public mutating func setOfferedModels(_ models: [String], for kind: BrainKind) {
         guard !kind.runsOnAppleModels else { return }
-        brainModels[kind.rawValue] = models.isEmpty ? nil : Array(models.prefix(50))
+        if !models.isEmpty { sizing.forgetMissing(kind) }
+        brainModels[kind.rawValue] = models.isEmpty ? nil : Array(models.prefix(Self.mostOffered))
     }
 
     /// A new install: every connector off, the on-device brain, nothing stored.
@@ -664,6 +671,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.webSearch.agreedAt = nil
         copy.webSearch.searchesToday = 0
         copy.costs = costs.forAnotherDevice
+        copy.sizing = sizing.forAnotherDevice
         return copy
     }
 
@@ -689,6 +697,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.movement = movement
         next.homeLayout = homeLayout
         next.costs = costs.restoring(copy.costs)
+        next.sizing = sizing.restoring(copy.sizing)
         next.foodLog = foodLog
         next.healthPlan = healthPlan
         next.aims = next.aims.keepingChoices(of: aims)

@@ -42,6 +42,7 @@ extension WhatWasSent {
     /// What went for one answer, from what the app saw happen, and what it cost. A child isn't told of money.
     @MainActor init(_ exchange: AppModel.Exchange, _ result: AppModel.AskResult, asker: CostAsker) {
         var sent = Self.sent(for: exchange, result)
+        if let line = exchange.sized.flatMap(SizeWords.chose) { sent.lines.append(line) }
         if asker != .child { sent.cost = CostWords.answer(result.spent) }
         self = sent
     }

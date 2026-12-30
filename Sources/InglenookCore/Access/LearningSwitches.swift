@@ -26,6 +26,8 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
     case house
     /// Authors someone gives four stars or more, offered for their own likes (`BookHabits`).
     case books
+    /// How often a stronger model was asked for, by kind of job, to offer a bigger start (`ModelSizing`).
+    case modelSizes
 
     /// Who a fact was learned from, given who proposed it. An email wins over everything else.
     public init(proposer: Proposer, fromMail: Bool) {
@@ -55,6 +57,7 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
         case .visits: "People who visit"
         case .house: "What the house runs out of"
         case .books: "My books"
+        case .modelSizes: "Asking for a stronger model"
         }
     }
 
@@ -74,6 +77,7 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
         case .visits: "their visits"
         case .house: "how often you bought it"
         case .books: "the stars you gave"
+        case .modelSizes: "how often you asked for a stronger model"
         }
     }
 

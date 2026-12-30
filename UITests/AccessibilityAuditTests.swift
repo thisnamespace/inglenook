@@ -2193,6 +2193,37 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Choose the model for me (30 Dec 2026): on, off as anyone finds it, and with no key; the Brain screen's row, the
+    /// line in Spending, What Inglenook knows and, in a Debug build, Check sizes; at both sizes (`SizeSeed`).
+    @MainActor
+    func testChoosingTheModelPassesTheAudit() throws {
+        var findings: [String] = []
+        let on = ["-InglenookSeedSizes", "on"]
+        let shown: [(screen: String, name: String, seed: [String])] = [
+            ("modelsizes", "Choosing the model", on), ("modelsizes", "Choosing the model, off", ["-InglenookSeedSizes", "off"]),
+            ("modelsizes", "Choosing the model, no key", []), ("sizecheck", "Check sizes", []),
+            ("brain", "Brain, with a model chosen", on), ("spending", "Spending, with a model chosen", on), ("knows", "Known, with sizes", on)
+        ]
+        for (screen, name, seed) in shown {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookOpenSettings", screen] + seed
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                closeSidebarOverContent(app)
+                settle(app)
+                if screen == "knows" {
+                    XCTAssertTrue(reveal(app.buttons["Clear what is kept about choosing a model"].firstMatch, in: app, below: true, reach: 16),
+                                  "The counts aren't in What Inglenook knows")
+                }
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// The sheet that asks before something on another screen goes past today's share.
     @MainActor
     func testTheSpendingStopPassesTheAudit() throws {

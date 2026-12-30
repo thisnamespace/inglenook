@@ -537,6 +537,7 @@ struct BrainSettingsView: View {
             }
             .lookRows()
 
+            ModelChoosingLinkSection()
             SpendingLinkSection()
 
             // No card here of what the brain gives and risks: the two footers above say it, and the
@@ -792,7 +793,8 @@ struct FeatureBrainView: View {
     private var footer: String {
         let others = BrainKind.allCases.filter { $0.needsAPIKey && model.brainKey(for: $0) == nil }
         let more = others.isEmpty ? "" : " To offer another brain here, add its key in Settings, Brain."
-        return "Choosing another brain starts a new conversation, so nothing said before goes to it. What it sees is set in Settings, Connections." + more
+        let chosen = model.vault.isSized(feature) ? " Inglenook is choosing the model here. The one ticked answers when a size isn't to be had." : ""
+        return "Choosing another brain starts a new conversation, so nothing said before goes to it. What it sees is set in Settings, Connections." + chosen + more
     }
 
     /// A choice that wraps at large text, with a tick on the one chosen.
@@ -1635,6 +1637,7 @@ struct KnowsView: View {
             DaysKnownSection()
             PlaceWordsKnownSection()
             CostsKnownSection()
+            SizesKnownSection()
             EventOwnersKnownSection()
             BillsKnownSection()
             MoneyMonthsKnownSection()

@@ -219,7 +219,7 @@ final class BrainFlowTests: FlowTestCase {
         XCTAssertTrue(find(text(containing: "Add reminder: \(waits)")), "The cloud brain's change is not waiting under the answer.")
         XCTAssertTrue(app.buttons["Confirm"].firstMatch.exists, "A cloud brain's change has no Confirm.")
         XCTAssertFalse(text(containing: "Done without asking").exists, "A cloud brain's change ran without being allowed to.")
-        XCTAssertTrue(text(containing: "Claude (Anthropic) \u{00B7} Leaves this device: api.anthropic.com").exists, "The answer doesn't say where the question went.")
+        XCTAssertTrue(text(containing: "Claude (Anthropic), Sonnet 5.6 \u{00B7} Leaves this device: api.anthropic.com").exists, "The answer doesn't say where the question went.")
         snap("A cloud brain's change waits")
         open("To do")
         XCTAssertFalse(app.buttons["Mark \(waits) as done"].exists, "The reminder was added before Confirm.")

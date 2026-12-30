@@ -113,6 +113,10 @@ final class AppModel {
         var removed: [ShieldDetail] = []
         /// What it cost on the user's own key, for its badge and the conversation's limit (`CostBook`).
         var spent = CostSum()
+        /// What the answer used and the model that wrote it, on the user's own key. In memory only.
+        var usage: AnswerUsage?
+        /// A small model said it needs a bigger one, before writing anything (`HandUp`).
+        var needsBigger = false
 
         /// Notes a change `ActionValidator` refused, with the source to change if a grant is why.
         mutating func refuse(_ reason: String, changeIn source: ConnectorID?) {
@@ -270,6 +274,8 @@ final class AppModel {
         var cost: CostTurn?
         /// Said once a day under an answer: how much of today's share is used.
         var costNote: String?
+        /// The model chosen for it, with Choose the model for me (`AppModel+Sizes.swift`). In memory only.
+        var sized: SizedBrain?
     }
 
     /// The consent sheet waiting for an answer, before the first send to a brain off the device.
@@ -409,6 +415,7 @@ final class AppModel {
             if EatSeed.isOn { vault = EatSeed.vault(vault) }
             // "-InglenookSeedSpending over" is Claude on an invented key with today's share used (`CostSeed`).
             if CostSeed.isOn { vault = CostSeed.vault(vault) }
+            if SizeSeed.isOn { vault = SizeSeed.vault(vault) }
             // "-InglenookAnswered calendars,reminders" takes those walk-through questions as
             // answered with what is set, to see a tab as it is after the walk-through.
             if let flag = arguments.firstIndex(of: "-InglenookAnswered"), flag + 1 < arguments.count {
@@ -1869,11 +1876,13 @@ final class AppModel {
              spoken: Bool = false, handedOver: Bool = false, picksUp: Bool = true) async {
         let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        let settings = brain ?? self.brain(for: feature)
+        var settings = brain ?? self.brain(for: feature)
         // "Hey Mary, what's on?" is a question for the assistant, not about someone called Mary.
         let asked = AssistantName.removingAddress(from: text, name: vault.app.assistantName)
         // "Yes, carry on", to a question waiting at a spending limit.
         if feature == .ask, brain == nil, !handedOver, await answersCost(asked, spoken: spoken) { return }
+        // "Think harder about that": the same question, to the next model up.
+        if feature == .ask, brain == nil, !handedOver, await thinksHarder(asked, shown: text, from: way, spoken: spoken) { return }
         // "Yes", "no" or "the first one", to what Inglenook has just offered.
         if feature == .ask, brain == nil, await answerOffer(asked, shown: text, from: way, spoken: spoken, handedOver: handedOver) { return }
         startThread(from: way, question: text, feature: feature, handedOver: handedOver)
@@ -1950,6 +1959,13 @@ final class AppModel {
         // A spending limit, looked at before anything goes. The question waits in the thread with the ways on.
         let history = aboutBooks ? [] : conversation.history(brain: settings.kind, policy: policy, aboutHealth: aboutHealth)
         let guess = CostEstimate.question(characters: asked.count + history.reduce(0) { $0 + $1.text.count })
+        // Choose the model for me: another model of the same company at most, so who is asked and what it sees are as they were.
+        let sized = await sizedBrain(for: asked, feature: feature, tapped: brain, history: history, guess: guess, handedOver: handedOver)
+        guard state == .unlocked else { return }
+        if let sized {
+            settings = sized.settings
+            nameBrain(sized, for: exchange.id)
+        }
         if holdsForCost(settings, guess: guess, turn: exchange.id, waiting: .question(text, feature: feature, brain: brain, handedOver: handedOver),
                         spoken: spoken) { return }
         let mark = SendMark()
@@ -1957,11 +1973,18 @@ final class AppModel {
             // Earlier turns go only to the brain they were said to: another brain starts afresh.
             // Only words typed or said in Ask are the user's own question: not Siri's, a Shortcut's
             // or a screen's such as Break this down, whose price goes as a label (rule 4).
-            var result = try await ask(asked, feature: feature, using: settings,
-                                       history: history,
-                                       consentFrom: .ask, mustConfirm: handedOver, typed: feature == .ask && !handedOver,
-                                       aboutHealth: aboutHealth, aboutBooks: aboutBooks, sendMark: mark,
-                                       progress: { [weak self] words in self?.write(words, for: exchange.id, spoken: spoken) })
+            let answered = try await askSized(sized, settings, turn: exchange.id, guess: guess) { settings, handsUp in
+                try await ask(asked, feature: feature, using: settings,
+                              history: history,
+                              consentFrom: .ask, mustConfirm: handedOver, typed: feature == .ask && !handedOver,
+                              aboutHealth: aboutHealth, aboutBooks: aboutBooks, sendMark: mark, handsUp: handsUp,
+                              progress: { [weak self] words in self?.write(words, for: exchange.id, spoken: spoken) })
+            } holds: { settings in
+                holdsForCost(settings, guess: guess, turn: exchange.id, waiting: .question(text, feature: feature, brain: settings, handedOver: handedOver),
+                             spoken: spoken)
+            }
+            // It waits at a spending limit, with the ways on under it.
+            guard var result = answered else { return }
             // A refused change never sits under the brain saying it was made ("Adding it now.").
             result.reply = RefusedChangeWords.reply(
                 result.reply, refused: result.refused.count,
@@ -1971,6 +1994,7 @@ final class AppModel {
             exchanges[index].result = result
             exchanges[index].partial = nil
             exchanges[index].costNote = result.spent.uses > 0 ? quietCostLine(settings.kind) : nil
+            noteSize(of: exchanges[index])
             // One about their books is told to no brain again, not even as history.
             if !result.staysHere { conversation.record(question: asked, reply: result.reply, brain: settings.kind, policy: policy, sawHealth: result.sawHealth) }
             threadTouchedAt = Date()
@@ -1987,14 +2011,16 @@ final class AppModel {
                 exchanges[index].partial = nil
                 return
             }
-            let reason = error is ConsentError ? error.localizedDescription : BrainRouting.reason(error, brain: settings)
+            // The model that was asked last, where one was chosen.
+            let tried = exchanges[index].brain ?? settings
+            let reason = error is ConsentError ? error.localizedDescription : BrainRouting.reason(error, brain: tried)
             exchanges[index].error = reason
             exchanges[index].partial = nil
             exchanges[index].stoppedByShield = error is CloudShieldStop
             exchanges[index].triedHost = mark.host
             // Never switched without asking: the other brains set up are offered, one tap each. The phone's own
             // may be had with a word.
-            let others = alternatives(after: error, tried: settings)
+            let others = alternatives(after: error, tried: tried)
             exchanges[index].alternatives = others
             let instead = offerPhonesAI(for: exchanges[index], others: others).map { " " + $0 } ?? ""
             if spoken { AnswerSpeaker.shared.speak("That didn't work. \(reason)\(instead)", voice: vault.voice, plainly: true) }
@@ -2031,6 +2057,13 @@ final class AppModel {
         exchanges[index].calendarCheck = calendarCheck
         doing(nil)
         threadTouchedAt = Date()
+    }
+
+    /// The model chosen for a turn, so its badge names the one that answered.
+    func nameBrain(_ sized: SizedBrain, for id: Exchange.ID) {
+        guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
+        exchanges[index].brain = sized.settings
+        exchanges[index].sized = sized
     }
 
     /// The dinners under a turn, as they are offered, chosen and taken back.
@@ -2413,13 +2446,15 @@ final class AppModel {
     /// - Parameter withMealGoal: from Ask for meal ideas, the one question a health plan's goal may go with.
     /// - Parameter what: what its cost is counted under, when that isn't the feature's own name. The caller looks
     ///   at the limits first (`agreeCost`, `holdsForCost`): this only counts.
+    /// - Parameter handsUp: this is the small one of a company's models, and may say it needs a bigger one (`HandUp`).
+    ///   The result then says so and holds nothing else.
     /// - Parameter progress: given the words that may show so far, with names put back, as the answer
     ///   is written. Changes are never in it: they are read from the whole answer below.
     func ask(_ question: String, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
              fromSkill skill: Skill? = nil, history: [ConversationTurn] = [],
              consentFrom origin: ConsentOrigin? = nil, mustConfirm: Bool = false,
              ownThreadSawOthers: Bool? = nil, typed: Bool = false, aboutHealth: Bool = false, aboutBooks: Bool = false, withMealGoal: Bool = false, sendMark: SendMark? = nil,
-             costing what: CostFeature? = nil, progress: ((String) -> Void)? = nil) async throws -> AskResult {
+             handsUp: Bool = false, costing what: CostFeature? = nil, progress: ((String) -> Void)? = nil) async throws -> AskResult {
         let feature = skill != nil ? .skills : feature
         let settings = brain ?? self.brain(for: feature)
         let kind = settings.kind
@@ -2485,7 +2520,8 @@ final class AppModel {
         // Profiles is at Everything on the user's own key (rule 8). The names are put back below.
         let mask = NameMask.forBrain(kind, policy: vault.policy, profiles: vault.profiles, people: vault.people,
                                      visitors: vault.visitors.people.map(\.name))
-        let system = [mask?.masking(instructions) ?? instructions, shielded?.note, showsHealth ? MovementBrief.manner : nil, showsBooks ? BookBrief.manner : nil]
+        let system = [mask?.masking(instructions) ?? instructions, shielded?.note, showsHealth ? MovementBrief.manner : nil,
+                      showsBooks ? BookBrief.manner : nil, handsUp ? HandUp.note : nil]
             .compactMap { $0 }.joined(separator: "\n\n")
         // The goal's words are fixed, with no name or detail in them, so they go exactly as the sheet showed them.
         let user = [mask?.masking(asked) ?? asked, goalNote?.text].compactMap { $0 }.joined(separator: "\n\n")
@@ -2544,7 +2580,11 @@ final class AppModel {
                 result.sentTo = scripted.host
                 reply = scripted.reply
                 // What an answer of this size would have used, so a flow can see it counted.
-                if let counting { result.spent = count(AnswerUsage(input: 20_000, output: 1_000, model: settings.model), from: counting) }
+                if let counting {
+                    let usage = AnswerUsage(input: 20_000, output: 1_000, model: settings.model)
+                    result.spent = count(usage, from: counting)
+                    result.usage = usage
+                }
             } else {
                 // The guard refuses before anything goes, so the mark is set only once it has passed.
                 if let url = request.url, (try? networkGuard.check(url)) != nil { sendMark?.host = url.host }
@@ -2570,6 +2610,8 @@ final class AppModel {
                         throw error
                     }
                     result.spent = count(stream, from: counting)
+                    if counting != nil { result.usage = stream.usage.used(written: stream.text, request: request.httpBody) }
+                    result.needsBigger = handsUp && HandUp.isSignal(streamed.whole)
                     result.sentTo = streamed.host
                     reply = BrainReply.parse(streamed.whole)
                     cutOff = stream.cutOff
@@ -2588,6 +2630,8 @@ final class AppModel {
         // Locked while the brain answered: nothing it proposed is queued or run, and nothing of its
         // answer stays in memory. The send is in the Sent log above, or from the next unlock.
         guard stillOpen(mark) else { throw LockedMeanwhile() }
+        // Nothing was written, so there is nothing to show, propose or remember.
+        if result.needsBigger { return result }
         reply = reply.unmasking(labels)
         if showsHealth {
             // Nothing with a Health figure in it goes into an event, a reminder, a message or a fact kept (rule 6).
