@@ -22,7 +22,7 @@ Each rule keeps its number: code comments and tests cite them. Rules 1, 6 and 10
    - **Apple's own services**, reached by the system and not by Inglenook: iCloud, device to device, Apple Maps, Apple Weather, Private Cloud Compute, Apple Health.
    - **A provider's own API**, with the user's key.
    - **The user's home network**, at an address they typed, or that their own home's code gave and they said yes to, reached at home or over their own private network, such as Tailscale (Michael's decision, 26 Dec 2026). An adult's linked phone may also control what the home lists for it (Michael's decision, 30 Dec 2026).
-   - **A public look-up**: a named public service that is sent only the thing looked up, such as a barcode, and nothing about the user or the family.
+   - **A public look-up**: a named public service that is sent only the thing looked up, such as a barcode, and nothing about the user or the family. It also covers a shop's or maker's own page for a product picture: each site is off until the user ticks it by name, once, and is sent only the address of its page and picture (Michael's decision, 30 Dec 2026).
 
    A channel passes only if it is one of these, starts off, is named in its source's row of the README's table ("What it reads, writes and sends"), and every send Inglenook starts is listed in the Sent log. `ConnectorManifest` and that table are the list of channels. Five notes:
    - Apple's frameworks (MapKit, WeatherKit, Private Cloud Compute) make their own requests, so they pass no `NetworkGuard` host. List each lookup in the Sent log instead.
