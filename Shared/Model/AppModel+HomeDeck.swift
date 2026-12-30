@@ -132,7 +132,11 @@ extension AppModel {
             cards.append(HomeCard(.aside(.occasions), when == .tomorrow ? .needsYouToday : .worthKnowing, when: when, reason: "A day to get ready for"))
         }
         if let ran = skillResultsShown.map(\.ran).max() { cards.append(HomeCard(.aside(.skills), .worthKnowing, reason: "From your skills", since: ran)) }
-        if !mail.finds.isEmpty { cards.append(HomeCard(.aside(.mailDates), .worthKnowing, reason: "Dates found in your email")) }
+        if savedDetails.waiting > 0 {
+            cards.append(HomeCard(.aside(.mailDates), .needsYouToday, reason: "Something you asked Siri to hand over"))
+        } else if !mail.finds.isEmpty || savedEmails.waiting > 0 {
+            cards.append(HomeCard(.aside(.mailDates), .worthKnowing, reason: "Dates found in your email"))
+        }
         if offersDinnerTonight { cards.append(.dinner(isPlanned: false, now: now, calendar: calendar)) }
         if dinnerToAsk() != nil { cards.append(HomeCard(.aside(.afterDinner), .happeningToday, when: .today, reason: "After dinner")) }
         if outingToAsk(now: now) != nil || likeToOffer != nil || dislikeToOffer != nil {

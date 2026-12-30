@@ -2759,6 +2759,7 @@ final class AccessibilityAuditTests: XCTestCase {
             ("Emails from school and clubs, nobody listed", settings("schoolemails", "-InglenookSeedEmails", "none"), true),
             ("Emails from school and clubs", settings("schoolemails", "-InglenookSeedEmails"), true),
             ("Home with emails waiting", ["-InglenookSeedEmails", "-InglenookConversationFirst", "YES"], false),
+            ("Home with details from Siri waiting", ["-InglenookSeedDetails", "-InglenookConversationFirst", "YES"], false),
             ("News headlines, off", settings("newsheadlines", "-InglenookSeedNews", "off"), true),
             ("News headlines", settings("newsheadlines", "-InglenookSeedNews"), true),
             ("Then play, empty", settings("thenplay", "-InglenookSeedNews", "off"), true),

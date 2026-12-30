@@ -335,5 +335,15 @@ struct InglenookShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Check-in done",
             systemImageName: "checkmark.circle")
+        #if os(iOS)
+        AppShortcut(
+            intent: AddDetailsIntent(),
+            phrases: [
+                "Add details to \(.applicationName)",
+                "Give \(.applicationName) some details"
+            ],
+            shortTitle: "Add details",
+            systemImageName: "text.badge.plus")
+        #endif
     }
 }

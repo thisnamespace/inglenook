@@ -26,6 +26,8 @@ public struct CaptureDraft: Codable, Sendable, Equatable, Identifiable {
     /// What the words around it ask for: what to wear, bring, pay or sign, when to be there and where. Nil on a
     /// draft kept by an older version, and when they ask for nothing.
     public var details: DayDetails?
+    /// Siri or a Shortcut gave each field (`SavedDetails`), so it can be an event or a reminder. Nil for anything else.
+    public var handedOver: Bool?
 
     public var id: String { "\(kind.rawValue)|\(title.lowercased())|\(start.timeIntervalSince1970)" }
 

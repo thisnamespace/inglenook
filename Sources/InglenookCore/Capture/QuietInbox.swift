@@ -22,6 +22,7 @@ import Crypto
 // - An email from an Email automation (`SavedEmail`) is one of the 50 too, under an ending of its own, so it stays
 //   sealed until it is asked for. It is counted in the notification. Emails have at most two in five of the places
 //   (20 of 50), and the oldest gives way when a capture or a payment needs its place.
+// - Details from "Add details to Inglenook" (`SavedDetails`) have an ending of their own too, and share the emails' places.
 //
 // Like `CaptureInbox`, this uses only Foundation and CryptoKit: no vault, no brain, no network.
 
@@ -32,6 +33,7 @@ public enum QuietInbox {
     public static let noticedName = "noticed"
     public static let paymentExtension = "payment"
     public static let emailExtension = "email"
+    public static let detailsExtension = "details"
     public static let missedPaymentsName = "missed-payments"
 
     /// How much it may hold and for how long. The app writes the user's choice where the action can
@@ -65,7 +67,7 @@ public enum QuietInbox {
 
         enum CodingKeys: String, CodingKey { case maxItems, days, payments }
 
-        /// The most of `maxItems` that may be emails: 20 of 50, 8 of 20, 4 of 10.
+        /// The most of `maxItems` that may be emails and details together: 20 of 50, 8 of 20, 4 of 10.
         public var maxEmails: Int { max(maxItems * 2 / 5, 1) }
 
         public var lifetime: TimeInterval { TimeInterval(days) * 24 * 60 * 60 }
@@ -136,13 +138,13 @@ public struct QuietInboxFolder: Sendable {
         return limits
     }
 
-    /// The app writes the user's choice. Lowering it deletes what no longer fits: emails first, and the oldest first.
+    /// The app writes the user's choice. Lowering it deletes what no longer fits: emails and details first, and the oldest first.
     public func setLimits(_ limits: QuietInbox.Limits, now: Date) throws {
         try FileManager.default.createDirectory(at: capture.root, withIntermediateDirectories: true)
         // Readable while the phone is locked, since an action may run then.
         try CaptureInboxFolder.write(try JSONEncoder().encode(limits), to: settingsURL, whileLocked: true)
         deleteExpired(now: now)
-        for file in oldestFirst(emailsWaiting()).dropLast(min(limits.maxEmails, max(limits.maxItems - ownWaiting, 0))) {
+        for file in oldestFirst(othersWaiting()).dropLast(min(limits.maxEmails, max(limits.maxItems - ownWaiting, 0))) {
             try? FileManager.default.removeItem(at: file.url)
         }
         let files = oldestFirst(waiting() + paymentsWaiting())
@@ -171,19 +173,25 @@ public struct QuietInboxFolder: Sendable {
     /// Emails. Counted without being opened.
     public func emailsWaiting() -> [(url: URL, created: Date)] { sealed(QuietInbox.emailExtension) }
 
+    /// Details from Siri or a Shortcut. Counted without being opened.
+    public func detailsWaiting() -> [(url: URL, created: Date)] { sealed(QuietInbox.detailsExtension) }
+
+    /// Emails and details, which share their places.
+    func othersWaiting() -> [(url: URL, created: Date)] { emailsWaiting() + detailsWaiting() }
+
     /// Captures and payments: what the person saved themselves.
     var ownWaiting: Int { waiting().count + paymentsWaiting().count }
 
     /// Everything the limit is on.
-    var everythingWaiting: Int { ownWaiting + emailsWaiting().count }
+    var everythingWaiting: Int { ownWaiting + othersWaiting().count }
 
     private func oldestFirst(_ files: [(url: URL, created: Date)]) -> [(url: URL, created: Date)] { files.sorted { $0.created < $1.created } }
 
-    /// Makes a place for one more capture or payment: the oldest emails give way, and are counted as missed.
+    /// Makes a place for one more capture or payment: the oldest emails and details give way, and are counted as missed.
     func makePlace(within limits: QuietInbox.Limits) {
         let tooMany = everythingWaiting + 1 - limits.maxItems
         guard tooMany > 0 else { return }
-        for file in oldestFirst(emailsWaiting()).prefix(tooMany) where (try? FileManager.default.removeItem(at: file.url)) != nil {
+        for file in oldestFirst(othersWaiting()).prefix(tooMany) where (try? FileManager.default.removeItem(at: file.url)) != nil {
             countMissed(in: missedURL)
         }
     }
@@ -208,7 +216,7 @@ public struct QuietInboxFolder: Sendable {
     public func deleteExpired(now: Date) -> Int {
         let limits = limits()
         var deleted = 0
-        for file in waiting() + emailsWaiting() where isExpired(file.created, now: now, limits: limits) {
+        for file in waiting() + othersWaiting() where isExpired(file.created, now: now, limits: limits) {
             if (try? FileManager.default.removeItem(at: file.url)) != nil { deleted += 1 }
         }
         // A payment that goes unread is counted, since a month would look smaller than it was.
@@ -277,7 +285,7 @@ public struct QuietInboxFolder: Sendable {
     public func noticeIfDue(now: Date, calendar: Calendar = .current) -> String? {
         deleteExpired(now: now)
         let last = (try? String(contentsOf: noticedURL, encoding: .utf8)).flatMap { TimeInterval($0) }.map(Date.init(timeIntervalSince1970:))
-        guard let text = QuietInbox.notice(waiting: waiting().count + emailsWaiting().count, lastNoticed: last, now: now, calendar: calendar) else { return nil }
+        guard let text = QuietInbox.notice(waiting: waiting().count + othersWaiting().count, lastNoticed: last, now: now, calendar: calendar) else { return nil }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? CaptureInboxFolder.write(Data(String(now.timeIntervalSince1970).utf8), to: noticedURL, whileLocked: true)
         return text

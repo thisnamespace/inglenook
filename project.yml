@@ -151,6 +151,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.inglenook
         CODE_SIGN_ENTITLEMENTS: Platforms/iOS/Inglenook.entitlements
+        # Empty unless Config/Local.xcconfig switches Siri's own filling of "Add details" on (AddDetailsIntent.swift).
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(INGLENOOK_SIRI_DETAILS)
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: YES
