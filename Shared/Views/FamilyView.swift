@@ -226,7 +226,6 @@ private struct FamilyMemberSections: View {
     @State private var gettingInvite = false
     /// Said under the button, where the person is looking.
     @State private var inviteProblem: String?
-    @State private var ready: FamilyInvite?
     #endif
     @State private var childName = ""
     /// Children in People, and people on the list to match, whose tick was taken off.
@@ -433,9 +432,6 @@ private struct FamilyMemberSections: View {
                 FooterText(Self.inviteFooter)
             }
             .lookRows()
-            .sheet(item: $ready) { invite in
-                FamilyShareSheet(invite: invite) { problem = $0 }.ignoresSafeArea()
-            }
         }
     }
 
@@ -444,7 +440,10 @@ private struct FamilyMemberSections: View {
         problem = nil
         inviteProblem = nil
         switch await model.prepareFamilyInvite() {
-        case .success(let invite): ready = invite
+        case .success(let invite):
+            if !FamilyShareSheet.present(invite, failed: { inviteProblem = $0 }) {
+                inviteProblem = "Inglenook couldn't open iOS's sharing sheet. Try again."
+            }
         case .failure(let why): inviteProblem = why.words
         }
         gettingInvite = false
