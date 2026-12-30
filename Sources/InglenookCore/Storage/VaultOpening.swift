@@ -59,7 +59,7 @@ enum VaultLoss {
         "profiles": "People", "memory": "What Inglenook knows", "checkIns": "Check-ins", "skills": "Skills", "stars": "Stars", "stickers": "Stickers",
         "meals": "Meals", "outings": "Days out", "gifts": "Gift ideas", "visitors": "People who visit", "collections": "Collections",
         "due": "Bills and renewals", "conversations": "Past conversations", "family": "Family", "ownDevices": "Your devices",
-        "moneyMonths": "Monthly totals and budgets"
+        "moneyMonths": "Monthly totals and budgets", "homeLink": "Your home"
     ]
 
     /// The sections with something in the file that isn't in the vault as it was read.

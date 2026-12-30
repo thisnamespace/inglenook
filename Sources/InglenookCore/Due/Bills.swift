@@ -136,7 +136,7 @@ public enum PassportCheck {
     static let monthsWanted = 6
     private static let travel = "\\b(flights?|fly(?:ing)?|airport|holiday|villa|cruise|eurostar|ferry|trip to|abroad|check[- ]?in)\\b"
     /// School and bank holidays are not trips.
-    private static let notTravel = "\\b(school|bank|half[- ]term|inset|public|christmas|easter|summer) holidays?\\b"
+    static let notTravel = "\\b(school|bank|half[- ]term|inset|public|christmas|easter|summer) holidays?\\b"
 
     static func isTrip(_ event: FamilyEvent) -> Bool {
         !event.cancelled && !event.declined

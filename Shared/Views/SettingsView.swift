@@ -47,7 +47,8 @@ struct ConnectionsView: View {
     var body: some View {
         Form {
             ForEach(Kind.allCases, id: \.self) { group in
-                let sources = ConnectorManifest.all.filter { Self.group(of: $0) == group }
+                // The link with the home isn't named at all while this build hides it.
+                let sources = ConnectorManifest.all.filter { Self.group(of: $0) == group && ($0.id != .homeLink || HomeLink.isShown) }
                 if !sources.isEmpty {
                     Section {
                         ForEach(sources) { manifest in
@@ -81,6 +82,8 @@ struct ConnectionsView: View {
     }
 
     private static func group(of manifest: ConnectorManifest) -> Kind {
+        // Listed only where it can be linked, so never as coming later.
+        if manifest.id == .homeLink { return .beyond }
         if manifest.status == .planned { return .later }
         // A source with a host, or that reaches the user's own network, goes off the device.
         if !manifest.hosts.isEmpty || manifest.userSuppliedHost { return .beyond }
@@ -122,6 +125,7 @@ struct ConnectionsView: View {
         case .ownDevices: "laptopcomputer.and.iphone"
         case .newStickers: "paintbrush"
         case .placeSorting: "tag"
+        case .homeLink: "house.and.flag"
         }
     }
 }
@@ -266,6 +270,8 @@ struct SettingsView: View {
                     SectionHeader("Family")
                 }
                 .lookRows()
+
+                if HomeLink.isShown { HomeLinkSettingsSection() }
 
                 Section {
                     NavigationLink {
@@ -442,7 +448,8 @@ struct SettingsView: View {
         return on == 0 ? "All off" : "\(on) on"
     }
 
-    private var allowedHosts: [String] { model.vault.networkGuard.allowedHosts.sorted() }
+    /// The linked home is one more, though its guard is its own.
+    private var allowedHosts: [String] { model.vault.networkGuard.allowedHosts.union(model.vault.homeLinkGuard.allowedHosts).sorted() }
 }
 
 struct BrainSettingsView: View {
@@ -899,6 +906,8 @@ struct ConnectorView: View {
             NewStickersView()
         } else if manifest.id == .placeSorting {
             PlaceSortingView(places: [], payments: []) { _ in }
+        } else if manifest.id == .homeLink {
+            HomeLinkView()
         } else {
             standard
         }
@@ -1543,6 +1552,7 @@ struct KnowsView: View {
             FoodPhotosKnownSection()
             HealthPlanKnownSection()
             StickersKnownSection()
+            HomeLinkKnownSection()
 
             if model.vault.gifts != .empty || model.vault.collections != .empty {
                 Section {

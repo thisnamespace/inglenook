@@ -467,6 +467,56 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(find(text(containing: "a green dinosaur")), "The approved sticker isn't in the list.")
     }
 
+    /// The link with the home isn't in a normal build: no row in Settings, and no source in Connections.
+    @MainActor
+    func testTheHomeLinkIsHidden() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookOpenSettings", "connections"])
+        XCTAssertTrue(app.navigationBars["Connections"].waitForExistence(timeout: 8), "Connections didn't open.")
+        XCTAssertTrue(find(button(startingWith: "Home Assistant"), swipes: 12))
+        XCTAssertFalse(find(button(startingWith: "Your home"), swipes: 12), "The link with the home shows in Connections.")
+        openSettings()
+        XCTAssertFalse(find(button(startingWith: "Link this phone to your home"), swipes: 12), "The link with the home shows in Settings.")
+    }
+
+    /// Linking: whose home it is comes first, then a yes, then nothing goes until something is chosen, and what
+    /// goes can be read first. The home is played on this device, so nothing is sent.
+    @MainActor
+    func testAHomeIsLinkedAndUnlinked() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookHomeLink", "YES", "-InglenookSeedHomeOffer", "-InglenookOpenSettings", "homelink"])
+        let use = app.buttons["Use this code"].firstMatch
+        XCTAssertTrue(find(use), "There is nowhere to paste a code.")
+        use.tap()
+        XCTAssertTrue(text(containing: "Seaview").waitForExistence(timeout: 5), "It doesn't say whose home it is.")
+        snap("Is this your home?")
+        app.buttons["home-link-yes"].firstMatch.tap()
+        XCTAssertTrue(text(containing: "Linked to").waitForExistence(timeout: 10), "It didn't link.")
+        let meals = app.switches["Meals"].firstMatch
+        XCTAssertTrue(find(meals, swipes: 8))
+        XCTAssertEqual(meals.value as? String, "0", "Meals starts on.")
+        meals.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        snap("Choosing what to send")
+        reach(app.buttons["See exactly what goes"].firstMatch)
+        XCTAssertTrue(find(text(containing: "Cottage pie")), "The meals aren't in what goes.")
+        XCTAssertFalse(text(containing: "Feed the fish").exists, "A chore goes that wasn't chosen.")
+        snap("Exactly what goes")
+        goBack()
+        reach(app.buttons["Unlink this phone"].firstMatch)
+        app.buttons["Unlink"].firstMatch.tap()
+        XCTAssertTrue(text(containing: "has deleted what this phone sent").waitForExistence(timeout: 10), "It didn't unlink.")
+    }
+
+    /// What was ticked off at home is ticked here, and what was added there waits for a yes (rule 4).
+    @MainActor
+    func testTicksFromHomeComeInAndTheRestWaits() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookHomeLink", "YES", "-InglenookSeedHomeLink", "-InglenookOpenSettings", "homelink"])
+        XCTAssertTrue(text(containing: "Ticked off at home: Bread").waitForExistence(timeout: 15), "The tick at home didn't come in.")
+        let add = app.buttons["Add Oat milk"].firstMatch
+        XCTAssertTrue(find(add), "What was added at home doesn't wait for a yes.")
+        snap("Asked for at home")
+        add.tap()
+        XCTAssertTrue(add.waitForNonExistence(timeout: 5), "It is still asked for after a yes.")
+    }
+
     /// Calendars on, an event added by hand, changed, then deleted with its second tap.
     @MainActor
     func testAddChangeAndDeleteAnEvent() throws {

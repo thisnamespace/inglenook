@@ -1813,6 +1813,34 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// The link with the home (29 Dec 2026), which a normal build hides: not linked, asked whether it is your home,
+    /// linked, and what goes, at both sizes. The home is played on the device, so nothing is sent.
+    @MainActor
+    func testHomeLinkPassesTheAudit() throws {
+        var findings: [String] = []
+        for (screen, seed, name) in [("homelink", [], "Link this phone"), ("homelink", ["-InglenookSeedHomeOffer"], "Is this your home?"),
+                                     ("homelink", ["-InglenookSeedHomeLink"], "Your home, linked"), ("homelinknext", ["-InglenookSeedHomeLink"], "Exactly what goes"),
+                                     ("homelinknext", ["-InglenookSeedHomeLink", "-InglenookSeedQuiet"], "Exactly what goes, a quiet week")] as [(String, [String], String)] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookHomeLink", "YES", "-InglenookOpenSettings", screen] + seed
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                closeSidebarOverContent(app)
+                if seed.contains("-InglenookSeedHomeOffer") {
+                    tapWhenVisible(app.buttons["Use this code"].firstMatch, in: app)
+                    XCTAssertTrue(app.buttons["home-link-yes"].firstMatch.waitForExistence(timeout: 5), "The code wasn't read.")
+                }
+                settle(app)
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// The home screen's day (29 Dec 2026), with a full day, at both sizes.
     @MainActor
     func testHomeDayPassesTheAudit() throws {

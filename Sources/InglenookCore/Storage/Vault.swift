@@ -195,6 +195,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// The family this device joined, and what it shares (stage 3, switched off in this build).
     /// Nil until a family is started or joined. This device's own: a copy never carries it.
     public var family: FamilyState?
+    /// The link with the family's own Home Assistant (`HomeLinkState`), hidden in this build. Nil until a
+    /// home is linked. This device's own: a copy never carries its keys. Listed in What Inglenook knows (rule 6).
+    public var homeLink: HomeLinkState?
     /// This person's own devices kept in step through their own iCloud (stage 3, switched off in
     /// this build). Nil until switched on. This device's own: a copy never carries it.
     public var ownDevices: OwnDeviceState?
@@ -271,7 +274,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, pictureKey, unusedPictures, unreadSections, dueMissing, shield, outings
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI, visitors
         case family, ownDevices, eventOwnersMissing, seenHere, movement
-        case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers
+        case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers, homeLink
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -359,6 +362,7 @@ public struct Vault: Codable, Sendable, Equatable {
         healthPlan = (try? c.decodeIfPresent(HealthPlanSettings.self, forKey: .healthPlan)) ?? .off
         family = try? c.decodeIfPresent(FamilyState.self, forKey: .family)
         ownDevices = try? c.decodeIfPresent(OwnDeviceState.self, forKey: .ownDevices)
+        homeLink = try? c.decodeIfPresent(HomeLinkState.self, forKey: .homeLink)
         // A vault saved before there was an owner: whoever Settings, Meals said this device was
         // becomes the owner, so Apple Health stays with the same person.
         let ownerSaved = (try? c.nestedContainer(keyedBy: ProfileBook.CodingKeys.self, forKey: .profiles))?.contains(.owner) ?? false
@@ -558,6 +562,7 @@ public struct Vault: Codable, Sendable, Equatable {
         // suggested until Michael answers): a copy joins again rather than becoming this device.
         copy.family = nil
         copy.ownDevices = nil
+        copy.homeLink = nil
         copy.moneyLock = nil
         copy.pictureKey = nil
         copy.unusedPictures = [:]
@@ -607,6 +612,8 @@ public struct Vault: Codable, Sendable, Equatable {
         next.unreadSections = unreadSections
         next.seenHere = seenHere
         next.ownDevices = ownDevices
+        next.homeLink = homeLink
+        if homeLink != nil { next.policy.set(policy.grant(for: .homeLink), for: .homeLink) }
         // You stay you if your profile came in with the copy. If not, a new "Me" is marked, for the
         // person to pick themselves in Settings, People.
         if let owner = profiles.owner, next.profiles.profile(owner) != nil { next.profiles.owner = owner }

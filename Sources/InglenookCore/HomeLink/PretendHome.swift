@@ -1,0 +1,126 @@
+#if DEBUG
+import Foundation
+
+/// The home's half of the link, played on this device: for the core tests, and for the UI tests' throwaway
+/// vault, where nothing is sent anywhere. Debug builds only. It follows the same rules the real home must.
+public struct PretendHome: Sendable {
+    public struct Phone: Sendable {
+        public var name: String
+        public var keys: HomeLinkPublicKeys
+        public var last: Int
+        public var fridge: HomeLinkFridge?
+    }
+
+    public let keys: HomeLinkKeys
+    public var name: String
+    public var address: String
+    public var code: String
+    public var until: Date
+    public private(set) var phones: [String: Phone] = [:]
+    /// Which phone used the code, which may ask again until it runs out.
+    private var usedBy: String?
+    public private(set) var changes: [HomeLinkChange] = []
+    /// The shopping and chores as the home puts them together from every phone.
+    public private(set) var lines: [String: HomeLinkFridge.Line] = [:]
+    public private(set) var chores: [String: HomeLinkFridge.Chore] = [:]
+    /// Asked for again in the next answer.
+    public var again: [HomeLinkPart] = []
+
+    public init(name: String = "Seaview", address: String = "http://homeassistant.local:8123", code: String = "aW52ZW50ZWQtY29kZQ",
+                until: Date, keys: HomeLinkKeys = .make()) {
+        self.name = name
+        self.address = address
+        self.code = code
+        self.until = until
+        self.keys = keys
+    }
+
+    /// What its QR code holds.
+    public func offer() throws -> String {
+        let mine = try keys.publicKeys()
+        let fields: [String: Any] = ["inglenook": "home-link", "v": HomeLink.version, "name": name, "address": address, "code": code,
+                                     "seal": HomeLinkSeal.text(mine.seal), "sign": HomeLinkSeal.text(mine.sign), "until": HomeLink.stamp(until)]
+        return String(decoding: try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys, .withoutEscapingSlashes]), as: UTF8.self)
+    }
+
+    /// Something someone did at the screen.
+    public mutating func happen(_ what: String, _ itemID: String, at: Date, day: String? = nil, text: String? = nil) {
+        changes.append(HomeLinkChange(number: (changes.last?.number ?? 0) + 1, at: at, what: what, itemID: itemID, day: day, text: text))
+    }
+
+    /// The home's administrator takes a phone's link back.
+    public mutating func forget(_ phone: String) { phones[phone] = nil }
+
+    /// A phone's own answer to one message, or the refusal as `GuardedHTTP` reports it.
+    public mutating func answer(path: String, body: Data, now: Date) throws -> Data {
+        guard let asked = try? JSONDecoder().decode(HomeLinkEnvelope.self, from: body), asked.kind.path == path,
+              let sent = HomeLink.date(asked.t) else { throw Self.refusal(400, "bad_message") }
+        guard asked.v == HomeLink.version else { throw Self.refusal(426, "version") }
+        guard abs(sent.timeIntervalSince(now)) <= 600 else { throw Self.refusal(400, "clock") }
+        if asked.kind == .link { return try link(asked, now: now) }
+        guard var phone = phones[asked.phone] else { throw Self.refusal(403, "not_linked") }
+        guard let plain = try? HomeLinkSeal.open(asked, .toHome, from: phone.keys, with: keys) else { throw Self.refusal(400, "bad_message") }
+        guard asked.n > phone.last else { throw Self.refusal(409, "counter", last: phone.last) }
+        phone.last = asked.n
+        phones[asked.phone] = phone
+        switch asked.kind {
+        case .link:
+            throw Self.refusal(400, "bad_message")
+        case .fridge:
+            guard let fridge = try? JSONDecoder().decode(HomeLinkFridge.self, from: plain) else { throw Self.refusal(400, "bad_message") }
+            take(fridge, from: asked.phone)
+            let accepted: [String: Any] = ["events": fridge.events.count, "meals": fridge.meals.count,
+                                           "chores": fridge.chores.count, "shopping": fridge.shopping.count]
+            let asking = again.map(\.rawValue)
+            again = []
+            return try reply(["accepted": accepted, "at": HomeLink.stamp(now), "again": asking], to: asked, phone.keys, now)
+        case .changes:
+            guard let since = try? JSONDecoder().decode(HomeLinkAsk.Since.self, from: plain) else { throw Self.refusal(400, "bad_message") }
+            let page = changes.filter { $0.number > since.since }.prefix(HomeLinkChanges.most)
+            let last = page.last?.number ?? changes.last?.number ?? 0
+            let list = try JSONSerialization.jsonObject(with: HomeLink.json().encode(Array(page)))
+            return try reply(["changes": list, "last": last, "more": last < (changes.last?.number ?? 0)], to: asked, phone.keys, now)
+        case .leave:
+            phones[asked.phone] = nil
+            lines = [:]
+            chores = [:]
+            return try reply(["deleted": true], to: asked, phone.keys, now)
+        }
+    }
+
+    private mutating func link(_ asked: HomeLinkEnvelope, now: Date) throws -> Data {
+        // The key it is signed with is inside, so it is opened first.
+        guard let plain = try? HomeLinkSeal.unseal(asked, .toHome, with: keys),
+              let ask = try? JSONDecoder().decode(HomeLinkAsk.Link.self, from: plain),
+              let seal = HomeLinkSeal.data(ask.seal), let sign = HomeLinkSeal.data(ask.sign),
+              let theirs = try? HomeLinkPublicKeys(seal: seal, sign: sign),
+              (try? HomeLinkSeal.check(asked, .toHome, from: theirs)) != nil else { throw Self.refusal(400, "bad_message") }
+        guard ask.code == code, now < until, usedBy == nil || usedBy == asked.phone else { throw Self.refusal(403, "code_ended") }
+        if let there = phones[asked.phone] {
+            guard there.keys == theirs else { throw Self.refusal(403, "code_ended") }
+            guard asked.n > there.last else { throw Self.refusal(409, "counter", last: there.last) }
+        }
+        usedBy = asked.phone
+        phones[asked.phone] = Phone(name: ask.phoneName, keys: theirs, last: asked.n, fridge: nil)
+        return try reply(["name": name, "voice": "Ingle", "something_new": [1, 2]], to: asked, theirs, now)
+    }
+
+    /// Events and meals take the place of what the phone sent before; the newest change to a line or chore wins.
+    private mutating func take(_ fridge: HomeLinkFridge, from phone: String) {
+        phones[phone]?.fridge = fridge
+        for line in fridge.shopping where (lines[line.id]?.at ?? "") <= line.at { lines[line.id] = line.gone == true ? nil : line }
+        for chore in fridge.chores where (chores[chore.id]?.at ?? "") <= chore.at { chores[chore.id] = chore.gone == true ? nil : chore }
+        if !fridge.parts.contains(.shopping) { lines = [:] }
+        if !fridge.parts.contains(.chores) { chores = [:] }
+    }
+
+    private func reply(_ fields: [String: Any], to asked: HomeLinkEnvelope, _ phone: HomeLinkPublicKeys, _ now: Date) throws -> Data {
+        let plain = try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys, .withoutEscapingSlashes])
+        return try HomeLink.json().encode(HomeLinkSeal.seal(plain, .toPhone, kind: asked.kind, phone: asked.phone, n: asked.n, at: now, to: phone, by: keys))
+    }
+
+    private static func refusal(_ status: Int, _ code: String, last: Int? = nil) -> BrainError {
+        .provider(status: status, message: last.map { "{\"error\":\"\(code)\",\"last\":\($0)}" } ?? "{\"error\":\"\(code)\"}")
+    }
+}
+#endif
