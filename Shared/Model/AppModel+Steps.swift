@@ -44,12 +44,9 @@ final class StepsSession {
 extension AppModel {
     var stepsSession: StepsSession { .shared }
 
-    /// Where the home carries envelopes for the other adult's phone. Nil until the home link is here, and nothing
-    /// then goes that way.
-    ///
-    /// JOIN: home link. Return a `StepsCarrier` over the linked home (`feat/home-link`), or nil while no home is
-    /// linked. What the home does with an envelope is in the steps part of the home link's contract.
-    var stepsHomeCarrier: (any StepsCarrier)? { nil }
+    /// Where the home carries envelopes for the other adult's phone. Nil while no home is linked or in reach, and
+    /// nothing then goes that way.
+    var stepsHomeCarrier: (any StepsCarrier)? { homeStepsCarrier }
 
     /// Whether this phone may share at all: a build and a switch that allow Family, this phone in one, and an adult's.
     var stepsTogetherOn: Bool {
@@ -170,11 +167,9 @@ extension AppModel {
         let carriers = stepsCarriers(for: replica)
         // Nothing new isn't a call to the home. Nearby is still asked, to try again what it is holding.
         for carrier in carriers where !letters.isEmpty || carrier.name == nearbyName {
+            // Listed as it goes, by what sends it: a phone nearby's by `onSend`, and the home's with every other
+            // message to the home. So each is one line, and never two.
             let taken = try? await carrier.put(letters)
-            // The home's are listed here. One to a phone nearby is listed as it goes (`onSend`).
-            if carrier.name != nearbyName {
-                for letter in letters { logSteps(letter, by: carrier.name, worked: taken?.contains(letter.envelope.mailbox) == true) }
-            }
             // Out of reach: sealed again and tried next time round.
             if taken == nil { stepsSession.offered = nil }
             guard stillOpen(mark) else { return }

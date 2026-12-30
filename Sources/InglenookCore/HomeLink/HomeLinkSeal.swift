@@ -25,6 +25,8 @@ public enum HomeLinkKind: String, Codable, Sendable, CaseIterable {
     /// Controlling the home (30 Dec 2026): what may be controlled, a change that goes straight away, a pass for a
     /// lock, a garage door or the alarm, that change itself, and the automations made here.
     case things, control, ready, secure, automations
+    /// Sealed envelopes left for another adult's phone, and collected (`HomeStepsCarrier`).
+    case steps
 
     public var path: String { "/api/inglenook/phone/\(rawValue)" }
 }
