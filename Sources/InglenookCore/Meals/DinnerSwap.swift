@@ -28,6 +28,14 @@ extension MealBook {
         return picks
     }
 
+    /// As it would be with this dish not planned, so that whoever was having it needs a dinner, and what it uses is in
+    /// again.
+    public func without(_ dish: Dish) -> MealBook {
+        var book = self
+        book.plan.remove(dish: dish.id)
+        return book
+    }
+
     /// Puts another dinner in its place. Nil, and nothing changed, where it can't be.
     public mutating func swapDinner(for idea: DinnerIdea) -> DinnerSwap? {
         guard let old = swappableDinner(on: idea.day) else { return nil }

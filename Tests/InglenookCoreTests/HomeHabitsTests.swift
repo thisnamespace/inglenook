@@ -96,7 +96,9 @@ struct HomeHabitsTests {
 
     @Test("One change a week at most, told once for two days")
     func oneAWeek() throws {
-        var habits = opened(.part(.house), weeks: 0..<4, in: opened(list, weeks: 0..<4))
+        var habits = HomeHabits.empty
+        // Week by week, as it happens: a count from a week still to come is dropped.
+        for week in 0..<4 { habits = opened(.part(.house), weeks: week..<(week + 1), in: opened(list, weeks: week..<(week + 1), in: habits)) }
         habits = settled(habits, on: at(week: 4))
         #expect(habits.learned.count == 1)
         let news = try #require(habits.news(now: at(week: 4), calendar: calendar))

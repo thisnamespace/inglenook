@@ -83,7 +83,7 @@ struct StatementView: View {
                 RegularPaymentsSection(found: work.regular) { naming = BillForm.Subject(found: $0) }
                 if !work.unsorted.isEmpty {
                     Section {
-                        ForEach(work.unsorted.prefix(12)) { PlaceRow(place: $0, sort: sort) }
+                        ForEach(work.unsorted.prefix(12)) { StatementPlaceRow(place: $0, sort: sort) }
                         NavigationLink { PlaceSortingView(places: work.unsorted, payments: work.payments, use: sort) } label: {
                             Label("Ask AI to suggest", systemImage: "sparkles")
                         }
@@ -362,7 +362,7 @@ private struct PlacesView: View {
     var body: some View {
         List {
             Section {
-                ForEach(places) { PlaceRow(place: $0, sort: sort) }
+                ForEach(places) { StatementPlaceRow(place: $0, sort: sort) }
             } footer: {
                 FooterText("Refunds are taken off. This list goes when the statements close. What you keep of them is in Months and budgets.")
             }
@@ -375,7 +375,7 @@ private struct PlacesView: View {
 }
 
 /// One place, what went there and its category, to change.
-private struct PlaceRow: View {
+private struct StatementPlaceRow: View {
     let place: PlaceTotal
     let sort: (String, MoneyCategory) -> Void
 

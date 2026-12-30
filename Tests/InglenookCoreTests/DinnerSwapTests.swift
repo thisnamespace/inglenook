@@ -16,7 +16,7 @@ struct DinnerSwapTests {
         let before = planned
         var book = before
         let old = try #require(book.swappableDinner(on: Eat.today))
-        let idea = try #require(Eat.choices(book, passed: book.picks(of: old)).first)
+        let idea = try #require(Eat.choices(book.without(old), passed: book.picks(of: old)).first)
         #expect(idea.dish.title != "Leek pie")
         let made1 = book.swapDinner(for: idea)
         let swap = try #require(made1)
@@ -28,7 +28,10 @@ struct DinnerSwapTests {
 
     @Test func undoLeavesWhatWasPlannedSince() throws {
         var book = planned
-        let idea = try #require(Eat.choices(book).first { $0.dish.title != "Leek pie" })
+        let old = try #require(book.swappableDinner(on: Eat.today))
+        // With it still on the plan everyone has a dinner, so there is nobody to choose for.
+        #expect(Eat.choices(book).isEmpty)
+        let idea = try #require(Eat.choices(book.without(old)).first { $0.dish.title != "Leek pie" })
         let made2 = book.swapDinner(for: idea)
         let swap = try #require(made2)
         Eat.had(Eat.satay, "2027-01-14", &book)

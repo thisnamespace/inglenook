@@ -269,7 +269,7 @@ extension AppModel {
     /// nothing saved that fits, and never one nobody could check for an allergy.
     func swapTonightsDinner(passing passed: Set<String>, now: Date = Date()) -> (swap: DinnerSwap, picked: String, needsLabels: Bool)? {
         let day = MealDay.stamp(now, calendar: .current)
-        guard let old = meals.swappableDinner(on: day), let idea = dinnerToPick(for: day, passed: passed.union(meals.picks(of: old))) else { return nil }
+        guard let old = meals.swappableDinner(on: day), let idea = dinnerToPick(for: day, instead: old, passed: passed.union(meals.picks(of: old))) else { return nil }
         var swap: DinnerSwap?
         setMeals { swap = $0.swapDinner(for: idea) }
         return swap.map { ($0, idea.pick, MealCheck.allergyMatters(for: [idea.dish], people: mealPeople)) }

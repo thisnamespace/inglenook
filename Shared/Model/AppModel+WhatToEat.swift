@@ -37,15 +37,16 @@ extension AppModel {
     }
 
     /// The best dinners for one evening, up to three.
-    func dinners(for day: String, passed: Set<String> = [], most: Int = 3) -> [DinnerIdea] {
+    /// - Parameter instead: the dinner one of these would take the place of, which is left out of the plan as they are chosen.
+    func dinners(for day: String, instead old: Dish? = nil, passed: Set<String> = [], most: Int = 3) -> [DinnerIdea] {
         let evening = evenings([day])
-        return DinnerPlanner.choices(for: day, most: most, in: meals, people: mealPeople, room: evening.rooms[day], end: evening.ends[day],
+        return DinnerPlanner.choices(for: day, most: most, in: old.map { meals.without($0) } ?? meals, people: mealPeople, room: evening.rooms[day], end: evening.ends[day],
                                      guests: vault.visitors, passed: passed, now: Date(), calendar: .current)
     }
 
     /// One dinner to put on without asking which: never one nobody could check for an allergy.
-    func dinnerToPick(for day: String, passed: Set<String> = []) -> DinnerIdea? {
-        dinners(for: day, passed: passed, most: 50).first { !$0.isUnchecked }
+    func dinnerToPick(for day: String, instead old: Dish? = nil, passed: Set<String> = []) -> DinnerIdea? {
+        dinners(for: day, instead: old, passed: passed, most: 50).first { !$0.isUnchecked }
     }
 
     /// The next evening to choose for.
