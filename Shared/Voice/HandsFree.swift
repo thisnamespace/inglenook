@@ -36,6 +36,9 @@ final class HandsFreeCall {
     private var taken = 0
     /// Drops the answer being thought of or read out. Set by whoever sends.
     var cutOff: (() -> Void)?
+    /// Something said over an answer that is worth stopping it for, such as "Tell me more" over a headline. Without it,
+    /// what you say waits for the end. Set by whoever sends.
+    var cutsIn: ((String) -> Bool)?
     /// The screen is dimmed and the call screen covers the app. `ScreenDimmer` does the dimming.
     var dimmed: Bool { isOn && ScreenDimmer.shared.dimmed }
     /// The microphone, shared with the buttons in Ask's box so they show what's being heard.
@@ -71,7 +74,12 @@ final class HandsFreeCall {
         speech.onHeard = { [weak self] words in self?.heardOver(words) }
         speech.onPause = { [weak self] in
             guard let self else { return }
-            if self.answering { self.keepWhatWasHeard() } else { Task { await self.turnOver() } }
+            guard self.answering else {
+                Task { await self.turnOver() }
+                return
+            }
+            self.keepWhatWasHeard()
+            if let last = self.queue.last, self.cutsIn?(last) == true { Task { await self.interrupt() } }
         }
         // Nothing said: the conversation is over. Not while it is Inglenook's turn.
         speech.onSilence = { [weak self] in
@@ -110,6 +118,7 @@ final class HandsFreeCall {
         queue = []
         send = nil
         cutOff = nil
+        cutsIn = nil
         speech.onPause = nil
         speech.onSilence = nil
         AnswerSpeaker.shared.onFinish = nil

@@ -57,6 +57,12 @@ public struct Vault: Codable, Sendable, Equatable {
     /// The Gmail sign-in and the senders to look out for (`MailAccount`). Empty until the user signs in, and
     /// listed in Settings, Connections, Gmail (rule 6). The sign-in belongs to this device.
     public var mail: MailAccount = .none
+    /// Who to put in the Shortcuts app's Email automation, and when the last email came (`EmailWatch`). No brain
+    /// sees it. Listed in What Inglenook knows (rule 6).
+    public var emailWatch: EmailWatch = .none
+    /// What follows the day in a spoken morning: how many headlines, and the podcasts to play next (`MorningExtras`).
+    /// Never a headline. Listed in What Inglenook knows (rule 6).
+    public var mornings: MorningExtras = .none
     /// Which nudges to send, worded at the briefing level. All off by default.
     public var nudges: NudgeSettings
     /// Opaque keys of nudges already sent, so none repeats. No titles or names.
@@ -316,7 +322,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case family, ownDevices, eventOwnersMissing, seenHere, movement
         case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers, homeLink, aims, stepsTogether
         case mail, companyLogos, placeWords, costs, firsts, nextWeek, daysThatMatter
-        case house
+        case house, emailWatch, mornings
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -345,6 +351,8 @@ public struct Vault: Codable, Sendable, Equatable {
         voice = try c.decodeIfPresent(VoiceSettings.self, forKey: .voice) ?? .automatic
         handledMailIDs = try c.decodeIfPresent([String].self, forKey: .handledMailIDs) ?? []
         mail = (try? c.decodeIfPresent(MailAccount.self, forKey: .mail)) ?? .none
+        emailWatch = (try? c.decodeIfPresent(EmailWatch.self, forKey: .emailWatch)) ?? .none
+        mornings = (try? c.decodeIfPresent(MorningExtras.self, forKey: .mornings)) ?? .none
         nudges = try c.decodeIfPresent(NudgeSettings.self, forKey: .nudges) ?? .off
         nudgeHistory = try c.decodeIfPresent(NudgeHistory.self, forKey: .nudgeHistory) ?? .empty
         removeLocationWhenSharing = try c.decodeIfPresent(Bool.self, forKey: .removeLocationWhenSharing) ?? true
@@ -602,6 +610,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.brainKeys = [:]
         copy.homeAssistantToken = ""
         copy.mail = mail.forAnotherDevice
+        copy.emailWatch = emailWatch.forAnotherDevice
         copy.ledger = []
         copy.ledgerClearedAt = nil
         copy.lastEncryptedCopyAt = nil
@@ -658,6 +667,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.homeAssistantToken = homeAssistantToken
         if !homeAssistantToken.isEmpty { next.homeAssistantHost = homeAssistantHost }
         next.mail = mail.restoring(copy.mail)
+        next.emailWatch = copy.emailWatch.keepingOwn(of: emailWatch)
         next.ledger = ledger
         next.ledgerClearedAt = ledgerClearedAt
         next.lastEncryptedCopyAt = lastEncryptedCopyAt

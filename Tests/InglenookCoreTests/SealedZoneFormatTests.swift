@@ -135,6 +135,10 @@ import Testing
                                   "homeLayout",
                                   // Google's sign-in, and which emails were dealt with here.
                                   "mail", "handledMailIDs",
+                                  // Who this device's own Email automation is for, and when one last came.
+                                  "emailWatch",
+                                  // How the morning ends on this device: how many headlines, and what to play.
+                                  "mornings",
                                   // The link with the home, which is this phone's own keys.
                                   "homeLink",
                                   // What another adult shared of their steps today.

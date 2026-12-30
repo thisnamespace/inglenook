@@ -188,6 +188,10 @@ final class AppModel {
     /// Gmail's access token, the dates found in email and Clean up's groups, gone at a lock (`AppModel+Mail.swift`).
     /// In memory only.
     let mail = MailDesk()
+    /// Emails an automation in Shortcuts handed over (`AppModel+SavedEmails.swift`). In memory only.
+    let savedEmails = SavedEmailDesk()
+    /// The BBC's headlines, gone at a lock (`AppModel+News.swift`). In memory only.
+    let news = NewsDesk()
     /// The Fix or Find pictures under way in a collection. In memory only.
     let collectionJob = CollectionJob()
     /// Photos of the fridge and the foods found in them, gone at a lock (`AppModel+FridgePhotos.swift`). In memory only.
@@ -254,6 +258,8 @@ final class AppModel {
         var firsts: FirstsTurn?
         /// The one question about next week, or its answer (`AppModel+NextWeek.swift`). In memory only.
         var nextWeek: NextWeekTurn?
+        /// Headlines read out, or a podcast to play next (`AppModel+News.swift`). In memory only.
+        var news: NewsTurn?
         /// When it was asked. Nil for a turn put back from before turns had a time of their own.
         var at: Date? = Date()
         /// It waits at a spending limit and nothing has gone, with the ways on under it. In memory only.
@@ -356,6 +362,12 @@ final class AppModel {
             vault = Self.seededOwner(vault)
             if FoodPhotoSeed.isOn { vault = FoodPhotoSeed.vault(vault) }
             if MailSeed.isOn { vault = MailSeed.vault(vault) }
+            if EmailsSeed.isOn {
+                vault = EmailsSeed.vault(vault)
+                savedEmails.seeded = EmailsSeed.waiting
+                savedEmails.waiting = savedEmails.seeded.count
+            }
+            if NewsSeed.isOn { vault = NewsSeed.vault(vault) }
             if CalendarCheckSeed.isOn { vault = CalendarCheckSeed.vault(vault) }
             if ProcessInfo.processInfo.arguments.contains("-InglenookSeedAskThread") { seedAskThread() }
             if ProcessInfo.processInfo.arguments.contains("-InglenookSeedLongThread") { seedLongThread() }
@@ -634,6 +646,8 @@ final class AppModel {
         movement.clear()
         foodPhoto.clear()
         mail.clear()
+        savedEmails.clear()
+        news.clear()
         homeLinkActivity.clear()
         homeControl.clear()
         fridgePhoto.clear()
@@ -925,6 +939,9 @@ final class AppModel {
         crafts = CraftSession()
         foodPhoto.clear()
         mail.clear()
+        savedEmails.clear()
+        news.clear()
+        savedEmails.guideIsOpen = false
         fridgePhoto.clear()
         recipePages.clear()
         askDraft = ""
@@ -1892,7 +1909,9 @@ final class AppModel {
             return
         }
         // "Good morning" and "Tell me about tomorrow": said aloud by plain code, from what the whole room may hear.
-        if feature == .ask, brain == nil, !handedOver, answerHeard(asked, exchange: exchange.id) { return }
+        if feature == .ask, brain == nil, !handedOver, await answerHeard(asked, exchange: exchange.id) { return }
+        // "What's the news?", "Tell me more" about a headline, and a podcast by its name: no brain is shown one.
+        if feature == .ask, brain == nil, !handedOver, await answerNews(asked, exchange: exchange.id, spoken: spoken) { return }
         // Pictures for a collection, or putting one right: a job here, never a web search or a brain's guess.
         if feature == .ask, brain == nil, !handedOver, answerCollection(asked, exchange: exchange.id, spoken: spoken) { return }
         // "Can you fix my calendar?", "Any clashes?": looked for here, over three months, where a brain sees a week.
@@ -2007,6 +2026,13 @@ final class AppModel {
     func setEat(_ turn: EatTurn, for id: Exchange.ID) {
         guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
         exchanges[index].eat = turn
+    }
+
+    /// The headlines and podcasts under a turn.
+    func setNews(_ turn: NewsTurn, for id: Exchange.ID) {
+        guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
+        exchanges[index].news = turn
+        if exchanges[index].result?.sentTo == BBCNews.host { exchanges[index].result?.sentSources = [.news] }
     }
 
     /// Marks an answered turn as staying on this device, with what goes under it.

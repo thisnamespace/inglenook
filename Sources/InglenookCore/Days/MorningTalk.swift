@@ -11,8 +11,8 @@ public enum MorningTalk {
 
     /// The parts, in the order they are said.
     ///
-    /// News and train disruption would go here, straight after the weather, each as a part of its own with a switch
-    /// that starts off. They are not built: both need a new channel (rule 1), which waits for Michael's decision.
+    /// The BBC's headlines come after all of it (`HeadlineRound`), so a word that stops them never costs the day. Train and
+    /// road disruption isn't built.
     public enum Part: String, CaseIterable, Sendable {
         case hello, weather, people, bring, leave, dinner
     }

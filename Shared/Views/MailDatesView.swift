@@ -146,6 +146,8 @@ struct MailFoundSection: View {
     @Environment(HomeDoor.self) private var door
 
     var body: some View {
+        // The ones an automation handed over, whether or not Gmail is on.
+        SavedEmailsSection()
         let finds = model.mail.finds
         if !finds.isEmpty {
             Section {
@@ -168,11 +170,12 @@ struct MailFoundSection: View {
     }
 }
 
-/// Why there is no email here: off, not in this build, or signed out by Google. Shown on both mail screens.
+/// Why there is no email here, with the simpler way first: off, not in this build, or signed out by Google. Shown on both mail screens.
 struct MailNotReadySections: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        if model.mailState == .notSetUp || model.mailState == .off { SimplerThanGmailSection() }
         Section {
             switch model.mailState {
             case .notSetUp:

@@ -21,6 +21,8 @@ public struct CaptureDraft: Codable, Sendable, Equatable, Identifiable {
     public var weekdayDiffers = false
     /// The brain that read it, such as "Claude (Anthropic)". Nil when plain code read it.
     public var readBy: String?
+    /// Who the email it was read from is from (`SavedEmail`). Nil for anything else, and never kept.
+    public var sentBy: String?
     /// What the words around it ask for: what to wear, bring, pay or sign, when to be there and where. Nil on a
     /// draft kept by an older version, and when they ask for nothing.
     public var details: DayDetails?

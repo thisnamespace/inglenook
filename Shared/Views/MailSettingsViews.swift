@@ -12,6 +12,7 @@ struct MailSourceSections: View {
 
     var body: some View {
         let state = model.mailState
+        if state == .notSetUp || state == .off { SimplerThanGmailSection() }
         if state == .notSetUp {
             Section {
                 NoticeRow("Not set up in this build. Gmail needs a sign-in client from Google, so it can't be switched on here.")

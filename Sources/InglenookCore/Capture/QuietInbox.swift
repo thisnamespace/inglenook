@@ -19,6 +19,8 @@ import Crypto
 // - Switching Capture off deletes the key, this inbox and its count.
 // - A payment from "Save a payment" (`SpentPayment`) is one of the 50, sealed the same way under an ending of its
 //   own, so it is never read as something captured or counted in the notification. Off until switched on.
+// - An email from an Email automation (`SavedEmail`) is one of the 50 too, under an ending of its own, so it stays
+//   sealed until it is asked for. It is counted in the notification.
 //
 // Like `CaptureInbox`, this uses only Foundation and CryptoKit: no vault, no brain, no network.
 
@@ -28,6 +30,7 @@ public enum QuietInbox {
     public static let missedName = "missed"
     public static let noticedName = "noticed"
     public static let paymentExtension = "payment"
+    public static let emailExtension = "email"
     public static let missedPaymentsName = "missed-payments"
 
     /// How much it may hold and for how long. The app writes the user's choice where the action can
@@ -135,7 +138,7 @@ public struct QuietInboxFolder: Sendable {
         // Readable while the phone is locked, since an action may run then.
         try CaptureInboxFolder.write(try JSONEncoder().encode(limits), to: settingsURL, whileLocked: true)
         deleteExpired(now: now)
-        let files = (waiting() + paymentsWaiting()).sorted { $0.created < $1.created }
+        let files = (waiting() + emailsWaiting() + paymentsWaiting()).sorted { $0.created < $1.created }
         for file in files.dropLast(limits.maxItems) where (try? FileManager.default.removeItem(at: file.url)) != nil {
             if file.url.pathExtension == QuietInbox.paymentExtension { countMissed(in: missedPaymentsURL) }
         }
@@ -158,6 +161,12 @@ public struct QuietInboxFolder: Sendable {
 
     public func paymentsWaiting() -> [(url: URL, created: Date)] { sealed(QuietInbox.paymentExtension) }
 
+    /// Emails. Counted without being opened.
+    public func emailsWaiting() -> [(url: URL, created: Date)] { sealed(QuietInbox.emailExtension) }
+
+    /// Everything the limit is on.
+    var everythingWaiting: Int { waiting().count + emailsWaiting().count + paymentsWaiting().count }
+
     private func sealed(_ ending: String) -> [(url: URL, created: Date)] {
         let files = FileManager.default
         guard let names = try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return [] }
@@ -178,7 +187,7 @@ public struct QuietInboxFolder: Sendable {
     public func deleteExpired(now: Date) -> Int {
         let limits = limits()
         var deleted = 0
-        for file in waiting() where isExpired(file.created, now: now, limits: limits) {
+        for file in waiting() + emailsWaiting() where isExpired(file.created, now: now, limits: limits) {
             if (try? FileManager.default.removeItem(at: file.url)) != nil { deleted += 1 }
         }
         // A payment that goes unread is counted, since a month would look smaller than it was.
@@ -210,7 +219,7 @@ public struct QuietInboxFolder: Sendable {
         guard let key = capture.publicKey() else { return .captureOff }
         deleteExpired(now: now)
         let limits = limits()
-        guard waiting().count + paymentsWaiting().count < limits.maxItems else {
+        guard everythingWaiting < limits.maxItems else {
             countMissed(in: missedURL)
             return .full
         }
@@ -246,7 +255,7 @@ public struct QuietInboxFolder: Sendable {
     public func noticeIfDue(now: Date, calendar: Calendar = .current) -> String? {
         deleteExpired(now: now)
         let last = (try? String(contentsOf: noticedURL, encoding: .utf8)).flatMap { TimeInterval($0) }.map(Date.init(timeIntervalSince1970:))
-        guard let text = QuietInbox.notice(waiting: waiting().count, lastNoticed: last, now: now, calendar: calendar) else { return nil }
+        guard let text = QuietInbox.notice(waiting: waiting().count + emailsWaiting().count, lastNoticed: last, now: now, calendar: calendar) else { return nil }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? CaptureInboxFolder.write(Data(String(now.timeIntervalSince1970).utf8), to: noticedURL, whileLocked: true)
         return text

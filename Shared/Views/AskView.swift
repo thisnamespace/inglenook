@@ -534,6 +534,7 @@ struct ConversationThread: View {
         if let weather = exchange.weather, weather.isOff || weather.offersHome || result.sentTo == ConnectorManifest.appleWeatherDestination { return true }
         if let web = exchange.web, web.waits || web.isHeldBack || !web.results.isEmpty || web.answer != nil { return true }
         if exchange.collection != nil || (exchange.firsts ?? .plain) != .plain || exchange.nextWeek?.hasRows == true { return true }
+        if exchange.news?.hasRows == true { return true }
         if let eat = exchange.eat { return exchange.id == model.exchanges.last?.id && (eat.isOpen || eat.chosen != nil) }
         if let check = exchange.calendarCheck { return CalendarCheckRows.hasAny(check) }
         if exchange.cost != nil { return exchange.id == model.exchanges.last?.id }
@@ -568,6 +569,7 @@ struct ConversationThread: View {
         if let nextWeek = exchange.nextWeek { NextWeekTurnRows(turn: nextWeek) }
         if let collection = exchange.collection { CollectionTurnRows(exchange: exchange, turn: collection, disabled: thinking) }
         if let check = exchange.calendarCheck { CalendarCheckRows(turn: check) }
+        if let news = exchange.news { NewsTurnRows(turn: news) }
         if let eat = exchange.eat { EatTurnRows(exchange: exchange, turn: eat, disabled: thinking) }
         if let result = exchange.result {
             // By position: the same message can come back twice, such as two unusable facts.
@@ -595,7 +597,7 @@ struct ConversationThread: View {
                 }
             }
             // Web search is on, and the brain answered: the same question can go to the web instead.
-            if exchange.web == nil, exchange.collection == nil, exchange.calendarCheck == nil, exchange.eat == nil, exchange.result?.staysHere != true, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id {
+            if exchange.web == nil, exchange.collection == nil, exchange.calendarCheck == nil, exchange.eat == nil, exchange.news == nil, exchange.result?.staysHere != true, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id {
                 Button("Search the web") { Task { await model.searchWeb(for: exchange) } }
                     .disabled(thinking)
             }
@@ -724,7 +726,7 @@ enum AskAttribution {
     static func hasNoBrain(_ exchange: AppModel.Exchange) -> Bool {
         if exchange.weather != nil || exchange.plainly { return true }
         guard let brain = exchange.brain, let result = exchange.result else { return false }
-        return result.sentTo == ConnectorManifest.appleWeatherDestination || (result.sentTo == nil && brain.kind.leavesDevice)
+        return result.sentTo == ConnectorManifest.appleWeatherDestination || result.sentTo == BBCNews.host || (result.sentTo == nil && brain.kind.leavesDevice)
     }
 
     /// For VoiceOver, before the reply: "Inglenook answered, by Claude (Anthropic)".

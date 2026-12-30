@@ -2568,6 +2568,23 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Emails that come by themselves, the BBC's headlines and Then play (30 Dec 2026): off, empty and full, at both sizes.
+    @MainActor
+    func testEmailsAndHeadlinesPassTheAudit() throws {
+        func settings(_ screen: String, _ seed: String...) -> [String] { seed + ["-InglenookOpenSettings", screen] }
+        try auditSeeded([
+            ("Emails from school and clubs, Capture off", settings("schoolemails", "-InglenookSeedEmails", "off"), true),
+            ("Emails from school and clubs, nobody listed", settings("schoolemails", "-InglenookSeedEmails", "none"), true),
+            ("Emails from school and clubs", settings("schoolemails", "-InglenookSeedEmails"), true),
+            ("Home with emails waiting", ["-InglenookSeedEmails", "-InglenookConversationFirst", "YES"], false),
+            ("News headlines, off", settings("newsheadlines", "-InglenookSeedNews", "off"), true),
+            ("News headlines", settings("newsheadlines", "-InglenookSeedNews"), true),
+            ("Then play, empty", settings("thenplay", "-InglenookSeedNews", "off"), true),
+            ("Then play", settings("thenplay", "-InglenookSeedNews"), true),
+            ("Mornings and evenings with headlines", settings("evenings", "-InglenookSeedNews"), true)
+        ])
+    }
+
     /// The link with the home (29 Dec 2026), which a normal build hides: not linked, asked whether it is your home,
     /// linked, and what goes, at both sizes. The home is played on the device, so nothing is sent.
     @MainActor

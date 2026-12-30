@@ -84,6 +84,7 @@ struct ConnectionsView: View {
         if manifest.id == .productPictures { return model.vault.productPicturesOn ? "On" : "Off" }
         if manifest.id == .placeSorting { return model.vault.placeSortingOn ? "On" : "Off" }
         if manifest.id == .companyLogos { return model.vault.companyLogosOn ? "On" : "Off" }
+        if manifest.id == .news { return model.vault.newsOn ? "On" : "Off" }
         if manifest.id == .placeLogos { return model.vault.placeLogosOn ? "On" : "Off" }
         // Not set up in this build, or signed out by Google.
         if manifest.id == .gmail, let value = model.mailState.rowValue { return value }
@@ -138,6 +139,7 @@ struct ConnectionsView: View {
         case .placeSorting: "tag"
         case .companyLogos: "building.2"
         case .placeLogos: "storefront"
+        case .news: "newspaper"
         case .homeLink: "house.and.flag"
         case .homeControl: "lightbulb"
         }
@@ -202,6 +204,11 @@ struct SettingsView: View {
                         SavePaymentsView()
                     } label: {
                         SettingsRow("Save payments as you spend", value: model.savingPayments ? "On" : "Off", systemImage: "creditcard", tint: .accentColor)
+                    }
+                    NavigationLink {
+                        SchoolEmailsView()
+                    } label: {
+                        SettingsRow("Emails from school and clubs", systemImage: "envelope", tint: .accentColor)
                     }
                     #endif
                     NavigationLink {
@@ -425,6 +432,7 @@ struct SettingsView: View {
             .lookPage()
             // After a lock, reopens the screen you were on, where you were (Michael's decision, 23 Dec 2026).
             .reopensKeptPlace(.settings)
+            .reopensEmailGuide()
             #if DEBUG
             // "-InglenookOpenSetting calendar", for a screenshot of that screen. Test mode only.
             .opensSettingForTest()
@@ -946,6 +954,8 @@ struct ConnectorView: View {
             CompanyLogosView()
         } else if manifest.id == .placeLogos {
             PlaceLogosView(places: [], payments: [])
+        } else if manifest.id == .news {
+            NewsHeadlinesView()
         } else if manifest.id == .homeLink || manifest.id == .homeControl {
             HomeLinkView()
         } else {
@@ -1618,6 +1628,8 @@ struct KnowsView: View {
             HomeLayoutKnownSection()
             FoodPhotosKnownSection()
             MailKnownSection()
+            EmailWatchKnownSection()
+            MorningExtrasKnownSection()
             HealthPlanKnownSection()
             StickersKnownSection()
             WishesKnownSection()

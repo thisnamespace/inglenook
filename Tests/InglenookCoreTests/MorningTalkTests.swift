@@ -67,8 +67,8 @@ struct MorningTalkTests {
         }
     }
 
-    /// News and train disruption wait for a decision: nothing in the talk names a source of either.
-    @Test func newsAndTrainsAreNotBuilt() {
+    /// The headlines come after all of it (`HeadlineRound`), so stopping them never costs the day. Trains aren't built.
+    @Test func theTalkItselfHasNoNews() {
         #expect(MorningTalk.Part.allCases.map(\.rawValue) == ["hello", "weather", "people", "bring", "leave", "dinner"])
     }
 
