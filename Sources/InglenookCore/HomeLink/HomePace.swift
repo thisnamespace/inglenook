@@ -18,7 +18,7 @@ public struct HomePace: Sendable {
     static func most(_ kind: HomeLinkKind) -> Int {
         switch kind {
         case .fridge, .changes, .steps, .spoken: 40
-        case .things, .control, .automations, .charts, .visitors: 60
+        case .things, .control, .automations, .charts, .visitors, .pin: 60
         case .ready, .secure, .link, .leave: 90
         }
     }
@@ -27,7 +27,7 @@ public struct HomePace: Sendable {
     public static func mayWait(_ kind: HomeLinkKind) -> Bool {
         switch kind {
         case .fridge, .changes, .steps, .spoken: true
-        case .things, .control, .automations, .charts, .visitors, .ready, .secure, .link, .leave: false
+        case .things, .control, .automations, .charts, .visitors, .pin, .ready, .secure, .link, .leave: false
         }
     }
 

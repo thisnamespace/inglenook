@@ -208,9 +208,10 @@ public struct PretendHome: Sendable {
             }
             let found = try JSONSerialization.jsonObject(with: HomeLink.json().encode(wanted.for.compactMap { letters[$0]?.envelope }))
             return try reply(["put": held, "found": found], to: asked, phone.keys, now)
-        case .charts, .spoken, .visitors:
+        case .charts, .spoken, .visitors, .pin:
             guard knowsExtras else { throw Self.refusal(404, "bad_message") }
             guard saidYes, things.also.contains(asked.kind.rawValue) else { throw Self.refusal(403, "not_allowed") }
+            extras.pins.names[asked.phone] = phone.name
             guard let fields = try? extras.answer(asked.kind, plain, phone: asked.phone, now: now) else { throw Self.refusal(400, "bad_message") }
             return try reply(fields, to: asked, phone.keys, now)
         case .leave:

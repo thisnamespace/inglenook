@@ -461,13 +461,13 @@ struct HomeExtrasTests {
         #expect(!older.spoken.isOn && older.spoken.lines.isEmpty && older.phone == phone.phone)
     }
 
-    /// No brain, notification, widget or learning names any of the three.
+    /// No brain, notification, widget or learning names any of the four.
     @Test func nothingElseSeesThem() throws {
         let files = try RepositoryRulesTests.swiftFiles(in: ["Sources/InglenookCore/Brain", "Sources/InglenookCore/Skills", "Sources/InglenookCore/Tools",
                                                              "Sources/InglenookCore/Connector", "Shared/Brain", "Widget", "Shared/Briefing", "Shared/Intents"])
         #expect(!files.isEmpty)
         for file in files {
-            for word in ["HomeCharts", "HomeChart", "HomeStay", "SpokenAtHome", ".spoken.lines"] { #expect(!file.source.contains(word), "\(file.path) mentions \(word)") }
+            for word in ["HomeCharts", "HomeChart", "HomeStay", "SpokenAtHome", ".spoken.lines", "HomePin"] { #expect(!file.source.contains(word), "\(file.path) mentions \(word)") }
         }
         #expect(!ToolDescriptor.all.contains { $0.id.contains("chart") && $0.connector == .homeControl })
     }

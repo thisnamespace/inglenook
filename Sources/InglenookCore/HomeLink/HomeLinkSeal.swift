@@ -29,6 +29,8 @@ public enum HomeLinkKind: String, Codable, Sendable, CaseIterable {
     case steps
     /// The children's sticker charts, what was asked aloud, and keeping a room warm for a stay (30 Dec 2026).
     case charts, spoken, visitors
+    /// A picture someone chose for the screens at home, and what is up there now (`HomePins`).
+    case pin
 
     public var path: String { "/api/inglenook/phone/\(rawValue)" }
 }

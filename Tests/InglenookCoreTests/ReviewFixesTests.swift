@@ -146,7 +146,8 @@ struct ReviewFixesTests {
         ("Are there duplicate events?", .tidy),
         ("Clean up my inbox", .cleanUpMail),
         ("Unsubscribe me from these newsletters", .cleanUpMail),
-        ("Show me the dates in my email", .mailDates)
+        ("Show me the dates in my email", .mailDates),
+        ("Pin this photo to the kitchen", .pinAtHome)
     ] as [(String, AskShortcut)])
     func aQuestionAboutAScreenOffersIt(question: String, shortcut: AskShortcut) {
         #expect(AskShortcut.match(question) == shortcut)

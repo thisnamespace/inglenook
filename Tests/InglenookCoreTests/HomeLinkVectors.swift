@@ -144,4 +144,20 @@ enum HomeLinkVectors {
     static let saidPlain = #"""
     {"room":"Kitchen","question":"How long do you boil an egg?","answer":"About eight minutes for a hard one."}
     """#
+
+    /// A flyer to pin at home (`HomePins`): a dark square on white, 16 by 12.
+    static let pinHeader = """
+    inglenook-home-link/1
+    to-home
+    pin
+    7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55
+    15
+    2026-12-30T18:30:00Z
+    """
+    static let pinPlain = #"""
+    {"once":"6c1e9f0a-2b4d-4e8f-9a7b-3c5d7e9f1a2b","do":"put","id":"pin-0f9d2c4b-7a61-4d3e-8b5c-1e2f3a4b5c6d","title":"Swimming gala","until":"2027-01-14","screens":["kitchen"],"jpeg":"_9j_4AAQSkZJRgABAQAAAQABAAD_2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6T_wAALCAAMABABAREA_8QAFQABAQAAAAAAAAAAAAAAAAAAAAX_xAAdEAABAwUBAAAAAAAAAAAAAAADARETAAIFEjFh_9oACAEBAAA_AKWbyRsfDDaO6TZ90VeN77TCZI2QmmtHbHq2iKnX98qgUATtMIZG5vaitQQAgeEQxv3S1Eev_9k"}
+    """#
+    static let pinEnvelope = #"""
+    {"v":1,"kind":"pin","phone":"7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55","n":15,"t":"2026-12-30T18:30:00Z","box":"NOABZfuDC6r6T0bmrjxzsrIcRuqDH7TnqTu_x_dEBFgsbelbnqghZkBqysIN3rr5UaWWgjLBE5X_29lY0ur1jvfewyuufE-vdjGdNtVFJplHBB4-g8pBNWmB0vmz3liOmn7N26962Gq36HqrjrcLfWpsCPy-1KlOZAILoOEfFJhepwlUTaB2zYIdc4Abn2Y2zs-VySXFc1BgQsI9XAMZfFksqbZ0A18VtllmejC5z0HwPELQ4evoshK--2jO6gHZvJIA7arlZL8I_SkwGryEOtfB_2qLRpYNPpp_5Y5EintPfXyHEuaBbiv4nNjWC_GfNaVmX1_JOFFnjgRVxPQboRUEPPpQK1Nza4vMnrtEYWwSxbKotUA3QNPfMFc_WwsCVX94XMhfLWs_fb_1bvG68u_e-7TTzCr4aWTIdO_BPiOj8unyZWpu3B2o2voKMiECA8WExBgRIzlIjBHtiPQoHQtg-yEMFo3MFMjL2Z-FDyUI86LC0tqlYUeCUJsfg0GakuPHFh0Z2zZrkMxq-Sh5MIPDg7AKTcTbStxDTR3lhr9y16nfML96dEZNNIUSQvd8lAt3IgY2oxINpxdl5GFSS10_a2URN57Pu9inrMQ7814iKvl309L-UV5F2xB7yrWtyQ5aWecuCo8ZzK1RGaK0Xr4sLunV6NvCPUhfxFh1r41O1i1KqvR46AUYH_57hQ","sig":"S9HKKWMSpPH7JkKwzmoFwLsMs-defwoigOuwdAlsZHmnjiX1c88iM33N_GpW-tkad2GkacPgY64y9dcRVTnaAQ"}
+    """#
 }
