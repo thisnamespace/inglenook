@@ -54,7 +54,8 @@ public enum SpokenYes {
     /// Where the question is asked and answered.
     public struct Room: Sendable, Equatable {
         public var isUnlocked: Bool
-        /// The Board is up as a screen for the room, or a sitter has the phone: anyone could say yes.
+        /// The Board is up for the room, by itself or as Calendar's Everyone with Keep screen on, or a sitter has the
+        /// phone: anyone could say yes.
         public var isShared: Bool
         /// The person this device belongs to is a child.
         public var isChilds: Bool
@@ -83,7 +84,7 @@ public enum SpokenYes {
     /// yes, when anything may have changed.
     public static func standing(_ changes: [Change], in room: Room, policy: AccessPolicy, now: Date = Date(), calendar: Calendar = .current) -> Standing {
         guard room.isUnlocked else { return .tap(tap("Inglenook is locked")) }
-        if room.isChilds { return .tap(tap("This is a child's device")) }
+        if room.isChilds { return .tap(tap(childsDevice)) }
         if room.isShared { return .tap(tap("Anyone in the room could have said that")) }
         if room.isPrivateChat { return .tap(tap("That stays when this private chat has gone")) }
         guard !changes.isEmpty else { return .tap(tap(OfferKind.change.why)) }
@@ -99,6 +100,16 @@ public enum SpokenYes {
         return .word(changes.allSatisfy { updates.contains($0.action.tool) } ? .changeAsked : .addAsked, question: question)
     }
 
+    /// "Add milk to the shopping list" goes straight on, unless other people would see it there or a child asked: then a
+    /// card waits, and this says why. Nil when it goes straight on.
+    public static func whyShoppingWaits(isSharedOutside: Bool, isChilds: Bool) -> String? {
+        if isChilds { return tap(childsDevice) }
+        return isSharedOutside ? tap(sharedOutside) : nil
+    }
+
+    private static let childsDevice = "This is a child's device"
+    private static let sharedOutside = "That's shared with people outside the family"
+
     /// Why one change needs the tap, or nil when a yes is enough.
     static func why(_ change: Change) -> String? {
         let action = change.action
@@ -108,7 +119,7 @@ public enum SpokenYes {
         guard change.proposer == .onDeviceBrain || change.proposer == .cloudBrain, tools.contains(action.tool) else { return OfferKind.change.why }
         if change.isFromOthers { return OfferKind.othersWords.why }
         if change.hasGuests { return "Other people are invited to that" }
-        if change.isSharedOutside { return "That's shared with people outside the family" }
+        if change.isSharedOutside { return sharedOutside }
         if action.tool != MealProposal.shopTool, action.arguments.values.contains(where: NeverOutside.hasAmount) { return OfferKind.money.why }
         let asksRepeat = [EventRepeat.argument, EventRepeat.untilArgument].contains { !(action.arguments[$0] ?? "").isEmpty }
         if change.repeats || change.copies > 1 || (asksRepeat && updates.contains(action.tool)) { return "There's more than one way to do that" }
@@ -300,6 +311,13 @@ public enum SpokenYes {
             words = String(words[...end]).trimmingCharacters(in: .whitespacesAndNewlines)
         }
         return words.isEmpty ? question : words + "\n\n" + question
+    }
+}
+
+extension Vault {
+    /// The shopping list is kept in step with a list marked as shared with people outside the family.
+    public var shoppingIsSharedOutside: Bool {
+        meals.outsideLists.contains { $0.access != .off && sharedWithOthers.contains($0.listID) }
     }
 }
 

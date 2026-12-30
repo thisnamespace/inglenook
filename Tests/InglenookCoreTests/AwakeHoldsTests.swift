@@ -40,4 +40,18 @@ struct AwakeHoldsTests {
         holds.release(.docked)
         #expect(!holds.keepsAwake)
     }
+
+    /// The Board is for whoever is in the room, so nobody's yes counts there. A conversation or a session is one person's.
+    @Test func onlyTheBoardIsForTheRoom() {
+        var holds = AwakeHolds()
+        for holder in [AwakeHolds.Holder.call, .sitting, .story] { holds.hold(holder) }
+        #expect(!holds.isForTheRoom)
+        holds.board(keepOn: true, onScreen: true)
+        #expect(holds.isForTheRoom)
+        // Another tab, or Keep screen on switched off.
+        holds.board(keepOn: true, onScreen: false)
+        #expect(!holds.isForTheRoom)
+        holds.hold(.docked)
+        #expect(holds.isForTheRoom)
+    }
 }
