@@ -24,6 +24,8 @@ final class WatchLink: NSObject, WCSessionDelegate {
     @ObservationIgnored private(set) var level: BriefingLevel = .off
     /// The last page wasn't an empty one.
     @ObservationIgnored private(set) var isShowing = false
+    /// The watch, or iOS on its behalf, may still hold a page with something on it. Not known until the line is open.
+    var mayHoldPage: Bool { started && (!isOpen || isShowing) }
     /// Things ticked off on the watch while Inglenook was locked: ids and times, in memory only. The watch keeps them
     /// too, and says them again.
     @ObservationIgnored private var heldTicks: [WatchTick] = []
@@ -47,6 +49,11 @@ final class WatchLink: NSObject, WCSessionDelegate {
         started = true
         WCSession.default.delegate = self
         WCSession.default.activate()
+    }
+
+    /// Apple Watch is off and an empty page may never have gone: opens the line, which sends one if it can.
+    func openToClear() {
+        if isOpen { lineChanged() } else { start() }
     }
 
     // MARK: Sending
@@ -217,7 +224,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
     /// Ticks things off the list, once the vault is open to do it in.
     func takeHeldTicks() {
         guard let model, model.state == .unlocked, !heldTicks.isEmpty else { return }
-        let bought = WatchRules.ticked(heldTicks, in: model.meals.list, choices: model.vault.app.watch)
+        let bought = WatchRules.ticked(heldTicks, in: model.vault.shoppingForWatch, choices: model.vault.app.watch)
         heldTicks = []
         guard !bought.isEmpty else { return }
         model.setMeals { book in

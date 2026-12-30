@@ -164,6 +164,24 @@ struct WatchTests {
         #expect(Self.page(.details, choices: choices, shopping: nil).shopping == nil)
     }
 
+    @Test func whatIsOnlyMeOnTheListStaysOnThePhone() throws {
+        var vault = Vault.fresh
+        vault.meals.list = Self.list
+        #expect(vault.shoppingForWatch == Self.list)
+        vault.onlyMe.set(OnlyMeMark(kind: .listItem, itemID: Self.list.items[0].id.uuidString))
+        var choices = WatchChoices()
+        choices.shopping = true
+        let page = Self.page(.details, choices: choices, shopping: vault.shoppingForWatch)
+        #expect(page.shopping?.map(\.name) == ["Carrots"])
+    }
+
+    /// Off goes to the watch at once, and so does either choice switched off.
+    @Test func aChoiceSwitchedOffShowsLess() {
+        let both = WatchChoices(shopping: true, speaks: true)
+        #expect(WatchChoices(speaks: true).isLess(than: both) && WatchChoices(shopping: true).isLess(than: both))
+        #expect(!both.isLess(than: both) && !both.isLess(than: .standard) && !WatchChoices.standard.isLess(than: .standard))
+    }
+
     @Test func theDayMovesOnByItselfUntilThePageRunsOut() throws {
         let page = Self.page(.details)
         let starts = page.glances.map(\.from)
@@ -181,6 +199,9 @@ struct WatchTests {
         #expect(shelf.message(now: page.expires) != nil)
         let ran = shelf.dropIfExpired(now: page.expires)
         #expect(ran && shelf == WatchShelf())
+        // watchOS hands the last page over again at each launch.
+        let again = shelf.take(page, now: page.expires)
+        #expect(!again && shelf == WatchShelf())
     }
 
     /// A very full day is cut short, and the page runs out where it was cut.
@@ -386,6 +407,7 @@ struct WatchTests {
         vault.briefing = BriefingSettings(level: .details)
         vault.policy.set(Grant(access: .readWrite), for: .watch)
         vault.app.watch = WatchChoices(shopping: true, speaks: true)
+        vault.app.watch.mayHoldPage = true
         // Capped: there is nothing to write there.
         #expect(vault.policy.grant(for: .watch).access == .read && vault.watchOn)
         #expect(vault.lockScreenWatch == LockScreenWatch(vault.app.watch))
@@ -396,6 +418,9 @@ struct WatchTests {
         json["watch"] = nil
         let missing = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
         #expect(missing.watch == .standard)
+        json["watch"] = ["shopping": true]
+        let earlier = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(earlier.watch == WatchChoices(shopping: true))
         json["watch"] = "later"
         let unread = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: json))
         #expect(unread.watch == .standard)

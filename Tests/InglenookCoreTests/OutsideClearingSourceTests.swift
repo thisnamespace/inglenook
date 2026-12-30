@@ -52,6 +52,35 @@ struct OutsideClearingSourceTests {
         #expect(now.contains("reloadAllTimelines()"))
     }
 
+    /// iOS's print sheet shows the pages, and its controller lasts as long as the app does.
+    @Test func whatIsBeingPrintedGoesAtALock() throws {
+        let lock = try #require(Self.body(of: "func lock()", in: Self.source(Self.model)))
+        #expect(lock.contains("PlainPaper.putAway()"))
+        let paper = try Self.source("Shared/Views/PlainPaper.swift")
+        let putAway = try #require(Self.body(of: "static func putAway()", in: paper))
+        #expect(putAway.contains(".dismiss(animated: false)") && putAway.contains("letGo()"))
+        let letGo = try #require(Self.body(of: "private static func letGo()", in: paper))
+        #expect(letGo.contains("printingItem = nil") && letGo.contains("printFormatter = nil"))
+        for file in try RepositoryRulesTests.swiftFiles(in: ["Shared"]) where file.source.contains("UIPrintInteractionController") {
+            #expect(file.path.hasSuffix("Shared/Views/PlainPaper.swift"))
+        }
+    }
+
+    /// An empty page that can't go to the watch now is owed, and tried at each unlock until it does.
+    @Test func theWatchIsLeftWithNothingAfterEraseOrOff() throws {
+        let erase = try #require(Self.body(of: "func eraseEverything()", in: Self.source(Self.model)))
+        let fresh = try #require(erase.range(of: "vault = .fresh"))
+        let owed = try #require(erase.range(of: "keepWatchToClear()"))
+        let saved = try #require(erase.range(of: "saveNow()"))
+        #expect(fresh.upperBound < owed.lowerBound && owed.upperBound < saved.lowerBound)
+        let watch = try Self.source("Shared/Model/AppModel+Watch.swift")
+        let unlocked = try #require(Self.body(of: "func watchUnlocked()", in: watch))
+        #expect(unlocked.contains("keepWatchToClear()") && unlocked.contains("openToClear()"))
+        let choices = try #require(Self.body(of: "func setWatchChoices(", in: watch))
+        #expect(choices.contains("LockScreenStore.save(") && choices.contains("syncWatch()"))
+        #expect(!watch.contains("vault.meals.list"))
+    }
+
     /// Every answer stops a check-in's alarm, Done on the lock screen included, and iOS is asked
     /// whether Inglenook may set alarms only as the switch goes on.
     @Test func anyAnswerCancelsTheAlarmAndOnlyItsSwitchAsksPermission() throws {

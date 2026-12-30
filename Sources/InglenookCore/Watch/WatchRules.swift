@@ -10,6 +10,9 @@ public struct WatchChoices: Codable, Sendable, Equatable {
     public var shopping: Bool
     /// An answer is said aloud as well as shown.
     public var speaks: Bool
+    /// Apple Watch has been on, and no empty page is known to have gone since. Once it is off, or after Erase, one is
+    /// sent at each unlock until it goes. Set by the app, and not a choice.
+    public var mayHoldPage = false
 
     public init(shopping: Bool = false, speaks: Bool = false) {
         self.shopping = shopping
@@ -22,7 +25,11 @@ public struct WatchChoices: Codable, Sendable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         shopping = (try? c.decodeIfPresent(Bool.self, forKey: .shopping)) ?? false
         speaks = (try? c.decodeIfPresent(Bool.self, forKey: .speaks)) ?? false
+        mayHoldPage = (try? c.decodeIfPresent(Bool.self, forKey: .mayHoldPage)) ?? false
     }
+
+    /// Whether something that was on is off now, so it goes to the watch at once.
+    public func isLess(than before: WatchChoices) -> Bool { (before.shopping && !shopping) || (before.speaks && !speaks) }
 }
 
 /// In the small file outside the vault only while Apple Watch is on, so the phone can keep the watch up to date while
@@ -59,6 +66,11 @@ public struct LockScreenWatch: Codable, Sendable, Equatable {
 
 extension Vault {
     public var watchOn: Bool { policy.allows(.read, on: .watch) }
+
+    /// The shopping list as the watch may have it: without anything on it marked Only me.
+    public var shoppingForWatch: GroceryList {
+        GroceryList(items: meals.list.items.filter { !onlyMe.isMarked(.listItem, $0.id.uuidString) })
+    }
 
     /// What the small file outside the vault holds for the watch. Nil while it is off.
     public var lockScreenWatch: LockScreenWatch? { watchOn ? LockScreenWatch(app.watch) : nil }

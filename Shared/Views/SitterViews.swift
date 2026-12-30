@@ -1,8 +1,6 @@
 import InglenookCore
 import SwiftUI
-#if os(iOS)
-import UIKit
-#else
+#if os(macOS)
 import AppKit
 #endif
 
@@ -167,16 +165,7 @@ struct SitterOnlyView: View {
 enum SitterPrinter {
     static func run(_ text: String) {
         #if os(iOS)
-        let printer = UIPrintInteractionController.shared
-        let info = UIPrintInfo(dictionary: nil)
-        info.jobName = "Sitter's sheet"
-        info.outputType = .general
-        printer.printInfo = info
-        let words = UISimpleTextPrintFormatter(text: text)
-        words.font = .systemFont(ofSize: 14)
-        words.perPageContentInsets = UIEdgeInsets(top: 54, left: 54, bottom: 54, right: 54)
-        printer.printFormatter = words
-        printer.present(animated: true)
+        PlainPaper.print(text)
         #else
         let view = NSTextView(frame: NSRect(x: 0, y: 0, width: 468, height: 648))
         view.string = text

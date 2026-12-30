@@ -643,6 +643,9 @@ final class AppModel {
         if saveProblem != nil, let key { unwrittenVault = try? VaultCrypto.seal(vault, key: key) } else { unwrittenVault = nil }
         // An answer isn't read out once Inglenook is locked.
         AnswerSpeaker.shared.stop()
+        #if os(iOS)
+        PlainPaper.putAway()
+        #endif
         closeMoney()
         companyLogoShelf.clear()
         leftForegroundAt = nil
@@ -978,6 +981,7 @@ final class AppModel {
         forgetWeather()
         weatherAreaFound = nil
         searchAreaFound = nil
+        keepWatchToClear()
         saveNow()
         // Back to Today, where a fresh Inglenook opens on the welcome.
         selectedTab = .today
