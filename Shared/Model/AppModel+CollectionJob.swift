@@ -75,6 +75,8 @@ final class CollectionJob {
     @ObservationIgnored var clearNames: CollectionSearch.ClearNames?
     /// It came to something that needs Inglenook open, such as asking the AI what it remembers.
     @ObservationIgnored var isPaused = false
+    /// The person is being asked about what it may cost.
+    @ObservationIgnored var isAgreeing = false
     /// The collection before and after Add, for the one Undo.
     var before: ItemCollection?
     var after: ItemCollection?
@@ -117,6 +119,14 @@ final class CollectionJob {
     }
 
     var isWorking: Bool { if case .working = stage { true } else { false } }
+
+    /// A web search may be on its way.
+    var isSearching: Bool {
+        switch stage {
+        case .working(.range), .working(.pages): true
+        default: false
+        }
+    }
 
     /// A few words for a row or a reply: "Pictures, 9 of 18", "Found 14 of 18. Look through them."
     var status: CollectionJobStatus {
@@ -292,6 +302,8 @@ extension AppModel {
         }
         // Many searches, so roughly what it will cost is said first when that is more than one question may.
         guard let things, webSearchProblem == nil else { return true }
+        job.isAgreeing = true
+        defer { job.isAgreeing = false }
         do {
             try await agreeCost(brain(for: .ask), CostEstimate.collection(things: things, upTo: vault.searchLimits.allowance(on: Date())))
             return isCurrent(run)

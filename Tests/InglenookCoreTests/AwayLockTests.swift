@@ -54,6 +54,72 @@ import Testing
         #expect(agreed.lowerBound < looks.lowerBound)
     }
 
+    // MARK: In the Sent log, and counted, however it ends
+
+    private static func locked() -> Vault {
+        var vault = Vault()
+        for id in [ConnectorID.webSearch, .productPictures] { vault.policy.set(Grant(access: .read), for: id) }
+        vault.setBrainKey("sk-test-claude", for: .claude)
+        vault.webSearch.count(2, on: now)
+        let spending = AwaySpending(BrainSettings(kind: .claude), for: .collections, guess: CostEstimate.collection(things: 12, upTo: 3), countsSearches: true)
+        // Another that costs nothing of this person's: Apple's own model.
+        let free = AwaySpending(.onDevice, for: .questions, guess: CostEstimate.question(characters: 40))
+        let asking = [AwayAsking(host: "api.anthropic.com", purpose: CollectionSearch.purpose, source: .webSearch),
+                      AwayAsking(host: "thimblerow.example", purpose: "Product pages and pictures", source: .productPictures)]
+        vault.away.carried = vault.holdForAway([spending, free], asking: asking, now: now)
+        return vault
+    }
+
+    @Test func aLockWritesDownWhoMayStillBeAsked() throws {
+        let vault = Self.locked(), carried = try #require(vault.away.carried)
+        #expect(vault.ledger.map(\.host) == ["api.anthropic.com", "thimblerow.example"] && carried.lines == vault.ledger.map(\.id))
+        #expect(vault.ledger.allSatisfy { SendLog.outcomeText($0) == "Carried on while locked. How many isn't known yet" })
+        #expect(carried.held.count == 1 && carried.held.first?.use.isEstimate == true)
+        // 3 for the range and for each of the 2 batches.
+        #expect(carried.held.first?.searches == 9)
+        #expect(vault.costs.uses.isEmpty && vault.webSearch.searchesToday == 2, "Nothing is counted until it is known to have gone")
+        let back = try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault))
+        #expect(back.away == vault.away && back.ledger == vault.ledger)
+        var quiet = Vault()
+        let none = quiet.holdForAway([], asking: [], now: Self.now)
+        #expect(none == nil && quiet.ledger.isEmpty)
+    }
+
+    @Test func thePiecesTakeItsPlace() {
+        var vault = Self.locked()
+        let line = EgressRecord(date: Self.now, host: "api.anthropic.com", purpose: CollectionSearch.purpose, sources: [.webSearch], bytesSent: 40, outcome: .sending)
+        _ = vault.takeInAway([.sent(line), .ended(line.id, outcome: .answered, bytes: nil, searches: nil), .searched(1, at: Self.now)], now: Self.now)
+        #expect(vault.ledger.map(\.id) == [line.id] && vault.ledger.first?.outcome == .answered)
+        #expect(vault.webSearch.searchesToday == 3 && vault.costs.uses.isEmpty && vault.away.carried == nil)
+    }
+
+    @Test func closedFirstItSaysSoAndTheMostStaysCounted() {
+        var vault = Self.locked()
+        _ = vault.takeInAway([], wasClosed: true, now: Self.now)
+        #expect(vault.ledger.count == 2 && vault.ledger.allSatisfy { SendLog.outcomeText($0).contains("Inglenook was closed first") })
+        #expect(vault.costs.uses.count == 1 && vault.costs.uses.first?.what == .collections && vault.webSearch.searchesToday == 11)
+        // Once, however often it is unlocked.
+        _ = vault.takeInAway([], wasClosed: true, now: Self.now)
+        #expect(vault.costs.uses.count == 1 && vault.webSearch.searchesToday == 11 && vault.away.isEmpty)
+    }
+
+    /// The last of a full log isn't pushed out by lines that go again.
+    @Test func noOlderLineGoesToMakeRoom() {
+        var vault = Vault()
+        for index in 0..<Vault.maxLedgerRecords { vault.record(EgressRecord(date: Self.now, host: "api.example.invalid", purpose: "\(index)", sources: [], bytesSent: 1)) }
+        let before = vault.ledger
+        vault.away.carried = vault.holdForAway([], asking: [AwayAsking(host: "thimblerow.example", purpose: "Pages", source: .productPictures)], now: Self.now)
+        _ = vault.takeInAway([], now: Self.now)
+        #expect(vault.ledger == before)
+    }
+
+    @Test func theAppHoldsItBeforeTheVaultIsSaved() throws {
+        let away = try OutsideClearingSourceTests.source("Shared/Model/AppModel+Away.swift")
+        let packs = try #require(OutsideClearingSourceTests.body(of: "func packAway()", in: away))
+        let settles = try #require(packs.range(of: "lockCollectionJob()")), holds = try #require(packs.range(of: "holdForAway("))
+        #expect(settles.lowerBound < holds.lowerBound && away.contains("wasClosed = !awayWork.hasPieces"))
+    }
+
     // MARK: Locked, with no more than the work needs
 
     /// Which things may be looked up is worked out at the lock, and only their ids stay for it.

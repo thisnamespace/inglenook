@@ -94,14 +94,21 @@ extension AppModel {
         }
         if let collection = lockCollectionJob() { away.put(collection) }
         packRecipePages(into: &away)
+        // The pieces of what goes on are only in memory. Until they are here, the vault says who may be asked and holds the
+        // most it may cost, in case Inglenook is closed first.
+        guard going != nil else { return away }
+        let ahead = collectionAhead()
+        var spending = awayWork.mostToSpend
+        if let collection = ahead.spending { spending.append(collection) }
+        if !spending.isEmpty || !ahead.asking.isEmpty { update { away.carried = $0.holdForAway(spending, asking: ahead.asking) } }
         return away
     }
 
     /// After Face ID: what came meanwhile is opened, and goes where it belongs.
     func openAway() async {
-        let pieces = awayWork.opening(with: vault.away.key), mark = openMark
+        let wasClosed = !awayWork.hasPieces, pieces = awayWork.opening(with: vault.away.key), mark = openMark
         var pictures: [(picture: ItemPicture, jpeg: Data)] = []
-        if !pieces.isEmpty || !vault.away.isEmpty { update { pictures = $0.takeInAway(pieces) } }
+        if !pieces.isEmpty || !vault.away.isEmpty { update { pictures = $0.takeInAway(pieces, wasClosed: wasClosed) } }
         for one in pictures {
             await saveWaiting(NewPicture(jpeg: one.jpeg, picture: one.picture))
             guard stillOpen(mark) else { return }

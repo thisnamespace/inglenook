@@ -192,21 +192,24 @@ public struct KeptAway: Codable, Sendable, Equatable {
     public private(set) var results: [AwayResult] = []
     /// The private half of the key that whatever was going on at the last lock seals to.
     public var key: Data?
+    /// What was written at the last lock for whatever was going on, until its pieces take its place.
+    public var carried: AwayCarried?
 
     public static let nothing = KeptAway()
 
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case results, key }
+    enum CodingKeys: String, CodingKey { case results, key, carried }
 
     /// One this build can't read is dropped and the rest kept.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         results = ((try? c.decodeIfPresent([Lenient<AwayResult>].self, forKey: .results)) ?? []).compactMap(\.value)
         key = try? c.decodeIfPresent(Data.self, forKey: .key)
+        carried = try? c.decodeIfPresent(AwayCarried.self, forKey: .carried)
     }
 
-    public var isEmpty: Bool { results.isEmpty && key == nil }
+    public var isEmpty: Bool { results.isEmpty && key == nil && carried == nil }
 
     /// Puts one in, in place of what there was of it.
     public mutating func put(_ result: AwayResult) {
@@ -263,7 +266,9 @@ public struct KeptAway: Codable, Sendable, Equatable {
 extension Vault {
     /// After Face ID: what came while Inglenook was locked, into its own places. The Sent log has its lines, today's
     /// searches are counted, and what was found waits to be looked at. Returns the pictures, to be saved as sealed files.
-    public mutating func takeInAway(_ pieces: [AwayPiece], now: Date = Date()) -> [(picture: ItemPicture, jpeg: Data)] {
+    /// - Parameter wasClosed: Inglenook was closed since the lock, and what was sealed went with it.
+    public mutating func takeInAway(_ pieces: [AwayPiece], wasClosed: Bool = false, now: Date = Date()) -> [(picture: ItemPicture, jpeg: Data)] {
+        settleCarried(wasClosed: wasClosed)
         var pictures: [(picture: ItemPicture, jpeg: Data)] = []
         for piece in pieces {
             switch piece {

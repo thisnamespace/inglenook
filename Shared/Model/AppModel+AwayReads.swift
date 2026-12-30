@@ -94,7 +94,7 @@ extension AppModel {
         let job = letterJob()
         return try await keepGoing(job, for: screen, { [weak self] _ -> [CaptureDraft] in
             guard let self else { throw LockedMeanwhile() }
-            return try await self.askCloud(aboutCapture: words, shown: shown, brain: brain)
+            return try await self.askCloud(aboutCapture: words, shown: shown, brain: brain, goesOn: job.id)
         }, found: { Self.ended(job, $0) })
     }
 
