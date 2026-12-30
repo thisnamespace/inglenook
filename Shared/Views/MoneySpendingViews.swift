@@ -36,13 +36,17 @@ struct SpendingSections: View {
             }
         }
         .task(id: Asked(month: month, book: book, kept: kept, bills: bills)) {
-            let month = month, book = book, kept = kept, bills = bills
-            let made = await Task.detached(priority: .userInitiated) {
-                let all = book.all(accounts: kept.accounts)
-                return Worked(all: all, spending: SpendingMonth(all, month: month, bills: bills, kept: kept))
-            }.value
+            let made = await Self.work(month: month, book: book, kept: kept, bills: bills)
             if !Task.isCancelled { worked = made }
         }
+    }
+
+    /// Off the main thread, since a year of payments is thousands.
+    static func work(month: MoneyMonth, book: PaymentBook, kept: MoneyMonths, bills: [DueItem]) async -> Worked {
+        await Task.detached(priority: .userInitiated) {
+            let all = book.all(accounts: kept.accounts)
+            return Worked(all: all, spending: SpendingMonth(all, month: month, bills: bills, kept: kept))
+        }.value
     }
 
     private func planned(_ worked: Worked) -> some View {
@@ -64,7 +68,7 @@ struct SpendingSections: View {
     private func groups(_ worked: Worked) -> some View {
         Section {
             ForEach(worked.spending.groups) { group in
-                NavigationLink { SpendingGroupView(groupID: group.id, worked: $worked, bills: bills) } label: {
+                NavigationLink { SpendingGroupView(month: month, groupID: group.id) } label: {
                     SpendingRow(name: group.group.label, pence: group.pence, before: group.before, split: group.split)
                 }
                 .accessibilityIdentifier("spending-\(group.id)")
@@ -80,7 +84,7 @@ struct SpendingSections: View {
     private func unplanned(_ worked: Worked) -> some View {
         Section {
             ForEach(worked.spending.unplannedPlaces) { place in
-                NavigationLink { SpendingPlaceView(start: place, worked: $worked, bills: bills) } label: { ValueRow(place.payee, value: place.text) }
+                NavigationLink { SpendingPlaceView(month: month, start: place) } label: { ValueRow(place.payee, value: place.text) }
             }
         } header: {
             SectionHeader("Most of the unplanned")
@@ -130,18 +134,52 @@ private struct SpendingRow: View {
 }
 
 /// Food: food shopping and eating out, each with its places.
-// The month's sums are worked out again on the month's page after a change, and these read them from there, so
-// a place moved to another category leaves Food at once (30 Dec 2026: it stayed, with the old totals).
-struct SpendingGroupView: View {
-    let groupID: SpendingMonth.Group.ID
+/// Works the month out again from what is kept now, as the month's page does, so a page pushed from it follows a
+/// change made on it (30 Dec 2026: a place moved to Shopping stayed under Food, with the old totals). Nil while
+/// money is locked, so nothing shows then.
+private struct LiveSpending: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let month: MoneyMonth
     @Binding var worked: SpendingSections.Worked?
-    let bills: [DueItem]
+
+    private struct Asked: Hashable {
+        let book: PaymentBook?
+        let kept: MoneyMonths?
+        let bills: [DueItem]
+    }
+
+    func body(content: Content) -> some View {
+        content.task(id: Asked(book: model.keptPayments, kept: model.moneyMonths, bills: model.spendingBills)) {
+            guard let book = model.keptPayments, let kept = model.moneyMonths else { worked = nil; return }
+            let made = await SpendingSections.work(month: month, book: book, kept: kept, bills: model.spendingBills)
+            if !Task.isCancelled { worked = made }
+        }
+    }
+}
+
+extension AppModel {
+    /// The bills a month's spending is set against, as the month's page lists them.
+    var spendingBills: [DueItem] {
+        remindersOn ? DueRules.items(in: ticks.listed(reminders, now: Date()), extras: billNotes) : []
+    }
+}
+
+struct SpendingGroupView: View {
+    let month: MoneyMonth
+    let groupID: SpendingMonth.Group.ID
+    @State private var worked: SpendingSections.Worked?
 
     var body: some View {
+        page.modifier(LiveSpending(month: month, worked: $worked))
+    }
+
+    @ViewBuilder private var page: some View {
         if let worked, let group = worked.spending.groups.first(where: { $0.id == groupID }) {
             list(group, worked)
-        } else {
+        } else if worked != nil {
             List { Section { Text("Nothing is here this month now.") }.lookRows() }.lookPage()
+        } else {
+            ProgressView("Adding up")
         }
     }
 
@@ -152,7 +190,7 @@ struct SpendingGroupView: View {
             ForEach(group.kinds) { kind in
                 Section {
                     ForEach(kind.places) { place in
-                        NavigationLink { SpendingPlaceView(start: place, worked: $worked, bills: bills) } label: { ValueRow(place.payee, value: place.text) }
+                        NavigationLink { SpendingPlaceView(month: month, start: place) } label: { ValueRow(place.payee, value: place.text) }
                     }
                 } header: {
                     SectionHeader("\(kind.category.label), \(MoneyText.pounds(kind.pence))")
@@ -168,10 +206,10 @@ struct SpendingGroupView: View {
 /// One place: its payments in the month, what it came to in others, and its category to change.
 struct SpendingPlaceView: View {
     @Environment(AppModel.self) private var model
+    let month: MoneyMonth
     /// The place as it was when opened, until the month is worked out again.
     let start: PlaceTotal
-    @Binding var worked: SpendingSections.Worked?
-    let bills: [DueItem]
+    @State private var worked: SpendingSections.Worked?
     @State private var problem: String?
 
     /// The place as the month now has it, in whichever category it is in.
@@ -181,7 +219,10 @@ struct SpendingPlaceView: View {
     }
 
     var body: some View {
-        if let worked { page(worked) } else { ProgressView("Adding up") }
+        Group {
+            if let worked { page(worked) } else { ProgressView("Adding up") }
+        }
+        .modifier(LiveSpending(month: month, worked: $worked))
     }
 
     private func page(_ worked: SpendingSections.Worked) -> some View {
@@ -228,7 +269,7 @@ struct SpendingPlaceView: View {
     private func choose(_ category: MoneyCategory) {
         do {
             // It stays open, showing the new category, while the month is worked out again behind it.
-            try model.sortPlaces([start.key: category], bills: bills)
+            try model.sortPlaces([start.key: category], bills: model.spendingBills)
         } catch {
             problem = error.localizedDescription
         }
