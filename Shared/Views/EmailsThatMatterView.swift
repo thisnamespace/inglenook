@@ -64,7 +64,7 @@ struct EmailsThatMatterView: View {
             if !netIsSet, watch.senders.contains(where: { !$0.isYou }) { net = .chosen }
             netIsSet = true
         }
-        // Going while locked is the lock itself, and it opens here again after it.
+        // Going while locked is the lock itself, and it opens again over Home after it.
         .onDisappear { if model.state == .unlocked { model.savedEmails.guideIsOpen = false } }
         // One may come while this is on screen.
         .task {
@@ -278,22 +278,6 @@ struct SimplerThanGmailSection: View {
         .lookRows()
         #endif
     }
-}
-
-private struct ReopensEmailGuide: ViewModifier {
-    @Environment(AppModel.self) private var model
-    @State private var isOpen = false
-
-    func body(content: Content) -> some View {
-        content
-            .navigationDestination(isPresented: $isOpen) { EmailsThatMatterView() }
-            .onAppear { if model.savedEmails.guideIsOpen { isOpen = true } }
-    }
-}
-
-extension View {
-    /// On the Settings list: the guide again, if it was on screen when Inglenook locked.
-    func reopensEmailGuide() -> some View { modifier(ReopensEmailGuide()) }
 }
 
 // MARK: What came

@@ -123,6 +123,11 @@ import Testing
         #expect(asks >= 2)
     }
 
+    /// Screens that come back after a lock with nothing unsaved, each with why. A new one needs Michael's yes.
+    /// - `GroceryViews.swift`, the shopping list: in a shop the phone sleeps and wakes all the time, so it is there for two
+    ///   hours (30 Dec 2026). It keeps when it was in front, and nothing else.
+    private static let comesBackAnyway = ["GroceryViews.swift": "{ place in place.shoppingAt = Date() }"]
+
     /// After a lock only unsaved work comes back.
     @Test func aScreenKeepsAPlaceOnlyForSomethingUnsaved() {
         var count = 0
@@ -130,6 +135,10 @@ import Testing
             for found in Self.matches(#"\.keepsPlaceOnLock(?:\([^)]*\))? \{"#, in: file.code) {
                 count += 1
                 let write = Self.block(file.code, from: found.end - 1)
+                if let allowed = Self.comesBackAnyway[file.name] {
+                    #expect(write == allowed, "\(file.name) keeps more than when it was in front")
+                    continue
+                }
                 // Capture's own function gives nothing back once every draft is dealt with.
                 #expect(write.contains("if ") || write.contains("KeptCapture.keeping("), "\(file.name) keeps a place with nothing unsaved")
             }

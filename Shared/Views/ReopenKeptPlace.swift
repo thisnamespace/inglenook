@@ -4,7 +4,8 @@ import SwiftUI
 // Keeping your place across a lock (Michael's decision, 23 Dec 2026). See `KeptPlace`.
 
 /// After a lock, opens a screen with something unsaved in it again, over Home's day, as you left it. With
-/// nothing unsaved a lock leads to the day and nothing opens (Michael, 30 Dec 2026).
+/// nothing unsaved a lock leads to the day and nothing opens (Michael, 30 Dec 2026), but for the shopping list, for two
+/// hours, and the guide that sends you to Shortcuts.
 private struct ReopensKeptPlace: ViewModifier {
     @Environment(AppModel.self) private var model
     /// The screen last reopened, held so it stays on show as it slides away when you go back.
@@ -21,6 +22,10 @@ private struct ReopensKeptPlace: ViewModifier {
                 MealWeekView(resuming: place)
             case .recipe(let recipe):
                 RecipeEditor(recipeID: recipe.recipeID, resuming: recipe)
+            case .shopping:
+                GroceryListView()
+            case .emailGuide:
+                EmailsThatMatterView()
             case nil:
                 EmptyView()
             }
@@ -31,13 +36,22 @@ private struct ReopensKeptPlace: ViewModifier {
     }
 }
 
-/// After a lock, opens the form you were filling in again as a sheet, as you left it.
+/// After a lock, opens the form you were filling in again as a sheet, as you left it. Where a control or the share sheet
+/// has opened something already, it waits for that to close (`SheetTurns`).
 private struct ReopensKeptForm: ViewModifier {
     @Environment(AppModel.self) private var model
 
+    private var isInFront: Bool { model.sheetTurns.front == .kept }
+    private var isWaiting: Bool { (model.reopenSheet != nil || model.reopenCapture != nil) && model.sheetTurns.front == nil }
+
+    private func hasClosed() {
+        if model.reopenSheet == nil, model.reopenCapture == nil { model.sheetTurns.closed(.kept) }
+    }
+
     func body(content: Content) -> some View {
         content
-            .sheet(item: Bindable(model).reopenSheet) { sheet in
+            .onChange(of: isWaiting, initial: true) { _, waits in if waits { model.sheetTurns.take(.kept) } }
+            .sheet(item: Binding(get: { isInFront ? model.reopenSheet : nil }, set: { model.reopenSheet = $0 }), onDismiss: { hasClosed() }) { sheet in
                 Group {
                     switch sheet.form {
                     case .event(let event):
@@ -57,7 +71,7 @@ private struct ReopensKeptForm: ViewModifier {
             }
             // Capture with its drafts (Michael's decision, 26 Dec 2026). Never at the same time as
             // the sheet above: a form open over Capture comes back inside it.
-            .sheet(item: Bindable(model).reopenCapture) { reopened in
+            .sheet(item: Binding(get: { isInFront ? model.reopenCapture : nil }, set: { model.reopenCapture = $0 }), onDismiss: { hasClosed() }) { reopened in
                 CaptureView(resuming: reopened).talksInFront()
             }
     }

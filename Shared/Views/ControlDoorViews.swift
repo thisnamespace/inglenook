@@ -12,8 +12,9 @@ struct OpensFromControls: ViewModifier {
     func body(content: Content) -> some View {
         content
             #if os(iOS)
-            .onChange(of: ControlDoor.shared.wanted, initial: true) { _, place in
-                guard let place else { return }
+            .onChange(of: wanted, initial: true) { _, place in
+                // Looked at again: a form put back after a lock may have opened in the same moment.
+                guard let place, mayOpen(place) else { return }
                 ControlDoor.shared.wanted = nil
                 open(place)
             }
@@ -30,15 +31,26 @@ struct OpensFromControls: ViewModifier {
     }
 
     #if os(iOS)
+    /// What a control asked for, once no form put back after a lock is in front of it.
+    private var wanted: ControlPlace? { ControlDoor.shared.wanted.flatMap { mayOpen($0) ? $0 : nil } }
+
+    /// Talking opens nothing, so it never waits.
+    private func mayOpen(_ place: ControlPlace) -> Bool { place == .talk || model.sheetTurns.mayOpen(.asked) }
+
+    private func show(_ sheet: HomeSheet) {
+        model.sheetTurns.take(.asked)
+        door.sheet = sheet
+    }
+
     private func open(_ place: ControlPlace) {
         switch place {
         case .talk: IntentInbox.shared.startTalking = true
         case .capture:
-            if model.captureOn { door.sheet = .capture } else { captureOff = true }
+            if model.captureOn { show(.capture) } else { captureOff = true }
         case .next:
             // With calendars off there is nothing to say of what is next, and Home says how to put that right.
-            if model.vault.policy.allows(.read, on: .calendar), !model.systemRefusesCalendars { door.sheet = .now } else { door.sheet = nil }
-        case .eat: door.sheet = .whatToEat
+            if model.vault.policy.allows(.read, on: .calendar), !model.systemRefusesCalendars { show(.now) } else { door.sheet = nil }
+        case .eat: show(.whatToEat)
         }
     }
 

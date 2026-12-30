@@ -353,6 +353,8 @@ final class AppModel {
     var reopenSheet: ReopenedSheet?
     /// After Face ID, the Capture sheet with its drafts put back, and the form that was open over it.
     var reopenCapture: ReopenedCapture?
+    /// Whose sheet is in front, so one put back after a lock and one asked for from outside never open at once.
+    var sheetTurns = SheetTurns()
     /// A question being typed in Ask, not yet sent. Here rather than in the screen so a lock can
     /// keep it in the vault; in memory only while unlocked, never anywhere else (rule 10).
     var askDraft = ""
@@ -659,6 +661,7 @@ final class AppModel {
             guard stillOpen(mark) else { return }
             await restoreKeptPlace()
             guard stillOpen(mark) else { return }
+            reopenEmailGuide()
             // The conversation in Ask and the changes waiting for a tap, if their time isn't up.
             restoreKeptThread()
             tidyConversations()
@@ -1062,6 +1065,7 @@ final class AppModel {
         reopenScreen = nil
         reopenSheet = nil
         reopenCapture = nil
+        sheetTurns = SheetTurns()
         connecting = ConnectingDesk()
         forgetTravel()
         forgetWeather()

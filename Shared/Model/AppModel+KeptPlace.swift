@@ -8,6 +8,10 @@ enum ReopenedScreen: Equatable {
     case cleanUp
     case mealWeek(MealWeekPlace)
     case recipe(KeptRecipe)
+    /// With nothing unsaved in it: in a shop the phone sleeps and wakes all the time (`KeptPlace.shoppingAt`).
+    case shopping
+    /// The guide to Emails that matter, which sends you to Shortcuts and back.
+    case emailGuide
 }
 
 /// A form put back after a lock that opens as a sheet over the tabs.
@@ -81,7 +85,7 @@ final class PlaceKeeper {
     private static func holdsSomething(_ write: Write) -> Bool {
         var place = KeptPlace(savedAt: Date())
         write(&place)
-        return !place.isEmpty
+        return place.holdsUnsaved
     }
 
     /// Writes each screen's place, the one that appeared last writing last, and forgets them.
@@ -100,9 +104,13 @@ extension AppModel {
     /// nothing readable left in memory. A Clean up place still waiting from before is carried over
     /// unless there's a newer one.
     func packKeptPlace() -> KeptPlace? {
+        // One put back and still waiting for another sheet to close has had no screen to write its place.
+        let waiting = sheetTurns.front == .kept ? nil : reopenSheet?.form ?? reopenCapture?.form
+        let waitingCapture = sheetTurns.front == .kept ? nil : reopenCapture?.capture
         reopenScreen = nil
         reopenSheet = nil
         reopenCapture = nil
+        sheetTurns = SheetTurns()
         sealMoneyForm()
         var place = KeptPlace(savedAt: Date())
         if let packed = cleanup.packForLock() {
@@ -110,6 +118,8 @@ extension AppModel {
             place.scanKey = packed.scanKey
         }
         placeKeeper.pack(into: &place)
+        if place.form == nil, let waiting, !(waiting.isMoney && moneyLockIsOn) { place.form = waiting }
+        if place.capture == nil { place.capture = waitingCapture }
         // A lock leads to Home's day, and only what was unsaved comes back, over it (Michael, 30 Dec 2026).
         selectedTab = .today
         leaveLetterToAway(&place)
@@ -190,8 +200,19 @@ extension AppModel {
             reopenScreen = .cleanUp
         }
         if kept.cleanUp == nil { kept.scanKey = nil }
+        // Anything unsaved comes first, and the list is a tap away.
+        if reopenScreen == nil, kept.bringsBackShopping(now: Date()) { reopenScreen = .shopping }
+        kept.shoppingAt = nil
         let left = kept.isEmpty ? nil : kept
         if left != vault.keptPlace { update { $0.keptPlace = left } }
+    }
+
+    /// The guide to Emails that matter was on screen as Inglenook locked: making the automation means going to Shortcuts,
+    /// which locks it. It opens again over Home, once, after anything unsaved.
+    func reopenEmailGuide() {
+        guard savedEmails.guideIsOpen else { return }
+        savedEmails.guideIsOpen = false
+        if reopenScreen == nil { reopenScreen = .emailGuide }
     }
 
     /// Another tab was chosen: a screen put back after a lock has been seen, so it isn't there again on Home,

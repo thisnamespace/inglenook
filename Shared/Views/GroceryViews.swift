@@ -41,6 +41,15 @@ private struct InlineAddRow: View {
     }
 }
 
+extension View {
+    /// The shopping list, whole or one shop's, opens again after a lock, for two hours: in a shop the phone sleeps and wakes
+    /// all the time. It is the one place kept with nothing unsaved in it (Michael's decision, 30 Dec 2026), and all that is
+    /// kept is when it was in front.
+    func comesBackInTheShop() -> some View {
+        self.keepsPlaceOnLock { place in place.shoppingAt = Date() }
+    }
+}
+
 /// The shopping list: what is left to buy by aisle, then what has been bought.
 struct GroceryListView: View {
     @Environment(AppModel.self) private var model
@@ -149,6 +158,7 @@ struct GroceryListView: View {
         .task { await model.syncOutsideLists() }
         .refreshable { await model.syncOutsideLists() }
         .onChange(of: model.meals.list) { Task { await model.syncOutsideLists() } }
+        .comesBackInTheShop()
         .lookPage()
     }
 

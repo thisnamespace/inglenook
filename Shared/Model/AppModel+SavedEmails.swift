@@ -17,7 +17,7 @@ final class SavedEmailDesk {
     /// How many Apple's on-device brain is looking through.
     var looking = 0
     /// The guide is on screen, or was when Inglenook locked: making the automation means going to Shortcuts and back,
-    /// so it opens there again. In memory only, and it says nothing of the family's.
+    /// so it opens again over Home (`reopenEmailGuide`). In memory only, and it says nothing of the family's.
     var guideIsOpen = false
     /// Invented ones, in place of the inbox a UI test never touches (`EmailsSeed`).
     @ObservationIgnored var seeded: [SavedEmail] = []

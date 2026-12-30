@@ -281,6 +281,7 @@ struct ShopListView: View {
             }
         }
         .pushedTitle(shop?.name ?? "No shop yet")
+        .comesBackInTheShop()
         .lookPage()
     }
 }
