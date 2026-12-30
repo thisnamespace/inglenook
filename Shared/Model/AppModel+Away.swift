@@ -88,8 +88,9 @@ extension AppModel {
         var away = vault.away
         away.key = going?.key
         for row in going?.rows ?? [] {
-            // A question iOS won't let go on goes back in the box, as it always has.
-            if row.kind == .question, row.stop == .refused { continue }
+            // A question iOS won't let go on goes back in the box, as it always has. Nothing of one is kept past a lock
+            // where conversations aren't.
+            if row.kind == .question, row.stop == .refused || vault.app.keepConversations == .untilLock { continue }
             away.put(row)
         }
         if let collection = lockCollectionJob() { away.put(collection) }

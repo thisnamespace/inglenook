@@ -183,7 +183,8 @@ public struct AwayResult: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
-/// What went on while the person was away and hasn't been looked at, in the vault for three days at most. Listed in What
+/// What went on while the person was away and hasn't been looked at, in the vault for three days at most, and a question
+/// for no longer than conversations are kept. Listed in What
 /// Inglenook knows, with Clear (rule 6). It belongs to this device: a copy never carries it.
 public struct KeptAway: Codable, Sendable, Equatable {
     public static let lifetime: TimeInterval = 3 * 24 * 60 * 60
@@ -238,8 +239,10 @@ public struct KeptAway: Codable, Sendable, Equatable {
 
     /// Those that have had their time go, and so do those whose source has been switched off since. A date well in the
     /// future, which only a wrong clock gives, counts as had.
-    public mutating func tidy(_ policy: AccessPolicy, now: Date = Date()) {
+    /// - Parameter keep: how long a conversation is kept. A question's words never stay longer than that.
+    public mutating func tidy(_ policy: AccessPolicy, keep: ConversationKeep, now: Date = Date()) {
         results.removeAll { result in
+            if result.kind == .question, keep == .untilLock || keep.expired(touchedAt: result.endedAt, now: now) { return true }
             let age = now.timeIntervalSince(result.endedAt)
             return age >= Self.lifetime || age < -60 * 60 || !result.sources.allSatisfy { policy.allows(.read, on: $0) }
         }
@@ -289,7 +292,7 @@ extension Vault {
     /// After any change to the vault: what has had its time, or lost its source or its lock, goes.
     public mutating func settleAway(now: Date = Date()) {
         guard !away.results.isEmpty else { return }
-        away.tidy(policy, now: now)
+        away.tidy(policy, keep: app.keepConversations, now: now)
         away.follow(moneyLock)
     }
 

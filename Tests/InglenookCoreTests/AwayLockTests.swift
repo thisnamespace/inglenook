@@ -54,6 +54,26 @@ import Testing
         #expect(agreed.lowerBound < looks.lowerBound)
     }
 
+    // MARK: How long a question's words stay
+
+    @Test func aQuestionStaysNoLongerThanConversationsDo() {
+        func isKept(_ keep: ConversationKeep, after seconds: TimeInterval) -> [AwayKind] {
+            var vault = Vault()
+            vault.policy.set(Grant(access: .read), for: .meals)
+            vault.app.keepConversations = keep
+            vault.away.put(AwayResult(kind: .question, name: "What could we cook?", startedAt: Self.now, stop: .closed, again: .question("What could we cook?")))
+            vault.away.put(AwayResult(kind: .prices, name: "Shop prices", startedAt: Self.now, sources: [.meals]))
+            vault.settleAway(now: Self.now.addingTimeInterval(seconds))
+            return vault.away.results.map(\.kind)
+        }
+        #expect(isKept(.oneHour, after: 3_599) == [.question, .prices] && isKept(.oneHour, after: 3_600) == [.prices])
+        #expect(isKept(.oneDay, after: 86_400) == [.prices] && isKept(.untilLock, after: 1) == [.prices])
+        // Three days is the most there is, however long conversations are kept.
+        for keep in [ConversationKeep.oneWeek, .thirtyDays, .forever] {
+            #expect(isKept(keep, after: 2 * 86_400) == [.question, .prices] && isKept(keep, after: 3 * 86_400).isEmpty)
+        }
+    }
+
     // MARK: In the Sent log, and counted, however it ends
 
     private static func locked() -> Vault {
