@@ -357,6 +357,7 @@ struct SettingsView: View {
                                     systemImage: "lock.doc", tint: Brand.brass)
                     }
                     #endif
+                    DockedBoardSettingsRow()
                     // Stage 3, switched off in this build: shown only when `MultiDevice` allows it,
                     // which a Release build never does until Michael says yes.
                     if model.ownDevicesAvailable {

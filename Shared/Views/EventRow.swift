@@ -190,9 +190,10 @@ struct PersonAvatar: View {
 
 /// One event in a day, laid out as the Board lays it out: the time in a column of its own, so
 /// every title starts at the same place, whose it is as a disc, then the title with the name and
-/// anything to know under it. The Board shows it in its wall-sized type, Today in the list's.
+/// anything to know under it. The Board shows it in its wall-sized type, Today in the list's, and the
+/// Board as a screen of its own in type to read from across a room.
 struct DayEventLine: View {
-    enum Scale { case board, list }
+    enum Scale { case board, list, room }
 
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -213,12 +214,17 @@ struct DayEventLine: View {
     /// The day the line is shown on. An event over several days shows that day's part of its time:
     /// "Until 10:00" on its last day and "All day" between, never its start on another day.
     var day: Date?
+    /// On the docked Board, which is up while Inglenook is locked and the vault is empty: when to leave, and
+    /// the family in the order that gives each their colour. Nil for the vault's own.
+    var leaveTime: Date?
+    var people: [String]?
 
+    @ScaledMetric(relativeTo: .title) private var roomTimeWidth: CGFloat = 108
     @ScaledMetric(relativeTo: .title3) private var boardTimeWidth: CGFloat = 76
     @ScaledMetric(relativeTo: .body) private var listTimeWidth: CGFloat = 60
 
     /// Whose it is only says something once the family has people, as on every other row.
-    private var showsPerson: Bool { scale == .board || !model.vault.people.isEmpty }
+    private var showsPerson: Bool { scale != .list || !model.vault.people.isEmpty }
     private var name: String { EventRowStyle.names(for: event) }
     private var dayTime: EventDayTime {
         EventDayTime.on(day ?? event.start, for: event, calendar: .current)
@@ -235,7 +241,7 @@ struct DayEventLine: View {
     /// The clash as the row shows it, each other title cut at its first comma or about 24
     /// characters. VoiceOver says `clash`, whole, and the opened event shows it whole.
     private var shortClash: String? { EventRowStyle.shortClashLine(for: event, in: clashes ?? model.clashes) }
-    private var leave: String? { model.leaveBy(for: event).map { LeaveByPlanner.label($0, calendar: .current) } }
+    private var leave: String? { (leaveTime ?? model.leaveBy(for: event)).map { LeaveByPlanner.label($0, calendar: .current) } }
     private var place: String? {
         guard showsPlace else { return nil }
         let text = event.location?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -245,9 +251,36 @@ struct DayEventLine: View {
     /// The line about now: the countdown where there is one, otherwise "On now" while it is.
     private var nowLine: String? { countdown ?? (isOnNow ? "On now" : nil) }
 
-    private var titleFont: Font { scale == .board ? .title3 : .body }
-    private var timeFont: Font { scale == .board ? .title3 : .body }
-    private var lineFont: Font { scale == .board ? .body : .subheadline }
+    private var titleFont: Font {
+        switch scale {
+        case .room: .title
+        case .board: .title3
+        case .list: .body
+        }
+    }
+    private var timeFont: Font { titleFont }
+    private var lineFont: Font {
+        switch scale {
+        case .room: .title3
+        case .board: .body
+        case .list: .subheadline
+        }
+    }
+    private var timeWidth: CGFloat {
+        switch scale {
+        case .room: roomTimeWidth
+        case .board: boardTimeWidth
+        case .list: listTimeWidth
+        }
+    }
+    /// How far the disc's middle sits above the title's baseline.
+    private var discLift: CGFloat {
+        switch scale {
+        case .room: 9
+        case .board: 6
+        case .list: 5
+        }
+    }
 
     var body: some View {
         Group {
@@ -259,10 +292,10 @@ struct DayEventLine: View {
                 }
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    times.frame(width: scale == .board ? boardTimeWidth : listTimeWidth, alignment: .leading)
+                    times.frame(width: timeWidth, alignment: .leading)
                     if showsPerson {
-                        DayEventDisc(person: event.person, scale: scale)
-                            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + (scale == .board ? 6 : 5) }
+                        DayEventDisc(person: event.person, scale: scale, people: people)
+                            .alignmentGuide(.firstTextBaseline) { [discLift] disc in disc[VerticalAlignment.center] + discLift }
                     }
                     details
                 }
@@ -339,13 +372,23 @@ struct DayEventDisc: View {
     @Environment(AppModel.self) private var model
     let person: String?
     var scale: DayEventLine.Scale = .list
+    /// Everyone, in the order that gives each their colour. Nil for the vault's own.
+    var people: [String]?
+    @ScaledMetric(relativeTo: .title) private var roomSize: CGFloat = 42
     @ScaledMetric(relativeTo: .title3) private var boardSize: CGFloat = 30
     @ScaledMetric(relativeTo: .body) private var listSize: CGFloat = 26
 
+    private var size: CGFloat {
+        switch scale {
+        case .room: roomSize
+        case .board: boardSize
+        case .list: listSize
+        }
+    }
+
     var body: some View {
-        let size = scale == .board ? boardSize : listSize
         ZStack {
-            Circle().fill(Brand.person(EventRowStyle.colourSlot(for: person, among: model.vault.people)))
+            Circle().fill(Brand.person(EventRowStyle.colourSlot(for: person, among: people ?? model.vault.people)))
             if let initial = EventRowStyle.initial(for: person) {
                 Text(initial).font(.system(size: size * 0.45, weight: .semibold))
             } else {

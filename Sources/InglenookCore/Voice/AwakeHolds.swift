@@ -1,12 +1,12 @@
 import Foundation
 
-/// What is keeping the screen from sleeping: the Board's Keep screen on, a hands-free
-/// conversation, a Sit with me session. The screen may sleep only once none of them holds it, so
+/// What is keeping the screen from sleeping: the Board's Keep screen on, the Board as a screen of its own
+/// on an iPad, a hands-free conversation, a Sit with me session. The screen may sleep only once none of them holds it, so
 /// one ending never lets the screen sleep under another, and the Board puts its hold back each
 /// time it is shown again after a tab change. Plain state; the app sets iOS's idle timer from it.
 public struct AwakeHolds: Sendable, Equatable {
     public enum Holder: String, Sendable, Hashable {
-        case board, call, sitting
+        case board, docked, call, sitting
     }
 
     public private(set) var holders: Set<Holder> = []

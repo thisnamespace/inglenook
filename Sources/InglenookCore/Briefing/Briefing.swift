@@ -77,6 +77,11 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// Calendars and lists that are Only me, so the widget, Siri and the background nudges leave them
     /// out altogether. Identifiers only, never a name (Michael's decision, 26 Dec 2026). Nil when none.
     public var privateCalendars: [String]?
+    /// Set only while the Board is up as a screen on an iPad (`DockedBoard`), so it comes back after a
+    /// restart: when it was put up, whether it stays on without the charger and when it dims, and with Weather
+    /// on the forecast, for that screen alone (Michael's decision, 30 Dec 2026). Nothing about the family, and
+    /// never where the forecast is for. The widget, notifications and Siri don't read it. The app's own copy never has it, so the first write after unlocking takes it out.
+    public var docked: LockScreenDocked?
 
     public init(level: BriefingLevel = .off, hour: Int = 7, minute: Int = 0, personTags: [String: String] = [:],
                 remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil, checkIns: [LockScreenCheckIn]? = nil,
@@ -117,6 +122,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         bills = try? c.decodeIfPresent([LockScreenBill].self, forKey: .bills)
         eventOwners = try? c.decodeIfPresent([String: String].self, forKey: .eventOwners)
         privateCalendars = try? c.decodeIfPresent([String].self, forKey: .privateCalendars)
+        docked = try? c.decodeIfPresent(LockScreenDocked.self, forKey: .docked)
     }
 
     public static let off = LockScreenSettings()

@@ -29,4 +29,15 @@ struct AwakeHoldsTests {
         holds.release(.sitting)
         #expect(!holds.keepsAwake)
     }
+
+    /// Putting the Board up as a screen takes the Board away, which lets go of its own hold and no other.
+    @Test func theDockedBoardHasAHoldOfItsOwn() {
+        var holds = AwakeHolds()
+        holds.board(keepOn: true, onScreen: true)
+        holds.hold(.docked)
+        holds.board(keepOn: true, onScreen: false)
+        #expect(holds.keepsAwake)
+        holds.release(.docked)
+        #expect(!holds.keepsAwake)
+    }
 }
