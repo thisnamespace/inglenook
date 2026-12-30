@@ -265,7 +265,8 @@ extension AppModel {
 
     // MARK: A form part-way through
 
-    /// As money locks with a bill or budgets half filled in: into the locked file, while its key is still here.
+    /// As money locks with a bill or budgets half filled in: into the locked file, while its key is still here. When that
+    /// can't be written, the form goes into the vault with the other places, without its amounts (`losesAmounts`).
     func sealMoneyForm() {
         guard var open = moneyOpen, vault.moneyLock != nil, let form = placeKeeper.moneyForm() else { return }
         open.store.form = form

@@ -86,8 +86,25 @@ import Testing
         let seals = try #require(close.range(of: "sealMoneyForm()")), forgets = try #require(close.range(of: "moneyOpen = nil"))
         #expect(seals.lowerBound < forgets.lowerBound)
         let form = try OutsideClearingSourceTests.source("Shared/Views/KeepsTyped.swift")
-        #expect(form.contains("kind.isMoney && model.moneyIsLocked ? withoutAmounts?(typed) : typed"))
+        #expect(form.contains("intoVault: model.placeKeeper.isPacking"))
+        #expect(form.contains("isBare ? withoutAmounts?(typed) : typed"))
         let place = try OutsideClearingSourceTests.source("Shared/Model/AppModel+KeptPlace.swift")
         #expect(place.contains("for writer in writers where !(writer.isMoney && moneyIsSealed)"))
+        let pack = try #require(OutsideClearingSourceTests.body(of: "func pack(into place: inout KeptPlace)", in: place))
+        let starts = try #require(pack.range(of: "isPacking = true")), writes = try #require(pack.range(of: "writer.write(&place)"))
+        #expect(starts.lowerBound < writes.lowerBound)
+    }
+
+    /// With the money lock on, an amount is only ever written behind it, whether or not sealing it worked.
+    @Test func amountsNeverGoIntoTheVaultWithTheLockOn() {
+        for kind in [KeptTyped.Kind.bill, .budgets] {
+            #expect(kind.losesAmounts(lockIsOn: true, isOpen: true, intoVault: true))
+            #expect(kind.losesAmounts(lockIsOn: true, isOpen: false, intoVault: true))
+            #expect(kind.losesAmounts(lockIsOn: true, isOpen: false, intoVault: false))
+            // Behind the lock, while it is open.
+            #expect(!kind.losesAmounts(lockIsOn: true, isOpen: true, intoVault: false))
+            #expect(!kind.losesAmounts(lockIsOn: false, isOpen: true, intoVault: true))
+        }
+        #expect(!KeptTyped.Kind.gift.losesAmounts(lockIsOn: true, isOpen: false, intoVault: true))
     }
 }
