@@ -81,7 +81,7 @@ extension LockScreenDocked {
         case .sending:
             // Still waiting, or cut off as Inglenook was closed.
             return since > SendLog.noAnswerAfter
-        case .refused, .failed, .timedOut, .handedOver:
+        case .refused, .failed, .timedOut, .handedOver, .carriedOn, .carriedOnClosed:
             let failures = requests.reversed().prefix { $0.outcome != .answered }.count
             return since >= min(Self.firstRetry * pow(2, Double(min(failures, 10) - 1)), WeatherRules.goodFor)
         }
