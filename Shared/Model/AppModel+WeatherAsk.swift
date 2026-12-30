@@ -14,6 +14,10 @@ struct WeatherTurn {
     var isOff = false
     /// Inglenook asked which town home is, so the next turn may be the answer.
     var askedForHome = false
+    /// The place wasn't sent, and home was offered instead: `question` is the one about home.
+    var offersHome = false
+    /// A place that isn't home was named, so Apple Maps was asked where it is.
+    var named = false
 }
 
 /// A forecast asked for in Ask, and when.
@@ -34,10 +38,31 @@ extension AppModel {
         if let town = HomeWords.town(in: text, asked: before?.askedForHome == true) {
             return await saveHome(town: town, waiting: before?.askedForHome == true ? before?.question : nil, in: id, spoken: spoken)
         }
-        guard let question = WeatherQuestion.read(text, after: before?.question) else { return false }
-        // "The weather for Sam's party" names a person, not a place: nothing goes to Apple Maps.
-        if let place = question.place,
-           !SearchShield.check(place, people: vault.webSearchPeople(query: place), places: vault.webSearchPlaces).isEmpty { return false }
+        // "Yes", or "home", said to "Shall I give you the weather at home instead?"
+        if let before, before.offersHome, weatherOn {
+            switch WebSearchIntent.answer(text) {
+            case .yes: return await look(up: before.question, text: text, in: id, spoken: spoken)
+            case .no:
+                tellWeather("OK. Nothing was sent.", to: id, WeatherTurn(question: before.question), spoken: spoken)
+                return true
+            case nil: break
+            }
+        }
+        guard let asked = WeatherAsk.read(text, after: before?.question, people: vault.webSearchPeople(query: text),
+                                          area: vault.profiles.homeArea, address: vault.travel.home?.name) else { return false }
+        let question: WeatherQuestion
+        switch asked {
+        case .look(let named): question = named
+        case .held(let held, let home):
+            // A town in the question is always looked up, home's own or not. A name or an address never is, and it
+            // isn't handed to web search with a gap where the place was (30 Dec 2026).
+            guard weatherOn else {
+                question = home
+                break
+            }
+            tellWeather(WeatherAsk.words(held), to: id, WeatherTurn(question: home, offersHome: true), spoken: spoken)
+            return true
+        }
         guard weatherOn else {
             tellWeather("Weather is off, so I can't look. Switch it on and Apple Weather answers: Apple gets the place, to about a kilometre, and nothing about you.",
                         to: id, WeatherTurn(question: question, isOff: true), spoken: spoken)
@@ -55,6 +80,14 @@ extension AppModel {
         _ = await look(up: turn.question, text: exchange.question, in: exchange.id, spoken: false)
     }
 
+    /// The button under a turn that held a place back: the same as saying yes.
+    func weatherAtHome(for exchange: Exchange) async {
+        guard let turn = exchange.weather, turn.offersHome, weatherOn else { return }
+        let next = Exchange(question: "The weather at home", brain: brain(for: .ask))
+        appendExchange(next)
+        _ = await look(up: turn.question, text: next.question, in: next.id, spoken: false)
+    }
+
     /// Finds the place, asks Apple Weather and answers. False only when web search should try instead.
     private func look(up question: WeatherQuestion, text: String, in id: Exchange.ID, spoken: Bool, opening: String = "") async -> Bool {
         let mark = openMark
@@ -66,20 +99,23 @@ extension AppModel {
             guard stillOpen(mark) else { return true }
             let words = WeatherAnswer.words(question, now: found.now, forecast: found.days, home: vault.profiles.homeArea,
                                             today: Date(), calendar: .current)
-            tellWeather(opening + words, to: id, WeatherTurn(question: question), spoken: spoken,
+            tellWeather(opening + words, to: id, WeatherTurn(question: question, named: isElsewhere(question)), spoken: spoken,
                         sentTo: ConnectorManifest.appleWeatherDestination)
         } catch PlaceProblem.noArea {
             guard stillOpen(mark) else { return true }
             tellWeather(HomeWords.ask, to: id, WeatherTurn(question: question, askedForHome: true), spoken: spoken)
         } catch let problem as PlaceProblem {
             guard stillOpen(mark) else { return true }
-            tellWeather(opening + problem.localizedDescription, to: id, WeatherTurn(question: question), spoken: spoken)
+            tellWeather(opening + (question.place.map { "Apple Maps couldn't find \($0). Is there a bigger town nearby?" } ?? problem.localizedDescription),
+                        to: id, WeatherTurn(question: question), spoken: spoken,
+                        sentTo: isElsewhere(question) ? ConnectorManifest.appleMapsDestination : nil)
         } catch {
             guard stillOpen(mark) else { return true }
             // Apple Weather didn't answer. A question that names its place can still go to the web,
             // when web search is on; one about home can't, since the search wouldn't say where.
-            if question.place != nil, opening.isEmpty, webSearchProblem == nil {
-                await search(text, in: id, spoken: spoken)
+            if let place = question.place, opening.isEmpty, webSearchProblem == nil {
+                // "And tomorrow?" names no place of its own, so the search says it.
+                await search(text.localizedCaseInsensitiveContains(place) ? text : "weather in \(place), \(text)", in: id, spoken: spoken)
             } else {
                 tellWeather(opening + "Apple Weather couldn't answer. Try again in a minute.", to: id, WeatherTurn(question: question), spoken: spoken)
             }
@@ -87,8 +123,13 @@ extension AppModel {
         return true
     }
 
+    /// True for a place that isn't the family's own town.
+    private func isElsewhere(_ question: WeatherQuestion) -> Bool {
+        !question.isAbout(home: vault.profiles.homeArea, address: vault.travel.home?.name)
+    }
+
     private func point(for question: WeatherQuestion) async throws -> GeoPoint {
-        guard let place = question.place, !question.isAbout(home: vault.profiles.homeArea) else {
+        guard let place = question.place, isElsewhere(question) else {
             return try await familyPoint(for: .weather, purpose: "Finding your area for the weather")
         }
         // Home's rough area picks the nearest of two places with one name.
@@ -138,7 +179,7 @@ extension AppModel {
     /// "Home is Leeds": the family's own words, saved as the home area, then any question that waited for it.
     private func saveHome(town: String, waiting: WeatherQuestion?, in id: Exchange.ID, spoken: Bool) async -> Bool {
         guard vault.travel.home == nil else {
-            answer(id, reply: "Home is already saved as an address. Change it in Settings, Travel.", web: nil)
+            answer(id, reply: "Home is already saved as an address. Change it in Settings, Travel.", web: nil, plainly: true)
             if spoken || vault.readAnswersAloud {
                 AnswerSpeaker.shared.speak("Home is already saved as an address. Change it in Settings, Travel.", voice: vault.voice)
             }
@@ -150,7 +191,7 @@ extension AppModel {
         forgetWeather()
         let saved = "Home is \(area). You can change it in Settings, People."
         guard let waiting, weatherOn else {
-            answer(id, reply: saved, web: nil)
+            answer(id, reply: saved, web: nil, plainly: true)
             if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(saved, voice: vault.voice) }
             return true
         }

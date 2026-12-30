@@ -1771,6 +1771,28 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// An answer with its badge, and what was sent behind it, in place of small print under each (30 Dec 2026).
+    @MainActor
+    func testAnAnswerAndWhatWasSentPassTheAudit() throws {
+        var findings: [String] = []
+        for large in [false, true] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedAskThread", "-InglenookAskThreadEnds", "cloud", "-InglenookOpenTab", "Ask"]
+                + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+            app.launch()
+            settle(app)
+            let badge = app.buttons.matching(identifier: "what-was-sent").matching(NSPredicate(format: "label CONTAINS 'Claude'")).firstMatch
+            XCTAssertTrue(badge.waitForExistence(timeout: 10), "The answer has no badge.")
+            try auditAtLargeText(app, "An answer" + (large ? ", large text" : ""), into: &findings)
+            tapWhenVisible(badge, in: app)
+            XCTAssertTrue(app.buttons["Sent log"].firstMatch.waitForExistence(timeout: 5), "What was sent didn't open.")
+            settle(app)
+            try auditAtLargeText(app, "What was sent" + (large ? ", large text" : ""), into: &findings)
+            app.terminate()
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Collections as pictures (29 Dec 2026): the shelf, one collection, a thing in it, and the shop's look-up.
     @MainActor
     func testCollectionsPassTheAudit() throws {

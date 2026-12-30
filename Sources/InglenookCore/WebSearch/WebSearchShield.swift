@@ -54,6 +54,8 @@ public struct ShieldBlock: Sendable, Hashable {
         case modelAdded([String])
         /// The last check still found these.
         case stillFound([ShieldDetail])
+        /// What was taken out is what the search was about, so the rest would find something else.
+        case subjectHeldBack([ShieldDetail])
     }
 
     public var reason: Reason
@@ -65,15 +67,19 @@ public struct ShieldBlock: Sendable, Hashable {
     public var spoken: String {
         let why: String
         switch reason {
-        case .nothingLeft: why = "Once names and contact details were taken out, there was nothing left to search for."
-        case .modelUnavailable: why = "Apple's on-device model isn't available, so I couldn't finish cleaning the search."
-        case .modelFailed: why = "Apple's on-device model couldn't finish cleaning the search."
-        case .modelAdded: why = "The on-device clean-up added words it shouldn't have."
-        case .stillFound(let found): why = "The last check still found \(ShieldDetail.sentence(found) ?? "a personal detail")."
+        case .nothingLeft: why = "That was all names or contact details, which I don't send, so there was nothing left to look up."
+        case .modelUnavailable: why = "I couldn't check the search for private details, because Apple's on-device model isn't available."
+        case .modelFailed, .modelAdded: why = "I couldn't finish checking the search for private details."
+        case .stillFound(let found): why = "The search still had \(ShieldDetail.sentence(found) ?? "a personal detail") in it."
+        case .subjectHeldBack(let found):
+            why = "I don't send \(ShieldDetail.sentence(found) ?? "a personal detail") to the web, and that's what this was about."
         }
-        guard fallback != nil else { return why + " Nothing was sent." }
+        guard fallback != nil else { return why + " " + ShieldBlock.sayItAnotherWay }
         return why + " Nothing was sent. Skip it, or search anyway with names and contact details removed?"
     }
+
+    /// The choice when nothing can go as it is.
+    static let sayItAnotherWay = "Say it another way and I'll look. Nothing was sent."
 }
 
 public enum ShieldOutcome: Sendable, Hashable {
@@ -177,6 +183,10 @@ public enum WebSearchShield {
         // Plain code checks its own work too, so "search anyway" never sends what step 1 missed.
         let missed = SearchShield.check(first.text, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords)
         guard missed.isEmpty else { return .blocked(ShieldBlock(reason: .stillFound(missed), fallback: nil)) }
+        // Nor does it send a search with its subject gone.
+        guard first.removed.isEmpty || !SearchSubject.isLost(from: query, to: first.text) else {
+            return .blocked(ShieldBlock(reason: .subjectHeldBack(first.removed), fallback: nil))
+        }
         let fallback = CleanSearch(text: first.text, removed: first.removed, byModel: false)
 
         // Step 2. The model sees family members only as "my child" and the like, so it points only
@@ -212,6 +222,11 @@ public enum WebSearchShield {
         // Step 3.
         let found = SearchShield.check(text, people: people, places: places, now: now, calendar: calendar, ownWords: ownWords)
         guard found.isEmpty else { return .blocked(ShieldBlock(reason: .stillFound(found), fallback: fallback)) }
+        // The model pointed at what the search was about. There is no way to send it as it was: the words
+        // may be someone's name that plain code doesn't know.
+        guard byModel.isEmpty || !SearchSubject.isLost(from: query, to: text) else {
+            return .blocked(ShieldBlock(reason: .subjectHeldBack(Array(Set(byModel)).sorted()), fallback: nil))
+        }
         return .ready(CleanSearch(text: text, removed: first.removed + byModel, byModel: true))
     }
 

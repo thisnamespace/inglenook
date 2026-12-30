@@ -310,18 +310,19 @@ struct WebSearchReplyTests {
         // The ANSWER line is never read as a result.
         let results = WebSearch.results(from: reply, seenAt: ShieldFamily.now)
         #expect(results.map(\.shop) == ["Example Leisure"])
-        #expect(WebSearch.spoken(results, answer: answer)
+        #expect(WebSearch.reply(results, answer: answer, search: "pool")
                 == "The pool is open 7am to 9pm on Saturdays. That's from example-leisure.co.uk.")
         // Its page is linked by the answer, not twice.
         #expect(WebSearch.links(results, answer: answer).isEmpty)
         #expect(WebSearch.links(results, answer: nil) == results)
         // No prices anywhere: none is missed.
-        #expect(WebSearch.spoken(results) == "I found one result. Example Leisure. The links are on screen.")
+        #expect(WebSearch.reply(results, answer: nil, search: "pool") == "I didn't find a short answer, but Example Leisure looks like the place to look.")
         let shop = WebResult(shop: "Argos", what: "Goggles", price: "£5.00", url: "https://www.argos.co.uk/product/1", seenAt: ShieldFamily.now)
-        #expect(WebSearch.spoken(results + [shop], answer: answer)
-                == "The pool is open 7am to 9pm on Saturdays. That's from example-leisure.co.uk. I found one result. Argos, £5.00. The links are on screen.")
-        #expect(WebSearch.spoken([], answer: answer) == "The pool is open 7am to 9pm on Saturdays. That's from example-leisure.co.uk.")
-        #expect(WebSearch.spoken(results, answer: nil) == WebSearch.spoken(results))
+        #expect(WebSearch.reply(results + [shop], answer: answer, search: "pool")
+                == "The pool is open 7am to 9pm on Saturdays. That's from example-leisure.co.uk. I saw a price of £5.00 at Argos.")
+        // Only someone listening is told about the links, and only when there are some.
+        #expect(WebSearch.reply(results + [shop], answer: answer, search: "pool", aloud: true).hasSuffix("at Argos. The links are on the screen."))
+        #expect(WebSearch.reply([], answer: answer, search: "pool", aloud: true) == "The pool is open 7am to 9pm on Saturdays. That's from example-leisure.co.uk.")
     }
 
     @Test func anAnswerFromAPageTheSearchNeverFoundIsDropped() throws {
@@ -365,10 +366,11 @@ struct WebSearchReplyTests {
     }
 
     @Test func theSpokenAnswerIsShort() throws {
-        let spoken = WebSearch.spoken(try Self.results())
+        let spoken = WebSearch.reply(try Self.results(), answer: nil, search: "wellies")
         // Shops and checked prices only: a page's own words, such as the instructions one page tried, aren't read out.
-        #expect(spoken == "I found 3 results. Argos, £12.99. Shoe Hut, no price shown. John Lewis, £18. The links are on screen.")
-        #expect(WebSearch.spoken([]) == "I searched the web but didn't find anything I could show you.")
+        #expect(spoken == "I saw prices of £12.99 at Argos and £18 at John Lewis.")
+        #expect(WebSearch.reply([], answer: nil, search: "wellies")
+                == "I looked for \u{201C}wellies\u{201D} and found nothing useful. Try other words, or name a shop or a town.")
     }
 }
 
@@ -561,8 +563,9 @@ struct WebSearchIntentTests {
         #expect(await WebSearchIntent.decide("how do I boil an egg") { _, _ in .device } == .none)
         #expect(await WebSearchIntent.decide("Lego") { _, _ in .unsure } == .maybe("Lego"))
         #expect(await WebSearchIntent.decide("anything closer", lastSearch: "days out") { _, _ in .followUp } == .followUp("anything closer"))
-        // A follow-up with nothing to follow is a search of its own.
-        #expect(await WebSearchIntent.decide("anything closer") { _, _ in .followUp } == .search("anything closer"))
+        // A follow-up with nothing to follow is never searched for as it stands (30 Dec 2026).
+        #expect(await WebSearchIntent.decide("anything closer") { _, _ in .followUp } == .unclear)
+        #expect(await WebSearchIntent.decide("wellies in blue") { _, _ in .followUp } == .search("wellies in blue"))
     }
 
     @Test func thePhrasesSettleTheirOwnWithoutTheModel() async {

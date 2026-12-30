@@ -10,14 +10,25 @@ public enum WebSearchIntent: Sendable, Hashable {
     case search(String)
     /// It might want the web. Ask "Shall I search the web?" and search for this on yes.
     case maybe(String)
-    /// "What about under £20?": the last cleaned search with these words added, before the shield.
+    /// "What about under £20?": the last cleaned search with these words added, before the shield. No
+    /// words is the same search again.
     case followUp(String)
+    /// "Just do it", straight after a search: there is nothing new to look for, so ask before searching
+    /// for the same thing again.
+    case sameAgain
+    /// It leans on something said before, and there is no search it could be about. Never searched for as
+    /// it stands (Michael, 30 Dec 2026): the brain has the conversation, or Inglenook asks `askWhat`.
+    case unclear
     /// "What did you send?"
     case whatWasSent
     /// Not for the web: Ask answers it as before.
     case none
 
     public static let askFirst = "Shall I search the web?"
+    public static let askWhat = "What would you like me to look up?"
+
+    /// "Shall I search again for “kids' wellies size 12”?"
+    public static func askAgain(for search: String) -> String { "Shall I search again for \u{201C}\(search)\u{201D}?" }
 
     /// Phrases that start a search whatever else is said.
     static let firm = [
@@ -123,10 +134,11 @@ public enum WebSearchIntent: Sendable, Hashable {
     /// - Parameters:
     ///   - lastSearch: the last cleaned search in this conversation. The model sees this and the
     ///     question, and nothing else.
+    ///   - justSearched: the turn before this one was that search, so "just do it" is about it.
     ///   - model: Apple's on-device model, or nil when it isn't available and the phrases decide alone.
-    public static func decide(_ question: String, lastSearch: String? = nil,
+    public static func decide(_ question: String, lastSearch: String? = nil, justSearched: Bool = true,
                               model: (@Sendable (_ question: String, _ lastSearch: String?) async throws -> Need)?) async -> WebSearchIntent {
-        let (quick, settled) = quickRead(question, lastSearch: lastSearch)
+        let (quick, settled) = quickRead(question, lastSearch: lastSearch, justSearched: justSearched)
         guard !settled, let model else { return quick }
         let text = strippedOpening(SearchShield.normalised(question).trimmingCharacters(in: .whitespacesAndNewlines))
             .trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
@@ -137,11 +149,13 @@ public enum WebSearchIntent: Sendable, Hashable {
         } catch {
             return quick
         }
+        // Words that don't say what they are about go with the last search, or not at all.
+        let named = SearchSubject.isNamed(in: text)
         switch need {
-        case .web: return .search(text)
-        case .followUp: return lastSearch == nil ? .search(text) : .followUp(text)
+        case .web: return named ? .search(text) : lastSearch == nil ? .unclear : .followUp(text)
+        case .followUp: return lastSearch != nil ? .followUp(text) : named ? .search(text) : .unclear
         case .device: return .none
-        case .unsure: return .maybe(text)
+        case .unsure: return named ? .maybe(text) : lastSearch == nil ? .none : .followUp(text)
         }
     }
 
@@ -171,13 +185,26 @@ public enum WebSearchIntent: Sendable, Hashable {
 
     /// The phrases alone. Used when Apple's on-device model isn't available.
     /// - Parameter lastSearch: the last cleaned search in this conversation, for follow-ups.
-    public static func read(_ question: String, lastSearch: String? = nil) -> WebSearchIntent {
-        quickRead(question, lastSearch: lastSearch).intent
+    public static func read(_ question: String, lastSearch: String? = nil, justSearched: Bool = true) -> WebSearchIntent {
+        quickRead(question, lastSearch: lastSearch, justSearched: justSearched).intent
     }
 
     /// The phrases, and whether they settle it. A set phrase or the family's own day settles it;
     /// shopping words, or nothing at all, leave it to the model.
-    static func quickRead(_ question: String, lastSearch: String?) -> (intent: WebSearchIntent, settled: Bool) {
+    static func quickRead(_ question: String, lastSearch: String?, justSearched: Bool = true) -> (intent: WebSearchIntent, settled: Bool) {
+        let read = phrases(question, lastSearch: lastSearch, justSearched: justSearched)
+        // "Google it", "how much is it", "look it up": the phrase says search, and nothing says what for.
+        switch read.intent {
+        case .search(let words), .maybe(let words):
+            guard !SearchSubject.isNamed(in: words) else { return read }
+            guard lastSearch != nil else { return (.unclear, true) }
+            let only = Set(SearchShield.words(in: words.lowercased()))
+            return (.followUp(only.isSubset(of: ["it", "that", "this", "them", "those", "these", "up", "for", "me", "again"]) ? "" : words), true)
+        default: return read
+        }
+    }
+
+    private static func phrases(_ question: String, lastSearch: String?, justSearched: Bool) -> (intent: WebSearchIntent, settled: Bool) {
         var text = SearchShield.normalised(question).trimmingCharacters(in: .whitespacesAndNewlines)
         text = strippedOpening(text)
         let lower = text.lowercased()
@@ -190,7 +217,20 @@ public enum WebSearchIntent: Sendable, Hashable {
            SearchShield.words(in: bare).count <= 8 {
             return (.followUp(text.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))), true)
         }
-        if let query = firmQuery(in: text) { return (query.isEmpty ? .none : .search(query), true) }
+        // "The cheapest one", "I don't mind where you get them from": about the search before, whatever
+        // phrase is in it.
+        if lastSearch != nil, !isOwnDay(lower), let follow = SearchFollowUp.read(bare) {
+            switch follow {
+            case .goAhead where justSearched: return (.sameAgain, true)
+            case .again where justSearched: return (.followUp(""), true)
+            case .anyWillDo(let words) where justSearched: return (.followUp(words), true)
+            case .narrows: return (.followUp(text.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))), true)
+            // Said after something else since: the brain has the conversation, and knows what "it" is.
+            case .goAhead, .again, .anyWillDo: return (.none, true)
+            }
+        }
+        // "Search the web", and nothing to look for: `quickRead` makes that a question.
+        if let query = firmQuery(in: text) { return (.search(query), true) }
         let words = Set(SearchShield.words(in: lower))
         for phrase in everyday {
             guard let rest = after(phrase, in: text) else { continue }
@@ -209,7 +249,18 @@ public enum WebSearchIntent: Sendable, Hashable {
 
     /// A follow-up's search: the last cleaned search and the new words. Both go through the shield again.
     public static func followUpQuery(_ words: String, lastSearch: String) -> String {
-        lastSearch + ", " + words
+        words.isEmpty ? lastSearch : lastSearch + ", " + words
+    }
+
+    /// The answer to `askWhat`: what to look up, or nil when it is something else, such as a question about
+    /// the family's own day or a change of mind.
+    public static func answersWhat(_ said: String) -> String? {
+        let text = strippedOpening(SearchShield.normalised(said).trimmingCharacters(in: .whitespacesAndNewlines))
+            .trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
+        let bare = text.lowercased()
+        guard answer(said) != .no, !isOwnDay(bare), !isCommand(bare), !isOnlyAboutWhen(bare), SearchShield.words(in: bare).count <= 15,
+              SearchSubject.isNamed(in: text) else { return nil }
+        return firmQuery(in: text) ?? text
     }
 
     /// The words after a phrase, when the phrase opens the question or follows "can you" and the like.

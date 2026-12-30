@@ -115,6 +115,7 @@ for (index, c) in cases.enumerated() {
         case .modelFailed: reason = "model failed or refused"
         case .modelAdded: reason = "taking out added words"
         case .stillFound: reason = "last check found a detail"
+        case .subjectHeldBack: reason = "what it was about was taken out"
         }
         blockReasons[reason, default: 0] += 1
         if blockExamples.count < 15 {

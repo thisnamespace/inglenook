@@ -156,10 +156,11 @@ public struct WeatherQuestion: Sendable, Hashable {
     }
 
     /// True when the place is the family's own town, so home's saved point is used.
-    public func isAbout(home: String) -> Bool {
+    /// - Parameter address: home as it was typed in Settings, Travel, whose town counts too.
+    public func isAbout(home: String, address: String? = nil) -> Bool {
         guard let place else { return true }
-        let area = ProfileText.folded(home)
-        return !area.isEmpty && ProfileText.folded(place) == area
+        return ([home] + SearchShield.homeTowns(area: home, address: address))
+            .contains { !$0.isEmpty && ProfileText.folded($0) == ProfileText.folded(place) }
     }
 
     // MARK: When
@@ -216,7 +217,8 @@ public enum WeatherAnswer {
                              today: Date, calendar: Calendar) -> String {
         let days = question.days.compactMap { WeatherRules.day($0, in: forecast, calendar: calendar) }
         guard let first = days.first else { return tooFar }
-        let place = place(question.place ?? home)
+        // An area asked about by the start of its postcode is said; home's own never is.
+        let place = question.place.map { SearchShield.isPostcodeArea($0) ? "in \($0)" : Self.place($0) } ?? Self.place(home)
         guard days.count == 1 else {
             return place.capitalisedStart + ": " + days.map { "\(name($0.date, today: today, calendar: calendar)), \(line($0))" }
                 .joined(separator: ". ") + "."

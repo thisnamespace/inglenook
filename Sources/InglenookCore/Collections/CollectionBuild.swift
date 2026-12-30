@@ -107,6 +107,14 @@ public struct CollectionBuild: Sendable, Hashable {
             + rest + " Don't add anything that is below already.\nIn the collection now:\n" + things
     }
 
+    /// What is in a collection already, to go with a sentence about it: the same as Fix sends, and no more.
+    static func alreadyThere(_ items: [CollectionItem]) -> String {
+        guard let things = shown(items) else { return " There is nothing in it yet." }
+        return " Don't add anything that is below already. Where I ask for a name to be put right, put it in fixes: the name exactly as it is below, "
+            + "without the number, then \(arrow), then the right name, one on each line. "
+            + "In the collection now, in the order they were added:\n" + things
+    }
+
     /// Each thing's name, with its maker's number, up to `mostShown` characters, saying so when some are left
     /// out. A price, a note, a barcode and what was bought never are.
     static func shown(_ items: [CollectionItem]) -> String? {
