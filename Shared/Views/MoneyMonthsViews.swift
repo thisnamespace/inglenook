@@ -14,6 +14,8 @@ struct KeepingTotals {
         let text: String
         /// The categories it was kept with, so a later change can be offered.
         let corrections: [String: MoneyCategory]
+        /// Each payment was kept, and not only the totals: the money lock was on.
+        let withPayments: Bool
     }
 
     var names: [Int: String] = [:]
@@ -32,7 +34,6 @@ struct KeepTotalsSection: View {
     let isOnly: Bool
     let corrections: [String: MoneyCategory]
     @Binding var keeping: KeepingTotals
-    @Binding var sheet: MoneySheet?
 
     private var name: String { keeping.names[index] ?? "" }
 
@@ -51,7 +52,12 @@ struct KeepTotalsSection: View {
             if let kept = model.moneyMonths {
                 if let done = keeping.done[index] {
                     NoticeRow(done.text, kind: .done)
-                    if done.corrections != corrections {
+                    // The lock was set up after: these are still here, so nothing has to be read again.
+                    if model.moneyLockIsOn, !done.withPayments {
+                        Text("The money lock is on now, so each payment can be kept too.")
+                        Button("Keep each payment too", systemImage: "tray.and.arrow.down", action: keep)
+                            .accessibilityIdentifier("statement-keep-payments-\(index)")
+                    } else if done.corrections != corrections {
                         Button("Keep your changed categories too", systemImage: "arrow.triangle.2.circlepath", action: keep)
                     }
                 } else {
@@ -71,10 +77,8 @@ struct KeepTotalsSection: View {
                 }
                 if let problem = keeping.problems[index] { NoticeRow(problem, kind: .problem) }
                 if !model.moneyLockIsOn {
-                    NavigationLink("Keep each payment too") { MoneyLockView() }
+                    NavigationLink("Set up the money lock to keep each payment") { MoneyLockView() }
                 }
-            } else {
-                Button("Unlock money to keep its totals", systemImage: "lock") { sheet = .unlock }
             }
         } header: {
             SectionHeader("Keep the monthly totals")
@@ -91,7 +95,7 @@ struct KeepTotalsSection: View {
         do {
             let others = keeping.names.filter { $0.key != index }.map(\.value)
             let done = try model.keepStatements(statements, as: name, beside: others, corrections: corrections)
-            keeping.done[index] = KeepingTotals.Done(text: done.text, corrections: corrections)
+            keeping.done[index] = KeepingTotals.Done(text: done.text, corrections: corrections, withPayments: model.moneyLockIsOn)
             keeping.names[index] = done.account
             keeping.problems[index] = nil
             model.update { $0.statementReminder.answer(on: StatementDay(Date(), calendar: .current)) }
@@ -112,18 +116,18 @@ struct MoneyMonthsView: View {
     @State private var budgeting = false
     @State private var confirmingDelete = false
     @State private var problem: String?
+    @State private var door: MoneyDoor?
+    /// A payment being typed, here so it outlasts its section, which goes while money is locked.
+    @State private var payment = ""
 
     /// One month, when it was opened from a list of them.
     init(month: MoneyMonth? = nil) {
         _chosen = State(initialValue: month)
     }
 
-    private var bills: [DueItem] {
-        model.remindersOn ? DueRules.items(in: model.ticks.listed(model.reminders, now: Date()), extras: model.billNotes) : []
-    }
-
     var body: some View {
         let today = StatementDay(Date(), calendar: .current)
+        let bills = model.spendingBills
         List {
             if model.moneyLockIsOn { MoneyLockedSection(sheet: $sheet) }
             if let kept = model.moneyMonths {
@@ -133,17 +137,27 @@ struct MoneyMonthsView: View {
                 let month = chosen.flatMap { months.contains($0) ? $0 : nil } ?? newest
                 let page = MoneyMonthPage(kept, month: month, today: today, soFar: soFar)
                 summary(page, months: months)
-                SpentAsksSections()
+                // Nothing in: the way to put something in comes next, and not under everything else.
+                if page.isEmpty { adding(kept) }
+                SpentAsksSections { door = $0 }
+                let without = page.isEmpty ? [] : (model.keptPayments ?? .empty).withoutPayments(in: month, kept: kept)
                 if let book = model.keptPayments, book.showsEach(in: month, kept: kept) {
-                    SpendingSections(month: month, book: book, kept: kept, bills: bills, compares: page.isLikeForLike)
+                    if !without.isEmpty {
+                        SpendingOffer(accounts: without) { readingStatement = true }
+                        categories(page)
+                    }
+                    SpendingSections(month: month, book: book, kept: kept, bills: bills, open: { door = $0 }, without: without,
+                                     compares: page.isLikeForLike && book.hasEach(in: month, kept: kept))
                 } else {
                     if !page.rows.isEmpty { categories(page) }
-                    if !page.isEmpty { SpendingOffer() }
+                    // A month with nothing spent has no payments to go and get.
+                    if !page.isEmpty, !model.moneyLockIsOn || !without.isEmpty { SpendingOffer { readingStatement = true } }
                 }
                 if !page.accounts.isEmpty || !page.missing.isEmpty { accounts(page) }
-                due(in: month)
-                if model.moneyLockIsOn { AddPaymentSection() }
-                adding(kept)
+                due(bills, in: month)
+                if model.moneyLockIsOn { AddPaymentSection(words: $payment) }
+                // Once is enough where the totals alone are kept: the offer above has it.
+                if !page.isEmpty { adding(kept, reads: !model.moneyLockIsOn || without.isEmpty) }
                 if !page.isEmpty { deleting(month) }
             }
             Section {
@@ -156,6 +170,7 @@ struct MoneyMonthsView: View {
         }
         .pushedTitle("Months and budgets")
         .moneySheet($sheet)
+        .navigationDestination(item: $door) { $0.destination }
         .sheet(isPresented: $readingStatement) { StatementView(bills: bills).talksInFront() }
         .sheet(isPresented: $budgeting) { MoneyBudgetsForm(kept: model.moneyMonths ?? .empty).talksInFront() }
         .lookPage()
@@ -174,8 +189,8 @@ struct MoneyMonthsView: View {
                 #endif
             }
             if page.isEmpty {
-                EmptyState(title: "No statement in for \(page.month.label)", systemImage: "chart.bar.doc.horizontal",
-                           message: "Read a bank or card statement and choose to keep its totals. They show here by category, a month at a time.")
+                EmptyState(title: "Nothing in for \(page.month.label) yet", systemImage: "chart.bar.doc.horizontal",
+                           message: "Read a bank or card statement and choose to keep its totals. They show here by kind of spending, a month at a time.")
                 if let upToDate = page.upToDate { Text(upToDate) }
             } else {
                 Text(page.headline).font(.headline)
@@ -222,14 +237,14 @@ struct MoneyMonthsView: View {
                 Marked(PlaceFace(account: name)) { Text("\(name), not in yet").foregroundStyle(Brand.inkMuted) }
             }
         } header: {
-            SectionHeader("Accounts in")
+            SectionHeader("Whose statements are in")
         } footer: {
             FooterText("The days run from each statement's first line to its last.")
         }
         .lookRows()
     }
 
-    @ViewBuilder private func due(in month: MoneyMonth) -> some View {
+    @ViewBuilder private func due(_ bills: [DueItem], in month: MoneyMonth) -> some View {
         let due = MoneyMonthPage.due(bills, in: month, calendar: .current)
         if !due.isEmpty {
             Section {
@@ -243,13 +258,9 @@ struct MoneyMonthsView: View {
         }
     }
 
-    private func adding(_ kept: MoneyMonths) -> some View {
+    private func adding(_ kept: MoneyMonths, reads: Bool = true) -> some View {
         Section {
-            if model.captureOn {
-                Button("Read a bank statement", systemImage: "doc.text.magnifyingglass") { readingStatement = true }
-            } else {
-                SourceSettingsLink(id: .capture) { Text("Turn on Capture to read a statement") }
-            }
+            if reads { ReadStatementRows { readingStatement = true } }
             Button(kept.budgeted.isEmpty ? "Set a budget" : "Change your budgets", systemImage: "slider.horizontal.3") { budgeting = true }
                 .accessibilityIdentifier("money-budgets")
         } footer: {
@@ -307,31 +318,25 @@ private struct MoneyBudgetsForm: View {
     var body: some View {
         NavigationStack {
             Form {
-                // Locked while it was open: no figure stays on the screen.
-                if model.moneyIsLocked {
-                    Section { NoticeRow("Money is locked. Close this, then unlock it to see your budgets.", kind: .warning) }
-                    .lookRows()
-                } else {
-                    Section {
-                        ForEach(Self.categories) { category in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Marked(PlaceFace(category)) { Text(category.label) }
-                                TextField("No budget", text: Binding(get: { typed[category] ?? "" }, set: { typed[category] = $0 }))
-                                    .accessibilityLabel("\(category.label), pounds a month")
-                                    .accessibilityIdentifier("budget-\(category.rawValue)")
-                                    #if os(iOS)
-                                    .keyboardType(.decimalPad)
-                                    #endif
-                                if isWrong(category) { NoticeRow("Type an amount such as 400.", kind: .warning) }
-                            }
+                Section {
+                    ForEach(Self.categories) { category in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Marked(PlaceFace(category)) { Text(category.label) }
+                            TextField("No budget", text: Binding(get: { typed[category] ?? "" }, set: { typed[category] = $0 }))
+                                .accessibilityLabel("\(category.label), pounds a month")
+                                .accessibilityIdentifier("budget-\(category.rawValue)")
+                                #if os(iOS)
+                                .keyboardType(.decimalPad)
+                                #endif
+                            if isWrong(category) { NoticeRow("Type an amount such as 400.", kind: .warning) }
                         }
-                    } header: {
-                        SectionHeader("Pounds a month")
-                    } footer: {
-                        FooterText("Leave any of them empty. Each month then says what is left. It is only a figure to look at: nothing stops you spending, and nobody is told.")
                     }
-                    .lookRows()
+                } header: {
+                    SectionHeader("Pounds a month")
+                } footer: {
+                    FooterText("Leave any of them empty. Each month then says what is left. It is only a figure to look at: nothing stops you spending, and nobody is told.")
                 }
+                .lookRows()
                 if let error {
                     Section { NoticeRow(error, kind: .problem) }
                     .lookRows()
@@ -339,6 +344,8 @@ private struct MoneyBudgetsForm: View {
             }
             .numberPadDone()
             .lookPage()
+            // Locked while it was open: no figure stays on the screen, and what was typed is there once it is unlocked.
+            .coversMoney()
             .navigationTitle("Budgets")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -386,8 +393,9 @@ struct StatementReminderSection: View {
             Section {
                 if let read, model.captureOn {
                     Button(StatementReminder.line, systemImage: "doc.text.magnifyingglass", action: read)
-                } else if read != nil {
-                    SourceSettingsLink(id: .capture) { Text(StatementReminder.line) }
+                } else if let read {
+                    Text(StatementReminder.line)
+                    ReadStatementRows(read: read)
                 } else {
                     NavigationLink { BillsView() } label: { Text(StatementReminder.line) }
                 }

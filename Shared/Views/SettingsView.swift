@@ -188,8 +188,7 @@ struct SettingsView: View {
                     NavigationLink {
                         MoneyLockView()
                     } label: {
-                        SettingsRow("Money lock", value: model.moneyIsSetAside ? "Set aside" : !model.moneyLockIsOn ? "Off" : model.moneyIsLocked ? "Locked" : "Open",
-                                    systemImage: "lock", tint: .accentColor)
+                        SettingsRow("Money lock", value: model.moneyLockLabel, systemImage: "lock", tint: .accentColor)
                     }
                     #if os(iOS)
                     NavigationLink {
@@ -303,6 +302,11 @@ struct SettingsView: View {
                         MealsSettingsView()
                     } label: {
                         SettingsRow("Meals", value: RecipesView.count(model.meals.recipes.count), systemImage: "fork.knife", tint: .accentColor)
+                    }
+                    NavigationLink {
+                        MoneyView()
+                    } label: {
+                        SettingsRow("Money", systemImage: "sterlingsign.circle", tint: .accentColor)
                     }
                     HealthPlanSettingsRow()
                     NavigationLink {

@@ -119,6 +119,7 @@ extension HouseFeature {
         case .meals: "fork.knife"
         case .shopping: "cart"
         case .bills: "doc.text"
+        case .money: "sterlingsign.circle"
         case .chores: "star"
         case .daysOut: "figure.walk"
         case .collections: "square.stack.3d.up"
@@ -133,6 +134,7 @@ extension HouseFeature {
         case .meals: MealWeekView()
         case .shopping: GroceryListView()
         case .bills: BillsView()
+        case .money: MoneyView()
         case .chores: StarsSettingsView()
         case .collections: AllCollectionsView()
         case .gifts: GiftsView()
@@ -143,7 +145,7 @@ extension HouseFeature {
 
 extension AppModel {
     /// What each of Around the house's features holds now. Gift ideas give only whether there are
-    /// any; a bill gives its name and date, never its amount.
+    /// any, and money whether anything is kept; a bill gives its name and date, never its amount.
     var aroundTheHouseState: AroundTheHouse.State {
         let book = meals
         let tonight = book.plan.meal(on: MealDay.stamp(Date(), calendar: .current), at: .dinner)?.dishes.first?.title
@@ -162,6 +164,7 @@ extension AppModel {
             daysOutOn: daysOutOn,
             outings: vault.outings.outings.count,
             collections: vault.collections.collections.count,
-            hasGiftIdeas: !vault.gifts.ideas.isEmpty || !vault.gifts.people.isEmpty)
+            hasGiftIdeas: !vault.gifts.ideas.isEmpty || !vault.gifts.people.isEmpty,
+            hasMoney: keepsMoney)
     }
 }

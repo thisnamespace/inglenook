@@ -113,7 +113,7 @@ struct MoneyLockView: View {
     }
 }
 
-/// At the top of Bills and renewals while the lock is on: open it, or lock it again.
+/// At the top of each money screen while the lock is on: open it, or lock it again.
 /// The sheet belongs to the screen, since this row goes as soon as money opens.
 struct MoneyLockedSection: View {
     @Environment(AppModel.self) private var model
@@ -123,9 +123,12 @@ struct MoneyLockedSection: View {
         Section {
             if model.moneyIsLocked {
                 Button("Unlock to see prices", systemImage: "lock") { sheet = .unlock }
+                    .accessibilityLabel("Unlock to see prices")
                     .accessibilityIdentifier("money-unlock")
             } else {
-                Button("Lock prices now", systemImage: "lock.open") { model.closeMoney() }
+                // Said in words: VoiceOver read the open lock's own name, "Unlock" (30 Dec 2026).
+                Button("Lock prices now", systemImage: "lock") { model.closeMoney() }
+                    .accessibilityLabel("Lock prices now")
                     .accessibilityIdentifier("money-lock")
             }
         }
@@ -186,6 +189,7 @@ private struct MoneyUnlockSheet: View {
                                 .onSubmit(open)
                             Button(working ? "Opening" : "Unlock", action: open)
                                 .disabled(working || secret.isEmpty || model.moneyWait != nil)
+                                .accessibilityIdentifier("money-unlock-open")
                             if let name = model.moneyBiometrics {
                                 Button("Use \(name)") { Task { await openWithBiometrics() } }
                             }
@@ -209,6 +213,7 @@ private struct MoneyUnlockSheet: View {
                         .lookRows()
                     }
                 }
+                .numberPadDone()
                 .lookPage()
                 .navigationTitle("Unlock money")
                 #if os(iOS)
@@ -331,6 +336,7 @@ private struct MoneySecretSheet: View {
                 .lookRows()
             }
         }
+        .numberPadDone()
         .lookPage()
         .navigationTitle(changing ? "New PIN or password" : "Money lock")
         .toolbar {
@@ -433,7 +439,6 @@ private struct MoneySecretField: View {
             .plainInput()
             #if os(iOS)
             .keyboardType(kind == .pin ? .numberPad : .default)
-            .numberPadDone()
             // Not offered as this app's saved password: it isn't one, and iOS would fill it for anyone
             // who can unlock the phone.
             .textContentType(isNew ? .oneTimeCode : nil)

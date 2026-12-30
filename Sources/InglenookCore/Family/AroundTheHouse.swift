@@ -3,7 +3,7 @@ import Foundation
 /// One of the family's own features, as Today's "Around the house" lists them (design pass,
 /// 26 Dec 2026). They used to be found only under Settings.
 public enum HouseFeature: String, CaseIterable, Sendable, Hashable, Identifiable {
-    case meals, shopping, bills, chores, daysOut, collections, gifts
+    case meals, shopping, bills, money, chores, daysOut, collections, gifts
 
     public var id: String { rawValue }
 
@@ -12,6 +12,7 @@ public enum HouseFeature: String, CaseIterable, Sendable, Hashable, Identifiable
         case .meals: "Meals"
         case .shopping: "Shopping list"
         case .bills: "Bills and renewals"
+        case .money: "Money"
         case .chores: "Chores and stars"
         case .daysOut: "Days out"
         case .collections: "Collections"
@@ -25,6 +26,7 @@ public enum HouseFeature: String, CaseIterable, Sendable, Hashable, Identifiable
         case .meals: "Plan the week's dinners, and see tonight's here."
         case .shopping: "One list for what the meals need and what anyone adds."
         case .bills: "What is due and when, with a nudge before it renews."
+        case .money: "What goes out each month, your budgets, and where you could save."
         case .chores: "Stars for ticked chores, traded for rewards you choose."
         case .daysOut: "Ideas that suit who is going, with the drive there and back."
         case .collections: "What someone has, wants and still needs."
@@ -35,10 +37,10 @@ public enum HouseFeature: String, CaseIterable, Sendable, Hashable, Identifiable
 
 /// Which features Today shows under "Around the house", and the value beside each. Plain code on
 /// what Inglenook already holds. A row shows once its feature is on or has something in it, so a
-/// new family sees one row, More, and not seven empty ones. More always ends the list.
+/// new family sees one row, More, and not eight empty ones. More always ends the list.
 ///
-/// Gift ideas never carry a value: no count, no name and no title on Today. A bill's value is its
-/// name and when, never its amount.
+/// Gift ideas never carry a value: no count, no name and no title on Today. Nor does Money. A bill's
+/// value is its name and when, never its amount.
 public struct AroundTheHouse: Equatable, Sendable {
     /// What each feature holds, read from the vault and the live sources.
     public struct State: Equatable, Sendable {
@@ -63,11 +65,13 @@ public struct AroundTheHouse: Equatable, Sendable {
         public var collections: Int
         /// Whether any gift idea or gift person is kept. Only ever decides whether the row shows.
         public var hasGiftIdeas: Bool
+        /// Whether any month's totals or a budget is kept, or may be behind the money lock. No figure, ever.
+        public var hasMoney: Bool
 
         public init(mealsPlanned: Bool = false, recipes: Int = 0, tonight: String? = nil, shoppingItems: Int = 0,
                     shoppingToBuy: Int = 0, outsideLists: Int = 0, bills: Int = 0, nextBill: NextBill? = nil,
                     starsOn: Bool = false, daysOutOn: Bool = false, outings: Int = 0, collections: Int = 0,
-                    hasGiftIdeas: Bool = false) {
+                    hasGiftIdeas: Bool = false, hasMoney: Bool = false) {
             self.mealsPlanned = mealsPlanned
             self.recipes = recipes
             self.tonight = tonight
@@ -81,6 +85,7 @@ public struct AroundTheHouse: Equatable, Sendable {
             self.outings = outings
             self.collections = collections
             self.hasGiftIdeas = hasGiftIdeas
+            self.hasMoney = hasMoney
         }
     }
 
@@ -119,6 +124,7 @@ public struct AroundTheHouse: Equatable, Sendable {
         case .meals: state.mealsPlanned || state.recipes > 0
         case .shopping: state.shoppingItems > 0 || state.outsideLists > 0
         case .bills: state.bills > 0
+        case .money: state.hasMoney
         case .chores: state.starsOn
         case .daysOut: state.daysOutOn || state.outings > 0
         case .collections: state.collections > 0
@@ -126,12 +132,13 @@ public struct AroundTheHouse: Equatable, Sendable {
         }
     }
 
-    /// The value beside a row. Gift ideas have none, ever.
+    /// The value beside a row. Gift ideas and money have none, ever.
     static func value(of feature: HouseFeature, in state: State, now: Date, calendar: Calendar) -> String? {
         switch feature {
         case .meals: state.tonight
         case .shopping: state.shoppingItems == 0 ? nil : state.shoppingToBuy == 0 ? "All bought" : "\(state.shoppingToBuy) to buy"
         case .bills: state.nextBill.map { "\($0.title), \(soon($0.due, now: now, calendar: calendar))" }
+        case .money: nil
         case .chores: nil
         case .daysOut: nil
         case .collections: "\(state.collections)"

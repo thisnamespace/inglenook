@@ -13,15 +13,24 @@ public struct PlaceTotal: Sendable, Hashable, Identifiable {
     public let pence: Int
     public let times: Int
     public let category: MoneyCategory
+    /// What came back, already off `pence`.
+    var refunded = 0
     /// The company's own name, for a well-known place (`KnownPlaces`) with no other of that name in the list.
     var knownAs: String?
     public var id: String { key }
 
-    /// "Tesco" for "TESCO STORES 3021", and what the statement says for the rest.
-    public var name: String { knownAs ?? payee }
+    /// "Tesco" for "TESCO STORES 3021", and what the statement says for the rest (`PlaceName`).
+    public var name: String { knownAs ?? PlaceName.shown(payee) }
 
-    /// "£42.60, 7 times".
-    public var text: String { MoneyText.pounds(pence) + (times == 1 ? ", once" : times == 2 ? ", twice" : ", \(times) times") }
+    /// "£42.60, 7 times", "£14.25, once, after £4.50 refunded" or "£4.50 refunded".
+    public var text: String { Self.text(pence: pence, times: times, refunded: refunded, isFee: category == .fees) }
+
+    /// `isFee` for interest paid in, which nobody would call a refund.
+    static func text(pence: Int, times: Int, refunded: Int, isFee: Bool) -> String {
+        let back = "\(MoneyText.pounds(refunded)) \(isFee ? "paid in" : "refunded")"
+        guard times > 0 else { return back }
+        return MoneyText.net(pence) + (times == 1 ? ", once" : times == 2 ? ", twice" : ", \(times) times") + (refunded > 0 ? ", after \(back)" : "")
+    }
 }
 
 public struct StatementWork: Sendable {
@@ -50,7 +59,7 @@ public struct StatementWork: Sendable {
         self.payments = payments
         self.months = months
         self.categories = categories
-        regular = RegularPayments.unnamed(in: payments, bills: bills, isSettled: kept.isSettled)
+        regular = RegularPayments.unnamed(in: payments, bills: bills, calendar: calendar, isSettled: kept.isSettled)
         unsorted = Self.places(payments, categories: categories).filter { $0.category == .other && categories[$0.key] == nil && $0.pence > 0 }
         guard let shown = chosen.flatMap({ months.contains($0) ? $0 : nil }) ?? months.last else {
             month = nil
@@ -68,11 +77,13 @@ public struct StatementWork: Sendable {
     /// Each place money was spent at, the most first.
     static func places(_ payments: [Payment], categories: [String: MoneyCategory]) -> [PlaceTotal] {
         let all = Dictionary(grouping: payments) { PaymentKey.payee($0.payee) }.compactMap { key, theirs -> PlaceTotal? in
-            guard !key.isEmpty, let newest = theirs.max(by: { $0.day < $1.day }) else { return nil }
+            // Named as a payment out is, where there is one: a refund's line has words of its own.
+            guard !key.isEmpty, let newest = theirs.filter({ $0.pence < 0 }).max(by: { $0.day < $1.day }) ?? theirs.max(by: { $0.day < $1.day }) else { return nil }
             // A refund and what it was for are one place, so the category is a purchase's where there is one.
             let category = categories[key] ?? PayeeRules.guess(theirs.last { $0.pence < 0 } ?? newest)
             guard category.isSpending else { return nil }
-            return PlaceTotal(key: key, payee: newest.payee, pence: theirs.reduce(0) { $0 - $1.pence }, times: theirs.count { $0.pence < 0 }, category: category)
+            return PlaceTotal(key: key, payee: newest.payee, pence: theirs.reduce(0) { $0 - $1.pence }, times: theirs.count { $0.pence < 0 }, category: category,
+                              refunded: theirs.reduce(0) { $0 + max($1.pence, 0) })
         }
         .sorted { ($0.pence, $1.key) > ($1.pence, $0.key) }
         // Two of one name would look the same, so each keeps the statement's words to be told apart by.

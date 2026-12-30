@@ -13,10 +13,9 @@ struct StatementView: View {
     /// The family's bills and renewals, to check the statement against.
     let bills: [DueItem]
 
-    @State private var sitting = StatementSitting()
+    @State private var sitting: StatementSitting
     @State private var corrections: [String: MoneyCategory] = [:]
     @State private var keeping = KeepingTotals()
-    @State private var moneySheet: MoneySheet?
     @State private var month: MoneyMonth?
     @State private var importing = false
     @State private var reading = false
@@ -24,6 +23,14 @@ struct StatementView: View {
     @State private var error: String?
     @State private var naming: BillForm.Subject?
     @State private var work = StatementWork.empty
+
+    /// `reading` is what a test starts with, in place of choosing files.
+    init(bills: [DueItem], reading: [Statement] = []) {
+        self.bills = bills
+        var sitting = StatementSitting()
+        for statement in reading { sitting.add(statement) }
+        _sitting = State(initialValue: sitting)
+    }
 
     /// The bills as they are now, so one just named here is known at once.
     private var listed: [DueItem] {
@@ -43,6 +50,8 @@ struct StatementView: View {
 
     /// Off the main thread, since years of statements are thousands of lines.
     private func workOut(_ asked: Asked) async {
+        // Covered, and with the prices and the person's choices out of reach: what was worked out waits underneath.
+        guard !model.moneyIsLocked else { return }
         // A name being typed settles first.
         if !work.payments.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
         guard !Task.isCancelled else { return }
@@ -69,7 +78,7 @@ struct StatementView: View {
                 }
                 ForEach(accounts, id: \.self) { places in
                     KeepTotalsSection(statements: places.map { sitting.statements[$0] }, index: places[0], isOnly: accounts.count == 1,
-                                      corrections: work.categories, keeping: $keeping, sheet: $moneySheet)
+                                      corrections: work.categories, keeping: $keeping)
                 }
                 RegularPaymentsSection(found: work.regular) { naming = BillForm.Subject(found: $0) }
                 if !work.unsorted.isEmpty {
@@ -91,6 +100,7 @@ struct StatementView: View {
             }
             .task(id: asked) { await workOut(asked) }
             .lookPage()
+            .coversMoney()
             .navigationTitle("Bank statement")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -102,7 +112,6 @@ struct StatementView: View {
             .fileImporter(isPresented: $importing, allowedContentTypes: Self.types, allowsMultipleSelection: true) { result in
                 Task { await read(result) }
             }
-            .moneySheet($moneySheet)
         }
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 520)
@@ -180,7 +189,7 @@ struct StatementView: View {
                     ForEach(months) { Text($0.label).tag($0) }
                 }
             }
-            Text("\(MoneyText.pounds(month.spent)) spent, \(MoneyText.pounds(month.moneyIn)) came in.")
+            Text(month.headline)
             if let soFar = month.soFar { Text(soFar.text).foregroundStyle(Brand.inkMuted) }
             if let before = month.spentBefore {
                 Text("\(MoneyText.pounds(before)) spent in \(month.month.previous.label).").foregroundStyle(Brand.inkMuted)
@@ -248,7 +257,7 @@ struct StatementView: View {
     /// A bill by its own name, not the statement's words for it.
     private func title(_ payment: Payment) -> String {
         if case let .bill(id) = payment.origin, let item = listed.first(where: { $0.id == id }) { return item.title }
-        return payment.payee
+        return payment.place
     }
 
     private func face(_ payment: Payment) -> PlaceFace {
@@ -260,7 +269,7 @@ struct StatementView: View {
     private func worthALook(_ month: MonthBreakdown) -> [String] {
         return month.rises.map(\.text)
             + month.doubles.map(\.text)
-            + month.bills.unsure.map { "\(title($0.expected)) and \($0.found.payee) on \(MoneyText.day($0.found.day)): \($0.text)" }
+            + month.bills.unsure.map { "\(title($0.expected)) and \($0.found.place) on \(MoneyText.day($0.found.day)): \($0.text)" }
             + month.bills.neverAppeared.map { "\(title($0)) was due around \(MoneyText.day($0.day)) and isn't on the statement." }
     }
 
@@ -330,8 +339,8 @@ private struct CategoryPayments: View {
             Section {
                 if these.isEmpty { Text("None now.") }
                 ForEach(these) { payment in
-                    CategoryMenu(face: PlaceFace(payee: payment.payee, category: current(payment)), name: payment.payee,
-                                 detail: "\(MoneyText.payment(payment.pence)) · \(MoneyText.day(payment.day))", category: current(payment)) {
+                    CategoryMenu(face: PlaceFace(payee: payment.payee, category: current(payment)), name: payment.place,
+                                 detail: "\(MoneyText.payment(payment.pence, from: current(payment))) · \(MoneyText.day(payment.day))", category: current(payment)) {
                         sort(PaymentKey.payee(payment.payee), $0)
                     }
                 }
@@ -341,6 +350,7 @@ private struct CategoryPayments: View {
             .lookRows()
         }
         .lookPage()
+        .coversMoney()
         .pushedTitle(category.label)
     }
 }
@@ -356,11 +366,12 @@ private struct PlacesView: View {
             Section {
                 ForEach(places) { PlaceRow(place: $0, sort: sort) }
             } footer: {
-                FooterText("Refunds are taken off. This list goes when the statements close: only the monthly totals stay.")
+                FooterText("Refunds are taken off. This list goes when the statements close. What you keep of them is in Months and budgets.")
             }
             .lookRows()
         }
         .lookPage()
+        .coversMoney()
         .pushedTitle(month.label)
     }
 }

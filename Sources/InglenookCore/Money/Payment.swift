@@ -70,6 +70,9 @@ public struct Payment: Sendable, Hashable, Identifiable {
 
     public var key: PaymentKey { PaymentKey(self) }
 
+    /// Who it was to, as a screen says it (`PlaceName`).
+    public var place: String { PlaceName.shown(payee) }
+
     /// Each line of a statement as a payment.
     public static func from(_ statement: Statement) -> [Payment] {
         let fingerprint = StatementFingerprint(statement)
@@ -107,12 +110,23 @@ public struct PaymentKey: Sendable, Hashable {
         "contactless", "online", "purchase", "on", "at", "and", "of", "for", "via", "))))"
     ]
 
+    /// Words that say money came back, not who from: "GREENGROCER REFUND" is the greengrocer.
+    static let refunds: Set<String> = ["refund", "refunds", "refunded"]
+
     /// "DD HEARTHSTONE ENERGY LTD REF 12345" → "hearthstone energy". Digits, punctuation and the
-    /// words in `noise` go. Empty when nothing is left.
+    /// words in `noise` go, and so does "refund", unless it is all there is. Empty when nothing is left.
     public static func payee(_ text: String) -> String {
+        let said = plainWords(text), who = said.filter { !refunds.contains($0) }
+        return (who.isEmpty ? said : who).prefix(4).joined(separator: " ")
+    }
+
+    /// The same with "refund" left in, as every fingerprint kept so far was made: a statement kept before is
+    /// still known when it is read again.
+    static func forFingerprint(_ text: String) -> String { plainWords(text).prefix(4).joined(separator: " ") }
+
+    private static func plainWords(_ text: String) -> [String] {
         let letters = String(text.lowercased().map { (character: Character) -> Character in character.isLetter ? character : " " })
-        let words: [String] = letters.split(separator: " ").map(String.init).filter { $0.count > 1 && !noise.contains($0) }
-        return words.prefix(4).joined(separator: " ")
+        return letters.split(separator: " ").map(String.init).filter { $0.count > 1 && !noise.contains($0) }
     }
 }
 
@@ -124,7 +138,7 @@ public struct StatementFingerprint: Sendable, Hashable {
 
     public init(_ statement: Statement) {
         let lines = statement.lines
-            .map { "\($0.day)|\($0.pence)|\(PaymentKey.payee($0.description))" }
+            .map { "\($0.day)|\($0.pence)|\(PaymentKey.forFingerprint($0.description))" }
             .sorted()
             .joined(separator: "\n")
         let digest = SHA256.hash(data: Data(("inglenook-statement-v1\n" + lines).utf8))

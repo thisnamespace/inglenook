@@ -15,6 +15,8 @@ struct BillsView: View {
     @State private var notice: String?
     @State private var error: String?
     @State private var words = ""
+    /// What was typed, where it may have an amount in it, put by when money locks itself and back when it is unlocked.
+    @State private var wordsPutBy = ""
     /// Bills AI drafts from words no price or date was found in, here on this screen.
     @State private var drafting = InlineAsk()
     /// The words plain code found no bill in, which may go to AI instead if they say so.
@@ -100,13 +102,21 @@ struct BillsView: View {
             }
         }
         .refreshable { await model.refreshReminders() }
+        .onChange(of: model.moneyIsLocked) { _, locked in
+            if locked {
+                guard words.contains(where: \.isNumber) else { return }
+                (wordsPutBy, words) = (words, "")
+            } else if words.isEmpty {
+                (words, wordsPutBy) = (wordsPutBy, "")
+            }
+        }
         .resultBanner($notice)
         .undoesDeletedReminder()
         .undoesTick()
         .sheet(item: $editing) { BillForm(subject: $0).talksInFront() }
         .moneySheet($moneySheet)
         .sheet(isPresented: $readingStatement) {
-            StatementView(bills: DueRules.items(in: model.ticks.listed(model.reminders, now: Date()), extras: model.billNotes)).talksInFront()
+            StatementView(bills: model.spendingBills).talksInFront()
         }
         .sheet(item: $found) { found in
             FoundBillsView(proposals: found.proposals, typed: found.typed) { added in
@@ -198,24 +208,22 @@ struct BillsView: View {
             if model.canWriteReminders {
                 Button("Add a bill or renewal", systemImage: "plus") { editing = BillForm.Subject() }
                 if model.captureOn {
+                    // A letter, or a phone's own list of subscriptions.
                     PhotosPicker(selection: $picked, matching: .images) {
                         Label(reading ? "Reading the picture" : "Read from a photo or screenshot", systemImage: "text.viewfinder")
                     }
                     .disabled(reading)
-                } else {
-                    SourceSettingsLink(id: .capture) { Text("Open Capture") }
                 }
             } else {
                 AllowWritingRows(id: .reminders)
             }
             // A file handed over, as Capture reads one: read on the device and dropped when its sheet
-            // closes, with nothing sent, and only the monthly totals kept if the person says so.
-            if model.captureOn, !model.moneyIsLocked {
-                Button("Read a bank statement", systemImage: "doc.text.magnifyingglass") { readingStatement = true }
-            }
+            // closes, with nothing sent, and only what the person says is kept. While money is locked its sheet asks
+            // for it to be unlocked first.
+            ReadStatementRows(what: "Reading a statement, a letter or a screenshot") { readingStatement = true }
         } footer: {
             FooterText("Inglenook isn't connected to your bank, so it only knows what you add here"
-                + (model.captureOn ? ", or what it reads on this device from a letter, your phone's list of subscriptions or a statement you share." : ". Turn on Capture in Settings, Connections to read a letter or a screenshot.")
+                + (model.captureOn ? ", or what it reads on this device from a letter, your phone's list of subscriptions or a statement you share." : ".")
                 + " Dates are kept in a Reminders list called \(DueList.renewals.title), which you can share. Prices stay in Inglenook, and no AI sees them.")
         }
         .lookRows()
@@ -357,6 +365,9 @@ struct BillForm: View {
     @State private var fields: Fields
     @State private var error: String?
     @State private var confirmingDiscard = false
+    @State private var moneySheet: MoneySheet?
+    /// Money was open while this was: a price in it then goes out of sight when money locks itself.
+    @State private var wasOpen = false
 
     init(subject: Subject) {
         self.subject = subject
@@ -374,8 +385,9 @@ struct BillForm: View {
 
     private var name: String { fields.title.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var typedPrice: String { fields.price.trimmingCharacters(in: .whitespaces) }
-    /// A bill already there, while money is locked: whether it has a price isn't known here.
-    private var priceIsLocked: Bool { subject.item != nil && model.moneyIsLocked }
+    /// A bill already there or on a statement, or a price typed before money locked itself. One typed for a new bill
+    /// while money is locked shows, and is put behind the lock when it is saved.
+    private var priceIsLocked: Bool { model.moneyIsLocked && (subject.item != nil || subject.found != nil || wasOpen) }
     private var priceIsWrong: Bool { !typedPrice.isEmpty && Bills.pence(from: typedPrice) == nil }
 
     private var extras: DueExtras {
@@ -395,8 +407,8 @@ struct BillForm: View {
             Form {
                 if let found = subject.found {
                     Section {
-                        Marked(PlaceFace(payee: found.payee)) { Text(found.payee).font(.headline) }
-                        Text(found.text).foregroundStyle(Brand.inkMuted)
+                        Marked(PlaceFace(payee: found.payee)) { Text(found.place).font(.headline) }
+                        if !priceIsLocked { Text(found.text).foregroundStyle(Brand.inkMuted) }
                     } header: {
                         SectionHeader("On your statement")
                     } footer: {
@@ -426,8 +438,8 @@ struct BillForm: View {
                 if priceIsLocked {
                     Section {
                         Label("The price is locked, and stays as it is", systemImage: "lock")
-                    } footer: {
-                        FooterText("Unlock money on the Bills and renewals screen to see it or change it.")
+                        Button("Unlock to see it or change it", systemImage: "lock.open") { moneySheet = .unlock }
+                            .accessibilityIdentifier("bill-unlock-price")
                     }
                     .lookRows()
                 } else {
@@ -499,6 +511,8 @@ struct BillForm: View {
                 }
             }
             .asksBeforeDiscarding(fields != opened, isAsking: $confirmingDiscard) { dismiss() }
+            .onAppear { if !model.moneyIsLocked { wasOpen = true } }
+            .moneySheet($moneySheet)
         }
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 480)
@@ -583,6 +597,7 @@ private struct FoundBillsView: View {
                 }
             }
             .lookPage()
+            .coversMoney(fromTheStart: false)
             .navigationTitle(typed ? "Check these" : "Found in the picture")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

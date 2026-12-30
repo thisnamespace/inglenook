@@ -57,7 +57,7 @@ struct EditHomeView: View {
             } header: {
                 SectionHeader("On home")
             } footer: {
-                FooterText("Drag to change the order, or use the menu on each. On a wide screen the calendar's parts are one column and the rest the other, with the first of them on the left.")
+                FooterText("\(Self.dragging) to change the order, or use the menu on each. On a wide screen the calendar's parts are one column and the rest the other, with the first of them on the left.")
             }
             .lookRows()
 
@@ -93,29 +93,43 @@ struct EditHomeView: View {
             .lookRows()
 
             Section {
-                Button("Reset") { confirmingReset = true }
-                    .buttonStyle(.borderless)
-                    .disabled(layout == .standard)
-                    .accessibilityHint("Puts home back as it started")
-                    .accessibilityIdentifier("edit-home-reset")
-                    .confirmationDialog("Put home back as it started?", isPresented: $confirmingReset, titleVisibility: .visible) {
-                        Button("Reset", role: .destructive) { model.update { $0.homeLayout = .standard } }
-                    } message: {
-                        Text("Every part goes back on, in the order it started. Nothing in them changes.")
-                    }
+                Button { confirmingReset = true } label: {
+                    Text("Reset")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .disabled(layout == .standard)
+                .accessibilityHint("Puts home back as it started")
+                .accessibilityIdentifier("edit-home-reset")
+                .confirmationDialog("Put home back as it started?", isPresented: $confirmingReset, titleVisibility: .visible) {
+                    Button("Reset", role: .destructive) { model.update { $0.homeLayout = .standard } }
+                } message: {
+                    Text("Every part goes back on, in the order it started. Nothing in them changes.")
+                }
             } footer: {
                 FooterText(HomeLayout.alwaysShown)
             }
             .lookRows()
         }
+        // Room at the foot, so Reset and what always shows scroll clear of the tab bar, as on a child's stars.
+        .contentMargins(.bottom, 32, for: .scrollContent)
         #if os(iOS)
-        // Handles to drag by, without an Edit button to find first.
-        .environment(\.editMode, .constant(.active))
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .navigationTitle("Edit home")
         .lookPage()
     }
+
+    /// A row is dragged by any part of it, so there are none of iOS's own handles, which have no name and are small
+    /// to hit (30 Dec 2026). On an iPhone or iPad a drag starts with a hold, so a scroll never moves one.
+    private static let dragging: String = {
+        #if os(iOS)
+        return "Touch and hold a row, then drag it,"
+        #else
+        return "Drag a row"
+        #endif
+    }()
 
     /// Why a part on home may not be seen there now, or that an empty tile is kept.
     private func note(_ part: HomePart, _ layout: HomeLayout, isDrawn: Bool) -> String? {
@@ -124,7 +138,7 @@ struct EditHomeView: View {
     }
 }
 
-/// A part on home: a minus to take it off, its name, and a menu that moves it.
+/// A part on home: a minus to take it off, its name, a menu that moves it, and a sign that it drags.
 private struct EditHomeRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -171,6 +185,10 @@ private struct EditHomeRow: View {
                 .accessibilityLabel("Move or change \(part.title)")
                 .accessibilityIdentifier("edit-home-menu-\(part.rawValue)")
             }
+            Image(systemName: "line.3.horizontal")
+                .foregroundStyle(Brand.inkMuted)
+                .frame(minHeight: 44)
+                .accessibilityHidden(true)
         }
     }
 

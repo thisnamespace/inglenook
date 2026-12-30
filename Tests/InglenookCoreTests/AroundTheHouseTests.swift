@@ -30,7 +30,7 @@ struct AroundTheHouseTests {
                                          starsOn: true, collections: 2)
         let shown = house(state)
         #expect(shown.rows.map(\.feature) == [.meals, .shopping, .chores, .collections])
-        #expect(shown.more == [.bills, .daysOut, .gifts])
+        #expect(shown.more == [.bills, .money, .daysOut, .gifts])
         #expect(shown.rows.first { $0.feature == .meals }?.value == "Cottage pie")
         #expect(shown.rows.first { $0.feature == .shopping }?.value == "2 to buy")
         #expect(shown.rows.first { $0.feature == .collections }?.value == "2")
@@ -46,7 +46,7 @@ struct AroundTheHouseTests {
 
     @Test func everythingShownLeavesMoreWithEverything() {
         let state = AroundTheHouse.State(mealsPlanned: true, shoppingItems: 1, bills: 1, starsOn: true, daysOutOn: true,
-                                         collections: 1, hasGiftIdeas: true)
+                                         collections: 1, hasGiftIdeas: true, hasMoney: true)
         let all = house(state)
         #expect(all.rows.map(\.feature) == HouseFeature.allCases)
         #expect(all.more == HouseFeature.allCases)
@@ -59,6 +59,12 @@ struct AroundTheHouseTests {
         #expect(row != nil)
         #expect(row?.value == nil)
         #expect(HouseFeature.gifts.title == "Gift ideas")
+    }
+
+    @Test func moneyShowsOnceSomethingIsKeptAndNeverSaysAnything() {
+        #expect(!AroundTheHouse.shows(.money, in: .init()) && !AroundTheHouse.shows(.money, in: .init(bills: 3)))
+        let row = house(.init(hasMoney: true)).rows.first
+        #expect(row?.feature == .money && row?.value == nil)
     }
 
     @Test func aBillSaysItsNameAndWhenButNoAmount() {

@@ -24,6 +24,22 @@ enum MoneyMonthsSeed {
         vault.statementReminder.set(min(today.day, 28), today: today)
     }
 
+    /// An invented card's last three months, to look at a statement being read: Apple twice a month at two prices, a gym,
+    /// a refund, a card number, and places no rule knows.
+    static func sparrow(now: Date) -> [Statement] {
+        let this = MoneyMonth(StatementDay(now, calendar: .current))
+        return [this.previous.previous.previous, this.previous.previous, this.previous].map { month in
+            let paid: [(Int, String, Int, PaymentKind)] = [
+                (3, "GYM ON THE HILL", -3_200, .card), (5, "APPLE.COM/BILL", -1_099, .card), (8, "CORNER SHOP 4111 1111 1111 1111", -1_240, .card),
+                (9, "GREENGROCER", -1_875, .card), (12, "GREENGROCER REFUND", 450, .refund), (14, "THE HUB", -2_600, .card),
+                (21, "APPLE.COM/BILL", -499, .card), (24, "SHOE SHOP REFUND", 3_000, .refund), (27, "SPARROW AND SONS", -1_500, .card)
+            ]
+            return Statement(layout: "Date, Description and Amount", lines: paid.enumerated().compactMap { index, line in
+                StatementDay(year: month.year, month: month.month, day: line.0).map { StatementLine(id: index, day: $0, description: line.1, pence: line.2, kind: line.3) }
+            }, isCard: true)
+        }
+    }
+
     private static let names = ["Joint account", "Puffin card"]
 
     private static func statements(now: Date) -> [(String, [Statement])] {

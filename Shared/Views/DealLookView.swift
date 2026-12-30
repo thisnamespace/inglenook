@@ -46,6 +46,7 @@ struct DealLookView: View {
         }
         .pushedTitle("A better deal")
         .lookPage()
+        .coversMoney()
     }
 
     private func found(_ results: [WebResult], sent: String) -> some View {

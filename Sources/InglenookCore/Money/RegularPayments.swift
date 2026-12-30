@@ -23,6 +23,8 @@ public struct RegularPayment: Sendable, Hashable, Identifiable {
 
     public var id: String { key + "|" + (isByAmount ? "\(pence)" : "") }
     public var price: Price { Price(pence: pence, period: period) }
+    /// Who took it, as a screen says it (`PlaceName`).
+    public var place: String { PlaceName.shown(payee) }
 
     /// When the next one should be.
     public var next: StatementDay {
@@ -59,8 +61,11 @@ public struct RegularPayment: Sendable, Hashable, Identifiable {
 public enum RegularPayments {
     /// The payments that come round and that no bill covers, the dearest over a year first. `isSettled` says
     /// which ones the person has already said aren't regular.
-    public static func unnamed(in payments: [Payment], bills: [DueItem], isSettled: (RegularPayment) -> Bool = { _ in false }) -> [RegularPayment] {
-        find(in: payments).filter { regular in !isSettled(regular) && !bills.contains { covers($0, regular) } }
+    public static func unnamed(in payments: [Payment], bills: [DueItem], calendar: Calendar = .current,
+                               isSettled: (RegularPayment) -> Bool = { _ in false }) -> [RegularPayment] {
+        let found = find(in: payments)
+        let known = Set(bills.flatMap { named($0, in: found, calendar: calendar) })
+        return found.filter { !isSettled($0) && !known.contains($0) }
             .sorted { ($0.price.yearlyPence, $1.payee) > ($1.price.yearlyPence, $0.payee) }
     }
 
@@ -140,14 +145,35 @@ public enum RegularPayments {
         return low > 0 && high * 5 <= low * 7
     }
 
+    /// The payments a bill is. One of several from the same payee is one of them and never all: with no price known,
+    /// the one taken nearest its day.
+    private static func named(_ item: DueItem, in found: [RegularPayment], calendar: Calendar) -> [RegularPayment] {
+        let these = found.filter { covers(item, $0, calendar: calendar) }
+        guard item.extras.price == nil else { return these }
+        let nearest = these.filter(\.isByAmount).min { (away(item, $0, calendar) ?? .max) < (away(item, $1, calendar) ?? .max) }
+        return these.filter { !$0.isByAmount || $0 == nearest }
+    }
+
+    /// How many days a payment was taken from the bill's day, up to `PaymentMatch.leeway`. Nil further off, or for a
+    /// bill with no date.
+    private static func away(_ item: DueItem, _ regular: RegularPayment, _ calendar: Calendar) -> Int? {
+        guard let due = item.due else { return nil }
+        let leeway = PaymentMatch.leeway
+        return PaymentMatch.occurrences(of: StatementDay(due, calendar: calendar), every: regular.period,
+                                        from: regular.last.adding(days: -leeway), to: regular.last.adding(days: leeway))
+            .map { abs($0.days(to: regular.last)) }.min()
+    }
+
     /// Whether a bill is this payment: by the words the person said were it, or by its name.
-    static func covers(_ item: DueItem, _ regular: RegularPayment) -> Bool {
+    static func covers(_ item: DueItem, _ regular: RegularPayment, calendar: Calendar = .current) -> Bool {
         guard [.bill, .subscription, .insurance].contains(item.kind) else { return false }
-        // With money locked no price is known, and a bill of that name is taken to be it.
-        let fits = item.extras.price.map { isClose($0.pence, regular.pence) } ?? true
+        // With money locked no price is known, and a bill of that name is taken to be it. Not one of several from the
+        // same payee: naming Apple's £4.99 took the £10.99 off the list too, once money had locked itself (30 Dec
+        // 2026). The day tells those apart.
+        let fits = item.extras.price.map { isClose($0.pence, regular.pence) } ?? (!regular.isByAmount || away(item, regular, calendar) != nil)
         if let words = item.extras.onStatement {
             guard words == regular.key else { return false }
-            return regular.isByAmount ? item.extras.price.map { $0.pence == regular.pence } ?? true : fits
+            return regular.isByAmount ? item.extras.price.map { $0.pence == regular.pence } ?? fits : fits
         }
         let name = item.extras.service.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 } ?? item.title
         return fits && PaymentMatch.sharesAName(name, regular.payee)
