@@ -134,7 +134,9 @@ import Testing
                                   // How this device's home is arranged.
                                   "homeLayout",
                                   // Google's sign-in, and which emails were dealt with here.
-                                  "mail", "handledMailIDs"]
+                                  "mail", "handledMailIDs",
+                                  // The link with the home, which is this phone's own keys.
+                                  "homeLink"]
         #expect(never.isDisjoint(with: OwnDeviceSection.allCases.map(\.rawValue)))
     }
 

@@ -47,6 +47,9 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case newStickers
     /// What kind of place a name on a statement is, from Claude on the user's own key (29 Dec 2026).
     case placeSorting
+    /// The family's own Home Assistant, sent what its screen shows (29 Dec 2026). Planned, and hidden in
+    /// this build (`HomeLink.inThisBuild`).
+    case homeLink
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -301,7 +304,14 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             writes: "Nothing by itself. Claude says what kind each place is, and you choose which to use. A choice is kept as any other you make, by a scrambled mark and not the name",
             // One host, with a guard of its own (`Vault.placeSortingGuard`). What comes back can only be a number
             // that was asked about and a kind from a fixed list (`PlaceSorter.read`).
-            hosts: [PlaceSorter.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read)
+            hosts: [PlaceSorter.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+        ConnectorManifest(
+            id: .homeLink, name: "Your home",
+            reads: "The home you link shows what was ticked off there, on the shopping list and the chores, and anything added there, which waits for your tap",
+            writes: "To that home, only what you switch on: the next 7 days of the calendars you pick, meals, chores and shopping. Never a trip away, anything Only me, notes, places, guests, gifts, money, health or allergies",
+            // The address is the one the person linked, with a guard of its own (`Vault.homeLinkGuard`), and
+            // only one on the home network or their Tailscale (`HomeLink.address`). No brain is shown any of it.
+            hosts: [], userSuppliedHost: true, status: .planned, maxCloudVisibility: .none)
     ]
 
     /// Where a weather look-up goes, as the Sent log names it.

@@ -240,14 +240,27 @@ struct FoodLabelView: View {
 #if os(iOS)
 /// The camera, reading one barcode on the device and handing back its digits.
 struct BarcodeScanner: UIViewControllerRepresentable {
+    /// A product's barcode, or the square code a home shows to link a phone.
+    enum Reads {
+        case products, homeCode
+
+        @MainActor var types: Set<DataScannerViewController.RecognizedDataType> {
+            switch self {
+            case .products: [.barcode(symbologies: [.ean13, .ean8, .upce])]
+            case .homeCode: [.barcode(symbologies: [.qr])]
+            }
+        }
+    }
+
+    var reads = Reads.products
     let found: (String) -> Void
 
     @MainActor static var canScan: Bool { DataScannerViewController.isSupported && DataScannerViewController.isAvailable }
 
-    func makeCoordinator() -> Coordinator { Coordinator(found: found) }
+    func makeCoordinator() -> Coordinator { Coordinator(reads: reads, found: found) }
 
     func makeUIViewController(context: Context) -> DataScannerViewController {
-        let scanner = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.ean13, .ean8, .upce])],
+        let scanner = DataScannerViewController(recognizedDataTypes: reads.types,
                                                 qualityLevel: .balanced, recognizesMultipleItems: false,
                                                 isHighlightingEnabled: true)
         scanner.delegate = context.coordinator
@@ -262,20 +275,23 @@ struct BarcodeScanner: UIViewControllerRepresentable {
     }
 
     final class Coordinator: NSObject, DataScannerViewControllerDelegate {
+        let reads: Reads
         let found: (String) -> Void
         private var done = false
 
-        init(found: @escaping (String) -> Void) {
+        init(reads: Reads, found: @escaping (String) -> Void) {
+            self.reads = reads
             self.found = found
         }
 
         func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
             guard !done else { return }
             for item in addedItems {
-                guard case .barcode(let code) = item, let digits = code.payloadStringValue.flatMap(Barcode.clean) else { continue }
+                guard case .barcode(let code) = item, let text = code.payloadStringValue,
+                      let read = reads == .products ? Barcode.clean(text) : text else { continue }
                 done = true
                 dataScanner.stopScanning()
-                found(digits)
+                found(read)
                 return
             }
         }

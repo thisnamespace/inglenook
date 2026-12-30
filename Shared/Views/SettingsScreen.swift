@@ -23,7 +23,7 @@ enum SettingsScreen: Hashable {
     case keep, help, device
     case people, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
-    case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan, usualBuys, recipe, dish, brainDump, breakDown, wishes, wishList, wish, dockedBoard, whatWeHave, planDinners
+    case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan, usualBuys, recipe, dish, brainDump, breakDown, wishes, wishList, wish, dockedBoard, whatWeHave, planDinners, homeLinkNext
     /// Pip's, with "-InglenookSeedStickers" (`StickerSeed`).
     case stickers, stickerSheet, stickersChosen
     /// With "-InglenookSeedMail" (`MailSeed`).
@@ -99,6 +99,8 @@ enum SettingsScreen: Hashable {
         case "dockedboard": self = .dockedBoard
         case "whatwehave": self = .whatWeHave
         case "plandinners": self = .planDinners
+        // With "-InglenookHomeLink YES" (`HomeLinkSeed`). `homelink` is the source of that name.
+        case "homelinknext": self = .homeLinkNext
         default:
             guard let id = ConnectorID.allCases.first(where: { $0.rawValue.lowercased() == name.lowercased() }) else { return nil }
             self = .source(id)
@@ -195,6 +197,7 @@ enum SettingsScreen: Hashable {
             #endif
         case .whatWeHave: WhatWeHaveView()
         case .planDinners: PlanDinnersView(days: PlanDinnersView.week(from: Date()), rooms: [:])
+        case .homeLinkNext: HomeLinkNextView()
         }
     }
 }

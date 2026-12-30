@@ -1,0 +1,65 @@
+import Foundation
+
+/// The bytes both halves of the home link are checked against. Everything in them is invented: the keys are
+/// SHA-256 of a few words, and there is no such home. They were made in Python with fixed ephemeral keys, and
+/// opened there with two other HPKE libraries. If one of these tests fails, the messages have changed, and
+/// every phone already linked would stop being understood.
+enum HomeLinkVectors {
+    static let homeSealPrivate = "0d22c792a9e97fc4ab361f5ab6d18396e52aa8c7af238b59eb06a1d52f23816e"
+    static let homeSealPublic = "158a26b26f3eb5353b06e3756c6a7f15cb4101acb5c7e407d4ff4c56747b0339"
+    static let homeSignPrivate = "f1b239603c46238a5df0b7bd92f63996cfbe6d16ce1e049137a122f64df6c346"
+    static let homeSignPublic = "4dd5436d131f49eb779de730b42d2d8efefa3cddb99be1ed88ed8e3e64de396f"
+    static let phoneSealPrivate = "d99037874810746eb6039cdc422396d1e6c045f6875cc88384891680bd5d7d1d"
+    static let phoneSealPublic = "b85e552cb398a0286fd087f179515050d57908842beeaa50df0af5b00ad66139"
+    static let phoneSignPrivate = "3db8b0f106035a0f0b63c0f7e8c06e917c7647d57f2719436b5ecfd62feb4244"
+    static let phoneSignPublic = "7a0f2b65e41af5c634560b20360b4d4d8521980ed91ac1e306d934f9918a16db"
+
+    static let code = #"""
+    {"inglenook":"home-link","v":1,"name":"Seaview","address":"http://homeassistant.local:8123","seal":"FYomsm8-tTU7BuN1bGp_FctBAay1x-QH1P9MVnR7Azk","sign":"TdVDbRMfSet3necwtC0tjv76PN25m-HtiO2OPmTeOW8","code":"z98XdgXAfFXr2qvS1lYnQw","until":"2026-12-30T08:05:00Z"}
+    """#
+
+    static let linkHeader = """
+    inglenook-home-link/1
+    to-home
+    link
+    7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55
+    1
+    2026-12-30T08:01:00Z
+    """
+    static let linkPlain = #"""
+    {"code":"z98XdgXAfFXr2qvS1lYnQw","phone_name":"Robin's iPhone","seal":"uF5VLLOYoChv0IfxeVFQUNV5CIQr7qpQ3wr1sArWYTk","sign":"eg8rZeQa9cY0VgsgNgtNTYUhmA7ZGsHjBtk0-ZGKFts"}
+    """#
+    static let linkEnvelope = #"""
+    {"v":1,"kind":"link","phone":"7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55","n":1,"t":"2026-12-30T08:01:00Z","box":"2LtfOXXO7doJ5RrQDT3GQcIe7Z0Ftr57ahYht0g9ZTWMoz6_WbzS3DV2F6Ukg5exSFwfoyp81J2RLOBjkEc8JV1pkDF1ddJZD2d9ObS-zxUGHFZb4aWa9XJmrC7VFIEU7o2mLWP2H0daWRWwbCmgGNkzT9W6eDaR5ozkcN3kceDpN7bZoKmSWCHVfWb7bljjwN8wHL0e5ZnihSYh2o9Ir3-PBiltNx5U1uGg-yzlWQjshmMMyq_VlUYubXHdwH63cMnivIXY8dKIY2y_H8I_otO2mOHqrSKnWQ","sig":"GW9iQFKHRpP9hMFOyzXM0mj6UmAxYCoLWTM9Bz78pl9Ak_6NNy2wr4OYn9I-s_81v9UiP2LlbOeOmOSDvkHCBw"}
+    """#
+
+    static let fridgeHeader = """
+    inglenook-home-link/1
+    to-home
+    fridge
+    7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55
+    7
+    2026-12-30T08:10:00Z
+    """
+    static let fridgePlain = #"""
+    {"parts":["events","meals","chores","shopping"],"events":[{"id":"9f50af996954d554e732816f27832202","title":"Swimming lesson","start":"2026-12-30T16:00:00Z","end":"2026-12-30T17:00:00Z","all_day":false,"who":["Pip"]},{"id":"7772886fffc3020019066d6837bcb602","title":"Farmers’ market","start":"2026-12-31","end":"2027-01-01","all_day":true,"who":[]}],"meals":[{"day":"2026-12-30","slot":"dinner","title":"Cottage pie"}],"chores":[{"id":"f526370e8f578f1a9076a40d8618aa88","at":"2026-12-30T08:09:00Z","title":"Feed the fish","who":"Pip","due":"2026-12-30"}],"shopping":[{"id":"mince","at":"2026-12-30T08:09:00Z","text":"Mince, 650 g","done":false},{"id":"milk","at":"2026-12-30T08:09:30Z","gone":true}]}
+    """#
+    static let fridgeEnvelope = #"""
+    {"v":1,"kind":"fridge","phone":"7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55","n":7,"t":"2026-12-30T08:10:00Z","box":"hQMbiOzO94yrJg8aN_JgpvVT0MwVGS3J28DLKwulAiijWYQbY2gGacqdR_9CjZAK8JV5i8BePSJEtkSjp98Ug65snpqLmqwos6Cda_Tgpa1DycwUBl8n0fqSIoO2Q9-bqxbXLAZKP5vZSH7CoG_g_PiAnEUabdCN62ElDG_JCS8PZGwU0YncQI12wgP6Hkz9pDOpxA3zrn2l4ieZnOetcTJY_Poc6s96_ZEm7FJ-zUz7UjIT1-MZxBXf_OXkQf8GPg0kAcAsNS-CfwEinyMyVZwYwkqXxNvgEJj_1t4UrlinNz1xKF51f571StgP1qscBaXCQWHwwOefSORL2A_Cbytc3zUoirOzzxe4EB6MKV44W7ZNXx4djok316g3NNx7GsOyskhqtg13LhILfiK19Kfx2DPl9uJJdwklO5o5HYqrRrfsrQKo91K8--ZG-43PvfQwOqAFTc7xgqEX3MKvlwMFwWbWHEfWg9ktTq3xtHh0bhxadSmOaGJRBGtDpM5KwP4CM_w1tFSVlt9l9XdpYP7DzOySclkwkelLXALv6mOLH9y2MVbeayygKIS9quOSlsnLnqZoB0qfWS9JrPGCpl1v5gegFSx5UMqeiVuL1zSzVT3bD4cmYKnLXqccLngvUAUacPBwLzuT_MpGhHw1jCaVEn2b4bYgOA_yVs_WHNtBmi1sbgTGSN27KLFj3aIVcON4oCFCLPrk5x1NgFVMRqZW-KLcotQI0IKfJKXZ9TkgFECmWarATb6Q-ncwHcegqbvF4Uvjz6lb2D5a_voDtO3fRVlyft6cw3SG37h2DdOKhq12k1c5dzw0Jr18NeJKZ-iqJC7MdpmoDAIbk0Wb89Pd_Fw0s4-UivjNDhnMqfl3ivllxJEcSOz_9muek_sKyiTQwNqqipjFE6AhnU9STaVmvdY9cbxZxbiUvk-1_lX7-Lp5SfmwU4bY6ej5en2UX66gklWkWrsIgUoGQyxNlZW_39kMCdm5tYAGLhE","sig":"cT2ZOfWSbc7oB84m5zp5UCnYS2E2IxSfYzlCjckx5UvxygC9vaABsY8LvkaKyocsCwG79kRGE49aiqFUMFJcAg"}
+    """#
+
+    static let changesHeader = """
+    inglenook-home-link/1
+    to-phone
+    changes
+    7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55
+    8
+    2026-12-30T17:30:00Z
+    """
+    static let changesPlain = #"""
+    {"changes":[{"seq":41,"at":"2026-12-30T17:20:00Z","what":"shopping.tick","id":"mince"},{"seq":42,"at":"2026-12-30T17:21:00Z","what":"chore.tick","id":"f526370e8f578f1a9076a40d8618aa88","day":"2026-12-30"},{"seq":43,"at":"2026-12-30T17:22:00Z","what":"shopping.add","id":"add-1","text":"Oat milk"}],"last":43,"more":false,"chores":[{"id":"f526370e8f578f1a9076a40d8618aa88","often":false,"many":[0,0,1,0,0,0,0],"week":[null,null,"rocket",null,null,null,null]}]}
+    """#
+    static let changesEnvelope = #"""
+    {"v":1,"kind":"changes","phone":"7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55","n":8,"t":"2026-12-30T17:30:00Z","box":"MRxybT-4FTBaQUgI1AjxqXKKa3jUkNZy-NkI7B74TSFsAu9uJvOpeWi-P-M93-jk77M9b9Cy0iq_PdfhB1THx2Czq-dEQH6Z27EhGh0-_AmkNefrtyTwT0-FNESNgS49npwXQ5B5SJghNaM8xuCXiEjYwFBfI511xZEr3KzcnpD6rkvJiVYwSwe4RtCPRdgnI2bqSzXm-iuZMJXfW7Gya5L-FeAWRaTeEHYD4bWh_0THqjIQzNvUqjFqSWPSMLknKu4ZadHp7YBbB5pc0JcNWVjaEwticY3bhy9Go_4-bPZDRI_546nxQDsZOhcDjByqFTIIyFcXjOEXDB8GSQfVAsp4_LV8dMhzPtrFMYzQTYgytlHeHGPeuJZ9d-KEPvBCzFspdVlRYSOrmNnRg1t60dxVwoVQ6mA7seNd00XVcZEx7Ubuv8pN8eUAavE1DAQ2rRz6V0KPI-XQ1hfxDpswGUTGqyDj4MhC9I2r5sy2gUc2DUipXbPrIUwgItEAeN70dE1xTLMMssxMVht2JGLIgCuWghXN_ldXuxp-q0i5VizqjiyWjEeBFZ8lpVYmqSXfLszF2QsorAoTx2vHIPmLBst--dz_nI2GiYwixLZahpeZJfQfDwXiXHIk0oK-xDrzPnv6CdSxN0VK4jKLHA_Yom3NRwaKHh3Bj3Cz","sig":"0qLlRdBfiNHNRGB4heWPCxlP2t8gNJwMQHa-DeLI9j-FfHBIDSr-hVvshi885ODno91Mz6iMH4RwypspTebiAA"}
+    """#
+}

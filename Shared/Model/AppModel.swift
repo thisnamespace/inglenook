@@ -283,6 +283,8 @@ final class AppModel {
         self.photos = photos
         cleanup = CleanupSession(photos: photos)
         #if DEBUG
+        // "-InglenookHomeLink YES" shows the link with the home, which a normal build hides.
+        if UserDefaults.standard.bool(forKey: "InglenookHomeLink") { HomeLink.debugOverride = true }
         isUITest = ProcessInfo.processInfo.arguments.contains("-InglenookUITestMode")
         if isUITest {
             // UI tests run in the simulator with no passcode: use a throwaway key and never touch disk.
@@ -297,6 +299,7 @@ final class AppModel {
             if TodaySeed.isOn { vault = TodaySeed.vault(vault) }
             if Self.seedsToDo { vault = Self.seededForToDo(vault) }
             if BoardSeed.isOn { vault = BoardSeed.vault(vault) }
+            if BoardSeed.isOn, HomeLink.isShown { vault = HomeLinkSeed.vault(vault) }
             // "-InglenookLook warm" (or future) opens in that look, for the design review's shots.
             if let flag = ProcessInfo.processInfo.arguments.firstIndex(of: "-InglenookLook"),
                flag + 1 < ProcessInfo.processInfo.arguments.count,
@@ -573,6 +576,7 @@ final class AppModel {
         movement.clear()
         foodPhoto.clear()
         mail.clear()
+        homeLinkActivity.clear()
         // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
         SitWithMeSession.shared.forgetConversation()
         forgetTravel()
@@ -618,6 +622,7 @@ final class AppModel {
         }
         syncConnector()
         ownDevicesChanged()
+        homeLinkChanged()
     }
 
     // MARK: Brain keys
@@ -1593,6 +1598,8 @@ final class AppModel {
         guard stillOpen(mark) else { return }
         await syncOutsideLists()
         guard stillOpen(mark) else { return }
+        // On its own, so a home that is out of reach never holds up the rest.
+        Task { await syncHomeLink() }
         await checkPricesIfDue()
         guard stillOpen(mark) else { return }
         await syncWeather()
@@ -1619,6 +1626,8 @@ final class AppModel {
             await syncBriefing()
             guard stillOpen(mark) else { return }
             await syncTaskTimer()
+            guard stillOpen(mark) else { return }
+            homeLinkChanged()
         }
     }
 
