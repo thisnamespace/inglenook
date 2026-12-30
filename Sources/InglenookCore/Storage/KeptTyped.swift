@@ -44,6 +44,12 @@ public struct KeptTyped: Codable, Sendable, Hashable {
 
         /// It can hold an amount, so with the money lock on it is kept behind that lock or without one.
         public var isMoney: Bool { self == .bill || self == .budgets }
+
+        /// Whether it is kept without its amounts. With the money lock on they are only ever behind it: none is written
+        /// while money is closed, and none into the vault even while money is open, as when they couldn't be sealed.
+        public func losesAmounts(lockIsOn: Bool, isOpen: Bool, intoVault: Bool) -> Bool {
+            isMoney && lockIsOn && (!isOpen || intoVault)
+        }
     }
 
     public var kind: Kind

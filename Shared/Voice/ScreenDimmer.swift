@@ -18,6 +18,9 @@ enum ScreenAwake {
     /// The Board's hold: on while its Keep screen on is on and the Board is on screen.
     static func board(keepOn: Bool, onScreen: Bool) { change { $0.board(keepOn: keepOn, onScreen: onScreen) } }
 
+    /// The Board is up for the room to see, so a yes could be anyone's (`SpokenYes.Room`).
+    static var isForTheRoom: Bool { holds.isForTheRoom }
+
     private static func change(_ edit: (inout AwakeHolds) -> Void) {
         edit(&holds)
         UIApplication.shared.isIdleTimerDisabled = holds.keepsAwake

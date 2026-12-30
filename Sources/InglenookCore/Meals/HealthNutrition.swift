@@ -71,9 +71,9 @@ public struct HealthEaten: Sendable, Hashable {
 
 public enum HealthNutrition {
     /// The person Health belongs to: whoever is you on this device (`ProfileBook.owner`), and only
-    /// an adult. There is no Health link for a child's profile.
+    /// an adult. There is no Health link for a child's profile, or before someone has said which they are.
     public static func person(in book: ProfileBook) -> FamilyProfile? {
-        guard let person = book.ownerProfile, person.stage != .child else { return nil }
+        guard let person = book.ownerProfile, !person.mayBeChild else { return nil }
         return person
     }
 
@@ -82,7 +82,8 @@ public enum HealthNutrition {
         guard let person = book.ownerProfile else {
             return "Say which one is you: Apple Health holds one person's figures."
         }
-        return person.stage == .child ? "There is no Apple Health link for a child's profile." : nil
+        if person.stage == .child { return "There is no Apple Health link for a child's profile." }
+        return person.mayBeChild ? "Say whether \(person.name) is an adult or a child first: Apple Health is only linked for an adult." : nil
     }
 
     /// The time of day an entry is written at, since the plan has no times.

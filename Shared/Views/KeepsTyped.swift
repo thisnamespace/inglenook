@@ -54,9 +54,10 @@ private struct KeepsTyped<Typed: Codable & Equatable>: ViewModifier {
             }
     }
 
-    /// With the money lock on and closed, no amount: there is nowhere to seal one.
+    /// With the money lock on, an amount goes only behind it: never into the vault, even when it couldn't be sealed.
     private var kept: KeptTyped? {
-        guard let fields = kind.isMoney && model.moneyIsLocked ? withoutAmounts?(typed) : typed else { return nil }
+        let isBare = kind.losesAmounts(lockIsOn: model.moneyLockIsOn, isOpen: !model.moneyIsLocked, intoVault: model.placeKeeper.isPacking)
+        guard let fields = isBare ? withoutAmounts?(typed) : typed else { return nil }
         return KeptTyped(kind, id: id, within: within, title: title(fields), fields: fields)
     }
 }

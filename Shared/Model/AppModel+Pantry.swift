@@ -38,7 +38,7 @@ extension AppModel {
     }
 
     /// The children who eat here, whose dinners need to know how old a food is.
-    private var childrenEating: [String] { mealPeople.filter { $0.stage == .child }.map(\.name) }
+    private var childrenEating: [String] { mealPeople.filter { $0.mayBeChild }.map(\.name) }
 
     /// Notes foods typed in the box on the screen. Returns what to say, and whether it was understood.
     func noteFoods(_ text: String, needUsing: Bool = false) -> (words: String, isRead: Bool) {

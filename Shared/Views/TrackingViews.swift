@@ -68,7 +68,7 @@ struct PersonTrackingView: View {
     var body: some View {
         if let person = model.mealPeople.first(where: { $0.id == personID }) {
             let tracking = model.meals.tracking.tracking(for: person)
-            let isChild = person.stage == .child
+            let isChild = person.mayBeChild
             Form {
                 Section {
                     pick(.variety, person, tracking)
@@ -98,6 +98,9 @@ struct PersonTrackingView: View {
                 if isChild {
                     Section {
                         FooterText("Calories, weight and other figures are never counted or shown for a child, and no target can be set.")
+                        if person.stage != .child {
+                            NavigationLink("Say whether \(person.name) is an adult or a child") { PeopleView() }
+                        }
                     }
                     .lookRows()
                 } else {

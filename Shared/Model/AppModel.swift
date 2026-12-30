@@ -32,6 +32,9 @@ final class AppModel {
         var proposer: Proposer = .onDeviceBrain
         /// The brain or app behind it, kept with a fact it asks to remember.
         var by: String?
+        /// Shopping read out of the person's own words by plain code, with no brain. Their tap adds it as their own hand
+        /// would, so it needs no access to Meals. Set in `answerShopping` alone, and never kept across a lock.
+        var ownShopping: [String]?
     }
 
     /// How to take back a change made without asking. Held in memory only, for `undoWindow`.
@@ -3381,6 +3384,7 @@ final class AppModel {
     ///   a change to how it repeats. Whatever a brain sent is replaced by the tap.
     func confirm(_ item: PendingAction, span: EventSpan? = nil) async -> (message: String, refused: Bool) {
         pending.removeAll { $0.id == item.id }
+        if let names = item.ownShopping { return (shopAsAsked(names).words, false) }
         var action = item.action
         let choices = spans(for: item)
         if let chosen = span ?? choices.first {

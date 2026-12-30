@@ -15,6 +15,10 @@ public struct AwakeHolds: Sendable, Equatable {
 
     public var keepsAwake: Bool { !holders.isEmpty }
 
+    /// The Board is up for the room to see: Calendar's Everyone with Keep screen on, or the Board as a screen of its own.
+    /// Anyone passing could say yes to it.
+    public var isForTheRoom: Bool { holders.contains(.board) || holders.contains(.docked) }
+
     public mutating func hold(_ holder: Holder) { holders.insert(holder) }
 
     public mutating func release(_ holder: Holder) { holders.remove(holder) }

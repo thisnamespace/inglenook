@@ -57,7 +57,7 @@ extension AppModel {
         guard finds.confirmed > 0, meals.pantry.isOn else { return nil }
         var taken: [PantryItem] = []
         setMeals { taken = $0.pantry.take(in: finds, today: today) }
-        return PantryTyped.words(added: taken, children: mealPeople.filter { $0.stage == .child }.map(\.name))
+        return PantryTyped.words(added: taken, children: mealPeople.filter { $0.mayBeChild }.map(\.name))
     }
 }
 

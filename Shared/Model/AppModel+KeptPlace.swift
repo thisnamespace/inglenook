@@ -35,6 +35,8 @@ final class PlaceKeeper {
     private var writers: [(id: UUID, isMoney: Bool, write: Write)] = []
     /// The money form on show was sealed behind the money lock as money locked, so it isn't kept in the vault too.
     var moneyIsSealed = false
+    /// What the screens write now goes into the vault, so with the money lock on it holds no amount.
+    private(set) var isPacking = false
     /// The last screen to go had something unsaved.
     private var leftUnsaved = false
 
@@ -72,7 +74,9 @@ final class PlaceKeeper {
 
     /// Writes each screen's place, the one that appeared last writing last, and forgets them.
     func pack(into place: inout KeptPlace) {
+        isPacking = true
         for writer in writers where !(writer.isMoney && moneyIsSealed) { writer.write(&place) }
+        isPacking = false
         writers = []
         leftUnsaved = false
         moneyIsSealed = false

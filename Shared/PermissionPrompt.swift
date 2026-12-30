@@ -27,6 +27,14 @@ final class PermissionPrompt {
         return try await question()
     }
 
+    /// A window is going out of front. When it isn't for the prompt the wait is over, and any other window left behind it
+    /// is covered too.
+    func wentInactive(_ window: String) {
+        let waited = hold.isHeld(at: Self.now)
+        hold.wentInactive(window, at: Self.now)
+        if waited, !hold.isHeld(at: Self.now) { ended() }
+    }
+
     func wentToBackground() { hold.wentToBackground() }
 
     private func lookAgain() {

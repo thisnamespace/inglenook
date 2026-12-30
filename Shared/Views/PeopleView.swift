@@ -194,14 +194,20 @@ struct WhoYouAreRows: View {
     @State private var refused = false
 
     var body: some View {
-        let people = model.vault.ownerChoices.filter { !adultsOnly || $0.stage == .adult }
+        let everyone = model.vault.ownerChoices
+        let people = everyone.filter { !adultsOnly || !$0.mayBeChild }
         ForEach(people) { person in
             ChoiceRow(title: person.name, line: "", selected: model.vault.profiles.owner == person.id) { choose(person.id) }
                 .disabled(asking)
                 .accessibilityHint("Says this one is you")
         }
         if refused { NoticeRow(OwnerChange.refused, kind: .problem) }
-        if people.isEmpty { NavigationLink("Add who's in the family") { PeopleView() } }
+        if adultsOnly, everyone.contains(where: { $0.stage == .adult && $0.mayBeChild }) {
+            // From a calendar's name, so nobody has said yet, and one of them may be you.
+            NavigationLink("Say who is an adult and who is a child") { PeopleView() }
+        } else if people.isEmpty {
+            NavigationLink("Add who's in the family") { PeopleView() }
+        }
     }
 
     private func choose(_ id: FamilyProfile.ID) {

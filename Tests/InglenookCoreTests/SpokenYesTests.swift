@@ -193,6 +193,38 @@ import Testing
         #expect(Self.needsTap(Self.standing([Self.change(Self.dentist)], in: room), because: "private chat"))
     }
 
+    /// Calendar's Everyone with Keep screen on is for the room, and the app says so each time it looks.
+    @Test func theAppCountsEveryoneKeptOnScreenAsShared() throws {
+        let app = try OutsideClearingSourceTests.source("Shared/Model/AppModel+SpokenYes.swift")
+        #expect(app.contains("isShared: docked != nil || dayDesk.sitter != nil || isUpForTheRoom"))
+        #expect(app.contains("ScreenAwake.isForTheRoom"))
+    }
+
+    /// "Add milk to the shopping list" goes straight on the family's own list.
+    @Test func shoppingWaitsForATapWhereOthersSeeItOrOnAChildsDevice() throws {
+        #expect(SpokenYes.whyShoppingWaits(isSharedOutside: false, isChilds: false) == nil)
+        for (shared, childs, why) in [(true, false, "outside the family"), (false, true, "child's device"), (true, true, "child's device")] {
+            let words = try #require(SpokenYes.whyShoppingWaits(isSharedOutside: shared, isChilds: childs))
+            #expect(Self.needsTap(.tap(words), because: why))
+        }
+        var vault = Vault.fresh
+        #expect(!vault.shoppingIsSharedOutside)
+        vault.meals.outsideLists = [OutsideList(kind: .reminders, listID: "groceries", name: "Groceries")]
+        #expect(!vault.shoppingIsSharedOutside, "The family's own list")
+        vault.sharedWithOthers = ["groceries"]
+        #expect(vault.shoppingIsSharedOutside)
+        vault.meals.outsideLists[0].access = .off
+        #expect(!vault.shoppingIsSharedOutside)
+    }
+
+    /// The card comes before anything is added.
+    @Test func theAppAsksBeforeItAddsShopping() throws {
+        let app = try OutsideClearingSourceTests.source("Shared/Model/AppModel+SpokenYes.swift")
+        let body = try #require(OutsideClearingSourceTests.body(of: "func answerShopping(", in: app))
+        let asks = try #require(body.range(of: "SpokenYes.whyShoppingWaits(")), adds = try #require(body.range(of: "shopAsAsked(names)"))
+        #expect(asks.lowerBound < adds.lowerBound)
+    }
+
     @Test func withSomethingElseWaitingTheTapStays() {
         #expect(Self.needsTap(Self.standing([Self.change(Self.dentist)], in: Self.room(2)), because: "Something else is waiting"))
         #expect(Self.needsTap(Self.standing([], in: Self.room(0)), because: "a change"))

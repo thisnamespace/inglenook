@@ -92,7 +92,7 @@ public enum MealGoalCheck {
         if let allergy = MealCheck.warnings(for: plan.dish, in: book, people: profiles.people).first(where: { $0.kind == .allergy }) {
             return "Left out \(named), because of an allergy. \(allergy.text)"
         }
-        if eaters.contains(where: { $0.stage == .child }), has(cutsAPlate, in: words) || plan.dish.portions.contains(where: { entry in eaters.contains { $0.id == entry.key && $0.stage == .child } }) {
+        if eaters.contains(where: { $0.mayBeChild }), has(cutsAPlate, in: words) || plan.dish.portions.contains(where: { entry in eaters.contains { $0.id == entry.key && $0.mayBeChild } }) {
             return "Left out \(named): a goal never changes what a child is given."
         }
         return nil

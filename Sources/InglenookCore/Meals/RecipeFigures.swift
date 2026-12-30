@@ -18,7 +18,7 @@ public struct RecipeFigures: Sendable, Hashable {
 
     /// - Parameter people: whose tracking this device shows. Children are passed over.
     public init?(for recipe: Recipe, people: [FamilyProfile], in book: MealBook, tables: FoodTables = .shared) {
-        let picks = Set(people.filter { $0.stage != .child }.flatMap { book.tracking.tracking(for: $0).figures })
+        let picks = Set(people.filter { !$0.mayBeChild }.flatMap { book.tracking.tracking(for: $0).figures })
         guard !picks.isEmpty else { return nil }
         var found = DishNutrition()
         // A scanned packet's own figures come first here, as they do in a planned dish.

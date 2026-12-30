@@ -27,7 +27,7 @@ public enum OddBits {
     /// - Parameter mayGo: false for a name that may hold something private, which stays here.
     public static func foods(in pantry: Pantry, today: String, people: [FamilyProfile], mayGo: (String) -> Bool) -> [String] {
         guard pantry.isOn else { return [] }
-        let child = people.contains { $0.stage == .child }
+        let child = people.contains { $0.mayBeChild }
         let usable = pantry.listed(on: today).filter { ($0.wantsUsing(on: today) || $0.goesOff) && $0.mayBeUsed(on: today, byChild: child) }
         let ordered = usable.filter { $0.wantsUsing(on: today) } + usable.filter { !$0.wantsUsing(on: today) }
         var seen = Set<String>()

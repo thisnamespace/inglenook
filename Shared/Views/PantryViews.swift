@@ -204,7 +204,7 @@ private struct PantryItemRow: View {
         } else if let boughtOn = item.boughtOn {
             notes.append("Bought \(PantryDays.words(boughtOn))")
         }
-        if item.needsAgeForAChild, model.mealPeople.contains(where: { $0.stage == .child }) { notes.append("Not for children until you say when it was bought") }
+        if item.needsAgeForAChild, model.mealPeople.contains(where: { $0.mayBeChild }) { notes.append("Not for children until you say when it was bought") }
         return notes
     }
 }

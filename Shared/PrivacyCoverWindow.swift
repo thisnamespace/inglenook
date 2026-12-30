@@ -11,8 +11,10 @@ import UIKit
 /// is shown as the scene stops being active, and is hidden again once it is active.
 ///
 /// While one of iOS's permission prompts is up because Inglenook just asked, it waits, for a minute at most
-/// (Michael's decision, 30 Dec 2026). It never waits once the scene goes to the background, which is when iOS takes its
-/// picture. `CoverHold`, in InglenookCore, decides.
+/// (Michael's decision, 30 Dec 2026). A window that stops being active a second time, or after the answer, isn't doing so
+/// for the prompt, and is covered. It never waits once the scene goes to the background, which is when iOS takes its
+/// picture. `CoverHold`, in InglenookCore, decides. The window is made and laid out as Inglenook comes to the front, so
+/// that covering is only showing it.
 @MainActor
 final class PrivacyCoverWindows {
     static let shared = PrivacyCoverWindows()
@@ -29,11 +31,15 @@ final class PrivacyCoverWindows {
     func install(shouldCover: @escaping () -> Bool) {
         self.shouldCover = shouldCover
         PermissionPrompt.shared.ended = { PrivacyCoverWindows.shared.coverWhatIsLeft() }
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes { prepare(scene) }
         guard observers.isEmpty else { return }
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: UIScene.willDeactivateNotification, object: nil, queue: .main) { note in
             guard let scene = note.object as? UIWindowScene else { return }
-            MainActor.assumeIsolated { PrivacyCoverWindows.shared.cover(scene) }
+            MainActor.assumeIsolated {
+                PermissionPrompt.shared.wentInactive(scene.session.persistentIdentifier)
+                PrivacyCoverWindows.shared.cover(scene)
+            }
         })
         observers.append(center.addObserver(forName: UIScene.didEnterBackgroundNotification, object: nil, queue: .main) { note in
             guard let scene = note.object as? UIWindowScene else { return }
@@ -44,7 +50,10 @@ final class PrivacyCoverWindows {
         })
         observers.append(center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { note in
             guard let scene = note.object as? UIWindowScene else { return }
-            MainActor.assumeIsolated { PrivacyCoverWindows.shared.uncover(scene) }
+            MainActor.assumeIsolated {
+                PrivacyCoverWindows.shared.uncover(scene)
+                PrivacyCoverWindows.shared.prepare(scene)
+            }
         })
         observers.append(center.addObserver(forName: UIScene.didDisconnectNotification, object: nil, queue: .main) { note in
             guard let scene = note.object as? UIWindowScene else { return }
@@ -54,12 +63,20 @@ final class PrivacyCoverWindows {
 
     private func cover(_ scene: UIWindowScene, inBackground: Bool = false) {
         guard PermissionPrompt.shared.hold.covers(isUnlocked: shouldCover(), isActive: false, inBackground: inBackground, at: PermissionPrompt.now) else { return }
-        let key = ObjectIdentifier(scene)
-        let window = windows[key] ?? Self.makeWindow(in: scene)
-        windows[key] = window
+        let window = prepare(scene)
         window.isHidden = false
-        // Drawn before this returns: iOS takes its picture straight after, and a prompt may have kept it hidden until now.
+        // Laid out already unless the size has changed since. iOS takes its picture straight after this returns.
         if inBackground { window.layoutIfNeeded() }
+    }
+
+    /// Makes the scene's cover and lays it out, still hidden, unless it is there.
+    @discardableResult
+    private func prepare(_ scene: UIWindowScene) -> UIWindow {
+        let key = ObjectIdentifier(scene)
+        if let window = windows[key] { return window }
+        let window = Self.makeWindow(in: scene)
+        windows[key] = window
+        return window
     }
 
     /// A prompt was left unanswered for its minute, or was answered with Inglenook still not in front.
@@ -86,6 +103,9 @@ final class PrivacyCoverWindows {
         window.rootViewController = host
         // It is never there while Inglenook is in use, but it takes no touches either way.
         window.isUserInteractionEnabled = false
+        // A hidden window lays nothing out by itself.
+        host.view.frame = window.bounds
+        host.view.layoutIfNeeded()
         return window
     }
 }

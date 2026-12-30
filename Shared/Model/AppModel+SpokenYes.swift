@@ -39,8 +39,17 @@ extension AppModel {
     }
 
     private var room: SpokenYes.Room {
-        SpokenYes.Room(isUnlocked: state == .unlocked, isShared: docked != nil || dayDesk.sitter != nil, isChilds: vault.costAsker == .child,
+        SpokenYes.Room(isUnlocked: state == .unlocked, isShared: docked != nil || dayDesk.sitter != nil || isUpForTheRoom, isChilds: vault.costAsker == .child,
                        isPrivateChat: privateChat != nil, waiting: pending.count)
+    }
+
+    /// Calendar's Everyone is on screen with Keep screen on, for whoever is in the room.
+    private var isUpForTheRoom: Bool {
+        #if os(iOS)
+        ScreenAwake.isForTheRoom
+        #else
+        false
+        #endif
     }
 
     private func spokenChange(_ item: PendingAction) -> SpokenYes.Change {
@@ -48,7 +57,7 @@ extension AppModel {
         var isShared = facts.calendarID.map { vault.sharedWithOthers.contains($0) } ?? false
         // The shopping list may be kept in step with one of the person's own lists that others see.
         if item.action.tool == MealProposal.shopTool {
-            isShared = vault.meals.outsideLists.contains { $0.access != .off && vault.sharedWithOthers.contains($0.listID) }
+            isShared = vault.shoppingIsSharedOutside
         }
         return SpokenYes.Change(action: item.action, proposer: item.proposer, place: facts.place, title: facts.title, isSharedOutside: isShared,
                                 hasGuests: facts.hasGuests, isFromOthers: facts.isFromOthers, repeats: facts.repeats, copies: max(copies(of: item).count, 1))
@@ -157,9 +166,20 @@ extension AppModel {
     // MARK: Read here, with no brain
 
     /// "Add milk to the shopping list": straight on Inglenook's own list, with Undo. It needs no brain, no access to
-    /// Reminders and no yes, as "We're out of milk" doesn't.
+    /// Reminders and no yes, as "We're out of milk" doesn't. On a child's device, or where people outside the family see
+    /// the list, it waits on a card for a tap.
     func answerShopping(_ asked: String, exchange id: Exchange.ID, spoken: Bool) -> Bool {
         guard let names = HouseWords.shopping(asked, book: vault.house) else { return false }
+        if let why = SpokenYes.whyShoppingWaits(isSharedOutside: vault.shoppingIsSharedOutside, isChilds: vault.costAsker == .child) {
+            let action = ProposedAction(tool: MealProposal.shopTool, arguments: ["text": names.joined(separator: ", ")])
+            let item = PendingAction(action: action, summary: MealProposal.shoppingSentence(names), from: nil, ownShopping: names)
+            pending.append(item)
+            privateChat?.proposed(item.id)
+            liveOffer = nil
+            answer(id, reply: why, web: nil, plainly: true, proposed: [item.id])
+            sayPlain(why, spoken: spoken)
+            return true
+        }
         let shopped = shopAsAsked(names)
         answer(id, reply: shopped.words, web: nil, plainly: true)
         setDone([shopped.made].compactMap { $0 }, for: id)
