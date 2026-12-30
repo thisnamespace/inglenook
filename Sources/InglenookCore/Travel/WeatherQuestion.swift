@@ -276,7 +276,7 @@ private extension String {
 /// "Home is Leeds" and "We live in Leeds", said or typed in Ask: the family's own words, read by
 /// plain code, saved as the home area in Settings, People (Michael, 27 Dec 2026).
 public enum HomeWords {
-    public static let ask = "I don't know where home is yet. Which town is it? You can change it later in Settings, People."
+    public static let ask = "I don't know where home is yet. Which town is it? You can change it later in Family, Days out."
 
     /// The town, or nil when the words don't say one.
     /// - Parameter asked: Inglenook has just asked which town home is, so the town alone will do.

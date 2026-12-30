@@ -190,7 +190,7 @@ extension AppModel {
         update { $0.profiles.homeArea = area }
         // The forecast was for the area before.
         forgetWeather()
-        let saved = "Home is \(area). You can change it in Settings, People."
+        let saved = "Home is \(area). You can change it in Family, Days out."
         guard let waiting, weatherOn else {
             answer(id, reply: saved, web: nil, plainly: true)
             if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(saved, voice: vault.voice) }

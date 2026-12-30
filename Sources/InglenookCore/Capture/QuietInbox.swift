@@ -103,7 +103,7 @@ public enum QuietInbox {
             case .full: "Inglenook's inbox is full. Open Inglenook to read what's waiting. This one wasn't kept."
             case .securityCode: "That looks like a security code or a sign-in message, so Inglenook didn't keep it."
             case .notWritten: "Inglenook couldn't save it. Nothing was kept."
-            case .paymentsOff: "Save payments as you spend is off. Switch it on in Inglenook, in Settings. Nothing was kept."
+            case .paymentsOff: "Save payments as you spend is off. Switch it on in Inglenook, in Family, Money. Nothing was kept."
             case .noAmount: "There was no amount to save. Nothing was kept."
             case .nothingInIt: "There was nothing to add in that one. Nothing was kept."
             }

@@ -13,7 +13,7 @@ extension AppModel {
 
         var errorDescription: String? {
             switch self {
-            case .noArea: "Inglenook doesn't know your area yet. Add a home area in Settings, People."
+            case .noArea: "Inglenook doesn't know your area yet. Add a home area in Family, Days out."
             case .notFound(let area): "Apple Maps couldn't find \(area)."
             }
         }

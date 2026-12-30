@@ -163,7 +163,7 @@ struct DayOutWishesSection: View {
                 }
             }
         } footer: {
-            FooterText("Naps and bedtimes are on each child's page in Settings, People. How far you'll go is there too.")
+            FooterText("Naps and bedtimes are on each child's page in Settings, People. How far you'll go is in Family, Days out.")
         }
         .lookRows()
         .onAppear { under = wishes.keepUnderPence.map { Price.pounds($0) } ?? "" }
