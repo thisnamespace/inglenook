@@ -23,6 +23,7 @@ struct OutsideRulesTests {
         #expect(NeverOutside.title("Pay £250 deposit for the cottage") == "Pay deposit for the cottage")
         #expect(NeverOutside.title("School trip, $1,200.50") == "School trip")
         #expect(NeverOutside.title("Dinner money 50p") == "Dinner money")
+        #expect(NeverOutside.title("Take £1,250, then the bus") == "Take, then the bus")
         #expect(NeverOutside.title("Send Ella 20 quid") == "Send Ella")
         #expect(NeverOutside.title("£40") == NeverOutside.withheld)
         // A time is not money.

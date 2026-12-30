@@ -175,6 +175,21 @@ struct DayDetailsTests {
         #expect(summary.contains { $0.text == "Pack Nappies, Spare clothes, Waterproofs, Wellies and 2 more for Oakfield Farm" })
     }
 
+    /// A code or an amount is looked for in the whole line, whatever its commas.
+    @Test(arguments: [
+        ("Bring: the door code, 4821", []),
+        ("Bring: the door code,4821", []),
+        ("Bring: PIN, 4821, swimming kit\nWear: a hat", ["a hat"]),
+        ("Bring: a cheque for £1,250, a towel", ["a cheque for", "a towel"]),
+        ("Bring: £2, a towel\nSign: trip form", ["a towel", "trip form to sign"]),
+        ("Bring: a drink, a towel, 2 books", ["a drink", "a towel", "2 books"]),
+        ("Pay: £1,250", ["something to pay"])
+    ] as [(String, [String])])
+    func whatIsSaidOutsideIsCheckedAsAWholeLine(notes: String, expected: [String]) {
+        let event = Self.event("b", "Ballet", Self.date(2027, 1, 16, 16), notes: notes)
+        #expect(DayLines.things(event, calendar: Self.calendar) == expected)
+    }
+
     @Test func theMorningSaysItAtTheLevelAllowed() throws {
         let day = Self.date(2027, 1, 16)
         let events = [Self.event("b", "Ballet", Self.date(2027, 1, 16, 16), notes: "Our door code is 4821\nWear: fairy outfit\nPay: £2")]

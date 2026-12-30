@@ -69,9 +69,9 @@ public enum NeverOutside {
     }
 
     // "£250", "$1,200.50", "€ 3k", "GBP 40", "50p" (never "5 p.m."), "300 pounds", "20 quid".
-    private static let amountPattern = #"(?:[£$€¥]\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|m|bn)\b)?)"#
-        + #"|(?:\b(?:gbp|usd|eur)\s?\d[\d,]*(?:\.\d+)?)"#
-        + #"|(?:\b\d[\d,]*(?:\.\d+)?\s?(?:p(?![.]?m)|pence|pounds?|quid|dollars?|euros?|gbp|usd|eur)\b)"#
+    private static let amountPattern = #"(?:[£$€¥]\s?\d(?:,?\d)*(?:\.\d+)?(?:\s?(?:k|m|bn)\b)?)"#
+        + #"|(?:\b(?:gbp|usd|eur)\s?\d(?:,?\d)*(?:\.\d+)?)"#
+        + #"|(?:\b\d(?:,?\d)*(?:\.\d+)?\s?(?:p(?![.]?m)|pence|pounds?|quid|dollars?|euros?|gbp|usd|eur)\b)"#
 
     /// Built once. An `NSRegularExpression` is safe to use from any thread, and is never changed.
     private struct Amount: @unchecked Sendable {
