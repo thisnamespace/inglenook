@@ -14,6 +14,7 @@ public struct PretendHome: Sendable {
     public let keys: HomeLinkKeys
     public var name: String
     public var address: String
+    public var away: String?
     public var code: String
     public var until: Date
     public private(set) var phones: [String: Phone] = [:]
@@ -23,6 +24,11 @@ public struct PretendHome: Sendable {
     /// The shopping and chores as the home puts them together from every phone.
     public private(set) var lines: [String: HomeLinkFridge.Line] = [:]
     public private(set) var chores: [String: HomeLinkFridge.Chore] = [:]
+    /// False until the administrator says yes to a phone that has linked: no changes go out, and nothing may be
+    /// controlled.
+    public var saidYes = true
+    /// Things still moving when the home has to answer, by id.
+    public var slow: Set<String> = []
     /// What each phone may control, and what was changed. The same for every phone here.
     public var things = HomeThings(on: false, rooms: [], things: [])
     /// Things that don't answer, by id.
@@ -37,10 +43,11 @@ public struct PretendHome: Sendable {
     /// Asked for again in the next answer.
     public var again: [HomeLinkPart] = []
 
-    public init(name: String = "Seaview", address: String = "http://homeassistant.local:8123", code: String = "aW52ZW50ZWQtY29kZQ",
+    public init(name: String = "Seaview", address: String = "http://homeassistant.local:8123", away: String? = nil, code: String = "aW52ZW50ZWQtY29kZQ",
                 until: Date, keys: HomeLinkKeys = .make()) {
         self.name = name
         self.address = address
+        self.away = away
         self.code = code
         self.until = until
         self.keys = keys
@@ -78,8 +85,9 @@ public struct PretendHome: Sendable {
     /// What its QR code holds.
     public func offer() throws -> String {
         let mine = try keys.publicKeys()
-        let fields: [String: Any] = ["inglenook": "home-link", "v": HomeLink.version, "name": name, "address": address, "code": code,
+        var fields: [String: Any] = ["inglenook": "home-link", "v": HomeLink.version, "name": name, "address": address, "code": code,
                                      "seal": HomeLinkSeal.text(mine.seal), "sign": HomeLinkSeal.text(mine.sign), "until": HomeLink.stamp(until)]
+        fields["away"] = away
         return String(decoding: try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys, .withoutEscapingSlashes]), as: UTF8.self)
     }
 
@@ -119,11 +127,13 @@ public struct PretendHome: Sendable {
             return try reply(["accepted": accepted, "at": HomeLink.stamp(now), "again": asking], to: asked, phone.keys, now)
         case .changes:
             guard let since = try? JSONDecoder().decode(HomeLinkAsk.Since.self, from: plain) else { throw Self.refusal(400, "bad_message") }
+            guard saidYes else { return try reply(["changes": [Any](), "last": since.since, "more": false], to: asked, phone.keys, now) }
             let page = changes.filter { $0.number > since.since }.prefix(HomeLinkChanges.most)
             let last = page.last?.number ?? changes.last?.number ?? 0
             let list = try JSONSerialization.jsonObject(with: HomeLink.json().encode(Array(page)))
             return try reply(["changes": list, "last": last, "more": last < (changes.last?.number ?? 0)], to: asked, phone.keys, now)
         case .things:
+            guard saidYes else { return try reply(["on": false], to: asked, phone.keys, now) }
             let list = try JSONSerialization.jsonObject(with: HomeLink.json().encode(things)) as? [String: Any] ?? [:]
             return try reply(list, to: asked, phone.keys, now)
         case .control:
@@ -240,8 +250,12 @@ public struct PretendHome: Sendable {
     private mutating func change(_ id: String, now: Date, _ change: (inout HomeThingState) -> Void) throws -> [String: Any] {
         guard things.on, var state = things.thing(id)?.state else { return ["thing": id, "ok": false, "why": "not_allowed"] }
         guard !broken.contains(id) else { return ["thing": id, "ok": false, "why": "unreachable"] }
-        change(&state)
         let at = HomeLink.stamp(now)
+        guard !slow.contains(id) else {
+            let last = try JSONSerialization.jsonObject(with: HomeLink.json().encode(state))
+            return ["thing": id, "ok": false, "why": "failed", "state": last, "at": at]
+        }
+        change(&state)
         things.heard(id, state, at: at)
         let said = try JSONSerialization.jsonObject(with: HomeLink.json().encode(state))
         return ["thing": id, "ok": true, "state": said, "at": at]

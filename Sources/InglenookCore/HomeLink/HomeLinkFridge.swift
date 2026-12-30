@@ -68,6 +68,10 @@ public struct HomeLinkFridge: Codable, Sendable, Hashable {
         public var day: String
         public var slot: String
         public var title: String
+        /// The earlier dish it is made from, such as "Sunday's roast chicken". Left out when there is none.
+        public var uses: String?
+
+        static let mostUses = 40
     }
 
     /// A chore that is new or changed, or one that has gone.
@@ -209,13 +213,17 @@ enum HomeLinkBuilder {
         return (kept, leftOut)
     }
 
-    /// The week's dishes, by day and slot. The title and nothing else: not who eats it, a swap or a recipe.
+    /// The week's dishes, by day and slot: the title, and the earlier dish it is made from as Meals says it. Not who
+    /// eats it, a swap, a recipe or what else is in the kitchen.
     static func meals(_ seen: HomeLinkSeen) -> [HomeLinkFridge.Meal] {
         let days = (0..<7).compactMap { seen.calendar.date(byAdding: .day, value: $0, to: seen.days.start) }
             .map { MealDay.stamp($0, calendar: seen.calendar) }
         let dishes = days.flatMap { day in
             seen.meals.plan.meals(on: day).flatMap { meal in
-                meal.dishes.map { HomeLinkFridge.Meal(day: day, slot: meal.slot.rawValue, title: HomeLinkText.line($0.title)) }
+                meal.dishes.map { dish -> HomeLinkFridge.Meal in
+                    let uses = seen.meals.earlierDish(for: dish).map { HomeLinkText.words($0, most: HomeLinkFridge.Meal.mostUses) }
+                    return HomeLinkFridge.Meal(day: day, slot: meal.slot.rawValue, title: HomeLinkText.line(dish.title), uses: uses)
+                }
             }
         }
         return Array(dishes.filter { !$0.title.isEmpty }.prefix(mostMeals))

@@ -248,7 +248,179 @@ struct HomeLinkTests {
         #expect(try HomeLinkOffer.read(more, now: Self.now).name == "Seaview")
     }
 
+    /// Someone else may have used it first, and Home Assistant is then asking about their phone.
+    @Test func aCodeSomeoneElseUsedSaysToChooseNo() {
+        #expect(HomeLinkRefusal(code: .codeEnded).message.hasSuffix("If you've only just made this code, choose No in Home Assistant."))
+    }
+
+    /// Home Assistant asks whether the phone says it is linked, so it says so only for the home's own signed answer.
+    @Test func itIsLinkedOnlyByTheHomesOwnAnswer() throws {
+        var home = PretendHome(until: Self.now.addingTimeInterval(300))
+        let offer = try HomeLinkOffer.read(try home.offer(), now: Self.now)
+        let keys = HomeLinkKeys.make(), id = UUID().uuidString.lowercased()
+        let ask = try HomeLinkAsk.link(code: offer.code, phoneName: "Robin's iPhone", keys: try keys.publicKeys())
+        let message = try HomeLinkSeal.seal(ask, .toHome, kind: .link, phone: id, n: 3, at: Self.now, to: offer.home, by: keys)
+        func link(_ answer: Data) throws -> HomeLinkState { try .linked(by: answer, to: message, offer: offer, keys: keys, at: Self.now) }
+
+        let good = try Self.post(message, to: &home, now: Self.now)
+        let linked = try link(good)
+        #expect(linked.phone == id && linked.name == "Seaview" && linked.counter == 3 && linked.choices.isEmpty)
+
+        // Sealed to this phone, as anyone who saw its public key could, but signed by someone else.
+        let stranger = HomeLinkKeys.make(), plain = Data(#"{"name":"Seaview"}"#.utf8)
+        func answer(n: Int = 3, by signer: HomeLinkKeys, to other: HomeLinkPublicKeys) throws -> Data {
+            try HomeLink.json().encode(try HomeLinkSeal.seal(plain, .toPhone, kind: .link, phone: id, n: n, at: Self.now, to: other, by: signer))
+        }
+        let mine = try keys.publicKeys()
+        let forged = try answer(by: stranger, to: mine)
+        #expect(throws: HomeLinkError.cannotOpen) { try link(forged) }
+        // Signed by the home, and for another phone's key or another message.
+        let elsewhere = try answer(by: home.keys, to: try stranger.publicKeys())
+        #expect(throws: HomeLinkError.cannotOpen) { try link(elsewhere) }
+        let older = try answer(n: 2, by: home.keys, to: mine)
+        #expect(throws: HomeLinkError.notTheAnswer) { try link(older) }
+        #expect(throws: HomeLinkError.unreadable) { try link(plain) }
+        var changed = try JSONDecoder().decode(HomeLinkEnvelope.self, from: good)
+        changed.t = "2026-12-30T08:10:01Z"
+        let moved = try HomeLink.json().encode(changed)
+        #expect(throws: HomeLinkError.cannotOpen) { try link(moved) }
+    }
+
+    /// After linking, the home waits for a yes from whoever looks after it. That isn't a refusal, and nothing is lost.
+    @Test func untilTheYesItSaysItIsWaiting() throws {
+        var (phone, home) = try Self.linked()
+        home.saidYes = false
+        home.happen("shopping.tick", "milk", at: Self.now)
+        #expect(phone.mayWaitForYes(now: Self.now) && phone.waitingWords.hasPrefix("This phone is linked to Seaview."))
+        let off = try HomeLinkAnswer.read(HomeThings.self, from: try Self.ask(.things, HomeControlAsk.things(), &phone, &home))
+        phone.heard(off)
+        let waiting = HomeThings.offWords(for: phone, now: Self.now)
+        #expect(!off.on && waiting.contains("waiting for a yes") && !waiting.contains("doesn't let"))
+        let none = try Self.changes(&phone, &home)
+        #expect(none.changes.isEmpty)
+        // Even if the home gives its highest number with the empty list, the tick isn't passed over.
+        phone.moveOn(past: [], last: 1)
+        #expect(phone.cursor == 0 && phone.mayWaitForYes(now: Self.now))
+
+        home.saidYes = true
+        let some = try Self.changes(&phone, &home)
+        #expect(some.changes.map(\.number) == [1])
+        phone.deal(with: [1])
+        phone.moveOn(past: some.changes.map(\.number), last: some.last)
+        #expect(phone.cursor == 1 && !phone.mayWaitForYes(now: Self.now))
+        #expect(HomeThings.offWords(for: phone, now: Self.now).contains("doesn't let this phone"))
+
+        // Being let control something shows it too, and it never waits for more than a day or once it is refused.
+        var other = try Self.linked().phone
+        other.heard(HomeControlTests.home)
+        #expect(!other.mayWaitForYes(now: Self.now))
+        var last = try Self.linked().phone
+        #expect(!last.mayWaitForYes(now: Self.now.addingTimeInterval(25 * 3_600)))
+        last.isRefused = true
+        #expect(!last.mayWaitForYes(now: Self.now))
+    }
+
     // MARK: Only at home
+
+    @Test(arguments: ["http://100.64.0.10:8123", "https://100.127.255.254", "http://100.100.1.1:8123/"])
+    func aTailscaleAddressIsTakenAsTheSecond(text: String) throws {
+        let home = PretendHome(away: text, until: Self.now.addingTimeInterval(300))
+        let offer = try HomeLinkOffer.read(try home.offer(), now: Self.now)
+        #expect(offer.address == "http://homeassistant.local:8123" && offer.away == HomeLink.address(text) && offer.away != nil)
+        #expect(HomeLink.networkGuard(for: offer.address, away: offer.away).allowedHosts.count == 2)
+    }
+
+    @Test(arguments: ["http://192.168.1.20:8123", "http://homeassistant.local:8123", "http://100.64.0.1.local", "http://100.63.0.1", "http://100.128.0.1",
+                      "http://100.64.0.1/path", "http://100.64.0.1@example.com", "http://example.com", "http://server.tail1234.ts.net", "100.64.0.1", ""])
+    func nothingElseIsTakenAsTheSecond(text: String) throws {
+        #expect(HomeLink.awayAddress(text) == nil)
+        let home = PretendHome(away: text, until: Self.now.addingTimeInterval(300))
+        let code = try home.offer()
+        #expect(throws: HomeLinkOffer.Problem.notAtHome) { try HomeLinkOffer.read(code, now: Self.now) }
+        #expect(HomeLink.networkGuard(for: "http://192.168.1.20:8123", away: text).allowedHosts == ["192.168.1.20"])
+    }
+
+    @Test func aLinkWithTwoAddressesMayReachThoseTwoOnly() throws {
+        let (old, _) = try Self.linked()
+        #expect(old.away == nil && HomeLink.order(old.address, away: old.away, missedAt: Self.now, now: Self.now) == [old.address])
+        let phone = HomeLinkState(phone: old.phone, keys: old.keys, home: old.home, address: old.address, away: "http://100.64.0.10:8123", name: "Seaview",
+                                  linkedAt: Self.now, counter: 1)
+        var vault = Vault.fresh
+        vault.setHomeLink(phone)
+        #expect(vault.homeLinkGuard(shown: true).allowedHosts == ["homeassistant.local", "100.64.0.10"])
+        #expect(vault.homeLinkGuard(shown: false).allowedHosts.isEmpty && vault.networkGuard.allowedHosts.isEmpty)
+        var fields = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(phone)) as? [String: Any])
+        #expect(try JSONDecoder().decode(HomeLinkState.self, from: try JSONSerialization.data(withJSONObject: fields)) == phone)
+        // Kept by an older version, and one that was changed to lead elsewhere.
+        for kept in [nil, "http://203.0.113.9"] as [String?] {
+            fields["away"] = kept
+            let read = try JSONDecoder().decode(HomeLinkState.self, from: try JSONSerialization.data(withJSONObject: fields))
+            #expect(read.away == nil && read.address == phone.address && read.keys == phone.keys)
+        }
+        // The first address first, unless it was missed a moment ago.
+        let both = [phone.address, "http://100.64.0.10:8123"]
+        func order(_ missed: TimeInterval?) -> [String] {
+            HomeLink.order(phone.address, away: phone.away, missedAt: missed.map { Self.now.addingTimeInterval(-$0) }, now: Self.now)
+        }
+        #expect(order(nil) == both && order(60) == both.reversed() && order(301) == both && order(-60) == both)
+    }
+
+    // MARK: One message, two addresses
+
+    static let noConnection = NSError(domain: NSURLErrorDomain, code: NSURLErrorCannotConnectToHost)
+    static let timedOut = NSError(domain: NSURLErrorDomain, code: NSURLErrorTimedOut)
+
+    /// The first address took it and the answer was lost. The same message at the second is refused, not done again.
+    @Test func oneMessageIsNeverDoneTwice() throws {
+        var (phone, home) = try HomeControlTests.linked()
+        let play = try HomeCommand.make(.next, for: HomeControlTests.thing("m1"))
+        let message = try HomeLinkSeal.seal(try HomeControlAsk.control([play], in: HomeControlTests.home), .toHome, kind: .control, phone: phone.phone,
+                                            n: phone.nextCounter(), at: Self.now, to: phone.home, by: phone.keys)
+        var tries = HomeLinkTries(["http://192.168.1.20:8123", "http://100.64.0.10:8123"])
+        #expect(tries.next == "http://192.168.1.20:8123")
+        _ = try Self.post(message, to: &home, now: Self.now)
+        try tries.failed(Self.timedOut)
+        #expect(tries.next == "http://100.64.0.10:8123")
+        do {
+            _ = try Self.post(message, to: &home, now: Self.now)
+            Issue.record("The home took one message twice.")
+        } catch {
+            #expect(HomeLinkRefusal.read(error)?.code == .counter)
+            // Not a refusal to catch up with, which would seal it afresh and send it again.
+            #expect(throws: HomeLinkError.mayHaveArrived) { try tries.failed(error) }
+        }
+        #expect(tries.next == nil)
+        #expect(HomeLink.words(for: HomeLinkError.mayHaveArrived, during: .change).contains("couldn't be confirmed"))
+    }
+
+    @Test func whatMayHaveArrivedIsNotForgotten() throws {
+        let two = ["http://192.168.1.20:8123", "http://100.64.0.10:8123"]
+        func end(_ first: NSError, _ second: NSError) throws -> Int {
+            var tries = HomeLinkTries(two)
+            try tries.failed(first)
+            do { try tries.failed(second) } catch { return (error as NSError).code }
+            return 0
+        }
+        #expect(try end(Self.timedOut, Self.noConnection) == NSURLErrorTimedOut)
+        #expect(try end(Self.noConnection, Self.timedOut) == NSURLErrorTimedOut)
+        #expect(try end(Self.noConnection, Self.noConnection) == NSURLErrorCannotConnectToHost)
+        // The home's own refusal ends it: the other address is the same home.
+        var refused = HomeLinkTries(two)
+        let no = BrainError.provider(status: 403, message: #"{"error":"not_allowed"}"#)
+        #expect(throws: no) { try refused.failed(no) }
+        #expect(refused.next == nil)
+        // Its count was behind and nothing had gone before, so that is still caught up with.
+        var behind = HomeLinkTries(two)
+        try behind.failed(Self.noConnection)
+        let counter = BrainError.provider(status: 409, message: #"{"error":"counter","last":12}"#)
+        #expect(throws: counter) { try behind.failed(counter) }
+        // Another device at that address on someone else's network isn't the home, so the second is tried.
+        var cafe = HomeLinkTries(two)
+        try cafe.failed(BrainError.provider(status: 404, message: "<html>Not found</html>"))
+        #expect(cafe.next == two[1])
+        var alone = HomeLinkTries([two[0]])
+        #expect(throws: (any Error).self) { try alone.failed(Self.timedOut) }
+    }
 
     @Test(arguments: ["http://homeassistant.local:8123", "https://homeassistant.local", "http://192.168.1.20:8123", "http://10.0.0.4:8123",
                       "http://172.16.0.9", "http://172.31.255.1", "http://169.254.3.3:8123", "http://100.64.0.1:8123", "http://100.127.255.254:8123/"])
@@ -341,6 +513,29 @@ struct HomeLinkTests {
         #expect(message.fridge.events.map(\.title) == ["Party", "Bank holiday"])
         #expect(message.leftOut == 2)
         #expect(!String(decoding: try message.plain(), as: UTF8.self).contains("Cornwall"))
+    }
+
+    /// The earlier dish a meal is made from, as Meals says it, and only while Meals is sent.
+    @Test func aMealSaysWhatItUses() throws {
+        var (phone, _) = try Self.linked()
+        var book = MealBook(recipes: [])
+        let roast = Dish(title: "Roast chicken", eaters: []), long = Dish(title: "Slow roast shoulder of lamb with rosemary and garlic", eaters: [])
+        book.plan.add(roast, on: "2026-12-30", at: .dinner)
+        book.plan.add(Dish(title: "Chicken curry", eaters: [], madeFrom: roast.id), on: "2026-12-31", at: .dinner)
+        book.plan.add(long, on: "2026-12-31", at: .lunch)
+        book.plan.add(Dish(title: long.title, eaters: [], leftoverOf: long.id), on: "2027-01-01", at: .dinner)
+        // With Use what we have off, Meals has no such line, so nothing goes.
+        #expect(phone.prepare(Self.seen(meals: book)).fridge.meals.allSatisfy { $0.uses == nil })
+        book.useWhatWeHave(now: Self.now, calendar: Self.calendar)
+        let message = phone.prepare(Self.seen(meals: book))
+        #expect(message.fridge.meals.map(\.uses) == [nil, nil, "Wednesday's roast chicken", "Thursday's slow roast shoulder of lamb"])
+        #expect(message.fridge.meals.allSatisfy { ($0.uses?.unicodeScalars.count ?? 0) <= 40 })
+        // It is in what the person can read first, and a meal with none has no such field.
+        let text = message.readable()
+        #expect(text.contains("Wednesday's roast chicken") && text.components(separatedBy: "\"uses\"").count == 3)
+        phone.choose { $0.meals = false }
+        let without = phone.prepare(Self.seen(meals: book))
+        #expect(without.fridge.meals.isEmpty && !without.readable().contains("roast"))
     }
 
     @Test func onlyMeNeverGoes() throws {

@@ -323,16 +323,23 @@ extension MealBook {
         return isPlain ? title.prefix(1).lowercased() + title.dropFirst() : title
     }
 
+    /// "Sunday's roast chicken", for a dish made from what it left. Nil for any other dish, for one from the freezer,
+    /// and with Use what we have off.
+    func earlierDish(for dish: Dish) -> String? {
+        guard pantry.isOn, let source = dish.madeFrom ?? dish.leftoverOf, pantry.leftover(of: source)?.frozenOn == nil else { return nil }
+        let from = plan.place(of: source).map { (day: $0.day, title: plan.dish(source)?.title ?? "") }
+            ?? pantry.leftover(of: source).map { (day: $0.day, title: $0.title) }
+        guard let from, let weekday = MealDay.weekday(from.day) else { return nil }
+        return "\(weekday)'s \(Self.dishInSentence(from.title))"
+    }
+
     /// "Uses Sunday's roast chicken", "Uses the mince and cabbage", or nil. Only with Use what we have on, and only
     /// for a day still to come.
     func usesLine(for dish: Dish, on day: String, today: String, people: [FamilyProfile]) -> String? {
         guard pantry.isOn else { return nil }
         if let source = dish.madeFrom ?? dish.leftoverOf {
             if let kept = pantry.leftover(of: source), kept.frozenOn != nil { return "From the freezer" }
-            let from = plan.place(of: source).map { (day: $0.day, title: plan.dish(source)?.title ?? "") }
-                ?? pantry.leftover(of: source).map { (day: $0.day, title: $0.title) }
-            guard let from, let weekday = MealDay.weekday(from.day) else { return nil }
-            return "Uses \(weekday)'s \(Self.dishInSentence(from.title))"
+            return earlierDish(for: dish).map { "Uses \($0)" }
         }
         guard day >= today, let recipe = dish.recipeID.flatMap({ self.recipe($0) }) else { return nil }
         let foods = Set(recipe.ingredients.map { PantryFood.key(for: $0.name) }), child = isForAChild(dish.eaters, people: people)

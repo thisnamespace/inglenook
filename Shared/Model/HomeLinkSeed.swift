@@ -28,7 +28,7 @@ enum HomeLinkSeed {
         return arguments[flag + 1] == "no"
     }()
 
-    static var home = PretendHome(until: Date().addingTimeInterval(5 * 60))
+    static var home = PretendHome(away: "http://100.64.0.10:8123", until: Date().addingTimeInterval(5 * 60))
 
     static var offer: String { hasOffer ? (try? home.offer()) ?? "" : "" }
 
@@ -47,8 +47,8 @@ enum HomeLinkSeed {
               let mine = try? keys.publicKeys(), let ask = try? HomeLinkAsk.link(code: offer.code, phoneName: "iPhone", keys: mine),
               let message = try? HomeLinkSeal.seal(ask, .toHome, kind: .link, phone: phone, n: 1, at: now, to: offer.home, by: keys),
               let body = try? HomeLink.request(message, to: offer.address).httpBody,
-              (try? home.answer(path: message.kind.path, body: body, now: now)) != nil else { return vault }
-        var link = HomeLinkState(phone: phone, keys: keys, home: offer.home, address: offer.address, name: offer.name, linkedAt: now, counter: 1)
+              let answer = try? home.answer(path: message.kind.path, body: body, now: now),
+              var link = try? HomeLinkState.linked(by: answer, to: message, offer: offer, keys: keys, at: now) else { return vault }
         link.choose { $0 = HomeLinkChoices(calendars: ["seed-family", "seed-pip"], meals: true, chores: true, shopping: true) }
         vault.setHomeLink(link)
         // After anything this phone notices as it opens, so the tick is the newest.

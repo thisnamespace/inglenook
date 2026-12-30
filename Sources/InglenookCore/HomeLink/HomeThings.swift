@@ -215,6 +215,14 @@ public struct HomeThings: Codable, Sendable, Hashable {
         triggers = (try? c.decodeIfPresent(Set<String>.self, forKey: .triggers)) ?? []
     }
 
+    /// Said when the home lets this phone control nothing. Just after linking that only means nobody there has said
+    /// yes yet.
+    public static func offWords(for link: HomeLinkState?, now: Date) -> String {
+        link?.mayWaitForYes(now: now) == true
+            ? "Your home is waiting for a yes to this phone in Home Assistant. After that, someone who looks after it can choose what this phone may control."
+            : "Your home doesn't let this phone control anything yet. Someone who looks after it can change that in Home Assistant."
+    }
+
     public func thing(_ id: String) -> HomeThing? { things.first { $0.id == id } }
 
     /// The things in a room, by kind and then name. Nil gives those in no room it named.
@@ -249,11 +257,11 @@ extension Vault {
     /// True when the person whose phone this is, is an adult. Not knowing whose it is isn't enough.
     public var isAnAdultsPhone: Bool { profiles.ownerProfile?.stage == .adult }
 
-    /// The linked home's host and nothing else, and only while control is on.
+    /// The linked home's own address, or its two, and nothing else, and only while control is on.
     public var homeControlGuard: NetworkGuard { homeControlGuard(shown: HomeLink.isShown) }
 
     func homeControlGuard(shown: Bool) -> NetworkGuard {
         guard homeControlOn(shown: shown), let homeLink else { return NetworkGuard(allowing: []) }
-        return HomeLink.networkGuard(for: homeLink.address)
+        return HomeLink.networkGuard(for: homeLink.address, away: homeLink.away)
     }
 }

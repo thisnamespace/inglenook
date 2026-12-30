@@ -119,6 +119,7 @@ struct HomeLinkView: View {
         Section {
             ValueRow("Home", value: offer.name)
             AddressRow("Address", address: offer.address)
+            if let away = offer.away { AddressRow("Away from home", address: away) }
             TextField("This phone's name", text: $phoneName)
                 .accessibilityLabel("This phone's name")
             if let problem { NoticeRow(problem, kind: .problem) }
@@ -133,7 +134,7 @@ struct HomeLinkView: View {
         } header: {
             SectionHeader("Is this your home?")
         } footer: {
-            FooterText("Linking sends the code, this phone's name and a new key. You choose what else goes next: it all starts off, and so does controlling anything at home.")
+            FooterText("Linking sends the code, this phone's name and a new key\(offer.away == nil ? "" : ", to the first address or, if that doesn't answer, over your Tailscale to the second"). You choose what else goes next: it all starts off, and so does controlling anything at home.")
         }
         .lookRows()
     }
@@ -200,7 +201,9 @@ struct HomeLinkView: View {
         let activity = model.homeLinkActivity
         return Section {
             ValueRow("Linked to", value: link.name)
+            if link.mayWaitForYes(now: Date()) { NoticeRow(link.waitingWords) }
             AddressRow("Address", address: link.address)
+            if let away = link.away { AddressRow("Away from home", address: away) }
             ValueRow("Last sent", value: link.lastSent.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "Not yet")
             Toggle("Keep it up to date", isOn: Binding(
                 get: { model.vault.homeLinkOn },
@@ -220,7 +223,7 @@ struct HomeLinkView: View {
         } header: {
             SectionHeader("This link")
         } footer: {
-            FooterText("It goes while Inglenook is open and unlocked, when something has changed. It waits while you're out. Each send is in the Sent log.")
+            FooterText("It goes while Inglenook is open and unlocked, when something has changed. \(link.away == nil ? "It waits while you're out." : "While you're out it goes over your Tailscale, if that's connected.") Each send is in the Sent log.")
         }
         .lookRows()
     }
@@ -292,7 +295,7 @@ struct HomeLinkView: View {
         } header: {
             SectionHeader("What else to send")
         } footer: {
-            FooterText("Never sent: a trip away or anything overnight, since that says when the house is empty, anything Only me, notes, places, guests, gifts, money, health and allergies. If you share steps with another adult, your home passes them on sealed and can't read them. No AI sees any of this.")
+            FooterText("A meal goes as its title, with the earlier dish it uses up if there is one. Never sent: a trip away or anything overnight, since that says when the house is empty, anything Only me, notes, places, guests, gifts, money, health and allergies. If you share steps with another adult, your home passes them on sealed and can't read them. No AI sees any of this.")
         }
         .lookRows()
     }
@@ -391,7 +394,8 @@ struct HomeLinkNextView: View {
             Section {
                 if fridge.meals.isEmpty { nothing("No meals planned in the next 7 days.") }
                 ForEach(Array(fridge.meals.enumerated()), id: \.offset) { _, meal in
-                    row(meal.title, "\(MealSlot(rawValue: meal.slot)?.label ?? meal.slot), \(HomeLinkFridge.dayText(meal.day, calendar: .current))")
+                    row(meal.title, "\(MealSlot(rawValue: meal.slot)?.label ?? meal.slot), \(HomeLinkFridge.dayText(meal.day, calendar: .current))"
+                        + (meal.uses.map { ", uses \($0)" } ?? ""))
                 }
             } header: {
                 SectionHeader("Meals")
@@ -466,7 +470,7 @@ struct HomeLinkKnownSection: View {
             } header: {
                 SectionHeader("Your home")
             } footer: {
-                FooterText("The home's address and keys, this phone's own keys for it, what you chose to send, and which shopping lines and chores it has been sent, as names of foods and codes. On this phone only: no copy carries it, and no AI sees it. Unlink there deletes it all.")
+                FooterText("The home's address, or its two, and its keys, this phone's own keys for it, what you chose to send, and which shopping lines and chores it has been sent, as names of foods and codes. On this phone only: no copy carries it, and no AI sees it. Unlink there deletes it all.")
             }
             .lookRows()
         }

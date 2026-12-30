@@ -5,10 +5,10 @@ import FoundationNetworking
 
 // The link between this phone and the family's own Home Assistant (29 Dec 2026). The home shows the
 // family's week on a screen; this phone sends it the calendars, meals, chores and shopping its owner
-// chose, and hears back what was ticked off there. Everything goes straight to the one address the
-// person linked, on the home network or over their own Tailscale, sealed to the home's key and signed
-// with this phone's (`HomeLinkSeal`). It needs no Home Assistant sign-in. An adult's phone may also control what
-// the home lets it (`HomeThings`), which has a switch of its own.
+// chose, and hears back what was ticked off there. Everything goes straight to the home the person
+// linked, at its address on the home network or a second one for their own Tailscale, sealed to the
+// home's key and signed with this phone's (`HomeLinkSeal`). It needs no Home Assistant sign-in. An adult's
+// phone may also control what the home lets it (`HomeThings`), which has a switch of its own.
 //
 // Plain code. No brain sees any of it, on the device or off it.
 
@@ -51,6 +51,17 @@ public enum HomeLink {
         return (1...65_535).contains(port) ? "\(scheme)://\(host):\(port)" : nil
     }
 
+    /// The second address a home may give, for its Tailscale: the same checks, and only 100.64.0.0/10. A name can't
+    /// stand in for it, since it can't be told where one leads.
+    public static func awayAddress(_ text: String) -> String? {
+        guard let address = address(text), let host = HostName.host(of: address) else { return nil }
+        // Already known to be plain numbers unless it is a name, and "100.64.0.1.local" is one.
+        let parts = host.split(separator: ".").map { Int($0) }
+        guard parts.count == 4, let first = parts[0], let second = parts[1], first == 100, (64...127).contains(second),
+              !host.hasSuffix(".local") else { return nil }
+        return address
+    }
+
     /// True for a host on the family's own network. A short name, a ts.net name and an IPv6 address
     /// aren't taken, and neither is this phone itself.
     static func isAtHome(_ host: String) -> Bool {
@@ -73,10 +84,11 @@ public enum HomeLink {
         }
     }
 
-    /// The one host a send to this address may reach. None when it isn't an address at home.
-    public static func networkGuard(for address: String) -> NetworkGuard {
-        guard let home = self.address(address), let host = HostName.host(of: home) else { return NetworkGuard(allowing: []) }
-        return NetworkGuard(allowing: [host])
+    /// The hosts a send to this home may reach: its address, and its second one if it gave one. None when it isn't an
+    /// address at home.
+    public static func networkGuard(for address: String, away: String? = nil) -> NetworkGuard {
+        let homes = [self.address(address), away.flatMap(awayAddress)]
+        return NetworkGuard(allowing: Set(homes.compactMap { $0.flatMap { HostName.host(of: $0) } }))
     }
 
     /// The request that carries a sealed message to the home. It holds no name of the family's outside the box.
@@ -134,6 +146,8 @@ public enum HomeLinkError: Error, Equatable, Sendable {
     case cannotOpen
     /// It answers another message than the one just sent.
     case notTheAnswer
+    /// The home has this message, and its answer was lost on the way (`HomeLinkTries`).
+    case mayHaveArrived
     case unreadable
 }
 
@@ -180,7 +194,7 @@ public struct HomeLinkRefusal: Error, Equatable, Sendable {
     /// What Inglenook says, in Settings, Home only.
     public var message: String {
         switch code {
-        case .codeEnded: "That code has been used or has run out. Show a new one in Home Assistant."
+        case .codeEnded: "That code has been used or has run out. Show a new one in Home Assistant. If you've only just made this code, choose No in Home Assistant."
         case .notLinked: "Your home says this phone isn't linked any more. Nothing is being sent. Unlink it here, then link it again if you want to."
         case .clock: "The time on this phone and the time on your home don't agree. Set both to update by themselves."
         case .version: "Your home needs a different version of Inglenook. Update Inglenook here and in Home Assistant."
@@ -197,6 +211,8 @@ public struct HomeLinkRefusal: Error, Equatable, Sendable {
 public struct HomeLinkOffer: Sendable, Equatable {
     public var name: String
     public var address: String
+    /// The home's Tailscale address, when its code gives one.
+    public var away: String?
     public var home: HomeLinkPublicKeys
     public var code: String
     public var until: Date
@@ -224,6 +240,7 @@ public struct HomeLinkOffer: Sendable, Equatable {
     private struct Body: Decodable {
         var name: String
         var address: String
+        var away: String?
         var seal: String
         var sign: String
         var code: String
@@ -242,9 +259,14 @@ public struct HomeLinkOffer: Sendable, Equatable {
               let keys = try? HomeLinkPublicKeys(seal: seal, sign: sign),
               (16...128).contains(body.code.count), HomeLinkSeal.data(body.code) != nil else { throw Problem.notACode }
         guard let address = HomeLink.address(body.address) else { throw Problem.notAtHome }
+        // One that isn't the home's Tailscale spoils the code: nobody is asked to say yes to half of it.
+        let away = try body.away.map { text -> String in
+            guard let away = HomeLink.awayAddress(text) else { throw Problem.notAtHome }
+            return away
+        }
         guard until > now else { throw Problem.ended }
         let name = HomeLinkText.line(body.name, most: 60)
-        return HomeLinkOffer(name: name.isEmpty ? "Home" : name, address: address, home: keys, code: body.code, until: until)
+        return HomeLinkOffer(name: name.isEmpty ? "Home" : name, address: address, away: away == address ? nil : away, home: keys, code: body.code, until: until)
     }
 }
 
@@ -254,5 +276,15 @@ enum HomeLinkText {
         var line = String(MealText.oneLine(text).prefix(most))
         while line.utf8.count > most * 4 { line.removeLast() }
         return line.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// One line of at most so many characters, as the home counts them, cut between words.
+    static func words(_ text: String, most: Int) -> String {
+        var line = Self.line(text)
+        while line.unicodeScalars.count > most {
+            guard let space = line.lastIndex(of: " ") else { return Self.line(String(String.UnicodeScalarView(line.unicodeScalars.prefix(most)))) }
+            line = String(line[..<space])
+        }
+        return line
     }
 }

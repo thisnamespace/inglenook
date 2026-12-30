@@ -167,6 +167,58 @@ struct HomeControlTests {
         #expect(nothing.failed && !nothing.message.contains("Turned"))
     }
 
+    /// No answer isn't a no: a message could be held back for up to 10 minutes and then let go.
+    @Test func noAnswerIsNeverSaidToHaveFailed() {
+        let lost: [any Error] = [HomeLinkTests.timedOut, HomeLinkError.cannotOpen, HomeLinkError.unreadable, HomeLinkError.mayHaveArrived,
+                                 NSError(domain: NSURLErrorDomain, code: NSURLErrorNetworkConnectionLost),
+                                 BrainError.provider(status: 502, message: "<html>Bad gateway</html>"),
+                                 BrainError.provider(status: 429, message: #"{"error":"slow_down"}"#)]
+        for error in lost {
+            let light = HomeLink.words(for: error, during: .change), door = HomeLink.words(for: error, during: .secure("Front door"))
+            #expect(light.contains("couldn't be confirmed") && light.contains("may still happen") && !light.contains("nothing was changed"), "\(error)")
+            // The pass has run out by then, so a lock can't move later, but it may have already.
+            #expect(door.contains("couldn't be confirmed") && door.contains("Check Front door") && !door.contains("may still happen"), "\(error)")
+            #expect(!light.contains("tries again by itself") && !door.contains("nothing was changed"))
+            // A pass changes nothing by itself.
+            #expect(HomeLink.words(for: error, during: .pass).contains("nothing was changed"))
+        }
+        // Certain only when nothing went, or the home said no.
+        for error in [HomeLinkTests.noConnection, NetworkGuardError.noHost] as [any Error] {
+            #expect(HomeLink.words(for: error, during: .change) == "Your home couldn't be reached, so nothing was changed.")
+        }
+        let no = BrainError.provider(status: 403, message: #"{"error":"not_allowed"}"#)
+        #expect(HomeLink.words(for: no, during: .change) == "Your home doesn't let this phone do that.")
+    }
+
+    /// A lock still turning after 8 seconds comes back as failed, with its last state.
+    @Test func aLockStillTurningIsNotSaidToHaveStayed() throws {
+        var (phone, home) = try Self.linked()
+        home.slow = ["k1"]
+        let unlock = try HomeSecureCommand.make(.unlock, for: Self.thing("k1")), check = HomeOwnerCheck(passedFor: unlock, at: Self.now)
+        let given = try HomeLinkTests.ask(.ready, try HomeControlAsk.ready(unlock, check: check, now: Self.now), &phone, &home)
+        let pass = try HomeLinkAnswer.read(HomeControlAnswer.Pass.self, from: given).pass
+        let then = Self.now.addingTimeInterval(8)
+        let plain = try HomeLinkTests.ask(.secure, try HomeControlAsk.secure(unlock, check: check, pass: pass, now: then), &phone, &home, now: then)
+        var seen = Self.home
+        let outcome = seen.take(try HomeLinkAnswer.read(HomeControlAnswer.self, from: plain), to: unlock)
+        #expect(outcome == HomeOutcome(message: "Your home couldn't confirm Front door. Check it before you try again.", failed: true))
+        // Its last state is shown, as old as the home says it is.
+        #expect(seen.thing("k1")?.state.secure == true && seen.thing("k1")?.at == HomeLink.stamp(then))
+    }
+
+    /// For these the home knows only that Home Assistant did it without an error.
+    @Test func whatTheHomeCannotSeeIsSaidAsAsked() throws {
+        var (phone, home) = try Self.linked()
+        for (id, act, words) in [("m1", HomeAct.next, "Asked Lounge speaker for the next track."), ("b1", .stop, "Told Lounge blind to stop."),
+                                 ("s1", .start, "Started Film night.")] {
+            let command = try HomeCommand.make(act, for: Self.thing(id))
+            let plain = try HomeLinkTests.ask(.control, try HomeControlAsk.control([command], in: Self.home), &phone, &home)
+            var seen = Self.home
+            let outcome = seen.take(try HomeLinkAnswer.read(HomeControlAnswer.self, from: plain), to: [command])
+            #expect(outcome == HomeOutcome(message: words, failed: false))
+        }
+    }
+
     @Test func aBrainsChangeCanBePutBack() throws {
         func back(_ text: String) -> [String] {
             guard case .commands(let commands) = HomeSpeech.read(text, in: Self.home) else { return ["not read"] }
@@ -360,6 +412,10 @@ struct HomeControlTests {
         vault.policy.set(Grant(access: .readWrite), for: .homeControl)
         #expect(vault.homeControlOn(shown: true) && vault.homeControlGuard(shown: true).allowedHosts == ["homeassistant.local"])
         #expect(!vault.homeControlOn(shown: false) && vault.networkGuard.allowedHosts.isEmpty)
+        let link = try #require(vault.homeLink)
+        vault.homeLink = HomeLinkState(phone: link.phone, keys: link.keys, home: link.home, address: link.address, away: "http://100.64.0.10:8123",
+                                       name: link.name, linkedAt: Self.now, counter: 1)
+        #expect(vault.homeControlGuard(shown: true).allowedHosts == ["homeassistant.local", "100.64.0.10"])
         vault.profiles.owner = pip.id
         #expect(!vault.homeControlOn(shown: true) && vault.homeControlGuard(shown: true).allowedHosts.isEmpty)
         // Nobody marked as you isn't an adult either.

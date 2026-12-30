@@ -158,7 +158,8 @@ public struct HomeCommand: Codable, Sendable, Hashable {
     /// "turn off Kitchen lights", to go in a sentence.
     public func words(in home: HomeThings) -> String { phrase(in: home, done: false) }
 
-    /// "turned off Kitchen lights", said only once the home has answered.
+    /// "turned off Kitchen lights", said only once the home has answered. For the next track and a blind's stop the home
+    /// knows only that Home Assistant did it without an error, so they say what was asked.
     func doneWords(in home: HomeThings) -> String { phrase(in: home, done: true) }
 
     private func phrase(in home: HomeThings, done: Bool) -> String {
@@ -171,12 +172,12 @@ public struct HomeCommand: Codable, Sendable, Hashable {
         case .colour(let colour): return "\(done ? "turned" : "turn") \(name) \(colour.label.lowercased())"
         case .play: return "\(done ? "started" : "start") \(name)"
         case .pause: return "\(done ? "paused" : "pause") \(name)"
-        case .next: return "\(done ? "skipped" : "skip") to the next track on \(name)"
+        case .next: return done ? "asked \(name) for the next track" : "skip to the next track on \(name)"
         case .volume(let figure): return "set the volume of \(name) to \(figure)"
         case .temperature(let degrees): return "set \(name) to \(Self.number(degrees)) degrees"
         case .open: return "\(done ? "opened" : "open") \(name)"
         case .close: return "\(done ? "closed" : "close") \(name)"
-        case .stop: return "\(done ? "stopped" : "stop") \(name)"
+        case .stop: return done ? "told \(name) to stop" : "stop \(name)"
         case .position(let figure): return "set \(name) to \(figure)% open"
         case .start: return "\(done ? "started" : "start") \(name)"
         }
@@ -393,12 +394,14 @@ public struct HomeControlAnswer: Decodable, Sendable {
         case "jammed": "\(name) is stuck. Check it."
         case "open": "\(name) can't be set while something is open."
         case "expired": "That took too long, so nothing was changed. Try again."
-        default: "\(name) didn't change."
+        // "failed", a reason this version doesn't know, or no word of it. A lock still turning after 8 seconds is one,
+        // so it isn't said that nothing happened.
+        default: "Your home couldn't confirm \(name). Check it before you try again."
         }
     }
 }
 
-/// What happened, worked out only from the home's answer: anything it didn't say was done, wasn't.
+/// What happened, worked out only from the home's answer: nothing is said to be done unless it says so.
 public struct HomeOutcome: Sendable, Equatable {
     public var message: String
     public var failed: Bool
@@ -407,22 +410,23 @@ public struct HomeOutcome: Sendable, Equatable {
         var done: [String] = [], trouble: [String] = []
         for command in commands {
             let name = home.thing(command.thing)?.name ?? "It"
-            guard let result = answer.results.first(where: { $0.thing == command.thing }), result.ok else {
-                trouble.append(HomeControlAnswer.why(answer.results.first { $0.thing == command.thing }?.why, name: name))
+            let result = answer.results.first { $0.thing == command.thing }
+            // How it is, whether or not it changed.
+            if let state = result?.state { home.heard(command.thing, state, at: result?.at ?? "") }
+            guard result?.ok == true else {
+                trouble.append(HomeControlAnswer.why(result?.why, name: name))
                 continue
             }
             done.append(command.doneWords(in: home))
-            if let state = result.state { home.heard(command.thing, state, at: result.at ?? "") }
         }
         let said = done.isEmpty ? [] : [HomeCommands.capital(HomeCommands.join(done)) + "."]
         return HomeOutcome(message: (said + trouble).joined(separator: " "), failed: !trouble.isEmpty)
     }
 
     static func of(_ command: HomeSecureCommand, _ answer: HomeControlAnswer, in home: inout HomeThings) -> HomeOutcome {
-        guard let result = answer.results.first(where: { $0.thing == command.thing }), result.ok else {
-            return HomeOutcome(message: HomeControlAnswer.why(answer.results.first { $0.thing == command.thing }?.why, name: command.name), failed: true)
-        }
-        if let state = result.state { home.heard(command.thing, state, at: result.at ?? "") }
+        let result = answer.results.first { $0.thing == command.thing }
+        if let state = result?.state { home.heard(command.thing, state, at: result?.at ?? "") }
+        guard result?.ok == true else { return HomeOutcome(message: HomeControlAnswer.why(result?.why, name: command.name), failed: true) }
         return HomeOutcome(message: command.doneWords, failed: false)
     }
 }

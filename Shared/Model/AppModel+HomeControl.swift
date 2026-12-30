@@ -82,11 +82,12 @@ extension AppModel {
             guard stillOpen(mark) else { return nil }
             session.home = home
             session.readAt = Date()
-            session.problem = home.on ? nil : "Your home doesn't let this phone control anything yet. Someone who looks after it can change that in Home Assistant."
+            if home.on, vault.homeLink?.heardYes == false { update { $0.homeLink?.heard(home) } }
+            session.problem = home.on ? nil : HomeThings.offWords(for: vault.homeLink, now: Date())
             return home
         } catch {
             guard stillOpen(mark) else { return nil }
-            session.problem = Self.homeWords(error, asking: true)
+            session.problem = Self.homeWords(error, during: .asking)
             if HomeLinkRefusal.read(error)?.code == .notLinked { update { $0.homeLink?.isRefused = true } }
             return nil
         }
@@ -121,7 +122,7 @@ extension AppModel {
         let session = homeControl, mark = openMark
         guard vault.homeControlOn, let home = session.home else { throw HomeTrouble("Control of your home is off on this phone.") }
         let plain = try await askHome(.control, try HomeControlAsk.control(commands, in: home), networkGuard: vault.homeControlGuard,
-                                      purpose: "Changed something at home", sources: [.homeControl])
+                                      purpose: "Asked to change something at home", sources: [.homeControl])
         let answer = try HomeLinkAnswer.read(HomeControlAnswer.self, from: plain)
         guard stillOpen(mark), var now = session.home else { throw LockedMeanwhile() }
         let outcome = now.take(answer, to: commands)
@@ -135,7 +136,8 @@ extension AppModel {
     // MARK: Locks, the garage and the alarm
 
     /// After the tap on the card. Face ID is asked for this change alone, then the home gives a pass that lasts a few
-    /// seconds, then the change goes with it. Any of the three failing changes nothing.
+    /// seconds, then the change goes with it. Without the first two nothing changes. If the last isn't answered, it can't
+    /// be told whether it did, and that is what is said.
     func changeSecurely(_ command: HomeSecureCommand) async throws -> String {
         let mark = openMark, session = homeControl
         let action = ProposedAction(tool: HomeTools.secure, arguments: [:])
@@ -149,14 +151,24 @@ extension AppModel {
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         session.busy.insert(command.thing)
         defer { session.busy.remove(command.thing) }
-        let given = try await askHome(.ready, try HomeControlAsk.ready(command, check: check, now: Date()), networkGuard: vault.homeControlGuard,
-                                      purpose: "Asked your home for a pass", sources: [.homeControl])
-        let pass = try HomeLinkAnswer.read(HomeControlAnswer.Pass.self, from: given).pass
+        let pass: String
+        do {
+            let given = try await askHome(.ready, try HomeControlAsk.ready(command, check: check, now: Date()), networkGuard: vault.homeControlGuard,
+                                          purpose: "Asked your home for a pass", sources: [.homeControl])
+            pass = try HomeLinkAnswer.read(HomeControlAnswer.Pass.self, from: given).pass
+        } catch {
+            throw HomeTrouble(Self.homeWords(error, during: .pass))
+        }
         guard stillOpen(mark) else { throw LockedMeanwhile() }
-        let plain = try await askHome(.secure, try HomeControlAsk.secure(command, check: check, pass: pass, now: Date()),
-                                      networkGuard: vault.homeControlGuard, purpose: "Changed a lock, a garage door or the alarm",
-                                      sources: [.homeControl])
-        let answer = try HomeLinkAnswer.read(HomeControlAnswer.self, from: plain)
+        let answer: HomeControlAnswer
+        do {
+            let plain = try await askHome(.secure, try HomeControlAsk.secure(command, check: check, pass: pass, now: Date()),
+                                          networkGuard: vault.homeControlGuard, purpose: "Asked to change a lock, a garage door or the alarm",
+                                          sources: [.homeControl])
+            answer = try HomeLinkAnswer.read(HomeControlAnswer.self, from: plain)
+        } catch {
+            throw HomeTrouble(Self.homeWords(error, during: .secure(command.name)))
+        }
         guard stillOpen(mark), var now = session.home else { throw LockedMeanwhile() }
         let outcome = now.take(answer, to: command)
         session.home = now
@@ -176,7 +188,7 @@ extension AppModel {
     // MARK: Automations
 
     func readAutomations() async {
-        await changeAutomations(try HomeControlAsk.automations(), purpose: "Asked your home for the automations made here")
+        await changeAutomations(try HomeControlAsk.automations(), purpose: "Asked your home for the automations made here", during: .asking)
     }
 
     /// After the person's tap on the sentence that says all of it.
@@ -184,7 +196,7 @@ extension AppModel {
         let action = ProposedAction(tool: HomeTools.automate, arguments: [:])
         if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .onDeviceBrain) { throw HomeTrouble(reason) }
         guard let home = homeControl.home else { throw HomeTrouble("Your home couldn't be reached, so nothing was added.") }
-        let list = try await askAutomations(try HomeControlAsk.add(automation, in: home), purpose: "Added an automation at home")
+        let list = try await askAutomations(try HomeControlAsk.add(automation, in: home), purpose: "Asked to add an automation at home")
         // It counts only if the home has kept exactly what was on the card.
         guard list.contains(where: { $0.id == automation.id && $0.when == automation.when && $0.do == automation.do }) else {
             throw HomeTrouble("Your home didn't keep that as it was written, so check the list.")
@@ -194,19 +206,19 @@ extension AppModel {
     }
 
     func pauseAutomation(_ automation: HomeAutomation, _ paused: Bool) async {
-        await changeAutomations(try HomeControlAsk.pause(automation.id, paused), purpose: paused ? "Paused an automation at home" : "Resumed an automation at home")
+        await changeAutomations(try HomeControlAsk.pause(automation.id, paused), purpose: paused ? "Asked to pause an automation at home" : "Asked to resume an automation at home")
     }
 
     func deleteAutomation(_ automation: HomeAutomation) async {
-        await changeAutomations(try HomeControlAsk.delete(automation.id), purpose: "Deleted an automation at home")
+        await changeAutomations(try HomeControlAsk.delete(automation.id), purpose: "Asked to delete an automation at home")
     }
 
-    private func changeAutomations(_ plain: @autoclosure () throws -> Data, purpose: String) async {
+    private func changeAutomations(_ plain: @autoclosure () throws -> Data, purpose: String, during errand: HomeErrand = .change) async {
         do {
             _ = try await askAutomations(try plain(), purpose: purpose)
             homeControl.note = nil
         } catch {
-            homeControl.note = HomeNote(words: Self.homeWords(error), failed: true)
+            homeControl.note = HomeNote(words: Self.homeWords(error, during: errand), failed: true)
         }
     }
 
@@ -324,15 +336,9 @@ extension AppModel {
 
     // MARK: Said plainly
 
-    /// Why a change didn't happen, or that it can't be told. Never "done".
-    static func homeWords(_ error: Error, asking: Bool = false) -> String {
-        if let refusal = error as? HomeRefusal { return refusal.message }
-        if let refusal = HomeLinkRefusal.read(error) { return refusal.message }
+    /// Why a change didn't happen, or that it can't be told. Never "done" (`HomeLink.words`).
+    static func homeWords(_ error: Error, during errand: HomeErrand = .change) -> String {
         if error is HomeTrouble || error is LockedMeanwhile { return error.localizedDescription }
-        if HomeLink.neverLeft(error) || error is NetworkGuardError {
-            return asking ? "Your home isn't in reach. Be on your Wi-Fi at home, or connected to your Tailscale."
-                : "Your home couldn't be reached, so nothing was changed."
-        }
-        return asking ? "Your home didn't answer." : "Your home didn't answer, so this may or may not have happened. Look before you try again."
+        return HomeLink.words(for: error, during: errand)
     }
 }

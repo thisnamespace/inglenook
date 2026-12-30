@@ -7,7 +7,7 @@ import Observation
 // `InglenookCore` (`HomeLinkState`). This is the app's side:
 // - it sends only while Inglenook is open and unlocked: after each read of the calendars and reminders,
 //   and a few seconds after a change made here;
-// - only to the linked address, with a guard of its own (`Vault.homeLinkGuard`);
+// - only to the linked home's address, or its second one, with a guard of its own (`Vault.homeLinkGuard`);
 // - each message is a line in the Sent log, unless no connection was made, when nothing left the phone;
 // - away from home it says nothing, and tries again when Inglenook is next open.
 
@@ -32,6 +32,8 @@ final class HomeLinkActivity {
     var tickedLast: [String] = []
 
     @ObservationIgnored var quietUntil: Date?
+    /// When the home's own address last didn't answer and its Tailscale one did (`HomeLink.order`).
+    @ObservationIgnored var missedAt: Date?
     /// Calendars and reminders have been read since this unlock, so nothing is taken for an empty week.
     @ObservationIgnored var readSince: LockWatch.Mark?
     @ObservationIgnored var sending: Task<Void, Never>?
@@ -51,6 +53,7 @@ final class HomeLinkActivity {
         hasNoSteps = false
         readSince = nil
         linking = nil
+        missedAt = nil
     }
 }
 
@@ -86,7 +89,8 @@ extension AppModel {
     // MARK: Linking and unlinking
 
     /// Links this phone, after the person has seen the home's name and address and said yes. Returns why it
-    /// didn't work, or nil. Nothing but the code, new keys and the phone's name goes.
+    /// didn't work, or nil. Nothing but the code, new keys and the phone's name goes. It is linked only once the home's
+    /// answer has opened and its signature has been checked (`HomeLinkState.linked`).
     func linkHome(_ offer: HomeLinkOffer, phoneName: String) async -> String? {
         let mark = openMark, activity = homeLinkActivity
         guard HomeLink.isShown, state == .unlocked, !activity.busy else { return "Inglenook is busy with your home. Try again in a moment." }
@@ -104,14 +108,12 @@ extension AppModel {
             let plain = try HomeLinkAsk.link(code: offer.code, phoneName: phoneName, keys: try link.keys.publicKeys())
             let message = try HomeLinkSeal.seal(plain, .toHome, kind: .link, phone: link.phone, n: link.counter, at: Date(),
                                                 to: offer.home, by: link.keys)
-            let answer = try await sendHome(message, to: offer.address, networkGuard: HomeLink.networkGuard(for: offer.address),
-                                            purpose: "Linked this phone to your home", sources: [.homeLink])
-            let opened = try HomeLinkSeal.openAnswer(answer, to: message, from: offer.home, with: link.keys)
-            let name = try HomeLinkAnswer.read(HomeLinkAnswer.Linked.self, from: opened).name ?? offer.name
+            let made = try await reachHome(message, at: offer.address, away: offer.away, networkGuard: HomeLink.networkGuard(for: offer.address, away: offer.away),
+                                           purpose: "Asked to link this phone to your home", sources: [.homeLink]) { answer in
+                try HomeLinkState.linked(by: answer, to: message, offer: offer, keys: link.keys, at: Date())
+            }
             // Locked while it was out: the home knows a phone that has no keys. It links again with a new code.
             guard stillOpen(mark) else { return "Inglenook locked before this finished. Show a new code in Home Assistant and try again." }
-            let made = HomeLinkState(phone: link.phone, keys: link.keys, home: offer.home, address: offer.address, name: name,
-                                     linkedAt: Date(), counter: link.counter)
             update { $0.setHomeLink(made) }
             saveNow()
             activity.clear()
@@ -136,13 +138,14 @@ extension AppModel {
         do {
             let message = try HomeLinkSeal.seal(HomeLinkAsk.leave(), .toHome, kind: .leave, phone: link.phone, n: counter, at: Date(),
                                                 to: link.home, by: link.keys)
-            let answer = try await sendHome(message, to: link.address, networkGuard: HomeLink.networkGuard(for: link.address),
-                                            purpose: "Told your home to delete what this phone sent", sources: [.homeLink])
-            _ = try HomeLinkSeal.openAnswer(answer, to: message, from: link.home, with: link.keys)
+            _ = try await reachHome(message, at: link.address, away: link.away, networkGuard: HomeLink.networkGuard(for: link.address, away: link.away),
+                                    purpose: "Told your home to delete what this phone sent", sources: [.homeLink]) { answer in
+                try HomeLinkSeal.openAnswer(answer, to: message, from: link.home, with: link.keys)
+            }
             return "Unlinked. \(link.name) has deleted what this phone sent."
         } catch {
             if HomeLinkRefusal.read(error)?.code == .notLinked { return "Unlinked. \(link.name) had already taken this phone off." }
-            return "Unlinked here, and the keys are deleted. \(link.name) couldn't be told, so remove this phone in Home Assistant to delete what it sent."
+            return "Unlinked here, and the keys are deleted. \(link.name) didn't confirm it, so remove this phone in Home Assistant to delete what it sent."
         }
     }
 
@@ -353,8 +356,10 @@ extension AppModel {
             guard let link = vault.homeLink else { throw NetworkGuardError.noHost }
             let message = try HomeLinkSeal.seal(plain, .toHome, kind: kind, phone: link.phone, n: counter, at: Date(), to: link.home, by: link.keys)
             do {
-                let answer = try await sendHome(message, to: link.address, networkGuard: networkGuard ?? vault.homeLinkGuard, purpose: purpose, sources: sources)
-                return try HomeLinkSeal.openAnswer(answer, to: message, from: link.home, with: link.keys)
+                return try await reachHome(message, at: link.address, away: link.away, networkGuard: networkGuard ?? vault.homeLinkGuard,
+                                           purpose: purpose, sources: sources) { answer in
+                    try HomeLinkSeal.openAnswer(answer, to: message, from: link.home, with: link.keys)
+                }
             } catch {
                 guard attempt == 0, stillOpen(mark), let refusal = HomeLinkRefusal.read(error), refusal.code == .counter else { throw error }
                 var caughtUp = false
@@ -365,7 +370,39 @@ extension AppModel {
         throw HomeLinkError.notTheAnswer
     }
 
-    /// The one way anything goes to the home: to its address only, through the guard, and in the Sent log.
+    /// Sends one sealed message to the home's own address and, if the home doesn't answer there, the same one to its
+    /// Tailscale address (`HomeLinkTries`). It is never sealed twice, so it can't be done twice. `open` takes only the
+    /// home's own answer: anything else at that address, such as another device on someone else's network, counts as none.
+    private func reachHome<Answer>(_ message: HomeLinkEnvelope, at address: String, away: String?, networkGuard: NetworkGuard, purpose: String,
+                                   sources: [ConnectorID], open: (Data) throws -> Answer) async throws -> Answer {
+        let mark = openMark, activity = homeLinkActivity
+        var tries = HomeLinkTries(HomeLink.order(address, away: away, missedAt: activity.missedAt, now: Date()))
+        var missed = false
+        func homeWasAt(_ place: String) {
+            if place == address { activity.missedAt = nil } else if missed { activity.missedAt = Date() }
+        }
+        while let next = tries.next {
+            do {
+                let opened = try open(try await sendHome(message, to: next, networkGuard: networkGuard, purpose: purpose, sources: sources))
+                homeWasAt(next)
+                return opened
+            } catch {
+                if HomeLinkRefusal.read(error) != nil {
+                    homeWasAt(next)
+                } else if next == address {
+                    missed = true
+                } else {
+                    activity.missedAt = nil
+                }
+                try tries.failed(error)
+                // Nothing more goes once Inglenook has locked.
+                guard stillOpen(mark) else { throw error }
+            }
+        }
+        throw HomeLinkError.notAtHome
+    }
+
+    /// The one way anything goes to the home: to its own addresses only, through the guard, and in the Sent log.
     private func sendHome(_ message: HomeLinkEnvelope, to address: String, networkGuard: NetworkGuard, purpose: String,
                           sources: [ConnectorID]) async throws -> Data {
         let request = try HomeLink.request(message, to: address)
@@ -391,6 +428,7 @@ extension AppModel {
 
     private func homeLinkProblem(_ error: Error) -> String {
         if let refusal = HomeLinkRefusal.read(error) { return refusal.message }
+        if error as? HomeLinkError == .mayHaveArrived { return "Your home's answer was lost on the way. Choose Link again." }
         if error is HomeLinkError {
             return "Something answered, but it wasn't the home that showed that code, so nothing was linked."
         }

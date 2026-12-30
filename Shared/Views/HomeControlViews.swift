@@ -51,7 +51,11 @@ struct HomeControlView: View {
         Form {
             Section {
                 if let note = session.note { NoticeRow(note.words, kind: note.failed ? .problem : .done) }
-                if let problem = session.problem { NoticeRow(problem, kind: .warning) }
+                if let problem = session.problem {
+                    // Just after linking, nothing to control yet is no refusal.
+                    let waits = session.home?.on == false && model.vault.homeLink?.mayWaitForYes(now: Date()) == true
+                    NoticeRow(problem, kind: waits ? .note : .warning)
+                }
                 if !model.vault.homeControlOn {
                     NoticeRow("Control of your home is off on this phone. Switch it on in Settings, Home.")
                 } else if session.home == nil, session.reading {
@@ -62,7 +66,7 @@ struct HomeControlView: View {
                 Button(session.reading ? "Asking your home" : "Look again") { Task { await model.readHome() } }
                     .disabled(session.reading || !model.vault.homeControlOn)
             } footer: {
-                FooterText("You can also type or say it in the conversation, such as \u{201C}turn off the kitchen lights\u{201D} or \u{201C}make it 20 in the lounge\u{201D}.")
+                FooterText("You can also type or say it in the conversation, such as \u{201C}turn off the kitchen lights\u{201D} or \u{201C}make it 20 in the lounge\u{201D}. A scene your home can't tell the contents of isn't listed.")
             }
             .lookRows()
             if let home = session.home {

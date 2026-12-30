@@ -136,6 +136,8 @@ public struct HomeLinkState: Codable, Sendable, Equatable {
     public let keys: HomeLinkKeys
     public let home: HomeLinkPublicKeys
     public let address: String
+    /// The same home over the person's Tailscale. Nil when its code gave none, as every older link.
+    public let away: String?
     public internal(set) var name: String
     public let linkedAt: Date
     public private(set) var choices = HomeLinkChoices()
@@ -145,6 +147,8 @@ public struct HomeLinkState: Codable, Sendable, Equatable {
     public private(set) var lastSent: Date?
     /// The home said this phone isn't linked. Nothing more goes until the person tries again.
     public var isRefused = false
+    /// The home has shown that someone there said yes to this phone.
+    public private(set) var heardYes = false
 
     /// The events, meals and parts the home last answered for, as a fingerprint.
     var digest: String?
@@ -154,18 +158,19 @@ public struct HomeLinkState: Codable, Sendable, Equatable {
     public private(set) var cursor = 0
     var handled: Set<Int> = []
 
-    public init(phone: String, keys: HomeLinkKeys, home: HomeLinkPublicKeys, address: String, name: String, linkedAt: Date, counter: Int) {
+    public init(phone: String, keys: HomeLinkKeys, home: HomeLinkPublicKeys, address: String, away: String? = nil, name: String, linkedAt: Date, counter: Int) {
         self.phone = phone
         self.keys = keys
         self.home = home
         self.address = address
+        self.away = away.flatMap(HomeLink.awayAddress)
         self.name = HomeLinkText.line(name, most: 60)
         self.linkedAt = linkedAt
         self.counter = counter
     }
 
     enum CodingKeys: String, CodingKey {
-        case phone, keys, home, address, name, linkedAt, choices, counter, lastSent, isRefused, digest, chores, shopping, cursor, handled
+        case phone, keys, home, address, away, name, linkedAt, choices, counter, lastSent, isRefused, heardYes, digest, chores, shopping, cursor, handled
     }
 
     /// Without its keys or its address there is no link. Anything else missing only means more is sent again.
@@ -175,17 +180,51 @@ public struct HomeLinkState: Codable, Sendable, Equatable {
         keys = try c.decode(HomeLinkKeys.self, forKey: .keys)
         home = try c.decode(HomeLinkPublicKeys.self, forKey: .home)
         address = try c.decode(String.self, forKey: .address)
+        away = ((try? c.decodeIfPresent(String.self, forKey: .away)) ?? nil).flatMap(HomeLink.awayAddress)
         name = (try? c.decodeIfPresent(String.self, forKey: .name)) ?? "Home"
         linkedAt = (try? c.decodeIfPresent(Date.self, forKey: .linkedAt)) ?? Date(timeIntervalSince1970: 0)
         choices = (try? c.decodeIfPresent(HomeLinkChoices.self, forKey: .choices)) ?? HomeLinkChoices()
         counter = (try? c.decodeIfPresent(Int.self, forKey: .counter)) ?? 1
         lastSent = try? c.decodeIfPresent(Date.self, forKey: .lastSent)
         isRefused = (try? c.decodeIfPresent(Bool.self, forKey: .isRefused)) ?? false
+        heardYes = (try? c.decodeIfPresent(Bool.self, forKey: .heardYes)) ?? false
         digest = try? c.decodeIfPresent(String.self, forKey: .digest)
         chores = (try? c.decodeIfPresent(HomeLinkMarks.self, forKey: .chores)) ?? HomeLinkMarks()
         shopping = (try? c.decodeIfPresent(HomeLinkMarks.self, forKey: .shopping)) ?? HomeLinkMarks()
         cursor = (try? c.decodeIfPresent(Int.self, forKey: .cursor)) ?? 0
         handled = (try? c.decodeIfPresent(Set<Int>.self, forKey: .handled)) ?? []
+    }
+
+    // MARK: Linking
+
+    /// The link, made only from an answer that opens with this phone's key and is signed by the home whose code was
+    /// shown. Until then nothing may say "linked", since Home Assistant asks whether the phone says so.
+    public static func linked(by answer: Data, to message: HomeLinkEnvelope, offer: HomeLinkOffer, keys: HomeLinkKeys, at now: Date) throws -> HomeLinkState {
+        guard message.kind == .link else { throw HomeLinkError.notTheAnswer }
+        let plain = try HomeLinkSeal.openAnswer(answer, to: message, from: offer.home, with: keys)
+        let name = HomeLinkText.line(try HomeLinkAnswer.read(HomeLinkAnswer.Linked.self, from: plain).name ?? "", most: 60)
+        return HomeLinkState(phone: message.phone, keys: keys, home: offer.home, address: offer.address, away: offer.away,
+                             name: name.isEmpty ? offer.name : name, linkedAt: now, counter: message.n)
+    }
+
+    /// How long the linked screen goes on asking for a yes. The home doesn't say when it has had one, and may have
+    /// nothing to send that shows it.
+    static let mostWaiting: TimeInterval = 24 * 60 * 60
+
+    /// Just linked, and nothing from the home shows yet that someone there said yes. Until they do it sends no changes
+    /// and lets this phone control nothing, which isn't a refusal.
+    public func mayWaitForYes(now: Date) -> Bool {
+        !heardYes && !isRefused && (0..<Self.mostWaiting).contains(now.timeIntervalSince(linkedAt))
+    }
+
+    /// Said on the linked screen while it may be waiting.
+    public var waitingWords: String {
+        "This phone is linked to \(name). Now Home Assistant asks if that's right, so say yes there. Until then nothing ticked off at home comes here, and this phone can't control anything."
+    }
+
+    /// The home let this phone control something, so someone said yes.
+    public mutating func heard(_ things: HomeThings) {
+        if things.on { heardYes = true }
     }
 
     // MARK: The counter
@@ -313,6 +352,9 @@ public struct HomeLinkState: Codable, Sendable, Equatable {
             handled = []
             return
         }
+        // Before the yes the home sends nothing, whatever has happened there. Nothing is passed over meanwhile.
+        if !seen.isEmpty { heardYes = true }
+        guard heardYes else { return }
         cursor = seen.filter { $0 > cursor && !handled.contains($0) }.min().map { $0 - 1 } ?? last
         handled = handled.filter { $0 > cursor }
     }
@@ -332,12 +374,12 @@ extension Vault {
 
     func homeLinkOn(shown: Bool) -> Bool { shown && homeLink != nil && policy.allows(.read, on: .homeLink) }
 
-    /// The guard for a message to the home: its own host and nothing else, while the link is on.
+    /// The guard for a message to the home: its own address, or its two, and nothing else, while the link is on.
     public var homeLinkGuard: NetworkGuard { homeLinkGuard(shown: HomeLink.isShown) }
 
     func homeLinkGuard(shown: Bool) -> NetworkGuard {
         guard homeLinkOn(shown: shown), let homeLink else { return NetworkGuard(allowing: []) }
-        return HomeLink.networkGuard(for: homeLink.address)
+        return HomeLink.networkGuard(for: homeLink.address, away: homeLink.away)
     }
 
     /// Keeps a new link, on, with nothing chosen to send and nothing at home to control.

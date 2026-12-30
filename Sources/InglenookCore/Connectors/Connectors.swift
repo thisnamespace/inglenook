@@ -332,15 +332,16 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             id: .homeLink, name: "Your home",
             reads: "The home you link shows what was ticked off there, on the shopping list and the chores, and anything added there, which waits for your tap",
             writes: "To that home, only what you switch on: the next 7 days of the calendars you pick, meals, chores and shopping. Never a trip away, anything Only me, notes, places, guests, gifts, money, health or allergies. If you share your steps with another adult, a sealed envelope it passes to their phone and can't open",
-            // The address is the one the person linked, with a guard of its own (`Vault.homeLinkGuard`), and
-            // only one on the home network or their Tailscale (`HomeLink.address`). No brain is shown any of it.
+            // The address is the one the person linked, and a second for their Tailscale if the home gave one, with a
+            // guard of its own (`Vault.homeLinkGuard`). Only the home network or their Tailscale will do
+            // (`HomeLink.address`, `HomeLink.awayAddress`). No brain is shown any of it.
             hosts: [], userSuppliedHost: true, status: .planned, maxCloudVisibility: .none),
         ConnectorManifest(
             id: .homeControl, name: "Control your home",
             reads: "What your linked home lets this phone control: the rooms, the lights, music, heating, blinds, scenes, locks, garage doors and alarm in them, and how each one is. Never a camera. Read when you look, never kept",
             writes: "Changes you ask for: lights, music, heating, blinds and scenes straight away, and locks, garage doors and the alarm only with your tap and Face ID each time. Automations you confirm one at a time",
             // The linked home's address, with a guard of its own (`Vault.homeControlGuard`). No brain is shown the
-            // list or how anything is: a brain can only suggest words, which plain code reads (`HomeWords`).
+            // list or how anything is: a brain can only suggest words, which plain code reads (`HomeSpeech`).
             hosts: [], userSuppliedHost: true, status: .planned, maxCloudVisibility: .none)
     ]
 
