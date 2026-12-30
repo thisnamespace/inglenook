@@ -80,6 +80,18 @@ struct SavedDetailsTests {
         #expect(Self.refusal(what: " ") == .empty && Self.refusal(what: nil) == .empty)
     }
 
+    /// A web name on its own is what some companies are called, and a full stop with no space after it is no link.
+    @Test func everyKindOfLinkIsLeftOut() throws {
+        for link in ["https://bad.example/go", "shortcuts://run?name=x", "www.bad.example", "club.bad.example/pay", "bad.example?pay=1", "BAD.example:8080/go"] {
+            #expect(EmailScrub.withoutLinks("Pay at \(link) today", leaving: "-") == "Pay at - today", "\(link)")
+        }
+        for words in ["Tickets from club.example", "Is it club.example?", "Write to office@club.example", "Bring a towel.Wear a hat", "9.30am/10.15am", "£2.50/child", "a.m./p.m."] {
+            #expect(EmailScrub.withoutLinks(words) == words, "\(words)")
+        }
+        let details = try SavedDetails.read(what: "Trip money", day: Self.date(14), place: "Hall club.example/pay", now: Self.date(11), calendar: Self.calendar).get()
+        #expect(details.place == "Hall")
+    }
+
     @Test func aSecurityCodeInAnyFieldRefusesTheLot() {
         #expect(Self.refusal(what: "Your verification code is 482913") == .securityCode)
         #expect(Self.refusal(what: "Sign in", bring: "verification code 482913") == .securityCode)

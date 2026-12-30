@@ -249,6 +249,7 @@ public struct QuietInboxFolder: Sendable {
     /// Seals what a Shortcut handed over and keeps it, without opening the app. Nil when kept.
     public func put(text: String?, link: String? = nil, now: Date) -> QuietInbox.Refusal? {
         guard let key = capture.publicKey() else { return .captureOff }
+        guard link != nil || !EmailWatch.isOnlyNothing(text) else { return .nothingInIt }
         deleteExpired(now: now)
         let limits = limits()
         guard ownWaiting < limits.maxItems else {

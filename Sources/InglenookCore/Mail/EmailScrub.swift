@@ -32,8 +32,12 @@ public enum EmailScrub {
         }
     }
 
-    static func withoutLinks(_ text: String) -> String {
-        text.replacingOccurrences(of: #"(?i)(?:https?://|www\.)\S+"#, with: gone, options: .regularExpression)
+    /// "https://...", an app's own such as "shortcuts://...", "www.club.example" and "club.example/pay". A web name on its own
+    /// stays, since it is what some companies are called.
+    private static let link = #"(?i)(?<![\w@.+-])(?:[a-z][a-z0-9+.-]*://\S*|www\.\S+|(?:[\p{L}0-9-]+\.)+\p{L}{2,}(?::\d+)?(?:/|[?#]\S)\S*)"#
+
+    static func withoutLinks(_ text: String, leaving mark: String = gone) -> String {
+        text.replacingOccurrences(of: link, with: mark, options: .regularExpression)
     }
 
     static func asksForMoney(_ text: String) -> Bool {

@@ -124,6 +124,17 @@ struct SavedEmailTests {
         #expect(read.map(\.subject) == ["Ballet show"] && folder.emailsWaiting().isEmpty, "deleted once read")
     }
 
+    /// With no subject or sender it comes as any text does. Only the bare answer is turned away: a note may start like it.
+    @Test func theBareAnswerIsNotKeptAsANote() throws {
+        let folder = QuietInboxFolder(root: FileManager.default.temporaryDirectory.appendingPathComponent("emails-\(UUID().uuidString)"))
+        let now = Date()
+        try folder.capture.publish(CaptureInbox.newPrivateKey().publicKey)
+        let bare = folder.put(text: "**Nothing to add.**\n", now: now)
+        #expect(bare == .nothingInIt && folder.waiting().isEmpty && folder.missed() == 0)
+        let note = folder.put(text: "Nothing to add. We said yes to the caterer.", now: now)
+        #expect(note == nil && folder.waiting().count == 1)
+    }
+
     /// The limits are the inbox's own: emails are among its 50, have 20 places of them, and go after its 3 days.
     @Test func theInboxsLimitsHold() throws {
         let folder = QuietInboxFolder(root: FileManager.default.temporaryDirectory.appendingPathComponent("emails-\(UUID().uuidString)"))
@@ -244,7 +255,11 @@ struct SavedEmailTests {
             #expect(said.contains("On-Device"))
             #expect(said.contains("Save for Inglenook"))
             #expect(said.contains(EmailWatch.words(net)))
+            // It asks until the person has looked it over, and turning that off is the last thing to check.
+            #expect(said.contains("ask me before it runs") && !said.contains("without asking"))
         }
+        #expect(EmailWatch.builtChecks.first?.contains("On-Device") == true && EmailWatch.builtChecks.last?.contains("Confirm Before Run off") == true)
+        #expect(EmailWatch.checks.last?.contains("Fewer than 20 emails") == true)
         // A ready-made one is Apple's own link and nothing else.
         if let ready = EmailWatch.readyMade { #expect(ready.host == "www.icloud.com" && ready.path.hasPrefix("/shortcuts/")) }
     }
