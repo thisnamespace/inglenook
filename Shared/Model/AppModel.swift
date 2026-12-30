@@ -151,6 +151,8 @@ final class AppModel {
     /// Forecasts asked for in Ask, by area, so asking again a minute later is instant. In memory only.
     @ObservationIgnored var weatherFound: [GeoPoint: FoundWeather] = [:]
     @ObservationIgnored var weatherAsked: Date?
+    /// When `weatherDays` came, which a look-up that failed since doesn't change.
+    @ObservationIgnored var weatherFetched: Date?
     /// The home area as Apple Maps found it, for the weather and days out. In memory only.
     @ObservationIgnored var weatherAreaFound: (name: String, point: GeoPoint)?
     /// The town a search "near me" may name, for 10 minutes. In memory only.

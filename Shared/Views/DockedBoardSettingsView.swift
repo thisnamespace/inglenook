@@ -89,7 +89,9 @@ struct DockedBoardSettingsView: View {
                     }
                 }
             } footer: {
-                FooterText(Self.shows(level) + "Inglenook locks first, so anything else asks for Face ID, Touch ID or your passcode.")
+                FooterText(Self.shows(level)
+                           + (level != .off && model.weatherOn ? "The weather is the last forecast Inglenook had before it locked, and shows for a day at most. " : "")
+                           + "Inglenook locks first, so anything else asks for Face ID, Touch ID or your passcode.")
             }
             .lookRows()
 

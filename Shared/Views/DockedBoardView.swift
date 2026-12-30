@@ -240,6 +240,7 @@ private struct DockedBoardScreen: View {
     // MARK: What it may show
 
     @ViewBuilder private func content(_ board: DockedBoard, now: Date) -> some View {
+        if let forecast = board.forecast { weather(board, forecast, now: now) }
         if board.level == .details {
             if sideBySide, hasSide(board) {
                 HStack(alignment: .top, spacing: 28) {
@@ -262,6 +263,36 @@ private struct DockedBoardScreen: View {
                 .font(.title3)
                 .foregroundStyle(Brand.inkMuted)
         }
+    }
+
+    /// The forecast as it was when the Board went up, with its age once it is old, and Apple's mark and link,
+    /// which WeatherKit asks for wherever the weather shows.
+    private func weather(_ board: DockedBoard, _ forecast: DockedForecast, now: Date) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 28))
+        return layout {
+            if let today = board.weatherToday { weatherDay("Today", today) }
+            if let tomorrow = board.weatherTomorrow { weatherDay("Tomorrow", tomorrow) }
+            if let age = forecast.age(now: now, calendar: .current, time: { $0.formatted(.dateTime.hour().minute()) }) {
+                Text(age)
+                    .font(.title3)
+                    .foregroundStyle(Brand.inkMuted)
+            }
+            AppleWeatherLink()
+        }
+    }
+
+    private func weatherDay(_ name: String, _ day: WeatherDay) -> some View {
+        Label {
+            Text("\(name) \(day.short)")
+        } icon: {
+            Image(systemName: day.symbol).foregroundStyle(Brand.inkMuted)
+        }
+        .font(.title2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel("\(name): \(day.spoken)")
     }
 
     private func hasSide(_ board: DockedBoard) -> Bool {

@@ -1,7 +1,8 @@
 import Foundation
 
 /// A day's weather, as Apple Weather gave it: for the week, the Board and Today. Held in memory
-/// only, for the family's area rather than where anyone is (Michael, 26 Dec 2026).
+/// only, for the family's area rather than where anyone is (Michael, 26 Dec 2026), but for the copy the
+/// docked Board shows (`DockedForecast`).
 public struct WeatherDay: Sendable, Hashable, Identifiable {
     /// The start of the day.
     public let date: Date

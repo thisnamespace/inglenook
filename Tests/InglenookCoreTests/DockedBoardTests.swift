@@ -213,6 +213,105 @@ struct DockedBoardTests {
         #expect(abs(DockedShift.offset(at: Self.date("1999-12-08T00:07:00Z")).x) <= DockedShift.most)
     }
 
+    // MARK: The weather
+
+    /// Four days from today, fetched at 08:00.
+    static let fetched = date("2026-12-08T08:00:00Z")
+    static func forecast(on: Bool = true, level: BriefingLevel = .details, fetched: Date? = Self.fetched) -> DockedForecast? {
+        let days = (0..<4).map {
+            WeatherDay(date: date("2026-12-08T00:00:00Z").addingTimeInterval(Double($0) * 86_400), symbol: "cloud.rain", words: "Rain",
+                       high: 8 + Double($0), low: 3, rainChance: 0.7)
+        }
+        return DockedForecast.make(weatherOn: on, level: level, days: days, fetched: fetched, now: now, calendar: utc)
+    }
+
+    static func withWeather(_ level: BriefingLevel, at time: String) throws -> DockedBoard {
+        var outside = settings(level)
+        outside.docked = LockScreenDocked(screen: .standard, since: now, forecast: try #require(forecast(level: level)))
+        return DockedBoard.build(now: date(time), settings: outside, events: [], calendar: utc)
+    }
+
+    @Test func theForecastIsKeptOnlyWithWeatherAndTheBriefingOn() throws {
+        let kept = try #require(Self.forecast())
+        #expect(kept.days.map(\.day) == ["2026-12-08", "2026-12-09", "2026-12-10"])
+        #expect(Self.forecast(on: false) == nil)
+        #expect(Self.forecast(level: .off) == nil)
+        // Nothing fetched, or fetched a day ago: nothing to keep.
+        #expect(Self.forecast(fetched: nil) == nil)
+        #expect(Self.forecast(fetched: Self.now.addingTimeInterval(-DockedForecast.goodFor)) == nil)
+    }
+
+    @Test func theForecastShowsForADayAndNeverLooksCurrentWhenOld() throws {
+        for level in [BriefingLevel.summary, .details] {
+            let today = try Self.withWeather(level, at: "2026-12-08T16:35:00Z")
+            #expect(today.weatherToday?.high == 8 && today.weatherToday?.rainChance == 70)
+            #expect(today.weatherTomorrow?.high == 9)
+            // Past midnight, yesterday's day has gone and the next has moved up.
+            let night = try Self.withWeather(level, at: "2026-12-09T07:59:00Z")
+            #expect(night.weatherToday?.high == 9 && night.weatherTomorrow?.high == 10)
+            let old = try Self.withWeather(level, at: "2026-12-09T08:00:00Z")
+            #expect(old.weatherToday == nil && old.weatherTomorrow == nil && old.forecast == nil)
+        }
+    }
+
+    @Test func theForecastSaysItsAgeOnceItIsAnHourOld() throws {
+        let kept = try #require(Self.forecast())
+        func age(_ time: String) -> String? {
+            kept.age(now: Self.date(time), calendar: Self.utc) { BriefingBuilder.time($0, Self.utc) }
+        }
+        #expect(age("2026-12-08T08:59:00Z") == nil)
+        #expect(age("2026-12-08T09:00:00Z") == "as of 08:00")
+        #expect(age("2026-12-09T06:00:00Z") == "as of 08:00 yesterday")
+        // Fetched well ahead of the clock, which was put back since: its age isn't known, so it isn't shown.
+        #expect(kept.weather(on: Self.fetched, now: Self.fetched.addingTimeInterval(-3600), calendar: Self.utc) == nil)
+        #expect(kept.weather(on: Self.fetched, now: Self.fetched.addingTimeInterval(-30), calendar: Self.utc) != nil)
+    }
+
+    @Test func theForecastOutsideTheVaultNeverSaysWhere() throws {
+        let kept = LockScreenDocked(screen: .standard, since: Self.now, forecast: try #require(Self.forecast()))
+        let data = try JSONEncoder().encode(kept)
+        #expect(try JSONDecoder().decode(LockScreenDocked.self, from: data) == kept)
+        let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let forecast = try #require(json["forecast"] as? [String: Any])
+        #expect(Set(forecast.keys) == ["fetched", "days"])
+        let days = try #require(forecast["days"] as? [[String: Any]])
+        #expect(days.count == DockedForecast.mostDays)
+        for day in days { #expect(Set(day.keys) == ["day", "symbol", "words", "high", "low", "rainChance"]) }
+        // The Board still comes back from a file from before the forecast, or with one this build can't read.
+        for extra in ["", #","forecast":"later""#] {
+            let old = Data((#"{"screen":{},"since":0"# + extra + "}").utf8)
+            let read = try JSONDecoder().decode(LockScreenDocked.self, from: old)
+            #expect(read.forecast == nil && read.screen == .standard)
+        }
+    }
+
+    /// The yes covers the docked Board only. The widget, notifications and Siri are built from files that
+    /// never name it, and what they say is the same with it there.
+    @Test func onlyTheDockedBoardReadsTheForecast() throws {
+        let allowed: Set<String> = ["DockedForecast.swift", "DockedScreen.swift", "DockedBoard.swift", "AppModel+DockedBoard.swift", "Weather.swift",
+                                    "DockedBoardView.swift", "AppModel+Weather.swift"]
+        for file in try RepositoryRulesTests.swiftFiles(in: RepositoryRulesTests.appFolders)
+        where file.source.contains("DockedForecast") || file.source.contains("docked?.forecast") {
+            let name = (file.path as NSString).lastPathComponent
+            #expect(allowed.contains(name), "\(name) can reach the forecast")
+        }
+        for file in try RepositoryRulesTests.swiftFiles(in: ["Widget", "Shared/Briefing", "Shared/Intents", "ShareExtension"]) {
+            #expect(!file.source.lowercased().contains("docked"), "\(file.path) names the docked Board")
+        }
+    }
+
+    /// Nothing is asked of Apple Weather while the Board is up: it goes up with what the app already had.
+    @Test func theAppAsksForNoWeatherWhileLocked() throws {
+        for path in ["Shared/Model/AppModel+DockedBoard.swift", "Shared/Views/DockedBoardView.swift"] {
+            let source = try OutsideClearingSourceTests.source(path)
+            for word in ["WeatherService", "syncWeather", "familyPoint"] { #expect(!source.contains(word), "\(path) names \(word)") }
+        }
+        let sync = try #require(OutsideClearingSourceTests.body(of: "func syncWeather(", in: OutsideClearingSourceTests.source("Shared/Model/AppModel+Weather.swift")))
+        #expect(sync.contains("guard state == .unlocked, weatherOn"))
+        let ended = try #require(OutsideClearingSourceTests.body(of: "func dockedBoardEnded()", in: OutsideClearingSourceTests.source("Shared/Model/AppModel+DockedBoard.swift")))
+        #expect(ended.contains("outside.docked = nil"))
+    }
+
     // MARK: What is kept
 
     @Test func outsideTheVaultItIsTimesAndSwitchesOnly() throws {

@@ -8,7 +8,7 @@ import UIKit
 /// The Board as a screen of its own, on an iPad (Michael, 30 Dec 2026). Putting it up locks Inglenook, so
 /// the key and everything decrypted leave memory as they do at any lock, and `DockedBoardView` shows what
 /// the widget may show, read as the widget reads it. Nothing more is kept outside the vault: only that it
-/// is up, and how it behaves (`LockScreenDocked`).
+/// is up, how it behaves, and with Weather on the forecast as it was then (`LockScreenDocked`).
 extension AppModel {
     /// After Face ID: the Board is no longer up, and the file outside the vault stops saying so.
     func dockedBoardEnded() {
@@ -49,7 +49,11 @@ extension AppModel {
         guard Self.offersDockedBoard, state == .unlocked else { return }
         var outside = lockScreenNow
         guard outside.level != .off else { return }
-        let up = LockScreenDocked(screen: vault.app.dockedScreen, since: Date())
+        let now = Date()
+        // What the app has already fetched: nothing is asked for here, nor while it is up.
+        let forecast = DockedForecast.make(weatherOn: weatherOn, level: outside.level, days: weatherDays, fetched: weatherFetched,
+                                           now: now, calendar: .current)
+        let up = LockScreenDocked(screen: vault.app.dockedScreen, since: now, forecast: forecast)
         outside.docked = up
         if !isUITest { LockScreenStore.save(outside) }
         docked = up
@@ -120,6 +124,20 @@ enum DockedSeed {
             ? DockedScreen(dims: true, dimFrom: 0, dimUntil: DockedScreen.minutesInADay - 1) : DockedScreen(dims: false)
     }
 
+    /// An invented one from two hours ago, so its age shows too.
+    private static func forecast(now: Date) -> DockedForecast? {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        let days = (0..<3).compactMap { offset -> WeatherDay? in
+            calendar.date(byAdding: .day, value: offset, to: today).map {
+                offset == 0 ? WeatherDay(date: $0, symbol: "cloud.rain", words: "Rain", high: 8, low: 3, rainChance: 0.7)
+                    : WeatherDay(date: $0, symbol: "sun.max", words: "Clear", high: 10, low: 2, rainChance: 0.1)
+            }
+        }
+        return DockedForecast.make(weatherOn: true, level: level ?? .details, days: days, fetched: now.addingTimeInterval(-2 * 60 * 60),
+                                   now: now, calendar: calendar)
+    }
+
     static func reading(now: Date) -> DockedReading {
         var vault = BoardSeed.vault(.fresh, now: now)
         vault.briefing = BriefingSettings(level: level ?? .details)
@@ -128,6 +146,7 @@ enum DockedSeed {
         outside.meals = vault.meals.lockScreenMeals(people: vault.profiles.people, level: outside.level, now: now, calendar: .current)
         let reminders = vault.onlyMe.forOthers(BoardSeed.reminders(now: now))
         outside.bills = BillsBoard.outside(DueRules.items(in: reminders, extras: vault.due), level: outside.level, now: now, calendar: .current)
+        outside.docked = LockScreenDocked(screen: screen, since: now, forecast: BoardSeed.isQuiet ? nil : forecast(now: now))
         if !BoardSeed.isQuiet {
             outside.checkIns = [LockScreenCheckIn(checkIn: "seed-fed", day: CheckInPlanner.stamp(now, .current), from: now.addingTimeInterval(-60),
                                                   title: outside.level == .details ? "Have you fed the fish?" : nil)]

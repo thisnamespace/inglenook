@@ -79,15 +79,28 @@ public enum DockedShift {
 }
 
 /// Kept in `LockScreenSettings` only while the Board is up as a screen, so it comes back after the iPad
-/// restarts Inglenook: how it behaves, and when it was put up. Nothing about the family. Unlocking takes
-/// it out, and so does anything that switches the briefing off.
+/// restarts Inglenook: how it behaves, when it was put up, and the forecast if Weather is on. Nothing about
+/// the family. Unlocking takes it out, and so does anything that switches the briefing off.
 public struct LockScreenDocked: Codable, Sendable, Equatable {
     public var screen: DockedScreen
     /// When it was put up, which is when the meals and check-ins outside the vault were last written.
     public var since: Date
+    /// The forecast as the app last had it, for the docked Board alone (`DockedForecast`). Nil with Weather off.
+    public var forecast: DockedForecast?
 
-    public init(screen: DockedScreen, since: Date) {
+    public init(screen: DockedScreen, since: Date, forecast: DockedForecast? = nil) {
         self.screen = screen
         self.since = since
+        self.forecast = forecast
+    }
+
+    enum CodingKeys: String, CodingKey { case screen, since, forecast }
+
+    /// A forecast this build can't read is no forecast, and the Board still comes back.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        screen = try c.decode(DockedScreen.self, forKey: .screen)
+        since = try c.decode(Date.self, forKey: .since)
+        forecast = try? c.decodeIfPresent(DockedForecast.self, forKey: .forecast)
     }
 }

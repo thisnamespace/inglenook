@@ -64,6 +64,12 @@ public struct DockedBoard: Sendable, Equatable {
     /// At `.summary` only.
     public var counts: [Count] = []
 
+    /// The weather, at either level, while there is a forecast young enough to show (`DockedForecast`).
+    public var weatherToday: WeatherDay?
+    public var weatherTomorrow: WeatherDay?
+    /// The forecast itself, for its age in the screen's own way of writing a time. Nil when neither day shows.
+    public var forecast: DockedForecast?
+
     /// Check-ins waiting now, each with a tick, as on the widget. The question only at `.details`.
     public var checkIns: [LockScreenCheckIn] = []
     /// Reminders that can't be read, and meals not brought up to date for a while.
@@ -88,6 +94,11 @@ public struct DockedBoard: Sendable, Equatable {
         let start = calendar.startOfDay(for: now)
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
         let dayAfter = calendar.date(byAdding: .day, value: 2, to: start) ?? end
+        if let forecast = settings.docked?.forecast {
+            board.weatherToday = forecast.weather(on: start, now: now, calendar: calendar)
+            board.weatherTomorrow = forecast.weather(on: end, now: now, calendar: calendar)
+            if board.weatherToday != nil || board.weatherTomorrow != nil { board.forecast = forecast }
+        }
         // Left out as they were read, and again here, so nothing private rests on one filter.
         let readable = events.map { list in list.filter { !settings.onlyMe.contains($0.calendarID) } }
         let shared = reminders.map { list in list.filter { !settings.onlyMe.contains($0.listID) } }
