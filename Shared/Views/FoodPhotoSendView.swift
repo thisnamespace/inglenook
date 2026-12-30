@@ -7,6 +7,7 @@ import SwiftUI
 struct FoodPhotoSendView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         NavigationStack {
@@ -55,7 +56,9 @@ struct FoodPhotoSendView: View {
             .lookPage()
             .navigationTitle("Send to Claude?")
             #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
+            // Inline, between Don't send and Send, the title was cut to "Send to Cla..." at the
+            // accessibility sizes on an iPhone (29 Dec 2026), so there it goes under them.
+            .navigationBarTitleDisplayMode(textSize.isAccessibilitySize ? .large : .inline)
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

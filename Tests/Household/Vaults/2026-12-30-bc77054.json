@@ -1,0 +1,1531 @@
+{
+  "actionLog" : [
+
+  ],
+  "app" : {
+    "answered" : [
+
+    ],
+    "appearance" : "automatic",
+    "collectionLayout" : "pictures",
+    "keepConversations" : "oneDay",
+    "lockAfter" : "atOnce",
+    "look" : "standard",
+    "setupHidden" : false,
+    "showTips" : true,
+    "toDoGrouping" : "dueDate",
+    "welcomeSeen" : true
+  },
+  "brain" : {
+    "kind" : "onDevice",
+    "model" : "system",
+    "ollamaHost" : ""
+  },
+  "brainChoices" : {
+
+  },
+  "brainKeys" : {
+
+  },
+  "brainModels" : {
+
+  },
+  "briefing" : {
+    "hour" : 7,
+    "level" : "off",
+    "minute" : 0
+  },
+  "captureInboxKey" : "IBE8PeT/J6sxjwAD/NkOGWMv1Rozq0It2aI5y/RaeWc=",
+  "checkInHistory" : "oneYear",
+  "checkInLog" : {
+    "entries" : [
+
+    ],
+    "open" : [
+
+    ],
+    "pauses" : [
+
+    ]
+  },
+  "checkInTrials" : [
+
+  ],
+  "checkIns" : [
+
+  ],
+  "cloudConsents" : [
+
+  ],
+  "collections" : {
+    "collections" : [
+      {
+        "id" : "45B3340A-B6C5-41FA-AEED-9069E8770627",
+        "items" : [
+          {
+            "code" : {
+              "kind" : "makersNumber",
+              "value" : "4531"
+            },
+            "id" : "5DE0559E-D169-47AD-A22C-2A1743513DDD",
+            "name" : "Goods wagon",
+            "picture" : {
+              "added" : 820282401.883274,
+              "from" : "yourPhoto",
+              "id" : "911BD242-0F8C-45A5-9C14-1EC3818DF69D"
+            },
+            "pricePence" : 1400,
+            "state" : "have"
+          },
+          {
+            "code" : {
+              "kind" : "makersNumber",
+              "value" : "4532"
+            },
+            "id" : "B0CA3BE2-4313-4863-A5A0-5CA3E8944577",
+            "name" : "Signal box",
+            "picture" : {
+              "added" : 820282401.883277,
+              "from" : "yourPhoto",
+              "id" : "D9C7B2D8-C113-44AF-A636-9417BC7BC118"
+            },
+            "pricePence" : 1850,
+            "state" : "missing"
+          },
+          {
+            "id" : "43316839-BBD3-4025-A05A-97BE12D433D6",
+            "name" : "Tunnel",
+            "state" : "missing"
+          },
+          {
+            "code" : {
+              "kind" : "makersNumber",
+              "value" : "4534"
+            },
+            "id" : "28897D3A-69FD-40DC-AB04-18C6C53FBD8E",
+            "name" : "Tank engine",
+            "picture" : {
+              "added" : 820282401.88328,
+              "from" : "yourPhoto",
+              "id" : "246E3019-FF90-4105-A203-58C4249206C2"
+            },
+            "pricePence" : 3200,
+            "state" : "have"
+          },
+          {
+            "code" : {
+              "kind" : "makersNumber",
+              "value" : "4535"
+            },
+            "id" : "91B1EA8A-C235-4CA1-AC55-F329382EA170",
+            "name" : "Footbridge",
+            "picture" : {
+              "added" : 820282401.883282,
+              "from" : "yourPhoto",
+              "id" : "F256C90A-AB2B-402C-94C6-29888FA44AD1"
+            },
+            "pricePence" : 2400,
+            "state" : "want"
+          },
+          {
+            "code" : {
+              "kind" : "makersNumber",
+              "value" : "4536"
+            },
+            "id" : "A19D2269-DA49-48BC-A0BF-95B62962546F",
+            "name" : "Level crossing",
+            "pricePence" : 1600,
+            "state" : "have"
+          },
+          {
+            "code" : {
+              "kind" : "makersNumber",
+              "value" : "4538"
+            },
+            "count" : 2,
+            "id" : "D01EAC73-7A82-4440-BDF2-1DAAB2A76E18",
+            "name" : "Station lamp",
+            "picture" : {
+              "added" : 820282401.883264,
+              "from" : "yourPhoto",
+              "id" : "BB5BAD1D-379A-46FB-BB33-5FFD8FB37D56"
+            },
+            "pricePence" : 450,
+            "state" : "have"
+          },
+          {
+            "code" : {
+              "kind" : "makersNumber",
+              "value" : "4539"
+            },
+            "id" : "94225B94-8EE2-4C89-83B1-973F4E5872EA",
+            "name" : "Water tower",
+            "pricePence" : 1250,
+            "state" : "missing"
+          }
+        ],
+        "name" : "Train set",
+        "owner" : "Pip",
+        "profileID" : "C9B2EE22-17D9-45FA-9836-9D760B4C1D18"
+      },
+      {
+        "id" : "40BF3791-CC97-478F-83C4-E41C09F20713",
+        "items" : [
+          {
+            "code" : {
+              "kind" : "makersNumber",
+              "value" : "1"
+            },
+            "id" : "CBE58252-BF4A-4E4C-92CC-D91D0112F593",
+            "name" : "Sticker 1",
+            "picture" : {
+              "added" : 820282401.883312,
+              "from" : "yourPhoto",
+              "id" : "D2D90439-7952-4A37-A2F7-A8132EA449FA"
+            },
+            "state" : "have"
+          },
+          {
+            "code" : {
+              "kind" : "makersNumber",
+              "value" : "2"
+            },
+            "id" : "909435C7-5A33-4C55-BED8-AA76105CBBF8",
+            "name" : "Sticker 2",
+            "state" : "have"
+          },
+          {
+            "code" : {
+              "kind" : "makersNumber",
+              "value" : "3"
+            },
+            "id" : "37A0ECD7-666B-4D05-A4D0-2261465DEA93",
+            "name" : "Sticker 3",
+            "state" : "have"
+          },
+          {
+            "code" : {
+              "kind" : "makersNumber",
+              "value" : "4"
+            },
+            "id" : "5D3EB159-37A7-4F4D-88F1-57C5CEE56766",
+            "name" : "Sticker 4",
+            "picture" : {
+              "added" : 820282401.88332,
+              "from" : "yourPhoto",
+              "id" : "A49F603E-C889-49CA-95BE-8BEF2E3CB775"
+            },
+            "state" : "missing"
+          },
+          {
+            "code" : {
+              "kind" : "makersNumber",
+              "value" : "5"
+            },
+            "id" : "13F4FAC8-5088-46FC-923D-FAF5DBCA5502",
+            "name" : "Sticker 5",
+            "state" : "have"
+          },
+          {
+            "code" : {
+              "kind" : "makersNumber",
+              "value" : "6"
+            },
+            "id" : "804B45C6-B0DC-431F-B526-8B465ED54DE1",
+            "name" : "Sticker 6",
+            "state" : "have"
+          },
+          {
+            "code" : {
+              "kind" : "makersNumber",
+              "value" : "7"
+            },
+            "id" : "091924D9-495D-4D82-ADF4-0257D6613EB5",
+            "name" : "Sticker 7",
+            "picture" : {
+              "added" : 820282401.883327,
+              "from" : "yourPhoto",
+              "id" : "1356EC74-29E7-4426-B374-3174E2A23F0D"
+            },
+            "state" : "have"
+          },
+          {
+            "code" : {
+              "kind" : "makersNumber",
+              "value" : "8"
+            },
+            "id" : "509BE661-F6A3-4078-B7C2-2A05865FF265",
+            "name" : "Sticker 8",
+            "state" : "have"
+          },
+          {
+            "code" : {
+              "kind" : "makersNumber",
+              "value" : "9"
+            },
+            "id" : "94958C4E-B038-40A6-8497-88F9595FE5A8",
+            "name" : "Sticker 9",
+            "state" : "missing"
+          },
+          {
+            "code" : {
+              "kind" : "makersNumber",
+              "value" : "10"
+            },
+            "id" : "A82C39FE-F217-4015-B6EC-BB4CAD834E36",
+            "name" : "Sticker 10",
+            "picture" : {
+              "added" : 820282401.883335,
+              "from" : "yourPhoto",
+              "id" : "CD28DA11-8889-4E96-A839-DD1E199E1E27"
+            },
+            "state" : "have"
+          },
+          {
+            "code" : {
+              "kind" : "makersNumber",
+              "value" : "11"
+            },
+            "id" : "3E263CF9-C83A-4158-A758-164D473AA065",
+            "name" : "Sticker 11",
+            "state" : "missing"
+          },
+          {
+            "code" : {
+              "kind" : "makersNumber",
+              "value" : "12"
+            },
+            "id" : "3250193E-8F4E-4D97-8025-2AEAF80BBED5",
+            "name" : "Sticker 12",
+            "state" : "have"
+          }
+        ],
+        "name" : "Bug stickers",
+        "owner" : "Ella",
+        "profileID" : "F78F4A67-47D4-44FE-81FD-7C2F0C9D1137"
+      },
+      {
+        "id" : "49BDCDFF-5324-47BB-8F65-39921F82DD21",
+        "items" : [
+          {
+            "id" : "795CBBCF-5989-479C-8650-45207D06A6B1",
+            "name" : "Limpet shell",
+            "picture" : {
+              "added" : 820282401.883344,
+              "from" : "yourPhoto",
+              "id" : "6EEBD8BF-A950-42F5-948D-1D2D139AE417"
+            },
+            "state" : "have"
+          },
+          {
+            "id" : "C3190403-E9D5-4BD7-A44A-37AE8E87D032",
+            "name" : "Sea glass",
+            "state" : "have"
+          }
+        ],
+        "name" : "Beach finds",
+        "owner" : "Ella",
+        "profileID" : "F78F4A67-47D4-44FE-81FD-7C2F0C9D1137"
+      }
+    ]
+  },
+  "conversations" : {
+    "all" : [
+
+    ],
+    "familyTaken" : [
+
+    ],
+    "picksUp" : true,
+    "tidying" : {
+      "mode" : "askMe",
+      "tallies" : {
+
+      }
+    }
+  },
+  "due" : {
+    "265E3C6A-B12D-4FB9-A67D-3BA33DD5AA4A" : {
+      "amountsID" : "85A5C55A-115A-45FB-BBFE-3F8884CA211A",
+      "kind" : "bill",
+      "people" : [
+
+      ]
+    },
+    "2EC793E6-C991-4D70-9CAD-B556B3D8612A" : {
+      "kind" : "mot",
+      "people" : [
+
+      ]
+    },
+    "42ED73E2-EA68-4D05-8729-92D2B17B01DF" : {
+      "amountsID" : "8A06BB40-E30A-48BF-8272-3452609C1169",
+      "kind" : "subscription",
+      "onStatement" : "apple bill",
+      "people" : [
+
+      ],
+      "service" : "iCloud storage"
+    },
+    "550D9C3C-F5CE-4EE6-8D36-3578A9F32959" : {
+      "amountsID" : "DB2ED8B6-B073-4EED-8DAD-0F7C99199A62",
+      "kind" : "subscription",
+      "people" : [
+
+      ],
+      "service" : "Film service"
+    },
+    "9EDDD23D-652F-466B-8091-A931282AD6A8" : {
+      "kind" : "passport",
+      "people" : [
+        "C9B2EE22-17D9-45FA-9836-9D760B4C1D18"
+      ]
+    }
+  },
+  "dueMissing" : {
+
+  },
+  "eventOwners" : {
+    "entries" : [
+
+    ]
+  },
+  "eventOwnersMissing" : {
+
+  },
+  "extraSupport" : {
+    "asked" : false,
+    "features" : [
+
+    ]
+  },
+  "foodLog" : {
+    "meals" : [
+
+    ]
+  },
+  "gifts" : {
+    "dismissedPrompts" : [
+
+    ],
+    "ideas" : [
+      {
+        "addedAt" : 820282401.882782,
+        "id" : "A81771B7-2687-40DB-B31B-D9052B7D508D",
+        "occasion" : {
+          "birthday" : {
+
+          }
+        },
+        "personID" : "7E6199C5-C90D-4D39-8EE4-221B43274AA6",
+        "pricePence" : 1299,
+        "source" : "typed",
+        "status" : {
+          "idea" : {
+
+          }
+        },
+        "what" : "Dinosaur torch"
+      },
+      {
+        "addedAt" : 820282401.882785,
+        "colour" : "Blue",
+        "id" : "8C56E617-34FF-412B-A229-24EA764125F7",
+        "personID" : "7E6199C5-C90D-4D39-8EE4-221B43274AA6",
+        "source" : "typed",
+        "status" : {
+          "idea" : {
+
+          }
+        },
+        "what" : "Swimming goggles"
+      },
+      {
+        "addedAt" : 820282401.882786,
+        "id" : "0EAC99FE-4774-4458-9809-B2CADB893607",
+        "occasion" : {
+          "christmas" : {
+
+          }
+        },
+        "personID" : "7222424C-7EF6-47C2-AD8A-5E0D159E1BF5",
+        "source" : "typed",
+        "status" : {
+          "idea" : {
+
+          }
+        },
+        "what" : "Bird feeder"
+      }
+    ],
+    "people" : [
+      {
+        "id" : "7E6199C5-C90D-4D39-8EE4-221B43274AA6",
+        "likes" : [
+
+        ],
+        "name" : "Pip",
+        "profileID" : "C9B2EE22-17D9-45FA-9836-9D760B4C1D18"
+      },
+      {
+        "id" : "7222424C-7EF6-47C2-AD8A-5E0D159E1BF5",
+        "likes" : [
+
+        ],
+        "name" : "Gran"
+      }
+    ]
+  },
+  "handledMailIDs" : [
+
+  ],
+  "healthPlan" : {
+    "goal" : "lose",
+    "lowest" : 54.8,
+    "numbersHidden" : false,
+    "otherAdults" : [
+
+    ],
+    "paused" : false,
+    "reviewAt" : 1080,
+    "reviewDay" : 1,
+    "reviewNudge" : false,
+    "strengthKinds" : [
+
+    ],
+    "targets" : {
+      "minutes" : 90,
+      "strengthDays" : 1,
+      "workouts" : 3
+    },
+    "usesGoalInMealPlans" : false
+  },
+  "hiddenCalendars" : {
+    "hidden" : {
+
+    },
+    "shownAgain" : [
+
+    ],
+    "toTell" : [
+
+    ]
+  },
+  "homeAssistantHost" : "",
+  "homeAssistantToken" : "",
+  "homeLayout" : {
+    "hidden" : [
+
+    ],
+    "order" : [
+
+    ],
+    "pinned" : [
+
+    ]
+  },
+  "ledger" : [
+
+  ],
+  "localConnectorEnabled" : false,
+  "madeByAI" : {
+    "agreed" : [
+
+    ],
+    "decisions" : {
+
+    },
+    "items" : [
+
+    ],
+    "refused" : [
+
+    ]
+  },
+  "meals" : {
+    "cupboard" : [
+
+    ],
+    "eaten" : [
+
+    ],
+    "eatsElsewhere" : [
+
+    ],
+    "evenings" : {
+
+    },
+    "labels" : [
+
+    ],
+    "list" : {
+      "items" : [
+
+      ]
+    },
+    "outsideLists" : [
+
+    ],
+    "plan" : [
+      {
+        "day" : "2026-12-30",
+        "dishes" : [
+          {
+            "eaters" : [
+              "F78F4A67-47D4-44FE-81FD-7C2F0C9D1137",
+              "C9B2EE22-17D9-45FA-9836-9D760B4C1D18"
+            ],
+            "id" : "835A5C85-FDA7-4DCC-BF2A-076251724C61",
+            "portions" : {
+
+            },
+            "swaps" : [
+
+            ],
+            "title" : "Porridge"
+          }
+        ],
+        "slot" : "breakfast"
+      },
+      {
+        "day" : "2026-12-30",
+        "dishes" : [
+          {
+            "eaters" : [
+              "C9B2EE22-17D9-45FA-9836-9D760B4C1D18"
+            ],
+            "id" : "E8E27A5E-0D9D-47E4-85F7-410C900FCDDE",
+            "portions" : {
+
+            },
+            "swaps" : [
+
+            ],
+            "title" : "Packed lunch"
+          }
+        ],
+        "slot" : "lunch"
+      },
+      {
+        "day" : "2026-12-30",
+        "dishes" : [
+          {
+            "eaters" : [
+              "FD8E0252-5729-44E0-A11F-3741D661E579",
+              "F78F4A67-47D4-44FE-81FD-7C2F0C9D1137",
+              "C9B2EE22-17D9-45FA-9836-9D760B4C1D18"
+            ],
+            "id" : "DF7FFA7A-188E-4B0C-9E85-CAB46309A329",
+            "portions" : {
+
+            },
+            "swaps" : [
+
+            ],
+            "title" : "Cottage pie"
+          },
+          {
+            "eaters" : [
+              "FD8E0252-5729-44E0-A11F-3741D661E579"
+            ],
+            "id" : "93D140E1-DD26-40F1-9D21-30FDC07D7AE2",
+            "portions" : {
+
+            },
+            "recipeID" : "013FC5A5-E050-47D3-9444-20C9A3AC678C",
+            "swaps" : [
+
+            ],
+            "title" : "Chicken curry"
+          }
+        ],
+        "slot" : "dinner"
+      }
+    ],
+    "portions" : {
+      "sizes" : {
+
+      }
+    },
+    "priceChecks" : {
+      "on" : false
+    },
+    "prices" : [
+
+    ],
+    "recipes" : [
+      {
+        "createdAt" : 820282401.98542,
+        "id" : "013FC5A5-E050-47D3-9444-20C9A3AC678C",
+        "ingredients" : [
+          {
+            "amount" : 600,
+            "id" : "86C793D8-C5FF-42CF-8F8C-58E0DB628BE6",
+            "name" : "chicken breast",
+            "unit" : "g"
+          },
+          {
+            "amount" : 300,
+            "id" : "D08DA22A-074C-4D6C-8029-9F3352DD80D8",
+            "name" : "rice",
+            "unit" : "g"
+          },
+          {
+            "amount" : 2,
+            "id" : "2E7B0F9D-43F4-4967-B30C-DF61DC8E4A32",
+            "name" : "onion",
+            "unit" : ""
+          },
+          {
+            "amount" : 200,
+            "id" : "63EC9D77-F6FD-4B7C-B663-024D8621DECB",
+            "name" : "peas",
+            "unit" : "g"
+          }
+        ],
+        "serves" : 4,
+        "source" : "you",
+        "steps" : [
+
+        ],
+        "tags" : [
+
+        ],
+        "title" : "Chicken curry"
+      }
+    ],
+    "shops" : {
+      "rules" : [
+
+      ],
+      "shops" : [
+
+      ]
+    },
+    "tracking" : {
+
+    }
+  },
+  "memory" : [
+
+  ],
+  "moneyMonths" : {
+    "budgets" : {
+
+    },
+    "parts" : [
+
+    ],
+    "salts" : [
+
+    ],
+    "settled" : [
+
+    ],
+    "sorted" : {
+
+    }
+  },
+  "movement" : {
+    "standDays" : [
+      3,
+      4,
+      2,
+      6,
+      5
+    ],
+    "standEvery" : 60,
+    "standFrom" : 600,
+    "standReminders" : false,
+    "standUntil" : 1020,
+    "walkAt" : 900,
+    "walkNudge" : false
+  },
+  "nudgeHistory" : {
+    "scheduled" : {
+
+    }
+  },
+  "nudges" : {
+    "bills" : false,
+    "birthday" : false,
+    "choresOverdue" : false,
+    "leaveBy" : false,
+    "newClash" : false
+  },
+  "onlyMe" : {
+    "calendars" : [
+
+    ],
+    "marks" : [
+
+    ],
+    "showsBusy" : true
+  },
+  "outings" : {
+    "declined" : [
+
+    ],
+    "mayAskWhatWasNoticed" : false,
+    "outings" : [
+      {
+        "asked" : true,
+        "day" : "2026-12-21",
+        "goAgain" : true,
+        "id" : "BC5A9BDC-E0A5-4E9A-8A6C-F6BA3FCF915B",
+        "place" : {
+          "kind" : "castle",
+          "name" : "Hilltop Castle"
+        },
+        "ratings" : {
+          "C9B2EE22-17D9-45FA-9836-9D760B4C1D18" : "loved",
+          "FD8E0252-5729-44E0-A11F-3741D661E579" : "fine"
+        },
+        "who" : [
+          "FD8E0252-5729-44E0-A11F-3741D661E579",
+          "F78F4A67-47D4-44FE-81FD-7C2F0C9D1137",
+          "C9B2EE22-17D9-45FA-9836-9D760B4C1D18"
+        ]
+      },
+      {
+        "asked" : false,
+        "day" : "2026-12-28",
+        "id" : "4F67407C-F6B5-43F8-A55B-3CA5F3D4670B",
+        "place" : {
+          "kind" : "farm",
+          "name" : "Riverside Farm"
+        },
+        "ratings" : {
+
+        },
+        "who" : [
+          "F78F4A67-47D4-44FE-81FD-7C2F0C9D1137",
+          "C9B2EE22-17D9-45FA-9836-9D760B4C1D18"
+        ]
+      }
+    ],
+    "passes" : [
+
+    ]
+  },
+  "personTags" : {
+    "2DF5C01F-5966-48E4-869A-22CFB13F8822" : "Sam",
+    "48339CD6-6D37-40AF-84A1-98CC6B4FC841" : "Ella",
+    "6ABB65B8-98F6-4A96-8652-800483730123" : "Sam",
+    "6D47ED06-7242-412F-9396-22070CECFD14" : "Pip",
+    "BABC54A0-3F80-450E-ADE7-124287766D18" : "Ella",
+    "BD6F5134-FCC7-44F8-865B-B578CD5CBF7D" : "Pip"
+  },
+  "policy" : {
+    "allowedShortcuts" : [
+
+    ],
+    "grants" : {
+      "calendar" : {
+        "access" : "readWrite",
+        "approvals" : {
+
+        },
+        "cloudMayAct" : false,
+        "cloudVisibility" : "none"
+      },
+      "capture" : {
+        "access" : "read",
+        "approvals" : {
+
+        },
+        "cloudMayAct" : false,
+        "cloudVisibility" : "none"
+      },
+      "healthActivity" : {
+        "access" : "off",
+        "approvals" : {
+
+        },
+        "cloudMayAct" : false,
+        "cloudVisibility" : "none"
+      },
+      "healthSteps" : {
+        "access" : "off",
+        "approvals" : {
+
+        },
+        "cloudMayAct" : false,
+        "cloudVisibility" : "none"
+      },
+      "healthWeight" : {
+        "access" : "off",
+        "approvals" : {
+
+        },
+        "cloudMayAct" : false,
+        "cloudVisibility" : "none"
+      },
+      "newStickers" : {
+        "access" : "read",
+        "approvals" : {
+
+        },
+        "cloudMayAct" : false,
+        "cloudVisibility" : "none"
+      },
+      "reminders" : {
+        "access" : "readWrite",
+        "approvals" : {
+
+        },
+        "cloudMayAct" : false,
+        "cloudVisibility" : "none"
+      }
+    },
+    "learning" : {
+
+    }
+  },
+  "profiles" : {
+    "budget" : "any",
+    "homeArea" : "",
+    "owner" : "FD8E0252-5729-44E0-A11F-3741D661E579",
+    "people" : [
+      {
+        "access" : [
+
+        ],
+        "allergies" : [
+
+        ],
+        "alsoCalled" : [
+
+        ],
+        "createdAt" : 820282401.880711,
+        "dislikes" : [
+
+        ],
+        "food" : [
+
+        ],
+        "id" : "FD8E0252-5729-44E0-A11F-3741D661E579",
+        "likes" : [
+
+        ],
+        "memberships" : [
+
+        ],
+        "name" : "Sam",
+        "noKnownAllergies" : false,
+        "notes" : "",
+        "stage" : "adult"
+      },
+      {
+        "access" : [
+
+        ],
+        "allergies" : [
+
+        ],
+        "alsoCalled" : [
+
+        ],
+        "createdAt" : 820282401.880712,
+        "dislikes" : [
+
+        ],
+        "food" : [
+
+        ],
+        "id" : "F78F4A67-47D4-44FE-81FD-7C2F0C9D1137",
+        "likes" : [
+
+        ],
+        "memberships" : [
+
+        ],
+        "name" : "Ella",
+        "noKnownAllergies" : false,
+        "notes" : "",
+        "stage" : "adult"
+      },
+      {
+        "access" : [
+
+        ],
+        "allergies" : [
+
+        ],
+        "alsoCalled" : [
+
+        ],
+        "createdAt" : 820282401.880713,
+        "dislikes" : [
+
+        ],
+        "food" : [
+
+        ],
+        "id" : "C9B2EE22-17D9-45FA-9836-9D760B4C1D18",
+        "likes" : [
+
+        ],
+        "memberships" : [
+
+        ],
+        "name" : "Pip",
+        "noKnownAllergies" : false,
+        "notes" : "",
+        "stage" : "child"
+      }
+    ],
+    "travel" : "hour"
+  },
+  "readAnswersAloud" : false,
+  "removeLocationWhenSharing" : true,
+  "seenHere" : {
+    "ids" : {
+      "bill" : [
+        "42ED73E2-EA68-4D05-8729-92D2B17B01DF",
+        "550D9C3C-F5CE-4EE6-8D36-3578A9F32959",
+        "265E3C6A-B12D-4FB9-A67D-3BA33DD5AA4A",
+        "2EC793E6-C991-4D70-9CAD-B556B3D8612A",
+        "9EDDD23D-652F-466B-8091-A931282AD6A8"
+      ]
+    }
+  },
+  "sharedWithOthers" : [
+
+  ],
+  "shield" : {
+    "checksWithModel" : true,
+    "kinds" : {
+
+    },
+    "words" : [
+
+    ]
+  },
+  "sitSessions" : [
+
+  ],
+  "skills" : [
+
+  ],
+  "stars" : {
+    "awards" : [
+      {
+        "choreID" : "10EB89D0-C0BC-4486-828A-5DE11618FB03",
+        "day" : "2026-12-29",
+        "id" : "21824427-423E-4B1A-B5B0-040C95F0CFBD",
+        "person" : "Pip",
+        "stars" : 3
+      },
+      {
+        "choreID" : "C0BE7C34-4308-4323-B60E-47CE18F5A17B",
+        "day" : "2026-12-29",
+        "id" : "68F3A95F-9D1A-4D18-9FD6-99D39BA09F67",
+        "person" : "Pip",
+        "stars" : 4
+      },
+      {
+        "choreID" : "10EB89D0-C0BC-4486-828A-5DE11618FB03",
+        "day" : "2026-12-28",
+        "id" : "17078E05-1D0C-4365-AF53-3C3752191138",
+        "person" : "Pip",
+        "stars" : 3
+      },
+      {
+        "choreID" : "C0BE7C34-4308-4323-B60E-47CE18F5A17B",
+        "day" : "2026-12-28",
+        "id" : "F2445BF3-4212-4AE7-A08A-5015ED005D47",
+        "person" : "Pip",
+        "stars" : 4
+      },
+      {
+        "choreID" : "10EB89D0-C0BC-4486-828A-5DE11618FB03",
+        "day" : "2026-12-27",
+        "id" : "C8AAFA61-15E0-4117-8D15-9A379DBB13B7",
+        "person" : "Pip",
+        "stars" : 3
+      }
+    ],
+    "carried" : {
+
+    },
+    "goals" : [
+      {
+        "name" : "Cinema trip",
+        "person" : "Pip",
+        "target" : 20
+      }
+    ],
+    "on" : true,
+    "people" : [
+      "Pip"
+    ],
+    "rewards" : [
+      {
+        "id" : "6E51F327-249B-4CA1-A7A2-6C914A1F3B4D",
+        "name" : "Choose the film",
+        "stars" : 5
+      },
+      {
+        "id" : "86557207-D40D-4CB4-A151-454A9EE4A8FE",
+        "name" : "Later bedtime",
+        "person" : "Pip",
+        "stars" : 10
+      },
+      {
+        "id" : "ED328F32-3F40-472D-9686-20C6FC4FCAC9",
+        "name" : "Cinema trip",
+        "stars" : 20
+      }
+    ],
+    "spent" : {
+
+    },
+    "trades" : [
+
+    ],
+    "values" : {
+      "10EB89D0-C0BC-4486-828A-5DE11618FB03" : 3,
+      "C0BE7C34-4308-4323-B60E-47CE18F5A17B" : 4
+    }
+  },
+  "statementReminder" : {
+
+  },
+  "stickers" : {
+    "children" : {
+      "Pip" : {
+        "at" : 820282401.1780001,
+        "needed" : 6,
+        "pathAt" : -978307200,
+        "theme" : "meadow"
+      }
+    },
+    "drawn" : [
+      {
+        "at" : 820282401.177,
+        "drawing" : {
+          "shapes" : [
+            {
+              "fill" : "#5B21B6",
+              "form" : {
+                "path" : {
+                  "_0" : [
+                    {
+                      "move" : {
+                        "_0" : [
+                          30,
+                          60
+                        ]
+                      }
+                    },
+                    {
+                      "bend" : {
+                        "_0" : [
+                          8,
+                          50
+                        ],
+                        "_1" : [
+                          12,
+                          30
+                        ]
+                      }
+                    },
+                    {
+                      "bend" : {
+                        "_0" : [
+                          24,
+                          44
+                        ],
+                        "_1" : [
+                          36,
+                          48
+                        ]
+                      }
+                    },
+                    {
+                      "close" : {
+
+                      }
+                    }
+                  ]
+                }
+              },
+              "lineWidth" : 0
+            },
+            {
+              "fill" : "#5B21B6",
+              "form" : {
+                "path" : {
+                  "_0" : [
+                    {
+                      "move" : {
+                        "_0" : [
+                          70,
+                          60
+                        ]
+                      }
+                    },
+                    {
+                      "bend" : {
+                        "_0" : [
+                          92,
+                          50
+                        ],
+                        "_1" : [
+                          88,
+                          30
+                        ]
+                      }
+                    },
+                    {
+                      "bend" : {
+                        "_0" : [
+                          76,
+                          44
+                        ],
+                        "_1" : [
+                          64,
+                          48
+                        ]
+                      }
+                    },
+                    {
+                      "close" : {
+
+                      }
+                    }
+                  ]
+                }
+              },
+              "lineWidth" : 0
+            },
+            {
+              "fill" : "#7B3FE4",
+              "form" : {
+                "ellipse" : {
+                  "across" : 24,
+                  "centre" : [
+                    50,
+                    66
+                  ],
+                  "down" : 22
+                }
+              },
+              "line" : "#000000",
+              "lineWidth" : 2
+            },
+            {
+              "fill" : "#E9D5FF",
+              "form" : {
+                "ellipse" : {
+                  "across" : 13,
+                  "centre" : [
+                    50,
+                    72
+                  ],
+                  "down" : 14
+                }
+              },
+              "lineWidth" : 0
+            },
+            {
+              "fill" : "#7B3FE4",
+              "form" : {
+                "ellipse" : {
+                  "across" : 18,
+                  "centre" : [
+                    50,
+                    36
+                  ],
+                  "down" : 18
+                }
+              },
+              "line" : "#000000",
+              "lineWidth" : 2
+            },
+            {
+              "fill" : "#FFCC00",
+              "form" : {
+                "polygon" : {
+                  "_0" : [
+                    [
+                      38,
+                      22
+                    ],
+                    [
+                      42,
+                      8
+                    ],
+                    [
+                      47,
+                      19
+                    ]
+                  ]
+                }
+              },
+              "lineWidth" : 0
+            },
+            {
+              "fill" : "#FFCC00",
+              "form" : {
+                "polygon" : {
+                  "_0" : [
+                    [
+                      62,
+                      22
+                    ],
+                    [
+                      58,
+                      8
+                    ],
+                    [
+                      53,
+                      19
+                    ]
+                  ]
+                }
+              },
+              "lineWidth" : 0
+            },
+            {
+              "fill" : "#FFFFFF",
+              "form" : {
+                "ellipse" : {
+                  "across" : 4,
+                  "centre" : [
+                    43,
+                    34
+                  ],
+                  "down" : 4
+                }
+              },
+              "lineWidth" : 0
+            },
+            {
+              "fill" : "#FFFFFF",
+              "form" : {
+                "ellipse" : {
+                  "across" : 4,
+                  "centre" : [
+                    57,
+                    34
+                  ],
+                  "down" : 4
+                }
+              },
+              "lineWidth" : 0
+            },
+            {
+              "fill" : "#000000",
+              "form" : {
+                "ellipse" : {
+                  "across" : 2,
+                  "centre" : [
+                    43,
+                    35
+                  ],
+                  "down" : 2
+                }
+              },
+              "lineWidth" : 0
+            },
+            {
+              "fill" : "#000000",
+              "form" : {
+                "ellipse" : {
+                  "across" : 2,
+                  "centre" : [
+                    57,
+                    35
+                  ],
+                  "down" : 2
+                }
+              },
+              "lineWidth" : 0
+            },
+            {
+              "form" : {
+                "path" : {
+                  "_0" : [
+                    {
+                      "move" : {
+                        "_0" : [
+                          43,
+                          44
+                        ]
+                      }
+                    },
+                    {
+                      "bend" : {
+                        "_0" : [
+                          50,
+                          50
+                        ],
+                        "_1" : [
+                          57,
+                          44
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "line" : "#000000",
+              "lineWidth" : 2
+            }
+          ]
+        },
+        "id" : "0F6133CE-8427-4819-941D-EBCF4AB5A851",
+        "words" : "a purple dragon"
+      }
+    ],
+    "people" : [
+      "Pip"
+    ],
+    "picked" : {
+
+    },
+    "placements" : [
+      {
+        "at" : 820278801.177,
+        "choreID" : "10EB89D0-C0BC-4486-828A-5DE11618FB03",
+        "day" : "2026-12-29",
+        "first" : 820278801.177,
+        "person" : "Pip",
+        "sticker" : "unicorn"
+      },
+      {
+        "at" : 820278801.178,
+        "choreID" : "C0BE7C34-4308-4323-B60E-47CE18F5A17B",
+        "day" : "2026-12-29",
+        "first" : 820278801.178,
+        "person" : "Pip",
+        "sticker" : "octopus"
+      },
+      {
+        "at" : 820278801.1789999,
+        "choreID" : "10EB89D0-C0BC-4486-828A-5DE11618FB03",
+        "day" : "2026-12-28",
+        "first" : 820278801.1789999,
+        "person" : "Pip",
+        "sticker" : "rocket"
+      },
+      {
+        "at" : 820278801.1800001,
+        "choreID" : "C0BE7C34-4308-4323-B60E-47CE18F5A17B",
+        "day" : "2026-12-28",
+        "first" : 820278801.1800001,
+        "person" : "Pip",
+        "sticker" : "unicorn"
+      }
+    ]
+  },
+  "suggestionSkips" : {
+
+  },
+  "travel" : {
+    "apps" : {
+
+    },
+    "marginMinutes" : 5,
+    "start" : "currentLocation",
+    "usualMode" : "driving"
+  },
+  "unreadSections" : [
+
+  ],
+  "unusedPictures" : [
+
+  ],
+  "version" : 1,
+  "visitors" : {
+    "answered" : [
+
+    ],
+    "noteSeen" : false,
+    "people" : [
+      {
+        "allergies" : [
+          {
+            "addedAt" : 820282401.883413,
+            "id" : "7D7453A1-37D0-4E9B-808F-FD4126DE36AE",
+            "text" : "nuts"
+          }
+        ],
+        "avoids" : [
+
+        ],
+        "createdAt" : 820282401.883526,
+        "haveIn" : [
+          {
+            "addedAt" : 820282401.883524,
+            "id" : "B2AB0E2B-C706-495A-96AD-3B5F57E65ABE",
+            "text" : "Oat milk"
+          },
+          {
+            "addedAt" : 820282401.883524,
+            "id" : "7E4CAEB9-B658-440B-BC53-15E94E1324EC",
+            "text" : "Ginger beer"
+          }
+        ],
+        "id" : "83C5A94A-3778-4FBB-82C8-E3A28B4BE674",
+        "kind" : "regular",
+        "likes" : [
+
+        ],
+        "name" : "Auntie Ottilie",
+        "note" : "",
+        "room" : "Spare room",
+        "usualDays" : [
+
+        ],
+        "warmth" : 20.5
+      }
+    ],
+    "visits" : [
+      {
+        "addedAt" : 820282401.883534,
+        "arrives" : 840,
+        "bought" : [
+
+        ],
+        "day" : "2026-12-31",
+        "eating" : [
+
+        ],
+        "id" : "4DF6FAEA-DBC0-456C-A367-A48F243BCEBF",
+        "isPutAway" : false,
+        "isReady" : false,
+        "seenDishes" : [
+
+        ],
+        "visitorID" : "83C5A94A-3778-4FBB-82C8-E3A28B4BE674"
+      }
+    ]
+  },
+  "voice" : {
+    "made" : [
+
+    ],
+    "markCorner" : "topTrailing",
+    "ownManner" : true
+  },
+  "webSearch" : {
+    "day" : "",
+    "kind" : "claude",
+    "nearby" : "nothing",
+    "nearbyFrom" : "home",
+    "perDay" : 20,
+    "perQuestion" : 3,
+    "searchesToday" : 0
+  },
+  "weekCycle" : {
+    "anchor" : "2026-01-05",
+    "names" : [
+      "Week A",
+      "Week B"
+    ],
+    "on" : true
+  }
+}

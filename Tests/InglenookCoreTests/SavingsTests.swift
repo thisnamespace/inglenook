@@ -146,6 +146,27 @@ struct SavingsTests {
         #expect(StatementAccounts.grouped([joint[1], card[0], joint[0], card[1]]).map(Set.init) == [[0, 2], [1, 3]])
     }
 
+    /// Apple takes £10.99 and £4.99 from the Sparrow card each month: two payments, not one that went up.
+    @Test func twoAmountsToOnePayeeAreNotARise() throws {
+        let payments = try Self.card().flatMap { Payment.from($0) }
+        let december = MonthBreakdown.build(payments, month: MoneyMonth(try #require(StatementDay(year: 2026, month: 12, day: 1))))
+        #expect(!december.rises.contains { PaymentKey.payee($0.payee) == PaymentKey.payee("APPLE.COM/BILL") })
+    }
+
+    /// All seven of the household's statements at once are three accounts, though the two cards share a layout
+    /// and days, and Puffin's December came as a PDF (30 Dec 2026, on a simulator: it asked five times).
+    @Test func theHouseholdsSevenStatementsAreThreeAccounts() throws {
+        let sparrow = try Self.card()
+        let household = try ["Joint account December.csv", "Joint account November.csv", "Puffin card December.txt", "Puffin card November.csv"]
+            .map(HouseholdTests.statement)
+        let all = household + sparrow
+        let groups = StatementAccounts.grouped(all).map(Set.init)
+        #expect(groups.count == 3)
+        #expect(groups.contains([0, 1]), "The joint account's two")
+        #expect(groups.contains([2, 3]), "Puffin's spreadsheet and its PDF")
+        #expect(groups.contains(Set(4..<all.count)), "Sparrow's three")
+    }
+
     @Test func manyAreKeptAtOnceAndOnesAlreadyInArePassedOver() throws {
         let river = Self.years(24).enumerated().filter { $0.offset.isMultiple(of: 2) }.map(\.element)
         var kept = MoneyMonths()

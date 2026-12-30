@@ -136,9 +136,17 @@ enum TestHousehold {
     static func save(_ vault: Vault, to file: URL) throws {
         guard Set(people).isSubset(of: vault.profiles.people.map(\.name)), vault.collections.collections.contains(where: { $0.name == "Bug stickers" }),
               BrainKind.allCases.allSatisfy({ vault.brainKey(for: $0) == nil }) else { throw CocoaError(.fileWriteNoPermission) }
+        // No key goes into the repository, even a throwaway one: the pictures' key, the money lock's PIN
+        // check, a device's private key in the family and own-device zones, and a Home Assistant token.
+        var kept = vault
+        kept.pictureKey = nil
+        kept.moneyLock = nil
+        kept.family = nil
+        kept.ownDevices = nil
+        kept.homeAssistantToken = ""
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try encoder.encode(vault).write(to: file, options: .atomic)
+        try encoder.encode(kept).write(to: file, options: .atomic)
         BackupExclusion.exclude(file)
     }
 }
