@@ -28,7 +28,7 @@ public enum OwnAnswers {
         guard let person = known.first ?? profile.map({ GiftPerson(name: $0.name, profileID: $0.id) }) else { return nil }
         let theirs = collections.collections.filter { $0.profileID != nil ? $0.profileID == person.profileID : $0.owner == person.name }
         let gaps = theirs.flatMap { collection in
-            collection.missing(under: asked.budgetPence).map { GiftGap(what: $0.name, pricePence: $0.pricePence, collection: collection.name) }
+            collection.missing(under: asked.budgetPence).map { GiftGap(what: $0.name, pricePence: $0.knownPence, collection: collection.name) }
         }
         let found = GiftPlanner.suggest(for: person, in: gifts, budgetPence: asked.budgetPence, gaps: gaps,
                                         profileLikes: (profile?.likes ?? []).map(\.text))

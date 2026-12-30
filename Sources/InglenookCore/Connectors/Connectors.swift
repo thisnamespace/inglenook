@@ -207,9 +207,9 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [FoodLabels.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .productPictures, name: "Product pictures",
-            reads: "Nothing of yours. With it on, Find pictures and Fix look for a picture of each thing in a collection: by its barcode at Open Products Facts, then on the product's page at a shop or maker. The page is found by Web search. Each site is off until you agree to it by name",
-            writes: "In the vault, on this device only: the pictures you keep, with the site and the day, encrypted and deleted with the thing, and which sites you agreed to",
-            // These two answer by barcode. A shop's site isn't a host here: it is agreed to by name, once, and a
+            reads: "Nothing of yours. With it on, Find pictures, Fix and Check prices look for a picture and the price of each thing in a collection: by its barcode at Open Products Facts, then on the pages of a maker or shop that list the range or are about that one thing. The pages are found by Web search. Each site is off until you agree to it by name",
+            writes: "In the vault, on this device only: the pictures you keep, with the site and the day, encrypted and deleted with the thing, and which sites you agreed to. With the collection: the last few prices seen, each with the site, its page and the day",
+            // These two answer by barcode. A shop's site isn't a host here: it is agreed to by name, and a
             // fetch has a guard of its own for that one host (`Vault.pictureGuard`). A site is sent the address
             // of its own page and nothing else (`ShopAddress.request`). No brain is shown it as a source.
             hosts: [PictureLookUp.host, PictureLookUp.imageHost], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),

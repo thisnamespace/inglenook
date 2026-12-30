@@ -9,8 +9,11 @@ import Foundation
 public enum CollectionSearch {
     /// What the Sent log calls it. It starts as `WebSearch.purpose` does, so "What did you send?" finds it.
     public static let purpose = "Web search for a collection"
-    /// How many things one question asks for the pages of. Each question may run as many searches as Settings allows.
-    public static let pageBatch = 10
+    /// How many things one question asks for the pages of. Each question may run only as many searches as Settings
+    /// allows, three unless it is changed, so ten things to a question left most of them unlooked for.
+    public static let pageBatch = 6
+    /// The most pages of a list one run reads, each with a dozen things or more on it.
+    public static let mostLists = 16
     /// The most things one look-up of a range may add.
     public static let mostNew = 100
     /// The most of what is in a collection that goes with the range's name.
@@ -87,15 +90,21 @@ public enum CollectionSearch {
     public static let rangeInstructions = warning + """
 
 
-    The search names a range of products and lists what is known of it. Work out which range it is and find its \
-    list of products: the maker's own catalogue or shop first, then a large shop. Use as few different sites as you can.
+    The search names a range of products and lists what a family has written down of it. Work out which range it is \
+    and find its own list of products: the maker's own catalogue or shop first, then a large shop. The names in the \
+    list may be misspelt, misheard or incomplete, so never search for them as they are written: search for the range \
+    and its list of products, and match them to that.
     When you have finished searching, reply with these lines and nothing else, citing the page for each:
     RANGE|the range's full name|the full URL of the page that lists it
-    For each thing in the search that a page shows, with the number it has in the search:
+    For each other page that lists many of the range's products with their pictures, up to eight, the maker's first \
+    and then one or two large shops:
+    LIST|the full URL of the page
+    For each thing in the search that you can tell is one of the range's products, with the number it has in the search:
     NAME|that number|its full right name as the page writes it|the maker's own number for it, or none|the full URL of the page about it
     Then for each other product in the range, up to \(mostNew):
     ITEM|its full name as the page writes it|the maker's own number for it, or none|the full URL of the page about it
     For example:
+    LIST|https://www.example.com/shop/carts
     NAME|2|Acorn Cart|4101|https://www.example.com/shop/acorn-cart
     Give only names, numbers and pages you found in this search, never from memory. If a page doesn't show the \
     maker's number beside the name, write none. Prefer the page about that one product to a page that lists many.
@@ -104,12 +113,17 @@ public enum CollectionSearch {
     public static let pageInstructions = warning + """
 
 
-    For each product in the search, find the page about that one product: the maker's own site first, then a large \
-    shop. Use as few different sites as you can, and the same site for all of them if it has them.
-    When you have finished searching, reply with these lines and nothing else, up to three for each product, best \
-    first, with the number the product has in the search:
+    For each product in the search, find the page about that one product. Start with a page that lists the whole range, \
+    at the maker's own site or a large shop, since it leads to many of them at once. Then look for the ones still \
+    missing by name and maker's number.
+    When you have finished searching, reply with these lines and nothing else. First each page that lists many of the \
+    range's products with their pictures, up to four:
+    LIST|the full URL of the page
+    Then up to three lines for each product, best first, from two or more different sites when you can, since a shop \
+    may not answer. Give the number the product has in the search:
     PAGE|that number|the full URL of the page about it
     For example:
+    LIST|https://www.example.com/shop/carts
     PAGE|2|https://www.example.com/shop/acorn-cart
     Give only pages you found in this search. Leave a product out if you found no page about it.
     """
@@ -133,8 +147,20 @@ public enum CollectionSearch {
         public var known: [CollectionItem.ID: Found] = [:]
         /// The rest of the range.
         public var others: [Found] = []
+        /// The pages that list many of them, the maker's first.
+        public var lists: [URL] = []
 
         public var isEmpty: Bool { known.isEmpty && others.isEmpty }
+
+        /// Those pages, and any other given for several things.
+        public var allLists: [URL] {
+            var uses: [URL: Int] = [:]
+            let all = known.values.map(\.page) + others.map(\.page)
+            for page in all { uses[page, default: 0] += 1 }
+            var found = lists
+            for page in all where uses[page] ?? 0 > 1 && !found.contains(page) { found.append(page) }
+            return found
+        }
     }
 
     /// The RANGE, NAME and ITEM lines, and nothing else in the reply. One is kept only with a page the search
@@ -154,7 +180,8 @@ public enum CollectionSearch {
             }
             return Found(name: name, number: shown, page: page)
         }
-        for parts in lines(reply.text, ["RANGE", "NAME", "ITEM"]) {
+        finds.lists = lists(from: reply)
+        for parts in lines(reply.text, ["RANGE", "LIST", "NAME", "ITEM"]) {
             switch parts[0] {
             case "RANGE" where parts.count >= 3 && finds.range == nil:
                 guard let page = Self.page(parts[2], in: reply) else { continue }
@@ -183,13 +210,36 @@ public enum CollectionSearch {
         return finds
     }
 
-    /// The PAGE lines: up to three pages for each thing, best first.
-    public static func pages(from reply: WebSearch.Reply, asked: [Asked]) -> [CollectionItem.ID: [URL]] {
+    /// The RANGE and LIST lines: pages with many of the range on them.
+    public static func lists(from reply: WebSearch.Reply) -> [URL] {
+        var found: [URL] = []
+        for parts in lines(reply.text, ["RANGE", "LIST", "NAME", "ITEM", "PAGE"]) {
+            guard let address = parts[0] == "RANGE" && parts.count >= 3 ? parts[2] : parts[0] == "LIST" && parts.count >= 2 ? parts[1] : nil,
+                  let page = Self.page(address, in: reply), !found.contains(page) else { continue }
+            found.append(page)
+        }
+        return Array(found.prefix(8))
+    }
+
+    /// The PAGE lines: up to three pages for each thing, best first. Then any other page the search returned whose
+    /// own address has the thing's name or number in it, which the reply left out.
+    public static func pages(from reply: WebSearch.Reply, asked: [Asked], range: String? = nil) -> [CollectionItem.ID: [URL]] {
         var pages: [CollectionItem.ID: [URL]] = [:]
-        for parts in lines(reply.text, ["PAGE"]) where parts.count >= 3 {
+        for parts in lines(reply.text, ["LIST", "PAGE"]) where parts.count >= 3 && parts[0] == "PAGE" {
             guard let place = Int(parts[1]), asked.indices.contains(place - 1), let page = Self.page(parts[2], in: reply) else { continue }
             let id = asked[place - 1].id
             if pages[id, default: []].count < 3, pages[id]?.contains(page) != true { pages[id, default: []].append(page) }
+        }
+        let returned = Set(reply.pages.keys.compactMap(ShopAddress.page)).sorted { $0.absoluteString < $1.absoluteString }
+            .map { (url: $0, words: RangeWords.set($0.path), codes: ShopList.codes(in: $0.path)) }
+        let about = Set(RangeWords.list(range ?? ""))
+        for one in asked {
+            let own = Set(RangeWords.own(one.name, without: about)), code = one.code.map(NumberCheck.bare)
+            guard own.count > 1 || code != nil else { continue }
+            for page in returned where pages[one.id, default: []].count < 4 && pages[one.id]?.contains(page.url) != true {
+                let isNamed = own.count > 1 && own.isSubset(of: page.words) && page.words.subtracting(own).subtracting(about).count <= 6
+                if isNamed || code.map(page.codes.contains) == true { pages[one.id, default: []].append(page.url) }
+            }
         }
         return pages
     }
@@ -198,13 +248,24 @@ public enum CollectionSearch {
     /// nothing can be added to one. Gemini names only the site it found, so there it is a page on that site,
     /// without anything after a "?".
     static func page(_ text: String, in reply: WebSearch.Reply) -> URL? {
-        guard let written = ShopAddress.safe(text), let host = written.host else { return nil }
+        guard let written = ShopAddress.page(text), let host = written.host else { return nil }
         let key = WebSearch.pageKey(written.absoluteString)
         let known = Array(reply.pages.keys) + reply.citations.filter { !$0.siteOnly }.map(\.url)
-        if let returned = known.filter({ WebSearch.pageKey($0) == key }).min() { return ShopAddress.safe(returned) }
+        let returned = known.filter { WebSearch.pageKey($0) == key }.sorted()
+        // Where a shop tells its things apart after the "?", as in "product.php?id=12", that part has to be the same.
+        let wanted = query(written.absoluteString)
+        if let one = returned.first(where: { query($0) == wanted }) ?? returned.first { return ShopAddress.page(one) }
         guard reply.sites.contains(WebSearch.bareHost(host)), var parts = URLComponents(url: written, resolvingAgainstBaseURL: false) else { return nil }
         parts.query = nil
         return parts.url
+    }
+
+    /// What is after the "?" without what only says where a visitor came from.
+    private static func query(_ address: String) -> [String] {
+        (URLComponents(string: address)?.queryItems ?? []).filter { item in
+            let name = item.name.lowercased()
+            return !name.hasPrefix("utm_") && !["ref", "gclid", "fbclid", "msclkid", "srsltid", "source", "variant"].contains(name)
+        }.map { "\($0.name)=\($0.value ?? "")" }.sorted()
     }
 
     /// Each line of these kinds, in parts. Claude splits its words round each citation, so a line may run on

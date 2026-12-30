@@ -18,7 +18,8 @@ import Crypto
 // in Ask and not yet sent; a form being filled in (an event, a reminder or chore, a recipe); Capture's
 // drafts not yet added or skipped (`KeptCapture`), never the picture or the text; and the meal week
 // being planned, with the dish or swap open; and the set-up question on screen, with a name typed
-// and not yet added. What was typed is the family's own words, so
+// and not yet added; and what Fix or Find pictures had found for a collection (`KeptCollectionJob`), whose
+// pictures are sealed files of their own. What was typed is the family's own words, so
 // it is only ever in the vault (rule 10). The conversation in Ask is kept apart from this, for as
 // long as Settings says: see `KeptThread`.
 //
@@ -45,10 +46,12 @@ public struct KeptPlace: Codable, Sendable, Equatable {
     public var setUp: SetUpPlace?
     /// The Capture sheet's drafts not yet added or skipped.
     public var capture: KeptCapture?
+    /// What Fix or Find pictures had found and nobody had looked through.
+    public var collectionJob: KeptCollectionJob?
 
     public init(savedAt: Date, cleanUp: CleanUpPlace? = nil, scanKey: Data? = nil, askDraft: String? = nil,
                 form: KeptForm? = nil, mealWeek: MealWeekPlace? = nil, setUp: SetUpPlace? = nil,
-                capture: KeptCapture? = nil) {
+                capture: KeptCapture? = nil, collectionJob: KeptCollectionJob? = nil) {
         self.savedAt = savedAt
         self.cleanUp = cleanUp
         self.scanKey = scanKey
@@ -57,9 +60,10 @@ public struct KeptPlace: Codable, Sendable, Equatable {
         self.mealWeek = mealWeek
         self.setUp = setUp
         self.capture = capture
+        self.collectionJob = collectionJob
     }
 
-    enum CodingKeys: String, CodingKey { case savedAt, cleanUp, scanKey, askDraft, form, mealWeek, setUp, capture }
+    enum CodingKeys: String, CodingKey { case savedAt, cleanUp, scanKey, askDraft, form, mealWeek, setUp, capture, collectionJob }
 
     /// Each part on its own: one this build can't read, such as a form a later version added, is
     /// dropped and the rest kept. A place kept before a part existed opens without it.
@@ -73,6 +77,7 @@ public struct KeptPlace: Codable, Sendable, Equatable {
         mealWeek = try? c.decodeIfPresent(MealWeekPlace.self, forKey: .mealWeek)
         setUp = try? c.decodeIfPresent(SetUpPlace.self, forKey: .setUp)
         capture = try? c.decodeIfPresent(KeptCapture.self, forKey: .capture)
+        collectionJob = try? c.decodeIfPresent(KeptCollectionJob.self, forKey: .collectionJob)
     }
 
     /// True once a day has passed, or when the date is well in the future, which only a wrong clock gives.
@@ -82,7 +87,7 @@ public struct KeptPlace: Codable, Sendable, Equatable {
     }
 
     public var isEmpty: Bool {
-        cleanUp == nil && askDraft == nil && form == nil && mealWeek == nil && setUp == nil && capture == nil
+        cleanUp == nil && askDraft == nil && form == nil && mealWeek == nil && setUp == nil && capture == nil && collectionJob == nil
     }
 
     /// The question to keep for Ask as Inglenook locks: what is typed in the field, or, with nothing
@@ -130,6 +135,7 @@ public struct KeptPlace: Codable, Sendable, Equatable {
         if let capture { lines.append(capture.listing) }
         if let mealWeek { lines.append(mealWeek.listing) }
         if let setUp { lines.append(setUp.listing) }
+        if let collectionJob { lines.append(collectionJob.listing) }
         return lines
     }
 

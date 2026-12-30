@@ -1,7 +1,7 @@
 import Foundation
 
 // The sites a collection's pictures may come from (asked for by Michael, 30 Dec 2026): each is a public look-up
-// of its own, off until the person agrees to it by name on a sheet, once. Kept in the vault, listed under
+// of its own, off until the person agrees to it by name on a sheet. Kept in the vault, listed under
 // Settings, Connections, Product pictures, to switch off or forget. This device's own: a copy never carries it.
 
 public struct PictureSites: Codable, Sendable, Hashable {
@@ -55,6 +55,8 @@ public struct PictureSites: Codable, Sendable, Hashable {
     public struct Offer: Sendable, Hashable, Identifiable {
         public let site: String
         public let things: Int
+        /// One of the fewest that between them have a page for everything, so it is ticked ready to agree to.
+        public var isBest = false
         public var id: String { site }
         /// "Up to 14 pictures".
         public var words: String { "Up to \(things) \(things == 1 ? "picture" : "pictures")" }
@@ -63,12 +65,30 @@ public struct PictureSites: Codable, Sendable, Hashable {
     static let mostOffered = 8
 
     /// The sites not decided yet that could have a picture none of the agreed ones might, the most useful first.
-    public func offers(for pages: [CollectionItem.ID: [URL]]) -> [Offer] {
-        var things: [String: Int] = [:]
-        for found in pages.values where !found.contains(where: allows) {
-            for site in Set(found.filter { !isDecided($0) }.map(ShopAddress.site(of:))) { things[site, default: 0] += 1 }
+    /// - Parameters:
+    ///   - lists: pages with many of the range on them, which could have any of `wanting` things.
+    ///   - refusing: sites that wouldn't answer in this run, so what they have is still to find elsewhere.
+    public func offers(for pages: [CollectionItem.ID: [URL]], lists: [URL] = [], wanting: Int = 0, refusing: Set<String> = []) -> [Offer] {
+        func isOpen(_ url: URL) -> Bool { allows(url) && !refusing.contains(ShopAddress.site(of: url)) }
+        var things: [String: Set<CollectionItem.ID>] = [:]
+        for (id, found) in pages where !found.contains(where: isOpen) {
+            for site in Set(found.filter { !isDecided($0) }.map(ShopAddress.site(of:))) { things[site, default: []].insert(id) }
         }
-        return Array(things.map { Offer(site: $0.key, things: $0.value) }.sorted { ($1.things, $0.site) < ($0.things, $1.site) }.prefix(Self.mostOffered))
+        var count = things.mapValues(\.count)
+        // A list is worth a site of its own only while none of them can be read.
+        let listing = wanting > 0 && !lists.contains(where: isOpen) ? Set(lists.filter { !isDecided($0) }.map(ShopAddress.site(of:))) : []
+        for site in listing { count[site] = max(count[site] ?? 0, wanting) }
+        // The fewest that cover the most: the first list's site, then whichever adds the most each time.
+        var best = Set(lists.first.map { [ShopAddress.site(of: $0)] } ?? []).intersection(listing)
+        var left = things.values.reduce(into: Set<CollectionItem.ID>()) { $0.formUnion($1) }
+        for site in best { left.subtract(things[site] ?? []) }
+        while let next = things.filter({ !best.contains($0.key) && !$0.value.isDisjoint(with: left) })
+            .max(by: { ($0.value.intersection(left).count, $1.key) < ($1.value.intersection(left).count, $0.key) }) {
+            best.insert(next.key)
+            left.subtract(next.value)
+        }
+        return Array(count.map { Offer(site: $0.key, things: $0.value, isBest: best.contains($0.key)) }
+            .sorted { ($1.isBest ? 1 : 0, $1.things, $0.site) < ($0.isBest ? 1 : 0, $0.things, $1.site) }.prefix(Self.mostOffered))
     }
 
     /// Whether a sheet is worth showing.
