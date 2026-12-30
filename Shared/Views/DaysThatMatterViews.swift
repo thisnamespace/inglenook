@@ -35,6 +35,22 @@ struct DaysThatMatterSection: View {
             }
             .lookRows()
         }
+        let occasions = model.occasionsToSort
+        if !occasions.isEmpty {
+            Section {
+                ForEach(occasions.prefix(2)) { occasion in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(Occasions.line(occasion, now: Date(), calendar: .current)).fixedSize(horizontal: false, vertical: true)
+                        Button("Sorted") { model.update { $0.daysThatMatter.sort(occasion, now: Date()) } }
+                            .buttonStyle(.borderless)
+                            .accessibilityHint("\(occasion.title) isn't said again this time")
+                    }
+                }
+            } header: {
+                SectionHeader("Coming up to get ready for")
+            }
+            .lookRows()
+        }
         if !visits.isEmpty {
             Section {
                 ForEach(visits.prefix(2)) { visit in

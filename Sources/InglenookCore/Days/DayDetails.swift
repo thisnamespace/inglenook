@@ -180,7 +180,7 @@ public enum DayDetailsReader {
                 break
             }
         }
-        if !found.contains(where: { $0.kind == .pay }), let price = price(in: line) { found.append((.pay, [price])) }
+        if !found.contains(where: { $0.kind == .pay }), let price = Self.price(in: line) { found.append((.pay, [price])) }
         return found
     }
 

@@ -28,6 +28,32 @@ extension AppModel {
         }
     }
 
+    // MARK: Occasions
+
+    /// Reads three weeks for the days with something to get ready long before. Held in memory, as the week is.
+    func readOccasions(now: Date = Date()) {
+        guard state == .unlocked, vault.policy.allows(.read, on: .calendar), !systemRefusesCalendars,
+              let end = Calendar.current.date(byAdding: .day, value: Occasions.readAhead, to: now) else {
+            dayDesk.occasions = []
+            dayDesk.occasionsForOthers = []
+            return
+        }
+        let birthdays = sources.birthdayCalendarIDs()
+        dayDesk.occasions = events(from: now, to: end).filter { Occasions.kind(of: $0, birthdayCalendarIDs: birthdays) != nil }
+        dayDesk.occasionsForOthers = eventsForOthers(from: now, to: end).filter { Occasions.kind(of: $0, birthdayCalendarIDs: birthdays) != nil }
+    }
+
+    /// The ones to act on now. A birthday of someone with gift ideas is said by those instead (`giftPrompt`).
+    var occasionsToSort: [Occasion] {
+        let birthdays = sources.birthdayCalendarIDs()
+        let others = dayDesk.occasions.filter { event in
+            guard NudgeBuilder.isBirthday(event, birthdayCalendarIDs: birthdays),
+                  let name = CalendarBirthday(title: event.title, date: event.start).personName else { return true }
+            return vault.gifts.people(named: name).isEmpty
+        }
+        return Occasions.toSort(others, birthdayCalendarIDs: birthdays, settled: Set(vault.daysThatMatter.sorted.keys), now: Date(), calendar: .current)
+    }
+
     // MARK: For a sitter
 
     var sitterPage: SitterPage {

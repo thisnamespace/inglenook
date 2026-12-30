@@ -71,10 +71,16 @@ enum BackgroundNudges {
         let latest = LockScreenStore.load()
         guard latest.level == settings.level, latest.hour == settings.hour, latest.minute == settings.minute else { return }
         let leaveBy = LeaveByPlanner.times(fromLockScreen: latest.leaveBy, events: events)
+        // Birthdays and the like up to three weeks ahead, never from a calendar that is Only me.
+        let birthdays = Set(store.calendars(for: .event).filter { $0.type == .birthday }.map(\.calendarIdentifier))
+        let far = calendar.date(byAdding: .day, value: Occasions.readAhead, to: now) ?? now
+        let occasions = CalendarReader.events(store: store, from: now, to: far, personTags: [:], hidden: latest.hidden, leavingOut: latest.onlyMe)
+            .filter { Occasions.kind(of: $0, birthdayCalendarIDs: birthdays) != nil }
         await BriefingScheduler.reschedule(
             level: latest.level, hour: latest.hour, minute: latest.minute, events: events, leaveBy: leaveBy,
             weekCycle: latest.weekCycle, calendarsReadable: CalendarReader.allowed, chores: chores,
-            remindersReadable: ReminderReader.allowed, meals: latest.meals, evening: latest.evening ?? .standard, now: now, calendar: calendar)
+            remindersReadable: ReminderReader.allowed, meals: latest.meals, evening: latest.evening ?? .standard, occasions: occasions,
+            birthdayCalendarIDs: birthdays, now: now, calendar: calendar)
     }
 }
 #endif

@@ -12,6 +12,9 @@ final class DayDesk {
     var asks: [CoverAsk] = []
     /// What was just done about one, said once on Home.
     var note: String?
+    /// Birthdays, dress-up days and the like up to three weeks ahead, and the ones others may see (`Occasions`).
+    var occasions: [FamilyEvent] = []
+    var occasionsForOthers: [FamilyEvent] = []
     /// The sitter's sheet, while someone else holds the phone. It takes the place of the whole app (`RootView`).
     var sitter: SitterPage?
 
@@ -20,6 +23,8 @@ final class DayDesk {
         asks = []
         note = nil
         sitter = nil
+        occasions = []
+        occasionsForOthers = []
     }
 }
 

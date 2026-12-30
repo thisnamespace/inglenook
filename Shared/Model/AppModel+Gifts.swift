@@ -9,7 +9,8 @@ extension AppModel {
     var giftPrompt: GiftPrompt? {
         guard state == .unlocked, !vault.gifts.people.isEmpty else { return nil }
         let ids = sources.birthdayCalendarIDs()
-        let birthdays = events.filter { NudgeBuilder.isBirthday($0, birthdayCalendarIDs: ids) }
+        // Three weeks ahead: the week that is held would leave no time to get anything.
+        let birthdays = (dayDesk.occasions + events).filter { NudgeBuilder.isBirthday($0, birthdayCalendarIDs: ids) }
             .map { CalendarBirthday(title: $0.title, date: $0.start) }
         return GiftPrompts.due(vault.gifts, calendarBirthdays: birthdays).first
     }

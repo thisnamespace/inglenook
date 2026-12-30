@@ -19,7 +19,7 @@ public enum ArriveBy {
 
     /// When to be there, or nil when the line doesn't say, or says something that can't be right.
     public static func time(in line: String, start: Date, calendar: Calendar) -> Date? {
-        if let m = CaptureReader.match(before, in: line), let minutes = minutes(m.string(1)), minutes > 0 {
+        if let m = CaptureReader.match(before, in: line), let minutes = Self.minutes(m.string(1)), minutes > 0 {
             return checked(start.addingTimeInterval(-Double(minutes) * 60), start: start)
         }
         guard let m = CaptureReader.match(atClock, in: line), let said = m.string(1),

@@ -26,10 +26,12 @@ enum BriefingScheduler {
     /// - Parameter chores: the reminders read now, for the chores due each day; nil with Reminders off.
     /// - Parameter meals: the meals that may sit outside the lock, for each evening's meal.
     /// - Parameter evening: when the one line about tomorrow comes, if it does (`TomorrowLine`).
+    /// - Parameter occasions: birthdays and the like up to three weeks ahead, for the mornings they are said (`Occasions`).
     /// Each morning made from what was read `now` says when that was, if it is long before it shows.
     static func reschedule(level: BriefingLevel, hour: Int, minute: Int, events: [FamilyEvent], leaveBy: [String: Date] = [:],
                            weekCycle: WeekCycle? = nil, calendarsReadable: Bool = true, chores: [FamilyReminder]? = nil,
-                           remindersReadable: Bool = true, meals: LockScreenMeals? = nil, evening: EveningSettings = .standard, now: Date = Date(),
+                           remindersReadable: Bool = true, meals: LockScreenMeals? = nil, evening: EveningSettings = .standard, occasions: [FamilyEvent] = [],
+                           birthdayCalendarIDs: Set<String> = [], now: Date = Date(),
                            calendar: Calendar = .current) async {
         await cancelAll()
         guard level != .off else { return }
@@ -46,7 +48,8 @@ enum BriefingScheduler {
                                                         leaveBy: leaveBy, weekCycle: weekCycle,
                                                         calendarsReadable: calendarsReadable, chores: chores,
                                                         remindersReadable: remindersReadable, meals: meals,
-                                                        readAt: now, shownAt: fire) else { continue }
+                                                        readAt: now, shownAt: fire, occasions: occasions,
+                                                        birthdayCalendarIDs: birthdayCalendarIDs) else { continue }
             let content = UNMutableNotificationContent()
             content.title = briefing.title
             content.body = briefing.body

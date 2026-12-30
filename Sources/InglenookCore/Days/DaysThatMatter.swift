@@ -13,6 +13,8 @@ public struct DaysThatMatter: Codable, Sendable, Hashable {
     public var morningButton: Bool
     /// What a sitter needs beside the children's profiles (`SitterSheet`).
     public var sitter: SitterSheet
+    /// Occasions said to be sorted, by a one-way hash, with their day, after which each is forgotten.
+    public private(set) var sorted: [String: Date] = [:]
 
     public init(familyCalendar: String? = nil, covers: FamilyCovers = FamilyCovers(), evening: EveningSettings = .standard, morningButton: Bool = false,
                 sitter: SitterSheet = .empty) {
@@ -25,7 +27,7 @@ public struct DaysThatMatter: Codable, Sendable, Hashable {
 
     public static let none = DaysThatMatter()
 
-    enum CodingKeys: String, CodingKey { case familyCalendar, covers, evening, morningButton, sitter }
+    enum CodingKeys: String, CodingKey { case familyCalendar, covers, evening, morningButton, sitter, sorted }
 
     /// Every part may be missing, or be one this version can't read, without losing the rest.
     public init(from decoder: Decoder) throws {
@@ -35,7 +37,15 @@ public struct DaysThatMatter: Codable, Sendable, Hashable {
         evening = (try? c.decodeIfPresent(EveningSettings.self, forKey: .evening)) ?? .standard
         morningButton = (try? c.decodeIfPresent(Bool.self, forKey: .morningButton)) ?? false
         sitter = (try? c.decodeIfPresent(SitterSheet.self, forKey: .sitter)) ?? .empty
+        sorted = (try? c.decodeIfPresent([String: Date].self, forKey: .sorted)) ?? [:]
     }
+
+    public mutating func sort(_ occasion: Occasion, now: Date) {
+        sorted = sorted.filter { $0.value > now.addingTimeInterval(-86_400) }
+        sorted[occasion.id] = occasion.date
+    }
+
+    public mutating func forgetSorted() { sorted = [:] }
 
     /// For a copy opened on another device, where these events have other identifiers. What the family sees stays in
     /// their calendar, as an event like any other.

@@ -57,7 +57,9 @@ enum DaysSeed {
             FamilyEvent(id: "seed-ballet", title: "Ballet", start: at(1, 16, now: now), end: at(1, 17, now: now), calendarID: "seed-family",
                         calendarTitle: "Home", location: "Church hall"),
             FamilyEvent(id: "seed-museum", title: "Science Museum", start: at(3, 10, now: now), end: at(3, 12, now: now), calendarID: "seed-family",
-                        calendarTitle: "Home", location: "Science Museum", notes: "Be there by 09:45")
+                        calendarTitle: "Home", location: "Science Museum", notes: "Be there by 09:45"),
+            FamilyEvent(id: "seed-book", title: "World Book Day", start: at(9, 0, now: now), end: at(9, 23, 59, now: now), isAllDay: true,
+                        calendarID: "seed-family", calendarTitle: "Home")
         ]
     }
 }

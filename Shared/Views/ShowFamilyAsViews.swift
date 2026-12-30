@@ -247,6 +247,15 @@ struct DaysKnownSection: View {
             }
             .lookRows()
         }
+        if !days.sorted.isEmpty {
+            Section {
+                ValueRow("Occasions marked Sorted", value: "\(days.sorted.count)")
+                Button("Clear", role: .destructive) { model.update { $0.daysThatMatter.forgetSorted() } }
+            } footer: {
+                FooterText("Which ones not to say again, never what they are. Each goes after its day.")
+            }
+            .lookRows()
+        }
         if days.familyCalendar != nil || !days.covers.items.isEmpty {
             Section {
                 if days.familyCalendar != nil {

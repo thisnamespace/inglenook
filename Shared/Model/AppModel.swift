@@ -1554,7 +1554,7 @@ final class AppModel {
             level: outside.level, hour: outside.hour, minute: outside.minute, events: eventsForOthers, leaveBy: leaveByTimes,
             weekCycle: outside.weekCycle, calendarsReadable: !systemRefusesCalendars,
             chores: remindersOn ? remindersForOthers : nil, remindersReadable: !systemRefusesReminders, meals: outside.meals,
-            evening: vault.daysThatMatter.evening)
+            evening: vault.daysThatMatter.evening, occasions: dayDesk.occasionsForOthers, birthdayCalendarIDs: sources.birthdayCalendarIDs())
         guard stillOpen(mark) else { return }
         await syncNudges()
     }
@@ -1656,6 +1656,7 @@ final class AppModel {
         await loadReminders()
         guard stillOpen(mark) else { return }
         if syncCovers() { readEvents() }
+        readOccasions()
         await syncBriefing()
         guard stillOpen(mark) else { return }
         await syncCheckIns()

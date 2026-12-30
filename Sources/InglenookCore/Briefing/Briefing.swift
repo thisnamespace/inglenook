@@ -214,11 +214,14 @@ public enum BriefingBuilder {
     /// - Parameter meals: the meals that may sit outside the lock, for the evening's meal.
     /// - Parameter readAt: when the events and reminders were read. With `shownAt`, the moment the
     ///   briefing is shown, a briefing made from what was read long before says so (`isOld`).
+    /// - Parameter occasions: events up to three weeks ahead, for the one morning that is early enough to act on one
+    ///   (`Occasions`).
     public static func build(for day: Date, events: [FamilyEvent], level: BriefingLevel, calendar: Calendar,
                              leaveBy: [String: Date] = [:], weekCycle: WeekCycle? = nil,
                              calendarsReadable: Bool = true, chores: [FamilyReminder]? = nil,
                              remindersReadable: Bool = true, meals: LockScreenMeals? = nil,
-                             readAt: Date? = nil, shownAt: Date? = nil) -> Briefing? {
+                             readAt: Date? = nil, shownAt: Date? = nil, occasions: [FamilyEvent] = [],
+                             birthdayCalendarIDs: Set<String> = []) -> Briefing? {
         guard level != .off else { return nil }
         let start = calendar.startOfDay(for: day)
         guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return nil }
@@ -250,6 +253,9 @@ public enum BriefingBuilder {
         if let ready = DayLines.ready(todays, level: level, calendar: calendar) { extras.insert(ready, at: 0) }
         // Last: a visit booked for tomorrow, with its time and where that came from.
         if let visit = BookedVisits.outside(events, tomorrow: end, level: level, calendar: calendar) { extras.append(visit) }
+        if let occasion = Occasions.outside(on: start, events: occasions, birthdayCalendarIDs: birthdayCalendarIDs, level: level, calendar: calendar) {
+            extras.append(occasion)
+        }
         // Read long before it is shown: say when, so an old list isn't taken for today's.
         let oldRead = isOld(readAt: readAt, shownAt: shownAt) ? readAt : nil
         let after = extras + (oldRead.map { [asOfLine($0, calendar: calendar)] } ?? [])
