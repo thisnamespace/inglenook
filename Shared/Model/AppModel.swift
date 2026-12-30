@@ -40,6 +40,9 @@ final class AppModel {
         /// Every day of a repeating event Inglenook added, by its first day.
         case removeSeries(id: String)
         case removeReminder(id: String)
+        /// An event or a reminder as it was before it was changed.
+        case putBackEvent(DeviceSources.EventBefore)
+        case putBackReminder(DeviceSources.ReminderBefore)
         case reopenReminder(id: String)
         case forgetMemory(id: UUID)
         case removeProfileTag(profile: UUID, field: FamilyProfile.Field, tag: UUID)
@@ -55,14 +58,18 @@ final class AppModel {
         case putHomeBack([HomeCommand])
     }
 
-    /// A change made under "Allow and tell me", shown in Ask with an Undo button.
+    /// A change made under "Allow and tell me", or asked for in the person's own words, shown in Ask with an
+    /// Undo button.
     struct DoneForYou: Identifiable {
         let id = UUID()
         let summary: String
         let undo: UndoStep?
-        let record: ActionRecord.ID
+        /// Its line in Done without asking. Nil when the person asked for it, or said yes.
+        var record: ActionRecord.ID?
         /// Its line under Made by AI, so Undo counts as not wanting it.
         var made: AIMade.ID?
+        /// The person's own words made it, so nothing says it was done without asking.
+        var byWord = false
         let date = Date()
     }
 
@@ -100,6 +107,8 @@ final class AppModel {
         var mentions: [ContextItem] = []
         /// Changes this answer proposed, which wait under it for Confirm or Skip.
         var proposed: [PendingAction.ID] = []
+        /// What was said back before the question a yes answers (`SpokenYes`). Nil when only the tap will do.
+        var readBack: String?
         /// The brain was shown something another person wrote, such as an invitation.
         var sawOthers = false
         /// The answer holds Apple Health's figures, so it is never kept and goes to no other brain.
@@ -842,6 +851,8 @@ final class AppModel {
         vault.keptThread = packKeptThread()
         saveNow()
         AnswerSpeaker.shared.stop()
+        // A yes on coming back isn't for what was asked before.
+        liveOffer?.isCutShort = true
         if leftForegroundAt == nil { leftForegroundAt = ContinuousClock.now }
     }
 
@@ -1900,6 +1911,10 @@ final class AppModel {
         #else
         let way = ThreadWay.talk
         #endif
+        #if os(iOS)
+        // Said over the question, or before the end of it: a yes in it can't have been for that.
+        if HandsFreeCall.shared.wasSaidOver { liveOffer?.isCutShort = true }
+        #endif
         spokenTurn = Task { await say(words, from: way, spoken: true) }
         #if os(iOS)
         HandsFreeCall.shared.cutOff = { [weak self] in self?.dropSpokenTurn() }
@@ -1909,6 +1924,7 @@ final class AppModel {
     private func dropSpokenTurn() {
         spokenTurn?.cancel()
         spokenTurn = nil
+        liveOffer?.isCutShort = true
         if let last = exchanges.last { AnswerSpeaker.shared.silence(last.id) }
     }
 
@@ -1965,12 +1981,17 @@ final class AppModel {
         if handedOver { threadSawOthers = true }
         // In a private chat, what would be kept for good is asked about first.
         if feature == .ask, brain == nil, !handedOver, !keeping, asksBeforeKeeping(asked, exchange: exchange.id, spoken: spoken) { return }
+        // "Add milk to the shopping list": straight on Inglenook's own list, with Undo.
+        if feature == .ask, brain == nil, !handedOver, answerShopping(asked, exchange: exchange.id, spoken: spoken) { return }
         // "Add to Ella's story", "What did Gran say about the beach?": plain code, before any brain could be shown it.
         if feature == .ask, brain == nil, answerStories(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // A child's first, or a question to ask: kept by plain code, before any brain could be shown it.
         if feature == .ask, brain == nil, answerFirsts(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // This person's own books: logged and answered by plain code, before any brain could be told what they read.
         if feature == .ask, brain == nil, answerBooks(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+        // "Add dentist Friday at 9" and "Make it ten": the person's own words, read by plain code, so nothing anyone else
+        // wrote has a part in what they add.
+        if feature == .ask, brain == nil, !handedOver, await answerOwnAdd(asked, exchange: exchange.id, spoken: spoken) { return }
         // The one question about next week, and what this person says to it.
         if feature == .ask, brain == nil, answerNextWeek(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // How the family gets somewhere, and "How are the trains?": no brain is ever told a way.
@@ -2039,6 +2060,8 @@ final class AppModel {
         if holdsForCost(settings, guess: guess, turn: exchange.id, waiting: .question(text, feature: feature, brain: brain, handedOver: handedOver),
                         spoken: spoken) { return }
         let mark = SendMark()
+        // What a change was asked for in is answered by saying it back, so the brain's words aren't read out first.
+        let waitsForQuestion = feature == .ask && !handedOver && SpokenYes.asksForChange(asked)
         do {
             // Earlier turns go only to the brain they were said to: another brain starts afresh.
             // Only words typed or said in Ask are the user's own question: not Siri's, a Shortcut's
@@ -2048,7 +2071,7 @@ final class AppModel {
                               history: history,
                               consentFrom: .ask, mustConfirm: handedOver, typed: feature == .ask && !handedOver,
                               aboutHealth: aboutHealth, aboutBooks: aboutBooks, sendMark: mark, handsUp: handsUp,
-                              progress: { [weak self] words in self?.write(words, for: exchange.id, spoken: spoken) })
+                              progress: { [weak self] words in self?.write(words, for: exchange.id, spoken: spoken, aloud: !waitsForQuestion) })
             } holds: { settings in
                 holdsForCost(settings, guess: guess, turn: exchange.id, waiting: .question(text, feature: feature, brain: settings, handedOver: handedOver),
                              spoken: spoken)
@@ -2061,17 +2084,20 @@ final class AppModel {
                 madeOrWaiting: result.done.count + result.doneForYou.count + result.proposed.count + result.proposedSkills)
             // Locked or started afresh while waiting: the thread is gone, so the answer is dropped too.
             guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
+            let ownReply = result.reply
+            // What the person asked for is said back, and a yes is then enough (`SpokenYes`).
+            if feature == .ask, !handedOver, shown == text { askForYes(in: &result, asked: asked, exchange: exchange.id) }
             exchanges[index].result = result
             exchanges[index].partial = nil
             exchanges[index].costNote = result.spent.uses > 0 ? quietCostLine(settings.kind) : nil
             noteSize(of: exchanges[index])
             // One about their books is told to no brain again, not even as history.
-            if !result.staysHere { conversation.record(question: asked, reply: result.reply, brain: settings.kind, policy: policy, sawHealth: result.sawHealth) }
+            if !result.staysHere { conversation.record(question: asked, reply: ownReply, brain: settings.kind, policy: policy, sawHealth: result.sawHealth) }
             threadTouchedAt = Date()
             // An empty reply is spoken as "No answer.", so a hands-free conversation still hears it end and
             // listens again. A change waiting for a tap is said too (`SpokenAnswer`).
             if spoken || vault.readAnswersAloud {
-                AnswerSpeaker.shared.finish(SpokenAnswer.words(result.reply, waiting: result.proposed.count), of: exchange.id, voice: vault.voice)
+                AnswerSpeaker.shared.finish(SpokenAnswer.words(result.reply, waiting: result.readBack == nil ? result.proposed.count : 0), of: exchange.id, voice: vault.voice)
             }
         } catch {
             guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
@@ -2143,6 +2169,18 @@ final class AppModel {
         exchanges[index].eat = turn
     }
 
+    /// What was made in a turn at the person's own word, each with its Undo.
+    func setDone(_ made: [DoneForYou], for id: Exchange.ID) {
+        guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
+        exchanges[index].result?.doneForYou = made
+    }
+
+    /// What was said back in a turn that plain code answered.
+    func setReadBack(_ question: String, for id: Exchange.ID) {
+        guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
+        exchanges[index].result?.readBack = question
+    }
+
     /// The headlines and podcasts under a turn.
     func setNews(_ turn: NewsTurn, for id: Exchange.ID) {
         guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
@@ -2202,12 +2240,13 @@ final class AppModel {
     func isHere(_ id: Exchange.ID) -> Bool { exchanges.contains { $0.id == id } }
 
     /// The words so far of an answer still being written.
-    private func write(_ words: String, for id: Exchange.ID, spoken: Bool) {
+    /// - Parameter aloud: false where only the end of it will be said.
+    private func write(_ words: String, for id: Exchange.ID, spoken: Bool, aloud: Bool = true) {
         guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }),
               exchanges[index].result == nil, exchanges[index].partial != words else { return }
         exchanges[index].partial = words
         // Read out as it comes too, so a spoken question is answered from the first sentence.
-        if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.follow(words, of: id, voice: vault.voice) }
+        if aloud, spoken || vault.readAnswersAloud { AnswerSpeaker.shared.follow(words, of: id, voice: vault.voice) }
     }
 
     /// Says on screen, and on the dimmed call screen, what is being done.
@@ -2475,7 +2514,8 @@ final class AppModel {
             guard let result = exchange.result, exchange.cost == nil else { return nil }
             var kept = KeptExchange(question: exchange.question, feature: exchange.feature, handedOver: exchange.handedOver,
                                 brain: exchange.brain, pasted: exchange.pasted, reply: result.reply,
-                                done: result.done + result.doneForYou.map(\.summary), refused: result.refused,
+                                // What the person said yes to is in the reply already.
+                                done: result.done + result.doneForYou.filter { !$0.byWord }.map(\.summary), refused: result.refused,
                                 sentTo: result.sentTo, proposed: result.proposed, sawOthers: result.sawOthers,
                                 refusedSources: result.refusedSources.isEmpty ? nil : result.refusedSources,
                                 // Something from an email is left out of what is kept, as Health's figures are.
@@ -2572,6 +2612,8 @@ final class AppModel {
 
     /// The offer a "yes" would answer now (`AppModel+Offers.swift`). In memory only.
     var liveOffer: LiveOffer?
+    /// The screens up that can be talked to, so a yes counts only where its question was asked.
+    @ObservationIgnored var talkPlaces = TalkPlaces()
     /// What goes under a turn about what this person uses (`AppModel+WhatIUse.swift`). In memory only.
     var helpTurn: HelpTurn?
 
@@ -3296,6 +3338,8 @@ final class AppModel {
             case .removeEvent(let id): try sources.removeEvent(id: id)
             case .removeSeries(let id): try sources.removeSeries(id: id)
             case .removeReminder(let id): try sources.deleteReminder(id: id)
+            case .putBackEvent(let before): try sources.putBack(before)
+            case .putBackReminder(let before): try sources.putBack(before)
             case .reopenReminder(let id): try sources.setReminder(id: id, done: false)
             case .forgetMemory(let id): update { $0.memory.removeAll { $0.id == id } }
             case .removeProfileTag(let profile, let field, let tag): update { $0.profiles.removeTag(tag, from: field, for: profile) }
@@ -3323,7 +3367,7 @@ final class AppModel {
             return error.localizedDescription
         }
         undone.insert(item.id)
-        update { $0.markUndone(item.record) }
+        if let record = item.record { update { $0.markUndone(record) } }
         if let made = item.made { decideMade(made, .removed(.notWanted)) }
         Task { await refresh() }
         return "Undone."
@@ -3347,9 +3391,15 @@ final class AppModel {
             let made = try sources.createEvent(action.arguments, personTags: vault.personTags)
             message = made.message
             undo = made.id.map { made.repeats ? .removeSeries(id: $0) : .removeEvent(id: $0) }
-        // Both always wait for a tap, so there is no Undo to offer: the tap was the check.
-        case "calendar.update": message = try sources.updateEvent(action.arguments)
-        case "reminders.update": message = try sources.updateReminder(action.arguments)
+        // Both always wait for a tap or the person's own yes. Only the yes offers Undo: the tap was the check.
+        case "calendar.update":
+            let changed = try sources.updateEvent(action.arguments)
+            message = changed.message
+            undo = changed.before.map { .putBackEvent($0) }
+        case "reminders.update":
+            let changed = try sources.updateReminder(action.arguments)
+            message = changed.message
+            undo = .putBackReminder(changed.before)
         case "calendar.delete":
             let id = action.arguments["eventID"] ?? ""
             let repeats = eventRepeats(id: id)

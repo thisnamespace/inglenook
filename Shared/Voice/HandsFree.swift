@@ -30,6 +30,8 @@ final class HandsFreeCall {
     private(set) var canTalkOver = false
     /// What you said while it did, each up to a pause. Sent as your next turn once it has finished.
     private var queue: [String] = []
+    /// Some of what was just sent was said while Inglenook was still speaking.
+    private(set) var wasSaidOver = false
     /// Something of yours is waiting its turn, for the button to say so.
     var hasQueued: Bool { !queue.isEmpty }
     /// How many of the words heard so far are dealt with already: kept, or not yours.
@@ -214,6 +216,7 @@ final class HandsFreeCall {
         let last = Interruption.after(taken, in: speech.text)
         // Begun over its voice, so some of it may be its own.
         let words = Interruption.joined(queue + [startedOver ? Interruption.kept(last, over: AnswerSpeaker.shared.saying) : last])
+        wasSaidOver = !queue.isEmpty || startedOver
         queue = []
         taken = 0
         startedOver = false

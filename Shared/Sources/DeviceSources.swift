@@ -127,20 +127,55 @@ final class DeviceSources {
     /// The calendar or list a new event or reminder would go in, for its card under "Waiting for
     /// you", chosen as `createEvent` and `createReminder` choose it. Nil for anything else.
     func newItemCollection(_ action: ProposedAction, personTags: [String: String]) -> String? {
+        newItemCalendar(action, personTags: personTags)?.title
+    }
+
+    private func newItemCalendar(_ action: ProposedAction, personTags: [String: String]) -> EKCalendar? {
         switch action.tool {
         case "calendar.create":
             guard calendarAllowed else { return nil }
-            return (calendar(forPerson: action.arguments["person"], personTags: personTags, type: .event)
-                ?? store.defaultCalendarForNewEvents)?.title
+            return calendar(forPerson: action.arguments["person"], personTags: personTags, type: .event)
+                ?? store.defaultCalendarForNewEvents
         case "reminders.create":
             guard remindersAllowed else { return nil }
             if let name = action.arguments["list"],
                let list = store.calendars(for: .reminder).first(where: { $0.title.caseInsensitiveCompare(name) == .orderedSame }) {
-                return list.title
+                return list
             }
-            return store.defaultCalendarForNewReminders()?.title
+            return store.defaultCalendarForNewReminders()
         default:
             return nil
+        }
+    }
+
+    /// What a yes in words has to know about where a change goes, read live (`SpokenYes`).
+    struct ChangeFacts {
+        /// The calendar or list it is in, or would go in. Nil when there is none.
+        var calendarID: String?
+        var place: String?
+        /// The event or reminder to change, as it is called now.
+        var title: String?
+        var hasGuests = false
+        var isFromOthers = false
+        var repeats = false
+    }
+
+    func facts(of action: ProposedAction, personTags: [String: String]) -> ChangeFacts {
+        switch action.tool {
+        case "calendar.create", "reminders.create":
+            let calendar = newItemCalendar(action, personTags: personTags)
+            return ChangeFacts(calendarID: calendar?.calendarIdentifier, place: calendar?.title)
+        case "calendar.update":
+            guard let event = try? occurrence(action.arguments["eventID"] ?? "") else { return ChangeFacts() }
+            return ChangeFacts(calendarID: event.calendar.calendarIdentifier, place: event.calendar.title, title: event.title,
+                               hasGuests: event.hasAttendees, isFromOthers: CalendarReader.isFromOthers(event),
+                               repeats: event.hasRecurrenceRules || event.isDetached)
+        case "reminders.update":
+            guard remindersAllowed, let reminder = store.calendarItem(withIdentifier: action.arguments["reminderID"] ?? "") as? EKReminder else { return ChangeFacts() }
+            return ChangeFacts(calendarID: reminder.calendar.calendarIdentifier, place: reminder.calendar.title, title: reminder.title,
+                               repeats: reminder.hasRecurrenceRules)
+        default:
+            return ChangeFacts()
         }
     }
 
@@ -234,15 +269,64 @@ final class DeviceSources {
     /// as the person tapped (`EventSpan`, set by the app), and only in a calendar that can be
     /// changed. A new start with no new end keeps the event as long as it was. Only what the brain
     /// changed is written.
-    func updateEvent(_ arguments: [String: String]) throws -> String {
+    ///
+    /// Returns what the event was as well, to put it back: nil for a change to a repeating event or to how
+    /// one repeats, which iOS can't undo day for day.
+    func updateEvent(_ arguments: [String: String]) throws -> (message: String, before: EventBefore?) {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
         guard let id = arguments["eventID"], !id.isEmpty else { throw DeviceSourceError.badArgument("event") }
         let change = try Self.proposedChange(arguments)
         let event = try occurrence(id)
         let was = event.title ?? "the event"
         let span = EventSpan(arguments: arguments)
+        let canGoBack = change.repeats == nil && !event.hasRecurrenceRules && !event.isDetached
+        let then = EventFacts(event)
         try apply(change, to: event, span: span)
-        return span == .futureEvents ? "Changed \(was), this and later ones" : "Changed \(was)"
+        let before = canGoBack ? EventBefore(id: CalendarReader.reference(of: event), then: then, left: EventFacts(event)) : nil
+        return (span == .futureEvents ? "Changed \(was), this and later ones" : "Changed \(was)", before)
+    }
+
+    /// What a change to an event can write, for putting it back.
+    struct EventFacts {
+        let title: String
+        let start: Date
+        let end: Date
+        let isAllDay: Bool
+
+        init(_ event: EKEvent) {
+            title = event.title ?? ""
+            start = event.startDate
+            end = event.endDate
+            isAllDay = event.isAllDay
+        }
+
+        /// The same but for how iOS rounds what it saves.
+        func matches(_ other: EventFacts) -> Bool {
+            guard title == other.title, isAllDay == other.isAllDay else { return false }
+            if isAllDay { return Calendar.current.isDate(start, inSameDayAs: other.start) && Calendar.current.isDate(end, inSameDayAs: other.end) }
+            return abs(start.timeIntervalSince(other.start)) < 1 && abs(end.timeIntervalSince(other.end)) < 1
+        }
+    }
+
+    /// An event as it was before a change made a moment ago, and as the change left it. In memory only.
+    struct EventBefore {
+        let id: String
+        let then: EventFacts
+        let left: EventFacts
+    }
+
+    /// Undoes a change made a moment ago. An event changed again since, here or anywhere else, is left alone.
+    func putBack(_ before: EventBefore) throws {
+        let event = try occurrence(before.id)
+        guard EventFacts(event).matches(before.left) else {
+            throw DeviceSourceError.invalid("\(event.title ?? "That event") has been changed since, so Inglenook left it alone. Change it in Calendar.")
+        }
+        guard event.calendar.allowsContentModifications else { throw DeviceSourceError.invalid("That event is in a calendar that can't be changed.") }
+        event.title = before.then.title
+        event.isAllDay = before.then.isAllDay
+        event.startDate = before.then.start
+        event.endDate = before.then.end
+        try store.save(event, span: .thisEvent, commit: true)
     }
 
     /// The same change, confirmed with "Change all N copies" on its card: this day of each copy,
@@ -447,7 +531,8 @@ final class DeviceSources {
 
     /// A change to a reminder that a brain proposed and the person confirmed: a new title, a new due
     /// date, or both. A reminder due on a day with no time stays that way.
-    func updateReminder(_ arguments: [String: String]) throws -> String {
+    /// Returns what it was as well, to put it back.
+    func updateReminder(_ arguments: [String: String]) throws -> (message: String, before: ReminderBefore) {
         guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }
         guard let id = arguments["reminderID"], let reminder = store.calendarItem(withIdentifier: id) as? EKReminder else {
             throw DeviceSourceError.notFound
@@ -462,13 +547,49 @@ final class DeviceSources {
         }
         guard !title.isEmpty || due != nil else { throw DeviceSourceError.badArgument("change") }
         let was = reminder.title ?? "the reminder"
+        let then = ReminderFacts(reminder)
         if !title.isEmpty { reminder.title = title }
         if let due {
             let dayOnly = reminder.dueDateComponents.map { $0.hour == nil } ?? false
             Self.setDue(due, hasTime: ProposedDate.dueHasTime(arguments["due"], wasDayOnly: dayOnly), on: reminder)
         }
         try store.save(reminder, commit: true)
-        return "Changed \(was)"
+        return ("Changed \(was)", ReminderBefore(id: id, then: then, left: ReminderFacts(reminder)))
+    }
+
+    /// What a change to a reminder can write, for putting it back.
+    struct ReminderFacts: Equatable {
+        let title: String
+        let due: Date?
+        let hasTime: Bool
+
+        init(_ reminder: EKReminder) {
+            title = reminder.title ?? ""
+            due = reminder.dueDateComponents.flatMap { Calendar.current.date(from: $0) }
+            hasTime = reminder.dueDateComponents?.hour != nil
+        }
+    }
+
+    /// A reminder as it was before a change made a moment ago, and as the change left it. In memory only.
+    struct ReminderBefore {
+        let id: String
+        let then: ReminderFacts
+        let left: ReminderFacts
+    }
+
+    /// Undoes a change made a moment ago. A reminder changed again since is left alone.
+    func putBack(_ before: ReminderBefore) throws {
+        guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }
+        guard let reminder = store.calendarItem(withIdentifier: before.id) as? EKReminder else { throw DeviceSourceError.notFound }
+        guard ReminderFacts(reminder) == before.left else {
+            throw DeviceSourceError.invalid("\(reminder.title ?? "That reminder") has been changed since, so Inglenook left it alone. Change it in To do.")
+        }
+        guard reminder.calendar.allowsContentModifications else { throw DeviceSourceError.invalid("That reminder is in a list that can't be changed.") }
+        reminder.title = before.then.title
+        if before.then.due != before.left.due || before.then.hasTime != before.left.hasTime {
+            Self.setDue(before.then.due, hasTime: before.then.hasTime, on: reminder)
+        }
+        try store.save(reminder, commit: true)
     }
 
     func completeReminder(_ arguments: [String: String]) throws -> String {

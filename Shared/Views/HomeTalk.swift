@@ -54,7 +54,7 @@ extension View {
     /// says how the conversation stands and ends it, while the sheet shows no Talk button of its own.
     /// Every sheet inside a tab has this (`TalksInFrontTests`).
     func talksInFront() -> some View {
-        modifier(TalkBarInSheet()).modifier(HomeTalkSheets(isSheet: true))
+        modifier(TalkBarInSheet()).modifier(HomeTalkSheets(isSheet: true)).canBeTalkedTo(.sheet(UUID()))
     }
 
     /// On a bar or a box that says how the conversation stands and stops it, so that while it is on screen
@@ -142,10 +142,15 @@ struct HomeTalkBar: View {
     private var name: String { model.vault.app.assistantName ?? AssistantName.standard }
 
     var body: some View {
-        HStack(spacing: 10) {
-            mainButton
-            if hasConversationButton { conversationButton }
+        VStack(spacing: 0) {
+            // Only heard here, so what was just added has its Undo over the button.
+            JustMadeRow()
+            HStack(spacing: 10) {
+                mainButton
+                if hasConversationButton { conversationButton }
+            }
         }
+        .canBeTalkedTo(isHome ? .home : .screen(UUID()))
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: 640)
         .padding(.horizontal, 16)

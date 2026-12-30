@@ -29,6 +29,8 @@ struct AskPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editor: EditorSeed?
+    /// With no brain: what a typed line has just put on the shopping list.
+    @State private var shopped: (words: String, made: AppModel.DoneForYou?)?
 
     /// The question being typed. Held by the model, so a lock keeps it in the vault and puts it back
     /// after Face ID (Michael's decision, 23 Dec 2026). The conversation is kept apart from it: see `KeptThread`.
@@ -48,6 +50,7 @@ struct AskPage: View {
                 quickAddForm
             }
         }
+        .canBeTalkedTo(overAnotherScreen ? .over : .home)
         .navigationTitle(title)
         // Over a private chat, whatever is under it: that it is one, who answers and the way out.
         .modifier(PrivateChatMark())
@@ -123,14 +126,30 @@ struct AskPage: View {
             Section {
                 TextField("For example: Swimming Tuesday 5pm for Ella", text: questionBinding, axis: .vertical)
                     .lineLimit(2...6)
-                Button("Add to calendar") { quickAdd(question) }
-                    .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty)
+                if let shopping = HouseWords.shopping(question, book: model.vault.house) {
+                    Button("Add to the shopping list") {
+                        shopped = model.shopAsAsked(shopping)
+                        question = ""
+                    }
+                    .accessibilityIdentifier("quick-add-shopping")
+                } else {
+                    Button("Add to calendar") { quickAdd(question) }
+                        .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                if let shopped {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label(shopped.words, systemImage: "checkmark.circle")
+                        if let made = shopped.made {
+                            UndoAddedButton(item: made).id(made.id)
+                        }
+                    }
+                }
                 // The brain's own screen, from here, in place of a trip through Settings.
                 NavigationLink("Choose another brain") { BrainSettingsView() }
             } header: {
                 SectionHeader("Quick add")
             } footer: {
-                FooterText("This phone can't run Apple's on-device brain, so Inglenook reads the date and time itself and shows you the event to check before it's added. Another brain can answer questions.")
+                FooterText("This phone can't run Apple's on-device brain, so Inglenook reads the date and time itself and shows you the event to check before it's added. \u{201C}Add milk to the shopping list\u{201D} goes straight on the list. Another brain can answer questions.")
             }
             .lookRows()
         }
@@ -598,7 +617,8 @@ struct ConversationThread: View {
             // By position: the same message can come back twice, such as two unusable facts.
             ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
             // Made without asking, because the user chose "Allow and tell me".
-            ForEach(result.doneForYou) { DoneForYouRow(item: $0) }
+            // Asked for, or said yes to: the answer says it already, so only Undo is here.
+            ForEach(result.doneForYou) { DoneForYouRow(item: $0, saysWhat: !$0.byWord || result.doneForYou.count > 1) }
             // What `ActionValidator` refused (rule 4), with the screen that changes the grant.
             ForEach(Array(result.refused.enumerated()), id: \.offset) { refusal in
                 RefusedChangeRow(reason: refusal.element, source: result.refusedSources[refusal.offset])
@@ -842,23 +862,42 @@ struct MentionedItemRow: View {
     }
 }
 
-/// A change Inglenook made without asking, with Undo for `AppModel.undoWindow`.
+/// A change Inglenook made without asking, or one the person asked for in words, with Undo for
+/// `AppModel.undoWindow`.
 struct DoneForYouRow: View {
+    @Environment(AppModel.self) private var model
+    let item: AppModel.DoneForYou
+    /// False where the answer above has just said what it is.
+    var saysWhat = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            // Always something on the row: once Undo has gone, what it was.
+            if saysWhat || !(model.canUndo(item) || model.undone.contains(item.id)) {
+                Label(item.byWord ? item.summary : "Done without asking: \(item.summary)", systemImage: "checkmark.circle")
+            }
+            UndoAddedButton(item: item)
+        }
+    }
+}
+
+/// Undo for one change just made, then what came of it.
+struct UndoAddedButton: View {
     @Environment(AppModel.self) private var model
     let item: AppModel.DoneForYou
     @State private var outcome: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label("Done without asking: \(item.summary)", systemImage: "checkmark.circle")
-            if let outcome {
-                Text(outcome).font(.footnote)
-            } else if model.canUndo(item) {
-                Button("Undo") {
-                    Task { outcome = await model.undo(item) }
-                }
-                .buttonStyle(.bordered)
+        if let outcome {
+            Text(outcome).font(.footnote)
+        } else if model.canUndo(item) {
+            Button("Undo") {
+                Task { outcome = await model.undo(item) }
             }
+            .buttonStyle(.bordered)
+        } else if model.undone.contains(item.id) {
+            // Undone in words, or from another screen.
+            Text("Undone.").font(.footnote)
         }
     }
 }
