@@ -7,7 +7,10 @@ import Testing
 struct HouseholdTests {
     static let folder = RepositoryRulesTests.repo.appendingPathComponent("Tests/Household")
     /// Fields an old vault may lose on purpose, by the path to them, such as "app.oldSwitch".
-    static let meantToGo: Set<String> = []
+    static let meantToGo: Set<String> = [
+        // Home judges its own order now, and what was taken off or kept there stays chosen (30 Dec 2026).
+        "homeLayout.order"
+    ]
 
     // MARK: Money
 

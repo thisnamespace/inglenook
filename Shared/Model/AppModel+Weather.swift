@@ -14,6 +14,7 @@ extension AppModel {
     func weather(on day: Date) -> WeatherDay? {
         #if DEBUG
         if BoardSeed.isOn {
+            if HomeDaySeed.isOn { return Calendar.current.isDateInToday(day) ? HomeDaySeed.weather() : nil }
             return BoardSeed.hasBills && Calendar.current.isDateInToday(day)
                 ? WeatherDay(date: day, symbol: "cloud.rain", words: "Rain", high: 8, low: 3, rainChance: 0.7) : nil
         }
@@ -39,12 +40,20 @@ extension AppModel {
         let line = beginSend(EgressRecord(host: ConnectorManifest.appleWeatherDestination, purpose: "The week's weather",
                                           sources: [.weather], bytesSent: 0))
         do {
-            let daily = try await WeatherService.shared.weather(for: CLLocation(latitude: area.latitude, longitude: area.longitude),
-                                                                including: .daily)
+            // One request for both: the week by the day, and the next day by the hour for Home's one line.
+            let (daily, hourly) = try await WeatherService.shared.weather(for: CLLocation(latitude: area.latitude, longitude: area.longitude),
+                                                                          including: .daily, .hourly)
             finishSend(line, .answered)
             guard stillOpen(mark), weatherOn else { return }
             weatherProblem = nil
-            weatherDays = daily.forecast.map(WeatherDay.init)
+            let hours = hourly.forecast.map {
+                WeatherHour(start: $0.date, degrees: $0.temperature.converted(to: .celsius).value, rainChance: $0.precipitationChance)
+            }
+            weatherDays = daily.forecast.map { forecast in
+                var day = WeatherDay(forecast)
+                day.hours = hours.filter { Calendar.current.isDate($0.start, inSameDayAs: day.date) }
+                return day
+            }
             weatherFetched = Date()
         } catch {
             finishSend(line, SendOutcome.of(error))

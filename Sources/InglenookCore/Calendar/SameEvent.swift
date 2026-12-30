@@ -85,7 +85,7 @@ extension FamilyEvent {
             line += " \(Recipients.list(twice)) \(twice.count == 1 ? "has" : "have") it more than once."
         }
         if !twice.isEmpty {
-            line += " To remove the extra, use Tidy in the More menu on Home."
+            line += " To remove the extra, use Tidy up in Family."
         }
         let fixed = Set(fixedCopies.map(\.calendarTitle).filter { !$0.isEmpty })
         let fixedNames = calendars.filter { fixed.contains($0) }

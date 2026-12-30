@@ -79,18 +79,18 @@ enum BoardSeed {
         if FamilyChatSeed.isOn { vault = FamilyChatSeed.vault(vault, now: now) }
         if WaysSeed.isOn { vault = WaysSeed.vault(vault) }
         if NextWeekSeed.isOn { vault = NextWeekSeed.vault(vault, now: now) }
+        if HomeDaySeed.isOn || HomeDaySeed.hasLearned { vault = HomeDaySeed.vault(vault, now: now) }
         return vault
     }
 
-    /// "-InglenookSeedHomeEdited" beside the seed: home as someone arranged it. The to-dos and the shopping list
-    /// first, no week, steps or gift ideas, and the to-dos and days out kept on it, though there are no days out.
+    /// "-InglenookSeedHomeEdited" beside the seed: Home as someone chose it. Days out always there, though there are none,
+    /// more of the shopping list, less of presents, and never steps or the to-dos.
     private static var editedHome: HomeLayout {
         var home = HomeLayout.standard
-        home.move(.shopping, to: 0)
-        home.move(.toDos, to: 0)
-        for part in [HomePart.week, .movement, .gifts] { home.hide(part) }
-        home.pin(.toDos, true)
-        home.pin(.daysOut, true)
+        home.choose(.always, for: .part(.daysOut))
+        home.choose(.more, for: .part(.shopping))
+        home.choose(.less, for: .aside(.gifts))
+        for part in [HomePart.movement, .toDos] { home.choose(.never, for: .part(part)) }
         return home
     }
 
@@ -172,6 +172,7 @@ enum BoardSeed {
                         isAllDay: allDay, calendarID: who.map { "seed-\($0.lowercased())" } ?? "seed-family",
                         calendarTitle: who ?? "Home", location: place, person: who)
         }
+        if HomeDaySeed.isOn { return HomeDaySeed.events(now: now) }
         if isQuiet {
             return [event("market", "Farmers' market", tomorrow, minutes: 24 * 60, who: nil, allDay: true),
                     event("meter", "Meter reading", next(8), minutes: 60, who: nil)]

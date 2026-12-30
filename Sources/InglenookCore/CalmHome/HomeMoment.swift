@@ -1,7 +1,7 @@
 import Foundation
 
-/// The part of the day Home is in. By day it shows the day and two other things, in the evening the day and one, and
-/// once this person's phone has gone quiet (`EveningSettings`) only a line about tomorrow.
+/// The part of the day Home is in. By day it shows the day and a few cards, in the evening the day and fewer, and once
+/// this person's phone has gone quiet (`EveningSettings`) only a line about tomorrow.
 public enum HomeMoment: String, Sendable, CaseIterable {
     case day, evening, quiet
 
@@ -19,11 +19,11 @@ public enum HomeMoment: String, Sendable, CaseIterable {
         }
     }
 
-    /// The most things beside the day.
+    /// The most cards beside the day.
     public var most: Int {
         switch self {
-        case .day: 2
-        case .evening: 1
+        case .day: 3
+        case .evening: 2
         case .quiet: 0
         }
     }
@@ -34,40 +34,43 @@ public enum HomeMoment: String, Sendable, CaseIterable {
     }
 }
 
-/// Home's one line once it is quiet: how the next day starts.
-public struct HomeNight: Sendable, Equatable {
-    /// "Tomorrow", or "Today" in the small hours, when the next day has begun.
-    public let title: String
-    public let line: String
-    /// The start of the day it is about.
-    public let day: Date
+/// What the picture at the top of Home shows.
+public enum HomeScene: String, Sendable, CaseIterable {
+    case morning, day, evening, night
 
-    /// - Parameter events: what Home holds for the week, or nil where the calendar can't be read: not read is not free.
-    public init(events: [FamilyEvent]?, now: Date, calendar: Calendar) {
-        let today = calendar.startOfDay(for: now)
-        let hasBegun = HomeMoment.minutes(now, calendar) < HomeMoment.morningFrom
-        let next = hasBegun ? today : calendar.date(byAdding: .day, value: 1, to: today) ?? today
-        let evening = calendar.date(byAdding: .day, value: -1, to: next) ?? now
-        day = next
-        title = hasBegun ? "Today" : "Tomorrow"
-        if let events {
-            line = TomorrowLine.text(evening: evening, events: events, level: .details, calendar: calendar) ?? "Nothing on. Sleep well."
-        } else {
-            line = "Everything here can wait until morning."
+    /// Morning is until eleven.
+    static let dayFrom = 11 * 60
+
+    public init(_ moment: HomeMoment, now: Date, calendar: Calendar) {
+        switch moment {
+        case .quiet: self = .night
+        case .evening: self = .evening
+        case .day: self = HomeMoment.minutes(now, calendar) < Self.dayFrom ? .morning : .day
         }
     }
+
+    /// Dark enough for light words, whether or not the phone is in dark mode.
+    public var isDark: Bool { self == .evening || self == .night }
 }
 
-/// The one warm line under a day with nothing beside it, so that a quiet home doesn't look like an empty one.
+/// The one warm line under a day with little on it, so that a quiet Home doesn't look like an empty one.
 public enum HomeQuiet {
     /// - Parameters:
     ///   - hasEvents: something was on today.
     ///   - isOver: nothing more is.
+    ///   - hasCards: there is something beside the day.
     ///   - somethingWaits: there is something to do under "more", so it isn't said that there is nothing.
-    public static func line(hasEvents: Bool, isOver: Bool, somethingWaits: Bool, moment: HomeMoment) -> String {
-        if somethingWaits { return "Nothing that can't wait." }
-        if moment == .evening { return isOver ? "That's today done. The evening's yours." : "That's all there is this evening." }
-        if !hasEvents { return "Nothing needs you. Enjoy it." }
-        return isOver ? "That's today done." : "That's everything for today."
+    public static func line(hasEvents: Bool, isOver: Bool, hasCards: Bool, somethingWaits: Bool, moment: HomeMoment) -> String? {
+        switch moment {
+        case .quiet: return nil
+        case .evening:
+            if somethingWaits { return hasCards ? nil : "Nothing that can't wait." }
+            return hasCards ? "Nothing else tonight." : isOver ? "That's today done. The evening's yours." : "That's all there is this evening."
+        case .day:
+            if hasCards { return nil }
+            if somethingWaits { return "Nothing that can't wait." }
+            if !hasEvents { return "Nothing needs you. Enjoy it." }
+            return isOver ? "That's today done." : "That's everything for today."
+        }
     }
 }

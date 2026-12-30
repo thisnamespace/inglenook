@@ -3,13 +3,14 @@ import SwiftUI
 
 // What Today's own screen could do and the home screen couldn't, so that home can take its place for
 // everyone (Michael, 29 Dec 2026: "remove the switch for new home just make it the default"): the
-// short set-up on a first run, what Siri or a Shortcut hands over, adding an event, and the More menu.
+// short set-up on a first run, and what Siri or a Shortcut hands over. Everything else there is to do is
+// in Calendar, Family, Settings and You, or a question away: Home has no menus (Michael, 30 Dec 2026).
 // The sheets hang from the whole home screen and not from the stage, which an iPhone doesn't always draw.
 
 /// A sheet over the home screen, asked for by a button on the stage.
 enum HomeSheet: Identifiable {
     case newEvent(EditorSeed), reminder(ReminderSeed), checkIn(CheckIn), roughDay(RoughDayProposal)
-    case findTime, daysOut, planADay, crafts, shareDay, capture, sitWithMe, now, editHome, brainDump, whatToEat, firsts, nextWeek, books, stories, whatIUse
+    case daysOut, capture, sitWithMe, now, editHome, whatToEat, nextWeek, whatIUse
     case tool(AskShortcut)
 
     var id: String {
@@ -18,21 +19,13 @@ enum HomeSheet: Identifiable {
         case .reminder(let seed): "reminder \(seed.id)"
         case .checkIn(let checkIn): "check-in \(checkIn.id)"
         case .roughDay: "rough day"
-        case .findTime: "find a time"
         case .daysOut: "days out"
-        case .planADay: "plan a day"
-        case .crafts: "things to make"
-        case .shareDay: "share the day"
         case .capture: "capture"
         case .sitWithMe: "sit with me"
         case .now: "now"
-        case .editHome: "edit home"
-        case .brainDump: "what's on my mind"
+        case .editHome: "what home shows"
         case .whatToEat: "what to eat"
-        case .firsts: "firsts"
         case .nextWeek: "next week"
-        case .books: "books"
-        case .stories: "stories"
         case .whatIUse: "what I use"
         case .tool(let tool): "tool \(tool.menuTitle)"
         }
@@ -44,8 +37,22 @@ enum HomeSheet: Identifiable {
 @Observable
 final class HomeDoor {
     var sheet: HomeSheet?
-    /// The part last taken off by its own menu, while Undo is offered.
-    var removed: HomePart?
+    /// What the last tap on Home did, while Undo is offered.
+    var done: HomeDone?
+    /// The card asked "Why is this here?", and the answer.
+    var why: HomeWhy?
+}
+
+/// What a tap on Home did, in a few words, and how to take it back.
+struct HomeDone: Identifiable {
+    let id = UUID()
+    let words: String
+    let undo: () -> Void
+}
+
+struct HomeWhy: Identifiable {
+    let id: HomeCardID
+    let words: String
 }
 
 /// The home screen's sheets, the first run's short set-up, and what is handed over from outside.
@@ -64,21 +71,13 @@ struct HomeSheets: ViewModifier {
                     case .reminder(let seed): ReminderEditorView(seed: seed)
                     case .checkIn(let checkIn): CheckInSheet(checkIn: checkIn)
                     case .roughDay(let proposal): RoughDaySheet(proposal: proposal)
-                    case .findTime: FindTimeView().onDisappear { Task { await model.refresh() } }
                     case .daysOut: DaysOutView(inSheet: true)
-                    case .planADay: DaysOutView(inSheet: true, findsNow: true)
-                    case .crafts: CraftsView(inSheet: true)
-                    case .shareDay: DayShareSheet()
                     case .capture: CaptureView()
                     case .sitWithMe: SitWithMeView()
                     case .now: NowView()
                     case .editHome: EditHomeSheet()
-                    case .brainDump: BrainDumpSheet()
                     case .whatToEat: WhatToEatSheet()
-                    case .firsts: FirstsSheet()
                     case .nextWeek: NextWeekSheet()
-                    case .books: BooksSheet()
-                    case .stories: StoriesSheet()
                     case .whatIUse: WhatIUseView()
                     case .tool(let tool): HomeToolSheet(tool: tool)
                     }
@@ -134,86 +133,11 @@ private struct HomeToolSheet: View {
     }
 }
 
-/// The rest of what there is to do from home, in one menu, as Today had.
-struct HomeMoreMenu: View {
-    @Environment(AppModel.self) private var model
-    @Environment(HomeDoor.self) private var door
-    /// Today's own screen, whole.
-    let openToday: () -> Void
-
-    var body: some View {
-        // Only what this person has a hand with. The rest is in Settings, Find a setting, and there for the asking.
-        let use = model.vault.whatIUse
-        Menu {
-            if model.vault.policy.allows(.read, on: .calendar) {
-                if use.uses(.days) {
-                    Button("Find a time", systemImage: "calendar.badge.clock") { door.sheet = .findTime }
-                        .accessibilityHint("Finds when everyone is free")
-                }
-                if use.uses(.daysOut) {
-                    Button("Days out", systemImage: "figure.walk") { door.sheet = .daysOut }
-                        .accessibilityHint("Ideas that suit who is going, with drive times")
-                }
-                if use.uses(.daysOut), model.daysOutOn {
-                    // One tap for the whole day: its words are the question, so ideas are looked for as it opens.
-                    let day = DaysOutView.nextDay()
-                    Button("What shall we do \(Calendar.current.isDateInToday(day) ? "today" : "on \(day.formatted(.dateTime.weekday(.wide)))")?", systemImage: "map") { door.sheet = .planADay }
-                }
-                if use.uses(.days) { Button("Share the day", systemImage: "square.and.arrow.up") { door.sheet = .shareDay } }
-            }
-            if use.uses(anyOf: HomeAside.craft.areas), model.vault.profiles.people.contains(where: { $0.stage == .child }) {
-                Button("Something to make", systemImage: "scissors") { door.sheet = .crafts }
-                    .accessibilityHint("Easy crafts from what you have in")
-            }
-            if model.captureOn { Button("Capture", systemImage: "text.viewfinder") { door.sheet = .capture } }
-            if use.uses(anyOf: HomePart.support.areas), model.extraSupport.has(.nowView) { Button("Now", systemImage: "clock") { door.sheet = .now } }
-            if use.uses(.days) {
-                Button("Hear the day", systemImage: "speaker.wave.2") { model.hear(.morning) }
-                    .accessibilityHint("Says the day aloud, in under a minute")
-            }
-            if use.uses(anyOf: HomePart.support.areas), model.extraSupport.has(.breakDown), model.canWriteReminders {
-                Button("What's on my mind", systemImage: "text.bubble") { door.sheet = .brainDump }
-                    .accessibilityHint("Type everything on your mind and sort it into tasks")
-            }
-            if use.uses(.children), model.showsFirsts {
-                Button("Firsts and questions", systemImage: "book.closed") { door.sheet = .firsts }
-                    .accessibilityHint("A child's firsts, and what to ask the health visitor, the nursery or the doctor")
-            }
-            // Once they have started it. The way in is Settings, People, or saying "my books".
-            if model.booksOpen { Button("My books", systemImage: "books.vertical") { door.sheet = .books } }
-            if model.showsStories {
-                Button("Stories", systemImage: "book.pages") { door.sheet = .stories }
-                    .accessibilityHint("Your family's moments, in chapters, to play or add to")
-            }
-            if model.familyChatOn {
-                Button(model.vault.family?.replica?.hasNewInChats == true ? "Family chat, something new" : "Family chat", systemImage: "bubble.left.and.bubble.right") {
-                    model.familyChatDesk.opened = FamilyChatDesk.Opened(chat: nil)
-                }
-                .accessibilityHint("The chats you and the other adults write in")
-            }
-            let tools = AskShortcut.allCases.filter { $0.isAvailable(policy: model.vault.policy) }
-            if !tools.isEmpty {
-                Divider()
-                ForEach(tools, id: \.self) { tool in
-                    Button(tool.menuTitle, systemImage: tool.systemImage) { door.sheet = .tool(tool) }
-                }
-            }
-            Divider()
-            Button("Edit home", systemImage: "square.grid.2x2") { door.sheet = .editHome }
-                .accessibilityHint("Changes what is on home, and the order")
-            Button("Open Today in full", systemImage: "rectangle.portrait", action: openToday)
-        } label: {
-            Label("More", systemImage: "ellipsis.circle")
-        }
-        .accessibilityIdentifier("home-more")
-    }
-}
-
 /// Sections made for a list, each as one of the home screen's cards: its header over it, its rows
 /// inside with a line between them, and its footer under it. One with nothing in it draws nothing.
 struct HomeCards<Content: View>: View {
-    /// The part of home they are, for the menu a touch and hold opens. Nil for what can't be taken off.
-    var part: HomePart?
+    /// The card they are, for the menu a touch and hold opens. Nil for what isn't one, such as a save that failed.
+    var card: HomeCard?
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -234,7 +158,7 @@ struct HomeCards<Content: View>: View {
                 }
                 // Outside a list, a link centres words that wrap.
                 .multilineTextAlignment(.leading)
-                .homeMenu(part)
+                .homeMenu(card)
             }
         }
     }
