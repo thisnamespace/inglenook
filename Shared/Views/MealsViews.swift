@@ -316,6 +316,8 @@ struct RecipeEditor: View {
                 .lookRows()
             }
 
+            RecipeFiguresSection(ingredients: read, serves: serves)
+
             Section {
                 TextEditor(text: $steps)
                     .frame(minHeight: boxHeight)
