@@ -36,7 +36,7 @@ extension AppModel {
         guard let part = HeardPart.read(text, name: vault.app.assistantName) else { return false }
         let words = heardWords(part)
         if part == .morning {
-            await sayMorning(words, in: id)
+            await sayMorning(words, in: id, staysHere: !wayMorning(now: Date()).isEmpty)
             return true
         }
         answer(id, reply: words, web: nil, plainly: true)

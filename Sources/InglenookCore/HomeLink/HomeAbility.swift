@@ -209,9 +209,19 @@ public struct HomeAbility: Codable, Sendable, Hashable, Identifiable {
 
     public func need(_ kind: HomeNeed.Kind) -> HomeNeed? { needs.first { $0.kind == kind } }
 
-    /// Everything a person was shown when they said yes. If any of it is different, it has to be said yes to again.
+    /// What can be said for it, as its card shows them: "photos of (who or what)".
+    public var sayings: [String] {
+        phrases.map { phrase in
+            var shown = phrase
+            for need in needs { shown = shown.replacingOccurrences(of: "{\(need.id)}", with: "(\(need.name.lowercased()))") }
+            return shown
+        }
+    }
+
+    /// Everything a person was shown when they said yes, what can be said for it included, in whatever order the home
+    /// lists those. If any of it is different, it has to be said yes to again.
     public var print: String {
-        var parts: [[String]] = [[id, "\(version)", name, about, sort.raw, changes ? "change" : "read", undoes ? "undo" : ""]]
+        var parts: [[String]] = [[id, "\(version)", name, about, sort.raw, changes ? "change" : "read", undoes ? "undo" : ""], phrases.sorted()]
         for need in needs {
             var part = [need.id, need.kind.rawValue, need.name, "\(need.must)", "\(need.least)", "\(need.most)"]
             for choice in need.choices { part += [choice.id, choice.name] }
@@ -319,12 +329,13 @@ public struct HomeAbilities: Sendable, Equatable {
 public enum HomeAbilityRules {
     /// Locks, garage doors, gates and alarms are never run this way, even to ask how one is: they have their own message,
     /// with a tap and Face ID (`HomeSecureCommand`).
-    static let secure = "\\b(?:(?:un|dead|pad)?(?:lock|bolt|latch)(?:s|ed|ing)?|locksmith|garages?|gates?|gateways?|(?:burglar |house |intruder |smoke )?alarm(?:s|ed|ing)?|(?:dis|re)?arm(?:s|ed|ing)?|(?:front|back|side|patio|outside|outer|main) doors?|doors?|keypads?|keyless|security|cameras?|cctv)\\b"
+    /// Nor is anything that lets somebody in, or shows what a camera sees, such as a doorbell. Window shutters are blinds.
+    static let secure = "\\b(?:(?:un|dead|pad|smart|door)?(?:lock|bolt|latch)(?:s|ed|ing)?|locksmith|garages?|gates?|gateways?|(?:burglar |house |intruder |smoke )?alarm(?:s|ed|ing)?|(?:dis|re)?arm(?:s|ed|ing)?|alarmo|sirens?|(?:front|back|side|patio|outside|outer|main) doors?|(?:front|back|side|patio|main|garage)?doors?|keypads?|keyless|security|(?:web|baby|pet|dash)?cam(?:era)?s?|cctv|baby ?monitors?|door(?:bell|phone|cam)s?|intercoms?|entry ?phones?|buzzers?|buzz(?:es|ed|ing)? (?:\\w+ ){1,3}in|let(?:s|ting)? (?:(?:a|an|the|my|our|your) )?(?!(?:light|daylight|sunlight|sun|air|heat|warmth|water|rain)\\b)\\w+ in)\\b"
     /// Words said as an order to one of those.
     static let secureOrder = "\\b(?:open|close|shut|lock|unlock|arm|disarm|release|bolt|unbolt|set|turn|switch|let)\\b.*\\b(?:doors?|garages?|gates?|alarms?|locks?|bolts?)\\b|^(?:un)?lock\\b|^(?:dis)?arm\\b"
-    /// A request, a download or a purchase; anything that destroys; anything that leaves the home for somebody; and
+    /// A request, a download or a purchase; anything that destroys or writes over; anything that leaves the home for somebody; and
     /// anything that sets something going later.
-    static let waits = "\\b(?:(?:request|download|grab|fetch|order|buy|purchase|pay|rent|subscribe|delete|remove|erase|wipe|clear|empty|purge|forget|cancel|reset|restart|reboot|uninstall|send|email|message|text|post|publish|share|invite|call|notify|announce|broadcast|schedule|automate)(?:s|es|d|ed|ing)?|bought|empties|notifies|deleting|removing|buying|automations?|routines?|shuts? ?down|every (?:day|night|morning|evening|week|hour))\\b"
+    static let waits = "\\b(?:(?:request|download|grab|fetch|order|buy|purchase|pay|rent|subscribe|unsubscribe|delete|remove|erase|wipe|clear|empty|purge|trash|discard|format|upload|forget|cancel|reset|restart|reboot|uninstall|send|email|message|text|post|publish|share|invite|call|notify|announce|broadcast|schedule|automate)(?:s|es|d|ed|ing)?|bought|empties|notifies|deleting|removing|buying|unsubscribing|overwrit\\w+|automations?|routines?|shuts? ?down|every (?:day|night|morning|evening|week|hour))\\b"
 
     /// Plain letters, with what could hide a word taken out: accents, wide letters, marks nobody sees and letters spaced apart.
     static func plain(_ text: String) -> String {
@@ -376,10 +387,11 @@ public enum HomeAbilityRules {
     /// Words that would have the home work a lock, a garage door, a gate or the alarm.
     public static func isSecureOrder(_ text: String) -> Bool { isDisguised(text) || has(secureOrder, plain(text)) }
 
-    /// A change that waits for a tap each time, whatever was chosen: a request, a download, anything that destroys, leaves
-    /// the home or changes what happens later.
+    /// A change that waits for a tap each time, whatever was chosen: one that can't be taken back, a request, a download,
+    /// anything that destroys, leaves the home or changes what happens later.
     public static func alwaysWaits(_ ability: HomeAbility) -> Bool {
         guard ability.changes else { return false }
+        guard ability.undoes else { return true }
         return ability.sort == .requests || ability.sort == .downloads || ability.sort == .photos || words(of: ability).contains { has(waits, plain($0)) }
     }
 

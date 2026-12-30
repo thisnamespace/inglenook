@@ -93,7 +93,7 @@ extension AppModel {
     }
 
     /// The last answer asked something itself, or has a card under it: a plain yes could be for that.
-    private var lastTurnAsks: Bool {
+    var lastTurnAsks: Bool {
         guard let last = exchanges.last, let result = last.result else { return false }
         if last.web?.waits == true || last.web?.asksWhat == true { return true }
         if let weather = last.weather, weather.offersHome || weather.askedForHome { return true }

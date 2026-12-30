@@ -21,6 +21,8 @@ public enum MealBrief {
         guard level > .none else { return [] }
         let labels = profiles.labels
         let everyone = Set(profiles.people.map(\.id))
+        // A cookery book's words are its writer's, so what a brain proposes after them waits for a tap (rule 4).
+        let fromBooks = Set(book.recipes.filter { $0.source == .book }.map(\.id))
         var items: [ContextItem] = []
         var number = 0
         for offset in 0..<daysAhead {
@@ -38,7 +40,8 @@ public enum MealBrief {
                         let who = swap.eaters.compactMap { labels.label(for: $0) }.joined(separator: ", ")
                         if !who.isEmpty { title += ". \(who) has \(MealText.oneLine(swap.title)) instead" }
                     }
-                    items.append(ContextItem(id: "M\(number)", source: .meals, title: title, when: day))
+                    items.append(ContextItem(id: "M\(number)", source: .meals, title: title, when: day,
+                                             fromOthers: dish.recipeID.map { fromBooks.contains($0) } ?? false))
                 }
             }
         }
@@ -48,7 +51,8 @@ public enum MealBrief {
             if !recipe.tags.isEmpty { parts.append(recipe.tags.joined(separator: ", ")) }
             let ingredients = recipe.ingredients.map(\.line).joined(separator: "; ")
             items.append(ContextItem(id: "R\(index + 1)", source: .meals, title: parts.joined(separator: ", "),
-                                     detail: level == .full && !ingredients.isEmpty ? "Ingredients: \(ingredients)" : nil))
+                                     detail: level == .full && !ingredients.isEmpty ? "Ingredients: \(ingredients)" : nil,
+                                     fromOthers: fromBooks.contains(recipe.id)))
         }
         return items
     }

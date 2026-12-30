@@ -179,8 +179,8 @@ public enum EventMatcher {
             if !draft.isAllDay, let by = ArriveBy.time(in: found.words, start: draft.start, calendar: calendar) { details.beThereBy = by }
         }
         let changedTime = changing && !match.differs.isDisjoint(with: [.day, .time])
-        draft.notes = EventLines.adding(details, source: changedTime ? found.source : nil, to: changedTime ? withoutBeThere(event.notes) : event.notes,
-                                        start: draft.start, isAllDay: draft.isAllDay, calendar: calendar)
+        draft.notes = EventLines.adding(details, source: changedTime ? found.source : nil, readFrom: found.source,
+                                        to: changedTime ? withoutBeThere(event.notes) : event.notes, start: draft.start, isAllDay: draft.isAllDay, calendar: calendar)
         return draft
     }
 
@@ -198,8 +198,8 @@ public enum EventMatcher {
     public static func newDraft(_ draft: EventDraft, found: FoundDay, calendar: Calendar) -> EventDraft {
         var draft = draft
         if let place = found.details.place, (draft.location ?? "").isEmpty { draft.location = place }
-        draft.notes = EventLines.adding(found.details, source: found.isAllDay ? nil : found.source, to: draft.notes, start: draft.start,
-                                        isAllDay: draft.isAllDay, calendar: calendar)
+        draft.notes = EventLines.adding(found.details, source: found.isAllDay ? nil : found.source, readFrom: found.source, to: draft.notes,
+                                        start: draft.start, isAllDay: draft.isAllDay, calendar: calendar)
         return draft
     }
 

@@ -82,7 +82,8 @@ extension AppModel {
         }
         guard spoken, AnswerSpeaker.shared.afterwards == nil else { return }
         AnswerSpeaker.shared.afterwards = { [weak self] in
-            guard let self, self.state == .unlocked, self.liveOffer?.offer.kind == .addToHome, self.exchanges.last?.id == id else { return nil }
+            guard let self, self.state == .unlocked, self.liveOffer?.offer.kind == .addToHome, self.exchanges.last?.id == id,
+                  !self.lastTurnAsks else { return nil }
             self.liveOffer?.wasAsked = true
             return (HelpWords.offer(area), self.vault.voice)
         }

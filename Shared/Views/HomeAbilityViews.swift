@@ -136,7 +136,7 @@ struct HomeAbilitiesView: View {
             .lookRows()
         }
         if list.leftOut > 0 {
-            Section { NoticeRow(list.leftOut == 1 ? "One thing isn't listed: it needs a newer Inglenook, or it's about a lock, a gate or an alarm." : "\(list.leftOut) things aren't listed: they need a newer Inglenook, or are about a lock, a gate or an alarm.") }
+            Section { NoticeRow(list.leftOut == 1 ? "One thing isn't listed: it needs a newer Inglenook, or it's about a lock, a gate, an alarm or a camera." : "\(list.leftOut) things aren't listed: they need a newer Inglenook, or are about a lock, a gate, an alarm or a camera.") }
                 .lookRows()
         }
     }
@@ -215,6 +215,7 @@ struct HomeAbilityView: View {
             if !ability.needs.isEmpty {
                 NoticeRow("Your home is told: \(ability.needs.map { $0.name.lowercased() }.formatted()). Never who is asking.")
             }
+            HomeSayingsRow(abilities: [ability])
             Toggle(book.isOn(ability) ? "On" : "Yes, switch this on", isOn: Binding(get: { book.isOn(ability) }, set: { model.setAbility($0, ability) }))
                 .accessibilityLabel("\(ability.name), on")
                 .accessibilityIdentifier("home-ability-yes")
@@ -233,6 +234,18 @@ struct HomeAbilityView: View {
             FooterText("In your home's own words. If any of this changes, it goes off here until you've read it again.")
         }
         .lookRows()
+    }
+}
+
+/// What can be said in the conversation for what is on a card, all of it, before anybody says yes.
+struct HomeSayingsRow: View {
+    let abilities: [HomeAbility]
+
+    var body: some View {
+        let sayings = abilities.flatMap(\.sayings)
+        if !sayings.isEmpty {
+            NoticeRow("In the conversation, it answers to its name and to: \(sayings.map { "\u{201C}\($0)\u{201D}" }.joined(separator: ", ")).")
+        }
     }
 }
 
