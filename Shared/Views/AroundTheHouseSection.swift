@@ -87,7 +87,7 @@ struct AroundTheHouseMoreView: View {
                     }
                 }
             } footer: {
-                FooterText("Hold a card on Home, or open What Home shows, to have one there.")
+                FooterText("Each is on Home, or under the line at its foot, once it is on or has something in it, unless you took it off there. Settings has them too.")
             }
             .lookRows()
             if !model.vault.whatIUse.putAway.isEmpty {

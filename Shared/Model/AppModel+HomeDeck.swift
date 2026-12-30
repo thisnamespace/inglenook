@@ -72,7 +72,8 @@ extension AppModel {
     func homeDeck(_ today: HomeToday, cards: [HomeCard], taken: Int = 0, after last: HomeDeck? = nil) -> HomeDeck {
         let layout = vault.homeLayout, use = vault.whatIUse
         // The day's own events are said by the day, and what comes next by what is coming.
-        let said = Set((today.events + (today.ahead?.events ?? [])).map { HomeCard.event($0.id) })
+        // So does whatever the sentence at the top is about.
+        let said = Set(((today.events + (today.ahead?.events ?? [])).map(\.id) + [today.headline.eventID].compactMap { $0 }).map { HomeCard.event($0) })
         let before = last?.keeping { id in
             layout.choice(for: id) != .never && (layout.choice(for: id) == .always || use.uses(anyOf: Self.areas(of: id)))
         }

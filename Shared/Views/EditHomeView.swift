@@ -53,8 +53,12 @@ struct EditHomeView: View {
 
             HomeLearningSection(isWhole: false)
 
-            Section { WhatIUseSettingsRow() } footer: {
-                FooterText("What you want a hand with. The rest is out of sight, here too.")
+            Section {
+                WhatIUseSettingsRow()
+                NavigationLink { ExtraSupportView() } label: { ValueRow("Extra support", value: model.extraSupport.isOn ? "On" : "Off") }
+                    .accessibilityIdentifier("edit-home-support")
+            } footer: {
+                FooterText("What you want a hand with. The rest is out of sight, here too. Extra support is more help with remembering and starting things.")
             }
             .lookRows()
 
