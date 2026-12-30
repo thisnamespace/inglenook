@@ -21,9 +21,11 @@ extension AppModel {
     var priceChecker: String? { PriceCheck.searcher(priceCheckBrain.kind) }
 
     /// Asks for the prices the list needs and keeps what comes back. Returns what to tell the user.
+    /// - Parameter byItself: nobody tapped for it, so it stops when Inglenook locks. Asked for, it goes on and what it
+    ///   finds is on Home to look at first.
     @discardableResult
-    func checkPrices() async -> String {
-        let note = await runPriceCheck()
+    func checkPrices(byItself: Bool = false) async -> String {
+        let note = await runPriceCheck(byItself: byItself)
         priceNote = note
         return note
     }
@@ -37,14 +39,14 @@ extension AppModel {
             priceNote = CostWords.waiting(stop, asker: vault.costAsker)
             return
         }
-        await checkPrices()
+        await checkPrices(byItself: true)
     }
 
     private var priceCheckGuess: CostEstimate.Guess {
         CostEstimate.prices(searches: PriceCheck.wanted(in: vault.meals).reduce(0) { $0 + $1.shops.count })
     }
 
-    private func runPriceCheck() async -> String {
+    private func runPriceCheck(byItself: Bool) async -> String {
         guard state == .unlocked else { return "Unlock Inglenook first." }
         guard vault.meals.priceChecks.on else { return "Price checks are off." }
         guard !checkingPrices else { return "Already checking." }
@@ -78,33 +80,20 @@ extension AppModel {
             let settings = brain
             try await requireConsent(from: nil, settings: settings)
             try await agreeCost(settings, priceCheckGuess)
-            var text = ""
-            var paused: [[String: Any]]?
-            for _ in 0...PriceCheck.maxContinuations {
-                // Built afresh each time from the grant as it is now, so a lowered Meals setting stops the next send.
-                let request = try PriceCheck.request(settings: settings, apiKey: vault.brainKey(for: kind),
-                                                     policy: vault.policy, queries: queries, paused: paused)
-                try checkConsentStillCovers(settings)
-                // In the Sent log before it goes, then marked with how it ended, even if Inglenook
-                // locked meanwhile. Each web search the provider ran is kept on the line, word for word.
-                let line = beginSend(EgressRecord(host: request.url?.host ?? "", purpose: "Price check", sources: [.meals],
-                                                  bytesSent: request.httpBody?.count ?? 0))
-                let sent: CountedAnswer
-                do {
-                    sent = try await counted(request, networkGuard: vault.networkGuard(sendingTo: settings), for: .prices)
-                } catch {
-                    finishSend(line, SendOutcome.of(error))
-                    throw error
-                }
-                let read = Result { try PriceCheck.reply(from: sent.data, kind: kind) }
-                finishSend(line, .answered, searches: try? read.get().searches)
-                guard state == .unlocked else { return "Locked before the prices came back." }
-                let reply = try read.get()
-                text = reply.text
-                paused = reply.paused
-                if paused == nil { break }
+            if byItself {
+                let found = try await askForPrices(queries, of: settings, at: now)
+                return keep(found.prices, asked: queries, at: now)
             }
-            return keep(PriceCheck.prices(from: text, queries: queries, at: now), asked: queries, at: now)
+            let job = AwayResult(kind: .prices, name: "Shop prices", sources: [.meals], again: .prices)
+            let found = try await keepGoing(job, asking: kind, { [weak self] _ -> FoundPrices in
+                guard let self else { throw LockedMeanwhile() }
+                return try await self.askForPrices(queries, of: settings, at: now, goesOn: job.id)
+            }, found: { found in
+                job.ended(.prices(found.prices, asked: queries), total: queries.count, found: Set(found.prices.map(\.itemKey)).count,
+                          stop: found.isWhole ? nil : .locked)
+            })
+            guard let found else { return "It went on while you were away. What it found is on Home." }
+            return keep(found.prices, asked: queries, at: now)
         } catch let stopped as CostNotAgreed {
             return stopped.localizedDescription
         } catch let error as ConsentError {
@@ -119,9 +108,58 @@ extension AppModel {
                                                   : "\(name) answered with an error (\(status)). No prices were changed."
         } catch is NetworkGuardError {
             return "\(name) is switched off, so nothing was sent."
+        } catch is LockedMeanwhile {
+            return "Locked before the prices came back."
         } catch {
             return "The price check didn't finish. No prices were changed."
         }
+    }
+
+    /// What a check found, and whether it got to the end.
+    struct FoundPrices: Sendable {
+        let prices: [PriceSeen]
+        let isWhole: Bool
+    }
+
+    /// Asks, and carries on a search that paused. An answer already on its way is read after a lock when the check goes on
+    /// (`goesOn`), and nothing more is asked for then: the key and the grant are locked away.
+    private func askForPrices(_ queries: [PriceQuery], of settings: BrainSettings, at now: Date, goesOn away: AwayResult.ID? = nil) async throws -> FoundPrices {
+        guard state == .unlocked else { throw LockedMeanwhile() }
+        let kind = settings.kind
+        var text = ""
+        var paused: [[String: Any]]?
+        for _ in 0...PriceCheck.maxContinuations {
+            // Built afresh each time from the grant as it is now, so a lowered Meals setting stops the next send.
+            let request = try PriceCheck.request(settings: settings, apiKey: vault.brainKey(for: kind),
+                                                 policy: vault.policy, queries: queries, paused: paused)
+            try checkConsentStillCovers(settings)
+            // In the Sent log before it goes, then marked with how it ended, even if Inglenook
+            // locked meanwhile. Each web search the provider ran is kept on the line, word for word.
+            let line = beginSend(EgressRecord(host: request.url?.host ?? "", purpose: "Price check", sources: [.meals],
+                                              bytesSent: request.httpBody?.count ?? 0))
+            let sent: CountedAnswer
+            do {
+                sent = try await counted(request, networkGuard: vault.networkGuard(sendingTo: settings), for: .prices)
+            } catch {
+                finishSend(line, SendOutcome.of(error))
+                throw error
+            }
+            let read = Result { try PriceCheck.reply(from: sent.data, kind: kind) }
+            finishSend(line, .answered, searches: try? read.get().searches)
+            guard state == .unlocked || awayWork.carries(away) else { throw LockedMeanwhile() }
+            let reply = try read.get()
+            text = reply.text
+            paused = reply.paused
+            if paused == nil || state != .unlocked { break }
+        }
+        return FoundPrices(prices: PriceCheck.prices(from: text, queries: queries, at: now), isWhole: paused == nil)
+    }
+
+    /// "Use these prices", for a check that finished while the person was away.
+    func useAwayPrices(_ result: AwayResult) {
+        guard case .prices(let prices, let asked)? = result.finding else { return }
+        priceNote = keep(prices, asked: asked, at: result.endedAt)
+        putAwayResult(result.id)
     }
 
     private func keep(_ prices: [PriceSeen], asked queries: [PriceQuery], at now: Date) -> String {

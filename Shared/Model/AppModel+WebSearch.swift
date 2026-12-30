@@ -288,6 +288,11 @@ extension AppModel {
         var spent = CostSum()
         // Set once a request has started, which may have arrived even if it then failed.
         var started = false
+        // The question goes on if the person leaves. A price check's or a job's own searches are theirs.
+        let asked = exchanges.first { $0.id == id }?.question ?? query
+        let away = await beginAway(question: asked, sources: [.webSearch])
+        defer { endAway(away, wasSent: started) }
+        guard stillOpen(mark) else { return }
         do {
             var paused: [[String: Any]]?
             var reply: WebSearch.Reply?
@@ -309,7 +314,13 @@ extension AppModel {
                     try await counted(request, networkGuard: vault.webSearchGuard(searchingWith: kind), for: .webSearch)
                 }
                 spent.add(sent.cost)
-                guard state == .unlocked else { return }
+                guard stillOpen(mark) else {
+                    if let away, let read = try? WebSearch.reply(from: sent.data, kind: kind), read.paused == nil {
+                        countSearches(searches + read.searches)
+                        fileAway(webAnswer(asked, read, to: search, from: brainSettings, host: host, at: now), for: away)
+                    }
+                    return
+                }
                 let read = try WebSearch.reply(from: sent.data, kind: kind)
                 searches += read.searches
                 paused = read.paused
@@ -344,6 +355,13 @@ extension AppModel {
         }
     }
 
+    /// What came back after a lock, as it would have been said here: the pages' own words, so nothing in it is acted on.
+    private func webAnswer(_ asked: String, _ read: WebSearch.Reply, to search: CleanSearch, from brain: BrainSettings, host: String, at now: Date) -> AwayAnswer {
+        let results = WebSearch.results(from: read, seenAt: now), answer = WebSearch.answer(from: read, seenAt: now)
+        return AwayAnswer(question: asked, reply: BrainReply(reply: WebSearch.reply(results, answer: answer, search: search.text)), brain: brain, sentTo: host,
+                          sources: [.webSearch], results: results, found: answer, searched: search.text)
+    }
+
     private func finish(_ search: CleanSearch, with kind: BrainKind, results: [WebResult], answer: WebAnswer?, searches: Int, host: String,
                         bytes: Int?, in id: Exchange.ID, query: String, spoken: Bool, spent: CostSum) {
         if let bytes {
@@ -364,7 +382,13 @@ extension AppModel {
     }
 
     func countSearches(_ searches: Int) {
-        guard searches > 0, state == .unlocked else { return }
+        guard searches > 0 else { return }
+        guard state == .unlocked else {
+            // Against today's, now for a job that goes on and in the vault once this is open.
+            collectionJob.given?.webSearch.count(searches, on: Date())
+            awayWork.seal(.searched(searches, at: Date()))
+            return
+        }
         update { $0.webSearch.count(searches, on: Date()) }
     }
 

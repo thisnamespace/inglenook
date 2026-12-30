@@ -63,7 +63,12 @@ extension AppModel {
     /// Seals a found picture in its file at once, while it waits to be looked through, so a lock or a phone put away
     /// can't lose it. It is on nothing yet: one that is never added goes as any unused file does (`dropUnusedPictures`).
     func saveWaiting(_ new: NewPicture) async {
-        guard state == .unlocked, !isUITest else { return }
+        guard !isUITest else { return }
+        // Its file's key is in the vault, so while this is locked it waits sealed another way (`AwaySeal`).
+        guard state == .unlocked else {
+            awayWork.seal(.picture(new.picture, jpeg: new.jpeg))
+            return
+        }
         if vault.pictureKey == nil { update { $0.pictureKey = SealedPicture.newKey() } }
         guard let key = vault.pictureKey else { return }
         await Task.detached(priority: .userInitiated) {
@@ -77,6 +82,9 @@ extension AppModel {
     struct NewPicture: Sendable {
         let jpeg: Data
         let picture: ItemPicture
+
+        /// Locked, only what is known of it stays in memory: its bytes are sealed, and read again after Face ID.
+        func held(open: Bool) -> NewPicture { open ? self : NewPicture(jpeg: Data(), picture: picture) }
     }
 
     /// A picture that has been sealed, with its bytes only in a UI test, which writes no file.

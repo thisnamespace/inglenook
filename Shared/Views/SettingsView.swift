@@ -1310,6 +1310,8 @@ struct KnowsView: View {
                 .lookRows()
             }
 
+            AwayKnownSection()
+
             // The conversation in Ask and the changes waiting for a tap, kept across a lock for as long
             // as Settings says (Michael's decision, 24 Dec 2026).
             if let thread = model.vault.keptThread {

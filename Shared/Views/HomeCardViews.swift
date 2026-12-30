@@ -85,6 +85,7 @@ struct HomeCardView: View {
         case .timer: HomeCards(card: card) { TaskTimerSection(onError: { problem = $0 }) }
         case .sitter, .goodMorning, .covers, .visitTomorrow, .occasions: HomeCards(card: card) { DaysThatMatterSection(only: aside) }
         case .packing: HomeCards(card: card) { PackForTheDaySection() }
+        case .away: HomeAwayCard(card: card)
         case .whatIUse: HomeCards(card: card) { WhatIUseHomeSection() }
         case .clashes: HomeClashCard(card: card, now: context.now)
         case .skills: HomeCards(card: card) { SkillResultsSection() }

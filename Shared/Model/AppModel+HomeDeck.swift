@@ -165,6 +165,7 @@ extension AppModel {
             cards.append(.packing(day: MealDay.date(outing.day, calendar: calendar) ?? now, leaveAt: outing.leaveAt,
                                   isDone: pack.allSatisfy(\.isIn), now: now, calendar: calendar))
         }
+        if let away = HomeCard.away(awayRows) { cards.append(away) }
         if vault.whatIUse.isOffered || vault.whatIUse.isPartWay(vault.policy) {
             cards.append(HomeCard(.aside(.whatIUse), .decision, reason: "You can choose what you want a hand with."))
         } else if !vault.supportsToOffer.isEmpty {

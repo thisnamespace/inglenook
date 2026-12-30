@@ -11,7 +11,8 @@ import InglenookCore
 // Here are the job, its searches, its requests and the one tap. `AppModel+CollectionFinds.swift` has the looking,
 // and `AppModel+CollectionChoices.swift` what the person can do in the review, and what a lock keeps.
 
-/// The job under way, kept while its sheet is closed. What it had found is kept across a lock (`KeptCollectionJob`).
+/// The job under way, kept while its sheet is closed. It goes on when the person leaves, and what it found waits on Home
+/// (`AppModel+AwayCollection.swift`, `KeptCollectionJob`).
 @MainActor @Observable
 final class CollectionJob {
     enum Kind: Equatable {
@@ -63,6 +64,17 @@ final class CollectionJob {
     var trying: CollectionItem.ID?
     /// Stop was tapped, and it is putting together what it has.
     var isStopping = false
+    /// Its row on Home, while it is looking and until it is dealt with.
+    var away: AwayResult?
+    /// Its sheet is open in front of the person, so Home needn't say it is done.
+    var isWatched = false
+    @ObservationIgnored var name = ""
+    /// What it has of the vault while Inglenook is locked, and only then (`Vault.handedToCollectionJob`), with the family's
+    /// own words that keep a name from being looked up.
+    @ObservationIgnored var given: Vault?
+    @ObservationIgnored var wordsAreClear: ((String) -> Bool)?
+    /// It came to something that needs Inglenook open, such as asking the AI what it remembers.
+    @ObservationIgnored var isPaused = false
     /// The collection before and after Add, for the one Undo.
     var before: ItemCollection?
     var after: ItemCollection?
@@ -177,6 +189,11 @@ final class CollectionJob {
         isStopping = false
         before = nil
         after = nil
+        away = nil
+        name = ""
+        given = nil
+        wordsAreClear = nil
+        isPaused = false
         pages = [:]
         leads = [:]
         lines = [:]
@@ -246,6 +263,7 @@ extension AppModel {
         let job = collectionJob
         guard state == .unlocked, let collection = vault.collections.collections.first(where: { $0.id == id }) else { return false }
         if job.isBusy { return job.collectionID == id }
+        dropCollectionResult()
         job.begin(kind, id)
         guard kind != .fix || mayFixCollections, withoutPictures || vault.productPicturesOn else {
             job.stage = .setUp
@@ -254,14 +272,17 @@ extension AppModel {
         job.range = RangeList(range: CollectionSearch.range(of: collection, isClear: collectionWordsAreClear) ?? collection.name)
         let run = job.run
         job.stage = .working(kind == .fix ? .range : .pages(0, of: 0))
-        job.work = Task { await self.runCollectionJob(collection, run: run) }
+        job.work = Task { await self.lookAway(collection, run: run) { await self.runCollectionJob(collection, run: run) } }
         return true
     }
 
-    func isCurrent(_ run: Int) -> Bool { state == .unlocked && collectionJob.run == run }
+    /// Still the one, and Inglenook open or the job carried on without it.
+    func isCurrent(_ run: Int) -> Bool { collectionJob.run == run && collectionJobGoesOn }
 
     private func runCollectionJob(_ collection: ItemCollection, run: Int) async {
         let job = collectionJob
+        // Its turn came after a lock: what it may cost is agreed with the person here, so it waits for them.
+        guard state == .unlocked else { return job.isPaused = true }
         // Many searches, so roughly what it will cost is said first when that is more than one question may.
         if webSearchProblem == nil {
             do {
@@ -269,6 +290,7 @@ extension AppModel {
                 try await agreeCost(brain(for: .ask), CostEstimate.collection(things: things, upTo: vault.searchLimits.allowance(on: Date())))
             } catch {
                 guard isCurrent(run) else { return }
+                job.isPaused = state != .unlocked
                 job.stage = .stopped(error.localizedDescription)
                 return
             }
@@ -279,7 +301,7 @@ extension AppModel {
         case .pictures(let only): job.review = CollectionReview(picturesFor: collection, only: only)
         case .prices(let only): job.review = CollectionReview(pricesFor: collection, only: only)
         }
-        guard isCurrent(run) else { return }
+        guard isCurrent(run), !job.isPaused else { return }
         // Neither the web nor an AI could say what the range is: the pictures are still worth finding.
         if job.review == nil { job.review = CollectionReview(picturesFor: collection) }
         if !Task.isCancelled { await findForJob(collection, run: run) }
@@ -303,14 +325,14 @@ extension AppModel {
     // MARK: The range and the names
 
     private func findRange(of collection: ItemCollection, run: Int) async {
-        let job = collectionJob
+        let job = collectionJob, webSearchProblem = collectionSearchProblem
         if let problem = webSearchProblem {
             job.webSearchNeed = problem
         } else if let range = CollectionSearch.range(of: collection, isClear: collectionWordsAreClear) {
             let (asked, held) = CollectionSearch.askable(collection.items.map { ($0.id, $0.name, $0.code) }, isClear: collectionWordsAreClear)
             job.held = Set(held)
             do {
-                let kind = brain(for: .ask).kind
+                let kind = jobVault.brain(for: .ask).kind
                 let reply = try await searchForCollection(CollectionSearch.rangeWords(range, asked), instructions: CollectionSearch.rangeInstructions,
                                                           maxTokens: CollectionSearch.rangeTokens)
                 guard isCurrent(run) else { return }
@@ -342,6 +364,8 @@ extension AppModel {
     /// proposes taken into the review in place of a card of its own.
     private func fixFromMemory(_ collection: ItemCollection, run: Int) async {
         let job = collectionJob, settings = brain(for: .ask)
+        // What an AI remembers is asked with the family's own settings, which are locked away.
+        guard state == .unlocked else { return job.isPaused = true }
         do {
             let result = try await ask(CollectionBuild.fixPrompt(collection), feature: .ask, using: settings, consentFrom: .inPlace,
                                        mustConfirm: true, ownThreadSawOthers: false, costing: .collections)
@@ -358,6 +382,8 @@ extension AppModel {
             // What it remembers of the range is a list too, if not one to trust as far.
             for name in build.all + build.fixes.map(\.now) { job.range.add(RangeEntry(name: name)) }
             job.stage = .working(.names(review.rows.count))
+        } catch is LockedMeanwhile {
+            job.isPaused = true
         } catch let problem as CollectionBuild.Problem {
             job.note("\(settings.kind.noun.capitalisedFirst) \(problem.reason).")
         } catch {
@@ -368,11 +394,17 @@ extension AppModel {
 
     /// Whether a thing's name may be looked up: not when it has somebody's name, a contact detail or a place of the
     /// family's own in it (`Vault.productWordsAreClear`). They go as they are or not at all (rule 8).
-    var collectionWordsAreClear: (String) -> Bool { vault.productWordsAreClear() }
+    var collectionWordsAreClear: (String) -> Bool { state == .unlocked ? vault.productWordsAreClear() : collectionJob.wordsAreClear ?? { _ in false } }
+
+    /// Why a collection's searches can't run now, or nil. Locked, by what the job was handed.
+    var collectionSearchProblem: String? {
+        let vault = jobVault, kind = vault.brain(for: .ask).kind
+        return WebSearch.problem(vault.searchLimits, brain: kind, on: vault.webSearchOn, hasKey: vault.brainKey(for: kind) != nil)
+    }
 
     /// One web search for a collection: the same switch, brain, key, caps, guard and Sent log as in the conversation.
     func searchForCollection(_ search: CleanSearch, instructions: String, maxTokens: Int) async throws -> WebSearch.Reply {
-        let ask = brain(for: .ask), kind = ask.kind
+        let ask = jobVault.brain(for: .ask), kind = ask.kind
         #if DEBUG
         // No network in UI tests: an invented reply, read as a real one is, with the line a real search has.
         if isUITest {
@@ -388,6 +420,7 @@ extension AppModel {
         var whole: WebSearch.Reply?
         for _ in 0...PriceCheck.maxContinuations {
             // Built afresh each time from the settings as they are now, so switching web search off stops the next send.
+            let vault = jobVault
             var request = try WebSearch.request(vault.webSearch, brain: ask, on: vault.webSearchOn, apiKey: vault.brainKey(for: kind), search: search,
                                                 searches: max(vault.searchLimits.allowance(on: Date()) - searches, 0), paused: paused,
                                                 instructions: instructions, maxTokens: maxTokens)
@@ -399,7 +432,7 @@ extension AppModel {
             let sent = try await logged(line) {
                 try await counted(ready, networkGuard: vault.webSearchGuard(searchingWith: kind), for: .collections)
             }
-            guard stillOpen(mark) else { throw LockedMeanwhile() }
+            guard isStillLooking(since: mark) else { throw LockedMeanwhile() }
             let read = try WebSearch.reply(from: sent.data, kind: kind)
             searches += read.searches
             paused = read.paused
@@ -411,8 +444,8 @@ extension AppModel {
     }
 
     func searchWords(for error: Error) -> String {
-        let name = WebSearch.searcher(brain(for: .ask).kind) ?? brain(for: .ask).kind.name
-        if error is WebSearch.Refusal || error is NetworkGuardError { return webSearchProblem ?? "The web search was switched off, so nothing more was sent." }
+        let kind = jobVault.brain(for: .ask).kind, name = WebSearch.searcher(kind) ?? kind.name
+        if error is WebSearch.Refusal || error is NetworkGuardError { return collectionSearchProblem ?? "The web search was switched off, so nothing more was sent." }
         if let stopped = error as? FamilyKeyStopped { return stopped.localizedDescription }
         if case .provider(let status, _)? = error as? BrainError {
             return status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, AI." : "\(name)'s web search answered with an error (\(status))."
@@ -426,6 +459,7 @@ extension AppModel {
     func readPage(_ page: URL, run: Int) async throws -> ShopPage {
         var at = page
         for _ in 0...ShopAddress.mostRedirects {
+            let vault = jobVault
             let got = try await fetchForPicture(ShopAddress.request(page: at), networkGuard: vault.pictureGuard(forPage: at), purpose: "Product page",
                                                 atMost: ShopPage.mostBytes, run: run)
             guard let place = got.movedTo else {
@@ -450,6 +484,7 @@ extension AppModel {
     func picture(_ lead: PictureLead, run: Int) async throws -> Data {
         var at = lead.picture
         for _ in 0...ShopAddress.mostRedirects {
+            let vault = jobVault
             let got = try await fetchForPicture(ShopAddress.request(picture: at), networkGuard: vault.pictureGuard(forPicture: at, on: lead.page),
                                                 purpose: "Picture download", atMost: ShopPicture.mostBytes, run: run)
             guard let place = got.movedTo else {
@@ -476,7 +511,13 @@ extension AppModel {
         guard isCurrent(run) else { throw LockedMeanwhile() }
         let line = job.lines[host] ?? UUID(), send = UUID()
         job.lines[host] = line
-        update { $0.countPictureFetch(line, host: host, purpose: purpose, send: send, bytes: url.absoluteString.utf8.count) }
+        let bytes = url.absoluteString.utf8.count
+        if state == .unlocked {
+            update { $0.countPictureFetch(line, host: host, purpose: purpose, send: send, bytes: bytes) }
+        } else {
+            awayWork.seal(.fetched(run: line, host: host, purpose: purpose, send: send, bytes: bytes, at: Date()))
+        }
+        reportCollectionJob()
         do {
             let got: GuardedHTTP.Fetched
             #if DEBUG
@@ -539,6 +580,7 @@ extension AppModel {
             job.pictures = [:]
             job.choicePictures = [:]
             job.stage = .added(review.doneWords)
+            dropCollectionResult()
         } catch {
             job.stage = .review
             job.note("The pictures couldn't be saved, so nothing was added. \(error.localizedDescription)")

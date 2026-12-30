@@ -15,6 +15,8 @@ import Foundation
 /// they are in under "more".
 public enum HomeAside: String, CaseIterable, Sendable, Hashable {
     case timer, sitter, goodMorning, packing
+    /// What finished or stopped while the person was away (`KeptAway`).
+    case away
     /// Choosing what to have a hand with: offered once, or left part-way.
     case whatIUse
     case covers, clashes, visitTomorrow, occasions
@@ -30,6 +32,7 @@ public enum HomeAside: String, CaseIterable, Sendable, Hashable {
         case .sitter: "The sitter's sheet"
         case .goodMorning: "Hear the day"
         case .packing: "What to take"
+        case .away: "Done while you were away"
         case .whatIUse: "What you want a hand with"
         case .covers: "What the family sees"
         case .clashes: "Clashes"

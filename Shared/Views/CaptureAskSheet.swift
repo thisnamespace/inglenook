@@ -20,6 +20,7 @@ struct CaptureAskSheet: View {
     @State private var alternatives: [BrainSettings] = []
     /// True when the note says the brain found nothing, which is not a failure.
     @State private var nothingFound = false
+    @State private var watch = AwayWatch()
 
     init(text: String, brain: BrainSettings, onFound: @escaping ([CaptureDraft]) -> Void) {
         self.text = text
@@ -92,6 +93,7 @@ struct CaptureAskSheet: View {
             .saveButton("Send", missing: share == nil ? "There's nothing here to send." : nil, isShown: !sending) { Task { await send() } }
         }
         .cloudConsentSheet(for: .capture, model: model)
+        .waitsWith(watch)
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 400)
         #endif
@@ -102,7 +104,7 @@ struct CaptureAskSheet: View {
         sending = true
         defer { sending = false }
         do {
-            let found = try await model.askCloud(aboutCapture: text, shown: share, brain: brain)
+            guard let found = try await model.readLetterInCloud(text, shown: share, brain: brain, for: watch) else { return }
             onFound(found)
             nothingFound = found.isEmpty
             if found.isEmpty {

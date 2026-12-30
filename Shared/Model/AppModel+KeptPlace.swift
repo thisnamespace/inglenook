@@ -22,6 +22,8 @@ struct ReopenedCapture: Identifiable {
     let id = UUID()
     let capture: KeptCapture
     let form: KeptForm?
+    /// Its row on Home, when it was opened from there (`AwayResult`).
+    var awayID: UUID?
 }
 
 /// The screens on show that are part-way through some work, each with what to write into the kept
@@ -94,10 +96,11 @@ extension AppModel {
         placeKeeper.pack(into: &place)
         // A lock leads to Home's day, and only what was unsaved comes back, over it (Michael, 30 Dec 2026).
         selectedTab = .today
-        place.collectionJob = packCollectionJob()
+        leaveLetterToAway(&place)
         // With nothing typed, a question of your own sent and not yet answered is kept instead, so
         // leaving mid-answer doesn't lose it. One handed over by Siri or a Shortcut is not.
-        let unanswered = exchanges.last.flatMap { turn in
+        // One that goes on is answered without you, and is in What Inglenook knows meanwhile.
+        let unanswered = awayWork.carries(.question) ? nil : exchanges.last.flatMap { turn in
             (turn.result == nil || turn.cost != nil) && turn.error == nil && !turn.pasted && !turn.handedOver && turn.feature == .ask
                 ? turn.question : nil
         }
@@ -149,10 +152,11 @@ extension AppModel {
         }
         kept.form = nil
         if let job = kept.collectionJob {
-            // Its collection's page says there is something to look through.
+            // Only one kept by an older version. Its collection's page and Home say there is something to look through.
             let mark = openMark
             await restoreCollectionJob(job)
             guard stillOpen(mark) else { return }
+            takeUpCollectionJob(job)
             kept.collectionJob = nil
         }
         if let week = kept.mealWeek {

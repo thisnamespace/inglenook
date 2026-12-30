@@ -215,6 +215,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// as Settings says (`AppSettings.keepConversations`), then deleted. Never set with "Until
     /// Inglenook locks". Listed in What Inglenook knows, with Clear (rule 6).
     public var keptThread: KeptThread?
+    /// What finished or stopped while the person was away and hasn't been looked at, for three days at most
+    /// (`KeptAway`). On this device only: a copy never carries it. Listed in What Inglenook knows, with Clear (rule 6).
+    public var away: KeptAway = .nothing
     /// Past conversations in Ask, for as long as Settings says, and what tidying has learned about
     /// them. Listed in Ask, Past conversations and What Inglenook knows, to open or delete (rule 6).
     public var conversations = ConversationShelf()
@@ -345,7 +348,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case family, ownDevices, eventOwnersMissing, seenHere, movement
         case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers, homeLink, aims, stepsTogether
         case mail, companyLogos, placeWords, costs, sizing, firsts, nextWeek, daysThatMatter, books, stories
-        case house, emailWatch, mornings, ways, whatIUse, familyKey, homeHabits
+        case house, emailWatch, mornings, ways, whatIUse, familyKey, homeHabits, away
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -436,6 +439,7 @@ public struct Vault: Codable, Sendable, Equatable {
         pictureSites = (try? c.decodeIfPresent(PictureSites.self, forKey: .pictureSites)) ?? .none
         keptPlace = try? c.decodeIfPresent(KeptPlace.self, forKey: .keptPlace)
         keptThread = try? c.decodeIfPresent(KeptThread.self, forKey: .keptThread)
+        away = (try? c.decodeIfPresent(KeptAway.self, forKey: .away)) ?? .nothing
         conversations = (try? c.decodeIfPresent(ConversationShelf.self, forKey: .conversations)) ?? ConversationShelf()
         ledgerClearedAt = try? c.decodeIfPresent(Date.self, forKey: .ledgerClearedAt)
         lastEncryptedCopyAt = try? c.decodeIfPresent(Date.self, forKey: .lastEncryptedCopyAt)
@@ -678,6 +682,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.daysThatMatter = daysThatMatter.forAnotherDevice
         copy.keptPlace = nil
         copy.keptThread = nil
+        copy.away = .nothing
         copy.conversations = ConversationShelf()
         // The family and the own-device zone hold this device's private key (Q52, built as
         // suggested until Michael answers): a copy joins again rather than becoming this device.
@@ -747,6 +752,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.daysThatMatter = next.daysThatMatter.keepingOwn(of: daysThatMatter)
         // A copy never holds conversations, so restoring one leaves this device's alone.
         next.conversations = conversations
+        next.away = away
         next.family = family?.afterRestoring()
         // The lock stays on. Prices the copy holds are out of sight until money is next opened.
         next.moneyLock = moneyLock

@@ -95,7 +95,7 @@ extension AppModel {
     func costMark(_ request: URLRequest, for what: CostFeature) -> CostMark? {
         guard let kind = request.url?.host.flatMap({ WebSearch.kind(forHost: $0) }) else { return nil }
         return CostMark(kind: kind, model: AnswerUsage.model(askedFor: request) ?? kind.defaultModel, what: what,
-                        key: CostBook.mark(of: vault.ownBrainKey(for: kind)), familyKey: vault.familyAIKeyID(in: request, kind: kind), request: request.httpBody)
+                        key: CostBook.mark(of: jobVault.ownBrainKey(for: kind)), familyKey: vault.familyAIKeyID(in: request, kind: kind), request: request.httpBody)
     }
 
     /// `GuardedHTTP.send`, for a brain: the same guard, and what the answer used is counted however it ends.

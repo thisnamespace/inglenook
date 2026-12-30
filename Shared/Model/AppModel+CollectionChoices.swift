@@ -62,7 +62,7 @@ extension AppModel {
     /// it has already, since plain code's own suggestions stand without it.
     func askWhichIsMeant(in collection: ItemCollection, run: Int) async {
         let job = collectionJob, settings = brain(for: .ask), kind = settings.kind
-        guard job.kind == .fix, !isUITest, mayFixCollections, !vault.needsCloudConsent(for: settings), (try? checkReady(settings)) != nil else { return }
+        guard job.kind == .fix, !isUITest, state == .unlocked, mayFixCollections, !vault.needsCloudConsent(for: settings), (try? checkReady(settings)) != nil else { return }
         let isClear: (String) -> Bool = kind.leavesDevice ? collectionWordsAreClear : { _ in true }
         let questions = (job.review?.toChoose ?? []).compactMap { row -> RangePick.Question? in
             guard let said = row.before?.name, isClear(said) else { return nil }
@@ -127,9 +127,11 @@ extension AppModel {
         let run = job.run
         job.stage = .working(.pages(0, of: ids.count))
         job.work = Task {
-            await self.findForJob(collection, run: run)
-            guard self.isCurrent(run) else { return }
-            self.endLooking()
+            await self.lookAway(collection, run: run) {
+                await self.findForJob(collection, run: run)
+                guard self.isCurrent(run) else { return }
+                self.endLooking()
+            }
         }
     }
 
@@ -161,6 +163,7 @@ extension AppModel {
     func discardCollectionJob() {
         let job = collectionJob, kept = vault.collections.pictureIDs
         let waiting = (Array(job.pictures.values) + Array(job.choicePictures.values)).map(\.picture.id).filter { !kept.contains($0) }
+        dropCollectionResult()
         job.clear()
         guard !isUITest else { return }
         let store = CollectionPictureStore()
@@ -172,8 +175,8 @@ extension AppModel {
     /// What was found and not looked through yet, for the vault, as Inglenook locks. The pictures are sealed files already.
     func packCollectionJob() -> KeptCollectionJob? {
         let job = collectionJob
-        guard let id = job.collectionID, let review = job.review, review.rows.contains(where: { $0.hasChange || $0.needsChoice }),
-              let name = vault.collections.collections.first(where: { $0.id == id })?.name else { return nil }
+        guard let id = job.collectionID, let review = job.review, review.rows.contains(where: { $0.hasChange || $0.needsChoice }) else { return nil }
+        let name = vault.collections.collections.first(where: { $0.id == id })?.name ?? job.name
         let wasLooking: Bool
         switch job.stage {
         case .working, .sites: wasLooking = true
@@ -189,17 +192,8 @@ extension AppModel {
     /// Puts it back after Face ID, to look through on the collection's own page. False when the collection has gone.
     func restoreCollectionJob(_ kept: KeptCollectionJob) async {
         let job = collectionJob, mark = openMark
-        guard !job.isBusy, let key = vault.pictureKey ?? (kept.pictures.isEmpty ? Data() : nil),
-              vault.collections.collections.contains(where: { $0.id == kept.collectionID }) else { return }
-        let wanted = kept.pictures.map { ($0.key, $0.value) } + kept.choices.map { ($0.key, $0.value) }
-        let opened = await Task.detached(priority: .userInitiated) { () -> [UUID: Data] in
-            var opened: [UUID: Data] = [:]
-            let store = CollectionPictureStore()
-            for (id, picture) in wanted {
-                if let sealed = store.load(picture.id), let jpeg = try? SealedPicture.open(sealed, id: picture.id, key: key) { opened[id] = jpeg }
-            }
-            return opened
-        }.value
+        guard !job.isBusy, vault.collections.collections.contains(where: { $0.id == kept.collectionID }) else { return }
+        let opened = await openedPictures(Array(kept.pictures.values) + Array(kept.choices.values))
         guard stillOpen(mark), !job.isBusy else { return }
         let kind: CollectionJob.Kind = switch kept.review.source {
         case .none: .pictures(only: nil)
@@ -207,11 +201,11 @@ extension AppModel {
         case .web, .memory: .fix
         }
         job.begin(kind, kept.collectionID)
-        job.review = kept.reopened(with: Set(opened.keys))
-        for (id, picture) in kept.pictures { if let jpeg = opened[id] { job.pictures[id] = NewPicture(jpeg: jpeg, picture: picture) } }
-        for (id, picture) in kept.choices { if let jpeg = opened[id] { job.choicePictures[id] = NewPicture(jpeg: jpeg, picture: picture) } }
+        job.review = kept.reopened(with: Set(kept.pictures.filter { opened[$0.value.id] != nil }.keys))
+        for (id, picture) in kept.pictures { if let jpeg = opened[picture.id] { job.pictures[id] = NewPicture(jpeg: jpeg, picture: picture) } }
+        for (id, picture) in kept.choices { if let jpeg = opened[picture.id] { job.choicePictures[id] = NewPicture(jpeg: jpeg, picture: picture) } }
         job.range = RangeList(range: kept.name, entries: kept.review.rows.flatMap { $0.suggestions + $0.pair })
-        if kept.wasLooking { job.note("Inglenook locked before it had finished, so this is what it had found. Look again for the rest.") }
+        if kept.wasLooking { job.note("It stopped before it had finished, so this is what it had found. Look again for the rest.") }
         job.stage = .review
     }
 }

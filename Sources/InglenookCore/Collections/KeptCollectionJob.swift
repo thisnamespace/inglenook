@@ -1,8 +1,8 @@
 import Foundation
 
 /// A Fix or a Find pictures part-way through as Inglenook locks (asked for by Michael, 30 Dec 2026: pictures
-/// that were found went with every lock). It is a part of `KeptPlace`: in the vault, for a day at most, listed in
-/// What Inglenook knows under Where you were, with Clear. The pictures aren't in it. Each was sealed in a file of
+/// that were found went with every lock). It is a part of `KeptAway`: in the vault, for three days at most, listed in
+/// What Inglenook knows under Done while you were away, with Clear. The pictures aren't in it. Each was sealed in a file of
 /// its own as it was found, as one that is kept is, and this says which file is of which thing. One that never
 /// gets added has no thing, so its file goes with the others nothing points at (`PictureTidying`).
 public struct KeptCollectionJob: Codable, Sendable, Equatable {

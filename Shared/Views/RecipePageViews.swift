@@ -203,7 +203,7 @@ struct RecipePagesSheet: View {
                 ForEach(Array(known), id: \.self) { name in Button(name) { session.book = name }.accessibilityHint("Uses this book's name") }
             }
         } footer: {
-            FooterText("Up to \(RecipePages.most) pages at a time, in the book's order. They are read on this device. The pictures are never kept or sent, and what isn't saved goes when you close this or Inglenook locks.")
+            FooterText("Up to \(RecipePages.most) pages at a time, in the book's order. They are read on this device. The pictures are never kept or sent, and what isn't saved goes when you close this. If Inglenook locks first, it waits on Home for three days at most.")
         }
         .lookRows()
     }

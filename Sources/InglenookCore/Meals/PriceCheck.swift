@@ -27,11 +27,17 @@ public struct PriceCheckSettings: Codable, Sendable, Hashable {
 }
 
 /// One item to price, and the shops to price it at.
-public struct PriceQuery: Sendable, Hashable {
+public struct PriceQuery: Codable, Sendable, Hashable {
     public var itemKey: String
     /// What the brain is asked for: the brand, if the item has one, and its name.
     public var name: String
     public var shops: [ShopID]
+
+    public init(itemKey: String, name: String, shops: [ShopID]) {
+        self.itemKey = itemKey
+        self.name = name
+        self.shops = shops
+    }
 }
 
 public enum PriceCheck {

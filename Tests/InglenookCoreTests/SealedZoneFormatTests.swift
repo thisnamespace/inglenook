@@ -126,7 +126,7 @@ import Testing
         #expect(all.contains("Ottilie swims on Tuesdays"))
         let never: Set<String> = ["policy", "brain", "brainChoices", "brainModels", "sizing", "brainKeys", "familyKey", "homeAssistantToken", "ledger",
                                   "actionLog", "cloudConsents", "captureInboxKey", "localConnectorEnabled", "taskTimer",
-                                  "keptPlace", "keptThread", "conversations", "family", "ownDevices", "webSearch",
+                                  "keptPlace", "keptThread", "away", "conversations", "family", "ownDevices", "webSearch",
                                   // What shows outside this device's lock, and what names its own calendars.
                                   "briefing", "nudges", "nudgeHistory", "hiddenCalendars", "seenHere", "dueMissing", "eventOwnersMissing",
                                   // Money kept by the month, and what guards it.

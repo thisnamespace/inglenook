@@ -52,6 +52,10 @@ public struct RecipePages: Sendable {
 
     public var count: Int { photos.count }
     public var room: Int { max(0, Self.most - photos.count) }
+    /// The words of the pages with a recipe still to save, in the order they came.
+    public var left: [[PrintedLine]] {
+        groups.filter { group in group.first.map { !done.contains($0) } ?? false }.flatMap { $0 }.sorted().map { photos[$0] }
+    }
 
     /// Takes in one photo's words. One that only carries on with the recipe before it is joined to it.
     public mutating func add(_ lines: [PrintedLine]) {

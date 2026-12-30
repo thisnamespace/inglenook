@@ -87,6 +87,7 @@ struct ConversationHomeView: View {
         .onChange(of: model.reopenScreen != nil, initial: true) { _, isBack in if isBack { showDay() } }
         // The Home tab was tapped while on Home, as in Apple's apps: back to the day.
         .onChange(of: homeTaps) { goHome() }
+        .onChange(of: stageOpen) { _, open in if !open { model.sawAwayAnswers() } }
         // Something was asked. Said to the Talk button, on the day or on another screen, it is answered out
         // loud and the day stays. From a to-do or another screen, the conversation is where it is. A
         // thread put back after a lock was asked before, so the day stays.
@@ -109,7 +110,7 @@ struct ConversationHomeView: View {
 
     /// Something waits that only the conversation takes in.
     private var isWanted: Bool {
-        IntentInbox.shared.pendingPhrase != nil || IntentInbox.shared.pendingAsk != nil
+        IntentInbox.shared.pendingPhrase != nil || IntentInbox.shared.pendingAsk != nil || model.showsAwayAnswer
     }
 
     /// The day first, unless a question was half typed as Inglenook locked, or something is handed over.
@@ -178,6 +179,8 @@ struct ConversationHomeView: View {
     }
 
     private func showConversation() {
+        model.showsAwayAnswer = false
+        model.sawAwayAnswers()
         stageOpen = false
         showsStage = false
     }
