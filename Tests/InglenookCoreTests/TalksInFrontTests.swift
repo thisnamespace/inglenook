@@ -21,7 +21,7 @@ import Testing
         // The conversation's own sheet, which has it inside.
         "AskFromHere.swift": 1, "DaysOutView.swift": 1,
         // Over the whole app, outside a window's conversation.
-        "OutboundSheet.swift": 1, "StickerSheet.swift": 1, "FamilyInviteSheet.swift": 1, "FamilyView.swift": 1,
+        "OutboundSheet.swift": 1, "StickerSheet.swift": 1, "FamilyInviteSheet.swift": 1,
         // The aim form's distress card, and the camera that reads the home's code.
         "AimViews.swift": 1, "HomeLinkViews.swift": 1,
         // The distress card, over the question about next week.
