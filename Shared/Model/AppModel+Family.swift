@@ -87,6 +87,8 @@ extension AppModel {
         family.shareAims(aims, people: aimPeople, marks: familyMarks)
         let firsts = vault.firsts
         family.shareFirsts(firsts, people: aimPeople)
+        let stories = vault.stories
+        family.shareStories(stories, people: aimPeople)
         let report = await family.sync(over: transport, marks: familyMarks)
         familyActivity.syncing = false
         // CloudKit made the requests itself, so this line is how they are listed (rule 1). Held in
@@ -110,11 +112,14 @@ extension AppModel {
         family.receiveAims(into: &aimBook, sharedFrom: aims, people: aimPeople)
         var firstsBook = vault.firsts
         family.receiveFirsts(into: &firstsBook, sharedFrom: firsts, people: aimPeople)
+        var storyBook = vault.stories
+        family.receiveStories(into: &storyBook, sharedFrom: stories, people: aimPeople)
         update { vault in
             vault.family = family
             vault.stickers = book
             vault.aims = aimBook
             vault.firsts = firstsBook
+            vault.stories = storyBook
             vault.stars = stars
             if mealsChanged { vault.meals = latest }
             // Conversations the other adults shared, under Family in Past conversations.

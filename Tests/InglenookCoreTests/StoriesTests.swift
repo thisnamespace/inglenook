@@ -392,6 +392,17 @@ struct StoriesTests {
         #expect(StoriesAsk.when(in: words, now: Self.now, calendar: Self.calendar).when == nil, "\(words)")
     }
 
+    @Test func addingBeginsAStoryThatIsntThere() throws {
+        var book = StoryBook.empty
+        let pair = try book.storyToAddTo(.of([Self.ella.id, Self.percy.id]), profiles: Self.profiles, now: Self.now)
+        #expect(pair.title == "Ella and Percy's story")
+        let again = try book.storyToAddTo(.of([Self.percy.id, Self.ella.id]), profiles: Self.profiles, now: Self.now)
+        let ours = try book.storyToAddTo(.family, profiles: Self.profiles, now: Self.now)
+        #expect(again.id == pair.id && ours.title == "Our story" && book.stories.count == 2)
+        #expect(throws: StoryProblem.anotherAdult) { try book.storyToAddTo(.anotherAdult, profiles: Self.profiles, now: Self.now) }
+        #expect(throws: StoryProblem.anotherAdult) { try book.storyToAddTo(.of([Self.robin.id]), profiles: Self.profiles, now: Self.now) }
+    }
+
     @Test func whatDidGranSayAboutTheBeach() throws {
         var (book, id) = try Self.book("Our story", of: [], isFamily: true)
         #expect(Self.read("What did Gran say about the beach?", book: book) == nil, "Nothing of hers is kept, so it is another question")
@@ -580,9 +591,11 @@ struct StoriesTests {
         let vault = try Self.filled()
         let json = String(decoding: try JSONEncoder().encode(vault.stories), as: UTF8.self)
         #expect(json.contains("CANARY-photo") && !json.contains("jpeg"))
+        // One from the home is both adults', and is never written down, on paper or in a file.
+        #expect(StoryPicture(.photos, id: "x").mayLeave && !StoryPicture(.home, id: "x").mayLeave)
         #expect(Mirror(reflecting: StoryPicture(.photos, id: "x")).children.compactMap(\.label) == ["place", "id"])
-        let model = try OutsideClearingSourceTests.source("Shared/Model/AppModel+Stories.swift")
-        #expect(model.contains("vault.policy.allows(.read, on: .photos)"))
+        let live = try OutsideClearingSourceTests.source("Shared/Sources/LivePicture.swift")
+        #expect(live.contains("vault.policy.allows(.read, on: .photos)") && live.contains("guard mayKeepStories"))
         for path in ["Shared/Model/AppModel+Stories.swift", "Shared/Views/StoriesViews.swift", "Shared/Views/StoryBookViews.swift", "Shared/Sources/LivePicture.swift"] {
             let source = try OutsideClearingSourceTests.source(path)
             for word in ["loadTransferable", "write(to:", "temporaryDirectory", "CollectionPictureStore()"] { #expect(!source.contains(word), "\(path): \(word)") }

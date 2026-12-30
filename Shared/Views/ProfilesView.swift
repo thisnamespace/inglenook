@@ -34,6 +34,7 @@ struct ProfilesSection: View {
         .lookRows()
         // Below the list, as on To do, so the people come first and adding one by name stays in view.
         AskToBuildSection(build: .person(named: nil))
+        StoriesLeftBehindSection()
     }
 
     private func add(_ name: String) {
@@ -74,7 +75,7 @@ struct DeletableProfileRow: View {
             Button("Cancel", role: .cancel) {}
             Button("Delete profile", role: .destructive) { model.deleteProfile(profile.id) }
         } message: {
-            Text("Everything in it goes, including what Inglenook learned. You can undo this for a short while. Calendars and person tags are not touched.")
+            Text("Everything in it goes, including what Inglenook learned. You can undo this for a short while. Calendars and person tags are not touched." + model.storyStays(profile.id))
         }
     }
 }
@@ -379,9 +380,9 @@ struct ProfileEditor: View {
                 dismiss()
             }
         } message: {
-            Text(profileID == model.vault.profiles.owner
+            Text((profileID == model.vault.profiles.owner
                 ? "This is you on this device. Everything in it goes, including what Inglenook learned, and Inglenook starts a new, empty Me next time it opens. Calendars and person tags are not touched."
-                : "Everything in it goes, including what Inglenook learned. Calendars and person tags are not touched.")
+                : "Everything in it goes, including what Inglenook learned. Calendars and person tags are not touched.") + model.storyStays(profileID))
         }
         .lookPage()
     }

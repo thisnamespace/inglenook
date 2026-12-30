@@ -40,6 +40,8 @@ enum SettingsScreen: Hashable {
     case stepsTogether
     /// With "-InglenookSeedFirsts" (`FirstsSeed`).
     case firsts, childFirsts, newFirst, lookBack, questions, newQuestion
+    /// With "-InglenookSeedStories" (`StorySeed`).
+    case stories, story, storyMoment, newStory, playStory, saveStory, storyChapters, remembered
     /// With "-InglenookSeedNextWeek" (`NextWeekSeed`).
     case nextWeek, nextWeekAsk, nextWeekOffers, nextWeekHard
     /// Where you could save, with "-InglenookSeedBills" and "-InglenookSeedMonths".
@@ -136,6 +138,14 @@ enum SettingsScreen: Hashable {
         case "lookback": self = .lookBack
         case "questions": self = .questions
         case "newquestion": self = .newQuestion
+        case "stories": self = .stories
+        case "story": self = .story
+        case "storymoment": self = .storyMoment
+        case "newstory": self = .newStory
+        case "playstory": self = .playStory
+        case "savestory": self = .saveStory
+        case "storychapters": self = .storyChapters
+        case "remembered": self = .remembered
         case "nextweek": self = .nextWeek
         case "nextweekask": self = .nextWeekAsk
         case "nextweekoffers": self = .nextWeekOffers
@@ -282,6 +292,14 @@ enum SettingsScreen: Hashable {
         case .lookBack: FirstsShot(part: .lookBack)
         case .questions: QuestionsView(who: nil)
         case .newQuestion: FirstsShot(part: .newQuestion)
+        case .stories: StoriesView()
+        case .story: StoriesShot(part: .story)
+        case .storyMoment: StoriesShot(part: .moment)
+        case .newStory: StoriesShot(part: .newStory)
+        case .playStory: StoriesShot(part: .play)
+        case .saveStory: StoriesShot(part: .save)
+        case .storyChapters: StoriesShot(part: .chapters)
+        case .remembered: RememberedView()
         case .nextWeek: NextWeekSettingsView()
         case .nextWeekAsk: NextWeekShot(words: "")
         case .nextWeekOffers: NextWeekShot(words: "Not having choir on top of the big shop")

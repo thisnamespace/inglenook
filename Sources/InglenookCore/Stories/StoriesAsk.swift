@@ -65,6 +65,12 @@ public enum StoriesAsk: Sendable, Hashable {
         return saying(line, book: book) ?? looking(line, who)
     }
 
+    /// The same, with everyone a vault knows.
+    public static func read(_ text: String, in vault: Vault, follows: Bool, now: Date, calendar: Calendar) -> StoriesAsk? {
+        read(text, people: vault.profiles.people, owner: vault.profiles.owner, visitors: vault.visitors.people.map(\.name), book: vault.stories,
+             follows: follows, now: now, calendar: calendar)
+    }
+
     struct Who {
         let people: [FamilyProfile]
         let owner: FamilyProfile.ID?
@@ -251,6 +257,19 @@ extension StoryBook {
         case .family: return best(stories.filter(\.isFamily))
         case .of(let people): return best(stories.filter { !$0.isFamily && Set($0.people) == Set(people) })
         case .anotherAdult, .stranger: return nil
+        }
+    }
+
+    /// The same, begun if there is none yet, so that adding to one is the only thing to say.
+    public mutating func storyToAddTo(_ target: StoryTarget, profiles: ProfileBook, now: Date) throws -> FamilyStory {
+        if let story = story(for: target) { return story }
+        switch target {
+        case .of(let ids):
+            let names = ids.compactMap { profiles.profile($0)?.name }
+            return try start("\(Possessive.of(VisitWords.list(names))) story", of: ids, profiles: profiles, now: now)
+        case .family: return try start(StoryWords.ours, of: [], isFamily: true, profiles: profiles, now: now)
+        case .titled: throw StoryProblem.gone
+        case .anotherAdult, .stranger: throw StoryProblem.anotherAdult
         }
     }
 

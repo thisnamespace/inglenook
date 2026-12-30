@@ -9,7 +9,7 @@ import SwiftUI
 /// A sheet over the home screen, asked for by a button on the stage.
 enum HomeSheet: Identifiable {
     case newEvent(EditorSeed), reminder(ReminderSeed), checkIn(CheckIn), roughDay(RoughDayProposal)
-    case findTime, daysOut, planADay, crafts, shareDay, capture, sitWithMe, now, editHome, brainDump, whatToEat, firsts, nextWeek
+    case findTime, daysOut, planADay, crafts, shareDay, capture, sitWithMe, now, editHome, brainDump, whatToEat, firsts, nextWeek, stories
     case tool(AskShortcut)
 
     var id: String {
@@ -31,6 +31,7 @@ enum HomeSheet: Identifiable {
         case .whatToEat: "what to eat"
         case .firsts: "firsts"
         case .nextWeek: "next week"
+        case .stories: "stories"
         case .tool(let tool): "tool \(tool.menuTitle)"
         }
     }
@@ -73,6 +74,7 @@ struct HomeSheets: ViewModifier {
                     case .whatToEat: WhatToEatSheet()
                     case .firsts: FirstsSheet()
                     case .nextWeek: NextWeekSheet()
+                    case .stories: StoriesSheet()
                     case .tool(let tool): HomeToolSheet(tool: tool)
                     }
                 }
@@ -161,6 +163,10 @@ struct HomeMoreMenu: View {
             if model.showsFirsts {
                 Button("Firsts and questions", systemImage: "book.closed") { door.sheet = .firsts }
                     .accessibilityHint("A child's firsts, and what to ask the health visitor, the nursery or the doctor")
+            }
+            if model.showsStories {
+                Button("Stories", systemImage: "book.pages") { door.sheet = .stories }
+                    .accessibilityHint("Your family's moments, in chapters, to play or add to")
             }
             let tools = AskShortcut.allCases.filter { $0.isAvailable(policy: model.vault.policy) }
             if !tools.isEmpty {

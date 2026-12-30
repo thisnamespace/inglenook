@@ -71,9 +71,10 @@ public enum StoryWords {
     public static func stranger(_ name: String) -> String {
         "I keep stories for you, the children in People and the whole family. To put \(name) in one, say: add to our story."
     }
+    public static let grownUps = "Stories are kept on the grown-ups' own devices. Nothing was kept, and nothing was sent."
     public static let whenWasIt = "When was that? Choose on the screen, and I'll keep it. Nothing was sent."
-    public static func none(_ title: String) -> String { "\(title) hasn't been started. Say add to it, or start it in Stories." }
-    public static func ready(_ story: FamilyStory) -> String { "\(story.title) is on the screen. Tap Play to hear it." }
+    public static let none = "That story hasn't been started. Add something to it, or start it in Stories."
+    public static func ready(_ story: FamilyStory) -> String { "\(story.title) is on the screen. Tap Play it to hear it." }
     public static func empty(_ story: FamilyStory) -> String { "\(story.title) has nothing in it to play yet." }
     public static let quiet = "I won't bring that up again. It's still in its story if you want it."
     public static let takeOut = "It's on the screen, to take out with a tap."

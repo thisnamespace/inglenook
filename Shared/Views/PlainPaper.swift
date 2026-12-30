@@ -17,5 +17,18 @@ enum PlainPaper {
         printer.printFormatter = paper
         printer.present(animated: true, completionHandler: nil)
     }
+
+    /// The same for pages already drawn.
+    static func print(pages: Data) {
+        guard UIPrintInteractionController.canPrint(pages) else { return }
+        let printer = UIPrintInteractionController.shared
+        let info = UIPrintInfo(dictionary: nil)
+        info.outputType = .general
+        info.jobName = "Inglenook"
+        printer.printInfo = info
+        printer.printFormatter = nil
+        printer.printingItem = pages
+        printer.present(animated: true, completionHandler: nil)
+    }
 }
 #endif

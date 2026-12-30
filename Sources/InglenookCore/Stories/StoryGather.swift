@@ -247,6 +247,11 @@ public struct LookBack: Sendable, Equatable {
     public var stories: [StoryLookBack]
     public var firsts: [FirstsLookBack]
 
+    public init(stories: [StoryLookBack] = [], firsts: [FirstsLookBack] = []) {
+        self.stories = stories
+        self.firsts = firsts
+    }
+
     public var isEmpty: Bool { stories.isEmpty && firsts.isEmpty }
 }
 

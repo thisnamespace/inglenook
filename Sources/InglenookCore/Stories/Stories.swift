@@ -84,6 +84,10 @@ public struct StoryPicture: Codable, Sendable, Hashable {
         self.place = place
         self.id = id
     }
+
+    /// Whether it may be drawn again into something printed or saved. A photo from the home belongs to both adults, and
+    /// is never written down.
+    public var mayLeave: Bool { place == .photos }
 }
 
 /// One moment: when it was, the words, who said them, and a picture if one was chosen.
