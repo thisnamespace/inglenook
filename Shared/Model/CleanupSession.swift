@@ -1,9 +1,6 @@
 import Foundation
 import InglenookCore
 import Observation
-#if os(iOS)
-import BackgroundTasks
-#endif
 #if canImport(CryptoKit)
 import CryptoKit
 #endif
@@ -15,8 +12,8 @@ import CryptoKit
 ///   clears everything readable here. A look scan still running carries on; its result is sealed to
 ///   a key whose private half went into the vault, and the plain copy dropped.
 /// - After Face ID, `restore` puts the place back, reading each photo's facts from the library again.
-/// - On iOS the look scan runs as a continued processing task, so it keeps going while the phone is
-///   locked, with its progress on the Lock Screen, where it can be cancelled.
+/// - The look scan goes on while the phone is locked, as everything does that `AwayWork` runs, with a count on
+///   the Lock Screen, where it can be cancelled.
 @MainActor
 @Observable
 final class CleanupSession {
@@ -49,8 +46,11 @@ final class CleanupSession {
 
     private let photos: PhotoLibrarySource
 
-    init(photos: PhotoLibrarySource) {
+    private let away: AwayWork
+
+    init(photos: PhotoLibrarySource, away: AwayWork) {
         self.photos = photos
+        self.away = away
     }
 
     var isLooking: Bool { lookTask != nil }
@@ -94,26 +94,22 @@ final class CleanupSession {
         lookRun += 1
         let run = lookRun
         lookTask = Task {
-            #if os(iOS)
-            let background = await ContinuedScan.start { self.lookTask?.cancel() }
-            #endif
+            let row = AwayResult(kind: .photos, name: "", sources: [.photos])
+            // Plain code on this device, so it waits behind nothing.
+            _ = await away.begin(row) { self.lookTask?.cancel() }
             var outcome: Result<PhotoLibrarySource.LookScan, Error>
             do {
                 let scan = try await photos.scanLooks { done, total in
                     Task { @MainActor in
                         self.looked = (done, total)
-                        #if os(iOS)
-                        background?.report(done: done, total: total)
-                        #endif
+                        self.away.report(row.id, done: done, of: total)
                     }
                 }
                 outcome = .success(scan)
             } catch {
                 outcome = .failure(error)
             }
-            #if os(iOS)
-            background?.finished(success: (try? outcome.get()) != nil)
-            #endif
+            away.end(row.id)
             finishLooks(outcome, run: run)
         }
     }
@@ -246,68 +242,3 @@ final class CleanupSession {
         if !keepingScan { visit = nil }
     }
 }
-
-#if os(iOS)
-/// The look scan as an iOS continued processing task: started from the person's tap that opened Clean
-/// up, it keeps running when the phone locks, with its progress on the Lock Screen, where it can be
-/// cancelled. If iOS won't run it, the scan carries on as before while Inglenook is in front.
-@MainActor
-final class ContinuedScan {
-    /// Every submitted id starts with this, and Info.plist permits `<prefix>.*`.
-    static let prefix = "com.thisnamespace.inglenook.cleanup"
-
-    private var task: BGContinuedProcessingTask?
-    private var done: Bool?
-    private var counts = (done: 0, total: 0)
-
-    /// Submits the task and returns a handle to report progress and finish it, or nil if iOS refused it.
-    static func start(onCancel: @escaping @MainActor () -> Void) async -> ContinuedScan? {
-        let handle = ContinuedScan()
-        let identifier = "\(prefix).\(UUID().uuidString)"
-        // Each id is new, so it is registered once, as BGTaskScheduler requires.
-        let registered = BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { task in
-            guard let task = task as? BGContinuedProcessingTask else {
-                task.setTaskCompleted(success: false)
-                return
-            }
-            MainActor.assumeIsolated {
-                task.expirationHandler = { Task { @MainActor in onCancel() } }
-                if let done = handle.done {
-                    task.setTaskCompleted(success: done)
-                } else {
-                    handle.task = task
-                    handle.report(done: handle.counts.done, total: handle.counts.total)
-                }
-            }
-        }
-        guard registered else { return nil }
-        let request = BGContinuedProcessingTaskRequest(
-            identifier: identifier, title: "Looking through your photos",
-            subtitle: "For near-duplicates and blurry shots")
-        request.strategy = .fail
-        do {
-            try await BGTaskScheduler.shared.submitTaskRequest(request)
-        } catch {
-            return nil
-        }
-        return handle
-    }
-
-    /// Photos measured so far, shown on the Lock Screen. iOS may stop a task that shows no progress.
-    func report(done: Int, total: Int) {
-        counts = (done, total)
-        guard let task else { return }
-        task.progress.totalUnitCount = Int64(max(total, 1))
-        task.progress.completedUnitCount = Int64(min(done, max(total, 1)))
-    }
-
-    func finished(success: Bool) {
-        if let task {
-            task.setTaskCompleted(success: success)
-            self.task = nil
-        } else {
-            done = success
-        }
-    }
-}
-#endif

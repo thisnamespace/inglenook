@@ -431,6 +431,7 @@ struct BookForm: View {
     @State private var looking = false
     @State private var scanning = false
     @State private var confirmingDiscard = false
+    @State private var watch = AwayWatch()
 
     init(subject: Subject, onSaved: (() -> Void)? = nil) {
         let today = MealDay.stamp(Date(), calendar: .current)
@@ -441,8 +442,9 @@ struct BookForm: View {
         _started = State(initialValue: first)
     }
 
-    /// Put back after a lock, as it was left.
-    init(kept: KeptBook) {
+    /// Put back after a lock, as it was left, with what a look-up found meanwhile.
+    init(kept: KeptBook, found: [BookLookUp.Found] = []) {
+        _found = State(initialValue: found)
         bookID = kept.bookID
         onSaved = nil
         _draft = State(initialValue: kept.book)
@@ -538,6 +540,8 @@ struct BookForm: View {
             .sheet(isPresented: $scanning) { BookScanner { scanned($0) } }
             #endif
         }
+        .waitsWith(watch)
+        .onDisappear { model.closeAwayBook(draft.id) }
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 520)
         #endif
@@ -628,7 +632,7 @@ struct BookForm: View {
         note = nil
         found = []
         Task {
-            let answer = await model.lookUpBook(draft)
+            let answer = await model.lookUpBook(draft, changing: bookID, for: watch)
             found = answer.found
             note = answer.note
             looking = false

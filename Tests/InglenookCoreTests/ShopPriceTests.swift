@@ -149,10 +149,10 @@ struct SavedPictureTests {
     @Test func aFoundPictureIsSavedBeforeItIsLookedThrough() throws {
         let files = try RepositoryRulesTests.swiftFiles(in: ["Shared"])
         func source(_ name: String) throws -> String { try #require(files.first { $0.path.hasSuffix(name) }).source }
-        let finds = try source("AppModel+CollectionFinds.swift"), places = try source("AppModel+KeptPlace.swift")
+        let finds = try source("AppModel+CollectionFinds.swift"), places = try source("AppModel+KeptPlace.swift"), away = try source("AppModel+AwayCollection.swift")
         let hold = try #require(finds.range(of: "func hold(")), saved = try #require(finds.range(of: "await saveWaiting(new)", range: hold.upperBound..<finds.endIndex))
         let shown = try #require(finds.range(of: "collectionJob.pictures[id] = new"))
         #expect(saved.lowerBound < shown.lowerBound)
-        #expect(places.contains("place.collectionJob = packCollectionJob()") && places.contains("await restoreCollectionJob(job)"))
+        #expect(away.contains("let kept = packCollectionJob()") && places.contains("await restoreCollectionJob(job)"))
     }
 }

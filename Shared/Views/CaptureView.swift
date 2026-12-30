@@ -66,6 +66,7 @@ struct CaptureView: View {
     @State private var shared: [CapturePicture] = []
     /// The event or reminder form Add opened, over the sheet.
     @State private var form: CaptureForm?
+    @State private var watch = AwayWatch()
     /// What a lock kept from emails is on show again, so it isn't put back twice.
     @State private var thingsAreBack = false
 
@@ -256,6 +257,8 @@ struct CaptureView: View {
             // A lock keeps the drafts not yet added or skipped, and which one's form is open
             // (Michael's decision, 26 Dec 2026). The form keeps itself.
             .keepsPlaceOnLock { place in
+                // From Home, where it is kept already.
+                if let id = resuming?.awayID { return model.leaveAwayLetter(id, drafts, things: model.savedEmails.things) }
                 place.capture = KeptCapture.keeping(drafts, things: model.savedEmails.things, withAmounts: !model.moneyLockIsOn, formDraftID: form?.draftID)
             }
             .onAppear { reopenForm() }
@@ -278,6 +281,11 @@ struct CaptureView: View {
                 }
             }
             .talksInFront()
+        }
+        .waitsWith(watch)
+        .onDisappear {
+            // Opened from Home: what is left goes back there, and with nothing left it is dealt with.
+            if model.state == .unlocked, let id = resuming?.awayID { model.leaveAwayLetter(id, drafts, things: model.savedEmails.things) }
         }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 480)
@@ -337,7 +345,9 @@ struct CaptureView: View {
         // Kept in memory to pin at home, if this phone may.
         await model.offerPin(data)
         do {
-            read(try await CaptureImageText.text(in: data), assetID: assetID)
+            // Locked or closed meanwhile: what there is to add is on Home.
+            guard let text = try await model.readLetter(data, for: watch) else { return }
+            read(text, assetID: assetID)
         } catch {
             hasRead = true
             say(error.localizedDescription, .problem)
@@ -364,7 +374,8 @@ struct CaptureView: View {
             reading = true
             defer { reading = false }
             do {
-                read(try await CapturePDFText.text(in: file))
+                guard let text = try await model.readLetter(file, isPDF: true, for: watch) else { return }
+                read(text)
             } catch {
                 hasRead = true
                 say(error.localizedDescription, .problem)
@@ -426,7 +437,7 @@ struct CaptureView: View {
             offerToDelete()
         }
         do {
-            let found = try await model.captureDraftsOnDevice(from: text, readCodes: true)
+            guard let found = try await model.readLetterOnDevice(text, for: watch) else { return }
             merge(found)
             // What Apple's model found in a picture is the picture's too.
             if let index = origins.firstIndex(where: { $0.id == origin }) {

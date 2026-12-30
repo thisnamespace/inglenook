@@ -329,6 +329,10 @@ final class AppModel {
     private let oldKeychainKeys = APIKeyStore()
     let sources = DeviceSources()
     let photos: PhotoLibrarySource
+    /// What goes on when the person leaves (`AppModel+Away.swift`).
+    let awayWork: AwayWork
+    /// Set to show the conversation, from a row on Home with an answer in it. In memory only.
+    var showsAwayAnswer = false
     /// Clean up's scans and choices, kept here so a lock doesn't lose them.
     let cleanup: CleanupSession
     /// After Face ID, the screen whose place was put back: the tab it was on opens it again.
@@ -349,7 +353,9 @@ final class AppModel {
     init() {
         let photos = PhotoLibrarySource()
         self.photos = photos
-        cleanup = CleanupSession(photos: photos)
+        let awayWork = AwayWork()
+        self.awayWork = awayWork
+        cleanup = CleanupSession(photos: photos, away: awayWork)
         #if DEBUG
         // "-InglenookHomeLink YES" shows the link with the home, which a normal build hides.
         if UserDefaults.standard.bool(forKey: "InglenookHomeLink") { HomeLink.debugOverride = true }
@@ -436,6 +442,8 @@ final class AppModel {
             // "-InglenookSeedSpending over" is Claude on an invented key with today's share used (`CostSeed`).
             if CostSeed.isOn { vault = CostSeed.vault(vault) }
             if SizeSeed.isOn { vault = SizeSeed.vault(vault) }
+            // "-InglenookSeedAway done" (part or stopped) is what finished while the person was away (`AwaySeed`).
+            if AwaySeed.isOn { vault = AwaySeed.vault(vault) }
             // "-InglenookAnswered calendars,reminders" takes those of the set-up guide's questions as
             // answered with what is set, to see a tab as it is after them.
             if let flag = arguments.firstIndex(of: "-InglenookAnswered"), flag + 1 < arguments.count {
@@ -623,6 +631,9 @@ final class AppModel {
             syncCaptureInbox()
             // Where you were when it locked: put back, then deleted from the vault.
             let mark = openMark
+            // What went on meanwhile first, so its lines are in the Sent log before anything reads it.
+            await openAway()
+            guard stillOpen(mark) else { return }
             await restoreKeptPlace()
             guard stillOpen(mark) else { return }
             // The conversation in Ask and the changes waiting for a tap, if their time isn't up.
@@ -633,6 +644,8 @@ final class AppModel {
             syncConnector()
             syncDevicesIfOn()
             await refresh()
+            // Once the calendar has been read, since an answer may be about it.
+            await placeAwayAnswers()
             #if DEBUG
             await fillTestHouseholdIfAsked()
             #endif
@@ -648,6 +661,8 @@ final class AppModel {
         for tick in ticks.all() { try? setReminder(tick.reminder, done: true) }
         stickerDesk.clear()
         stopSteps()
+        // What goes on without you, and the key for what it finds. Before your place, which leaves out what goes on.
+        vault.away = packAway()
         // Where you were goes into the vault, sealed with the rest of it (see `KeptPlace`).
         vault.keptPlace = packKeptPlace()
         // The conversation in Ask and the changes waiting for a tap, for as long as Settings says.
@@ -698,7 +713,7 @@ final class AppModel {
         recipePages.clear()
         dayDesk.clear()
         familyChatDesk.clear()
-        collectionJob.clear()
+        if !awayWork.carries(collectionJob.away?.id) { collectionJob.clear() }
         dayOuts = DayOutSession()
         crafts = CraftSession()
         // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
@@ -737,6 +752,8 @@ final class AppModel {
         // Your own profile deleted: no one is you until the next unlock marks a new "Me".
         // What was marked Just me goes out of sight with it.
         vault.settleDeletedOwner()
+        // Something found while you were away goes with its source.
+        vault.settleAway()
         // This device has become a child's: a private chat that was open ends.
         if privateChat != nil, !vault.offersPrivateChats { endPrivateChat() }
         persist()
@@ -987,6 +1004,7 @@ final class AppModel {
         forgetPrivateChat()
         clearThread()
         movement.clear()
+        awayWork.forget()
         collectionJob.clear()
         dayOuts = DayOutSession()
         crafts = CraftSession()
@@ -1370,8 +1388,9 @@ final class AppModel {
 
     /// Apple's model reads the capture on this device. Its drafts are checked by plain code and,
     /// like every capture draft, each waits for your Add tap (rule 4). Nothing leaves the device.
-    func captureDraftsOnDevice(from text: String, readCodes: Bool = false) async throws -> [CaptureDraft] {
-        let now = Date(), people = vault.people
+    /// - Parameter given: the family's names, where they were read before a lock.
+    func captureDraftsOnDevice(from text: String, readCodes: Bool = false, people given: [String]? = nil) async throws -> [CaptureDraft] {
+        let now = Date(), people = given ?? vault.people
         let fitted = CaptureBrain.onDeviceText(text, characterLimit: CaptureOnDevice.characterLimit, now: now,
                                                calendar: .current, detect: CaptureDetector.dates, readCodes: readCodes)
         let found = try await CaptureOnDevice.found(in: fitted, people: people, now: now)
@@ -1400,7 +1419,7 @@ final class AppModel {
     /// setting changed while the sheet was open can't send more than you saw. The Sent log gets
     /// the host and the sources, never the text.
     func askCloud(aboutCapture text: String, shown: CaptureBrain.Share, brain: BrainSettings? = nil) async throws -> [CaptureDraft] {
-        let settings = brain ?? self.brain(for: .capture)
+        let settings = brain ?? self.brain(for: .capture), people = vault.people
         let share = try captureShare(for: text, brain: settings).get()
         guard share == shown else { throw CaptureBrain.Refusal.changed }
         try checkReady(settings)
@@ -1431,7 +1450,7 @@ final class AppModel {
             }
             reply = try BrainRequest.text(from: sent.data, kind: settings.kind)
         }
-        return CaptureBrain.parse(share.restored(reply), people: vault.people, now: now, calendar: .current, readBy: settings.kind.name)
+        return CaptureBrain.parse(share.restored(reply), people: people, now: now, calendar: .current, readBy: settings.kind.name)
     }
 
     // MARK: Reminders and chores by hand, with no brain
@@ -1834,7 +1853,7 @@ final class AppModel {
     /// What a brain may be shown for a question, and the days whose events it holds.
     /// - Parameter question: the days it names ("last Tuesday", "on the 14th") are read live from the
     ///   calendar, as Today reads a week it pages to, and held for this question only (rule 6).
-    private func context(for question: String = "") async -> (items: [ContextItem], seen: [DateInterval]) {
+    func context(for question: String = "") async -> (items: [ContextItem], seen: [DateInterval]) {
         var items: [ContextItem] = []
         var seen: [DateInterval] = []
         // Not read is not free: a source iOS won't let Inglenook read is said first, so even a
@@ -2039,6 +2058,10 @@ final class AppModel {
         if holdsForCost(settings, guess: guess, turn: exchange.id, waiting: .question(text, feature: feature, brain: brain, handedOver: handedOver),
                         spoken: spoken) { return }
         let mark = SendMark()
+        // It goes on if the person leaves, and its answer is on Home when they are back.
+        let away = feature == .ask ? await beginAway(question: asked, handedOver: handedOver, staysHere: aboutHealth || aboutBooks) : nil
+        defer { endAway(away, wasSent: mark.host != nil) }
+        guard state == .unlocked else { return }
         do {
             // Earlier turns go only to the brain they were said to: another brain starts afresh.
             // Only words typed or said in Ask are the user's own question: not Siri's, a Shortcut's
@@ -2047,7 +2070,7 @@ final class AppModel {
                 try await ask(asked, feature: feature, using: settings,
                               history: history,
                               consentFrom: .ask, mustConfirm: handedOver, typed: feature == .ask && !handedOver,
-                              aboutHealth: aboutHealth, aboutBooks: aboutBooks, sendMark: mark, handsUp: handsUp,
+                              aboutHealth: aboutHealth, aboutBooks: aboutBooks, sendMark: mark, away: away, handsUp: handsUp,
                               progress: { [weak self] words in self?.write(words, for: exchange.id, spoken: spoken) })
             } holds: { settings in
                 holdsForCost(settings, guess: guess, turn: exchange.id, waiting: .question(text, feature: feature, brain: settings, handedOver: handedOver),
@@ -2224,6 +2247,14 @@ final class AppModel {
                   self.exchanges.contains(where: { $0.id == id && $0.result == nil && $0.error == nil }) else { return }
             AnswerSpeaker.shared.wait(step.spoken, voice: self.vault.voice)
         }
+    }
+
+    /// An answer that came while Inglenook was locked, in the conversation it was asked in. What follows it waits for a
+    /// tap, as after anything somebody else may have written.
+    func place(_ exchange: Exchange) {
+        exchanges.append(exchange)
+        threadTouchedAt = Date()
+        threadSawOthers = true
     }
 
     /// A turn of web search's own, such as a tap on Search anyway, which shows as yours.
@@ -2615,6 +2646,7 @@ final class AppModel {
     /// - Parameter withMealGoal: from Ask for meal ideas, the one question a health plan's goal may go with.
     /// - Parameter what: what its cost is counted under, when that isn't the feature's own name. The caller looks
     ///   at the limits first (`agreeCost`, `holdsForCost`): this only counts.
+    /// - Parameter away: the question goes on if the person leaves, and its answer is sealed as it comes.
     /// - Parameter handsUp: this is the small one of a company's models, and may say it needs a bigger one (`HandUp`).
     ///   The result then says so and holds nothing else.
     /// - Parameter progress: given the words that may show so far, with names put back, as the answer
@@ -2623,7 +2655,7 @@ final class AppModel {
              fromSkill skill: Skill? = nil, history: [ConversationTurn] = [],
              consentFrom origin: ConsentOrigin? = nil, mustConfirm: Bool = false,
              ownThreadSawOthers: Bool? = nil, typed: Bool = false, aboutHealth: Bool = false, aboutBooks: Bool = false, withMealGoal: Bool = false, sendMark: SendMark? = nil,
-             handsUp: Bool = false, costing what: CostFeature? = nil, progress: ((String) -> Void)? = nil) async throws -> AskResult {
+             away: AwayQuestion? = nil, handsUp: Bool = false, costing what: CostFeature? = nil, progress: ((String) -> Void)? = nil) async throws -> AskResult {
         let feature = skill != nil ? .skills : feature
         let settings = brain ?? self.brain(for: feature)
         let kind = settings.kind
@@ -2772,8 +2804,8 @@ final class AppModel {
                     do {
                         streamed = try await logged(record, plainPurpose: feature.purpose) {
                             let host = try await GuardedHTTP.stream(request, networkGuard: networkGuard) { line in
-                                // Locked: stop reading, which closes the connection.
-                                guard stillOpen(mark) else { throw LockedMeanwhile() }
+                                // Locked: stop reading, which closes the connection, unless it goes on without you.
+                                guard stillOpen(mark) || awayWork.carries(away?.row.id) else { throw LockedMeanwhile() }
                                 if try stream.read(line), let partial = PartialReply(in: stream.text) { show(partial) }
                             }
                             return (host: host, whole: try stream.whole())
@@ -2800,6 +2832,11 @@ final class AppModel {
                 }
             }
             result.sentSources = sources
+        }
+        // Locked while the brain answered a question that goes on: sealed as it came, and read once Inglenook is open.
+        if let away, !stillOpen(mark), !result.needsBigger {
+            fileAway(AwayAnswer(question: question, reply: reply, labels: labels?.labels ?? [:], brain: settings, sentTo: result.sentTo,
+                                sources: ContextGate.sources(of: visible), isCutOff: cutOff), for: away)
         }
         // Locked while the brain answered: nothing it proposed is queued or run, and nothing of its
         // answer stays in memory. The send is in the Sent log above, or from the next unlock.
@@ -3055,6 +3092,8 @@ final class AppModel {
     ///   the family's, such as a skill.
     func recordSend(_ record: EgressRecord, plainPurpose: String? = nil) {
         guard state == .unlocked else {
+            // With something going on, the whole line is sealed beside what it finds.
+            if awayWork.seal(.sent(record)) { return }
             unloggedSends.add(record, plainPurpose: plainPurpose)
             return
         }
@@ -3075,6 +3114,7 @@ final class AppModel {
     /// contents and no search words, until the next unlock.
     func finishSend(_ id: UUID, _ outcome: SendOutcome?, bytesSent: Int? = nil, searches: [String]? = nil) {
         guard state == .unlocked else {
+            if awayWork.seal(.ended(id, outcome: outcome, bytes: bytesSent, searches: searches)) { return }
             unloggedSends.finish(id, outcome: outcome, bytesSent: bytesSent)
             return
         }

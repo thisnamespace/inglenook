@@ -12,6 +12,8 @@ enum HomeSheet: Identifiable {
     case newEvent(EditorSeed), reminder(ReminderSeed), checkIn(CheckIn), roughDay(RoughDayProposal)
     case daysOut, capture, sitWithMe, now, editHome, whatToEat, nextWeek, whatIUse
     case tool(AskShortcut)
+    /// Something that finished while the person was away (`HomeAwayCard`).
+    case away(AppModel.AwayReview)
 
     var id: String {
         switch self {
@@ -28,6 +30,7 @@ enum HomeSheet: Identifiable {
         case .nextWeek: "next week"
         case .whatIUse: "what I use"
         case .tool(let tool): "tool \(tool.menuTitle)"
+        case .away(let review): "away \(review.id)"
         }
     }
 }
@@ -80,6 +83,7 @@ struct HomeSheets: ViewModifier {
                     case .nextWeek: NextWeekSheet()
                     case .whatIUse: WhatIUseView()
                     case .tool(let tool): HomeToolSheet(tool: tool)
+                    case .away(let review): AwayReviewSheet(review: review)
                     }
                 }
                 // A conversation carries on under any of these.

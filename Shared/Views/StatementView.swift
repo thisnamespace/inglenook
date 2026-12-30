@@ -3,7 +3,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 // Read a bank statement, opened from Bills (roadmap stage 4, M8). The file is read on this device
-// and held in this sheet's memory only: closing the sheet drops it. The month's totals are kept only if the
+// and held in this sheet's memory only: closing the sheet drops it. One still being read when Inglenook locks goes on,
+// and waits on Home (`AppModel.readStatements`). The month's totals are kept only if the
 // person says so (`KeepTotalsSection`). Nothing is sent, and no brain sees a line or an amount (rules 1, 4 and 6).
 
 /// A CSV or PDF statement the person chooses, added up by month and checked against Bills.
@@ -23,6 +24,7 @@ struct StatementView: View {
     @State private var error: String?
     @State private var naming: BillForm.Subject?
     @State private var work = StatementWork.empty
+    @State private var watch = AwayWatch()
 
     /// `reading` is what a test starts with, in place of choosing files.
     init(bills: [DueItem], reading: [Statement] = []) {
@@ -113,6 +115,7 @@ struct StatementView: View {
                 Task { await read(result) }
             }
         }
+        .waitsWith(watch)
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 520)
         #endif
@@ -136,7 +139,7 @@ struct StatementView: View {
             if let notice { NoticeRow(notice, kind: .done) }
             if let error { NoticeRow(error, kind: .problem) }
         } footer: {
-            FooterText("Inglenook reads the statement on this device and holds it only while this is open. Closing it drops the statement, and only what you choose to keep stays. Nothing is sent, and no AI sees it unless you ask one what kind of place a name is. Card numbers are cut to their last four digits.")
+            FooterText("Inglenook reads the statement on this device and holds it only while this is open. Closing it drops the statement, and only what you choose to keep stays. Leave while it is still reading and it waits on Home, for three days at most. Nothing is sent, and no AI sees it unless you ask one what kind of place a name is. Card numbers are cut to their last four digits.")
         }
         .lookRows()
     }
@@ -280,26 +283,32 @@ struct StatementView: View {
         notice = nil
         error = nil
         defer { reading = false }
-        var added = 0, again = 0
+        var files: [StatementFile] = []
         var unread: [String] = []
         do {
+            // All of them off the disk first: once the phone is locked, no more can be.
             for url in try result.get() {
                 let opened = url.startAccessingSecurityScopedResource()
                 defer { if opened { url.stopAccessingSecurityScopedResource() } }
                 do {
                     let data = try Data(contentsOf: url)
                     guard data.count <= CaptureHandover.maxFileBytes else { throw CaptureHandover.Problem.tooLarge }
-                    let statement = try await Self.statement(from: data, isPDF: UTType(filenameExtension: url.pathExtension)?.conforms(to: .pdf) == true
-                                                             || data.starts(with: Array("%PDF".utf8)))
-                    if sitting.add(statement) { added += 1 } else { again += 1 }
+                    let isPDF = UTType(filenameExtension: url.pathExtension)?.conforms(to: .pdf) == true || data.starts(with: Array("%PDF".utf8))
+                    files.append(StatementFile(name: url.lastPathComponent, data: data, isPDF: isPDF))
                 } catch {
-                    // One that can't be read doesn't stop the others.
                     let why = (error as? CaptureHandover.Problem)?.message ?? error.localizedDescription
                     unread.append("\(url.lastPathComponent): \(why)")
                 }
             }
         } catch {
             self.error = error.localizedDescription
+        }
+        var added = 0, again = 0
+        if !files.isEmpty {
+            // Locked or closed meanwhile: they are on Home.
+            guard let read = await model.readStatements(files, for: watch) else { return }
+            for statement in read.statements { if sitting.add(statement) { added += 1 } else { again += 1 } }
+            unread += read.unread
         }
         if again > 0 { notice = again == 1 ? "That statement was already read." : "\(again) statements were already read." }
         if !unread.isEmpty { error = unread.joined(separator: "\n") }

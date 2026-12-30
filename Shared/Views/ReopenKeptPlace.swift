@@ -45,7 +45,7 @@ private struct ReopensKeptForm: ViewModifier {
                     case .reminder(let reminder):
                         ReminderEditorView(kept: reminder)
                     case .book(let book):
-                        BookForm(kept: book)
+                        BookForm(kept: book, found: model.awayMatches(for: book.book.id))
                     case .recipe:
                         // Reopened as a screen on its tab instead.
                         EmptyView()

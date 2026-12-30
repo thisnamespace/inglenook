@@ -3,8 +3,8 @@ import InglenookCore
 import Observation
 
 /// The recipes read from photos of a cookery book's pages, while they are checked. In memory only, while the sheet is
-/// open and Inglenook is unlocked: `clear` drops all of it on Done, at a lock and on Erase. A picture is never held
-/// here. Each is read and let go before the next, and only its words stay.
+/// open and Inglenook is unlocked: `clear` drops all of it on Done, at a lock and on Erase. What was read and not saved as
+/// Inglenook locks waits on Home (`packRecipePages`). A picture is never held here, and only its words stay.
 @MainActor
 @Observable
 final class RecipePageSession {
@@ -20,16 +20,17 @@ final class RecipePageSession {
     /// What the last tap saved, for Undo.
     private(set) var saved: [(read: ReadRecipe.ID, saved: Recipe.ID)] = []
 
+    /// The row on Home these came from, if they did.
+    @ObservationIgnored private(set) var awayID: AwayResult.ID?
+
     @ObservationIgnored private var turn = 0
-    @ObservationIgnored private var work: Task<Void, Never>?
 
     var isEmpty: Bool { pages.count == 0 }
     var sure: [ReadRecipe] { recipes.filter(\.looksRight) }
     var doubtful: [ReadRecipe] { recipes.filter { !$0.looksRight } }
 
     func clear() {
-        work?.cancel()
-        work = nil
+        // One still being read is let go of as it comes (`isOn`).
         turn += 1
         pages = RecipePages()
         recipes = []
@@ -38,29 +39,43 @@ final class RecipePageSession {
         note = nil
         book = ""
         saved = []
+        awayID = nil
     }
 
-    /// Reads some photos, one after another.
-    /// - Parameter beside: the recipes saved already, asked for as each page is done.
-    func read(_ photos: [Data], beside: @escaping @MainActor () -> MealBook) {
-        guard reading == nil else { return }
-        let taking = Array(photos.prefix(pages.room)), mine = turn
-        guard !taking.isEmpty else { return }
+    /// Takes some photos to read, no more than there is room for. Nil while some are being read already. The reading is
+    /// `AppModel.readRecipePages`, which goes on when Inglenook locks.
+    func begin(_ photos: [Data]) -> (turn: Int, photos: [Data])? {
+        let taking = Array(photos.prefix(pages.room))
+        guard reading == nil, !taking.isEmpty else { return nil }
         note = photos.count > taking.count ? "Up to \(RecipePages.most) pages at a time. The rest were left out." : nil
         saved = []
         reading = "Reading page 1 of \(taking.count)"
-        work = Task { [weak self] in
-            for (index, photo) in taking.enumerated() {
-                guard let self, self.turn == mine else { return }
-                self.reading = "Reading page \(index + 1) of \(taking.count)"
-                let lines = await RecipePageText.lines(in: photo)
-                // Locked or put away meanwhile: the words go with this.
-                guard self.turn == mine else { return }
-                self.pages.add(lines)
-                self.look(beside())
-            }
-            self?.reading = nil
-        }
+        return (turn, taking)
+    }
+
+    /// Not locked or put away since.
+    func isOn(_ mine: Int) -> Bool { turn == mine }
+
+    func isReading(_ page: Int, of count: Int, in mine: Int) {
+        if isOn(mine) { reading = "Reading page \(page) of \(count)" }
+    }
+
+    func take(_ lines: [PrintedLine], beside book: MealBook) {
+        pages.add(lines)
+        look(book)
+    }
+
+    func endReading(in mine: Int) {
+        if isOn(mine) { reading = nil }
+    }
+
+    /// Pages that were read while Inglenook was locked, to check.
+    func reopen(_ read: [[PrintedLine]], from name: String, beside meals: MealBook, for id: AwayResult.ID) {
+        clear()
+        book = name
+        awayID = id
+        for page in read { pages.add(page) }
+        look(meals)
     }
 
     #if DEBUG
@@ -111,11 +126,6 @@ final class RecipePageSession {
 
 // Recipes from cookery books (asked for by Michael, 30 Dec 2026).
 extension AppModel {
-    func readRecipePages(_ photos: [Data]) {
-        guard state == .unlocked else { return }
-        recipePages.read(photos) { [weak self] in self?.meals ?? .empty }
-    }
-
     /// "Save all that look right", on that tap.
     func saveReadRecipes(_ read: [ReadRecipe]) {
         let name = recipePages.book

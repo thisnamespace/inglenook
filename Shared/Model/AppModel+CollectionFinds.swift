@@ -24,7 +24,7 @@ extension AppModel {
 
     func findForJob(_ collection: ItemCollection, run: Int) async {
         let job = collectionJob
-        guard vault.productPicturesOn else {
+        guard jobVault.productPicturesOn else {
             // Names can still be sorted out with no page asked for.
             sortOutNames(of: collection)
             await askWhichIsMeant(in: collection, run: run)
@@ -73,9 +73,9 @@ extension AppModel {
                 if wait > 0 { try await Task.sleep(for: .seconds(wait)) }
                 guard isCurrent(run) else { return }
                 job.lookedUp = Array(job.lookedUp.suffix(PictureLookUp.perMinute)) + [Date()]
-                let reply = try await fetchForPicture(request, networkGuard: vault.networkGuard, purpose: "Picture look-up", atMost: 1_000_000, run: run)
+                let reply = try await fetchForPicture(request, networkGuard: jobVault.networkGuard, purpose: "Picture look-up", atMost: 1_000_000, run: run)
                 guard let url = try PictureLookUp.picture(from: reply.data, for: one.code) else { continue }
-                let got = try await fetchForPicture(ShopAddress.request(picture: url), networkGuard: vault.networkGuard, purpose: "Picture download",
+                let got = try await fetchForPicture(ShopAddress.request(picture: url), networkGuard: jobVault.networkGuard, purpose: "Picture download",
                                                     atMost: ShopPicture.mostBytes, run: run)
                 guard let small = await Self.smallPicture(got.data), isCurrent(run) else { continue }
                 await hold(NewPicture(jpeg: small, picture: ItemPicture(from: .openProductsFacts, added: Date(), barcode: one.code.value)), for: one.id)
@@ -94,7 +94,7 @@ extension AppModel {
         let job = collectionJob
         var pages = 0
         while pages < CollectionSearch.mostLists,
-              let list = job.lists.first(where: { !job.read.contains($0) && vault.pictureSites.allows($0) && !job.refused.contains(ShopAddress.site(of: $0)) }) {
+              let list = job.lists.first(where: { !job.read.contains($0) && jobVault.pictureSites.allows($0) && !job.refused.contains(ShopAddress.site(of: $0)) }) {
             job.read.insert(list)
             pages += 1
             job.stage = .working(.list(job.range.entries.count))
@@ -156,7 +156,7 @@ extension AppModel {
             !job.searched.contains(row.id) && job.pages[row.id]?.contains { !job.refused.contains(ShopAddress.site(of: $0)) } != true
         }
         guard !needing.isEmpty else { return }
-        if let problem = webSearchProblem {
+        if let problem = collectionSearchProblem {
             job.webSearchNeed = problem
             job.searchProblem = "Web search was off, so no page was looked for."
             return
@@ -167,7 +167,7 @@ extension AppModel {
         for start in stride(from: 0, to: asked.count, by: CollectionSearch.pageBatch) {
             job.stage = .working(.pages(start, of: asked.count))
             // Today's searches ran out part-way: the rest go on with what there is.
-            if let problem = webSearchProblem {
+            if let problem = collectionSearchProblem {
                 job.note("\(problem) \(asked.count - start) \(asked.count - start == 1 ? "thing wasn't" : "things weren't") looked up.")
                 job.searchProblem = "Today's web searches ran out before this one."
                 return
@@ -199,14 +199,15 @@ extension AppModel {
         let job = collectionJob, lacking = unledRows, wanted = Set(lacking.map(\.id))
         // A rough name still open needs the range's list as much as a picture does.
         let wanting = lacking.count + (job.kind == .fix ? job.review?.toChoose.count ?? 0 : 0)
-        let offers = vault.pictureSites.offers(for: job.pages.filter { wanted.contains($0.key) }, lists: job.lists, wanting: wanting, refusing: job.refused)
-        guard !offers.isEmpty else { return }
+        let offers = jobVault.pictureSites.offers(for: job.pages.filter { wanted.contains($0.key) }, lists: job.lists, wanting: wanting, refusing: job.refused)
+        // Locked, there is nobody to ask: those agreed to are enough for now, and the rest say so in the review.
+        guard !offers.isEmpty, state == .unlocked else { return }
         let chosen: CollectionJob.SiteAnswer = await withCheckedContinuation { answer in
             job.answer = answer
             job.stage = .sites(offers)
         }
         // Stopped, or gone on without, is no answer, so they are asked about again next time.
-        guard isCurrent(run), !Task.isCancelled, !chosen.allowed.isEmpty else { return }
+        guard isCurrent(run), !Task.isCancelled, !chosen.allowed.isEmpty, state == .unlocked else { return }
         update { vault in
             for site in chosen.allowed { vault.pictureSites.set(site, allowed: true) }
             // One unticked by hand is a no. One that was never ticked hasn't been answered.
@@ -217,7 +218,7 @@ extension AppModel {
     /// Reads each agreed page once, one after another, for the picture, the number and the price it gives.
     private func readPages(_ collection: ItemCollection, run: Int) async {
         let job = collectionJob, order = unledRows.map(\.id)
-        let stops = vault.pictureSites.stops(for: job.pages.filter { order.contains($0.key) }, in: order)
+        let stops = jobVault.pictureSites.stops(for: job.pages.filter { order.contains($0.key) }, in: order)
         var found: [CollectionItem.ID: [PictureLead]] = [:]
         func isDone(_ id: CollectionItem.ID) -> Bool {
             isForPrices ? job.review?.rows.first { $0.id == id }?.price != nil : found[id]?.isEmpty == false
@@ -343,7 +344,7 @@ extension AppModel {
         for (place, one) in offered.prefix(60).enumerated() {
             job.stage = .working(.pictures(place, of: offered.count))
             var entry = job.range.entry(one.id) ?? one
-            if entry.pictures.isEmpty, pages < 24, let address = entry.page, vault.pictureSites.allows(address), !job.read.contains(address),
+            if entry.pictures.isEmpty, pages < 24, let address = entry.page, jobVault.pictureSites.allows(address), !job.read.contains(address),
                !job.refused.contains(ShopAddress.site(of: address)) {
                 pages += 1
                 job.read.insert(address)
@@ -353,13 +354,13 @@ extension AppModel {
                 }
                 guard isCurrent(run), !Task.isCancelled else { return }
             }
-            for lead in entry.leads.prefix(2) where vault.pictureSites.allows(lead.page) {
+            for lead in entry.leads.prefix(2) where jobVault.pictureSites.allows(lead.page) {
                 let new = await picture(from: lead, run: run, failed: { _ in })
                 guard isCurrent(run), !Task.isCancelled else { return }
                 guard let new else { continue }
                 await saveWaiting(new)
                 guard isCurrent(run) else { return }
-                job.choicePictures[entry.id] = new
+                job.choicePictures[entry.id] = new.held(open: state == .unlocked)
                 break
             }
         }
@@ -370,7 +371,7 @@ extension AppModel {
         let run = collectionJob.run
         await saveWaiting(new)
         guard isCurrent(run) else { return }
-        collectionJob.pictures[id] = new
+        collectionJob.pictures[id] = new.held(open: state == .unlocked)
         collectionJob.review?.setPicture(true, for: id)
     }
 
@@ -382,7 +383,7 @@ extension AppModel {
         let pages = job.pages[id] ?? []
         let from = pages.isEmpty ? job.lists : pages
         var sites: [String] = []
-        for page in from where !vault.pictureSites.allows(page) {
+        for page in from where !jobVault.pictureSites.allows(page) {
             let site = ShopAddress.site(of: page)
             if !sites.contains(site) { sites.append(site) }
         }
@@ -398,7 +399,7 @@ extension AppModel {
                 continue
             }
             let sites = sitesToAllow(for: row.id), pages = job.pages[row.id] ?? []
-            if !sites.isEmpty, !pages.contains(where: vault.pictureSites.allows) {
+            if !sites.isEmpty, !pages.contains(where: jobVault.pictureSites.allows) {
                 job.review?.setOutcome(.notAllowed(sites), for: row.id)
             } else if Task.isCancelled {
                 job.review?.setOutcome(.stopped, for: row.id)

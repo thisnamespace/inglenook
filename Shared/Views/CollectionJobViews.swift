@@ -44,7 +44,11 @@ struct CollectionJobSheet: View {
             .toolbar { CloseToolbarItem() }
         }
         // Once, as it opens: the tap that opened it was the ask.
-        .onAppear { model.startCollectionJob(kind, for: collectionID) }
+        .onAppear {
+            job.isWatched = true
+            model.startCollectionJob(kind, for: collectionID)
+        }
+        .onDisappear { job.isWatched = false }
         .cloudConsentSheet(for: .inPlace, model: model, when: isHere && job.isWorking)
         #if os(macOS)
         .frame(minWidth: 560, minHeight: 520)
@@ -90,7 +94,7 @@ struct CollectionJobSheet: View {
         } else if job.stage == .review, job.review?.rows.contains(where: \.hasChange) != true, job.review?.toChoose.isEmpty != false {
             // Nothing to add: only why.
             Button("Done") {
-                job.clear()
+                model.discardCollectionJob()
                 dismiss()
             }
             .buttonStyle(CollectionFootButtonStyle(prominent: true))
@@ -110,7 +114,7 @@ struct CollectionJobSheet: View {
             Text("Inglenook is still on \(other). \(job.status.words)").foregroundStyle(Color.primary)
             Text("Open that collection to look through it, or leave it and start here.").foregroundStyle(Brand.inkMuted)
             Button("Leave it and start here") {
-                job.clear()
+                model.discardCollectionJob()
                 model.startCollectionJob(kind, for: collectionID)
             }
             .buttonStyle(CollectionFootButtonStyle(prominent: false))
@@ -130,7 +134,7 @@ struct CollectionJobSheet: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            Text("You can close this. It carries on while Inglenook stays open.").font(.subheadline).foregroundStyle(Brand.inkMuted)
+            Text("You can close this, or leave Inglenook. It carries on, and Home says when it is done.").font(.subheadline).foregroundStyle(Brand.inkMuted)
             Button("Stop and see what it has") { job.stop() }
                 .buttonStyle(CollectionFootButtonStyle(prominent: false))
                 .disabled(job.isStopping)

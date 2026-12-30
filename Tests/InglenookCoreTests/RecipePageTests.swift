@@ -182,7 +182,7 @@ struct RecipePageTests {
         }
         let session = try OutsideClearingSourceTests.source("Shared/Model/RecipePageSession.swift")
         let clear = try #require(OutsideClearingSourceTests.body(of: "func clear()", in: session))
-        for held in ["pages = RecipePages()", "recipes = []", "work?.cancel()", "turn += 1"] { #expect(clear.contains(held), "\(held)") }
+        for held in ["pages = RecipePages()", "recipes = []", "turn += 1"] { #expect(clear.contains(held), "\(held)") }
         #expect(!session.contains("var photos") && !session.contains("CGImage"))
     }
 }

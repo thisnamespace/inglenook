@@ -93,6 +93,7 @@ struct ConversationHomeView: View {
         // Siri or another screen handed something over, or a lock put a screen back: the conversation
         // picks each up, so it has to be there.
         .onChange(of: isWanted, initial: true) { _, wanted in if wanted { showConversation() } }
+        .onChange(of: stageOpen) { _, open in if !open { model.sawAwayAnswers() } }
         // Something was asked. Said to the Talk button, on the day or on another screen, it is answered out
         // loud and the day stays. From a to-do or another screen, the conversation is where it is. A
         // thread put back after a lock was asked before, so the day stays.
@@ -115,7 +116,7 @@ struct ConversationHomeView: View {
 
     /// Something waits that only the conversation takes in.
     private var isWanted: Bool {
-        IntentInbox.shared.pendingPhrase != nil || IntentInbox.shared.pendingAsk != nil || model.reopenScreen != nil
+        IntentInbox.shared.pendingPhrase != nil || IntentInbox.shared.pendingAsk != nil || model.reopenScreen != nil || model.showsAwayAnswer
     }
 
     /// The day first, unless a question was half typed as Inglenook locked, or something is handed over.
@@ -174,6 +175,8 @@ struct ConversationHomeView: View {
     }
 
     private func showConversation() {
+        model.showsAwayAnswer = false
+        model.sawAwayAnswers()
         stageOpen = false
         showsStage = false
     }
