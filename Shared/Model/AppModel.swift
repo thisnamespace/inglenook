@@ -724,7 +724,7 @@ final class AppModel {
         guard state == .unlocked else { return }
         // Whatever the grace says: money has a lock of its own.
         closeMoney()
-        // Steps are neither shared nor asked for once Inglenook isn't in front.
+        // Nothing is said to a phone nearby once Inglenook isn't in front.
         stopSteps()
         if vault.app.lockAfter == .atOnce {
             lock()

@@ -10,6 +10,8 @@ final class StepsSession {
 
     /// Today's steps on this phone, with the goal. Nil until Health has been asked, or with nothing to show.
     fileprivate(set) var mine: SharedSteps?
+    /// iOS won't let Inglenook look for phones nearby.
+    fileprivate(set) var isRefused = false
     /// What was last sealed, and when, so the same figure isn't sent again and again.
     @ObservationIgnored fileprivate var offered: Offer?
     @ObservationIgnored fileprivate var offeredAt = Date.distantPast
@@ -30,6 +32,7 @@ final class StepsSession {
         loop?.cancel()
         loop = nil
         mine = nil
+        isRefused = false
         offered = nil
         offeredAt = .distantPast
     }
@@ -41,9 +44,9 @@ final class StepsSession {
 extension AppModel {
     var stepsSession: StepsSession { .shared }
 
-    /// Whether the home linked here can pass steps on, the only way they go. Until it can, nothing is sent or asked
-    /// for, and the screens say so.
-    var stepsHome: StepsHome { StepsHome(vault, knowsSteps: !homeLinkActivity.hasNoSteps) }
+    /// Where the home carries envelopes for the other adult's phone. Nil while no home is linked or in reach, and
+    /// nothing then goes that way.
+    var stepsHomeCarrier: (any StepsCarrier)? { homeStepsCarrier }
 
     /// Whether this phone may share at all: a build and a switch that allow Family, this phone in one, and an adult's.
     var stepsTogetherOn: Bool {
@@ -70,7 +73,7 @@ extension AppModel {
 
     // MARK: Choosing
 
-    /// "Share my steps with Robin". Off tells their phones to delete it, the next time each asks the home.
+    /// "Share my steps with Robin". Off tells their phones to delete it, as soon as one can be reached.
     func setStepsShared(with member: UUID, _ on: Bool) {
         guard let replica = vault.family?.replica else { return }
         update { $0.stepsTogether.share(with: member, on, in: replica) }
@@ -114,8 +117,13 @@ extension AppModel {
         if stepsSession.loop == nil { syncStepsIfOn() } else { Task { await refreshSteps() } }
     }
 
-    /// At a lock and on leaving Inglenook: nothing is sent, asked for or held in memory.
-    func stopSteps() { stepsSession.clear() }
+    /// At a lock and on leaving Inglenook: nothing is sent, listened for or held in memory.
+    func stopSteps() {
+        stepsSession.clear()
+        #if os(iOS)
+        StepsNearby.shared.stop()
+        #endif
+    }
 
     private func tidySteps(now: Date = Date()) {
         var together = vault.stepsTogether
@@ -149,26 +157,30 @@ extension AppModel {
         if stepsSession.mine != mine { stepsSession.mine = mine }
         // No network in a UI test: its figures are invented.
         guard !isUITest else { return }
-        guard stepsTogetherOn, vault.stepsTogether.isActive(now: now), let replica = vault.family?.replica else { return }
-        // Only by way of the home (rule 1). With none linked or in reach nothing is even sealed, and it is tried again
-        // next time round.
-        guard let home = homeStepsCarrier else {
-            if stepsHome != .ready { stepsSession.offered = nil }
+        guard stepsTogetherOn, vault.stepsTogether.isActive(now: now), let replica = vault.family?.replica else {
+            #if os(iOS)
+            StepsNearby.shared.stop()
+            #endif
             return
         }
         let letters = sealSteps(mine, for: replica, now: now, calendar: calendar)
-        if !letters.isEmpty {
-            // `askHome` gives it its one line in the Sent log, as it does every message to the home.
-            let taken = try? await home.put(letters)
+        let carriers = stepsCarriers(for: replica)
+        // Nothing new isn't a call to the home. Nearby is still asked, to try again what it is holding.
+        for carrier in carriers where !letters.isEmpty || carrier.name == nearbyName {
+            // Listed as it goes, by what sends it: a phone nearby's by `onSend`, and the home's with every other
+            // message to the home. So each is one line, and never two.
+            let taken = try? await carrier.put(letters)
+            // Out of reach: sealed again and tried next time round.
+            if taken == nil { stepsSession.offered = nil }
             guard stillOpen(mark) else { return }
-            guard taken != nil else {
-                stepsSession.offered = nil
-                return
-            }
         }
         let names = vault.stepsTogether.mailboxes(for: replica, now: now, calendar: calendar)
-        guard !names.isEmpty, let found = try? await home.collect(names), stillOpen(mark) else { return }
-        takeSteps(found)
+        guard !names.isEmpty else { return }
+        for carrier in carriers {
+            let found = (try? await carrier.collect(names)) ?? []
+            guard stillOpen(mark) else { return }
+            takeSteps(found)
+        }
     }
 
     /// New envelopes when the figure or who it goes to has changed, or it has been a while. Saved before any goes.
@@ -183,19 +195,54 @@ extension AppModel {
         return letters
     }
 
+    private func stepsCarriers(for replica: FamilyReplica) -> [any StepsCarrier] {
+        var carriers: [any StepsCarrier] = []
+        #if os(iOS)
+        if let identity = NearbyIdentity(replica) {
+            let nearby = StepsNearby.shared
+            nearby.onSend = { [weak self] letter in self?.logSteps(letter, by: nearby.name, worked: true) }
+            nearby.onArrival = { [weak self] in
+                Task {
+                    guard let self, self.state == .unlocked, let replica = self.vault.family?.replica else { return }
+                    let names = self.vault.stepsTogether.mailboxes(for: replica, now: Date(), calendar: .current)
+                    self.takeSteps((try? await nearby.collect(names)) ?? [])
+                }
+            }
+            nearby.start(identity)
+            if stepsSession.isRefused != nearby.isRefused { stepsSession.isRefused = nearby.isRefused }
+            carriers.append(nearby)
+        }
+        #endif
+        if let home = stepsHomeCarrier { carriers.append(home) }
+        return carriers
+    }
+
     private func takeSteps(_ envelopes: [StepsEnvelope]) {
         guard state == .unlocked, !envelopes.isEmpty, let replica = vault.family?.replica else { return }
         var together = vault.stepsTogether
         guard together.take(envelopes, from: replica, now: Date(), calendar: .current) else { return }
         update { $0.stepsTogether = together }
     }
+
+    /// Every envelope sent has its line, never with what is in it or whose phone it was for (rule 1).
+    private func logSteps(_ letter: StepsLetter, by name: String, worked: Bool) {
+        recordSend(EgressRecord(host: name, purpose: "Steps together: your steps, sealed for a phone in your family", sources: [.healthSteps, .family],
+                                bytesSent: letter.envelope.byteCount, outcome: worked ? .answered : .failed))
+    }
+
+    private var nearbyName: String? {
+        #if os(iOS)
+        StepsNearby.shared.name
+        #else
+        nil
+        #endif
+    }
 }
 
 #if DEBUG
 /// Invented steps: "-InglenookSeedSteps" beside "-InglenookSeedBoard" (add "-InglenookSeedAims" for the aims too), in
 /// a UI test's throwaway vault only (rule 7). Sam is the owner, with steps on and a goal, and Robin is the other adult
-/// in Sam's family, whose figure came today. No home is linked, which the screens say, unless "-InglenookHomeLink YES"
-/// and "-InglenookSeedHomeLink" are there too. "-InglenookOpenSettings" opens `aims` or `stepstogether`.
+/// in Sam's family, whose figure came today. "-InglenookOpenSettings" opens `aims` or `stepstogether`.
 enum StepsSeed {
     static let isOn = BoardSeed.isOn && ProcessInfo.processInfo.arguments.contains("-InglenookSeedSteps")
 

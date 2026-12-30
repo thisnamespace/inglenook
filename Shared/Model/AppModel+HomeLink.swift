@@ -26,9 +26,8 @@ final class HomeLinkActivity {
     var questions: [HomeLinkQuestion] = []
     /// Chores ticked at home that wait for Reminders at Read and write.
     var heldChores = 0
-    /// The home answered that it knows nothing of steps, so it isn't asked again until the next unlock. Share steps
-    /// says so.
-    var hasNoSteps = false
+    /// The home answered that it knows nothing of steps, so it isn't asked again until the next unlock.
+    @ObservationIgnored var hasNoSteps = false
     /// What was last ticked off here because it was ticked at home.
     var tickedLast: [String] = []
 
@@ -315,10 +314,12 @@ extension AppModel {
 
     /// The linked home as somewhere to leave an envelope for the other adult's phone. Nil while there is none, it is
     /// paused or out of reach, or it was built before it could.
-    var homeStepsCarrier: HomeStepsCarrier? {
-        guard state == .unlocked, stepsHome == .ready else { return nil }
-        if let until = homeLinkActivity.quietUntil, Date() < until { return nil }
-        return HomeStepsCarrier { [weak self] errand, plain in
+    var homeStepsCarrier: (any StepsCarrier)? {
+        let activity = homeLinkActivity
+        guard state == .unlocked, vault.homeLinkOn, let link = vault.homeLink, !link.isRefused, !activity.hasNoSteps,
+              let host = HostName.host(of: link.address) else { return nil }
+        if let until = activity.quietUntil, Date() < until { return nil }
+        return HomeStepsCarrier(name: host) { [weak self] errand, plain in
             guard let self else { throw NetworkGuardError.noHost }
             return try await self.askHomeForSteps(plain, errand)
         }
@@ -331,7 +332,7 @@ extension AppModel {
             return try await askHome(.steps, plain, purpose: errand.purpose,
                                      sources: errand == .leaving ? [.homeLink, .healthSteps, .family] : [.homeLink, .family])
         } catch {
-            // Out of reach, it is tried again in a while. One that can't pass steps on is said on Share steps.
+            // Said nowhere: the phones go on nearby only.
             if stillOpen(mark) {
                 if HomeStepsCarrier.isUnknown(to: error) {
                     activity.hasNoSteps = true

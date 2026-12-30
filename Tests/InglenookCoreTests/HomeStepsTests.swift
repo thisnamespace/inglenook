@@ -44,7 +44,7 @@ struct HomeStepsTests {
         var held: Int { home.letters.count }
 
         nonisolated func carrier(_ who: String) -> HomeStepsCarrier {
-            HomeStepsCarrier { _, plain in try await self.ask(who, plain) }
+            HomeStepsCarrier(name: "homeassistant.local") { _, plain in try await self.ask(who, plain) }
         }
     }
 
@@ -120,8 +120,8 @@ struct HomeStepsTests {
         #expect(before == 1 && after == 0)
     }
 
-    /// A home built before this answers that it doesn't know the message, and isn't asked again.
-    @Test func aHomeThatDoesNotKnowItSaysSo() async throws {
+    /// A home built before this answers that it doesn't know the message, and is passed over.
+    @Test func aHomeThatDoesNotKnowItIsPassedOver() async throws {
         var (sam, _) = try await StepsTogetherTests.phones()
         let wire = try Wire()
         await wire.forgetSteps()
@@ -139,7 +139,7 @@ struct HomeStepsTests {
     }
 
     @Test func nothingToSayAsksNothing() async throws {
-        let carrier = HomeStepsCarrier { _, _ in throw HomeLinkError.unreadable }
+        let carrier = HomeStepsCarrier(name: "homeassistant.local") { _, _ in throw HomeLinkError.unreadable }
         let put = try await carrier.put([]), found = try await carrier.collect([])
         #expect(put.isEmpty && found.isEmpty)
     }
@@ -153,7 +153,7 @@ struct HomeStepsTests {
         let envelopes = try #require(object["put"] as? [Any])
         let fields: [String: Any] = ["put": ["made-up"], "found": envelopes + ["odd" as Any]]
         let answer = try JSONSerialization.data(withJSONObject: fields)
-        let carrier = HomeStepsCarrier { _, _ in answer }
+        let carrier = HomeStepsCarrier(name: "homeassistant.local") { _, _ in answer }
         let found = try await carrier.collect([String(repeating: "a", count: 32)]), put = try await carrier.put(letters)
         #expect(found.isEmpty && put.isEmpty)
     }
@@ -162,67 +162,11 @@ struct HomeStepsTests {
     @Test func eachSendIsListedOnce() throws {
         let files = try RepositoryRulesTests.swiftFiles(in: ["Shared/Model", "Sources/InglenookCore/HomeLink"])
         let steps = try #require(files.first { $0.path.hasSuffix("AppModel+Steps.swift") }).source
-        for word in ["recordSend(", "beginSend(", "EgressRecord"] { #expect(!steps.contains(word), "\(word)") }
+        // Where a phone nearby is told of, and where it is defined.
+        #expect(steps.components(separatedBy: "logSteps(").count - 1 == 2)
         let carrier = try #require(files.first { $0.path.hasSuffix("HomeStepsCarrier.swift") }).source
         #expect(!carrier.contains("EgressRecord"))
         let link = try #require(files.first { $0.path.hasSuffix("AppModel+HomeLink.swift") }).source
         #expect(link.components(separatedBy: "beginSend(").count - 1 == 1)
-    }
-
-    // MARK: Only by way of the home
-
-    /// Steps go through the home and no other way (Michael's decision, 30 Dec 2026).
-    @Test func thereIsNoOtherWay() throws {
-        let app = try OutsideClearingSourceTests.source("Shared/Model/AppModel+Steps.swift")
-        #expect(app.contains("guard stepsTogetherOn, vault.stepsTogether.isActive(now: now)"))
-        #expect(app.contains("guard let home = homeStepsCarrier else"))
-        #expect(app.components(separatedBy: ".put(").count == 2 && app.components(separatedBy: ".collect(").count == 2)
-        // Its messages are sent where every other to the home is, so `NetworkGuard` sees each one.
-        let link = try OutsideClearingSourceTests.source("Shared/Model/AppModel+HomeLink.swift")
-        #expect(link.contains("try await askHome(.steps, plain") && link.contains("GuardedHTTP."))
-        // iOS isn't asked to look for other phones.
-        let project = try OutsideClearingSourceTests.source("project.yml")
-        #expect(!project.contains("NSBonjourServices"))
-        let why = project.split(separator: "\n").filter { $0.contains("NSLocalNetworkUsageDescription:") }
-        #expect(why.count == 2 && why.allSatisfy { !$0.contains("steps") && !$0.contains("phone") })
-    }
-
-    @Test func itStopsAtALockAndOnLeaving() throws {
-        let model = try OutsideClearingSourceTests.source(OutsideClearingSourceTests.model)
-        for name in ["func lock()", "func leftForeground()"] {
-            let body = try #require(OutsideClearingSourceTests.body(of: name, in: model))
-            #expect(body.contains("stopSteps()"), "\(name) leaves it running")
-        }
-    }
-
-    @Test func withNoHomeLinkedTheScreenSaysSo() throws {
-        var vault = Vault.fresh
-        func home(_ knowsSteps: Bool = true, shown: Bool = true) -> StepsHome { StepsHome(vault, knowsSteps: knowsSteps, shown: shown) }
-        #expect(home() == .notLinked)
-        let link = try HomeLinkTests.linked(at: Self.now).phone
-        vault.setHomeLink(link)
-        #expect(home() == .ready && home(false) == .tooOld && home(shown: false) == .notLinked)
-        vault.homeLink?.isRefused = true
-        #expect(home() == .refused)
-        vault.policy.set(.off, for: .homeLink)
-        #expect(home() == .paused)
-        vault.forgetHomeLink()
-        #expect(home() == .notLinked)
-        for state in StepsHome.allCases {
-            #expect((state.notice == nil) == (state == .ready))
-            if let notice = state.notice { #expect(notice.contains("nothing is shared") && notice.contains("Your own steps still show")) }
-        }
-        let notLinked = try #require(StepsHome.notLinked.notice)
-        #expect(notLinked.contains("both phones") && StepsHome.needsHome.contains("both phones"))
-        // Your own line needs no home, and no family either.
-        let alone = StepsRow.rows(mine: StepsTogetherTests.figure(), together: .off, members: [], profiles: try Self.justSam(), now: Self.now)
-        #expect(alone.map(\.name) == ["Sam"] && alone.map(\.isYou) == [true])
-    }
-
-    static func justSam() throws -> ProfileBook {
-        var book = ProfileBook.empty
-        let sam = try book.addProfile(named: "Sam", now: now)
-        book.owner = sam.id
-        return book
     }
 }

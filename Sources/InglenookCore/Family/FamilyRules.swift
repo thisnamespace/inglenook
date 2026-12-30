@@ -48,8 +48,8 @@ public enum FamilyRules {
         /// Never (Michael, 26 Dec 2026): a profile and what is in it, ages, health details,
         /// anything learned from an email, and anything marked Only me.
         case profile, allergies, age, health, fromEmail, onlyMe
-        /// An adult's steps and goal. Never here: they go only through the linked home, sealed for the other
-        /// adult's phone, and never through iCloud (`StepsTogether`; Michael's decision, 30 Dec 2026).
+        /// An adult's steps and goal. Never here: they go straight to the other adult's phone or through the home,
+        /// sealed, and never through iCloud (`StepsTogether`; Michael's decision, 30 Dec 2026).
         case steps
     }
 
