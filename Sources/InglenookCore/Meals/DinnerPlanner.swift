@@ -232,7 +232,7 @@ public enum DinnerPlanner {
             // What it would take to buy isn't known, so it comes after one where it is.
             return Candidate(pick: favourite.id.uuidString, dish: dish, evening: fit(minutes: nil, to: room), using: using == nil ? 0 : 3,
                              liked: liked + favouriteScore + waited(history.lastHad(recipe: nil, title: favourite.title), on: day, isFavourite: true),
-                             toBuy: Recipe.maxIngredients, pence: nil, named: using.map { PantryFood.inSentence($0.name) }, isFavourite: true,
+                             toBuy: Recipe.maxIngredients, pence: nil, named: using.map(\.nameInSentence), isFavourite: true,
                              isUnchecked: isUnchecked)
         }
     }

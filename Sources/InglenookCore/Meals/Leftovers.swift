@@ -351,7 +351,7 @@ extension MealBook {
         let using = pantry.listed(on: day).filter {
             $0.wantsUsing(on: day) && $0.mayBeUsed(on: day, byChild: child) && foods.contains($0.food) && seen.insert($0.food).inserted
         }
-        return using.isEmpty ? nil : "Uses the " + Recipients.list(using.prefix(2).map { PantryFood.inSentence($0.name) })
+        return using.isEmpty ? nil : "Uses the " + Recipients.list(using.prefix(2).map(\.nameInSentence))
     }
 
     /// Whether a child is eating. A dish with nobody named is for everyone.

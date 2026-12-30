@@ -206,6 +206,13 @@ public struct PantryItem: Codable, Sendable, Hashable, Identifiable {
         if abs(one.value - 0.5) < 0.01 { return "half \("aeiou".contains(lower.first ?? " ") ? "an" : "a") \(lower)" }
         return "\(howMuch) \(one.value > 1 ? MealText.plural(lower) : lower)"
     }
+
+    /// Its name alone in a sentence, "leeks" when there is more than one: "Uses the leeks".
+    var nameInSentence: String {
+        let lower = PantryFood.inSentence(name)
+        guard amount.grams <= 0, amount.millilitres <= 0, amount.counts.count == 1, let one = amount.counts.first, one.key.isEmpty, one.value > 1 else { return lower }
+        return MealText.plural(lower)
+    }
 }
 
 /// How foods in the kitchen are named and matched.
