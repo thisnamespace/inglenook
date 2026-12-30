@@ -604,7 +604,8 @@ struct HomeAbilityTests {
         let coming = Self.plain("coming.week", sort: .coming)
         vault.homeAbilities.set(true, coming, at: Self.now)
         _ = vault.homeAbilities.noteAsked(coming, at: Self.now, calendar: Self.calendar)
-        vault.skills = [try #require(vault.homeAbilities.makeRoutine(coming, values: [:], now: Self.now))]
+        let routine = vault.homeAbilities.makeRoutine(coming, values: [:], now: Self.now)
+        vault.skills = [try #require(routine)]
         vault.tidyHomeRoutines()
         #expect(vault.homeAbilities.routines.count == 1)
         vault.skills = []

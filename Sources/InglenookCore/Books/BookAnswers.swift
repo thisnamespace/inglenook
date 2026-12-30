@@ -165,8 +165,11 @@ public enum BookBrief {
 
     /// Whether a question is about their books. One that asks for something to be done is an ordinary question.
     public static func isAbout(_ text: String) -> Bool {
-        guard text.count <= 400, MovementQuestion.asksNoChange(text) else { return false }
+        guard text.count <= 400 else { return false }
         let line = " " + BookAsk.plain(text) + " "
+        // "A book I liked" is a thing, and "book a table" is something to do.
+        let things = line.replacingOccurrences(of: #" (a|the|which|what|my|that|any|last|first|other) book "#, with: " $1 novel ", options: .regularExpression)
+        guard MovementQuestion.asksNoChange(things) else { return false }
         return about.contains { line.contains(" " + $0 + " ") }
     }
 
