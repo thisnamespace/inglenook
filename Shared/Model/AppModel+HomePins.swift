@@ -1,6 +1,5 @@
 import CoreGraphics
 import Foundation
-import ImageIO
 import InglenookCore
 
 // Pictures pinned to the screens at home (Michael's decision, 28 Dec 2026), ticked for this phone by whoever looks after the
@@ -31,7 +30,8 @@ extension AppModel {
         defer { session.asking.remove(id) }
         guard let plain = try? HomePinChange.picture(id), let answer = try? await askExtra(.pin, plain, purpose: "Asked your home for a pinned picture"),
               stillOpen(mark), let data = try? HomePinChange.picture(from: answer) else { return }
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return }
+        // Whatever size it says it is, it is drawn no larger than one that goes.
+        guard let image = PictureSizing.image(from: data, longestSide: HomePinPicture.longestSide) else { return }
         session.pictures[id] = image
     }
 

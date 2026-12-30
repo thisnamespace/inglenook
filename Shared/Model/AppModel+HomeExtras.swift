@@ -103,7 +103,7 @@ extension AppModel {
         defer { session.asking.remove(id) }
         guard let plain = try? HomeChartsAsk.picture(id), let answer = try? await askExtra(.charts, plain, purpose: "Asked your home for one of your own stickers"),
               stillOpen(mark), let data = try? HomeChartsAsk.picture(from: answer) else { return }
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return }
+        guard let image = PictureSizing.image(from: data, longestSide: HomeOwnSticker.side) else { return }
         session.pictures[id] = image
     }
 
