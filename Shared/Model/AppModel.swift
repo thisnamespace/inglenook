@@ -606,6 +606,7 @@ final class AppModel {
         for gone in people.subtracting(vault.profiles.people.map(\.id)) {
             vault.meals.forget(person: gone)
             vault.healthPlan.forget(person: gone)
+            vault.aims.forget(person: gone)
         }
         // Your own profile deleted: no one is you until the next unlock marks a new "Me".
         if let owner = vault.profiles.owner, vault.profiles.profile(owner) == nil { vault.profiles.owner = nil }
@@ -2676,6 +2677,8 @@ final class AppModel {
             return personBuildSummary(action, askedBy: who)
         case VisitBuild.tool:
             return visitSummary(action, askedBy: who)
+        case AimBuild.tool:
+            return aimSummary(action, askedBy: who)
         case BuildTools.chore:
             return choreBuildSummary(action, askedBy: who)
         case BuildTools.bill:
@@ -2882,6 +2885,7 @@ final class AppModel {
             message = made.message
             undo = made.undo
         case VisitBuild.tool: message = try performVisit(action)
+        case AimBuild.tool: message = try performAim(action)
         case BuildTools.chore:
             let made = try await performChoreBuild(action)
             message = made.message
@@ -3109,6 +3113,7 @@ final class AppModel {
         case CollectionBuild.tool: return "Build \(clean(a["person"]))'s collection: \(clean(a["name"]))"
         case BuildTools.person: return describePersonBuild(a)
         case VisitBuild.tool: return "Put down that \(clean(a["name"])) is coming on \(clean(a["day"]))"
+        case AimBuild.tool: return "Start a family aim: \(clean(a["title"]))"
         case BuildTools.chore: return describeChoreBuild(a)
         case BuildTools.bill: return describeBillBuild(a)
         case MealProposal.shopTool:

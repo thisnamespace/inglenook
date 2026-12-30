@@ -56,7 +56,7 @@ enum JSONValue: Codable, Hashable, Sendable {
 enum VaultLoss {
     /// The parts that hold what the family entered, each with its name on screen.
     static let sections: [String: String] = [
-        "profiles": "People", "memory": "What Inglenook knows", "checkIns": "Check-ins", "skills": "Skills", "stars": "Stars", "stickers": "Stickers",
+        "profiles": "People", "memory": "What Inglenook knows", "checkIns": "Check-ins", "skills": "Skills", "stars": "Stars", "stickers": "Stickers", "aims": "Family aims",
         "meals": "Meals", "outings": "Days out", "gifts": "Gift ideas", "wishes": "Wish lists", "visitors": "People who visit", "collections": "Collections",
         "due": "Bills and renewals", "conversations": "Past conversations", "family": "Family", "ownDevices": "Your devices",
         "moneyMonths": "Monthly totals and budgets", "mail": "Gmail", "homeLink": "Your home"

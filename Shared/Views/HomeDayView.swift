@@ -124,6 +124,7 @@ struct HomeDayView: View {
             if !(home.comingFollowsToday && HomeDay(home.events, now: now).rest.isEmpty) { coming(home.ahead) }
         case .toDos: toDos(home)
         case .visitors: HomeCards(part: .visitors) { VisitCardSection() }
+        case .aims: if !model.aimsShowing(now: now).isEmpty { HomeAimsCard().homeMenu(.aims) }
         case .movement: if model.stepsOn || model.standingOn { HomeMovementCard().homeMenu(.movement) }
         case .support: hardDay
         // Each is drawn with the tiles beside it.

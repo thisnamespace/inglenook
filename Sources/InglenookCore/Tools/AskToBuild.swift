@@ -22,13 +22,14 @@ public enum AskToBuild: Sendable, Hashable {
     /// Chores, for one person when named.
     case chores(person: String?)
     case bills
+    case aim
 
     public static let maxWords = 500
 
     /// The source whose grant decides (rule 4).
     public var connector: ConnectorID {
         switch self {
-        case .collection, .person: .profiles
+        case .collection, .person, .aim: .profiles
         case .recipe, .mealWeek: .meals
         case .chores, .bills: .reminders
         }
@@ -45,6 +46,7 @@ public enum AskToBuild: Sendable, Hashable {
         case .chores(nil): "Such as: Sam empties the dishwasher every day, bins out on Thursdays"
         case .chores: "Such as: feeds the cat every day, tidies their room on Saturdays"
         case .bills: "Such as: car insurance renews on 3 March, MOT due in June"
+        case .aim: "Such as: something outdoors at weekends this month"
         }
     }
 
@@ -82,6 +84,10 @@ public enum AskToBuild: Sendable, Hashable {
             return "Add our bills and renewals from this: \(words). Propose each as its own \(BuildTools.bill) action, with kind as "
                 + "bill, mot, insurance, passport, renewal, subscription or trial, the next day it is due as yyyy-MM-dd in due, "
                 + "and how often it comes round in repeats as weekly, monthly, quarterly or yearly if it does. Leave out prices."
+        case .aim:
+            return "Suggest one aim for our family to do together from this: \(words). Propose it as one \(AimBuild.tool) action: a few words "
+                + "in title, how many times in times, the last day as yyyy-MM-dd in due, and who is taking part in person if I said. "
+                + "If I gave days and times for it, propose each as its own calendar.create action too. Never about weight, calories or eating less."
         }
     }
 }

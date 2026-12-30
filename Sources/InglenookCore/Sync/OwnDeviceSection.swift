@@ -19,7 +19,7 @@ public enum OwnDeviceSection: String, CaseIterable, Sendable, Codable {
     case memory, skills, personTags, sharedWithOthers, profiles
     case eventOwners, onlyMe
     case checkIns, checkInLog, checkInHistory, extraSupport, sitSessions
-    case stars, stickers, outings, due, meals, gifts, collections
+    case stars, stickers, aims, outings, due, meals, gifts, collections
     case voice, readAnswersAloud, shield, app, travel, weekCycle, removeLocationWhenSharing
 
     /// The record's name in the zone.
@@ -47,6 +47,9 @@ public enum OwnDeviceSection: String, CaseIterable, Sendable, Codable {
             // Today's count of asks and Ask me later belong to the device whose notifications they are.
             // The answers and the pauses travel.
             return ["open"]
+        case .aims:
+            // What shows on this device's Board, and what its own person's workouts offer, are this device's.
+            return Set([AimBook.CodingKeys.onBoard, .offersWorkouts, .passed].map(\.rawValue))
         default:
             return []
         }

@@ -42,7 +42,10 @@ struct FamilyModelTests {
                                                                         rules: [.aisle(.meatAndFish, at: .custom("Butcher"))]))),
                                            previous: .shops(SharedShops(ShopRules(shops: [.tesco]))))),
         .stickers(.placed(SharedSticker(childID: ella, choreExternalID: "5E1B7C2A-EXTERNAL", day: "2027-01-14", sticker: "unicorn",
-                                        first: Date(timeIntervalSince1970: 1_800_000_000), at: Date(timeIntervalSince1970: 1_800_000_060))))
+                                        first: Date(timeIntervalSince1970: 1_800_000_000), at: Date(timeIntervalSince1970: 1_800_000_060)))),
+        .aims(.aim(SharedAim(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000D0")!, title: "Family walks", memberIDs: [sam, ella], times: 5,
+                             starts: "2027-01-14", ends: "2027-01-31", endedOn: nil, givesStars: true, at: Date(timeIntervalSince1970: 1_800_000_000)))),
+        .aims(.done(SharedAimDay(aimID: UUID(uuidString: "00000000-0000-0000-0000-0000000000D0")!, day: "2027-01-15")))
     ]
 
     // MARK: Off by default, no host

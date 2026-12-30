@@ -14,7 +14,7 @@ import SwiftUI
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
 /// - screens opened from elsewhere, for the design review's shots: `bills`, `months` (with "-InglenookSeedMonths"), `stars`, `starshistory`,
 ///   `chores` (Pip's), `daysout`, `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
-///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlist` and `wish` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed, `maildates` and `mailcleanup` (with "-InglenookSeedMail"), `dockedboard` (iPad), `whatwehave`, `plandinners` (both with "-InglenookSeedPantry"). Use with "-InglenookSeedBoard" and
+///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlist` and `wish` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed, `maildates` and `mailcleanup` (with "-InglenookSeedMail"), `dockedboard` (iPad), `whatwehave`, `plandinners` (both with "-InglenookSeedPantry"), `aims`, `aim` (the first, with "-InglenookSeedAims"), `newaim` (the form). Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 /// - `savepayments` (Save payments as you spend) and `spent` (Not on a statement yet), with "-InglenookSeedSpent" (`SpentSeed`)
 enum SettingsScreen: Hashable {
@@ -28,6 +28,8 @@ enum SettingsScreen: Hashable {
     case stickers, stickerSheet, stickersChosen
     /// With "-InglenookSeedMail" (`MailSeed`).
     case mailDates, mailCleanUp
+    /// With "-InglenookSeedAims" (`AimSeed`).
+    case aims, aim, newAim
     /// Where you could save, with "-InglenookSeedBills" and "-InglenookSeedMonths".
     case savings
     case savePayments, spent
@@ -65,6 +67,9 @@ enum SettingsScreen: Hashable {
         case "stickers": self = .stickers
         case "stickersheet": self = .stickerSheet
         case "stickerschosen": self = .stickersChosen
+        case "aims": self = .aims
+        case "aim": self = .aim
+        case "newaim": self = .newAim
         case "chores": self = .chores
         case "daysout": self = .daysOut
         case "outings": self = .outings
@@ -159,6 +164,9 @@ enum SettingsScreen: Hashable {
         case .stickers: ChildStickersView(person: "Pip")
         case .stickerSheet: StickerSheetScreen()
         case .stickersChosen: StickersKnownView(person: "Pip")
+        case .aims: AimsView()
+        case .aim: FirstAimScreen()
+        case .newAim: NewAimScreen()
         case .chores: ChildChoresView(person: "Pip")
         case .daysOut: DaysOutView()
         case .outings: OutingHistoryView()
@@ -207,6 +215,22 @@ private struct FirstVisitorScreen: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         if let visitor = model.vault.visitors.byName.first { VisitorView(visitorID: visitor.id) }
+    }
+}
+
+/// The first aim under way, for a shot.
+private struct FirstAimScreen: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        if let aim = model.aimsShowing().first { AimView(aimID: aim.id) }
+    }
+}
+
+/// The form for a new aim, over the list, as the sheet it is, for a shot.
+private struct NewAimScreen: View {
+    @State private var showing = true
+    var body: some View {
+        AimsView().sheet(isPresented: $showing) { AimForm(subject: AimForm.Subject(idea: .walks)) }
     }
 }
 

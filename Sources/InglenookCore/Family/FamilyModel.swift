@@ -428,6 +428,8 @@ public enum FamilyItemKind: String, Codable, Sendable, CaseIterable {
     case familySetting
     // Added 29 Dec 2026 with Michael's yes: a child's stickers, theme and path, and stickers drawn for the family.
     case stickers
+    // Agreed by Michael, 28 Dec 2026 (health plan, H5): a family aim, and each day it was done.
+    case aims
 }
 
 /// One shared item. Each is stored as its own record, so two phones editing different
@@ -449,6 +451,7 @@ public enum FamilyItem: Sendable, Hashable {
     case conversation(SharedConversation)
     case familySetting(SharedFamilySetting)
     case stickers(SharedStickers)
+    case aims(SharedAims)
 
     public var kind: FamilyItemKind {
         switch self {
@@ -468,6 +471,7 @@ public enum FamilyItem: Sendable, Hashable {
         case .conversation: .conversation
         case .familySetting: .familySetting
         case .stickers: .stickers
+        case .aims: .aims
         }
     }
 
@@ -498,6 +502,7 @@ public enum FamilyItem: Sendable, Hashable {
         // One for each setting, so two adults changing it edit one record.
         case .familySetting(let setting): SharedFamilySetting.recordName(setting.key)
         case .stickers(let shared): shared.recordName
+        case .aims(let shared): shared.recordName
         }
     }
 
@@ -525,6 +530,7 @@ public enum FamilyItem: Sendable, Hashable {
         case .conversation(let conversation): try conversation.validate()
         case .familySetting(let setting): try setting.validate()
         case .stickers(let shared): try shared.validate()
+        case .aims(let shared): try shared.validate()
         }
     }
 }
@@ -618,9 +624,9 @@ public struct FamilyRecord: Sendable, Hashable {
         guard let kind = FamilyItemKind(rawValue: header.kind) else { throw FamilyModelError.unknownKind(header.kind) }
         let record: FamilyRecord
         do { record = try decoder.decode(Wire.self, from: data).record(kind: kind) } catch {
-            // A setting or a sticker record this build doesn't have, or one in a newer form: from a newer version, so it is
+            // A setting, a sticker or an aim's record this build doesn't have, or one in a newer form: from a newer version, so it is
             // held as it came, and never lost.
-            if kind == .familySetting || kind == .stickers { throw FamilyModelError.unknownKind(header.kind) }
+            if kind == .familySetting || kind == .stickers || kind == .aims { throw FamilyModelError.unknownKind(header.kind) }
             throw FamilyModelError.invalid("A \(kind.rawValue) record is malformed")
         }
         guard record.counter <= maxCounter, record.revivedFrom.map({ $0 < record.counter }) ?? true else {
@@ -690,6 +696,7 @@ public struct FamilyRecord: Sendable, Hashable {
         let conversation: SharedConversation?
         let familySetting: SharedFamilySetting?
         let stickers: SharedStickers?
+        let aims: SharedAims?
         let author: UUID?
         let at: Date?
         let revivedFrom: UInt64?
@@ -719,6 +726,7 @@ public struct FamilyRecord: Sendable, Hashable {
             if case .conversation(let value) = item { conversation = value } else { conversation = nil }
             if case .familySetting(let value) = item { familySetting = value } else { familySetting = nil }
             if case .stickers(let value) = item { stickers = value } else { stickers = nil }
+            if case .aims(let value) = item { aims = value } else { aims = nil }
         }
 
         func record(kind: FamilyItemKind) throws -> FamilyRecord {
@@ -739,6 +747,7 @@ public struct FamilyRecord: Sendable, Hashable {
             case .conversation: conversation.map(FamilyItem.conversation)
             case .familySetting: familySetting.map(FamilyItem.familySetting)
             case .stickers: stickers.map(FamilyItem.stickers)
+            case .aims: aims.map(FamilyItem.aims)
             }
             guard let item else { throw FamilyModelError.invalid("No \(kind.rawValue) in the record") }
             return FamilyRecord(item: item, counter: counter, deviceID: device, deleted: deleted,

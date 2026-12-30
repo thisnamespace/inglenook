@@ -1346,6 +1346,11 @@ struct PeopleView: View {
                 } label: {
                     ValueRow("Chore stars", value: model.vault.stars.on ? "On" : "Off")
                 }
+                NavigationLink {
+                    AimsView()
+                } label: {
+                    ValueRow("Family aims", value: "\(model.vault.aims.aims.count)")
+                }
             }
             .lookRows()
         }
@@ -1570,6 +1575,7 @@ struct KnowsView: View {
             StickersKnownSection()
             WishesKnownSection()
             HomeLinkKnownSection()
+            AimsKnownSection()
 
             if model.vault.gifts != .empty || model.vault.collections != .empty {
                 Section {

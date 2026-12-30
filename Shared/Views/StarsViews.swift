@@ -501,7 +501,7 @@ private struct StarDisc: View {
 
 /// How far to the reward: a 12 point rounded bar in the tint, on the tint's wash. A picture of the
 /// words beside it, so VoiceOver skips it.
-private struct StarBar: View {
+struct StarBar: View {
     /// 0 to 1.
     let fraction: Double
 
@@ -593,6 +593,6 @@ struct StarsHistoryView: View {
 
     /// The chore's title, read live from Reminders. An award keeps only the id (rule 6).
     private func choreTitle(_ id: String) -> String {
-        model.reminders.first { $0.id == id }?.title ?? "A chore"
+        model.reminders.first { $0.id == id }?.title ?? model.vault.aims.starTitle(id) ?? "A chore"
     }
 }
