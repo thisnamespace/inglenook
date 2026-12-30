@@ -317,6 +317,7 @@ extension AppModel {
             // The rest of it stays: what opens payments saved as they were spent is in the same file.
             $0.moneyLock?.lock = lock
             $0.moneyLock?.recovery = recovery
+            $0.moneyLock?.codeKept = nil
         }
         saveNow()
         // The old PIN is still the one on the disk, so no new code is shown.
@@ -326,6 +327,30 @@ extension AppModel {
         }
         try? saveMoneyAttempts(StoreAttempts())
         return code
+    }
+
+    /// A new recovery code with the PIN or password as it is: the old code then opens nothing.
+    func newMoneyRecoveryCode() throws -> RecoveryCode {
+        guard let open = moneyOpen, let before = vault.moneyLock else { throw MoneyProblem.notOpen }
+        let code = RecoveryCode()
+        let recovery = try StoreRecovery(open.key, store: .money, code: code)
+        update {
+            $0.moneyLock?.recovery = recovery
+            $0.moneyLock?.codeKept = nil
+        }
+        saveNow()
+        // The old code is still the one on the disk, so no new one is shown.
+        guard saveProblem == nil else {
+            update { $0.moneyLock = before }
+            throw MoneyProblem.notSaved
+        }
+        return code
+    }
+
+    /// Said on the screen that shows the code, or in Money lock.
+    func setMoneyCodeKept(_ isKept: Bool) {
+        guard vault.moneyLock != nil else { return }
+        update { $0.moneyLock?.codeKept = isKept ? true : nil }
     }
 
     func setMoneyBiometrics(_ on: Bool) throws {

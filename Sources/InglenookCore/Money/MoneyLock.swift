@@ -14,6 +14,9 @@ public struct MoneyLock: Codable, Sendable, Hashable {
     /// "I can't open it": the lock is out of use and its file is still there, sealed as it was, to bring
     /// back or delete for good. Optional, so a lock made before this opens.
     public var setAside: Bool?
+    /// The person said the recovery code is somewhere safe. Optional, so a lock made before this opens. It is
+    /// shown once, so until then Money lock says so and offers a new one.
+    public var codeKept: Bool?
     /// Saving payments as they are spent (`SpentPayment`): the public half of a key whose private half is in the
     /// locked file, the payments that came while money was locked, sealed to it, and how many were lost.
     public var paymentsKey: Data?
@@ -25,6 +28,8 @@ public struct MoneyLock: Codable, Sendable, Hashable {
         self.recovery = recovery
         self.biometrics = biometrics
     }
+
+    public var hasKeptCode: Bool { codeKept == true }
 
     /// How long it stays open after it was opened. It also locks as soon as Inglenook is left.
     public static let staysOpen: TimeInterval = 5 * 60
