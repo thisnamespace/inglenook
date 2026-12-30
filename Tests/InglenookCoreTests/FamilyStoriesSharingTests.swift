@@ -157,6 +157,36 @@ struct FamilyStoriesSharingTests {
         #expect(sam.titles.isEmpty && alex.words.count <= 1)
     }
 
+    /// What was kept to the phone it was written on stays there, as that person's alone.
+    @Test func aStoryDeletedThereLeavesWhatIsJustMeHere() async throws {
+        var (sam, alex, _) = try await Self.phones()
+        let story = try sam.start("Ella's story", of: ["Ella"])
+        try sam.add("Sang to the ducks", to: story)
+        await Self.settle(&sam, &alex)
+        try alex.add("Cried at the seagulls", to: story, justMe: true)
+        await Self.settle(&sam, &alex)
+        sam.vault.stories.delete(story)
+        await Self.settle(&sam, &alex)
+        #expect(sam.titles.isEmpty && sam.words.isEmpty)
+        let kept = try #require(alex.vault.stories.story(story))
+        #expect(alex.words == ["Cried at the seagulls"] && kept.justMe && !kept.fromOther)
+    }
+
+    /// A copy from last week lacks what was added since, and nobody deleted that.
+    @Test func restoringAnOlderCopyTakesNothingFromTheOtherPhone() async throws {
+        var (sam, alex, _) = try await Self.phones()
+        let story = try sam.start("Ella's story", of: ["Ella"])
+        try sam.add("Sang to the ducks", to: story)
+        await Self.settle(&sam, &alex)
+        let copy = sam.vault.forAnotherDevice()
+        try sam.add("Waved at the bus", to: story)
+        await Self.settle(&sam, &alex)
+        sam.vault = sam.vault.restoring(copy)
+        #expect(sam.words == ["Sang to the ducks"])
+        await Self.settle(&sam, &alex)
+        #expect(alex.words == ["Sang to the ducks", "Waved at the bus"] && sam.words == alex.words)
+    }
+
     @Test func offOnEitherPhoneNothingGoes() async throws {
         var (sam, alex, cloud) = try await Self.phones(sharing: false)
         let story = try sam.start("Ella's story", of: ["Ella"])

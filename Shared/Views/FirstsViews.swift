@@ -655,7 +655,7 @@ struct FirstsKnownSection: View {
 
     var body: some View {
         let book = model.vault.firsts
-        if book != .empty {
+        if book.withoutOthers != .empty {
             Section {
                 if model.mayKeepFirsts {
                     ForEach(model.firstsChildren.filter { child in book.firsts.contains { $0.childID == child.id } }) { child in
@@ -669,13 +669,14 @@ struct FirstsKnownSection: View {
                     }
                     Button("Delete all of it", role: .destructive) { confirmingDelete = true }
                         .confirmationDialog("Delete every first and question?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                            Button("Delete", role: .destructive) { model.update { $0.firsts = .empty } }
+                            Button("Delete", role: .destructive) { model.update { $0.firsts.deleteAll() } }
                         } message: {
-                            Text("They can't be put back, except from an encrypted copy you saved.")
+                            Text((model.vault.family?.sharing.firsts == true ? "What you share goes from the other parent's phone too. " : "")
+                                 + "They can't be put back, except from an encrypted copy you saved.")
                         }
                 } else {
                     Text("Kept for the grown-ups, and out of sight on a child's own device")
-                    Button("Delete all of it", role: .destructive) { model.update { $0.firsts = .empty } }
+                    Button("Delete all of it", role: .destructive) { model.update { $0.firsts.deleteAll() } }
                 }
             } header: {
                 SectionHeader("Firsts and questions")
@@ -698,7 +699,7 @@ struct FamilyFirstsChoiceSection: View {
         } header: {
             SectionHeader("Firsts and questions")
         } footer: {
-            FooterText("Each child's firsts, and questions for the health visitor or the nursery, the same on both phones once you both switch it on. Questions for the doctor, anything with a health detail in it and anything marked Just me stay on the phone they were written on.")
+            FooterText("Each child's firsts, and questions for the health visitor or the nursery, the same on both phones once you both switch it on. Questions for the doctor, anything with a health detail in it and anything marked Just me stay on the phone they were written on. Switched off, nothing more is shared or taken back, so what the other phone has stays there.")
         }
         .lookRows()
     }

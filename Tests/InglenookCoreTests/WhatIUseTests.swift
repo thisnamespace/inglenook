@@ -39,7 +39,7 @@ struct WhatIUseTests {
         let use = WhatIUse([.house])
         #expect(use.uses(anyOf: HomePart.chores.areas) && use.uses(anyOf: HomePart.visitors.areas))
         #expect(!use.uses(anyOf: HomePart.meals.areas) && !use.uses(anyOf: HomeAside.gifts.areas))
-        #expect(use.uses(anyOf: HomeAside.timer.areas))
+        #expect(use.uses(anyOf: HomeAside.timer.areas) && use.uses(anyOf: HomeAside.mailDates.areas))
         #expect(use.putAway.count == 7 && !use.isOffered)
     }
 

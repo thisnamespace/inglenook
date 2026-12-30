@@ -114,7 +114,7 @@ extension AppModel {
             cards.append(HomeCard(.aside(.whatIUse), .worthKnowing, reason: "Choose what you want a hand with"))
         }
         if !dayDesk.asks.isEmpty || dayDesk.note != nil {
-            cards.append(HomeCard(.aside(.covers), dayDesk.asks.isEmpty ? .worthKnowing : .needsYouToday, when: .today, reason: "What the family sees has changed"))
+            cards.append(.covers(asking: dayDesk.asks.count))
         }
         if let clash = homeClashes(today).min(by: { $0.second.start < $1.second.start }) {
             let when = HomeCard.When.on(clash.second.start, now: now, calendar: calendar)

@@ -354,17 +354,20 @@ public struct StoryBook: Codable, Sendable, Equatable {
     /// What was taken out of a story or not wanted in it, by the story's identifier and what it came from, so that
     /// it is offered once. Never a word of it.
     var passed: Set<String>
+    /// What someone else marked Just me, kept for them and shown to nobody else (`JustMeAside.swift`).
+    var others: [StoriesAside]
 
     public init() {
         stories = []
         moments = []
         remembered = []
         passed = []
+        others = []
     }
 
     public static let empty = StoryBook()
 
-    enum CodingKeys: String, CodingKey { case stories, moments, remembered, passed }
+    enum CodingKeys: String, CodingKey { case stories, moments, remembered, passed, others }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -373,6 +376,7 @@ public struct StoryBook: Codable, Sendable, Equatable {
         moments = ((try? c.decodeIfPresent([Lenient<StoryMoment>].self, forKey: .moments)) ?? []).compactMap(\.value)
         remembered = ((try? c.decodeIfPresent([Lenient<RememberedPerson>].self, forKey: .remembered)) ?? []).compactMap(\.value)
         passed = (try? c.decodeIfPresent(Set<String>.self, forKey: .passed)) ?? []
+        others = ((try? c.decodeIfPresent([Lenient<StoriesAside>].self, forKey: .others)) ?? []).compactMap(\.value)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -381,6 +385,7 @@ public struct StoryBook: Codable, Sendable, Equatable {
         try c.encode(moments, forKey: .moments)
         try c.encode(remembered, forKey: .remembered)
         try c.encode(passed.sorted(), forKey: .passed)
+        if !others.isEmpty { try c.encode(others, forKey: .others) }
     }
 
     public var isEmpty: Bool { stories.isEmpty && remembered.isEmpty }
@@ -471,7 +476,10 @@ public struct StoryBook: Codable, Sendable, Equatable {
 
     /// Its moments go with it, and what was passed over for it. What it was gathered from stays where it is.
     public mutating func delete(_ id: FamilyStory.ID) {
-        if let story = story(id), story.fromOther { passed.insert(Self.putAway(id)) }
+        if let story = story(id) {
+            if story.fromOther { passed.insert(Self.putAway(id)) }
+            leaveWithOthers(story)
+        }
         stories.removeAll { $0.id == id }
         for moment in moments where moment.storyID == id && moment.isQuiet { hush(moment.source) }
         moments.removeAll { $0.storyID == id }

@@ -211,8 +211,15 @@ extension StoryBook {
     fileprivate mutating func drop(recordNamed name: String) {
         if let story = stories.first(where: { SharedStories.name(story: $0.id) == name }) {
             guard !story.justMe else { return }
-            stories.removeAll { $0.id == story.id }
-            moments.removeAll { $0.storyID == story.id }
+            leaveWithOthers(story)
+            moments.removeAll { $0.storyID == story.id && !$0.justMe }
+            // With something in it that was kept to this phone, it stays here as this person's alone.
+            if let index = stories.firstIndex(where: { $0.id == story.id }), moments.contains(where: { $0.storyID == story.id }) {
+                stories[index].justMe = true
+                stories[index].fromOther = false
+            } else {
+                stories.removeAll { $0.id == story.id }
+            }
             return
         }
         moments.removeAll { SharedStories.name(moment: $0.id) == name && !$0.justMe }

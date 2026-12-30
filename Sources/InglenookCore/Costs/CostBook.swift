@@ -223,7 +223,8 @@ public struct CostBook: Codable, Sendable, Equatable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        limits = (try? c.decodeIfPresent([String: CostLimits].self, forKey: .limits)) ?? [:]
+        // One limit this version can't read goes, and the others still hold.
+        limits = ((try? c.decodeIfPresent([String: Lenient<CostLimits>].self, forKey: .limits)) ?? [:]).compactMapValues(\.value)
         typed = (try? c.decodeIfPresent([String: TypedPrice].self, forKey: .typed)) ?? [:]
         devices = (try? c.decodeIfPresent([String: DeviceCosts].self, forKey: .devices)) ?? [:]
         clearedAt = try? c.decodeIfPresent(Date.self, forKey: .clearedAt)

@@ -211,6 +211,11 @@ import Testing
             "Ella's sizes: Clothes, age 4 to 5", "Ella needs: Pyjamas, age 5 to 6", "What still fits Ella: Pyjamas, need more", "Ella's shoes, a look every 6 weeks",
             "Put away: age 5 to 6, box in the loft, for Ella"
         ])
+        // A child's own device says only that there is something.
+        var childs = profiles
+        childs.owner = ella.id
+        #expect(vault.house.clothes.listings(profiles: childs) == ["Clothes: kept for the grown-ups, and out of sight on a child's own device"])
+        #expect(ClothesBook.empty.listings(profiles: childs).isEmpty)
         var json = try #require(JSONSerialization.jsonObject(with: written) as? [String: Any])
         var house = try #require(json["house"] as? [String: Any])
         house["clothes"] = nil

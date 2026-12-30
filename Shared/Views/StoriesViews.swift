@@ -773,7 +773,9 @@ struct StoriesLeftBehindSection: View {
                                         titleVisibility: .visible) {
                         Button("Delete", role: .destructive) { model.changeStories { $0.delete(story.id) } }
                     } message: {
-                        Text("Every moment in it goes. It can't be put back, except from an encrypted copy you saved.")
+                        Text(model.vault.family?.sharing.stories == true && !story.justMe
+                            ? "Every moment in it goes, from the other parent's phone too. It can't be put back, except from an encrypted copy you saved."
+                            : "Every moment in it goes. It can't be put back, except from an encrypted copy you saved.")
                     }
             }
             .lookRows()
@@ -864,7 +866,7 @@ struct StoriesKnownSection: View {
 
     var body: some View {
         let book = model.vault.stories
-        if book != .empty {
+        if book.withoutOthers != .empty {
             Section {
                 if model.mayKeepStories {
                     ForEach(book.stories) { story in NavigationLink(story.title) { StoryView(storyID: story.id) } }
@@ -874,14 +876,46 @@ struct StoriesKnownSection: View {
                 }
                 Button("Delete all of it", role: .destructive) { confirmingDelete = true }
                     .confirmationDialog("Delete every story?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                        Button("Delete", role: .destructive) { model.update { $0.stories = .empty } }
+                        Button("Delete", role: .destructive) { model.update { $0.stories.deleteAll() } }
                     } message: {
-                        Text("They can't be put back, except from an encrypted copy you saved. Firsts, days out and photos stay where they are.")
+                        Text((model.vault.family?.sharing.stories == true ? "What you share goes from the other parent's phone too. " : "")
+                             + "They can't be put back, except from an encrypted copy you saved. Firsts, days out and photos stay where they are.")
                     }
             } header: {
                 SectionHeader("Stories")
             } footer: {
                 FooterText("What you said or typed, when it was, who said it, and which photo goes with it, never the photo. Also what you took out or didn't want in a story, as identifiers, so it isn't suggested again. Nothing is learned from these, and they never show outside Inglenook.")
+            }
+            .lookRows()
+        }
+    }
+}
+
+/// What Inglenook knows: that something here is someone else's Just me, and out of sight, with a way to say whose it is
+/// when nothing does (rule 6). It is never listed, and a child's own device can't claim it.
+struct JustMeAsideKnownSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var confirmingDelete = false
+
+    var body: some View {
+        let aside = model.vault.justMeAside
+        if !aside.isEmpty {
+            Section {
+                ForEach(aside) { one in Text(one.words) }
+                if model.isGrownUpsDevice, aside.contains(where: { $0.person == nil }) {
+                    Button("They're mine") { model.update { $0.claimJustMe() } }
+                        .accessibilityHint("Puts them back with your firsts and stories")
+                }
+                Button("Delete them", role: .destructive) { confirmingDelete = true }
+                    .confirmationDialog("Delete what someone marked Just me?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) { model.update { $0.deleteJustMeAside() } }
+                    } message: {
+                        Text("It goes from this device for good. It can't be put back, except from an encrypted copy.")
+                    }
+            } header: {
+                SectionHeader("Just me")
+            } footer: {
+                FooterText("They came in an encrypted copy, or \u{201C}You are\u{201D} was changed in Settings, People. The person who wrote them sees them again once this device is theirs.")
             }
             .lookRows()
         }
@@ -899,7 +933,7 @@ struct FamilyStoriesChoiceSection: View {
         } header: {
             SectionHeader("Stories")
         } footer: {
-            FooterText("Each child's story, the same on both phones once you both switch it on. Your own and the family's go only when you turn off Just me in them. Pictures never go, and nor does anything marked Just me or with a health detail in it.")
+            FooterText("Each child's story, the same on both phones once you both switch it on. Your own and the family's go only when you turn off Just me in them. Pictures never go, and nor does anything marked Just me or with a health detail in it. Switched off, nothing more is shared or taken back, so what the other phone has stays there.")
         }
         .lookRows()
     }
