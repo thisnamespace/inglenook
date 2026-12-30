@@ -64,17 +64,17 @@ struct TimeLimitTests {
         }
     }
 
-    /// The work here never notices it was asked to stop, as a request that waits for an answer doesn't.
+    /// The work here never notices it was asked to stop, as a request that waits for an answer doesn't. It is let go only
+    /// after the limit has answered, so an answer at all shows that the limit didn't wait for it.
     @Test func silenceEndsWhenTheTimeIsUp() async {
-        let started = ContinuousClock.now
+        let (letGo, hold) = AsyncStream<Void>.makeStream()
         await #expect(throws: TookTooLong()) {
             try await TimeLimit.within(.milliseconds(50)) { () async throws -> Int in
-                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                    DispatchQueue.global().asyncAfter(deadline: .now() + 5) { continuation.resume() }
-                }
+                await Task.detached { for await _ in letGo { break } }.value
                 return 1
             }
         }
-        #expect(ContinuousClock.now - started < .seconds(4))
+        hold.yield()
+        hold.finish()
     }
 }
