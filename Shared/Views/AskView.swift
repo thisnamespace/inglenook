@@ -529,7 +529,7 @@ struct ConversationThread: View {
            shortcut.isAvailable(policy: model.vault.policy) { return true }
         if !exchange.pasted, FreeTimeRow.offered(in: exchange, model: model) || FreeTimeRow.time(of: exchange, model: model) != nil { return true }
         guard let result = exchange.result else {
-            return exchange.error != nil && (!exchange.alternatives.isEmpty || exchange.stoppedByShield)
+            return exchange.error != nil && (!exchange.alternatives.isEmpty || exchange.stoppedByShield || exchange.offersOwnKey)
         }
         if model.helpTurn?.turn == exchange.id { return true }
         if let weather = exchange.weather, weather.isOff || weather.offersHome || result.sentTo == ConnectorManifest.appleWeatherDestination { return true }
@@ -627,6 +627,13 @@ struct ConversationThread: View {
                     typing = true
                 }
                 .disabled(thinking)
+            }
+            if exchange.offersOwnKey {
+                // Their own money, so only ever by this tap.
+                Button("Use my own key") { Task { await model.useOwnKey(for: exchange) } }
+                    .accessibilityHint("Asks it again. What it costs is yours")
+                    .accessibilityIdentifier("use-own-key")
+                    .disabled(thinking)
             }
             // Never switched without asking: each other brain set up, one tap each.
             ForEach(exchange.alternatives, id: \.self) { brain in

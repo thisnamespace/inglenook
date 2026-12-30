@@ -413,6 +413,7 @@ extension AppModel {
     func searchWords(for error: Error) -> String {
         let name = WebSearch.searcher(brain(for: .ask).kind) ?? brain(for: .ask).kind.name
         if error is WebSearch.Refusal || error is NetworkGuardError { return webSearchProblem ?? "The web search was switched off, so nothing more was sent." }
+        if let stopped = error as? FamilyKeyStopped { return stopped.localizedDescription }
         if case .provider(let status, _)? = error as? BrainError {
             return status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, Brain." : "\(name)'s web search answered with an error (\(status))."
         }

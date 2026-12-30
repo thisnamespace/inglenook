@@ -339,6 +339,8 @@ public struct FamilyReplica: Codable, Sendable {
                                marks: any FamilyPrivateMarks = NoPrivateMarks(), learnedFrom: LearningSource? = nil,
                                now: Date = Date()) throws {
         guard phase == .member, let me = memberID else { throw FamilyReplicaError.notReady("This phone isn't in the family yet.") }
+        // `addAIKey` is the one way in, since it checks the key isn't somebody's own.
+        if case .aiKey = item { throw FamilyReplicaError.refused(FamilyKeyWords.itsOwnScreen) }
         let decision = FamilyShareGate.check(item, me: me, members: members, choices: choices, marks: marks, learnedFrom: learnedFrom)
         if case .refused(let reason) = decision { throw FamilyReplicaError.refused(reason) }
         try item.validate()
@@ -357,6 +359,7 @@ public struct FamilyReplica: Codable, Sendable {
     public mutating func unshare(_ item: FamilyItem, now: Date = Date()) throws {
         guard phase == .member else { throw FamilyReplicaError.notReady("This phone isn't in the family yet.") }
         if case .request = item { throw FamilyReplicaError.refused("A request can't be taken back. Ask them to decline it.") }
+        if case .aiKey = item { throw FamilyReplicaError.refused(FamilyKeyWords.itsOwnScreen) }
         if case .member(let member) = item, member.role == .adult {
             throw FamilyReplicaError.refused("Remove an adult from Family, so the keys change too.")
         }
@@ -434,6 +437,7 @@ public struct FamilyReplica: Codable, Sendable {
         noteAccounts(of: member.devices)
         leavingShare.formUnion(member.devices.map(\.id))
         planRotation(excluding: Set(member.devices.map(\.id)))
+        takeBackAIKey(now: now)
     }
 
     /// Makes a new family key by hand, wrapped for every approved device, and seals everything again.
@@ -456,6 +460,8 @@ public struct FamilyReplica: Codable, Sendable {
         leaving = true
         member.devices.removeAll { $0.id == deviceID }
         write(.member(member), deleted: member.devices.isEmpty, now: now)
+        if member.devices.isEmpty { takeBackAIKey(now: now) }
+        if let spent = entries[SharedAISpend.recordName(deviceID)]?.record.item { write(spent, deleted: true, now: now) }
         deletions.insert(FamilyDeviceKeyRecord.recordName(deviceID))
     }
 
@@ -593,7 +599,10 @@ public struct FamilyReplica: Codable, Sendable {
 
     /// iCloud says the family's space isn't there. Nothing is wiped: what was shared is kept for
     /// `FamilyRules.daysKeptWithoutSpace`, and each sync looks again.
-    mutating func spaceWent(at date: Date) { spaceGoneSince = spaceGoneSince ?? date }
+    mutating func spaceWent(at date: Date) {
+        spaceGoneSince = spaceGoneSince ?? date
+        dropOthersAIKey()
+    }
 
     func spaceLongGone(at date: Date) -> Bool {
         guard let spaceGoneSince else { return false }
@@ -647,6 +656,7 @@ public struct FamilyReplica: Codable, Sendable {
             return
         }
         let before = seenSelf ? Set(trusted.keys) : []
+        let adultsBefore = seenSelf ? Set(adults.map(\.id)) : [], keyBefore = entries[SharedAIKey.recordName]?.record.item
         for name in changes.deletions {
             if name.hasPrefix("device."), let id = UUID(uuidString: String(name.dropFirst("device.".count))) { zoneDeviceKeys[id] = nil }
             if name.hasPrefix("join."), let id = UUID(uuidString: String(name.dropFirst("join.".count))) { joinRecords[id] = nil }
@@ -693,6 +703,10 @@ public struct FamilyReplica: Codable, Sendable {
             if !gone.isEmpty {
                 leavingShare.formUnion(gone)
                 planRotation(excluding: gone)
+            }
+            // An adult has gone, and the key here is one they had. A newer one, added since, stays.
+            if let keyBefore, !adultsBefore.isSubset(of: adults.map(\.id)), entries[SharedAIKey.recordName]?.record.item == keyBefore {
+                takeBackAIKey(now: Date())
             }
             vouch()
         }

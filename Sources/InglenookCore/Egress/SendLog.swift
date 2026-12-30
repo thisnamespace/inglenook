@@ -24,6 +24,7 @@ public enum SendOutcome: String, Codable, Sendable, CaseIterable {
     public static func of(_ error: Error) -> SendOutcome? {
         if error is NetworkGuardError { return nil }
         if case BrainError.provider = error { return .refused }
+        if let stopped = error as? FamilyKeyStopped, stopped.why == .ranOut { return .refused }
         let ns = error as NSError
         if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorTimedOut { return .timedOut }
         return .failed

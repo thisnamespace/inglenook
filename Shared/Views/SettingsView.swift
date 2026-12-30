@@ -627,7 +627,7 @@ struct BrainSettingsView: View {
                     NavigationLink {
                         BrainKeyView(kind: kind)
                     } label: {
-                        ValueRow(kind.name, value: model.brainKey(for: kind) == nil ? "Not added" : "Added")
+                        ValueRow(kind.name, value: model.keyStanding(for: kind))
                     }
                 }
             } header: {
@@ -860,7 +860,7 @@ struct BrainKeySection: View {
     @FocusState private var keyFocused: Bool
 
     var body: some View {
-        let saved = model.brainKey(for: kind) != nil
+        let saved = model.vault.ownBrainKey(for: kind) != nil
         let hosts = BrainSettings(kind: kind).hosts.joined(separator: ", ")
         Section {
             if kind == .gemini {
@@ -868,6 +868,7 @@ struct BrainKeySection: View {
             }
             // A state, not a button: the key is here, and is never shown again.
             if saved { NoticeRow("Saved", kind: .done) }
+            KeyPaysRows(kind: kind)
             SecureField("API key", text: $apiKey)
                 .plainInput()
                 .focused($keyFocused)
@@ -907,6 +908,11 @@ struct BrainKeySection: View {
 
     private func save() {
         guard !apiKey.isEmpty else { return }
+        guard !model.vault.isFamilyAIKey(apiKey) else {
+            checkResult = FamilyKeyWords.isTheFamilys
+            checkWorked = false
+            return
+        }
         model.setBrainKey(apiKey, for: kind)
         apiKey = ""
         // Nothing is left to type once the key is saved, so the keyboard goes and the tab bar shows.
@@ -1682,6 +1688,7 @@ struct KnowsView: View {
             DaysKnownSection()
             PlaceWordsKnownSection()
             CostsKnownSection()
+            FamilyAIKeyKnownSection()
             SizesKnownSection()
             EventOwnersKnownSection()
             BillsKnownSection()

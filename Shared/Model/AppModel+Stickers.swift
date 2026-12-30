@@ -201,6 +201,8 @@ extension AppModel {
             return .problem(refusal.message)
         } catch is StickerDrawing.Refusal {
             return .problem("What came back wasn't a drawing Inglenook will show, so it was thrown away. Try again.")
+        } catch let stopped as FamilyKeyStopped {
+            return .problem(stopped.localizedDescription)
         } catch BrainError.provider(let status, _) {
             return .problem(status == 401 || status == 403 ? "Claude refused the key. Check it in Settings, Brain."
                                                            : "Claude answered with an error (\(status)).")

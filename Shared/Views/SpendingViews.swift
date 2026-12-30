@@ -8,7 +8,7 @@ import SwiftUI
 extension AppModel {
     /// The brains with a key here, or with something counted.
     var spendingKinds: [BrainKind] {
-        BrainKind.allCases.filter { $0.usesYourKey && (vault.brainKey(for: $0) != nil || !vault.costs.counted(for: $0).isEmpty) }
+        BrainKind.allCases.filter { $0.usesYourKey && (vault.ownBrainKey(for: $0) != nil || !vault.costs.counted(for: $0).isEmpty) }
     }
 }
 

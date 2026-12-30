@@ -41,6 +41,9 @@ public enum FamilyRules {
         /// A child's story between the parents, and one an adult chooses to share of themselves or the family (Michael,
         /// 30 Dec 2026). Words and days only: never a picture, nothing marked Just me, and no health detail.
         case story
+        /// An AI key made for the family and entered once for it, and each phone's total spent on it this month (Michael,
+        /// 26 and 30 Dec 2026). Never a person's own key, which is `brainKey`.
+        case familyAIKey
         /// When you are busy, with no title, place or calendar (`BusyTime`).
         case busyTime
         // Never, or not in version 1.
@@ -81,6 +84,7 @@ public enum FamilyRules {
         case .aims: .familyAim
         case .firsts: .childFirsts
         case .stories: .story
+        case .aiKey: .familyAIKey
         }
     }
 
@@ -138,7 +142,7 @@ public enum FamilyRules {
             // The user's switch decides (`OnlyMe.showsBusy`), never a brain.
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")
         case .member, .personTag, .choreAssignee, .sharedFact, .request,
-             .requestAnswer, .starAward, .childCollection, .eventOwner, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation, .familySetting, .childStickers, .familyAim, .childFirsts, .story:
+             .requestAnswer, .starAward, .childCollection, .eventOwner, .recipe, .meal, .eatsElsewhere, .voicePick, .conversation, .familySetting, .childStickers, .familyAim, .childFirsts, .story, .familyAIKey:
             // Sharing leaves the house, so it always takes the user's tap (rule 4).
             return sharer == .user ? .allowed : .refused("Only you can share with your family.")
         }

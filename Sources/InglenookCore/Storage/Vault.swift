@@ -93,6 +93,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// API keys for Claude, ChatGPT and Gemini, by brain. Sealed with the rest of the vault, so
     /// they can only be read after Face ID, Touch ID or the passcode, like everything else here.
     public private(set) var brainKeys: [String: String]
+    /// Whose key pays, this person's own or the family's, and what this phone spent on the family's this month
+    /// (`FamilyKeyHere`). The family's key itself is in `family`. On this device only. Listed in What Inglenook knows (rule 6).
+    public var familyKey: FamilyKeyHere = .none
     /// Identifiers of the calendars and reminder lists the user says people outside the family
     /// add to. iOS can't tell Inglenook which lists are shared, so the user marks them. What is
     /// in them counts as other people's words: a brain shown one has its actions wait (rule 4).
@@ -338,7 +341,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case family, ownDevices, eventOwnersMissing, seenHere, movement
         case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers, homeLink, aims, stepsTogether
         case mail, companyLogos, placeWords, costs, sizing, firsts, nextWeek, daysThatMatter, books, stories
-        case house, emailWatch, mornings, ways, whatIUse
+        case house, emailWatch, mornings, ways, whatIUse, familyKey
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -387,6 +390,7 @@ public struct Vault: Codable, Sendable, Equatable {
         cloudConsents = (try? c.decodeIfPresent([Lenient<CloudConsent>].self, forKey: .cloudConsents))?
             .compactMap(\.value) ?? []
         brainKeys = try c.decodeIfPresent([String: String].self, forKey: .brainKeys) ?? [:]
+        familyKey = (try? c.decodeIfPresent(FamilyKeyHere.self, forKey: .familyKey)) ?? .none
         sharedWithOthers = try c.decodeIfPresent(Set<String>.self, forKey: .sharedWithOthers) ?? []
         profiles = (try? c.decodeIfPresent(ProfileBook.self, forKey: .profiles)) ?? .empty
         captureInboxKey = try? c.decodeIfPresent(Data.self, forKey: .captureInboxKey)
@@ -454,8 +458,8 @@ public struct Vault: Codable, Sendable, Equatable {
         if !ownerSaved, let mine = meals.thisPerson, profiles.profile(mine) != nil { profiles.owner = mine }
     }
 
-    /// The saved key for a brain on the user's own account, or nil.
-    public func brainKey(for kind: BrainKind) -> String? {
+    /// The person's own saved key for a brain, or nil. `brainKey(for:)` is the one to send with.
+    public func ownBrainKey(for kind: BrainKind) -> String? {
         guard kind.needsAPIKey, let key = brainKeys[kind.rawValue], !key.isEmpty else { return nil }
         return key
     }
@@ -464,6 +468,9 @@ public struct Vault: Codable, Sendable, Equatable {
     public mutating func setBrainKey(_ key: String?, for kind: BrainKind) {
         guard kind.needsAPIKey else { return }
         let trimmed = key?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        // The family's key is nobody's own.
+        guard !isFamilyAIKey(trimmed) else { return }
+        if !trimmed.isEmpty { settlePayer(beforeOwnKeyFor: kind) }
         brainKeys[kind.rawValue] = trimmed.isEmpty ? nil : trimmed
         if trimmed.isEmpty { brainModels[kind.rawValue] = nil }
     }
@@ -637,6 +644,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.putJustMeAside(for: profiles.owner)
         copy.profiles.owner = nil
         copy.brainKeys = [:]
+        copy.familyKey = .none
         copy.homeAssistantToken = ""
         copy.mail = mail.forAnotherDevice
         copy.emailWatch = emailWatch.forAnotherDevice
@@ -701,6 +709,7 @@ public struct Vault: Codable, Sendable, Equatable {
     public func restoring(_ copy: Vault) -> Vault {
         var next = copy.forAnotherDevice()
         next.brainKeys = brainKeys
+        next.familyKey = familyKey
         // This device's token goes only to the address it was given for, never to one a copy names.
         next.homeAssistantToken = homeAssistantToken
         if !homeAssistantToken.isEmpty { next.homeAssistantHost = homeAssistantHost }

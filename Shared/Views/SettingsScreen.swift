@@ -44,6 +44,8 @@ enum SettingsScreen: Hashable {
     case house, laundry, replace, bins, takeTurns, clothes, stillFits, storedClothes
     /// With "-InglenookSeedSteps" (`StepsSeed`).
     case stepsTogether
+    /// With "-InglenookSeedFamilyKey" (`FamilyKeySeed`).
+    case familyKey
     /// With "-InglenookSeedFirsts" (`FirstsSeed`).
     case firsts, childFirsts, newFirst, lookBack, questions, newQuestion
     /// With "-InglenookSeedBooks" (`BooksSeed`).
@@ -148,6 +150,7 @@ enum SettingsScreen: Hashable {
         case "aim": self = .aim
         case "newaim": self = .newAim
         case "stepstogether": self = .stepsTogether
+        case "familykey": self = .familyKey
         case "house": self = .house
         case "laundry": self = .laundry
         case "replace": self = .replace
@@ -331,6 +334,7 @@ enum SettingsScreen: Hashable {
         case .aim: FirstAimScreen()
         case .newAim: NewAimScreen()
         case .stepsTogether: StepsTogetherView()
+        case .familyKey: FamilyAIKeyView()
         case .house: HouseView()
         case .laundry: LaundryView()
         case .clothes: FirstClothesScreen()

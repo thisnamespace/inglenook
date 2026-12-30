@@ -318,6 +318,9 @@ extension AppModel {
             tell(refusal == .noSearchesLeft ? (webSearchProblem ?? "That's today's web searches used.")
                     : (webSearchProblem ?? "Nothing was sent."),
                 to: id, web: WebTurn(query: query, stage: .settled), spoken: spoken)
+        } catch let stopped as FamilyKeyStopped {
+            countSearches(searches)
+            tell(stopped.localizedDescription, to: id, web: WebTurn(query: query, stage: .settled, sent: search, searcher: kind), spoken: spoken, sentTo: host)
         } catch BrainError.provider(let status, _) {
             countSearches(searches)
             let words = status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, Brain."

@@ -28,6 +28,7 @@ struct CloudConsentSheet: View {
                         }
                     }
                     Text(summary.namesLine)
+                    if let pays = model.familyKeyConsentLine(summary.brain) { Text(pays) }
                 } header: {
                     SectionHeader("With each question")
                 } footer: {
@@ -71,7 +72,7 @@ struct CloudConsentSheet: View {
         case .ollama:
             "Your question goes to \(summary.destination), on your network."
         default:
-            "Your question goes to \(summary.recipient), at \(summary.destination), with your own key."
+            "Your question goes to \(summary.recipient), at \(summary.destination), with \(model.vault.keyPayer(for: summary.brain) == .family ? "the family's" : "your own") key."
         }
     }
 }

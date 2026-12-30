@@ -34,6 +34,8 @@ extension AppModel {
             return .problem(stopped.localizedDescription)
         } catch let refusal as PlaceSorter.Refusal {
             return .problem(refusal.message)
+        } catch let stopped as FamilyKeyStopped {
+            return .problem(stopped.localizedDescription)
         } catch BrainError.provider(let status, _) {
             return .problem(status == 401 || status == 403 ? "Claude refused the key. Check it in Settings, Brain." : "Claude answered with an error (\(status)).")
         } catch is NetworkGuardError {

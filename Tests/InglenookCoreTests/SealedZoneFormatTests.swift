@@ -124,7 +124,7 @@ import Testing
             #expect(!all.contains(canary), "\(canary) left the device")
         }
         #expect(all.contains("Ottilie swims on Tuesdays"))
-        let never: Set<String> = ["policy", "brain", "brainChoices", "brainModels", "sizing", "brainKeys", "homeAssistantToken", "ledger",
+        let never: Set<String> = ["policy", "brain", "brainChoices", "brainModels", "sizing", "brainKeys", "familyKey", "homeAssistantToken", "ledger",
                                   "actionLog", "cloudConsents", "captureInboxKey", "localConnectorEnabled", "taskTimer",
                                   "keptPlace", "keptThread", "conversations", "family", "ownDevices", "webSearch",
                                   // What shows outside this device's lock, and what names its own calendars.

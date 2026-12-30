@@ -61,6 +61,8 @@ extension AppModel {
             return .stopped(stopped.localizedDescription)
         } catch is WebSearch.Refusal {
             return .stopped(webSearchProblem ?? "Nothing was sent.")
+        } catch let stopped as FamilyKeyStopped {
+            return .stopped(stopped.localizedDescription)
         } catch BrainError.provider(let status, _) {
             return .stopped(status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, Brain." : "\(name) answered with an error (\(status)).")
         } catch is NetworkGuardError {
