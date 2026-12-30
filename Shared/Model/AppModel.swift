@@ -1104,7 +1104,8 @@ final class AppModel {
         case .privateCloud:
             guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
         case .claude, .openAI, .gemini:
-            guard vault.brainKey(for: settings.kind) != nil else { throw vault.missingKey(for: settings.kind) }
+            // The family's key, not yet agreed to, is asked about on the consent sheet that comes next.
+            guard vault.brainKey(for: settings.kind) != nil || vault.asksBeforeFamilyKey(settings.kind) else { throw vault.missingKey(for: settings.kind) }
         case .ollama:
             guard HostName.host(of: settings.ollamaHost) != nil else { throw BrainError.badHost }
         }

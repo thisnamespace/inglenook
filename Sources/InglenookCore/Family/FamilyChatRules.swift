@@ -93,16 +93,14 @@ public enum FamilyChatRules {
 
     /// The person's own brain, once every adult in the chat has agreed that its messages may go to that company.
     public static func answerer(for settings: BrainSettings, in chat: FamilyChat, onDeviceReady: Bool) -> Answerer {
-        guard !chat.mayGo(to: settings.kind) else { return .brain(settings) }
-        let company = ConsentBook.recipient(settings.kind)
-        let missing = (chat.hasAgreed(to: settings.kind) ? [] : ["You"]) + chat.stillToAgree(to: settings.kind).map(\.name)
+        let recipient = chat.recipient(for: settings)
+        guard !chat.mayGo(to: recipient) else { return .brain(settings) }
+        let company = chat.name(of: recipient)
+        let missing = (chat.hasAgreed(to: recipient) ? [] : ["You"]) + chat.stillToAgree(to: recipient).map(\.name)
         let haveNot = missing == ["You"] || missing.count > 1 ? "haven't" : "hasn't"
         let who = "\(FamilyConversationCheck.Finding.list(missing)) \(haveNot) agreed to this chat going to \(company)"
         return onDeviceReady ? .onDeviceInstead("\(who), so Apple's on-device brain answered.") : .waits("\(who) yet, so nothing was sent.")
     }
-
-    /// The company a brain's messages go to, as the consent sheet says it: "Anthropic".
-    public static func company(_ kind: BrainKind) -> String { ConsentBook.recipient(kind) }
 
     // MARK: What it is told
 
@@ -118,8 +116,9 @@ public enum FamilyChatRules {
 
     /// What both adults have, from the family's own records and never from one adult's calendar, gifts, money, health,
     /// books or notes: facts marked shared, the coming week's shared meals, and family aims.
-    static func shared(in replica: FamilyReplica, sharing: FamilySharingChoices, now: Date, calendar: Calendar) -> [ContextItem] {
-        var items = replica.facts.map { ContextItem(id: $0.id.uuidString, source: .memory, title: $0.text, fromOthers: true) }
+    /// - Parameter heard: whose facts may go. Nil for everyone's.
+    static func shared(in replica: FamilyReplica, sharing: FamilySharingChoices, heard: Set<UUID>? = nil, now: Date, calendar: Calendar) -> [ContextItem] {
+        var items = replica.facts.filter { heard?.contains($0.sharedBy) != false }.map { ContextItem(id: $0.id.uuidString, source: .memory, title: $0.text, fromOthers: true) }
         if sharing.meals {
             let first = MealDay.stamp(now, calendar: calendar)
             let last = MealDay.stamp(calendar.date(byAdding: .day, value: 7, to: now) ?? now, calendar: calendar)
@@ -159,15 +158,20 @@ public enum FamilyChatRules {
 
     /// - Parameters:
     ///   - question: what this phone's adult asked. Nil to answer the last message, whoever wrote it.
-    public static func told(_ question: String?, in chat: FamilyChat, family: FamilyState, policy own: AccessPolicy, brain kind: BrainKind,
+    ///   - recipient: where it goes. Off this phone, only the words of adults whose yes to that stands are in it, and none of
+    ///     the earlier answers once anyone else's are left out, since an answer can repeat them.
+    public static func told(_ question: String?, in chat: FamilyChat, family: FamilyState, policy own: AccessPolicy, brain recipient: ChatRecipient,
                             now: Date, calendar: Calendar) -> Told? {
         guard let replica = family.replica, let me = replica.me else { return nil }
+        let kind = recipient.kind, heard = kind.leavesDevice ? chat.heard(by: recipient) : nil
+        let leavesOut = chat.leavesOut(for: recipient)
         let names = [me.name] + chat.others.map(\.name)
         func name(_ message: FamilyChat.Message) -> String { message.isMine ? me.name : message.name }
         var said: [(isAnswer: Bool, isMine: Bool, text: String)] = []
-        for entry in chat.entries {
+        for entry in chat.entries where heard?.contains(entry.from) != false {
             switch entry {
             case .message(let message):
+                guard !message.isAnswer || !leavesOut else { continue }
                 let text = message.isAnswer ? message.text : "\(name(message)): \(message.text)"
                 said.append((isAnswer: message.isAnswer, isMine: message.isMine, text: text))
             case .option(let option):
@@ -197,11 +201,22 @@ public enum FamilyChatRules {
                 history.append(ConversationTurn(role: role, text: text))
             }
         }
-        let items = ContextGate.filter(shared(in: replica, sharing: family.sharing, now: now, calendar: calendar), policy: own, brain: kind)
+        let items = ContextGate.filter(shared(in: replica, sharing: family.sharing, heard: heard, now: now, calendar: calendar), policy: own, brain: kind)
         let system = PromptBuilder.system(policy: policy(from: own), people: names, now: now, timeZone: calendar.timeZone,
                                           guided: kind.runsOnAppleModels, only: tools) + "\n\n" + note
         return Told(system: system, words: CloudWords(question: asked, items: items, history: history, questionTyped: isOwn),
                     names: replica.members.map(\.name))
+    }
+
+    /// What puts the real words back in an answer that both adults read: details taken out of what went, and only the names
+    /// that were in it. Another person this phone knows stays a label, whatever the answer says.
+    public static func restoring(_ shielded: CloudShielded?, names: NameMask?, told: Told) -> NameMask? {
+        guard let shielded else { return nil }
+        guard let names else { return shielded.restoring }
+        let items = told.words.items.flatMap { item in [item.title, item.detail, item.when].compactMap { $0 } }
+        let went = names.labels(putIn: [told.system, told.words.question] + told.words.history.map(\.text) + items)
+        let every = names.labels
+        return NameMask(labels: shielded.labels.filter { every[$0.key] == nil || went.contains($0.key) })
     }
 
     /// The changes in an answer that may wait for this phone's adult: the few a chat allows, each marked as coming from
@@ -224,9 +239,15 @@ public enum FamilyChatRules {
         public var at: Date
     }
 
+    /// Whether all of a conversation may go in a chat. Something marked Only me may not, as when it is typed in one.
+    public static func mayCarryAll(_ check: FamilyConversationCheck) -> Bool {
+        check.canShareAll && !check.findings.contains { $0.reasons.contains(.onlyMe) }
+    }
+
     /// The turns the check lets go for a choice (`FamilyConversationCheck`), as messages. Nil when there is nothing to
-    /// start with: cancelled, nothing left, or all of it when a turn is never shared.
+    /// start with: cancelled, nothing left, or all of it when a turn never goes in a chat.
     public static func carried(_ thread: KeptThread, check: FamilyConversationCheck, choice: FamilyConversationCheck.Choice) -> [Carried]? {
+        guard choice != .shareAll || mayCarryAll(check) else { return nil }
         guard let places = check.places(choice), !places.isEmpty else { return nil }
         let turns = thread.named().exchanges
         return places.filter(turns.indices.contains).flatMap { place -> [Carried] in
@@ -264,6 +285,9 @@ public struct ChatOptionDraft: Sendable, Equatable {
         self.line = line
         self.link = link
     }
+
+    /// Every word in it, for the checks on what may be written. The link is there as it is, and as words.
+    public var texts: [String] { [name, price, line, link, ChatLink.words(link)] }
 
     /// Ready to add, or why not.
     func cleaned() throws -> ChatOptionDraft {
@@ -347,6 +371,9 @@ public enum FamilyChatWords {
     public static let securityCode = "That looks like a security code or a sign-in message, so it wasn't sent."
     public static let health = "There's a health detail in that, and those are never shared through iCloud, so it wasn't sent."
     public static let answerKeptBack = "The answer had something in it that isn't shared, so it wasn't put in the chat."
+    public static let onlyMeStays = "Something marked Only me never goes in a chat, so start one without it."
+    public static let yesTakenBack = "Someone took back their yes or left, so nothing was sent."
+    public static let leftOut = "What someone who has left wrote wasn't sent."
     public static let nothingLeft = "There's nothing left to start with."
 
     public static let deleteTitle = "Delete this chat for everyone in it?"
@@ -354,15 +381,15 @@ public enum FamilyChatWords {
     public static let deleteMessage = "It goes from this phone now, and from iCloud and the other phones when each next syncs. A phone that hasn't been opened since keeps its copy until then, and what someone has already read can't be taken back."
     public static let takeBackNote = "Gone from this phone. It goes from the others when each next syncs, and one that hasn't been opened since keeps it until then."
 
-    public static let switchFooter = "A chat for the grown-ups in your family, with Inglenook in it when one of you asks. Each of you switches it on, on your own phone. It is sealed with your family's keys and goes through iCloud. Gift ideas for each other, health details, security codes and anything marked Only me are kept out. Switched off, the chats go from this phone and stay on the others."
-    public static let noticeFooter = "While Inglenook is locked this phone says \u{201C}\(FamilyChatNotice.body)\u{201D} and nothing else: never who wrote it or what. Nothing with the briefing Off, or once this phone has gone quiet. iCloud then learns when someone writes in the chat. iOS may bring it late, and not at all if you closed Inglenook by swiping it away."
+    public static let switchFooter = "A chat for the grown-ups in your family, with Inglenook in it when one of you asks. Each of you switches it on, on your own phone. It is sealed with your family's keys and goes through iCloud. Gift ideas for each other, health details, security codes and anything marked Only me are kept out. iCloud can tell when you write in it, and never what. Switched off, the chats go from this phone and stay on the others, and no company is sent them from there."
+    public static let noticeFooter = "While Inglenook is locked this phone says \u{201C}\(FamilyChatNotice.body)\u{201D} and nothing else: never who wrote it or what. Nothing with the briefing Off, or once this phone has gone quiet. It may be about a chat you aren't in. iOS may bring it late, and not at all if you closed Inglenook by swiping it away."
     public static let keepsNothing = "Settings, Keep conversations for is set to Until Inglenook locks, so no chat can be kept. Choose a longer time to use this."
 
     /// What an adult is asked before the chat's messages may go to a company.
-    public static func agreeQuestion(_ kind: BrainKind) -> String {
-        "May this chat's messages go to \(ConsentBook.recipient(kind)), so \(kind.noun) can answer in it?"
+    public static func agreeQuestion(_ recipient: ChatRecipient, in chat: FamilyChat) -> String {
+        "May this chat's messages go to \(chat.name(of: recipient)), so \(recipient.kind.noun) can answer in it?"
     }
-    public static let agreeNote = "Asked once for this chat and this company. Nothing goes until one of you asks Inglenook something, and what is taken out of it first follows the settings on that person's phone. You can take this back at any time."
+    public static let agreeNote = "Asked once for this chat and this company, or this one computer. Nothing goes until one of you asks Inglenook something, and what is taken out of it first follows the settings on that person's phone. You can take this back at any time."
 
     static func words(for error: FamilyModelError) -> String {
         switch error {

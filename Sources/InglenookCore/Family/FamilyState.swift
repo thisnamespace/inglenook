@@ -172,7 +172,7 @@ public struct FamilyState: Codable, Sendable, Equatable {
         guard var replica else { return FamilySyncReport() }
         replica.keepBack(marks, now: now)
         // A family started or joined after the switch was set follows it from here.
-        replica.setTakesChats(sharing.chat)
+        replica.setTakesChats(sharing.chat, now: now)
         replica.tidyChats(now: now)
         let report = await FamilySync.run(&replica, over: transport, now: now)
         self.replica = replica

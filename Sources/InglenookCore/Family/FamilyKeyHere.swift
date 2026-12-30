@@ -28,6 +28,8 @@ public struct FamilyKeyHere: Codable, Sendable, Equatable {
     var takenKind: BrainKind?
     /// One deleted from this phone, so it isn't taken in again unless asked for.
     var declined: UUID?
+    /// The family's key this person has said yes to using here. Any other isn't sent with, whoever added it.
+    var agreed: UUID?
     /// The person asked for that one back, and it hasn't come yet.
     public private(set) var asksAgain = false
     /// This month's spending and last month's, by "2027-01", on the key in `spentOn`.
@@ -42,7 +44,7 @@ public struct FamilyKeyHere: Codable, Sendable, Equatable {
 
     init() {}
 
-    enum CodingKeys: String, CodingKey { case pays, ownUntil, taken, takenKind, declined, asksAgain, spent, spentOn, ranOut, gone }
+    enum CodingKeys: String, CodingKey { case pays, ownUntil, taken, takenKind, declined, agreed, asksAgain, spent, spentOn, ranOut, gone }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -51,6 +53,7 @@ public struct FamilyKeyHere: Codable, Sendable, Equatable {
         taken = try? c.decodeIfPresent(UUID.self, forKey: .taken)
         takenKind = try? c.decodeIfPresent(BrainKind.self, forKey: .takenKind)
         declined = try? c.decodeIfPresent(UUID.self, forKey: .declined)
+        agreed = try? c.decodeIfPresent(UUID.self, forKey: .agreed)
         asksAgain = (try? c.decodeIfPresent(Bool.self, forKey: .asksAgain)) ?? false
         spent = (try? c.decodeIfPresent([String: String].self, forKey: .spent)) ?? [:]
         spentOn = try? c.decodeIfPresent(UUID.self, forKey: .spentOn)
@@ -234,13 +237,28 @@ extension Vault {
         return hasOwn ? .own : hasFamily ? .family : nil
     }
 
-    /// The key to send with: the person's own or the family's, as `keyPayer` says. Nil with none to use.
+    /// The key to send with: the person's own or the family's, as `keyPayer` says. Nil with none to use, and while this
+    /// person hasn't said yes to the family's (`asksBeforeFamilyKey`).
     public func brainKey(for kind: BrainKind, now: Date = Date(), calendar: Calendar = .current) -> String? {
         switch keyPayer(for: kind, now: now, calendar: calendar) {
         case .own: ownBrainKey(for: kind)
-        case .family: aiKeyHere(for: kind)?.key
+        case .family: aiKeyHere(for: kind).flatMap { $0.id == familyKey.agreed ? $0.key : nil }
         case nil: nil
         }
+    }
+
+    /// True when the family's key would pay for this brain and this person hasn't said yes to using it: one they haven't
+    /// used before, or one that would take over from a key of their own.
+    public func asksBeforeFamilyKey(_ kind: BrainKind, now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        guard let key = aiKeyHere(for: kind), key.id != familyKey.agreed else { return false }
+        return keyPayer(for: kind, now: now, calendar: calendar) == .family
+    }
+
+    /// The person said yes to using the family's key: on the consent sheet, which says whose account it goes through, or
+    /// where keys are chosen.
+    public mutating func agreeToFamilyKey(for kind: BrainKind) {
+        guard let key = aiKeyHere(for: kind) else { return }
+        familyKey.agreed = key.id
     }
 
     /// Why there is no key to send with, for a brain that needs one.
@@ -262,6 +280,7 @@ extension Vault {
         guard kind.needsAPIKey else { return }
         familyKey.ownUntil[kind.rawValue] = nil
         familyKey.pays[kind.rawValue] = payer
+        if payer == .family { agreeToFamilyKey(for: kind) }
     }
 
     /// "Use my own key", said where the family's couldn't answer: until the family's month starts again, or from now on
@@ -290,11 +309,18 @@ extension Vault {
         return key.key == typed.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Before a person's own key is saved where there was none: a brain the family's key pays for stays with it, and with
-    /// none to pay, theirs does.
+    /// Before a person's own key is saved where there was none: a brain the family's key pays for, with their yes, stays with
+    /// it. Otherwise theirs does.
     mutating func settlePayer(beforeOwnKeyFor kind: BrainKind) {
         guard ownBrainKey(for: kind) == nil else { return }
-        familyKey.pays[kind.rawValue] = aiKeyHere(for: kind) == nil ? nil : .family
+        familyKey.pays[kind.rawValue] = aiKeyHere(for: kind).flatMap { $0.id == familyKey.agreed ? .family : nil }
+    }
+
+    /// Before a person's own key is deleted while it pays: the family's takes over only once they have said yes to that.
+    mutating func settlePayer(beforeDeletingOwnKeyFor kind: BrainKind) {
+        guard keyPayer(for: kind) == .own, aiKeyHere(for: kind) != nil else { return }
+        familyKey.agreed = nil
+        withdrawConsent(for: kind)
     }
 
     // MARK: The key itself
@@ -319,8 +345,10 @@ extension Vault {
         guard costAsker != .child else { throw FamilyReplicaError.refused(FamilyKeyWords.adultsOnly) }
         guard familyKey.declined == nil else { throw FamilyReplicaError.refused(FamilyKeyWords.oneAtATime) }
         let personal = Array(brainKeys.values)
-        try family?.replica?.addAIKey(typed, for: kind, month: month, personal: personal, now: now)
+        let added = try family?.replica?.addAIKey(typed, for: kind, month: month, personal: personal, now: now)
         settleFamilyAIKey(now: now)
+        // They made it and typed it, and pay for it.
+        familyKey.agreed = added?.id
     }
 
     /// Whoever added it changes what the family may spend in a month.
@@ -387,7 +415,10 @@ extension Vault {
             if let kind = familyKey.takenKind { familyKey.wentAway(kind) }
         }
         familyKey.take(nil)
-        if forGood { familyKey.decline(nil) }
+        if forGood {
+            familyKey.decline(nil)
+            familyKey.agreed = nil
+        }
     }
 
     /// With no key of their own to hold back, there is nothing to remember.
@@ -477,7 +508,7 @@ public enum FamilyKeyInvented {
             replica.invent(.spent(SharedAISpend(keyID: key.id, deviceID: phone.id, month: month, cents: theirs)), by: robin.id, on: phone.id, now: now)
             vault.family = FamilyState(replica: replica)
             vault.settleFamilyAIKey(now: now)
-            vault.familyKey.pays[BrainKind.claude.rawValue] = .family
+            vault.choosePayer(.family, for: .claude)
             vault.familyKey.add(CostSum(uses: 4, cost: 1_340_000), on: key.id, in: month)
             guard which == .gone else { return }
             vault.family?.replica?.dropAIKeyHere()

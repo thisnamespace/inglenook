@@ -143,6 +143,8 @@ public struct FamilyReplica: Codable, Sendable {
     var newInChats: Set<String> = []
     var chatBellDue = false
     var chatBellTag: String?
+    /// The family's AI key, where this phone has no copy of it.
+    var aiKeyNotHere: AIKeyNotHere?
 
     // MARK: Starting and joining
 
@@ -187,7 +189,7 @@ public struct FamilyReplica: Codable, Sendable {
         case deviceID, deviceKeyRaw, memberID, isOrganiser, phase, joinDetails, keys, highestEpoch, claimWaits, trusted, removedDevices
         case seenSelf, leaving, claimedExcluding, entries, held, newerVersion, zoneDeviceKeys, joinRecords, heldKeys, outbox, deletions
         case accounts, joinCreators, leavingShare, rotationExcluding, vouched, vouchedEpoch, spaceGoneSince, needsVerification
-        case changeToken, keptHere, lastSynced, codeTries, takesChats, newInChats, chatBellDue, chatBellTag
+        case changeToken, keptHere, lastSynced, codeTries, takesChats, newInChats, chatBellDue, chatBellTag, aiKeyNotHere
     }
 
     /// Only what makes this phone who it is has to be there. Everything else decodes on its own, so a
@@ -244,6 +246,7 @@ public struct FamilyReplica: Codable, Sendable {
         newInChats = (try? c.decodeIfPresent(Set<String>.self, forKey: .newInChats)) ?? []
         chatBellDue = (try? c.decodeIfPresent(Bool.self, forKey: .chatBellDue)) ?? false
         chatBellTag = try? c.decodeIfPresent(String.self, forKey: .chatBellTag)
+        aiKeyNotHere = try? c.decodeIfPresent(AIKeyNotHere.self, forKey: .aiKeyNotHere)
         // In the family with no key: the next sync reads its wrapped keys again.
         if phase == .member, storedKeys.isEmpty { whole = false }
         if whole {
@@ -665,7 +668,7 @@ public struct FamilyReplica: Codable, Sendable {
             return
         }
         let before = seenSelf ? Set(trusted.keys) : []
-        let adultsBefore = seenSelf ? Set(adults.map(\.id)) : [], keyBefore = entries[SharedAIKey.recordName]?.record.item
+        let adultsBefore = seenSelf ? Set(adults.map(\.id)) : [], keyBefore = aiKeyID
         for name in changes.deletions {
             if name.hasPrefix("device."), let id = UUID(uuidString: String(name.dropFirst("device.".count))) { zoneDeviceKeys[id] = nil }
             if name.hasPrefix("join."), let id = UUID(uuidString: String(name.dropFirst("join.".count))) { joinRecords[id] = nil }
@@ -714,7 +717,7 @@ public struct FamilyReplica: Codable, Sendable {
                 planRotation(excluding: gone)
             }
             // An adult has gone, and the key here is one they had. A newer one, added since, stays.
-            if let keyBefore, !adultsBefore.isSubset(of: adults.map(\.id)), entries[SharedAIKey.recordName]?.record.item == keyBefore {
+            if let keyBefore, !adultsBefore.isSubset(of: adults.map(\.id)), aiKeyID == keyBefore {
                 takeBackAIKey(now: Date())
             }
             vouch()
@@ -804,13 +807,19 @@ public struct FamilyReplica: Codable, Sendable {
             keepSetting(over: incoming, record: record)
             return
         }
+        let wasHeld = held[name] != nil
         held[name] = nil
         newerVersion.remove(name)
-        // The chat is switched off here, or never was for this phone: nothing of it is kept.
-        if name.hasPrefix(SharedChat.prefix) {
-            guard takesChats else { return }
-            noteNew(incoming, isFirst: entries[name] == nil)
+        if saysItIsOurs(incoming, wasHeld: wasHeld) {
+            keepOurs(over: incoming, record: record)
+            return
         }
+        // The chat is switched off here, or never was for this phone: nothing of it is kept but what waits to be taken back.
+        if name.hasPrefix(SharedChat.prefix) {
+            guard takesChats || entries[name] != nil else { return }
+            if takesChats { noteNew(incoming, isFirst: entries[name] == nil) }
+        }
+        defer { dropChatIfOff(name) }
         if var local = entries[name], FamilyMerge.resolve(local: local.record.stamp, server: incoming.stamp) == .local {
             // An older copy never replaces a newer one: this phone's goes again.
             local.serverTag = record.tag
@@ -820,6 +829,30 @@ public struct FamilyReplica: Codable, Sendable {
         } else {
             entries[name] = Entry(record: incoming, serverTag: record.tag, pending: false, sealedEpoch: boxEpoch)
         }
+    }
+
+    /// Whether a chat's words or the family's AI key say they were written on this phone and weren't. Both are kept here before
+    /// they are sent, so only when everything is read from the start can one come that isn't here already.
+    /// - Parameter wasHeld: it had come before, and couldn't be opened then.
+    private func saysItIsOurs(_ incoming: FamilyRecord, wasHeld: Bool) -> Bool {
+        guard incoming.deviceID == deviceID, incoming.counter < FamilyRecord.maxCounter else { return false }
+        switch incoming.item {
+        case .chat?, .aiKey(.key(_))?: break
+        default: return false
+        }
+        guard let local = entries[incoming.name]?.record else { return changeToken != nil && !wasHeld }
+        guard incoming.counter >= local.counter, let ours = try? local.encoded(), let theirs = try? incoming.encoded() else { return false }
+        return ours != theirs
+    }
+
+    /// This phone's copy goes again over one it didn't write. With none here, nothing is taken in.
+    private mutating func keepOurs(over incoming: FamilyRecord, record: FamilyCloudRecord) {
+        guard var local = entries[incoming.name] else { return }
+        local.record.counter = max(local.record.counter, incoming.counter) + 1
+        local.serverTag = record.tag
+        local.sealedEpoch = nil
+        local.pending = true
+        entries[incoming.name] = local
     }
 
     /// The approved devices, from the members, once this phone has found itself among them. A device
@@ -891,6 +924,7 @@ public struct FamilyReplica: Codable, Sendable {
         // Still waiting if it changed again while the save was out.
         if entry.record.stamp == stamp { entry.pending = false }
         entries[saved.name] = entry
+        dropChatIfOff(saved.name)
     }
 
     mutating func deleted(_ name: String) { deletions.remove(name) }

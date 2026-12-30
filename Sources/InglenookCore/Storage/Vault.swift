@@ -470,7 +470,7 @@ public struct Vault: Codable, Sendable, Equatable {
         let trimmed = key?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         // The family's key is nobody's own.
         guard !isFamilyAIKey(trimmed) else { return }
-        if !trimmed.isEmpty { settlePayer(beforeOwnKeyFor: kind) }
+        if trimmed.isEmpty { settlePayer(beforeDeletingOwnKeyFor: kind) } else { settlePayer(beforeOwnKeyFor: kind) }
         brainKeys[kind.rawValue] = trimmed.isEmpty ? nil : trimmed
         if trimmed.isEmpty { brainModels[kind.rawValue] = nil }
     }
@@ -792,15 +792,17 @@ public struct Vault: Codable, Sendable, Equatable {
     }
 
     /// True when a send to this brain, whichever feature uses it, must wait for the consent sheet.
-    /// Consent is kept per brain, so agreeing once covers every feature that uses it.
+    /// Consent is kept per brain, so agreeing once covers every feature that uses it. It is asked for again before the
+    /// family's AI key is first used here.
     public func needsCloudConsent(for settings: BrainSettings) -> Bool {
-        ConsentBook.needsConsent(policy: policy, settings: settings, consents: cloudConsents)
+        asksBeforeFamilyKey(settings.kind) || ConsentBook.needsConsent(policy: policy, settings: settings, consents: cloudConsents)
     }
 
     /// Keeps the user's Agree on this summary, replacing anything agreed for that brain before.
     public mutating func agree(to summary: ConsentSummary, at date: Date = Date()) {
         cloudConsents.removeAll { $0.brain == summary.brain }
         cloudConsents.append(ConsentBook.consent(to: summary, at: date))
+        if asksBeforeFamilyKey(summary.brain) { agreeToFamilyKey(for: summary.brain) }
     }
 
     /// The next send to this brain shows the consent sheet again.

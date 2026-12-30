@@ -105,6 +105,13 @@ public struct NameMask: Sendable, Equatable {
         turns.map { ConversationTurn(role: $0.role, text: masking($0.text)) }
     }
 
+    /// The labels this puts in some words, because the names they stand for are there.
+    public func labels(putIn texts: [String]) -> Set<String> {
+        Set((pairs + aliases).filter { one in
+            texts.contains { replace(in: $0, from: [one.name], to: [""], capitalOnly: true) != $0 }
+        }.map(\.label))
+    }
+
     // MARK: Coming back
 
     /// Each label in the brain's words as the name, whatever its case.
