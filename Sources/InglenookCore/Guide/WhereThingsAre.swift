@@ -95,7 +95,7 @@ extension SettingsPlace {
     /// The pages it is reached through, first to last, without its own name.
     public var path: [String] {
         switch self {
-        case .connections, .people: [MainPlace.settings.title]
+        case .connections, .people, .privacy, .screens, .help: [MainPlace.settings.title]
         case .brain: [MainPlace.settings.title]
         case .skills, .spending: [MainPlace.settings.title, "AI"]
         case .sentLog, .knows, .madeByAI, .doneWithoutAsking, .onlyMe: [MainPlace.settings.title, "Privacy"]
@@ -104,18 +104,20 @@ extension SettingsPlace {
         case .watch: [MainPlace.settings.title, "Screens"]
         case .whatIUse, .about: [MainPlace.settings.title, "Help"]
         case .emails: [MainPlace.settings.title, "Connections", "Capture"]
-        case .visitors: [MainPlace.settings.title, "People and invites"]
-        case .briefing, .travel, .lock, .editHome: [MainPlace.you.title]
+        case .visitors, .calendars: [MainPlace.settings.title, "People and invites"]
+        case .briefing, .travel, .lock, .editHome, .privateChats: [MainPlace.you.title]
         case .evenings, .nextWeek: [MainPlace.you.title, "Notifications"]
         case .extraSupport: [MainPlace.you.title, "What Home shows"]
         case .look, .voice: [MainPlace.you.title, "Look and voice"]
-        case .weekNames: [MainPlace.calendar.title]
+        case .weekNames, .findTime, .shareDay: [MainPlace.calendar.title]
         case .ways: [MainPlace.you.title, "Home, work and travel"]
         case .checkIns, .stars, .aims: [MainPlace.family.title, FamilyPlace.toDo.title]
         case .recipes: [MainPlace.family.title, FamilyPlace.meals.title]
         case .bills, .moneyLock, .savePayments: [MainPlace.family.title, FamilyPlace.money.title]
         case .steps, .healthPlan: [MainPlace.family.title, FamilyPlace.health.title]
-        case .firsts, .collections, .gifts, .wishes, .books: [MainPlace.family.title, "A person's page"]
+        case .crafts: [MainPlace.family.title, FamilyPlace.daysOut.title]
+        case .addByVoice: [MainPlace.family.title, FamilyPlace.shopping.title]
+        case .firsts, .collections, .gifts, .wishes, .books, .eatsElsewhere: [MainPlace.family.title, "A person's page"]
         case .meals, .shopping, .house, .daysOut, .money, .stories: [MainPlace.family.title]
         }
     }

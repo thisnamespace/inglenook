@@ -9,6 +9,8 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
     case money, bills, moneyLock, gifts, steps, extraSupport, nextWeek
     case emails, savePayments, healthPlan, books, stories, aims, wishes, recipes, ways, pastConversations
     case look, voice, lock, backup, watch, about
+    case privacy, screens, help, privateChats, calendars
+    case eatsElsewhere, crafts, addByVoice, findTime, shareDay
 
     public var id: String { rawValue }
 
@@ -62,8 +64,21 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
         case .backup: "Backup"
         case .watch: "Apple Watch"
         case .about: "About"
+        case .privacy: "Privacy"
+        case .screens: "Screens"
+        case .help: "Help"
+        case .privateChats: "Private chats"
+        case .calendars: "Calendars and lists"
+        case .eatsElsewhere: "Eats elsewhere"
+        case .crafts: "Things to make"
+        case .addByVoice: "Add by voice"
+        case .findTime: "Find a time"
+        case .shareDay: "Share the day"
         }
     }
+
+    /// It opens over the search and not as a page, so the way back is its own Close.
+    public var isASheet: Bool { self == .whatIUse || self == .findTime || self == .shareDay }
 
     /// Other words for it. Never shown.
     private var otherWords: String {
@@ -78,7 +93,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
         case .spending: "what ai costs cost money limit tokens"
         case .whatIUse: "help hide simple less home set up choose guide start"
         case .editHome: "edit home cards order pin widgets arrange move"
-        case .people: "family names children kids partner invite birthdays age allergies profile add person whose calendar home town where i live postcode"
+        case .people: "family names children kids partner wife husband invite birthdays age allergies profile add person whose calendar home town where i live postcode"
         case .onlyMe: "private hidden secret"
         case .briefing: "briefing notification alert nudge morning widget lock screen siri quiet show previews"
         case .evenings: "quiet tomorrow night good morning do not disturb bedtime sleep"
@@ -109,13 +124,24 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
         case .wishes: "presents want christmas birthday"
         case .recipes: "cooking dinner cookery book"
         case .ways: "trains train tube bus line station journey route commute"
-        case .pastConversations: "chat history private chat ask questions"
+        case .pastConversations: "chat history ask questions"
         case .look: "colour color theme dark light mode appearance font"
         case .voice: "speak speech aloud sound listen name read language"
-        case .lock: "face id touch id passcode password pin security unlock privacy"
+        case .lock: "face id touch id passcode password pin security unlock privacy now"
         case .backup: "encrypted copy back up restore new phone transfer export passphrase devices"
         case .watch: "wrist devices"
         case .about: "version app help licences"
+        case .privacy: "private erase delete everything all data wipe reset start again keep conversations servers"
+        case .screens: "board kitchen wall ipad widgets control centre center action button lock screen home screen"
+        case .help: "tips hints how guide"
+        case .privateChats: "secret incognito conversation"
+        case .calendars: "calendar list whose shared share outside only me reminders"
+        case .eatsElsewhere: "nursery school work packed lunch out"
+        case .crafts: "crafts making activities rainy day"
+        // The nearest there is to Inglenook on an Alexa: its shopping list, through Home Assistant.
+        case .addByVoice: "alexa amazon echo siri speaker shopping list reminders"
+        case .findTime: "free slot when everyone is"
+        case .shareDay: "send print sitter gran"
         }
     }
 
@@ -123,16 +149,17 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
     public var areas: Set<HelpArea> {
         switch self {
         case .brain, .connections, .skills, .sentLog, .knows, .madeByAI, .doneWithoutAsking, .spending, .whatIUse, .editHome, .people, .onlyMe,
-             .briefing, .evenings, .look, .voice, .emails, .books, .pastConversations, .lock, .backup, .watch, .about: []
-        case .weekNames: [.days]
+             .briefing, .evenings, .look, .voice, .emails, .books, .pastConversations, .lock, .backup, .watch, .about,
+             .privacy, .screens, .help, .privateChats, .calendars: []
+        case .weekNames, .findTime, .shareDay: [.days]
         case .travel, .ways: [.days, .daysOut]
         case .visitors: [.days, .house]
         case .checkIns, .gifts, .wishes: [.remembering]
-        case .meals, .shopping, .recipes: [.meals]
+        case .meals, .shopping, .recipes, .eatsElsewhere, .addByVoice: [.meals]
         case .house: [.house]
         case .stars: [.children, .house]
         case .firsts, .collections, .stories: [.children]
-        case .daysOut: [.daysOut]
+        case .daysOut, .crafts: [.daysOut]
         case .money, .bills, .moneyLock, .savePayments: [.money]
         case .steps, .healthPlan: [.myself]
         case .aims: [.days, .myself]
@@ -160,7 +187,8 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
     /// Other words for a source. Never shown.
     private static func words(for id: ConnectorID) -> String {
         switch id {
-        case .calendar: "events diary google icloud"
+        // Where one is hidden, and what finding a time needs.
+        case .calendar: "events diary google icloud hide hidden shared find a free time share the day"
         case .reminders: "todo tasks lists chores"
         case .memory: "facts"
         case .photos: "pictures camera clean up find"
@@ -170,7 +198,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
         case .shortcuts: "automations"
         case .homeAssistant, .homeLink, .homeControl, .homeAbilities: "smart lights heating"
         case .family: "share partner"
-        case .capture: "letter school scan photo share sheet"
+        case .capture: "read letter school scan photo share sheet"
         case .checkIns: "medication medicine"
         case .profiles: "people names allergies"
         case .travel: "leave by maps location directions"
