@@ -97,8 +97,11 @@ final class AwayWork {
     /// The same, for a kind there is only ever one of at a time.
     func carries(_ kind: AwayKind) -> Bool { queue.jobs.contains { $0.kind == kind && carries($0.id) } }
 
-    /// What one that is going on was started as, by its kind.
-    func row(for kind: AwayKind) -> AwayResult? { queue.jobs.first { $0.kind == kind && carries($0.id) }.flatMap { started[$0.id] } }
+    /// As Inglenook locks: one of a kind still going on, or just stopped, with what it had found. Nil with none.
+    func row(for kind: AwayKind, with finding: AwayFinding, found: Int) -> AwayResult? {
+        guard let job = queue.jobs.first(where: { $0.kind == kind }), let row = started[job.id] else { return nil }
+        return row.ended(finding, total: found, found: found, stop: stopped[job.id] ?? .closed)
+    }
 
     /// iOS gave the time. A Mac's app isn't put to sleep behind its lock.
     var mayGoOn: Bool {
@@ -121,11 +124,11 @@ final class AwayWork {
     }
 
     /// Seals a finished piece at once. Nothing is kept of it when it can't be.
-    /// - Returns: false when Inglenook isn't locked with something going on.
+    /// - Returns: false when it wasn't: Inglenook isn't locked with something going on.
     @discardableResult
     func seal(_ piece: AwayPiece) -> Bool {
-        guard let sealTo else { return false }
-        if let data = try? AwaySeal.seal(piece, to: sealTo) { sealed.append(data) }
+        guard let sealTo, let data = try? AwaySeal.seal(piece, to: sealTo) else { return false }
+        sealed.append(data)
         return true
     }
 

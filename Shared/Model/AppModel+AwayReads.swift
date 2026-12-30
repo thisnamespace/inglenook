@@ -124,8 +124,9 @@ extension AppModel {
     /// As Inglenook locks with Capture still reading: the drafts on its sheet go with what is still to come, as one letter,
     /// and the sheet isn't opened again over it. With a form open over it, the sheet comes back as it always has.
     func leaveLetterToAway(_ place: inout KeptPlace) {
-        guard place.form == nil, let capture = place.capture, let row = awayWork.row(for: .letter) else { return }
-        update { $0.away.put(row.ended(.letter(capture), found: capture.drafts.count + (capture.things?.count ?? 0), stop: .closed)) }
+        guard place.form == nil, let capture = place.capture,
+              let row = awayWork.row(for: .letter, with: .letter(capture), found: capture.drafts.count + (capture.things?.count ?? 0)) else { return }
+        update { $0.away.put(row) }
         place.capture = nil
     }
 
@@ -168,8 +169,8 @@ extension AppModel {
         let finding = AwayFinding.recipes(left, book: book)
         if let id = recipePages.awayID {
             away.leave(id, finding, found: left.count)
-        } else if let row = awayWork.row(for: .recipes) {
-            away.put(row.ended(finding, total: left.count, found: left.count, stop: .closed))
+        } else if let row = awayWork.row(for: .recipes, with: finding, found: left.count) {
+            away.put(row)
         } else {
             away.put(AwayResult(kind: .recipes, name: book.isEmpty ? "A cookery book" : book, total: left.count, found: left.count, finding: finding))
         }

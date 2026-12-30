@@ -18,8 +18,8 @@ import Crypto
 // in Ask and not yet sent; a form being filled in (an event, a reminder or chore, a recipe, one of your own books); Capture's
 // drafts not yet added or skipped (`KeptCapture`), never the picture or the text; and the meal week
 // being planned, with the dish or swap open; and the set-up guide's question on screen, with a name typed
-// and not yet added; and what Fix or Find pictures had found for a collection (`KeptCollectionJob`), whose
-// pictures are sealed files of their own. What was typed is the family's own words, so
+// and not yet added. What Fix or Find pictures had found for a collection (`KeptCollectionJob`) was here until 30 Dec
+// 2026, and is in `KeptAway` since. What was typed is the family's own words, so
 // it is only ever in the vault (rule 10). The conversation in Ask is kept apart from this, for as
 // long as Settings says: see `KeptThread`.
 //
@@ -46,7 +46,7 @@ public struct KeptPlace: Codable, Sendable, Equatable {
     public var setUp: SetUpPlace?
     /// The Capture sheet's drafts not yet added or skipped.
     public var capture: KeptCapture?
-    /// What Fix or Find pictures had found and nobody had looked through.
+    /// What Fix or Find pictures had found and nobody had looked through, kept by an older version. See `KeptAway`.
     public var collectionJob: KeptCollectionJob?
 
     public init(savedAt: Date, cleanUp: CleanUpPlace? = nil, scanKey: Data? = nil, askDraft: String? = nil,
