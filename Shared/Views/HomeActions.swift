@@ -9,7 +9,7 @@ import SwiftUI
 /// A sheet over the home screen, asked for by a button on the stage.
 enum HomeSheet: Identifiable {
     case newEvent(EditorSeed), reminder(ReminderSeed), checkIn(CheckIn), roughDay(RoughDayProposal)
-    case findTime, daysOut, planADay, shareDay, capture, sitWithMe, now, editHome, brainDump
+    case findTime, daysOut, planADay, crafts, shareDay, capture, sitWithMe, now, editHome, brainDump
     case tool(AskShortcut)
 
     var id: String {
@@ -21,6 +21,7 @@ enum HomeSheet: Identifiable {
         case .findTime: "find a time"
         case .daysOut: "days out"
         case .planADay: "plan a day"
+        case .crafts: "things to make"
         case .shareDay: "share the day"
         case .capture: "capture"
         case .sitWithMe: "sit with me"
@@ -59,6 +60,7 @@ struct HomeSheets: ViewModifier {
                     case .findTime: FindTimeView().onDisappear { Task { await model.refresh() } }
                     case .daysOut: DaysOutView(inSheet: true)
                     case .planADay: DaysOutView(inSheet: true, findsNow: true)
+                    case .crafts: CraftsView(inSheet: true)
                     case .shareDay: DayShareSheet()
                     case .capture: CaptureView()
                     case .sitWithMe: SitWithMeView()
@@ -137,6 +139,10 @@ struct HomeMoreMenu: View {
                     Button("What shall we do \(Calendar.current.isDateInToday(day) ? "today" : "on \(day.formatted(.dateTime.weekday(.wide)))")?", systemImage: "map") { door.sheet = .planADay }
                 }
                 Button("Share the day", systemImage: "square.and.arrow.up") { door.sheet = .shareDay }
+            }
+            if model.vault.profiles.people.contains(where: { $0.stage == .child }) {
+                Button("Something to make", systemImage: "scissors") { door.sheet = .crafts }
+                    .accessibilityHint("Easy crafts from what you have in")
             }
             if model.captureOn { Button("Capture", systemImage: "text.viewfinder") { door.sheet = .capture } }
             if model.extraSupport.has(.nowView) { Button("Now", systemImage: "clock") { door.sheet = .now } }

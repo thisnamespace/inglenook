@@ -42,6 +42,8 @@ enum SettingsScreen: Hashable {
     /// card's three months read; add "-InglenookSeedSpent" for the money lock, on and open.
     case money, statement
     case savePayments, spent
+    /// Things to make, with "-InglenookSeedDayOut", and what is in for them.
+    case crafts, craftMaterials, craftsMade
     /// Choosing a picture for a place, with "-InglenookSeedSpent".
     case placeLook
     /// What the person's own keys spend, with "-InglenookSeedSpending" (`CostSeed`). `spendinglimits` is its limits.
@@ -103,6 +105,9 @@ enum SettingsScreen: Hashable {
         case "chores": self = .chores
         case "daysout": self = .daysOut
         case "outings": self = .outings
+        case "crafts": self = .crafts
+        case "craftmaterials": self = .craftMaterials
+        case "craftsmade": self = .craftsMade
         case "noticed": self = .noticed
         case "visitors": self = .visitors
         case "visitor": self = .visitor
@@ -223,6 +228,9 @@ enum SettingsScreen: Hashable {
         case .chores: ChildChoresView(person: "Pip")
         case .daysOut: DaysOutView()
         case .outings: OutingHistoryView()
+        case .crafts: CraftsView()
+        case .craftMaterials: CraftMaterialsView()
+        case .craftsMade: CraftsKnownView()
         case .noticed: NoticedView()
         case .visitors: VisitorsView()
         case .visitor: FirstVisitorScreen()

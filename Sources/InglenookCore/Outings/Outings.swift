@@ -273,6 +273,8 @@ public struct OutingBook: Codable, Sendable, Equatable {
     public var wishes = DayOutWishes()
     /// The family's own changes to what to take, by kind of place.
     public internal(set) var packs: [OutingPack] = []
+    /// Things to make at home: what is usually in, what was made and what was kept (`CraftBook`).
+    public var crafts = CraftBook()
 
     public static let empty = OutingBook()
 
@@ -282,7 +284,7 @@ public struct OutingBook: Codable, Sendable, Equatable {
         declined = []
     }
 
-    enum CodingKeys: String, CodingKey { case outings, passes, declined, mayAskWhatWasNoticed, wishes, packs }
+    enum CodingKeys: String, CodingKey { case outings, passes, declined, mayAskWhatWasNoticed, wishes, packs, crafts }
 
     /// One this build can't read, such as a kind of place from a newer one, is dropped and the rest kept.
     public init(from decoder: Decoder) throws {
@@ -293,6 +295,7 @@ public struct OutingBook: Codable, Sendable, Equatable {
         mayAskWhatWasNoticed = (try? c.decodeIfPresent(Bool.self, forKey: .mayAskWhatWasNoticed)) ?? false
         wishes = (try? c.decodeIfPresent(DayOutWishes.self, forKey: .wishes)) ?? DayOutWishes()
         packs = (try? c.decodeIfPresent([Lenient<OutingPack>].self, forKey: .packs))?.compactMap(\.value) ?? []
+        crafts = (try? c.decodeIfPresent(CraftBook.self, forKey: .crafts)) ?? CraftBook()
     }
 
     /// Adds a day out, or changes the one with its id.

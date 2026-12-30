@@ -192,6 +192,8 @@ final class AppModel {
     let fridgePhoto = FridgePhotoSession()
     /// The whole days out found (`AppModel+DayOut.swift`). In memory only.
     var dayOuts = DayOutSession()
+    /// Things to make, and the one being made (`AppModel+Crafts.swift`). In memory only.
+    var crafts = CraftSession()
     /// What waits for an answer about cost, and uses still to be counted (`AppModel+Costs.swift`). In memory only.
     let costs = CostDesk()
     var priceNote: String?
@@ -622,6 +624,7 @@ final class AppModel {
         fridgePhoto.clear()
         collectionJob.clear()
         dayOuts = DayOutSession()
+        crafts = CraftSession()
         // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
         SitWithMeSession.shared.forgetConversation()
         forgetTravel()
@@ -900,6 +903,7 @@ final class AppModel {
         movement.clear()
         collectionJob.clear()
         dayOuts = DayOutSession()
+        crafts = CraftSession()
         foodPhoto.clear()
         mail.clear()
         fridgePhoto.clear()
@@ -1833,6 +1837,8 @@ final class AppModel {
         let policy = vault.policy
         // The rest of this conversation waits too: the brain's reply to it goes back as history.
         if handedOver { threadSawOthers = true }
+        // Something to make at home, "next" while making it, and "We've run out of glue": plain code, nothing sent.
+        if feature == .ask, brain == nil, !handedOver, answerCraft(asked, exchange: exchange.id, spoken: spoken) { return }
         // A whole day out, or something small, and "the next one" said to it: plain code and Apple Maps, no brain.
         if feature == .ask, brain == nil, !handedOver, await answerDayOut(asked, exchange: exchange.id, spoken: spoken) { return }
         // Gift ideas and collections, answered by plain code: no brain is ever shown them, and the

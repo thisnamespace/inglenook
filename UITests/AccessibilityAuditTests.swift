@@ -2164,7 +2164,11 @@ final class AccessibilityAuditTests: XCTestCase {
             try auditAtLargeText(app, "A whole day out" + suffix, into: &findings)
             app.terminate()
             for (arguments, name) in [(["-InglenookConversationFirst", "YES", "-InglenookSeedDayOut", "evening"], "Home the evening before"),
-                                      (["-InglenookSeedDayOut", "evening", "-InglenookOpenSettings", "outings"], "Days out so far")] {
+                                      (["-InglenookSeedDayOut", "evening", "-InglenookOpenSettings", "outings"], "Days out so far"),
+                                      (["-InglenookSeedDayOut", "-InglenookOpenSettings", "crafts"], "Things to make"),
+                                      (["-InglenookOpenSettings", "crafts"], "Things to make, nothing ticked"),
+                                      (["-InglenookSeedDayOut", "-InglenookOpenSettings", "craftmaterials"], "What we have to make things with"),
+                                      (["-InglenookSeedDayOut", "-InglenookOpenSettings", "craftsmade"], "Made and kept")] {
                 let next = XCUIApplication()
                 next.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard"] + arguments + size
                 next.launch()

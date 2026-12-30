@@ -8,7 +8,9 @@ struct FreeTimeRow: View {
     let exchange: AppModel.Exchange
 
     var body: some View {
-        if Self.offered(in: exchange, model: model) {
+        if exchange.result != nil, model.crafts.turn == exchange.id {
+            CraftTurnRows()
+        } else if Self.offered(in: exchange, model: model) {
             OfferedDayRows()
         } else if let time = Self.time(of: exchange, model: model) {
             NavigationLink("Open Days out") { DaysOutView(from: time.start, to: time.end, who: time.who) }
@@ -17,9 +19,10 @@ struct FreeTimeRow: View {
         }
     }
 
-    /// Whether this turn is the last that offered a day out, or something small.
+    /// Whether this turn is the last that offered a day out, something small or something to make.
     @MainActor static func offered(in exchange: AppModel.Exchange, model: AppModel) -> Bool {
-        exchange.result != nil && model.dayOuts.turn == exchange.id && !(model.dayOuts.days.isEmpty && model.dayOuts.small.isEmpty)
+        guard exchange.result != nil else { return false }
+        return model.crafts.turn == exchange.id || (model.dayOuts.turn == exchange.id && !(model.dayOuts.days.isEmpty && model.dayOuts.small.isEmpty))
     }
 
     /// The time it asked about, while there is some of it left. Only for a turn plain code answered.

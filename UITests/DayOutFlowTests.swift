@@ -53,6 +53,29 @@ final class DayOutFlowTests: FlowTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch.waitForExistence(timeout: 15), "Nothing said \(part)")
     }
 
+    /// Something to make, one step at a time, asked for in words; then what has run out goes on the shopping list.
+    @MainActor
+    func testSomethingIsMadeOneStepAtATime() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedDayOut"])
+        say("Something to make", expecting: "Shall we make that, or would you like another?")
+        say("Yes", expecting: "First: ")
+        say("Next", expecting: "You asked: Next")
+        snap("A step at a time")
+        say("We've run out of glue", expecting: "Shall I put it on the shopping list?")
+        say("Yes please", expecting: "Added glue to the shopping list.")
+        app.terminate()
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedDayOut", "-InglenookOpenSettings", "crafts"])
+        if !app.tab("Settings").isSelected { open("Settings") }
+        let make = app.buttons["craft-make"].firstMatch
+        XCTAssertTrue(find(make, swipes: 6), "There is nothing to make.")
+        make.tap()
+        let next = app.buttons["craft-next"].firstMatch
+        XCTAssertTrue(find(next))
+        for _ in 0..<6 where next.exists && find(next) { next.tap() }
+        XCTAssertTrue(find(app.buttons["craft-made"].firstMatch), "The last step doesn't say it is made.")
+        snap("The last step")
+    }
+
     @MainActor
     func testTheEveningBeforeHasTheBag() throws {
         try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedDayOut", "evening"])

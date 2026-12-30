@@ -267,6 +267,10 @@ struct DaysOutView: View {
                 Section { SmallDayRows(small: small) { notice = model.goWith(small) } }
                 .lookRows()
             }
+            if size == .home {
+                Section { NavigationLink("Something to make") { CraftsView() } }
+                .lookRows()
+            }
         }
     }
 
@@ -355,6 +359,7 @@ struct HowWasItSection: View {
     var body: some View {
         // What to take on the next one, the evening before it.
         PackForTheDaySection()
+        HowWasTheCraftSection()
         if let outing = model.outingToAsk() {
             Section {
                 OutingRatings(outing: Binding(get: { draft?.id == outing.id ? draft ?? outing : outing }, set: { draft = $0 }))
