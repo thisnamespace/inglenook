@@ -161,10 +161,15 @@ public struct MonthBreakdown: Sendable, Hashable {
         let earlier = all.filter { $0.day < (these.map(\.day).min() ?? $0.day) }
         for payment in these where payment.pence < 0 && isRegular(payment, all: all) {
             let payee = PaymentKey.payee(payment.payee)
-            guard !payee.isEmpty,
-                  let last = (earlier + these).filter({ $0.day < payment.day && $0.pence < 0 && PaymentKey.payee($0.payee) == payee })
-                    .max(by: { $0.day < $1.day }),
-                  -payment.pence > -last.pence else { continue }
+            guard !payee.isEmpty else { continue }
+            let before = (earlier + these).filter { $0.day < payment.day && $0.pence < 0 && PaymentKey.payee($0.payee) == payee }
+            // One payee may take two regular amounts, as Apple does for an app and for storage. An amount paid
+            // before is the same payment again, and one still being paid this month is the other payment,
+            // so neither is a rise (the test household's Sparrow card, 30 Dec 2026).
+            guard !before.contains(where: { $0.pence == payment.pence }) else { continue }
+            let stillPaid = Set(these.filter { PaymentKey.payee($0.payee) == payee }.map(\.pence))
+            guard let last = before.filter({ !stillPaid.contains($0.pence) && -$0.pence < -payment.pence })
+                    .max(by: { ($0.day, -$0.pence) < ($1.day, -$1.pence) }) else { continue }
             found.append(Rise(payee: payment.payee, before: -last.pence, after: -payment.pence, day: payment.day))
         }
         return found

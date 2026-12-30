@@ -80,18 +80,44 @@ public enum StatementAccounts {
     public static func grouped(_ statements: [Statement]) -> [[Int]] {
         var groups: [[Int]] = []
         let order = statements.indices.filter { statements[$0].first != nil }.sorted { (statements[$0].first!, $0) < (statements[$1].first!, $1) }
+        let paid = statements.map(payees)
+        // The places a group's statements were paid at.
+        func places(_ group: [Int]) -> Set<String> { group.reduce(into: Set<String>()) { $0.formUnion(paid[$1]) } }
         for index in order {
             let statement = statements[index]
-            let fitting = groups.indices.filter { follows(statement, statements[groups[$0][groups[$0].count - 1]]) }
+            let fitting = groups.indices.filter { group in
+                let last = statements[groups[group][groups[group].count - 1]], before = places(groups[group])
+                let sharing = paid[index].intersection(before).count
+                // Two that each paid several places and none the same are two accounts, though they look alike.
+                if sharing == 0, paid[index].count > samePlaces, before.count > samePlaces { return false }
+                return follows(statement, last, sharing: sharing)
+            }
             // One whose balance carries on is surer than one that only looks alike.
-            let best = fitting.first { statement.opening != nil && statements[groups[$0][groups[$0].count - 1]].closing == statement.opening } ?? (fitting.count == 1 ? fitting[0] : nil)
+            let carriesOn = fitting.first { statement.opening != nil && statements[groups[$0][groups[$0].count - 1]].closing == statement.opening }
+            // Two cards of the same kind look alike and share days. The one paid at the same places, such as the
+            // same subscriptions, is the same card (the test household's Puffin and Sparrow cards, 30 Dec 2026).
+            let shared = fitting.map { ($0, paid[index].intersection(places(groups[$0])).count) }.sorted { $0.1 > $1.1 }
+            let byPlaces = shared.count > 1 && shared[0].1 >= Self.samePlaces && shared[0].1 > shared[1].1 ? shared[0].0 : nil
+            let best = carriesOn ?? (fitting.count == 1 ? fitting[0] : byPlaces)
             if let best { groups[best].append(index) } else { groups.append([index]) }
         }
         return groups.sorted { ($0.min() ?? 0) < ($1.min() ?? 0) }
     }
 
-    private static func follows(_ next: Statement, _ last: Statement) -> Bool {
-        guard next.isCard == last.isCard, next.layout == last.layout, let from = next.first, let to = last.last, from >= to else { return false }
+    /// How many places two statements must share to be thought one account's: enough that a café both
+    /// cards were used at doesn't join them.
+    static let samePlaces = 2
+
+    private static func payees(_ statement: Statement) -> Set<String> {
+        Set(statement.lines.filter(\.isMoneyOut).map { PaymentKey.payee($0.description) }.filter { !$0.isEmpty })
+    }
+
+    /// `sharing` is how many places the next statement shares with the account so far. A card's statements
+    /// may come as a spreadsheet one month and a PDF the next, so a different layout still follows when the
+    /// same places, three or more, are paid on both.
+    private static func follows(_ next: Statement, _ last: Statement, sharing: Int = 0) -> Bool {
+        guard next.isCard == last.isCard, next.layout == last.layout || sharing >= samePlaces + 1,
+              let from = next.first, let to = last.last, from >= to else { return false }
         // Balances that should meet and don't are two accounts.
         guard let closing = last.closing, let opening = next.opening else { return true }
         return closing == opening || to.days(to: from) > 10
