@@ -67,7 +67,13 @@ public struct SavedEmail: Codable, Sendable, Hashable, Identifiable {
             body = subject.isEmpty ? screened.text : String(screened.text.dropFirst(subject.count))
             guard !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .failure(.securityCode) }
         }
-        body = String(body.trimmingCharacters(in: .whitespacesAndNewlines).prefix(CaptureInbox.maxCharacters))
+        // Account numbers, sort codes and card numbers go from every email, and links from one that asks for money.
+        subject = EmailScrub.clean(subject)
+        body = EmailScrub.clean(String(body.trimmingCharacters(in: .whitespacesAndNewlines).prefix(CaptureInbox.maxCharacters)))
+        if EmailScrub.asksForMoney(subject + "\n" + body) {
+            subject = EmailScrub.withoutLinks(subject)
+            body = EmailScrub.withoutLinks(body)
+        }
         let who = person(in: sender)
         return .success(SavedEmail(senderName: who.name, senderAddress: who.address, subject: subject, body: body, cameAt: now))
     }
@@ -204,6 +210,8 @@ extension QuietInboxFolder {
     public func saveEmail(text: String?, subject: String?, sender: String?, now: Date) -> QuietInbox.Refusal? {
         guard let key = capture.publicKey() else { return .captureOff }
         guard !EmailWatch.isNothingToAdd(text) else { return .nothingInIt }
+        // A payment made is nothing to add while payments aren't saved as they are spent.
+        if let text, !self.limits().payments, EmailLines.holdsOnlyPaid(text) { return .nothingInIt }
         let email: SavedEmail
         switch SavedEmail.read(text: text, subject: subject, sender: sender, now: now) {
         case .success(let read): email = read

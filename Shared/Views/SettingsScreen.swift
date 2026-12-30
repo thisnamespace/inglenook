@@ -18,7 +18,7 @@ import SwiftUI
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 /// - `money`, and `statement` (Read a bank statement, with three read)
 /// - `spending`, `spendinglimits` and `spendingday` (today's uses), with "-InglenookSeedSpending over" or with nothing (`CostSeed`)
-/// - `schoolemails` (Emails from school and clubs), with "-InglenookSeedEmails", which takes `off` or `none` (`EmailsSeed`)
+/// - `emails`, or `schoolemails` as it was (Emails that matter), with "-InglenookSeedEmails", which takes `off` or `none` (`EmailsSeed`), and `emailsfound`, those emails opened on the Capture sheet
 /// - `newsheadlines` (News headlines) and `thenplay` (Then play), with "-InglenookSeedNews" (`NewsSeed`)
 /// - `modelsizes` (Choose the model for me), with "-InglenookSeedSizes" or with nothing (`SizeSeed`), and `sizecheck`
 /// - `savepayments` (Save payments as you spend) and `spent` (Not on a statement yet), with "-InglenookSeedSpent" (`SpentSeed`)
@@ -64,8 +64,10 @@ enum SettingsScreen: Hashable {
     /// card's three months read; add "-InglenookSeedSpent" for the money lock, on and open.
     case money, statement
     case savePayments, spent
-    /// Emails from school and clubs, with "-InglenookSeedEmails" (`EmailsSeed`).
-    case schoolEmails
+    /// Emails that matter, with "-InglenookSeedEmails" (`EmailsSeed`).
+    case emails
+    /// The Capture sheet with every seeded email opened.
+    case emailsFound
     /// News headlines, and what to play after the morning, with "-InglenookSeedNews" (`NewsSeed`).
     case newsHeadlines, thenPlay
     /// Things to make, with "-InglenookSeedDayOut", and what is in for them.
@@ -129,7 +131,8 @@ enum SettingsScreen: Hashable {
         case "statement": self = .statement
         case "savepayments": self = .savePayments
         case "spent": self = .spent
-        case "schoolemails": self = .schoolEmails
+        case "emails", "schoolemails": self = .emails
+        case "emailsfound": self = .emailsFound
         case "newsheadlines": self = .newsHeadlines
         case "thenplay": self = .thenPlay
         case "placelook": self = .placeLook
@@ -314,7 +317,8 @@ enum SettingsScreen: Hashable {
         case .statement: StatementScreen()
         case .savePayments: SavePaymentsView()
         case .spent: SpentPaymentsView()
-        case .schoolEmails: SchoolEmailsView()
+        case .emails: EmailsThatMatterView()
+        case .emailsFound: SeededEmailsFound()
         case .newsHeadlines: NewsHeadlinesView()
         case .thenPlay: ThenPlayView()
         case .placeLook: PlaceLookPicker(name: "Coffee cart", place: "coffee cart", category: .eatingOut)
@@ -617,5 +621,22 @@ extension View {
     /// In test mode, opens the Settings screen named after "-InglenookOpenSettings".
     func opensAskedSettingsScreen() -> some View {
         modifier(OpensAskedSettingsScreen())
+    }
+}
+
+/// The seeded emails, opened on the Capture sheet as a tap on Home's line opens them.
+private struct SeededEmailsFound: View {
+    @Environment(AppModel.self) private var model
+    @State private var showing = false
+
+    var body: some View {
+        Color.clear
+            .task {
+                // A sheet opened as the tabs appear is sometimes dropped.
+                try? await Task.sleep(for: .seconds(0.7))
+                model.openSavedEmails()
+                showing = true
+            }
+            .sheet(isPresented: $showing) { CaptureView().talksInFront() }
     }
 }

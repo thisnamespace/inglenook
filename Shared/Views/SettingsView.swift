@@ -223,9 +223,9 @@ struct SettingsView: View {
                         }
                     }
                     NavigationLink {
-                        SchoolEmailsView()
+                        EmailsThatMatterView()
                     } label: {
-                        SettingsRow("Emails from school and clubs", systemImage: "envelope", tint: .accentColor)
+                        SettingsRow("Emails that matter", systemImage: "envelope", tint: .accentColor)
                     }
                     #endif
                     NavigationLink {

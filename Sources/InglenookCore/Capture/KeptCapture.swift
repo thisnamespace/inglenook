@@ -14,33 +14,38 @@ public struct KeptCapture: Codable, Sendable, Equatable {
     public var drafts: [CaptureDraft]
     /// The draft whose form was open over the sheet, so saving it there takes it off the list.
     public var formDraftID: String?
+    /// What emails had in them and nobody has added or skipped. Never the email or who sent it. Nil on one kept by an older version.
+    public var things: [EmailThing]?
 
-    public init(drafts: [CaptureDraft], formDraftID: String? = nil) {
+    public init(drafts: [CaptureDraft], formDraftID: String? = nil, things: [EmailThing]? = nil) {
+        self.things = things
         self.drafts = drafts
         self.formDraftID = formDraftID
     }
 
     /// What to keep of the drafts on the sheet as Inglenook locks, or nil when nothing is worth it.
     /// A draft from a line with a security code is dropped, as a read-anyway line is never kept.
-    public static func keeping(_ drafts: [CaptureDraft], formDraftID: String? = nil) -> KeptCapture? {
+    /// - Parameter withAmounts: false with the money lock on, whose amounts are only ever in its own file.
+    public static func keeping(_ drafts: [CaptureDraft], things: [EmailThing] = [], withAmounts: Bool = true, formDraftID: String? = nil) -> KeptCapture? {
+        let things = things.compactMap { $0.kept(withAmounts: withAmounts) }
         let kept = drafts.filter { !SecurityCodes.isSecurityLine($0.line) && !SecurityCodes.isSecurityLine($0.title) }
-        guard !kept.isEmpty else { return nil }
-        let form = formDraftID.flatMap { id in kept.contains { $0.id == id } ? id : nil }
+        guard !kept.isEmpty || !things.isEmpty else { return nil }
+        let form = formDraftID.flatMap { id in kept.contains { $0.id == id } || things.contains { $0.id.uuidString == id } ? id : nil }
         // Who sent an email isn't kept, only the draft's own line.
         let drafts = kept.prefix(CaptureReader.maxDrafts).map { draft in
             var draft = draft
             draft.sentBy = nil
             return draft
         }
-        return KeptCapture(drafts: drafts, formDraftID: form)
+        return KeptCapture(drafts: drafts, formDraftID: form, things: things.isEmpty ? nil : things)
     }
 
     /// What Settings, What Inglenook knows says about it.
     public var listing: String {
-        let count = drafts.count
+        let titles = drafts.map(\.title) + (things ?? []).map(\.title), count = titles.count
         let found = "Capture, \(count) \(count == 1 ? "thing" : "things") found and not added yet"
-        guard let first = drafts.first else { return found }
+        guard let first = titles.first else { return found }
         let more = count > 1 ? " and \(count - 1) more" : ""
-        return "\(found): \(KeptText.quoted(first.title))\(more)"
+        return "\(found): \(KeptText.quoted(first))\(more)"
     }
 }

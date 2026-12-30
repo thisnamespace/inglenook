@@ -134,8 +134,8 @@ extension AppModel {
         if let ran = skillResultsShown.map(\.ran).max() { cards.append(HomeCard(.aside(.skills), .worthKnowing, reason: "From your skills", since: ran)) }
         if savedDetails.waiting > 0 {
             cards.append(HomeCard(.aside(.mailDates), .needsYouToday, reason: "Something you asked Siri to hand over"))
-        } else if !mail.finds.isEmpty || savedEmails.waiting > 0 {
-            cards.append(HomeCard(.aside(.mailDates), .worthKnowing, reason: "Dates found in your email"))
+        } else if !mail.finds.isEmpty || savedEmails.waiting > 0 || !savedEmails.things.isEmpty {
+            cards.append(HomeCard(.aside(.mailDates), .worthKnowing, reason: "Something in your emails"))
         }
         if offersDinnerTonight { cards.append(.dinner(isPlanned: false, now: now, calendar: calendar)) }
         if dinnerToAsk() != nil { cards.append(HomeCard(.aside(.afterDinner), .happeningToday, when: .today, reason: "After dinner")) }
