@@ -13,6 +13,8 @@ struct HomeCardContext {
     let toDoCount: Int
     let waiting: StageWaiting
     let show: (StageView) -> Void
+    /// Opens an event over the whole of Home, so that what follows stays when its card has gone.
+    let open: (FamilyEvent) -> Void
 }
 
 struct HomeCardView: View {
@@ -87,7 +89,7 @@ struct HomeCardView: View {
         case .packing: HomeCards(card: card) { PackForTheDaySection() }
         case .away: HomeAwayCard(card: card)
         case .whatIUse: HomeCards(card: card) { WhatIUseHomeSection() }
-        case .clashes: HomeClashCard(card: card, now: context.now)
+        case .clashes: HomeClashCard(card: card, now: context.now, open: context.open)
         case .skills: HomeCards(card: card) { SkillResultsSection() }
         case .mailDates: HomeCards(card: card) { MailFoundSection() }
         case .dinnerTonight: if model.offersDinnerTonight { WhatToEatButton { door.sheet = .whatToEat }.homeMenu(card) }
@@ -144,6 +146,8 @@ private struct HomeToDoCard: View {
     let card: HomeCard?
     let context: HomeCardContext
     @Binding var problem: String?
+    /// A circle was tapped while Reminders may only be read, so the card offers to change that.
+    @State private var offersWriting = false
 
     var body: some View {
         if context.rows.isEmpty {
@@ -157,8 +161,15 @@ private struct HomeToDoCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(context.rows) { reminder in
                     if reminder.id != context.rows.first?.id { Divider().padding(.leading, 44) }
-                    HomeToDoRow(reminder: reminder, onError: { problem = $0 })
+                    HomeToDoRow(reminder: reminder, openToDo: { context.show(.toDos) }, offerWriting: { offersWriting = true }, onError: { problem = $0 })
                     StageRowWaiting(items: context.waiting.under(.reminder(reminder.id)))
+                }
+                if offersWriting, !model.canWriteReminders {
+                    Divider().padding(.leading, 44)
+                    VStack(alignment: .leading, spacing: 12) { AllowWritingRows(id: .reminders) }
+                        .padding(.leading, 10)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if context.toDoCount > context.rows.count {
                     Divider().padding(.leading, 44)
@@ -188,6 +199,8 @@ private struct HomeToDoRow: View {
     @Environment(AppModel.self) private var model
     @Environment(HomeDoor.self) private var door
     let reminder: FamilyReminder
+    let openToDo: () -> Void
+    let offerWriting: () -> Void
     let onError: (String) -> Void
 
     private var isTicked: Bool { reminder.isDone || model.ticks.isTicked(reminder.id) }
@@ -207,12 +220,12 @@ private struct HomeToDoRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(!model.canWriteReminders)
             // Felt as it is made. "Done: Bins out", with Undo, follows (`undoesTick`).
             .sensoryFeedback(trigger: isTicked) { _, done in done ? .success : nil }
             .accessibilityLabel(isTicked ? "Mark \(reminder.title) as not done" : "Mark \(reminder.title) as done")
+            .accessibilityHint(model.canWriteReminders ? "" : "Shows how to let Inglenook tick it off")
             Button {
-                if model.canWriteReminders, !reminder.isDone { door.sheet = .reminder(ReminderSeed(existing: reminder)) }
+                if wordsOpen == .edit { door.sheet = .reminder(ReminderSeed(existing: reminder)) } else { openToDo() }
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(reminder.title).fontWeight(.semibold).strikethrough(reminder.isDone).foregroundStyle(Color.primary)
@@ -225,11 +238,14 @@ private struct HomeToDoRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint(model.canWriteReminders ? "Opens it to change" : "")
+            .accessibilityHint(wordsOpen == .edit ? "Opens it to change" : "Opens To do")
         }
     }
 
+    private var wordsOpen: HomeTap { .words(mayWrite: model.canWriteReminders, isDone: reminder.isDone) }
+
     private func toggle() {
+        guard HomeTap.circle(mayWrite: model.canWriteReminders) == .tick else { return offerWriting() }
         if model.ticks.isTicked(reminder.id) { return model.undoTick(reminder.id) }
         // Ticking off waits a moment, with Undo. Ticking one back on is written at once.
         guard reminder.isDone else { return model.tick(reminder) }
@@ -237,12 +253,12 @@ private struct HomeToDoRow: View {
     }
 }
 
-/// Two things at once: what they are and when, and a tap opens the first, where one can be moved.
+/// Two things at once: what they are and when, and a tap opens the one that can be moved.
 private struct HomeClashCard: View {
     @Environment(AppModel.self) private var model
     let card: HomeCard?
     let now: Date
-    @State private var viewing: FamilyEvent?
+    let open: (FamilyEvent) -> Void
 
     var body: some View {
         let clashes = model.homeClashes(now: now).prefix(2)
@@ -250,7 +266,7 @@ private struct HomeClashCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(clashes)) { clash in
                     if clash.id != clashes.first?.id { Divider().padding(.leading, 40) }
-                    Button { viewing = clash.first } label: {
+                    Button { open(clash.toOpen { model.canChange($0) }) } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
                             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Brand.ember).frame(minWidth: 28).accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
@@ -268,7 +284,7 @@ private struct HomeClashCard: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityElement(children: .combine)
-                    .accessibilityHint("Opens the first of them")
+                    .accessibilityHint("Opens one of them")
                     .accessibilityIdentifier("home-clash")
                 }
             }
@@ -277,7 +293,6 @@ private struct HomeClashCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Surface.card, in: .rect(cornerRadius: 16))
             .homeMenu(card)
-            .opensEvents($viewing)
         }
     }
 
@@ -299,7 +314,7 @@ private struct HomeHardDayButtons: View {
     let now: Date
 
     var body: some View {
-        let sits = model.extraSupport.has(.sitWithMe)
+        let sits = model.extraSupport.has(.sitWithMe) || SitWithMeSession.shared.phase != .idle
         let rough = model.extraSupport.has(.roughDay) && !model.roughDayProposal(now: now).isEmpty
         let shows = model.extraSupport.has(.nowView)
         if sits || rough || shows {

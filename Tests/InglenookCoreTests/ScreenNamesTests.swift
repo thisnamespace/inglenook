@@ -13,7 +13,7 @@ struct ScreenNamesTests {
 
     /// Paths to pages that aren't in Settings any more, or have another name there, and menus that have gone.
     static let moved = [#"Settings, (Brain|Meals|Travel|Briefing|Voice|Look|Money|The house|Week names|Chore stars|Check-ins|Extra support|Sent log|What Inglenook knows|Encrypted copy|Find a setting)\b"#,
-                        #"\bMore menu\b"#, #"\bToday in full\b"#, #"\b(Board|To do|Today) tab\b"#]
+                        #"\bMore menu\b"#, #"\bMore on Home\b"#, #"\bToday in full\b"#, #"\b(Board|To do|Today) tab\b"#]
 
     /// Names that hold the same words and are real.
     static let allowed = ["in Ask AI to build it"]

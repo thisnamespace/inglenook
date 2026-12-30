@@ -16,6 +16,7 @@ struct ProfilesSection: View {
         Section {
             ForEach(book.people) { profile in
                 DeletableProfileRow(profile: profile, isOwner: profile.id == book.owner)
+                StageQuestionRow(personID: profile.id)
             }
             DeletedProfileRow()
             AddRow("Name", text: $newName, addLabel: "Add person") { add(newName) }
@@ -36,12 +37,41 @@ struct ProfilesSection: View {
     private func add(_ name: String) {
         var book = model.vault.profiles
         do {
-            try book.addProfile(named: name)
+            try book.addByName(name)
             model.update { $0.profiles = book }
             newName = ""
             error = nil
         } catch {
             self.error = error.localizedDescription
+        }
+    }
+}
+
+/// "Is Percy an adult or a child?", beside someone added by name alone, answered in one tap. Until then nothing only for
+/// adults is offered for them (`mayBeChild`). Nothing once it is said.
+struct StageQuestionRow: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let personID: FamilyProfile.ID
+    @State private var refused = false
+
+    var body: some View {
+        if let person = model.vault.profiles.profile(personID), person.stageSaid == nil {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+            layout {
+                Text("Is \(person.name) an adult or a child?")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(FamilyProfile.Stage.allCases, id: \.self) { stage in
+                    // Bordered, so each is a button of its own in the row, and never squeezed by the words.
+                    Button(stage.label) { Task { refused = await !model.setStage(stage, for: person.id) } }
+                        .buttonStyle(.bordered)
+                        .fixedSize()
+                        .accessibilityLabel("Say \(person.name) is \(stage == .adult ? "an adult" : "a child")")
+                        .accessibilityIdentifier("stage-\(stage.rawValue)-\(person.name)")
+                }
+            }
+            if refused { NoticeRow(OwnerChange.refused, kind: .problem) }
         }
     }
 }
@@ -190,15 +220,17 @@ struct ProfileRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(profile.name)
-            Text(summary)
-                .font(.footnote)
-                .foregroundStyle(Brand.inkMuted)
+            if !summary.isEmpty {
+                Text(summary)
+                    .font(.footnote)
+                    .foregroundStyle(Brand.inkMuted)
+            }
         }
         .accessibilityElement(children: .combine)
     }
 
     private var summary: String {
-        var parts = isOwner ? ["You", profile.stage.label] : [profile.stage.label]
+        var parts = [isOwner ? "You" : nil, profile.stageSaid?.label].compactMap { $0 }
         if let age = profile.age(on: Date(), calendar: .current) { parts.append("\(age)") }
         if calendars > 0 { parts.append(calendars == 1 ? "1 calendar" : "\(calendars) calendars") }
         let learned = profile.learnedTags.count
@@ -312,8 +344,9 @@ struct ProfileEditor: View {
             Section {
                 TextField("Name", text: $name)
                     .onSubmit(saveName)
-                Picker("Adult or child", selection: Binding(get: { profile.stage }, set: { setStage($0) })) {
-                    ForEach(FamilyProfile.Stage.allCases, id: \.self) { Text($0.label).tag($0) }
+                Picker("Adult or child", selection: Binding(get: { profile.stageSaid }, set: { stage in if let stage { setStage(stage) } })) {
+                    if profile.stageSaid == nil { Text("Choose").tag(FamilyProfile.Stage?.none) }
+                    ForEach(FamilyProfile.Stage.allCases, id: \.self) { Text($0.label).tag(FamilyProfile.Stage?.some($0)) }
                 }
                 // Drawn again once it has asked, so it shows what is set and not what was tapped.
                 .disabled(asking)
@@ -374,7 +407,7 @@ struct ProfileEditor: View {
             notes = profile.notes
             if buildsBelow == nil { buildsBelow = profile.hasDetails }
         }
-        .onDisappear {
+        .savesAsItGoes {
             saveName()
             saveNotes()
         }

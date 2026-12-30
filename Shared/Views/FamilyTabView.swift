@@ -216,6 +216,8 @@ private struct FamilySearchResults: View {
                 ForEach(settings) { setting in
                     if setting == .whatIUse {
                         WhatIUseSettingsRow()
+                    } else if setting.isASheet {
+                        OverTheSearchRow(setting: setting) { line(setting.title, setting.whereItIs) }
                     } else {
                         NavigationLink { setting.page } label: { line(setting.title, setting.whereItIs) }
                             .accessibilityIdentifier("find-\(setting.rawValue)")
@@ -253,6 +255,23 @@ private struct FamilySearchResults: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Something found that is a sheet wherever it is opened, so it opens over the search.
+private struct OverTheSearchRow<Label: View>: View {
+    @Environment(AppModel.self) private var model
+    let setting: SettingsPlace
+    @ViewBuilder let label: Label
+    @State private var isOpen = false
+
+    var body: some View {
+        Button { isOpen = true } label: { label }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("find-\(setting.rawValue)")
+            .sheet(isPresented: $isOpen, onDismiss: { Task { await model.refresh() } }) {
+                Group { if setting == .findTime { FindTimeView() } else { DayShareSheet() } }.talksInFront()
+            }
     }
 }
 
@@ -302,8 +321,8 @@ extension SettingsPlace {
         case .madeByAI: MadeByAIView()
         case .doneWithoutAsking: ActionLogView()
         case .spending: SpendingView()
-        // A sheet, so its row opens it.
-        case .whatIUse: EmptyView()
+        // Sheets, so their rows open them.
+        case .whatIUse, .findTime, .shareDay: EmptyView()
         case .editHome: EditHomeView()
         case .people: PeopleView()
         case .onlyMe: OnlyMeView()
@@ -343,6 +362,20 @@ extension SettingsPlace {
         case .backup: BackupView()
         case .watch: WatchSettingsView()
         case .about: AboutView()
+        case .privacy: PrivacySettingsView()
+        case .screens:
+            #if os(iOS)
+            ScreensSettingsView()
+            #else
+            EmptyView()
+            #endif
+        case .help: HelpSettingsView()
+        // Started from here, it is the conversation on Home.
+        case .privateChats: PrivateChatsPage(started: { IntentInbox.shared.pendingAsk = .onlyOpens })
+        case .calendars: CalendarsAndListsView()
+        case .eatsElsewhere: EatsElsewhereView()
+        case .crafts: CraftsView()
+        case .addByVoice: OutsideListsView()
         }
     }
 
@@ -351,7 +384,9 @@ extension SettingsPlace {
         switch self {
         case .firsts, .nextWeek: return model.isGrownUpsDevice
         case .watch: return AppModel.offersWatch
-        case .backup, .emails, .savePayments, .steps, .healthPlan:
+        case .privateChats: return model.brainAvailable && model.vault.offersPrivateChats
+        case .findTime, .shareDay: return model.vault.policy.allows(.read, on: .calendar)
+        case .backup, .emails, .savePayments, .steps, .healthPlan, .screens:
             #if os(iOS)
             return true
             #else

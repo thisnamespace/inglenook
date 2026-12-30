@@ -391,6 +391,10 @@ private struct StageToDoList: View {
                 }
                 .lookRows()
             }
+            // Over the list, since a tap on Home that couldn't tick one off leads here.
+            if model.remindersOn, !model.systemRefusesReminders, !model.canWriteReminders {
+                Section { AllowWritingRows(id: .reminders) }.lookRows()
+            }
             ForEach(sections) { section in
                 Section {
                     ForEach(model.ticks.listed(section.items, now: Date())) { reminder in

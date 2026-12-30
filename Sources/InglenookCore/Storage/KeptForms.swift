@@ -13,6 +13,12 @@ public enum KeptForm: Codable, Sendable, Equatable {
     /// Any other form (Michael's decision, 30 Dec 2026).
     case typed(KeptTyped)
 
+    /// It can hold an amount, which with the money lock on is only ever behind that lock.
+    public var isMoney: Bool {
+        if case .typed(let typed) = self { return typed.kind.isMoney }
+        return false
+    }
+
     /// What Settings, Privacy, What Inglenook knows says about it.
     public var listing: String {
         switch self {

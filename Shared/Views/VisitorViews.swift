@@ -182,7 +182,7 @@ struct VisitorView: View {
             note = visitor.note
             pastEvents = model.pastEventsForVisits()
         }
-        .onDisappear {
+        .savesAsItGoes {
             saveName()
             saveWords()
         }

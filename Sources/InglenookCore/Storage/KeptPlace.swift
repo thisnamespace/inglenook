@@ -14,6 +14,10 @@ import Crypto
 // be put back (Photos switched off meanwhile, say) is listed in Settings, Privacy, What Inglenook knows, where
 // it can be cleared.
 //
+// A place is kept only for something unsaved, with one exception (Michael's decision, 30 Dec 2026): the shopping list. In
+// a shop the phone sleeps and wakes all the time, so the list opens again for two hours. Only when it was in front is
+// kept, and nothing that is on it.
+//
 // What is kept, screen by screen: Clean up's photo ids and ticks, never a picture; a question typed
 // in Ask and not yet sent; a form being filled in (an event, a reminder or chore, a recipe, one of your own books); Capture's
 // drafts not yet added or skipped (`KeptCapture`), never the picture or the text; and the meal week
@@ -30,6 +34,8 @@ import Crypto
 public struct KeptPlace: Codable, Sendable, Equatable {
     /// How long a kept place lasts before it is thrown away unread.
     public static let lifetime: TimeInterval = 24 * 60 * 60
+    /// How long the shopping list opens again for after it was last in front.
+    public static let shoppingLifetime: TimeInterval = 2 * 60 * 60
 
     public var savedAt: Date
     public var cleanUp: CleanUpPlace?
@@ -45,10 +51,12 @@ public struct KeptPlace: Codable, Sendable, Equatable {
     public var capture: KeptCapture?
     /// What Fix or Find pictures had found and nobody had looked through, kept by an older version. See `KeptAway`.
     public var collectionJob: KeptCollectionJob?
+    /// When the shopping list was in front as Inglenook locked. The one thing here with nothing unsaved in it.
+    public var shoppingAt: Date?
 
     public init(savedAt: Date, cleanUp: CleanUpPlace? = nil, scanKey: Data? = nil, askDraft: String? = nil,
                 form: KeptForm? = nil, mealWeek: MealWeekPlace? = nil,
-                capture: KeptCapture? = nil, collectionJob: KeptCollectionJob? = nil) {
+                capture: KeptCapture? = nil, collectionJob: KeptCollectionJob? = nil, shoppingAt: Date? = nil) {
         self.savedAt = savedAt
         self.cleanUp = cleanUp
         self.scanKey = scanKey
@@ -57,9 +65,10 @@ public struct KeptPlace: Codable, Sendable, Equatable {
         self.mealWeek = mealWeek
         self.capture = capture
         self.collectionJob = collectionJob
+        self.shoppingAt = shoppingAt
     }
 
-    enum CodingKeys: String, CodingKey { case savedAt, cleanUp, scanKey, askDraft, form, mealWeek, capture, collectionJob }
+    enum CodingKeys: String, CodingKey { case savedAt, cleanUp, scanKey, askDraft, form, mealWeek, capture, collectionJob, shoppingAt }
 
     /// Each part on its own: one this build can't read, such as a form a later version added, is
     /// dropped and the rest kept. A place kept before a part existed opens without it.
@@ -73,6 +82,7 @@ public struct KeptPlace: Codable, Sendable, Equatable {
         mealWeek = try? c.decodeIfPresent(MealWeekPlace.self, forKey: .mealWeek)
         capture = try? c.decodeIfPresent(KeptCapture.self, forKey: .capture)
         collectionJob = try? c.decodeIfPresent(KeptCollectionJob.self, forKey: .collectionJob)
+        shoppingAt = try? c.decodeIfPresent(Date.self, forKey: .shoppingAt)
     }
 
     /// True once a day has passed, or when the date is well in the future, which only a wrong clock gives.
@@ -81,8 +91,19 @@ public struct KeptPlace: Codable, Sendable, Equatable {
         return age >= Self.lifetime || age < -60 * 60
     }
 
-    public var isEmpty: Bool {
-        cleanUp == nil && askDraft == nil && form == nil && mealWeek == nil && capture == nil && collectionJob == nil
+    public var isEmpty: Bool { !holdsUnsaved && shoppingAt == nil }
+
+    /// Something here would be lost: anything but the shopping list.
+    public var holdsUnsaved: Bool {
+        cleanUp != nil || askDraft != nil || form != nil || mealWeek != nil || capture != nil || collectionJob != nil
+    }
+
+    /// Whether the shopping list opens again: it was in front less than two hours ago. Not when the date is well in the
+    /// future, which only a wrong clock gives.
+    public func bringsBackShopping(now: Date) -> Bool {
+        guard let shoppingAt else { return false }
+        let away = now.timeIntervalSince(shoppingAt)
+        return away < Self.shoppingLifetime && away >= -60 * 60
     }
 
     /// The question to keep for Ask as Inglenook locks: what is typed in the field, or, with nothing
@@ -100,8 +121,13 @@ public struct KeptPlace: Codable, Sendable, Equatable {
     /// when there is no newer one. The older date is kept, so no part is kept for more than a day.
     public func keeping(_ waiting: KeptPlace?, now: Date) -> KeptPlace? {
         guard let waiting, !waiting.isExpired(now: now) else { return isEmpty ? nil : self }
-        guard !isEmpty else { return waiting }
+        guard holdsUnsaved else {
+            var kept = waiting
+            kept.shoppingAt = shoppingAt ?? waiting.shoppingAt
+            return kept
+        }
         var merged = self
+        merged.shoppingAt = shoppingAt ?? waiting.shoppingAt
         if merged.cleanUp == nil, let older = waiting.cleanUp {
             merged.cleanUp = older
             merged.scanKey = waiting.scanKey
@@ -130,6 +156,7 @@ public struct KeptPlace: Codable, Sendable, Equatable {
         if let capture { lines.append(capture.listing) }
         if let mealWeek { lines.append(mealWeek.listing) }
         if let collectionJob { lines.append(collectionJob.listing) }
+        if shoppingAt != nil { lines.append("The shopping list was open") }
         return lines
     }
 

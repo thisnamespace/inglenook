@@ -132,7 +132,7 @@ struct PersonPage: View {
     private func line(_ person: FamilyProfile, isYou: Bool) -> String? {
         let age = person.age(on: Date(), calendar: .current).map { "\($0)" }
         let parts = [isYou ? "You" : age, now(person)].compactMap { $0 }
-        return parts.isEmpty ? person.stage.label : parts.joined(separator: ". ")
+        return parts.isEmpty ? person.stageSaid?.label : parts.joined(separator: ". ")
     }
 
     private func now(_ person: FamilyProfile) -> String? {
@@ -317,6 +317,7 @@ private struct PersonPresentsPage: View {
             Section {
                 NavigationLink { WishListView(personID: person.id) } label: { ValueRow("Wish list", value: wishes == 0 ? "Nothing yet" : "\(wishes)") }
                     .accessibilityIdentifier("person-wish-list")
+                WishListsLink()
             } footer: {
                 FooterText("What they would like, in their own words.")
             }

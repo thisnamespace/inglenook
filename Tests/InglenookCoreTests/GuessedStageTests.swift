@@ -29,6 +29,27 @@ struct GuessedStageTests {
         #expect(FamilyProfile(name: "Percy", stage: .child).mayBeChild)
     }
 
+    /// Typed in People with nothing said, they aren't taken for an adult. One tap says which.
+    @Test func aNameTypedInPeopleIsAskedAbout() throws {
+        var book = ProfileBook()
+        let percy = try book.addByName(" Percy ")
+        #expect(percy.name == "Percy" && percy.stageSaid == nil && percy.mayBeChild)
+        #expect(book.profile(percy.id) == percy)
+        #expect(throws: ProfileError.nameTaken("percy")) { try book.addByName("percy") }
+        // Kept, so the question is still there after a lock.
+        let opened = try JSONDecoder().decode(ProfileBook.self, from: JSONEncoder().encode(book))
+        #expect(opened.profile(percy.id)?.stageSaid == nil)
+        book.people[0].stageIsGuessed = nil
+        #expect(book.people[0].stageSaid == .adult && !book.people[0].mayBeChild)
+        // The pages where a name is all there is say it that way.
+        for page in ["ProfilesView", "PeopleView"] {
+            let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().appending(path: "Shared/Views/\(page).swift")
+            let source = try String(contentsOf: file, encoding: .utf8)
+            #expect(source.contains("book.addByName(name)") && source.contains("StageQuestionRow(personID:") && !source.contains("addProfile("), "\(page)")
+        }
+    }
+
     @Test func noCalorieOrWeightFigureIsOffered() {
         let guessed = Self.ella()
         var known = guessed

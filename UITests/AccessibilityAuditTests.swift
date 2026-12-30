@@ -884,7 +884,7 @@ final class AccessibilityAuditTests: XCTestCase {
         person.typeText("Percy\n")  // Return adds the profile.
         let profile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Percy'")).firstMatch
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
-        // A new profile is an adult's; a parent says this one is a child's.
+        // Nobody has said which Percy is yet; a parent says a child.
         tapWhenVisible(profile, in: app)
         settle(app)
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Adult or child'")).firstMatch, in: app)

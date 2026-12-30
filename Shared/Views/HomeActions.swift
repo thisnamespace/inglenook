@@ -64,10 +64,15 @@ struct HomeSheets: ViewModifier {
     @Bindable var door: HomeDoor
     @State private var captureOff = false
 
+    /// Something was handed over, and no form put back after a lock is in front of it.
+    private var capturesNow: Bool { IntentInbox.shared.pendingCapture != nil && model.sheetTurns.mayOpen(.asked) }
+
     func body(content: Content) -> some View {
         content
             .modifier(OpensFromControls(door: door))
-            .sheet(item: $door.sheet) { sheet in
+            // One of Home's is in front, so a form put back after a lock waits until it has gone, and the other way round.
+            .onChange(of: door.sheet != nil) { _, isUp in if isUp { model.sheetTurns.take(.asked) } }
+            .sheet(item: $door.sheet, onDismiss: { if door.sheet == nil { model.sheetTurns.closed(.asked) } }) { sheet in
                 Group {
                     switch sheet {
                     case .newEvent(let seed): EventEditorView(seed: seed)
@@ -95,9 +100,11 @@ struct HomeSheets: ViewModifier {
                 set: { if !$0 { model.update { $0.app.welcomeSeen = true } } }
             )) { WhatIUseView().talksInFront() }
             // "Read this in Inglenook": Capture picks the item up. If Capture is off, it is dropped unread.
-            .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
-                guard pending else { return }
+            .onChange(of: capturesNow, initial: true) { _, pending in
+                // Looked at again, as a form put back after a lock may have opened in the same moment.
+                guard pending, capturesNow else { return }
                 if model.captureOn {
+                    model.sheetTurns.take(.asked)
                     door.sheet = .capture
                 } else {
                     IntentInbox.shared.pendingCapture = nil

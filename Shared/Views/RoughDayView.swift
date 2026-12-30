@@ -69,13 +69,12 @@ struct RoughDaySheet: View {
                 }
             } header: {
                 SectionHeader("To do")
-            } footer: {
-                if !model.canWriteReminders {
-                    FooterText("To move to-dos, let Inglenook change Reminders in Settings, Connections.")
-                }
             }
             .disabled(!model.canWriteReminders)
             .lookRows()
+            if !model.canWriteReminders {
+                Section { AllowWritingRows(id: .reminders) }.lookRows()
+            }
         }
         if !proposal.skips.isEmpty {
             Section {

@@ -81,6 +81,33 @@ extension View {
     }
 }
 
+/// A page with no Save, such as someone's own, which writes what is in its boxes as it goes. It writes as Inglenook stops
+/// being in front too, and as it locks: a page that goes with the lock has no vault left to write to.
+private struct SavesAsItGoes: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var id = UUID()
+    let save: @MainActor () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { model.placeKeeper.joinSaver(id, save) }
+            .onChange(of: scenePhase) { before, _ in if before == .active { saveNow() } }
+            .onDisappear {
+                model.placeKeeper.leaveSaver(id)
+                saveNow()
+            }
+    }
+
+    private func saveNow() { if model.state == .unlocked { save() } }
+}
+
+extension View {
+    /// Writes what was typed on a page that has no Save: as it goes, as Inglenook stops being in front, and as it locks.
+    /// - Parameter save: reads the page's `@State` as it is then, and does nothing where nothing has changed.
+    func savesAsItGoes(_ save: @escaping @MainActor () -> Void) -> some View { modifier(SavesAsItGoes(save: save)) }
+}
+
 /// A form put back after a lock, on what was typed. What it was about is looked up again, never kept.
 struct KeptFormView: View {
     @Environment(AppModel.self) private var model

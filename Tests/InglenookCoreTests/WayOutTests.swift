@@ -107,6 +107,27 @@ import Testing
         }
     }
 
+    /// Somewhere to write more than a line asks before it closes on what was written. A plain Close would drop it.
+    @Test func whatWasWrittenIsAskedAbout() {
+        var asks = 0
+        for file in Self.views {
+            for found in Self.matches(#"struct (\w+)[^{]*: [^{]*\bView\b[^{]*\{"#, in: file.code) {
+                let screen = Self.withoutSheets(Self.block(file.code, from: found.end - 1))
+                guard screen.contains("TextField("), screen.contains("axis: .vertical") else { continue }
+                if screen.contains(".wayOut(askingAbout:") { asks += 1 }
+                // Closed and opened again while it is going, so it has a plain Close.
+                guard found.words[0] != "SitWithMeView" else { continue }
+                #expect(!screen.contains(".wayOut(.close)"), "\(found.words[0]) closes on what was written without asking")
+            }
+        }
+        #expect(asks >= 2)
+    }
+
+    /// Screens that come back after a lock with nothing unsaved, each with why. A new one needs Michael's yes.
+    /// - `GroceryViews.swift`, the shopping list: in a shop the phone sleeps and wakes all the time, so it is there for two
+    ///   hours (30 Dec 2026). It keeps when it was in front, and nothing else.
+    private static let comesBackAnyway = ["GroceryViews.swift": "{ place in place.shoppingAt = Date() }"]
+
     /// After a lock only unsaved work comes back.
     @Test func aScreenKeepsAPlaceOnlyForSomethingUnsaved() {
         var count = 0
@@ -114,12 +135,36 @@ import Testing
             for found in Self.matches(#"\.keepsPlaceOnLock(?:\([^)]*\))? \{"#, in: file.code) {
                 count += 1
                 let write = Self.block(file.code, from: found.end - 1)
+                if let allowed = Self.comesBackAnyway[file.name] {
+                    #expect(write == allowed, "\(file.name) keeps more than when it was in front")
+                    continue
+                }
                 // Capture's own function gives nothing back once every draft is dealt with.
                 #expect(write.contains("if ") || write.contains("KeptCapture.keeping("), "\(file.name) keeps a place with nothing unsaved")
             }
         }
         #expect(count > 5)
     }
+
+    /// A page with no Save writes what was typed as Inglenook leaves the front and as it locks, and not only as the page goes:
+    /// by then the vault has closed.
+    @Test func whatIsTypedOnAPageWithNoSaveIsWrittenBeforeALock() throws {
+        for name in ["ProfilesView.swift", "VisitorViews.swift", "PeopleView.swift", "WishViews.swift"] {
+            let file = try #require(Self.views.first { $0.name == name })
+            #expect(file.code.contains(".savesAsItGoes"), "\(name)")
+            #expect(!file.code.contains(".onDisappear(perform: save"), "\(name) saves only as it goes")
+        }
+        let keeps = try #require(Self.views.first { $0.name == "KeepsTyped.swift" })
+        #expect(keeps.code.contains("if before == .active"))
+        let model = try String(contentsOf: Self.appModel, encoding: .utf8)
+        let lock = try #require(model.range(of: "    func lock() {"))
+        let rest = model[lock.upperBound...]
+        let saved = try #require(rest.range(of: "placeKeeper.saveAll()")), closed = try #require(rest.range(of: "vault = .fresh"))
+        #expect(saved.lowerBound < closed.lowerBound)
+    }
+
+    private static let appModel = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().appending(path: "Shared/Model/AppModel.swift")
 
     /// A PIN, a password, a key or a recovery code is never on a form that is kept.
     @Test func nothingSecretIsKeptAcrossALock() {

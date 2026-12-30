@@ -159,7 +159,8 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
     /// in minutes after midnight. No brain is shown either.
     public var nap: NapTime?
     public var bedtime: Int?
-    /// Made from a name on a calendar, so nobody has said whether they are an adult or a child yet. People asks once.
+    /// Made from a name alone, on a calendar or typed in People, so nobody has said whether they are an adult or a child
+    /// yet. People asks, beside the name.
     public var stageIsGuessed: Bool?
     /// The family member this profile belongs to, once family connecting links them.
     public var memberID: UUID?
@@ -216,6 +217,9 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
     /// A child, or someone nobody has said is an adult yet. Anything only for adults, such as a figure for calories or
     /// weight, asks this and never the stage alone.
     public var mayBeChild: Bool { stage == .child || stageIsGuessed == true }
+
+    /// "Adult" or "Child", or nil until somebody has said which.
+    public var stageSaid: Stage? { stageIsGuessed == true ? nil : stage }
 
     public func tags(_ field: Field) -> [ProfileTag] {
         switch field {
@@ -461,6 +465,15 @@ public struct ProfileBook: Codable, Sendable, Hashable {
         let profile = FamilyProfile(name: name, stage: stage, createdAt: now)
         people.append(profile)
         return profile
+    }
+
+    /// Adds someone by name alone. They may be a child until somebody says which, and that is asked beside their name.
+    @discardableResult
+    public mutating func addByName(_ name: String, now: Date = Date()) throws -> FamilyProfile {
+        var made = try addProfile(named: name, now: now)
+        made.stageIsGuessed = true
+        if let index = people.firstIndex(where: { $0.id == made.id }) { people[index] = made }
+        return made
     }
 
     /// Adds a tag to one of a profile's fields. A tag already there, in any case, is left as it is,

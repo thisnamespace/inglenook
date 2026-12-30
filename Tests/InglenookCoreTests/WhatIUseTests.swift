@@ -270,7 +270,7 @@ struct WhatIUseTests {
     @Test("Ordinary words find the setting they are for", arguments: [
         ("notifications", .briefing), ("notification", .briefing), ("alerts", .briefing), ("email", .emails), ("emails", .emails),
         ("trains", .ways), ("tube", .ways), ("backup", .backup), ("back up", .backup), ("new phone", .backup), ("devices", .backup),
-        ("private chat", .pastConversations), ("history", .pastConversations), ("invite", .people), ("partner", .people), ("kids", .people),
+        ("private chat", .privateChats), ("history", .pastConversations), ("invite", .people), ("partner", .people), ("kids", .people),
         ("alarm", .checkIns), ("tablets", .checkIns), ("keys", .brain), ("api key", .brain), ("budgets", .money), ("bank", .money),
         ("weight", .healthPlan), ("diet", .healthPlan), ("dark mode", .look), ("theme", .look), ("lock when you leave", .lock), ("passcode", .lock),
         ("face id", .lock), ("face id", .moneyLock), ("where I live", .people), ("postcode", .people), ("allergies", .people),
@@ -281,10 +281,29 @@ struct WhatIUseTests {
         #expect(SettingsPlace.find(typed).contains(place), "\(typed)")
     }
 
+    @Test("What people type for the pages and for what isn't a setting", arguments: [
+        ("erase", .privacy), ("delete everything", .privacy), ("reset", .privacy), ("privacy", .privacy), ("keep conversations", .privacy),
+        ("tips", .help), ("help", .help), ("lock now", .lock), ("private chat", .privateChats), ("private chats", .privateChats),
+        ("the board", .screens), ("screens", .screens), ("kitchen screen", .screens), ("iPad", .screens), ("control centre", .screens),
+        ("action button", .screens), ("eats elsewhere", .eatsElsewhere), ("alexa", .addByVoice), ("shared calendar", .calendars),
+        ("whose calendar", .calendars), ("find a time", .findTime), ("share the day", .shareDay), ("crafts", .crafts), ("invite my wife", .people)
+    ] as [(String, SettingsPlace)])
+    func ordinaryWordsForPages(_ typed: String, _ place: SettingsPlace) {
+        #expect(SettingsPlace.find(typed).contains(place), "\(typed)")
+    }
+
+    /// The page of that name comes before one that only has the word.
+    @Test func aPageComesFirstByItsName() {
+        #expect(SettingsPlace.find("private chat").first == .privateChats && !SettingsPlace.find("private chat").contains(.pastConversations))
+        #expect(SettingsPlace.find("screens").first == .screens && SettingsPlace.find("privacy").first == .privacy)
+        // A sheet has no page to push, so the search opens it over itself.
+        #expect(SettingsPlace.allCases.filter { $0.isASheet } == [.whatIUse, .findTime, .shareDay])
+    }
+
     @Test("A source in Connections is found the same way", arguments: [
         ("web", .webSearch), ("google", .gmail), ("email", .mail), ("news", .news), ("trains", .nationalRail), ("bus", .tflStatus), ("capture", .capture),
         ("school letter", .capture), ("invites", .invites), ("camera", .photos), ("barcode", .foodLabels), ("location", .travel), ("weather", .weather),
-        ("smart lights", .homeAssistant), ("text", .messages), ("steps", .healthSteps), ("weight", .healthWeight)
+        ("hide a calendar", .calendar), ("find a time", .calendar), ("read a letter", .capture), ("smart lights", .homeAssistant), ("text", .messages), ("steps", .healthSteps), ("weight", .healthWeight)
     ] as [(String, ConnectorID)])
     func ordinaryWordsForSources(_ typed: String, _ id: ConnectorID) {
         #expect(SettingsPlace.sources(for: typed).contains(id), "\(typed)")

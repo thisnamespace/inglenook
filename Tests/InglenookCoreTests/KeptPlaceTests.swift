@@ -136,6 +136,30 @@ struct KeptPlaceTests {
         #expect(!KeptPlace(savedAt: Self.saved, mealWeek: MealWeekPlace(week: "2027-01-04")).isEmpty)
     }
 
+    /// The one thing that comes back with nothing unsaved: in a shop the phone sleeps and wakes all the time.
+    @Test func theShoppingListComesBackForTwoHours() throws {
+        let place = KeptPlace(savedAt: Self.saved, shoppingAt: Self.saved)
+        #expect(!place.isEmpty && !place.holdsUnsaved && place.listings == ["The shopping list was open"])
+        #expect(place.bringsBackShopping(now: Self.saved.addingTimeInterval(119 * 60)))
+        #expect(!place.bringsBackShopping(now: Self.saved.addingTimeInterval(120 * 60)))
+        #expect(!place.bringsBackShopping(now: Self.saved.addingTimeInterval(-2 * 60 * 60)))
+        #expect(!KeptPlace(savedAt: Self.saved).bringsBackShopping(now: Self.saved))
+        // A time is all that is kept, and it is read back.
+        let data = try JSONEncoder().encode(place)
+        let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(Set(json.keys) == ["savedAt", "shoppingAt"])
+        #expect(try JSONDecoder().decode(KeptPlace.self, from: data) == place)
+    }
+
+    @Test func theShoppingListNeverPutsAwayWhatIsUnsaved() {
+        let now = Self.saved.addingTimeInterval(60 * 60)
+        let kept = KeptPlace(savedAt: now, shoppingAt: now).keeping(Self.everything, now: now)
+        #expect(kept?.form == Self.everything.form && kept?.askDraft == Self.everything.askDraft && kept?.shoppingAt == now)
+        #expect(kept?.savedAt == Self.saved)
+        let typed = KeptPlace(savedAt: now, askDraft: "Is there milk", shoppingAt: now).withoutPrivateChat()
+        #expect(typed.askDraft == nil && typed.bringsBackShopping(now: now))
+    }
+
     @Test func aPlaceKeptByTheFirstVersionStillOpens() throws {
         // As the first version wrote it: Clean up only, with none of the later parts.
         let data = try JSONEncoder().encode(Self.place)

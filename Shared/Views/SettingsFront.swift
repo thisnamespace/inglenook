@@ -37,7 +37,6 @@ struct SettingsView: View {
                 .lookRows()
             }
             .lookPage()
-            .reopensEmailGuide()
             #if DEBUG
             // "-InglenookOpenSetting calendar", for a screenshot of that screen. Test mode only.
             .opensSettingForTest()

@@ -139,8 +139,9 @@ extension AppModel {
         if let shopping = HomeCard.shopping(toBuy: meals.list.items.count { !$0.ticked }) { cards.append(shopping) }
         let bill = homeNextBill(now: now)
         if let bills = HomeCard.bills(next: bill?.due, reminderID: bill?.id, now: now, calendar: calendar) { cards.append(bills) }
-        if extraSupport.has(.sitWithMe) || extraSupport.has(.nowView) || (extraSupport.has(.roughDay) && !roughDayProposal(now: now).isEmpty) {
-            cards.append(HomeCard(.part(.support), .canWait, reason: "You have Extra support on."))
+        let isSitting = SitWithMeSession.shared.phase != .idle
+        if isSitting || extraSupport.has(.sitWithMe) || extraSupport.has(.nowView) || (extraSupport.has(.roughDay) && !roughDayProposal(now: now).isEmpty) {
+            cards.append(.support(isSitting: isSitting))
         }
         return cards
     }

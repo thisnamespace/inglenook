@@ -3,7 +3,8 @@ import SwiftUI
 
 // Break this down, and what's on my mind (Extra support). Both work with no brain: you write the steps, and
 // plain code takes a rush of words apart (`TaskSplitter`). With a brain chosen it can draft them instead,
-// each waiting for a tap. What is typed is in memory only and goes with the sheet.
+// each waiting for a tap. What is typed is in memory only and goes with the sheet, which asks before it closes on
+// something typed. A lock keeps none of it.
 
 /// Reminders made from what was sorted here: each a title you left ticked, written the way To do's own form
 /// writes one, on your tap.
@@ -106,7 +107,7 @@ struct BreakDownSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(.close)
+            .wayOut(askingAbout: words)
         }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 480)
@@ -174,7 +175,7 @@ struct BrainDumpSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .wayOut(.close)
+            .wayOut(askingAbout: words)
         }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 480)
