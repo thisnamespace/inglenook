@@ -39,6 +39,21 @@ import Testing
         for screen in [Bool?.none, true, false] { #expect(!AwayJob.isWaitedFor(stillOpen: false, screen: screen, isAway: false)) }
     }
 
+    /// Looking again, and Carry on, go the way the first look does: only while Inglenook is open, and never past a spending
+    /// limit without asking.
+    @Test func lookingAgainAsksAsTheFirstLookDid() throws {
+        let job = try OutsideClearingSourceTests.source("Shared/Model/AppModel+CollectionJob.swift")
+        let may = try #require(OutsideClearingSourceTests.body(of: "func mayLookUp(", in: job))
+        let locked = try #require(may.range(of: "guard state == .unlocked else")), asks = try #require(may.range(of: "try await agreeCost("))
+        #expect(locked.lowerBound < asks.lowerBound && may.contains("job.isPaused = true"))
+        let first = try #require(OutsideClearingSourceTests.body(of: "private func runCollectionJob(", in: job))
+        #expect(first.contains("guard await mayLookUp("))
+        let choices = try OutsideClearingSourceTests.source("Shared/Model/AppModel+CollectionChoices.swift")
+        let again = try #require(OutsideClearingSourceTests.body(of: "func lookAgain(", in: choices))
+        let agreed = try #require(again.range(of: "guard await self.mayLookUp(")), looks = try #require(again.range(of: "await self.findForJob("))
+        #expect(agreed.lowerBound < looks.lowerBound)
+    }
+
     // MARK: Locked, with no more than the work needs
 
     /// Which things may be looked up is worked out at the lock, and only their ids stay for it.

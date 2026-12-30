@@ -279,23 +279,38 @@ extension AppModel {
     /// Still the one, and Inglenook open or the job carried on without it.
     func isCurrent(_ run: Int) -> Bool { collectionJob.run == run && collectionJobGoesOn }
 
+    /// Before a job looks for this many things, the first time and each time it looks again. False when it goes no
+    /// further: it has paused for a lock, or says why with whatever it had found.
+    /// - Parameter things: how many to search the web for. Nil when there is nothing left to search for, so nothing to agree.
+    func mayLookUp(_ things: Int?, run: Int) async -> Bool {
+        let job = collectionJob
+        guard isCurrent(run) else { return false }
+        // Its turn came after a lock: what it may cost is agreed with the person here, so it waits for them.
+        guard state == .unlocked else {
+            job.isPaused = true
+            return false
+        }
+        // Many searches, so roughly what it will cost is said first when that is more than one question may.
+        guard let things, webSearchProblem == nil else { return true }
+        do {
+            try await agreeCost(brain(for: .ask), CostEstimate.collection(things: things, upTo: vault.searchLimits.allowance(on: Date())))
+            return isCurrent(run)
+        } catch {
+            guard isCurrent(run) else { return false }
+            guard state == .unlocked else {
+                job.isPaused = true
+                return false
+            }
+            job.note(error.localizedDescription)
+            endLooking()
+            return false
+        }
+    }
+
     private func runCollectionJob(_ collection: ItemCollection, run: Int) async {
         let job = collectionJob
-        // Its turn came after a lock: what it may cost is agreed with the person here, so it waits for them.
-        guard state == .unlocked else { return job.isPaused = true }
-        // Many searches, so roughly what it will cost is said first when that is more than one question may.
-        if webSearchProblem == nil {
-            do {
-                let things = job.kind == .fix ? collection.items.count : collection.items.count { $0.picture == nil }
-                try await agreeCost(brain(for: .ask), CostEstimate.collection(things: things, upTo: vault.searchLimits.allowance(on: Date())))
-            } catch {
-                guard isCurrent(run) else { return }
-                job.isPaused = state != .unlocked
-                job.stage = .stopped(error.localizedDescription)
-                return
-            }
-            guard isCurrent(run) else { return }
-        }
+        let things = job.kind == .fix ? collection.items.count : collection.items.count { $0.picture == nil }
+        guard await mayLookUp(things, run: run) else { return }
         switch job.kind {
         case .fix: await findRange(of: collection, run: run)
         case .pictures(let only): job.review = CollectionReview(picturesFor: collection, only: only)

@@ -98,8 +98,12 @@ extension AppModel {
         job.given = given
         // Worked out now, so that no name or place of the family's is held to do it with.
         let isClear = vault.productWordsAreClear(), collection = vault.collections.collections.first { $0.id == job.collectionID }
-        let items: [(id: CollectionItem.ID, name: String, code: ProductCode?)] = job.review.map { $0.rows.map { ($0.id, $0.name, $0.code) } }
-            ?? collection.map { $0.items.map { ($0.id, $0.name, $0.code) } } ?? []
+        let items: [(id: CollectionItem.ID, name: String, code: ProductCode?)]
+        if let rows = job.review?.rows {
+            items = rows.map { ($0.id, $0.name, $0.code) }
+        } else {
+            items = collection?.items.map { ($0.id, $0.name, $0.code) } ?? []
+        }
         job.clearNames = CollectionSearch.ClearNames(range: collection.flatMap { CollectionSearch.range(of: $0, isClear: isClear) }, items, isClear: isClear)
         job.pictures = job.pictures.mapValues { $0.held(open: false) }
         job.choicePictures = job.choicePictures.mapValues { $0.held(open: false) }
