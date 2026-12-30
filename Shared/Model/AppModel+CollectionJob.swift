@@ -421,7 +421,10 @@ extension AppModel {
 
     /// Whether a thing's name may be looked up: not when it has somebody's name, a contact detail or a place of the
     /// family's own in it (`Vault.productWordsAreClear`). They go as they are or not at all (rule 8).
-    var collectionWordsAreClear: (String) -> Bool { state == .unlocked ? vault.productWordsAreClear() : { _ in false } }
+    var collectionWordsAreClear: (String) -> Bool {
+        guard state == .unlocked else { return { _ in false } }
+        return vault.productWordsAreClear()
+    }
 
     /// The range's name, when it may be looked up. Locked, as it was found to be at the lock.
     func rangeToLookUp(of collection: ItemCollection) -> String? {

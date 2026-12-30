@@ -316,7 +316,8 @@ import Testing
         for file in try RepositoryRulesTests.swiftFiles(in: ["Shared", "Widget", "Watch", "WatchWidget", "ShareExtension"]) {
             #expect(!file.source.contains("NSUserActivity") && !file.source.contains("CSSearchable"), "\(file.path)")
             let mayName = ["AppModel", "PrivateChat", "AskView", "HomeTalk", "WhatWasSent"].contains { file.path.contains($0) }
-            if !mayName { #expect(!file.source.contains("privateChat"), "\(file.path)") }
+            // The page of settings about them, `privateChats`, may be found from anywhere: it holds none.
+            if !mayName { #expect(!file.source.replacingOccurrences(of: "privateChats", with: "").contains("privateChat"), "\(file.path)") }
         }
     }
 }
