@@ -1848,7 +1848,7 @@ struct LedgerView: View {
     @State private var confirmClear = false
 
     var body: some View {
-        let ledger = model.vault.ledger
+        let ledger = SendLog.shown(model.vault.ledger, moneyLocked: model.moneyIsLocked)
         List {
             if ledger.isEmpty {
                 EmptyState(title: "Nothing sent", systemImage: "checkmark.shield",

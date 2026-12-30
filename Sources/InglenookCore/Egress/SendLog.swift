@@ -39,6 +39,20 @@ public enum SendLog {
     /// How long the words of a web search are kept on their line.
     public static let searchTextDays = 30
 
+    /// The lines as the Sent log shows them. While money is locked, a site asked for a place's logo isn't named,
+    /// since it says where somebody spends: the line stays, and its name comes back once money is open.
+    public static func shown(_ ledger: [EgressRecord], moneyLocked: Bool) -> [EgressRecord] {
+        guard moneyLocked else { return ledger }
+        return ledger.map { record in
+            guard record.sources.contains(.placeLogos), record.host != PlaceLogos.host else { return record }
+            var covered = record
+            covered.host = placeSite
+            return covered
+        }
+    }
+
+    static let placeSite = "A place\u{2019}s own site"
+
     /// "Answered", "Refused", "No answer: it timed out", said under each line.
     public static func outcomeText(_ record: EgressRecord, now: Date = Date()) -> String {
         if let tallies = record.tallies { return outcomeText(tallies, now: now) }

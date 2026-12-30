@@ -180,4 +180,16 @@ struct PlaceLogosTests {
         let old = try JSONDecoder().decode(PlaceLooks.self, from: Data(#"{"byPlace":{"quayside gifts":{"symbol":"star.fill","colour":"teal"}},"usesPhotos":false}"#.utf8))
         #expect(old.lookedFor.isEmpty && old.byPlace.count == 1)
     }
+
+    /// A site asked for a logo says where somebody spends, so the Sent log names it only while money is open.
+    @Test func theSentLogNamesASiteOnlyWhileMoneyIsOpen() {
+        let site = EgressRecord(host: "quayside.example", purpose: PlaceLogos.fetchPurpose, sources: [.placeLogos], bytesSent: 0)
+        let claude = EgressRecord(host: PlaceLogos.host, purpose: PlaceLogos.purpose, sources: [.placeLogos], bytesSent: 40)
+        let other = EgressRecord(host: "harbour.example", purpose: "Page", sources: [.productPictures], bytesSent: 0)
+        let ledger = [site, claude, other]
+        #expect(SendLog.shown(ledger, moneyLocked: false).map(\.host) == ledger.map(\.host))
+        let covered = SendLog.shown(ledger, moneyLocked: true)
+        #expect(covered.map(\.host) == [SendLog.placeSite, PlaceLogos.host, "harbour.example"])
+        #expect(covered.map(\.purpose) == ledger.map(\.purpose) && covered.map(\.id) == ledger.map(\.id))
+    }
 }
