@@ -138,7 +138,8 @@ extension AppModel {
         let session = recipePages, book = session.book, mark = openMark
         let job = AwayResult(kind: .recipes, name: book.isEmpty ? "A cookery book" : book, again: .screen)
         Task {
-            _ = try? await keepGoing(job, steps: taking.count, { [weak self] step -> Int in
+            // Its sheet takes each page as it is read, until a lock.
+            _ = try? await keepGoing(job, steps: taking.count, for: AwayWatch(), { [weak self] step -> Int in
                 var count = 0
                 for (index, photo) in taking.enumerated() {
                     session.isReading(index + 1, of: taking.count, in: turn)

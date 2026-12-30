@@ -522,6 +522,10 @@ final class AppModel {
     var toDoShowsOverdue = false
     /// When Inglenook left the foreground with a grace before locking, on a clock that can't be set back.
     @ObservationIgnored private var leftForegroundAt: ContinuousClock.Instant?
+    /// Locks once the grace is up, since what goes on when Inglenook is left keeps it running (`AwayWork`).
+    @ObservationIgnored private var locksLater: Task<Void, Never>?
+    /// Inglenook has been left and its lock isn't due yet. Nothing is changed by itself meanwhile.
+    var isAway: Bool { leftForegroundAt != nil }
     /// Money while its own lock is open (`AppModel+Money.swift`). In memory only.
     var moneyOpen: OpenMoney?
     @ObservationIgnored var moneyCloses: Task<Void, Never>?
@@ -639,6 +643,7 @@ final class AppModel {
                 // passcode screen can look like leaving, and Inglenook would ask again and again.
                 unlockedWhileAway = true
                 leftForegroundAt = ContinuousClock.now
+                lockWhenTimeIsUp()
             }
             moveKeysIntoVault()
             // One profile is always you on this device: "Me" until the person renames it or picks
@@ -697,7 +702,9 @@ final class AppModel {
         #endif
         closeMoney()
         companyLogoShelf.clear()
+        locksLater?.cancel()
         leftForegroundAt = nil
+        unlockedWhileAway = false
         deletedEvent = nil
         deletedReminder = nil
         deletedProfile = nil
@@ -885,7 +892,21 @@ final class AppModel {
         AnswerSpeaker.shared.stop()
         // A yes on coming back isn't for what was asked before.
         liveOffer?.isCutShort = true
-        if leftForegroundAt == nil { leftForegroundAt = ContinuousClock.now }
+        if leftForegroundAt == nil {
+            leftForegroundAt = ContinuousClock.now
+            lockWhenTimeIsUp()
+        }
+    }
+
+    /// Locks at the end of the grace if nobody has come back. Asleep by then, coming back locks it (`cameToForeground`).
+    private func lockWhenTimeIsUp() {
+        let grace = vault.app.lockAfter.locksItself(justUnlocked: unlockedWhileAway)
+        locksLater?.cancel()
+        locksLater = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(grace))
+            guard !Task.isCancelled, let self, self.isAway else { return }
+            self.lock()
+        }
     }
 
     /// The app is coming back. Locks if it was away for longer than the grace allows.
@@ -893,12 +914,13 @@ final class AppModel {
         leftWhileUnlocking = false
         guard let left = leftForegroundAt else { return }
         leftForegroundAt = nil
+        locksLater?.cancel()
         guard state == .unlocked else { return }
         let away = (ContinuousClock.now - left) / .seconds(1)
         // Back at once: it was the passcode screen going, not the person.
         if unlockedWhileAway {
             unlockedWhileAway = false
-            if away < 3 { return }
+            if away < LockDelay.passcodeScreen { return }
         }
         if vault.app.lockAfter.mustLock(awayFor: away) {
             lock()
@@ -2994,7 +3016,7 @@ final class AppModel {
         for action in ProposedDate.sorted(actions) {
             // Each action may wait on the one before it.
             guard stillOpen(mark), isSameChat() else { throw LockedMeanwhile() }
-            switch ActionValidator.decide(action, policy: vault.policy, from: proposer) {
+            switch ActionValidator.decide(action, policy: vault.policy, from: proposer).waiting(ifAway: isAway) {
             case .run where skill == nil:
                 do { result.done.append(try await perform(action, from: proposer, by: kind.name).message) } catch { result.refused.append(error.localizedDescription) }
             case .runAndTell where chat == nil:

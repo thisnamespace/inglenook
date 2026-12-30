@@ -33,7 +33,7 @@ extension AppModel {
     /// stops with `LockedMeanwhile`, and its row says so.
     /// - Parameters:
     ///   - brain: the brain it asks, which is asked one thing at a time. Nil for plain code.
-    ///   - screen: who waits for it.
+    ///   - screen: who waits for it. With none, what is found once Inglenook has been left is on Home.
     ///   - found: what to keep of it when nobody was waiting any more.
     /// - Returns: what it found, or nil when it finished away and is on Home.
     func keepGoing<Found: Sendable>(_ job: AwayResult, asking brain: BrainKind? = nil, steps: Int = 1, for screen: AwayWatch? = nil,
@@ -41,7 +41,7 @@ extension AppModel {
                                     found: @escaping @MainActor (Found) -> AwayResult) async throws -> Found? {
         let mark = openMark
         // Read when the work ends: whoever asked may have gone by then.
-        func isWaitedFor() -> Bool { stillOpen(mark) && screen?.isHere != false }
+        func isWaitedFor() -> Bool { AwayJob.isWaitedFor(stillOpen: stillOpen(mark), screen: screen?.isHere, isAway: isAway) }
         var running: Task<Found, Error>?
         let began = await awayWork.begin(job, lane: brain?.rawValue, total: steps) { running?.cancel() }
         guard began else {
