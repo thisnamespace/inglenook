@@ -70,8 +70,8 @@ struct AskSheet: View {
         .onAppear { if !model.pending.isEmpty { detent = .large } }
         #endif
         // While this is up, it shows the consent sheet and the distress card: one request, one sheet. The
-        // box has the button that ends the conversation.
-        .talksInFront(hasTalkButton: true)
+        // box has the button that ends the conversation, and a page opened from it has the sheet's bar.
+        .talksInFront()
     }
 }
 

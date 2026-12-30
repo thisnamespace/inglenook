@@ -250,13 +250,8 @@ struct ConversationShelfFamilyTests {
         await phones.syncAlex()
         var alexShelf = ConversationShelf()
         alexShelf.receive(from: try #require(phones.alex.replica), keep: .forever, now: Self.now)
-        let found = alexShelf.pickUp("What about that Vortex cordless hoover?", names: []) { _ in true }
-        guard case .offer = found else { Issue.record("Expected an offer, got \(found)"); return }
-        // The same words in a conversation of Alex's own carry on.
-        var own = ConversationShelf()
-        own.add(Self.thread([("Which cordless hoover should we get?", "The Vortex cordless hoover is light and quiet.")]),
-                keep: .forever, now: Self.now)
-        let ownFound = own.pickUp("What about that Vortex cordless hoover?", names: []) { _ in true }
-        guard case .carryOn = ownFound else { Issue.record("Expected to carry on, got \(ownFound)"); return }
+        // Offered under the answer, for a tap. What another adult's brain said never goes to this one by itself.
+        #expect(alexShelf.pickUp("What about that Vortex cordless hoover?", names: []) == alexShelf.listed.first?.id)
+        #expect(alexShelf.listed.count == 1)
     }
 }

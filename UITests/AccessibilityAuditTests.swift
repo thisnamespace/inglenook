@@ -1908,6 +1908,36 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// One control for talking (30 Dec 2026): home, To do and the Board while an answer is read, Settings with the
+    /// tile, the offer to split a long conversation, and a look through the calendar, at both sizes.
+    @MainActor
+    func testOneBarAndConversationsPassTheAudit() throws {
+        var findings: [String] = []
+        let home = ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedSpeaking"]
+        let ask = ["-InglenookOpenTab", "Ask"]
+        let screens: [(name: String, arguments: [String])] = [
+            ("Home while it speaks", home), ("To do while it speaks", home + ["-InglenookOpenTab", "To do"]),
+            ("The Board while it speaks", home + ["-InglenookOpenTab", "Board"]), ("Settings while it speaks", home + ["-InglenookOpenTab", "Settings"]),
+            ("The offer to split", ["-InglenookSeedLongThread"] + ask),
+            ("A look through the calendar", ["-InglenookSeedCalendarCheck", "-InglenookSaysToTalk", "Can you fix my calendar?"] + ask),
+            ("A tidy calendar", ["-InglenookSeedCalendarCheck", "-InglenookSeedQuiet", "-InglenookSaysToTalk", "Any clashes?"] + ask)
+        ]
+        for screen in screens {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode"] + screen.arguments
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launchEnvironment["InglenookUITestBrain"] = "scripted"
+                app.launch()
+                settle(app)
+                if screen.name.hasPrefix("Settings") { closeSidebarOverContent(app) }
+                try auditAtLargeText(app, screen.name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Collections as pictures (29 Dec 2026): the shelf, one collection, a thing in it, and the shop's look-up.
     @MainActor
     func testCollectionsPassTheAudit() throws {

@@ -99,7 +99,7 @@ struct DistressSourceTests {
         let send = try #require(OutsideClearingSourceTests.body(of: "private func send()", in: ask))
         #expect(send.contains("sendUnlessDistressed(text)"))
         #expect(!send.contains("Task { await model.say(text) }\n    }"))
-        #expect(ask.contains("sendUnlessDistressed(typed) { Task { await model.say(prompt, feature: .breakDown"))
+        #expect(ask.contains("sendUnlessDistressed(typed) { Task { await model.say(prompt, from: .reply, feature: .breakDown"))
         #expect(ask.contains("sendUnlessDistressed(words, spoken: true) { model.sayAloud(words) }"))
         // Someone talking with the phone down hears it, in words that name the numbers.
         #expect(ask.contains("if spoken { AnswerSpeaker.shared.speak(DistressCard.aloud"))
@@ -136,11 +136,11 @@ struct DistressSourceTests {
     /// sheet to come up, or by the screens under them all.
     @Test func whateverIsInFrontShowsTheCardAndTheConsentSheetOnce() throws {
         let home = try Self.source("Shared/Views/HomeTalk.swift")
-        #expect(home.contains("isSheet ? talk.sheets.last == id : talk.sheets.isEmpty"))
+        #expect(home.contains("isSheet ? talk.layers.sheets.last == id : talk.layers.sheets.isEmpty"))
         #expect(home.contains("get: { isInFront ? talk.distressCard : nil }, set: { if isInFront { talk.distressCard = $0 } }"))
         #expect(home.contains("cloudConsentSheet(for: .ask, model: model, when: isInFront)"))
         // A sheet that has gone gives the card back to what is under it.
-        #expect(home.contains(".onDisappear { talk.sheets.removeAll { $0 == id } }"))
+        #expect(home.contains(".onDisappear { if isSheet { talk.layers.sheetWent(id) } }"))
         #expect(home.components(separatedBy: "DistressCardView(").count == 2)
         // Over everything that is only there unlocked, so gone with a lock.
         #expect(try Self.source("Shared/InglenookApp.swift").contains("unlocked().modifier(TalksInThisWindow())"))

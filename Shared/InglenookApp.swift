@@ -376,13 +376,13 @@ private struct WindowTabs: View {
         .reopensKeptForm()
         .focusedSceneValue(\.selectedTab, selection)
         .focusedSceneValue(\.findRequest, $findRequest)
-        // The speaking mark floats above every tab while an answer is read aloud.
+        // The speaking mark, on a screen with no bar of its own to say how a conversation stands.
         .overlay(alignment: .topTrailing) {
             SpeakingMarkOverlay(openAsk: openConversation)
         }
         #if os(iOS)
-        // A hands-free conversation carries on from any tab, like a call, with a bar to end it.
-        .handsFreeCall(openAsk: openConversation)
+        // A hands-free conversation carries on from any tab, like a call.
+        .handsFreeCall()
         #endif
         // Siri handed over an event to add: show Ask, which picks it up.
         .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in

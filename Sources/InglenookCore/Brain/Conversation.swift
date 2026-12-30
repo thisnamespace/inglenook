@@ -101,6 +101,21 @@ public struct Conversation: Codable, Sendable, Equatable {
         return copy
     }
 
+    /// Only the turns at these places, still with the brain and access they belong to (`ThreadSplit`).
+    func taking(_ places: [Int]) -> Conversation {
+        var copy = self
+        copy.turns = places.filter(turns.indices.contains).map { turns[$0] }
+        return copy
+    }
+
+    /// Several parts of one conversation as one again, in this order. Parts that belong to different brains
+    /// or access can't be one: the last of them is what a brain may still be sent.
+    static func joining(_ parts: [Conversation]) -> Conversation {
+        guard var whole = parts.last(where: { !$0.isEmpty }) else { return Conversation() }
+        whole.turns = parts.filter { $0.brain == whole.brain && $0.policy == whole.policy }.flatMap(\.turns)
+        return whole
+    }
+
     /// The same turns with these words, one for each turn: what the shield made of them.
     func withTexts(_ texts: [String]) -> Conversation {
         guard texts.count == turns.count else { return Conversation() }

@@ -1469,4 +1469,107 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(find(text(containing: "Family walks: 4 of 5")), "The Board has no line for it.")
         snap("The Board with the family's total")
     }
+
+    // MARK: One control for talking, and conversations of their own (30 Dec 2026)
+
+    /// While an answer is read aloud on home, To do and the Board, the bar at the foot says so and stops it, and
+    /// nothing floats over them. Settings has no bar, so the tile is there, with a Stop of its own.
+    @MainActor
+    func testNothingFloatsOverHomeWhileItSpeaks() throws {
+        try launch(brain: .scripted, arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedSpeaking"])
+        let talk = app.buttons["home-talk"].firstMatch
+        let mark = app.descendants(matching: .any).matching(identifier: "speaking-mark").firstMatch
+        for tab in ["Home", "To do", "Board"] {
+            if tab != "Home" { open(tab) }
+            // An iPad has the conversation beside the day, with its own Stop reading.
+            if tab == "Home", UIDevice.current.userInterfaceIdiom == .pad {
+                XCTAssertTrue(app.buttons["Stop reading aloud"].firstMatch.waitForExistence(timeout: 8), "Home says nothing while it speaks.")
+            } else {
+                XCTAssertTrue(talk.waitForExistence(timeout: 8), "\(tab) has no bar.")
+                XCTAssertTrue(app.buttons["Stop reading aloud"].firstMatch.waitForExistence(timeout: 5), "\(tab)'s bar doesn't stop it.")
+            }
+            XCTAssertFalse(mark.exists, "The tile floats over \(tab).")
+            snap("\(tab) while it speaks")
+        }
+        open("Settings")
+        XCTAssertTrue(mark.waitForExistence(timeout: 5), "Settings has no way to stop it.")
+        XCTAssertFalse(talk.exists)
+        snap("Settings while it speaks")
+        app.buttons["speaking-mark-stop"].firstMatch.tap()
+        open("Board")
+        let quiet = NSPredicate(format: "label == %@", "Talk to Inglenook")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: quiet, object: talk)], timeout: 5), .completed,
+                       "The tile's Stop didn't stop it.")
+    }
+
+    /// Said to Talk an hour after the last message, a question starts a conversation of its own. The change that
+    /// was waiting is still there to confirm, and the old one is in Past conversations.
+    @MainActor
+    func testTalkAnHourLaterStartsANewConversation() throws {
+        try launch(brain: .scripted, script: ["bins": ["reply": "The bins go out on Tuesday."]],
+                   arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedAskThread", "-InglenookAskThreadAge", "60",
+                               "-InglenookSaysToTalk", "When do the bins go out?"])
+        let said = answer("The bins go out on Tuesday."), conversation = app.buttons["home-conversation"].firstMatch
+        // Answered out loud, the day may still be on show, with the words one tap away.
+        if !said.waitForExistence(timeout: 8), conversation.exists { conversation.tap() }
+        XCTAssertTrue(said.waitForExistence(timeout: 10), "What was said wasn't answered.")
+        XCTAssertFalse(text(containing: "Is there anything to buy before Saturday?").exists, "It went in the old conversation.")
+        XCTAssertTrue(find(text(containing: "Add event: Vet for Pip")), "The change that was waiting has gone.")
+        snap("A conversation of its own")
+        app.buttons["Past conversations"].firstMatch.tap()
+        XCTAssertTrue(button(startingWith: "What's on this week?").waitForExistence(timeout: 5), "The old one isn't in Past conversations.")
+        snap("The old one in Past conversations")
+    }
+
+    /// One long conversation from before: split where hours passed, every question kept, and undone.
+    @MainActor
+    func testALongConversationIsSplitAndJoined() throws {
+        try launch(brain: .scripted, arguments: ["-InglenookSeedLongThread", "-InglenookOpenTab", "Ask"])
+        let split = app.buttons["split-thread"].firstMatch
+        XCTAssertTrue(split.waitForExistence(timeout: 8) || find(split), "Splitting isn't offered.")
+        snap("Split into separate conversations?")
+        split.tap()
+        XCTAssertTrue(text(containing: "Split into 3 conversations").waitForExistence(timeout: 5), "It wasn't split in three.")
+        app.buttons["Past conversations"].firstMatch.tap()
+        for title in ["What colour goes with a slate blue hall?", "Ideas for Ella's class picnic?", "How do you clean a fish tank?"] {
+            XCTAssertTrue(button(startingWith: title).waitForExistence(timeout: 5), "\(title) isn't a conversation of its own.")
+        }
+        snap("Three conversations")
+        app.buttons["split-undo"].firstMatch.tap()
+        XCTAssertTrue(button(startingWith: "How do you clean a fish tank?").waitForNonExistence(timeout: 5), "Undo didn't join them.")
+        goBack()
+        XCTAssertTrue(text(containing: "How do you clean a fish tank?").waitForExistence(timeout: 5), "The conversation isn't back as it was.")
+    }
+
+    /// "Can you fix my calendar?" is answered from the calendar itself: what is doubled, what clashes, and Hide.
+    @MainActor
+    func testTheCalendarIsLookedThrough() throws {
+        try launch(brain: .scripted, arguments: ["-InglenookSeedCalendarCheck", "-InglenookOpenTab", "Ask"])
+        type("Can you fix my calendar? There's lots of clashes and duplicate calendars. What do I need to do??", into: growingField)
+        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
+        XCTAssertTrue(text(containing: "Two calendars hold the same 2 events: Family (iCloud) and Family (Google). Hide one?")
+            .waitForExistence(timeout: 10), "The doubled calendar isn't named.")
+        XCTAssertTrue(text(containing: "One clash").exists, "The clash isn't said.")
+        XCTAssertFalse(app.buttons["Open Tidy"].exists, "Tidy is offered with nothing for it to do.")
+        snap("What is wrong with the calendar")
+        let hide = app.buttons["calendar-check-hide"].firstMatch
+        XCTAssertTrue(find(hide), "There is no button to hide one.")
+        hide.tap()
+        let show = app.buttons["calendar-check-show"].firstMatch
+        XCTAssertTrue(show.waitForExistence(timeout: 5), "It wasn't hidden.")
+        snap("One calendar hidden")
+        show.tap()
+        XCTAssertTrue(hide.waitForExistence(timeout: 5), "It didn't come back.")
+    }
+
+    /// With nothing wrong it says what it looked at, and lists nothing.
+    @MainActor
+    func testATidyCalendarSaysWhatWasLookedAt() throws {
+        try launch(brain: .scripted, arguments: ["-InglenookSeedCalendarCheck", "-InglenookSeedQuiet", "-InglenookOpenTab", "Ask"])
+        type("Any clashes?", into: growingField)
+        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
+        XCTAssertTrue(text(containing: "Nothing overlaps. I looked at 2 events in 1 calendar").waitForExistence(timeout: 10),
+                      "It doesn't say what it looked at.")
+        snap("Nothing wrong with the calendar")
+    }
 }

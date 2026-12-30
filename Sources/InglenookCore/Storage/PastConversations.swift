@@ -29,6 +29,8 @@ public struct PastConversation: Codable, Sendable, Equatable, Identifiable {
     public var keepAsked: Bool
     /// Set once it is shared with the family, by this phone or another (stage 3): it lists under Family.
     public var family: FamilyShelfMark?
+    /// Set on each part of one long conversation that was split (`ThreadSplit`), so they can be joined again.
+    public var split: SplitMark?
 
     public init(id: UUID = UUID(), thread: KeptThread, pinned: Bool = false) {
         self.id = id
@@ -37,7 +39,7 @@ public struct PastConversation: Codable, Sendable, Equatable, Identifiable {
         self.keepAsked = false
     }
 
-    enum CodingKeys: String, CodingKey { case id, thread, pinned, openedAt, deletedAt, tidiedAs, keepAsked, family }
+    enum CodingKeys: String, CodingKey { case id, thread, pinned, openedAt, deletedAt, tidiedAs, keepAsked, family, split }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -49,6 +51,7 @@ public struct PastConversation: Codable, Sendable, Equatable, Identifiable {
         tidiedAs = try? c.decodeIfPresent(StaleKind.self, forKey: .tidiedAs)
         keepAsked = (try? c.decodeIfPresent(Bool.self, forKey: .keepAsked)) ?? false
         family = try? c.decodeIfPresent(FamilyShelfMark.self, forKey: .family)
+        split = try? c.decodeIfPresent(SplitMark.self, forKey: .split)
     }
 
     /// Which list it is on.
@@ -57,11 +60,14 @@ public struct PastConversation: Codable, Sendable, Equatable, Identifiable {
     /// When it was last of use: its last message, or when it was last opened again.
     public var lastUsed: Date { max(thread.touchedAt, openedAt ?? .distantPast) }
 
-    /// The first thing asked, with the names put back.
+    /// What its time runs from: when it was last of use, or when it was split off a longer one. A part from
+    /// weeks ago was kept as long as the whole was, so splitting deletes nothing.
+    var keptFrom: Date { max(lastUsed, split?.at ?? .distantPast) }
+
+    /// The first thing asked, short, with the names put back.
     public var title: String {
-        let first = thread.named().exchanges.first.map { $0.pasted ? $0.reply : $0.question } ?? ""
-        let line = first.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
-        return line.isEmpty ? "Conversation" : String(line.prefix(120))
+        let title = ConversationTitle.of(thread.named().exchanges.first.map { $0.pasted ? $0.reply : $0.question } ?? "")
+        return title.isEmpty ? "Conversation" : title
     }
 
     /// Whether anything asked or answered in it holds every one of these words.
@@ -92,7 +98,7 @@ public enum StaleKind: String, Codable, CodingKeyRepresentable, Sendable, CaseIt
 
     public static func of(_ conversation: PastConversation, now: Date) -> StaleKind? {
         guard !conversation.pinned, !conversation.keepAsked, conversation.deletedAt == nil else { return nil }
-        let days = now.timeIntervalSince(conversation.lastUsed) / 86_400
+        let days = now.timeIntervalSince(conversation.keptFrom) / 86_400
         let turns = conversation.thread.exchanges
         let changed = turns.contains { !$0.done.isEmpty }
         if days >= 7, turns.count <= 1, !changed { return .quickQuestion }
@@ -212,15 +218,17 @@ public struct ConversationShelf: Codable, Sendable, Equatable {
     /// The one opened again in Ask, so going back to the list changes it and doesn't add another.
     public private(set) var openID: UUID?
     public var tidying = ConversationTidying()
-    /// Whether a question about something talked about before carries on from it (`pickUp`).
+    /// Whether a question about something talked about before offers to carry on from it (`pickUp`).
     public var picksUp = true
+    /// Splitting one long conversation was offered, and answered. It is offered once.
+    public var splitAsked = false
     /// The family's shared conversations already taken in here, so one deleted here doesn't come back.
     /// Only ids the family still holds a record for are kept.
     var familyTaken: Set<UUID> = []
 
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case all, openID, tidying, picksUp, familyTaken }
+    enum CodingKeys: String, CodingKey { case all, openID, tidying, picksUp, splitAsked, familyTaken }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -228,6 +236,7 @@ public struct ConversationShelf: Codable, Sendable, Equatable {
         openID = try? c.decodeIfPresent(UUID.self, forKey: .openID)
         tidying = (try? c.decodeIfPresent(ConversationTidying.self, forKey: .tidying)) ?? ConversationTidying()
         picksUp = (try? c.decodeIfPresent(Bool.self, forKey: .picksUp)) ?? true
+        splitAsked = (try? c.decodeIfPresent(Bool.self, forKey: .splitAsked)) ?? false
         familyTaken = (try? c.decodeIfPresent(Set<UUID>.self, forKey: .familyTaken)) ?? []
     }
 
@@ -310,23 +319,28 @@ public struct ConversationShelf: Codable, Sendable, Equatable {
 
     // MARK: To and from Ask
 
-    /// Puts the conversation in Ask on the list, as a new one starts. Its waiting changes don't come.
-    public mutating func add(_ thread: KeptThread, keep: ConversationKeep, now: Date) {
+    /// Puts the conversation in Ask on the list, as a new one starts. Its waiting changes don't come. Returns
+    /// which it is there, or nil when it isn't kept.
+    @discardableResult
+    public mutating func add(_ thread: KeptThread, keep: ConversationKeep, now: Date) -> UUID? {
         defer { openID = nil }
         var turns = thread
         turns.pending = []
         turns.handedOver = nil
-        guard keep != .untilLock, !turns.exchanges.isEmpty else { return }
+        guard keep != .untilLock, !turns.exchanges.isEmpty else { return nil }
+        var added = PastConversation(thread: turns)
         if let openID, let index = all.firstIndex(where: { $0.id == openID }) {
             all[index].thread = turns
+            added = all[index]
         } else {
-            all.append(PastConversation(thread: turns))
+            all.append(added)
         }
         purge(keep: keep, now: now)
         while all.filter({ $0.deletedAt == nil }).count > Self.most,
               let oldest = all.indices.filter({ all[$0].deletedAt == nil && !all[$0].pinned }).min(by: { all[$0].lastUsed < all[$1].lastUsed }) {
             all[oldest].deletedAt = now
         }
+        return conversation(added.id)?.deletedAt == nil ? conversation(added.id)?.id : nil
     }
 
     /// Opens one again: its thread, for Ask to put back. Nil once it has gone.
@@ -403,7 +417,7 @@ public struct ConversationShelf: Codable, Sendable, Equatable {
             if let deletedAt = conversation.deletedAt {
                 guard now.timeIntervalSince(deletedAt) < Self.deletedFor else { return false }
             }
-            return conversation.pinned || !keep.expired(touchedAt: conversation.lastUsed, now: now)
+            return conversation.pinned || !keep.expired(touchedAt: conversation.keptFrom, now: now)
         }
     }
 

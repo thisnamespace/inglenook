@@ -93,8 +93,8 @@ struct MarkPlacementTests {
     let layout = MarkLayout(width: 393, height: 759, clearTop: 96, clearBottom: 120)
 
     @Test func restsTwelvePointsInAndClearOfTheBars() {
-        #expect(layout.centre(of: .topTrailing) == MarkPoint(x: 393 - 12 - 42, y: 96 + 12 + 54))
-        #expect(layout.centre(of: .bottomLeading) == MarkPoint(x: 12 + 42, y: 759 - 120 - 12 - 54))
+        #expect(layout.centre(of: .topTrailing) == MarkPoint(x: 393 - 12 - 42, y: 96 + 12 + 76))
+        #expect(layout.centre(of: .bottomLeading) == MarkPoint(x: 12 + 42, y: 759 - 120 - 12 - 76))
     }
 
     @Test func snapsToTheNearestCorner() {

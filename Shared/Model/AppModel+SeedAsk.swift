@@ -54,7 +54,15 @@ extension AppModel {
                                       refused: ["Calendars is not set to allow this"], refusedSources: [0: .calendar]))
         }
         if ending == "cloud" { turns = [turns[0], turns[1]] }
-        update { $0.keptThread = KeptThread(touchedAt: now, exchanges: turns) }
+        // "-InglenookAskThreadAge 60": last used an hour ago, for what starts a new conversation.
+        let age = arguments.firstIndex(of: "-InglenookAskThreadAge").flatMap { $0 + 1 < arguments.count ? Double(arguments[$0 + 1]) : nil } ?? 0
+        let touched = now.addingTimeInterval(-age * 60)
+        turns = turns.map { turn in
+            var turn = turn
+            turn.at = touched
+            return turn
+        }
+        update { $0.keptThread = KeptThread(touchedAt: touched, exchanges: turns) }
         restoreKeptThread(now: now)
         guard ending != "cloud" else { return }
         pending.append(PendingAction(id: waiting,
@@ -62,6 +70,29 @@ extension AppModel {
                                                             arguments: ["title": "Vet for Pip"]),
                                      summary: "Add event: Vet for Pip, Saturday at 10:00",
                                      from: nil))
+    }
+
+    /// "-InglenookSeedLongThread": one conversation with questions from three days, as every one was kept before
+    /// 30 Dec 2026: no turn has a time of its own, and the Sent log has when each went. For the offer to split it.
+    func seedLongThread(now: Date = Date()) {
+        let claude = BrainSettings(kind: .claude)
+        let host = claude.hosts.first ?? ""
+        let asked: [(question: String, reply: String, hoursAgo: Double)] = [
+            ("What colour goes with a slate blue hall?", "A warm white keeps it light, with the slate below the rail.", 72),
+            ("And the skirting?", "The same white, in a tougher finish.", 71.9),
+            ("Ideas for Ella's class picnic?", "Wraps, fruit skewers and a big tub of popcorn.", 30),
+            ("How do you clean a fish tank?", "A third of the water at a time, and never the filter on the same day.", 2)
+        ]
+        update { vault in
+            for turn in asked {
+                vault.record(EgressRecord(date: now.addingTimeInterval(-turn.hoursAgo * 3600), host: host, purpose: BrainFeature.ask.purpose, sources: [], bytesSent: 900))
+            }
+            vault.keptThread = KeptThread(touchedAt: now.addingTimeInterval(-2 * 3600 + 5), exchanges: asked.map {
+                KeptExchange(question: $0.question, brain: claude, reply: $0.reply, sentTo: host)
+            })
+        }
+        restoreKeptThread(now: now)
+        lookForLongThread()
     }
 }
 #endif

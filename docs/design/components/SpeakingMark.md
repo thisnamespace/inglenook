@@ -1,8 +1,8 @@
 # SpeakingMark
 
-The assistant's only face: the Inglenook mark in a small floating tile, with the ember moving as it speaks. It sits over the app's own screens while an answer is read aloud, the way your own picture sits over a video call.
+The assistant's only face: the Inglenook mark in a small floating tile, with the ember moving as it speaks. It sits over a screen that has no Talk bar of its own, such as Settings, while an answer is read aloud, the way your own picture sits over a video call. On home, To do, the Board and in the conversation the bar or the box does its job, and the tile is never there as well (`TalkControl`; Michael's decision, 30 Dec 2026).
 
-The tile is 84 by 108pt with `radius-md`, filled `mark-ground`, with the arch in `mark-arch` and the ember in `mark-ember`. These three are the same in both themes. In the dark theme a 1px `mark-ring` keeps the tile's edge visible.
+The tile is 84 by 152pt with `radius-md`, filled `mark-ground`, with the arch in `mark-arch` and the ember in `mark-ember`. These three are the same in both themes. In the dark theme a 1px `mark-ring` keeps the tile's edge visible.
 
 Four states:
 
@@ -15,7 +15,7 @@ How it behaves:
 
 - It appears at the top trailing corner when an answer starts to be spoken, and tucks to its tab about two and a half seconds after the voice stops.
 - Drag it anywhere. On release it snaps to the nearest corner, 12pt in from the edges and clear of the navigation bar, the tab bar and the Ask field. It remembers the corner.
-- The chevron hides it at once. Hiding it never stops the voice; the stop control is in the conversation.
+- The chevron hides it at once. Hiding it never stops the voice. Stop, at its foot, ends the conversation or the reading, since there is no bar there to do it.
 - A tap on the tile opens the conversation at the answer being spoken.
 - It shows only inside Inglenook, only while unlocked, and only when reading aloud or hands-free voice is on. It never floats over other apps. While the screen is dimmed during a hands-free conversation, the call screen shows a larger mark instead.
 
@@ -25,7 +25,7 @@ You provide the state and, while speaking, a level from 0 to 1 taken from the de
 - It answers to "Inglenook" and to "Ingle", and to no other name. No greeting and no speech bubble. What is said appears as text in the conversation.
 - It never moves to get attention. With nothing to say it is hidden.
 - With Reduce Motion on, the ember holds still and the state is carried by the caption in the conversation.
-- For VoiceOver it is one element, "Inglenook, speaking", with Hide and Open the conversation as actions. It never takes focus by itself.
+- For VoiceOver the mark is one element, "Inglenook, speaking", with Hide and Open the conversation as actions, and Stop is a button beside it. Neither takes focus by itself.
 - This is the one place the app draws a floating surface of its own, because the system has none for it.
 
 SwiftUI: an `.overlay(alignment: .topTrailing)` on the root view, above the `TabView`. Draw the mark with two `Shape`s, move it with a `DragGesture`, and animate the snap with the system's default spring. Take the level from the audio buffers the speech synthesiser produces. Keep the chosen corner with the app's other settings in the vault, not in `UserDefaults`, since only `LockScreenSettings` may live outside it. On the Mac the same overlay sits inside the window.

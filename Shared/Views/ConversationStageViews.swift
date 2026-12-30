@@ -53,7 +53,7 @@ struct StagePane<Foot: View>: View {
         }
         .sheet(isPresented: $showingToday) {
             // Its own foot has Talk on it.
-            TodayInFull().talksInFront(hasTalkButton: true)
+            TodayInFull().talksInFront()
         }
     }
 

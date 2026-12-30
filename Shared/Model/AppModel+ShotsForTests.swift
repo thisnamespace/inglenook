@@ -20,6 +20,7 @@ extension AppModel {
     ///   through when Inglenook locked. It goes through `restoreKeptPlace`, as an unlock does.
     /// - "-InglenookShowConsent": the sheet before the first send to a cloud brain. Use with
     ///   "-InglenookSeedCloudBrain -InglenookOpenTab Ask".
+    /// - "-InglenookSeedSpeaking" and "-InglenookSaysToTalk": what a simulator with no voice and no microphone can't do.
     func openForScreenshot() async {
         guard isUITest else { return }
         let arguments = ProcessInfo.processInfo.arguments
@@ -33,6 +34,10 @@ extension AppModel {
             AnswerSpeaker.shared.speak("Good morning! Now then, swimming is at half past four, and Pip needs her kit.",
                                        voice: .made(crisp, fallback: nil))
         }
+        // "-InglenookSeedSpeaking": the controls as while an answer is read out, with no sound, until they stop it.
+        if arguments.contains("-InglenookSeedSpeaking") { VoicePresence.shared.startedSpeaking() }
+        // "-InglenookSaysToTalk <words>": as if said to home's Talk button, since a simulator hears nothing.
+        if let flag = arguments.firstIndex(of: "-InglenookSaysToTalk"), flag + 1 < arguments.count { sayAloud(arguments[flag + 1]) }
         // A sheet opened as the tabs appear is sometimes dropped.
         try? await Task.sleep(for: .seconds(0.7))
         if let flag = arguments.firstIndex(of: "-InglenookComeBack"), flag + 1 < arguments.count {

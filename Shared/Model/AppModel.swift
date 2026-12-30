@@ -145,7 +145,7 @@ final class AppModel {
     /// What is being done about the last question, shown while it waits.
     private(set) var askStep: AskStep?
     /// When the last turn of the thread was answered, which is what its time in the vault runs from.
-    @ObservationIgnored private var threadTouchedAt: Date?
+    @ObservationIgnored private(set) var threadTouchedAt: Date?
     /// How long each journey takes, from Apple Maps, by event id. In memory only, cleared on lock:
     /// never written to the vault (rule 6).
     var travelEstimates: [String: TravelEstimate] = [:]
@@ -231,6 +231,10 @@ final class AppModel {
         var instruction: String?
         /// Something asked for about one of the family's collections. In memory only.
         var collection: CollectionTurn?
+        /// What a question about tidying the calendar found (`AppModel+CalendarCheck.swift`). In memory only.
+        var calendarCheck: CalendarCheckTurn?
+        /// When it was asked. Nil for a turn put back from before turns had a time of their own.
+        var at: Date? = Date()
     }
 
     /// The consent sheet waiting for an answer, before the first send to a brain off the device.
@@ -327,7 +331,9 @@ final class AppModel {
             vault = Self.seededOwner(vault)
             if FoodPhotoSeed.isOn { vault = FoodPhotoSeed.vault(vault) }
             if MailSeed.isOn { vault = MailSeed.vault(vault) }
+            if CalendarCheckSeed.isOn { vault = CalendarCheckSeed.vault(vault) }
             if ProcessInfo.processInfo.arguments.contains("-InglenookSeedAskThread") { seedAskThread() }
+            if ProcessInfo.processInfo.arguments.contains("-InglenookSeedLongThread") { seedLongThread() }
             // The first-run list is put away, so the flows start on the Today they were written for,
             // unless a test asks to see it.
             vault.app.setupHidden = !ProcessInfo.processInfo.arguments.contains("-InglenookShowSetup")
@@ -544,6 +550,7 @@ final class AppModel {
             // The conversation in Ask and the changes waiting for a tap, if their time isn't up.
             restoreKeptThread()
             tidyConversations()
+            lookForLongThread()
             logUnloggedSends()
             syncConnector()
             syncDevicesIfOn()
@@ -591,6 +598,7 @@ final class AppModel {
         finishOutbound()
         undone = []
         skillResults = []
+        splitDone = nil
         clearThread()
         shieldReads.clear()
         movement.clear()
@@ -1746,7 +1754,12 @@ final class AppModel {
     /// What you said in a hands-free conversation, once you paused. Read out, and dropped at once if you
     /// say "stop" or tap. Anything else you say meanwhile waits for the end of it (`Interruption`).
     func sayAloud(_ words: String) {
-        spokenTurn = Task { await say(words, spoken: true) }
+        #if os(iOS)
+        let way = HandsFreeCall.shared.way
+        #else
+        let way = ThreadWay.talk
+        #endif
+        spokenTurn = Task { await say(words, from: way, spoken: true) }
         #if os(iOS)
         HandsFreeCall.shared.cutOff = { [weak self] in self?.dropSpokenTurn() }
         #endif
@@ -1761,6 +1774,8 @@ final class AppModel {
     /// One turn of the conversation in Ask: the earlier turns go with the question, if the brain
     /// and access haven't changed since they were said.
     /// - Parameters:
+    ///   - way: how the question came, which with the time since the last message says whether it carries on
+    ///     in the open conversation or starts a new one (`ThreadStart`).
     ///   - feature: which feature asked, for its brain: Ask, or Break this down, a check-in
     ///     suggestion or meal ideas handed to Ask.
     ///   - brain: a brain the user tapped after the feature's own couldn't answer. Used for this
@@ -1769,16 +1784,17 @@ final class AppModel {
     ///   - handedOver: the words came from Siri or a Shortcut, not from typing or speaking in Ask.
     ///     A Shortcut can pass any text, so every change that turn proposes waits for a tap,
     ///     whatever the approval choices say (rules 4 and 10).
-    func say(_ question: String, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
+    func say(_ question: String, from way: ThreadWay = .sameConversation, feature: BrainFeature = .ask, using brain: BrainSettings? = nil,
              spoken: Bool = false, handedOver: Bool = false, picksUp: Bool = true) async {
         let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         let settings = brain ?? self.brain(for: feature)
         // "Hey Mary, what's on?" is a question for the assistant, not about someone called Mary.
         let asked = AssistantName.removingAddress(from: text, name: vault.app.assistantName)
-        // A question about something talked about before carries on from there. Not one from Siri or a
+        startThread(from: way, question: text, feature: feature, handedOver: handedOver)
+        // A question about something talked about before offers to carry on from there. Not one from Siri or a
         // Shortcut, which could be anyone's words.
-        if picksUp, feature == .ask, brain == nil, !handedOver, exchanges.isEmpty { pickUpThread(for: asked, brain: settings) }
+        if picksUp, feature == .ask, brain == nil, !handedOver, exchanges.isEmpty, leftBehind == nil { pickUpThread(for: asked) }
         // An instruction Inglenook wrote around a few words shows as those words. The brain gets all of it.
         let shown = ShownAsk.short(text)
         let exchange = Exchange(question: shown, feature: feature, handedOver: handedOver, brain: settings, instruction: shown == text ? nil : text)
@@ -1804,6 +1820,8 @@ final class AppModel {
         }
         // Pictures for a collection, or putting one right: a job here, never a web search or a brain's guess.
         if feature == .ask, brain == nil, !handedOver, answerCollection(asked, exchange: exchange.id, spoken: spoken) { return }
+        // "Can you fix my calendar?", "Any clashes?": looked for here, over three months, where a brain sees a week.
+        if feature == .ask, brain == nil, !handedOver, await answerCalendarCheck(asked, exchange: exchange.id, spoken: spoken) { return }
         // Something to change at home, read by plain code against the home's own names: no brain is told them. A
         // light goes straight away, and a lock only ever waits on a card.
         if feature == .ask, brain == nil, await answerHome(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
@@ -1871,7 +1889,7 @@ final class AppModel {
     func answer(_ id: Exchange.ID, reply: String, web: WebTurn?, weather: WeatherTurn? = nil, sentTo: String? = nil,
                 diary: DiaryQuestion? = nil, showing items: [ContextItem] = [], plainly: Bool = false,
                 movement: MovementQuestion? = nil, fromMail: Bool = false,
-                proposed: [PendingAction.ID] = [], collection: CollectionTurn? = nil) {
+                proposed: [PendingAction.ID] = [], collection: CollectionTurn? = nil, calendarCheck: CalendarCheckTurn? = nil) {
         guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
         var result = AskResult(reply: reply)
         result.sentTo = sentTo
@@ -1887,6 +1905,7 @@ final class AppModel {
         exchanges[index].web = web
         exchanges[index].weather = weather
         exchanges[index].collection = collection
+        exchanges[index].calendarCheck = calendarCheck
         doing(nil)
         threadTouchedAt = Date()
     }
@@ -1905,7 +1924,7 @@ final class AppModel {
         if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.follow(words, of: id, voice: vault.voice) }
     }
 
-    /// Says on screen, and on the hands-free bar, what is being done.
+    /// Says on screen, and on the dimmed call screen, what is being done.
     func doing(_ step: AskStep?) {
         askStep = step
         VoicePresence.shared.doing = step?.words
@@ -1954,16 +1973,20 @@ final class AppModel {
 
     /// Starts Ask afresh: the thread goes on the list of past conversations, for as long as Settings
     /// says, or with "Until Inglenook locks" is dropped (Michael's decision, 26 Dec 2026). Changes still
-    /// waiting for a tap stay, and stay kept.
-    func newConversation(now: Date = Date()) {
+    /// waiting for a tap stay, and stay kept. Returns the past conversation it became, if it is kept.
+    @discardableResult
+    func newConversation(now: Date = Date()) -> PastConversation.ID? {
         let thread = exchanges.isEmpty ? nil : packKeptThread(now: now)
         clearThread()
-        guard state == .unlocked, thread != nil || vault.keptThread != nil || vault.conversations.openID != nil else { return }
+        guard state == .unlocked, thread != nil || vault.keptThread != nil || vault.conversations.openID != nil else { return nil }
         let left = packKeptThread(now: now)
+        var kept: PastConversation.ID?
         update {
-            if let thread { $0.conversations.add(thread, keep: $0.app.keepConversations, now: now) } else { $0.conversations.closeOpen(deleting: false) }
+            if let thread { kept = $0.conversations.add(thread, keep: $0.app.keepConversations, now: now) } else { $0.conversations.closeOpen(deleting: false) }
             $0.keptThread = left
         }
+        lookForLongThread()
+        return kept
     }
 
     // MARK: Past conversations (`ConversationShelf`)
@@ -1978,56 +2001,36 @@ final class AppModel {
         threadTouchedAt = now
     }
 
-    /// The earlier conversation this one was picked up from, or could be, for Ask to say so.
+    /// The earlier conversation this one could be picked up from, for Ask to offer.
     struct PickedUp: Equatable {
         let id: PastConversation.ID
         let title: String
         let lastUsed: Date
-        /// The question that led to it, to ask again on its own or in the other conversation.
+        /// The question that led to it, to ask again in the other conversation.
         let question: String
-        /// True once Ask has carried on in it. False while it is only offered.
-        let carriedOn: Bool
     }
 
-    private func pickUpThread(for question: String, brain: BrainSettings, now: Date = Date()) {
+    private func pickUpThread(for question: String) {
         guard vault.conversations.picksUp,
               OwnAnswers.answer(question, gifts: vault.gifts, collections: vault.collections, profiles: vault.profiles, aloud: false) == nil else { return }
-        let policy = vault.policy
-        let found = vault.conversations.pickUp(question, names: vault.people + vault.profiles.people.map(\.name)) {
-            !$0.thread.conversation.history(brain: brain.kind, policy: policy).isEmpty
-        }
-        func past(_ id: PastConversation.ID, carriedOn: Bool) -> PickedUp? {
-            vault.conversations.listed.first { $0.id == id }
-                .map { PickedUp(id: id, title: $0.title, lastUsed: $0.lastUsed, question: question, carriedOn: carriedOn) }
-        }
-        switch found {
-        case .none: break
-        case .offer(let id): pickedUp = past(id, carriedOn: false)
-        case .carryOn(let id):
-            let picked = past(id, carriedOn: true)
-            openConversation(id, now: now)
-            pickedUp = picked
-        }
-    }
-
-    /// "Start a new one": the question is asked again on its own, and the earlier conversation is left
-    /// as it was before it was picked up.
-    func startAfreshInstead() async {
-        guard let picked = pickedUp, picked.carriedOn else { return }
-        leaveThread()
-        await say(picked.question, picksUp: false)
+        guard let id = vault.conversations.pickUp(question, names: vault.people + vault.profiles.people.map(\.name)) else { return }
+        pickedUp = vault.conversations.listed.first { $0.id == id }
+            .map { PickedUp(id: id, title: $0.title, lastUsed: $0.lastUsed, question: question) }
     }
 
     /// "Carry on from it": the question is asked again in the earlier conversation.
     func carryOnInstead() async {
-        guard let picked = pickedUp, !picked.carriedOn else { return }
+        guard let picked = pickedUp else { return }
         leaveThread()
         openConversation(picked.id)
         await say(picked.question, picksUp: false)
     }
 
-    /// Takes the thread out of Ask without putting it on the list, or changing the one it came from.
-    private func leaveThread() {
+    /// Takes the thread out of Ask without putting it on the list, or changing the one it came from. What its
+    /// answers proposed goes with it, as the question is about to be asked again.
+    func leaveThread() {
+        let proposed = Set(exchanges.flatMap { $0.result?.proposed ?? [] })
+        pending.removeAll { proposed.contains($0.id) }
         clearThread()
         let left = packKeptThread()
         update {
@@ -2061,6 +2064,8 @@ final class AppModel {
         threadSawOthers = false
         lastCleanSearch = nil
         pickedUp = nil
+        leftBehind = nil
+        splitOffer = nil
         threadTouchedAt = nil
         handedOverLabels = [:]
     }
@@ -2080,7 +2085,7 @@ final class AppModel {
                                 sentTo: result.sentTo, proposed: result.proposed, sawOthers: result.sawOthers,
                                 refusedSources: result.refusedSources.isEmpty ? nil : result.refusedSources,
                                 // Something from an email is left out of what is kept, as Health's figures are.
-                                sawHealth: result.sawHealth || result.sawMail)
+                                sawHealth: result.sawHealth || result.sawMail, at: exchange.at)
         }
         let waiting = pending.map {
             KeptPending(id: $0.id, action: $0.action, summary: $0.summary, from: $0.from, proposer: $0.proposer, by: $0.by)
@@ -2122,7 +2127,7 @@ final class AppModel {
                      result: AskResult(reply: turn.reply, done: turn.done, refused: turn.refused,
                                        refusedSources: turn.refusedSources ?? [:], sentTo: turn.sentTo,
                                        proposed: turn.proposed, sawOthers: turn.sawOthers),
-                     pasted: turn.pasted)
+                     pasted: turn.pasted, at: turn.at)
         }
         threadSawOthers = kept.sawOthers
         threadTouchedAt = kept.touchedAt
@@ -2170,6 +2175,12 @@ final class AppModel {
     }
 
     var pickedUp: PickedUp?
+
+    /// The conversation a reply left behind, the one long conversation there is to split, and the split just
+    /// made (`AppModel+Threads.swift`). In memory only.
+    var leftBehind: LeftBehind?
+    var splitOffer: SplitOffer?
+    var splitDone: SplitDone?
 
     /// Past conversations tidying cleared away by itself at this unlock, until it has been seen.
     var tidiedConversations: [PastConversation.ID] = []
@@ -2531,7 +2542,7 @@ final class AppModel {
         let items = await context(for: question).items
         guard stillOpen(mark) else { return nil }
         let made = try await Handover.make(question: question, conversation: conversation, context: items, policy: vault.policy,
-                                           shield: vault.appShield(), questionTyped: last.feature == .ask && !last.handedOver,
+                                           shield: vault.appShield(showsSources: true), questionTyped: last.feature == .ask && !last.handedOver,
                                            model: shieldStep)
         guard stillOpen(mark) else { return nil }
         return made
@@ -3278,7 +3289,7 @@ final class AppModel {
     func connectorSnapshot(days: Int) async -> ConnectorSnapshot? {
         guard state == .unlocked else { return nil }
         let policy = vault.policy
-        var snapshot = ConnectorSnapshot(enabled: vault.localConnectorEnabled, policy: policy, shield: vault.appShield())
+        var snapshot = ConnectorSnapshot(enabled: vault.localConnectorEnabled, policy: policy, shield: vault.appShield(showsSources: true))
         guard snapshot.enabled else { return snapshot }
         // Not read is not free: the connector says so rather than "No events".
         if !sources.calendarAllowed { snapshot.unreadable.insert(.calendar) }

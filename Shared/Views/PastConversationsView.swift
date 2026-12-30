@@ -42,6 +42,7 @@ struct PastConversationsView: View {
                 }
                 .lookRows()
             }
+            if query.isEmpty { SplitThreadRows() }
             if !suggested.isEmpty {
                 Section {
                     Text("\(suggested.count) old conversations look finished with.")
@@ -72,7 +73,7 @@ struct PastConversationsView: View {
                     set: { mode in model.update { $0.conversations.tidying.mode = mode } })) {
                     ForEach(TidyMode.allCases) { Text($0.label).tag($0) }
                 }
-                Toggle("Carry on where we left off", isOn: Binding(
+                Toggle("Offer to carry on an earlier one", isOn: Binding(
                     get: { shelf.picksUp },
                     set: { on in model.update { $0.conversations.picksUp = on } }))
                 if !shelf.recentlyDeleted.isEmpty {
@@ -130,6 +131,9 @@ struct PastConversationsView: View {
                 .swipeActions(edge: .leading) { pin(conversation) }
                 .contextMenu {
                     pin(conversation)
+                    if let split = conversation.split, model.vault.conversations.partsLeft(with: conversation.id) > 1 {
+                        Button("Put its parts back together", systemImage: "arrow.triangle.merge") { model.joinConversations(split.whole) }
+                    }
                     if conversation.family == nil, model.maySharePastConversations {
                         Button("Share with the family", systemImage: "person.2") {
                             if let check = model.familyConversationCheck(conversation.id) {
@@ -375,24 +379,16 @@ struct TidiedNotice: View {
     }
 }
 
-/// In Ask: the earlier conversation this question carried on from, or the one it could, with the way
-/// to do the other. See `AppModel.PickedUp`.
+/// In Ask: the earlier conversation this question seems to go back to, with the way into it. See `AppModel.PickedUp`.
 struct PickedUpRows: View {
     @Environment(AppModel.self) private var model
     let picked: AppModel.PickedUp
-    let thinking: Bool
 
     var body: some View {
         let when = picked.lastUsed.formatted(.dateTime.weekday(.wide).day().month(.wide))
         Section {
-            Text(picked.carriedOn ? "Carrying on from \(when): \u{201C}\(picked.title)\u{201D}"
-                : "You asked about this on \(when): \u{201C}\(picked.title)\u{201D}")
-            Button(picked.carriedOn ? "Start a new one" : "Carry on from it") {
-                Task {
-                    if picked.carriedOn { await model.startAfreshInstead() } else { await model.carryOnInstead() }
-                }
-            }
-            .disabled(thinking)
+            Text("You asked about this on \(when): \u{201C}\(picked.title)\u{201D}")
+            Button("Carry on from it") { Task { await model.carryOnInstead() } }
         }
         .lookRows()
     }

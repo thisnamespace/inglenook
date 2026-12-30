@@ -81,7 +81,7 @@ struct AskPage: View {
             IntentInbox.shared.pendingPhrase = nil
             if model.brainAvailable {
                 // Siri or a Shortcut wrote the phrase, so whatever it leads to waits for your Confirm.
-                Task { await model.say("Add this to the calendar: \(phrase)", handedOver: true) }
+                Task { await model.say("Add this to the calendar: \(phrase)", from: .handedOver, handedOver: true) }
             } else {
                 quickAdd(phrase)
             }
@@ -92,10 +92,10 @@ struct AskPage: View {
         .onChange(of: IntentInbox.shared.pendingAsk, initial: true) { _, ask in
             guard !overAnotherScreen, let ask else { return }
             IntentInbox.shared.pendingAsk = nil
-            // The speaking mark or the hands-free bar brought the conversation forward: nothing to ask.
+            // The speaking mark brought the conversation forward: nothing to ask.
             if ask == .onlyOpens { return }
             if model.brainAvailable(for: ask.feature) {
-                Task { await model.say(ask.prompt, feature: ask.feature, handedOver: true) }
+                Task { await model.say(ask.prompt, from: .handedOver, feature: ask.feature, handedOver: true) }
             }
         }
         // "Talk to Inglenook" with no AI model, or on a Mac with no mic button: nothing to start.
@@ -224,7 +224,7 @@ struct ConversationThread: View {
                     }
                 }
 
-                if let picked = model.pickedUp, picked.carriedOn { PickedUpRows(picked: picked, thinking: thinking) }
+                if let left = model.leftBehind, model.exchanges.count == 1 { LeftBehindRows(left: left, thinking: thinking) }
 
                 ForEach(model.exchanges) { exchange in
                     // The turn itself: your words on one side, the answer on the other.
@@ -282,7 +282,10 @@ struct ConversationThread: View {
                     .lookRows()
                 }
 
-                if let picked = model.pickedUp, !picked.carriedOn, !thinking { PickedUpRows(picked: picked, thinking: thinking) }
+                if let picked = model.pickedUp, model.exchanges.count == 1, !thinking { PickedUpRows(picked: picked) }
+
+                // Offered once, where the long one is, or where there is nothing else to read.
+                if !thinking, model.splitOffer?.id == nil || model.exchanges.isEmpty { SplitThreadRows() }
 
                 if !model.exchanges.isEmpty {
                     // An answer has its badge, and what was sent is behind it (`AnswerBadge`). A turn that
@@ -344,7 +347,7 @@ struct ConversationThread: View {
                     Button {
                         let typed = question
                         question = ""
-                        sendUnlessDistressed(typed) { Task { await model.say(prompt, feature: .breakDown, handedOver: true) } }
+                        sendUnlessDistressed(typed) { Task { await model.say(prompt, from: .reply, feature: .breakDown, handedOver: true) } }
                     } label: {
                         Label("Sort into tasks", systemImage: "list.bullet")
                     }
@@ -373,6 +376,8 @@ struct ConversationThread: View {
                 confirmed = []
                 withAnimation { scrollToNewest(proxy) }
             }
+            // A new conversation of one question can take the place of another of one.
+            .onChange(of: model.exchanges.first?.id) { _, _ in confirmed = [] }
             .onChange(of: thinking) { _, _ in
                 withAnimation { scrollToNewest(proxy) }
             }
@@ -507,7 +512,7 @@ struct ConversationThread: View {
 
     /// True when a turn has rows to show under its bubbles.
     private func hasRows(under exchange: AppModel.Exchange) -> Bool {
-        if !exchange.pasted, let shortcut = AskShortcut.match(exchange.question),
+        if !exchange.pasted, exchange.calendarCheck == nil, let shortcut = AskShortcut.match(exchange.question),
            shortcut.isAvailable(policy: model.vault.policy) { return true }
         if !exchange.pasted, FreeTimeRow.time(of: exchange, model: model) != nil { return true }
         guard let result = exchange.result else {
@@ -516,6 +521,7 @@ struct ConversationThread: View {
         if let weather = exchange.weather, weather.isOff || weather.offersHome || result.sentTo == ConnectorManifest.appleWeatherDestination { return true }
         if let web = exchange.web, web.waits || web.isHeldBack || !web.results.isEmpty || web.answer != nil { return true }
         if exchange.collection != nil { return true }
+        if let check = exchange.calendarCheck { return CalendarCheckRows.hasAny(check) }
         if exchange.web == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id { return true }
         return !result.done.isEmpty || !result.doneForYou.isEmpty || !result.refused.isEmpty || !result.mentions.isEmpty
             || result.proposedSkills > 0
@@ -524,8 +530,9 @@ struct ConversationThread: View {
 
     @ViewBuilder private func rows(under exchange: AppModel.Exchange) -> some View {
         if !exchange.pasted {
-            // A screen of Inglenook's own that does this, if the question asks for one.
-            AskShortcutRow(question: exchange.question)
+            // A screen of Inglenook's own that does this, if the question asks for one. A look through the
+            // calendar offers Tidy itself, and only when it has something to do there.
+            if exchange.calendarCheck == nil { AskShortcutRow(question: exchange.question) }
             FreeTimeRow(exchange: exchange)
         }
         if let weather = exchange.weather { WeatherTurnRows(exchange: exchange, turn: weather, disabled: thinking) }
@@ -534,6 +541,7 @@ struct ConversationThread: View {
             WebTurnRows(exchange: exchange, turn: web, disabled: thinking)
         }
         if let collection = exchange.collection { CollectionTurnRows(exchange: exchange, turn: collection, disabled: thinking) }
+        if let check = exchange.calendarCheck { CalendarCheckRows(turn: check) }
         if let result = exchange.result {
             // By position: the same message can come back twice, such as two unusable facts.
             ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
@@ -560,7 +568,7 @@ struct ConversationThread: View {
                 }
             }
             // Web search is on, and the brain answered: the same question can go to the web instead.
-            if exchange.web == nil, exchange.collection == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id {
+            if exchange.web == nil, exchange.collection == nil, exchange.calendarCheck == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id {
                 Button("Search the web") { Task { await model.searchWeb(for: exchange) } }
                     .disabled(thinking)
             }
@@ -608,7 +616,7 @@ struct ConversationThread: View {
         model.askDraftPasted = false
         // The keyboard goes, so the answer and its Confirm and Skip are not behind it.
         typing = false
-        sendUnlessDistressed(text) { Task { await model.say(text, handedOver: pasted) } }
+        sendUnlessDistressed(text) { Task { await model.say(text, from: .reply, handedOver: pasted) } }
     }
 
     /// Sends, unless `DistressCheck` spots the words: clear words about wanting to die, self-harm or not

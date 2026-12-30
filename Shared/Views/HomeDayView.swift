@@ -64,6 +64,7 @@ struct HomeDayView: View {
             .frame(maxWidth: .infinity)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .fadesUnderHeader()
         .background(Brand.page.ignoresSafeArea())
         // Moves the countdown along, and what is on, while it is on screen.
         .task {
