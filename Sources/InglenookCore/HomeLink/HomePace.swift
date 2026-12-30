@@ -17,8 +17,8 @@ public struct HomePace: Sendable {
     /// for, and that leaves room for a lock, a garage door or the alarm.
     static func most(_ kind: HomeLinkKind) -> Int {
         switch kind {
-        case .fridge, .changes, .steps, .spoken: 40
-        case .things, .control, .automations, .charts, .visitors: 60
+        case .fridge, .changes, .steps, .spoken, .logos: 40
+        case .things, .control, .automations, .charts, .visitors, .abilities, .run: 60
         case .ready, .secure, .link, .leave: 90
         }
     }
@@ -26,8 +26,8 @@ public struct HomePace: Sendable {
     /// True for what may go a little later. A change someone asked for never goes long after they asked.
     public static func mayWait(_ kind: HomeLinkKind) -> Bool {
         switch kind {
-        case .fridge, .changes, .steps, .spoken: true
-        case .things, .control, .automations, .charts, .visitors, .ready, .secure, .link, .leave: false
+        case .fridge, .changes, .steps, .spoken, .logos: true
+        case .things, .control, .automations, .charts, .visitors, .abilities, .run, .ready, .secure, .link, .leave: false
         }
     }
 

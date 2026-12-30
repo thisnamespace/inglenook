@@ -152,6 +152,8 @@ public struct HomeLinkState: Codable, Sendable, Equatable {
     /// What was asked aloud at home, for this adult to look back on. Here, so that Unlink deletes it, and no copy or other
     /// device gets it, as with the rest of the link.
     public var spoken = SpokenAtHome()
+    /// What the home's abilities were said yes to, and what was learned from them. Here, so that Unlink deletes it all.
+    public var abilities = HomeAbilityBook()
 
     /// The events, meals and parts the home last answered for, as a fingerprint.
     var digest: String?
@@ -173,7 +175,7 @@ public struct HomeLinkState: Codable, Sendable, Equatable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case phone, keys, home, address, away, name, linkedAt, choices, counter, lastSent, isRefused, heardYes, spoken, digest, chores, shopping, cursor, handled
+        case phone, keys, home, address, away, name, linkedAt, choices, counter, lastSent, isRefused, heardYes, spoken, abilities, digest, chores, shopping, cursor, handled
     }
 
     /// Without its keys or its address there is no link. Anything else missing only means more is sent again.
@@ -192,6 +194,7 @@ public struct HomeLinkState: Codable, Sendable, Equatable {
         isRefused = (try? c.decodeIfPresent(Bool.self, forKey: .isRefused)) ?? false
         heardYes = (try? c.decodeIfPresent(Bool.self, forKey: .heardYes)) ?? false
         spoken = (try? c.decodeIfPresent(SpokenAtHome.self, forKey: .spoken)) ?? SpokenAtHome()
+        abilities = (try? c.decodeIfPresent(HomeAbilityBook.self, forKey: .abilities)) ?? HomeAbilityBook()
         digest = try? c.decodeIfPresent(String.self, forKey: .digest)
         chores = (try? c.decodeIfPresent(HomeLinkMarks.self, forKey: .chores)) ?? HomeLinkMarks()
         shopping = (try? c.decodeIfPresent(HomeLinkMarks.self, forKey: .shopping)) ?? HomeLinkMarks()
@@ -402,9 +405,11 @@ extension Vault {
 
     /// Deletes the keys, the address and everything kept about the home.
     public mutating func forgetHomeLink() {
+        forgetHomeRoutines()
         homeLink = nil
         policy.set(.off, for: .homeLink)
         policy.set(.off, for: .homeControl)
+        policy.set(.off, for: .homeAbilities)
     }
 
     /// Ticks lines on the shopping list that were ticked off at home. Never removed, as an outside list's aren't.
