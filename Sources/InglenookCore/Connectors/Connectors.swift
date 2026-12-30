@@ -38,6 +38,10 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case foodPhotos
     /// One checked photo of the fridge, cupboard or freezer at a time to Claude, on the user's own key (30 Dec 2026).
     case fridgePhotos
+    /// One person's own list of books and what they thought of them, for a question about it (30 Dec 2026).
+    case myBooks
+    /// Open Library, for a book's author, year, pages and series, by its ISBN or its title and author (30 Dec 2026).
+    case bookDetails
     /// Web search through the brain chosen for Ask, when it is Claude, ChatGPT or Gemini on the
     /// user's own key, with the privacy shield (25 Dec 2026).
     case webSearch
@@ -231,6 +235,20 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             // As for a food photo: one host, a guard of its own (`Vault.fridgePhotoGuard`), and no brain is shown it.
             hosts: [FoodPhotoAsk.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
+            id: .myBooks, name: "My books",
+            reads: "The books you've logged and what you thought of them, only for a question about your books that Inglenook can't answer by itself. A book marked Only me, as each is to start with, is never shown to a brain off this device",
+            writes: "Nothing. No brain can add to your books or change one",
+            // Kept in the vault, so no host. Only a brain on the user's own key may be given any, and only what isn't
+            // Only me (`BookBrief`, `ContextGate`). Mac apps, Private Cloud Compute, Ollama and the Claude app never are.
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none,
+            ownKeyMaxCloudVisibility: .full, maxAccess: .read),
+        ConnectorManifest(
+            id: .bookDetails, name: "Book details",
+            reads: "Nothing of yours but the one book you tap Look up on: its ISBN, or its title and author if it has none. Never whether you've read it, your stars or what you thought",
+            writes: "In the vault, with that book: the author, year, pages and series you choose to use",
+            // One host, asked about one book at a time. What comes back is four details, never a picture (`BookLookUp`).
+            hosts: [BookLookUp.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+        ConnectorManifest(
             id: .webSearch, name: "Web search",
             reads: "Nothing of yours. What you ask to look up, in the conversation, hands-free or in a skill, cleaned on this device first: names become \"a 9-year-old who likes swimming\", and addresses, postcodes, phone numbers, emails, dates of birth and account numbers are taken out",
             writes: "In the Sent log, the exact text of each search and the kinds of detail taken out, kept for 30 days",
@@ -314,7 +332,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .ownDevices, name: "Your devices",
-            reads: "The parts of the vault your own devices keep in step, as each of them sends them: memory, skills (each arrives as a proposal for your yes), profiles, whose calendar or list is whose, calendars hidden and who owns an event, Only me, check-ins, Sit with me sessions, stars and stickers, family aims, days out, bills, meals, gift ideas, wish lists, collections, and your settings for voice, look, travel, the week, the briefing and nudges",
+            reads: "The parts of the vault your own devices keep in step, as each of them sends them: memory, skills (each arrives as a proposal for your yes), profiles, whose calendar or list is whose, calendars hidden and who owns an event, Only me, check-ins, Sit with me sessions, stars and stickers, family aims, days out, bills, meals, gift ideas, wish lists, your books, collections, and your settings for voice, look, travel, the week, the briefing and nudges",
             writes: "Those parts, sealed on this device with a key only your approved devices hold, in your own iCloud's private database. Never your grants, brain choices or keys, the Home Assistant token, the Sent log, conversations, where you were or which profile is you",
             // Sent through iCloud (CloudKit), which iOS runs itself, so there is no host for NetworkGuard.
             // Only sealed records go: Apple sees sizes and times, never the contents. Each sync is a
@@ -411,6 +429,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         if id == .capture && visibility == .full { return "All of it" }
         if id == .meals && visibility == .summary { return "Meal and recipe names, no ingredients" }
         if id == .profiles && visibility == .summary { return "Ages and interests, no names" }
+        if id == .myBooks && visibility == .summary { return "Titles and authors" }
         return visibility.label
     }
 

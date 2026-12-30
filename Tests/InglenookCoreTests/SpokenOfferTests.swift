@@ -122,7 +122,7 @@ import Testing
     @Test func noCardIsConfirmedByAWord() {
         for tool in ToolDescriptor.all { #expect(!OfferKind.of(Self.action(tool.id)).takesWords, "\(tool.id)") }
         #expect(Self.needsTap(.change))
-        #expect(OfferKind.allCases.filter(\.takesWords) == [.goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .planDinner, .shopForDinner, .addQuestion])
+        #expect(OfferKind.allCases.filter(\.takesWords) == [.goBack, .hideCalendar, .splitConversation, .phonesAI, .overLimit, .planDinner, .shopForDinner, .addQuestion, .addBook])
     }
 
     // MARK: Asked out loud

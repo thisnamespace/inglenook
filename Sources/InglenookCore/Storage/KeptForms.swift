@@ -9,6 +9,7 @@ public enum KeptForm: Codable, Sendable, Equatable {
     case event(KeptEvent)
     case reminder(KeptReminder)
     case recipe(KeptRecipe)
+    case book(KeptBook)
 
     /// What Settings, What Inglenook knows says about it.
     public var listing: String {
@@ -19,6 +20,8 @@ public enum KeptForm: Codable, Sendable, Equatable {
             KeptText.line(reminder.existingID == nil ? "A new reminder" : "Changes to a reminder", title: reminder.title)
         case .recipe(let recipe):
             KeptText.line(recipe.recipeID == nil ? "A new recipe" : "Changes to a recipe", title: recipe.title)
+        case .book(let book):
+            KeptText.line(book.bookID == nil ? "A new book" : "Changes to a book", title: book.book.title)
         }
     }
 }
@@ -130,6 +133,18 @@ public struct KeptRecipe: Codable, Sendable, Equatable {
         self.ingredients = ingredients
         self.steps = steps
         self.tags = tags
+        self.book = book
+    }
+}
+
+/// The form for one of someone's own books, as it stood: what they had typed of what they thought, above all.
+public struct KeptBook: Codable, Sendable, Equatable {
+    /// The one being changed. Nil for a new one.
+    public var bookID: UUID?
+    public var book: Book
+
+    public init(bookID: UUID?, book: Book) {
+        self.bookID = bookID
         self.book = book
     }
 }

@@ -62,7 +62,7 @@ enum VaultLoss {
         "moneyMonths": "Monthly totals and budgets", "mail": "Gmail", "homeLink": "Your home",
         "house": "The house",
         "firsts": "Firsts and questions", "nextWeek": "One question a week",
-        "daysThatMatter": "Days that matter",
+        "daysThatMatter": "Days that matter", "books": "My books",
         "emailWatch": "Emails from school and clubs", "mornings": "Headlines and podcasts"
     ]
 

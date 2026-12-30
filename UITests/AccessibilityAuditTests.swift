@@ -2527,6 +2527,28 @@ final class AccessibilityAuditTests: XCTestCase {
         ])
     }
 
+    /// My books (30 Dec 2026): each screen and form with something in it, what is known and both sources, then a list
+    /// just begun and the screen that starts it, at both sizes.
+    @MainActor
+    func testMyBooksPassTheAudit() throws {
+        let seeded = ["-InglenookSeedBooks"], quiet = ["-InglenookSeedBooks", "-InglenookSeedQuiet"]
+        try auditSeeded([
+            ("My books", seeded + ["-InglenookOpenSettings", "books"], true),
+            ("One book", seeded + ["-InglenookOpenSettings", "book"], true),
+            ("A new book", seeded + ["-InglenookOpenSettings", "newbook"], false),
+            ("Books read", seeded + ["-InglenookOpenSettings", "bookshelf"], true),
+            ("Bringing books in", seeded + ["-InglenookOpenSettings", "bookimport"], true),
+            ("Books to look through", seeded + ["-InglenookOpenSettings", "bookimported"], true),
+            ("Who can see the books", seeded + ["-InglenookOpenSettings", "booksettings"], true),
+            ("My books as a source", seeded + ["-InglenookOpenSettings", "mybooks"], true),
+            ("Book details as a source", seeded + ["-InglenookOpenSettings", "bookdetails"], true),
+            ("Known, with books", seeded + ["-InglenookOpenSettings", "knows"], true),
+            ("My books, just begun", quiet + ["-InglenookOpenSettings", "books"], true),
+            ("Books read, none", quiet + ["-InglenookOpenSettings", "bookshelf"], true),
+            ("My books, not started", ["-InglenookOpenSettings", "books"], true)
+        ])
+    }
+
     /// One question a week (30 Dec 2026): its settings on and off, the question, what an answer could become and what
     /// comes in its place, home with each of its two lines, and what is known, at both sizes.
     @MainActor

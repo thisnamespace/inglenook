@@ -108,6 +108,8 @@ extension AppModel {
             reopenSheet = kept.form.map { ReopenedSheet(form: $0) }
         case .recipe(let recipe):
             reopenScreen = .recipe(recipe)
+        case .book:
+            if booksOpen { reopenSheet = kept.form.map { ReopenedSheet(form: $0) } }
         case nil:
             break
         }

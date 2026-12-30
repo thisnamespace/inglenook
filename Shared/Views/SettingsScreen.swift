@@ -42,6 +42,8 @@ enum SettingsScreen: Hashable {
     case stepsTogether
     /// With "-InglenookSeedFirsts" (`FirstsSeed`).
     case firsts, childFirsts, newFirst, lookBack, questions, newQuestion
+    /// With "-InglenookSeedBooks" (`BooksSeed`).
+    case books, book, newBook, bookShelf, bookImport, bookImported, bookSettings
     /// With "-InglenookSeedNextWeek" (`NextWeekSeed`).
     case nextWeek, nextWeekAsk, nextWeekOffers, nextWeekHard
     /// Where you could save, with "-InglenookSeedBills" and "-InglenookSeedMonths".
@@ -145,6 +147,13 @@ enum SettingsScreen: Hashable {
         case "lookback": self = .lookBack
         case "questions": self = .questions
         case "newquestion": self = .newQuestion
+        case "books": self = .books
+        case "book": self = .book
+        case "newbook": self = .newBook
+        case "bookshelf": self = .bookShelf
+        case "bookimport": self = .bookImport
+        case "bookimported": self = .bookImported
+        case "booksettings": self = .bookSettings
         case "nextweek": self = .nextWeek
         case "nextweekask": self = .nextWeekAsk
         case "nextweekoffers": self = .nextWeekOffers
@@ -294,6 +303,13 @@ enum SettingsScreen: Hashable {
         case .lookBack: FirstsShot(part: .lookBack)
         case .questions: QuestionsView(who: nil)
         case .newQuestion: FirstsShot(part: .newQuestion)
+        case .books: BooksView()
+        case .book: BooksShot(part: .book)
+        case .newBook: BooksShot(part: .newBook)
+        case .bookShelf: BookShelfView(shelf: .read)
+        case .bookImport: BooksImportView()
+        case .bookImported: BooksShot(part: .imported)
+        case .bookSettings: BooksSettingsView()
         case .nextWeek: NextWeekSettingsView()
         case .nextWeekAsk: NextWeekShot(words: "")
         case .nextWeekOffers: NextWeekShot(words: "Not having choir on top of the big shop")
