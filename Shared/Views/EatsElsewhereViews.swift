@@ -94,7 +94,7 @@ enum Weekdays {
 }
 
 /// Adds one, or changes it.
-private struct EatsElsewhereEditor: View {
+struct EatsElsewhereEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize

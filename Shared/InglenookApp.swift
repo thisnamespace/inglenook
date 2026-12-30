@@ -469,8 +469,6 @@ private struct WindowTabs: View {
         // A hands-free conversation carries on from any tab, like a call.
         .handsFreeCall()
         #endif
-        // The family's chat, for a tap on its notice, from Family or by name, over whatever is showing.
-        .familyChatSheets()
         // Siri handed over an event to add: show Home, whose conversation picks it up.
         .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in
             if phrase != nil { window.show(.today) }

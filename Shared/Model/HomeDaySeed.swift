@@ -32,7 +32,7 @@ enum HomeDaySeed {
             }
         }
         if hasLearned {
-            vault.meals.list.add(["Milk", "Bread"], reason: .added(by: nil), at: now)
+            _ = vault.meals.list.add(["Milk", "Bread"], reason: .added(by: nil), at: now)
             if let time = HomeTime(now, moment: HomeShot.moment ?? .day, calendar: .current) {
                 for back in [4, 3, 2, 1] {
                     guard let then = Calendar.current.date(byAdding: .day, value: -7 * back, to: now) else { continue }

@@ -474,7 +474,7 @@ struct OutingHistoryView: View {
 }
 
 /// One day out, to add or change.
-private struct OutingForm: View {
+struct OutingForm: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var outing: Outing

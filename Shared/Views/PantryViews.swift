@@ -210,7 +210,7 @@ private struct PantryItemRow: View {
 }
 
 /// Changes one food, or deletes it. Saving says how it is now.
-private struct PantryItemEditor: View {
+struct PantryItemEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     private let item: PantryItem

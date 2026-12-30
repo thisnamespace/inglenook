@@ -175,9 +175,9 @@ struct FoundPeopleSection: View {
             return
         }
         problem = nil
-        let children = children
+        let ticked = children
         model.update { vault in
-            for person in people { try? vault.add(person, stage: children.contains(person.name) ? .child : .adult) }
+            for person in people { try? vault.add(person, stage: ticked.contains(person.name) ? .child : .adult) }
         }
         ticks = []
         Task { await model.refresh() }

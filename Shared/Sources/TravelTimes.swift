@@ -96,7 +96,7 @@ final class LocationFinder: NSObject, CLLocationManagerDelegate {
     func allow() async -> Bool {
         if manager.authorizationStatus == .notDetermined {
             await PermissionPrompt.shared.ask(willShow: true) {
-                await withCheckedContinuation { continuation in
+                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                     authorising.append(continuation)
                     manager.requestWhenInUseAuthorization()
                 }

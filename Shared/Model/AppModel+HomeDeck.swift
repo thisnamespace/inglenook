@@ -73,7 +73,9 @@ extension AppModel {
         let layout = vault.homeLayout, use = vault.whatIUse
         // The day's own events are said by the day, and what comes next by what is coming.
         // So does whatever the sentence at the top is about.
-        let said = Set(((today.events + (today.ahead?.events ?? [])).map(\.id) + [today.headline.eventID].compactMap { $0 }).map { HomeCard.event($0) })
+        var said = Set(today.events.map { HomeCard.event($0.id) })
+        if let ahead = today.ahead { said.formUnion(ahead.events.map { HomeCard.event($0.id) }) }
+        if let id = today.headline.eventID { said.insert(HomeCard.event(id)) }
         let before = last?.keeping { id in
             layout.choice(for: id) != .never && (layout.choice(for: id) == .always || use.uses(anyOf: Self.areas(of: id)))
         }
@@ -273,7 +275,7 @@ extension AppModel {
         guard let old = meals.swappableDinner(on: day), let idea = dinnerToPick(for: day, instead: old, passed: passed.union(meals.picks(of: old))) else { return nil }
         var swap: DinnerSwap?
         setMeals { swap = $0.swapDinner(for: idea) }
-        return swap.map { ($0, idea.pick, MealCheck.allergyMatters(for: [idea.dish], people: mealPeople)) }
+        return swap.map { (swap: $0, picked: idea.pick, needsLabels: MealCheck.allergyMatters(for: [idea.dish], people: mealPeople)) }
     }
 
     func takeBack(_ swap: DinnerSwap) { setMeals { $0.takeBack(swap) } }
