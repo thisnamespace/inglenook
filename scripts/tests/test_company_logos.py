@@ -16,6 +16,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import unittest.mock
 import zlib
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -196,6 +197,35 @@ class LogoTests(unittest.TestCase):
             "https://www.quayside.example:8443/f.png", "file:///etc/hosts", "data:image/png;base64,AA", "http://[bad"]))
         self.assertEqual(self.how(), "none")
         self.assertEqual({address.split("/")[0] for address in self.addresses()}, {"www.quayside.example"})
+
+    def test_only_the_public_internet_is_connected_to(self):
+        for place in ["192.168.1.10", "10.0.0.5", "127.0.0.1", "169.254.1.1", "100.64.0.9", "224.0.0.251", "::1", "fe80::1", "fd00::5", "::ffff:192.168.1.10",
+                      "64:ff9b::c0a8:10a", "nonsense"]:
+            self.assertFalse(logos.is_public(place), place)
+        for place in ["8.8.8.8", "2606:4700:4700::1111", "64:ff9b::808:808"]:
+            self.assertTrue(logos.is_public(place), place)
+
+        def reached(*places):
+            """Where a connection was opened to, for a name that leads to these."""
+            opened = []
+
+            def opens(place, timeout):
+                opened.append(place)
+                raise ConnectionRefusedError()
+
+            found = [(None, None, None, "", (place, 443)) for place in places]
+            with unittest.mock.patch.object(logos.socket, "getaddrinfo", lambda *_, **__: found), \
+                    unittest.mock.patch.object(logos.socket, "create_connection", opens):
+                with self.assertRaises(logos.NoAnswer):
+                    logos.Web(pause=0).once("https://icons.quaypictures.example/i.png", "picture")
+            return opened
+
+        self.assertEqual(reached("192.168.1.10"), [])
+        # One of several is enough to leave it alone.
+        self.assertEqual(reached("8.8.8.8", "10.0.0.5"), [])
+        self.assertEqual(reached(), [])
+        # What was checked is what is connected to, each in turn, and never the name again.
+        self.assertEqual(reached("8.8.8.8", "8.8.4.4"), [("8.8.8.8", 443), ("8.8.4.4", 443)])
 
     def test_the_best_of_several_is_taken(self):
         Pretend.pages["www.quayside.example/"] = page(
