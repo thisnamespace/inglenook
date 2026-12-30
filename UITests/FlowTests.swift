@@ -467,6 +467,58 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(find(text(containing: "a green dinosaur")), "The approved sticker isn't in the list.")
     }
 
+    /// An aim made by hand, refused while it is about eating less, then ticked off, taken back and deleted.
+    @MainActor
+    func testAFamilyAimIsMadeAndTicked() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookOpenSettings", "aims"])
+        XCTAssertTrue(find(text(containing: "No family aims yet")), "The empty screen doesn't say so.")
+        reach(app.buttons["aim-new"].firstMatch)
+        let field = app.textFields["aim-title"].firstMatch.exists ? app.textFields["aim-title"].firstMatch
+                                                                  : app.textViews["aim-title"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "The form didn't open.")
+        type("Eat less", into: field)
+        let save = app.buttons["Save"].firstMatch
+        save.tap()
+        XCTAssertTrue(text(containing: "Family aims stay away from weight").waitForExistence(timeout: 5), "It took an aim about eating less.")
+        snap("An aim that is refused")
+        app.buttons["Cancel"].firstMatch.tap()
+
+        reach(button(startingWith: "Family walks"))
+        XCTAssertTrue(save.waitForExistence(timeout: 5), "An idea doesn't open the form.")
+        save.tap()
+        let row = button(startingWith: "Family walks, 0 of 5")
+        XCTAssertTrue(findAbove(row), "The new aim isn't on the list.")
+        row.tap()
+        reach(app.buttons["aim-tick"].firstMatch)
+        XCTAssertTrue(text(containing: "1 of 5").waitForExistence(timeout: 5), "The tick didn't count.")
+        snap("Counted today")
+        app.buttons["Undo today, Family walks"].firstMatch.tap()
+        XCTAssertTrue(text(containing: "0 of 5").waitForExistence(timeout: 5), "Undo didn't take it back.")
+        reach(app.buttons["Delete this aim"].firstMatch)
+        let confirm = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Deleting doesn't ask first.")
+        confirm.tap()
+        XCTAssertTrue(findAbove(text(containing: "No family aims yet")), "It is still there.")
+    }
+
+    /// Home's card: a walk in Apple Health, invented in test mode, is offered and counts only with a yes. Then the
+    /// Board's one line has the family's total.
+    @MainActor
+    func testAWalkIsOfferedOnHomeAndTheBoardHasTheTotal() throws {
+        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedAims"])
+        XCTAssertTrue(find(button(startingWith: "Family walks, 3 of 5")), "The aim isn't on home.")
+        let yes = app.buttons["aim-offer-yes"].firstMatch
+        XCTAssertTrue(find(yes), "The walk isn't offered.")
+        XCTAssertTrue(text(containing: "You logged a walk").exists)
+        snap("A walk offered on home")
+        yes.tap()
+        XCTAssertTrue(button(startingWith: "Family walks, 4 of 5").waitForExistence(timeout: 5), "A yes didn't count it.")
+        XCTAssertTrue(yes.waitForNonExistence(timeout: 5), "It is offered again.")
+        open("Board")
+        XCTAssertTrue(find(text(containing: "Family walks: 4 of 5")), "The Board has no line for it.")
+        snap("The Board with the family's total")
+    }
+
     /// Calendars on, an event added by hand, changed, then deleted with its second tap.
     @MainActor
     func testAddChangeAndDeleteAnEvent() throws {

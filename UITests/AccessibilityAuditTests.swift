@@ -1813,6 +1813,42 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Family aims (30 Dec 2026): the list, one aim with its tick and its offer, the form, home with its card and
+    /// the Board with its line, at both sizes, then with nothing done yet, and the list with none.
+    @MainActor
+    func testFamilyAimsPassTheAudit() throws {
+        var findings: [String] = []
+        let seeded = ["-InglenookSeedAims"], quiet = ["-InglenookSeedAims", "-InglenookSeedQuiet"]
+        let home = ["-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
+        let screens: [(name: String, arguments: [String], inSettings: Bool)] = [
+            ("Family aims", seeded + ["-InglenookOpenSettings", "aims"], true),
+            ("One aim", seeded + ["-InglenookOpenSettings", "aim"], true),
+            ("A new aim", seeded + ["-InglenookOpenSettings", "newaim"], false),
+            ("Home with aims", seeded + home, false),
+            ("The Board with aims", seeded + ["-InglenookOpenTab", "Board"], false),
+            ("One aim, nothing done yet", quiet + ["-InglenookOpenSettings", "aim"], true),
+            ("Home with an aim, a quiet day", quiet + home, false),
+            ("Family aims, none", ["-InglenookOpenSettings", "aims"], true)
+        ]
+        for screen in screens {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard"] + screen.arguments
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                if screen.inSettings {
+                    if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                    closeSidebarOverContent(app)
+                }
+                settle(app)
+                try auditAtLargeText(app, screen.name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// The home screen's day (29 Dec 2026), with a full day, at both sizes.
     @MainActor
     func testHomeDayPassesTheAudit() throws {

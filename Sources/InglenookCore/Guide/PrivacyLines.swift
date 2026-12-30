@@ -173,5 +173,5 @@ public enum PrivacyLines {
         + "Anything that leaves this device, such as a message, an email, an invite or a Shortcut. "
         + "Anything built from words someone else wrote, such as an email, a capture, a pasted answer or a shared list, and anything a skill or an AI app on the Mac proposes. "
         + "Anything that changes what Inglenook does later by itself, such as a new skill or when a check-in asks. "
-        + "A person AI drafts for People waits too, since a wrong allergy matters, and so does a visit AI puts down."
+        + "A person AI drafts for People waits too, since a wrong allergy matters, and so do a visit AI puts down and a family aim it suggests."
 }

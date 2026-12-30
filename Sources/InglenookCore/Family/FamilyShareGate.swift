@@ -33,19 +33,24 @@ public struct FamilySharingChoices: Codable, Sendable, Hashable {
     /// The children's stickers, themes and paths. Off to start with.
     public var stickers: Bool
 
-    public init(collections: Set<UUID> = [], meals: Bool = false, stickers: Bool = false) {
+    /// Family aims and the days they were done. Off to start with.
+    public var aims: Bool
+
+    public init(collections: Set<UUID> = [], meals: Bool = false, stickers: Bool = false, aims: Bool = false) {
         self.collections = collections
         self.meals = meals
         self.stickers = stickers
+        self.aims = aims
     }
 
-    enum CodingKeys: String, CodingKey { case collections, meals, stickers }
+    enum CodingKeys: String, CodingKey { case collections, meals, stickers, aims }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         collections = try c.decodeIfPresent(Set<UUID>.self, forKey: .collections) ?? []
         meals = try c.decodeIfPresent(Bool.self, forKey: .meals) ?? false
         stickers = try c.decodeIfPresent(Bool.self, forKey: .stickers) ?? false
+        aims = try c.decodeIfPresent(Bool.self, forKey: .aims) ?? false
     }
 
     public static let none = FamilySharingChoices()
@@ -127,6 +132,19 @@ public enum FamilyShareGate {
                 return aboutSomeonesHealth([child.reward?.name].compactMap { $0 }, members: members)
             case .drawn(let sticker):
                 return aboutSomeonesHealth([sticker.words], members: members)
+            }
+        case .aims(let shared):
+            guard choices.aims else { return .refused("Sharing is off for family aims. Switch it on in Family first.") }
+            switch shared {
+            case .aim(let aim):
+                guard aim.memberIDs.allSatisfy({ byID[$0] != nil }) else { return .refused("They're not in the family.") }
+                // An aim is something to do together, never a health kind, and is refused here if its words are
+                // one: weight and eating less as well as a condition or a figure.
+                if AimSafety.refusal(of: aim.title) != nil { return FamilyRules.mayShare(.health, by: .user) }
+                return aboutSomeonesHealth([aim.title], members: members)
+            case .done:
+                // The aim and the day, with no words in it.
+                break
             }
         case .fact(let fact):
             // Plain code catches the common words; `factNote` says the rest is for the user to keep back.

@@ -19,7 +19,7 @@ import Testing
     }
 
     @Test func nothingTypedAsksNothing() throws {
-        for build in [AskToBuild.person(named: nil), .person(named: "Robin"), .chores(person: nil), .bills] {
+        for build in [AskToBuild.person(named: nil), .person(named: "Robin"), .chores(person: nil), .bills, .aim] {
             #expect(build.prompt(" \n ") == nil)
             #expect(!build.placeholder.isEmpty)
             #expect(try #require(build.prompt(String(repeating: "a", count: 5000))).count < 1200)
@@ -50,7 +50,7 @@ import Testing
     }
 
     @Test func everyArgumentHasAGuidedField() {
-        for id in [BuildTools.person, BuildTools.chore, BuildTools.bill] {
+        for id in [BuildTools.person, BuildTools.chore, BuildTools.bill, AimBuild.tool] {
             for name in ToolDescriptor.descriptor(id)?.arguments.keys.sorted() ?? [] {
                 #expect(GuidedActionFields.names.contains(name), "\(id) has \(name) with no guided field")
             }

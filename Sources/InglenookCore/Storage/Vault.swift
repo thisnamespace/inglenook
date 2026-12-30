@@ -108,6 +108,10 @@ public struct Vault: Codable, Sendable, Equatable {
     /// default, and no brain sees it. Listed in What Inglenook knows (rule 6). Change `stars` through
     /// `setStars`, so the two stay in step.
     public var stickers: StickerBook = .off
+    /// Something to do together, and the days it was done (`AimBook`): one total for the family, never a figure
+    /// for a person or from Apple Health. None on a fresh install, and no brain sees it. Listed in What Inglenook
+    /// knows (rule 6). It travels to a new phone, but not what shows on this one's Board or is offered here.
+    public var aims: AimBook = .empty
     /// Days out: where the family went, who went and how each liked it, and ideas passed over. No
     /// brain sees it. Listed in What Inglenook knows and on each person's page (rule 6).
     public var outings: OutingBook = .empty
@@ -271,7 +275,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case taskTimer, checkInTrials, profiles, travel, weekCycle, stars, meals, keptPlace, keptThread, hiddenCalendars, eventOwners, due, moneyLock, pictureKey, unusedPictures, unreadSections, dueMissing, shield, outings
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI, visitors
         case family, ownDevices, eventOwnersMissing, seenHere, movement
-        case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers
+        case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers, aims
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -325,6 +329,7 @@ public struct Vault: Codable, Sendable, Equatable {
         weekCycle = (try? c.decodeIfPresent(WeekCycle.self, forKey: .weekCycle)) ?? .off
         stars = (try? c.decodeIfPresent(StarBook.self, forKey: .stars)) ?? .off
         stickers = (try? c.decodeIfPresent(StickerBook.self, forKey: .stickers)) ?? .off
+        aims = (try? c.decodeIfPresent(AimBook.self, forKey: .aims)) ?? .empty
         meals = (try? c.decodeIfPresent(MealBook.self, forKey: .meals)) ?? .empty
         outings = (try? c.decodeIfPresent(OutingBook.self, forKey: .outings)) ?? .empty
         shield = (try? c.decodeIfPresent(ShieldRules.self, forKey: .shield)) ?? .standard
@@ -551,6 +556,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.homeLayout = .standard
         copy.foodLog = .empty
         copy.healthPlan = .off
+        copy.aims = aims.forAnotherDevice
         copy.keptPlace = nil
         copy.keptThread = nil
         copy.conversations = ConversationShelf()
@@ -597,6 +603,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.homeLayout = homeLayout
         next.foodLog = foodLog
         next.healthPlan = healthPlan
+        next.aims = next.aims.keepingChoices(of: aims)
         // A copy never holds conversations, so restoring one leaves this device's alone.
         next.conversations = conversations
         next.family = family

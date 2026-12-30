@@ -87,6 +87,7 @@ struct BoardView: View {
         return VStack(alignment: .leading, spacing: 24) {
             header(now)
             if !showsWeek { weather(now) }
+            if !showsWeek { AimsLine(now: now) }
             showControl
             if showsWeek {
                 WeekBoardView(width: pageWidth, now: now)

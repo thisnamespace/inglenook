@@ -161,7 +161,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: true, status: .ready, maxCloudVisibility: .none),
         ConnectorManifest(
             id: .family, name: "Family",
-            reads: "What your family shares with you: members, adults and children, whose calendar or list is whose, who does each chore, children's stars, their stickers, themes and paths to a reward if you switch that on, a child's collection if it is switched on, who an event is for, meals, recipes and who eats elsewhere if you both switch that on, facts marked shared, the family's settings (Home Assistant's address, shops, staples, stars, rewards and week names), and \"please add this\" requests",
+            reads: "What your family shares with you: members, adults and children, whose calendar or list is whose, who does each chore, children's stars, their stickers, themes and paths to a reward if you switch that on, family aims and the days they were done if you switch that on, a child's collection if it is switched on, who an event is for, meals, recipes and who eats elsewhere if you both switch that on, facts marked shared, the family's settings (Home Assistant's address, shops, staples, stars, rewards and week names), and \"please add this\" requests",
             writes: "The items you choose to share, sealed on this device with your family's own keys. Your personal memory is never shared, and neither are profiles, allergies, ages, health details, gift ideas, anything from email or anything marked Only me.",
             // Sent through iCloud (CloudKit), which iOS runs itself, so there is no host for NetworkGuard.
             // Only sealed items go: Apple sees sizes and times, never the contents. No Inglenook server.
@@ -227,7 +227,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .healthActivity, name: "Apple Health: activity",
-            reads: "On iPhone and iPad, for a health plan: your workouts and exercise minutes for this week and the four before. Read when you look, never kept. Apple's on-device brain sees each week's totals when you ask it about them, and no other brain ever does",
+            reads: "On iPhone and iPad, for a health plan: your workouts and exercise minutes for this week and the four before; and, only if you switch it on in Family aims, the last 7 days' workouts, to offer to count one. Read when you look, never kept. Apple's on-device brain sees each week's totals when you ask it about them, and no other brain ever does",
             writes: "Nothing in Health. In the vault, on this device only: your health plan's goal and targets",
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
@@ -279,7 +279,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
             id: .ownDevices, name: "Your devices",
-            reads: "The parts of the vault your own devices keep in step, as each of them sends them: memory, skills (each arrives as a proposal for your yes), profiles, whose calendar or list is whose, calendars hidden and who owns an event, Only me, check-ins, Sit with me sessions, stars and stickers, days out, bills, meals, gift ideas, collections, and your settings for voice, look, travel, the week, the briefing and nudges",
+            reads: "The parts of the vault your own devices keep in step, as each of them sends them: memory, skills (each arrives as a proposal for your yes), profiles, whose calendar or list is whose, calendars hidden and who owns an event, Only me, check-ins, Sit with me sessions, stars and stickers, family aims, days out, bills, meals, gift ideas, collections, and your settings for voice, look, travel, the week, the briefing and nudges",
             writes: "Those parts, sealed on this device with a key only your approved devices hold, in your own iCloud's private database. Never your grants, brain choices or keys, the Home Assistant token, the Sent log, conversations, where you were or which profile is you",
             // Sent through iCloud (CloudKit), which iOS runs itself, so there is no host for NetworkGuard.
             // Only sealed records go: Apple sees sizes and times, never the contents. Each sync is a

@@ -111,6 +111,8 @@ struct GuidedAction {
     var kind: String?
     @Guide(description: "For chores.add only: the stars for ticking it off, 1 for a quick job to 5 for a big one")
     var stars: String?
+    @Guide(description: "For aims.add only: how many times for the whole family together, as a whole number")
+    var times: String?
 
     var proposed: ProposedAction {
         let values: [(String, String?)] = [
@@ -121,7 +123,7 @@ struct GuidedAction {
             ("firstAsk", firstAsk), ("lastAsk", lastAsk), ("gap", gap), ("field", field),
             ("day", day), ("slot", slot), ("serves", serves), ("repeats", repeats), ("repeatsUntil", repeatsUntil),
             ("wants", wants), ("needs", needs), ("fixes", fixes), ("stage", stage), ("born", born), ("likes", likes),
-            ("dislikes", dislikes), ("food", food), ("allergies", allergies), ("kind", kind), ("stars", stars)
+            ("dislikes", dislikes), ("food", food), ("allergies", allergies), ("kind", kind), ("stars", stars), ("times", times)
         ]
         var arguments: [String: String] = [:]
         for (name, value) in values {
