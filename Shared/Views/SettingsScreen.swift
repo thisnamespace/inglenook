@@ -19,6 +19,7 @@ import SwiftUI
 /// - `money`, and `statement` (Read a bank statement, with three read)
 /// - `spending`, `spendinglimits` and `spendingday` (today's uses), with "-InglenookSeedSpending over" or with nothing (`CostSeed`)
 /// - `schoolemails` (Emails from school and clubs), with "-InglenookSeedEmails", which takes `off` or `none` (`EmailsSeed`)
+/// - `newsheadlines` (News headlines) and `thenplay` (Then play), with "-InglenookSeedNews" (`NewsSeed`)
 /// - `savepayments` (Save payments as you spend) and `spent` (Not on a statement yet), with "-InglenookSeedSpent" (`SpentSeed`)
 enum SettingsScreen: Hashable {
     case brain, connections, skills
@@ -51,6 +52,8 @@ enum SettingsScreen: Hashable {
     case savePayments, spent
     /// Emails from school and clubs, with "-InglenookSeedEmails" (`EmailsSeed`).
     case schoolEmails
+    /// News headlines, and what to play after the morning, with "-InglenookSeedNews" (`NewsSeed`).
+    case newsHeadlines, thenPlay
     /// Things to make, with "-InglenookSeedDayOut", and what is in for them.
     case crafts, craftMaterials, craftsMade
     /// Choosing a picture for a place, with "-InglenookSeedSpent".
@@ -106,6 +109,8 @@ enum SettingsScreen: Hashable {
         case "savepayments": self = .savePayments
         case "spent": self = .spent
         case "schoolemails": self = .schoolEmails
+        case "newsheadlines": self = .newsHeadlines
+        case "thenplay": self = .thenPlay
         case "placelook": self = .placeLook
         case "companylogossites": self = .companyLogosSites
         case "bundledlogos": self = .bundledLogos
@@ -250,6 +255,8 @@ enum SettingsScreen: Hashable {
         case .savePayments: SavePaymentsView()
         case .spent: SpentPaymentsView()
         case .schoolEmails: SchoolEmailsView()
+        case .newsHeadlines: NewsHeadlinesView()
+        case .thenPlay: ThenPlayView()
         case .placeLook: PlaceLookPicker(name: "Coffee cart", place: "coffee cart", category: .eatingOut)
         case .companyLogosSites: CompanyLogosListView()
         case .bundledLogos: BundledLogosView()

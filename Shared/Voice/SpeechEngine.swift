@@ -44,6 +44,9 @@ final class AnswerSpeaker {
     private var saysWait = false
     private var held: (text: String, voice: SpokenVoice, orPlainly: String?)?
 
+    /// The same for several things said one after another.
+    private var heldParts: (() -> Void)?
+
     /// An answer being read out while it is still being written, and which.
     private var streamed: (id: UUID, stream: SpokenStream, voice: VoiceSettings)?
     /// The last of those that was stopped, so the rest of it isn't read out.
@@ -134,6 +137,26 @@ final class AnswerSpeaker {
         speak(text, voice: .system(identifier: identifier))
     }
 
+    /// Several things one after another, as they are, such as headlines. A stop ends them all.
+    /// - Parameter began: told which one as it starts, so a question asked over it is about that one.
+    func speak(_ parts: [String], voice settings: VoiceSettings, began: @escaping @MainActor (Int) -> Void) {
+        // Its question was stopped.
+        guard !Task.isCancelled, !parts.isEmpty else { return }
+        // "Getting the headlines" is finished first.
+        if saysWait {
+            heldParts = { [weak self] in self?.sayPart(0, of: parts, voice: settings.spoken, began: began) }
+            return
+        }
+        quiet()
+        sayPart(0, of: parts, voice: settings.spoken, began: began)
+    }
+
+    private func sayPart(_ index: Int, of parts: [String], voice: SpokenVoice, began: @escaping @MainActor (Int) -> Void) {
+        guard parts.indices.contains(index) else { return ended() }
+        began(index)
+        say(parts[index], voice: voice) { [weak self] in self?.sayPart(index + 1, of: parts, voice: voice, began: began) }
+    }
+
     /// - Parameter orPlainly: what Apple's voice says if the made voice can't speak. The words as written.
     func speak(_ text: String, voice: SpokenVoice, orPlainly: String? = nil) {
         // "I'm searching the web" is finished first, not cut off by the answer.
@@ -154,6 +177,10 @@ final class AnswerSpeaker {
         say(words, voice: settings.spoken) { [weak self] in
             guard let self else { return }
             self.saysWait = false
+            if let parts = self.heldParts {
+                self.heldParts = nil
+                return parts()
+            }
             guard let answer = self.held else { return self.sayNext() }
             self.held = nil
             self.speak(answer.text, voice: answer.voice, orPlainly: answer.orPlainly)
@@ -200,6 +227,7 @@ final class AnswerSpeaker {
         saying = ""
         saysWait = false
         held = nil
+        heldParts = nil
         if let id = streamed?.id { silenced = id }
         streamed = nil
         kokoro.stop()

@@ -11,7 +11,7 @@ struct EveningsView: View {
         let briefingOff = model.vault.lockScreenSettings.level == .off
         Form {
             Section {
-                Button("Hear the day") { AnswerSpeaker.shared.speak(model.heardWords(.morning), voice: model.vault.voice) }
+                Button("Hear the day") { Task { await model.sayMorning(model.heardWords(.morning), in: nil) } }
                 Toggle("A button on Home until 11:00", isOn: Binding(get: { model.vault.daysThatMatter.morningButton },
                                                                     set: { on in model.update { $0.daysThatMatter.morningButton = on } }))
             } header: {
@@ -20,6 +20,8 @@ struct EveningsView: View {
                 FooterText("Or say \u{201C}Good morning\u{201D} to Inglenook, or run Good morning from Shortcuts when your alarm stops. It says the weather if that is on, who is where, what to bring, when to leave and what's for dinner. Say \u{201C}stop\u{201D} and it stops. Nothing marked Only me is said.")
             }
             .lookRows()
+
+            AfterTheMorningSection()
 
             Section {
                 Picker("Go quiet at", selection: Binding(get: { evening.quietFrom }, set: { at in change { $0.setQuiet(from: at) } })) {

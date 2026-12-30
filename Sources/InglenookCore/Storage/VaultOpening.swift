@@ -63,7 +63,7 @@ enum VaultLoss {
         "house": "The house",
         "firsts": "Firsts and questions", "nextWeek": "One question a week",
         "daysThatMatter": "Days that matter",
-        "emailWatch": "Emails from school and clubs"
+        "emailWatch": "Emails from school and clubs", "mornings": "Headlines and podcasts"
     ]
 
     /// The sections with something in the file that isn't in the vault as it was read.

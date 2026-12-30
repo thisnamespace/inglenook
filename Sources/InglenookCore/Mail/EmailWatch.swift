@@ -148,7 +148,7 @@ public struct EmailWatch: Codable, Sendable, Equatable {
     public static let steps = [
         "Tap Open Shortcuts below. If it asks you to describe a shortcut, tap Edit.",
         "Tap Automation, then Email.",
-        "Tap Sender, and paste an address you copied here. Do that for each one.",
+        "Tap Sender, and paste an address you copied here. Do that for each one. If it only shows Contacts, save the sender there first.",
         "Tap the arrow beside Email. Automation is on, and Confirm Before Run is off.",
         "Search the actions for Save for Inglenook, and add it.",
         "In that action, tap Text and choose Shortcut Input.",

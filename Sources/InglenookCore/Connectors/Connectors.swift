@@ -56,6 +56,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case companyLogos
     /// The logos of other places money goes to: their websites from Claude, then each site the person allows (30 Dec 2026).
     case placeLogos
+    /// The BBC's own list of top stories, for the news read out (30 Dec 2026).
+    case news
     /// The family's own Home Assistant, sent what its screen shows (29 Dec 2026). Planned, and hidden in
     /// this build (`HomeLink.inThisBuild`).
     case homeLink
@@ -348,6 +350,13 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             // too, for that site and no other (`Vault.placeLogoGuard`).
             hosts: [PlaceLogos.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
+            id: .news, name: "News headlines",
+            reads: "Nothing of yours. With it on, the BBC's own list of top stories, when you ask for the news or hear your spoken morning. 3, 5 or 8 are read out, each as the BBC wrote it",
+            writes: "Nothing. The headlines are in memory only and go when Inglenook locks. In the vault: how many you hear, and whether upsetting ones are left out",
+            // One host, with a guard of its own (`Vault.newsGuard`), and the same request for everyone. A headline is
+            // someone else's words: no brain is shown one, and the conversation keeps only how many there were.
+            hosts: [BBCNews.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+        ConnectorManifest(
             id: .homeLink, name: "Your home",
             reads: "The home you link shows what was ticked off there, on the shopping list and the chores, and anything added there, which waits for your tap. With Spoken at home on, everyday questions asked aloud there and their answers, as words, kept here for as long as you choose",
             writes: "To that home, only what you switch on: the next 7 days of the calendars you pick, meals, chores and shopping. Never a trip away, anything Only me, notes, places, guests, gifts, money, health or allergies. If you share your steps with another adult, a sealed envelope it passes to their phone and can't open",
@@ -382,7 +391,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
     /// The access picker's wording for this source.
     public func label(for access: AccessLevel) -> String {
         // "Read only" would say less than it does: a picture may go to Claude, one tap at a time.
-        guard actsOnly || id == .foodPhotos || id == .fridgePhotos else { return access.label }
+        guard actsOnly || id == .foodPhotos || id == .fridgePhotos || id == .news else { return access.label }
         return access == .off ? "Off" : "On"
     }
 

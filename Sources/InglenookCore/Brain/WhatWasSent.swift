@@ -63,6 +63,10 @@ public struct WhatWasSent: Sendable, Equatable {
                             "Apple never got your question, who is going or why. No AI was asked, and none was told."], listedInSentLog: true)
     }
 
+    /// The BBC's headlines. The same request goes for everyone.
+    public static let headlines = WhatWasSent(lines: ["The BBC was asked for its list of top stories. The request is the same for everyone, and nothing about you or your question went. No AI was asked, or shown a headline."],
+                                              listedInSentLog: true)
+
     /// An email looked for in Gmail by plain code.
     public static let mail = WhatWasSent(lines: ["Inglenook looked in Gmail itself, from this device. Google was sent the words it searched your inbox for. No AI was asked, or shown an email."],
                                          listedInSentLog: true)

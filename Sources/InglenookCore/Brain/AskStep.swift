@@ -5,6 +5,8 @@ import Foundation
 public enum AskStep: Sendable, Hashable {
     case thinking
     case weather
+    /// The BBC's list of top stories.
+    case headlines
     /// The shield is taking personal details out before anything goes.
     case checkingWords
     /// "Claude", "ChatGPT" or "Gemini".
@@ -17,6 +19,7 @@ public enum AskStep: Sendable, Hashable {
         switch self {
         case .thinking: "Thinking\u{2026}"
         case .weather: "Checking Apple Weather\u{2026}"
+        case .headlines: "Getting the headlines\u{2026}"
         case .checkingWords: "Taking out personal details\u{2026}"
         case .searching(let name): "\(name) is searching the web\u{2026}"
         case .asking(let name): "Asking \(name)\u{2026}"
@@ -28,6 +31,7 @@ public enum AskStep: Sendable, Hashable {
         switch self {
         case .thinking, .checkingWords, .asking: "Let me think."
         case .weather: "Checking the weather."
+        case .headlines: "Getting the headlines."
         case .searching: "I'm searching the web. It can take a few seconds."
         }
     }

@@ -60,6 +60,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Who to put in the Shortcuts app's Email automation, and when the last email came (`EmailWatch`). No brain
     /// sees it. Listed in What Inglenook knows (rule 6).
     public var emailWatch: EmailWatch = .none
+    /// What follows the day in a spoken morning: how many headlines, and the podcasts to play next (`MorningExtras`).
+    /// Never a headline. Listed in What Inglenook knows (rule 6).
+    public var mornings: MorningExtras = .none
     /// Which nudges to send, worded at the briefing level. All off by default.
     public var nudges: NudgeSettings
     /// Opaque keys of nudges already sent, so none repeats. No titles or names.
@@ -319,7 +322,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case family, ownDevices, eventOwnersMissing, seenHere, movement
         case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers, homeLink, aims, stepsTogether
         case mail, companyLogos, placeWords, costs, firsts, nextWeek, daysThatMatter
-        case house, emailWatch
+        case house, emailWatch, mornings
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -349,6 +352,7 @@ public struct Vault: Codable, Sendable, Equatable {
         handledMailIDs = try c.decodeIfPresent([String].self, forKey: .handledMailIDs) ?? []
         mail = (try? c.decodeIfPresent(MailAccount.self, forKey: .mail)) ?? .none
         emailWatch = (try? c.decodeIfPresent(EmailWatch.self, forKey: .emailWatch)) ?? .none
+        mornings = (try? c.decodeIfPresent(MorningExtras.self, forKey: .mornings)) ?? .none
         nudges = try c.decodeIfPresent(NudgeSettings.self, forKey: .nudges) ?? .off
         nudgeHistory = try c.decodeIfPresent(NudgeHistory.self, forKey: .nudgeHistory) ?? .empty
         removeLocationWhenSharing = try c.decodeIfPresent(Bool.self, forKey: .removeLocationWhenSharing) ?? true

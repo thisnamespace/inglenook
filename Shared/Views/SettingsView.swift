@@ -84,6 +84,7 @@ struct ConnectionsView: View {
         if manifest.id == .productPictures { return model.vault.productPicturesOn ? "On" : "Off" }
         if manifest.id == .placeSorting { return model.vault.placeSortingOn ? "On" : "Off" }
         if manifest.id == .companyLogos { return model.vault.companyLogosOn ? "On" : "Off" }
+        if manifest.id == .news { return model.vault.newsOn ? "On" : "Off" }
         if manifest.id == .placeLogos { return model.vault.placeLogosOn ? "On" : "Off" }
         // Not set up in this build, or signed out by Google.
         if manifest.id == .gmail, let value = model.mailState.rowValue { return value }
@@ -138,6 +139,7 @@ struct ConnectionsView: View {
         case .placeSorting: "tag"
         case .companyLogos: "building.2"
         case .placeLogos: "storefront"
+        case .news: "newspaper"
         case .homeLink: "house.and.flag"
         case .homeControl: "lightbulb"
         }
@@ -952,6 +954,8 @@ struct ConnectorView: View {
             CompanyLogosView()
         } else if manifest.id == .placeLogos {
             PlaceLogosView(places: [], payments: [])
+        } else if manifest.id == .news {
+            NewsHeadlinesView()
         } else if manifest.id == .homeLink || manifest.id == .homeControl {
             HomeLinkView()
         } else {
@@ -1625,6 +1629,7 @@ struct KnowsView: View {
             FoodPhotosKnownSection()
             MailKnownSection()
             EmailWatchKnownSection()
+            MorningExtrasKnownSection()
             HealthPlanKnownSection()
             StickersKnownSection()
             WishesKnownSection()

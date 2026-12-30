@@ -30,10 +30,15 @@ extension AppModel {
         vault.daysThatMatter.morningButton && (5..<11).contains(Calendar.current.component(.hour, from: now))
     }
 
-    /// Answers "Good morning" and "Tell me about tomorrow", said, typed or tapped. True when it was one.
-    func answerHeard(_ text: String, exchange id: Exchange.ID) -> Bool {
+    /// Answers "Good morning" and "Tell me about tomorrow", said, typed or tapped. True when it was one. The morning may
+    /// have headlines and a podcast after it (`AppModel+News.swift`).
+    func answerHeard(_ text: String, exchange id: Exchange.ID) async -> Bool {
         guard let part = HeardPart.read(text, name: vault.app.assistantName) else { return false }
         let words = heardWords(part)
+        if part == .morning {
+            await sayMorning(words, in: id)
+            return true
+        }
         answer(id, reply: words, web: nil, plainly: true)
         AnswerSpeaker.shared.speak(words, voice: vault.voice)
         return true
