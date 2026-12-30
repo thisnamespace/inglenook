@@ -9,6 +9,7 @@ import InglenookCore
 /// you, a made-up Claude key and Apple Health: nutrition at Read and write. With "-InglenookOpenSettings
 /// foodPhotos" the sheet opens too, with the drawn plate in it. A word after the flag changes what the
 /// checks say: `face` until it is cropped, `packet` for words on it, `barcode`, or `noname`, where the foods can't be named.
+/// With `months` the sheet stays shut, and there are three months of invented meals to count.
 enum FoodPhotoSeed {
     private static let arguments = ProcessInfo.processInfo.arguments
     static let isOn = arguments.contains("-InglenookUITestMode") && arguments.contains("-InglenookSeedFoodPhoto")
@@ -16,6 +17,8 @@ enum FoodPhotoSeed {
         guard let flag = arguments.firstIndex(of: "-InglenookSeedFoodPhoto"), flag + 1 < arguments.count else { return "" }
         return arguments[flag + 1]
     }
+
+    static var opensSheet: Bool { isOn && kind != "months" }
 
     static func vault(_ fresh: Vault) -> Vault {
         var vault = fresh
@@ -27,7 +30,24 @@ enum FoodPhotoSeed {
         vault.policy.set(Grant(access: .read), for: .foodPhotos)
         vault.policy.set(Grant(access: .readWrite), for: .health)
         vault.setBrainKey("not-a-real-key", for: .claude)
+        if kind == "months", let person = vault.profiles.owner { addMonths(to: &vault, for: person) }
         return vault
+    }
+
+    /// Three months of invented meals, the middle one logged for its first two weeks only. The older ones go as
+    /// they would have, leaving their counts.
+    private static func addMonths(to vault: inout Vault, for person: UUID) {
+        let calendar = Calendar.current, now = Date()
+        guard let thisMonth = calendar.dateInterval(of: .month, for: now)?.start else { return }
+        for ago in 1...3 {
+            guard let start = calendar.date(byAdding: .month, value: -ago, to: thisMonth) else { continue }
+            for day in stride(from: 0, to: ago == 2 ? 14 : 28, by: 2) {
+                guard let date = calendar.date(byAdding: .day, value: day, to: start) else { continue }
+                let mark: PhotoMealMark? = day % 8 == 0 ? .takeaway : day % 6 == 0 ? .snack : nil
+                vault.foodLog.keep(PhotoMeal(id: UUID(), person: person, day: MealDay.stamp(date, calendar: calendar), title: "Invented dinner", mark: mark, inHealth: false))
+            }
+        }
+        vault.dropOldFoodPhotos(now: now, calendar: calendar)
     }
 
     static func findings(_ picture: CleanPicture, cropped: Bool) -> FoodPhotoFindings {

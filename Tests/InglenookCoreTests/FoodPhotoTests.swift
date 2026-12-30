@@ -569,7 +569,7 @@ struct FoodPhotoTests {
         vault.foodLog.keep(PhotoMeal(id: UUID(), person: vault.profiles.owner!, day: Self.today, title: "Gran's trifle", mark: .snack, inHealth: true))
         vault.record(EgressRecord(host: FoodPhotoAsk.host, purpose: FoodPhotoAsk.purpose, sources: [.foodPhotos], bytesSent: 90_000))
         let fields = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(vault.foodLog)) as? [String: Any])
-        #expect(Set(fields.keys) == ["meals"])
+        #expect(Set(fields.keys) == ["meals", "months", "forgottenMonths"])
         let meal = try #require((fields["meals"] as? [[String: Any]])?.first)
         #expect(Set(meal.keys) == ["id", "person", "day", "title", "mark", "inHealth"])
         // On this device only, and never outside the lock or in what travels.
@@ -609,7 +609,10 @@ struct FoodPhotoTests {
         #expect(vault.foodLog.meals.allSatisfy { !$0.inHealth })
         vault.foodLog.remove(vault.foodLog.meals[0].id)
         #expect(vault.foodLog.meals.count == 1)
+        // The one that went left its month's count behind.
         vault.foodLog.removeAllMeals()
+        #expect(vault.foodLog.months(now: Self.now, calendar: Self.utc).map(\.meals) == [1])
+        vault.foodLog.forgetAllMonths(now: Self.now, calendar: Self.utc)
         #expect(vault.foodLog == .empty)
     }
 

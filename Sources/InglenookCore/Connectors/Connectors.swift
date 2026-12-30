@@ -216,7 +216,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         ConnectorManifest(
             id: .foodPhotos, name: "Food photos",
             reads: "A photo of a meal you take or choose, for the adult whose device this is. Apple's on-device model names the foods, and the picture is checked on this device for faces, people, documents, screens and codes. Nothing is added to or taken from your photo library",
-            writes: "In the vault, on this device only and for 35 days: each meal you save, by its name, its day and whether you marked it as a takeaway or a snack. Never the picture or a figure. With Apple Health: nutrition at Read and write, the one figure you confirm goes there",
+            writes: "In the vault, on this device only and for 35 days: each meal you save, by its name, its day and whether you marked it as a takeaway or a snack. Then only each month's counts, until you delete them: meals, takeaways and snacks. Never the picture or a figure. With Apple Health: nutrition at Read and write, the one figure you confirm goes there",
             // One host, on the user's own key, and only the picture on screen after Send. A photo's
             // guard allows only that host (`Vault.foodPhotoGuard`). No brain is shown it as a source.
             hosts: [FoodPhotoAsk.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),

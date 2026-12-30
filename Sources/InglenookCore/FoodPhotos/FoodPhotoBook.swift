@@ -5,7 +5,8 @@ import FoundationNetworking
 
 // Food photos: what is kept, which is little. No picture, no calorie figure and no amount: only that a
 // meal was logged, what the person called it, and whether they marked it as a takeaway or a snack, so
-// the week can be counted. On this device only, listed in What Inglenook knows (rule 6).
+// the week can be counted. After 35 days only each month's counts are left (`FoodMonth`). On this device
+// only, listed in What Inglenook knows (rule 6).
 
 /// What a logged meal was, if the person says. Neither is better than the other, or than none.
 public enum PhotoMealMark: String, Codable, Sendable, CaseIterable, Hashable {
@@ -67,14 +68,20 @@ public struct FoodPhotoBook: Codable, Sendable, Equatable {
     public private(set) var meals: [PhotoMeal] = []
     /// The Claude model chosen in Settings, Brain. Nil for the starting one.
     public private(set) var model: String?
+    /// Each month's counts, from the meals that have gone (`FoodMonths.swift`). Read them with `months`.
+    var kept: [FoodMonth] = []
+    /// Months deleted while some of their meals were still here, so those aren't counted as they go.
+    var forgotten: Set<FoodMonth.ID> = []
 
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case meals, model }
+    enum CodingKeys: String, CodingKey { case meals, model, kept = "months", forgotten = "forgottenMonths" }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         meals = (try? c.decodeIfPresent([Lenient<PhotoMeal>].self, forKey: .meals))?.compactMap(\.value) ?? []
+        kept = (try? c.decodeIfPresent([Lenient<FoodMonth>].self, forKey: .kept))?.compactMap(\.value) ?? []
+        forgotten = (try? c.decodeIfPresent(Set<FoodMonth.ID>.self, forKey: .forgotten)) ?? []
         setModel(try? c.decodeIfPresent(String.self, forKey: .model))
     }
 
@@ -82,7 +89,9 @@ public struct FoodPhotoBook: Codable, Sendable, Equatable {
     public mutating func keep(_ meal: PhotoMeal) {
         meals.removeAll { $0.id == meal.id }
         meals.insert(meal, at: 0)
-        if meals.count > Self.maxMeals { meals.removeLast(meals.count - Self.maxMeals) }
+        guard meals.count > Self.maxMeals else { return }
+        for gone in meals.suffix(meals.count - Self.maxMeals) { countGoing(gone) }
+        meals.removeLast(meals.count - Self.maxMeals)
     }
 
     public mutating func remove(_ id: PhotoMeal.ID) { meals.removeAll { $0.id == id } }
@@ -98,10 +107,18 @@ public struct FoodPhotoBook: Codable, Sendable, Equatable {
         self.model = model.flatMap { FoodPhotos.isClaude($0) && $0 != FoodPhotoAsk.startModel ? $0 : nil }
     }
 
-    /// Drops meals from more than `keptDays` days ago, and any whose day can't be read.
-    public mutating func dropOld(now: Date, calendar: Calendar) {
+    /// Drops meals from more than `keptDays` days ago, each added to its month's counts first, and any whose
+    /// day can't be read.
+    /// - Parameter counting: false with Food photos off, when a meal goes without being counted.
+    public mutating func dropOld(now: Date, calendar: Calendar, counting: Bool = true) {
         guard let first = calendar.date(byAdding: .day, value: -Self.keptDays, to: calendar.startOfDay(for: now)) else { return }
-        meals.removeAll { meal in MealDay.date(meal.day, calendar: calendar).map { $0 < first } ?? true }
+        var staying: [PhotoMeal] = []
+        for meal in meals {
+            guard let day = MealDay.date(meal.day, calendar: calendar) else { continue }
+            if day < first { countGoing(meal, counting: counting) } else { staying.append(meal) }
+        }
+        meals = staying
+        closeMonths(now: now, calendar: calendar)
     }
 
     public func meals(for person: UUID, on days: [String]) -> [PhotoMeal] {

@@ -26,6 +26,7 @@ struct FoodPhotosView: View {
                 .lookRows()
             } else if on, let person = model.foodPhotoPerson {
                 week(person)
+                FoodMonthsSection(person: person)
             }
             Section {
                 if let problem = FoodPhotos.problem(in: model.vault.profiles) {
@@ -41,7 +42,7 @@ struct FoodPhotosView: View {
                     "Apple's on-device model names the foods, or you type them in. You put them and the amounts right, and the range is worked out here from the UK food tables.",
                     "Ask Claude is there if you'd like another opinion. The picture is checked on this device first. One with a face, a person, a document, a screen or a code in it can't be sent, and neither can one that couldn't be checked. Crop it and it is checked again.",
                     "You see the exact picture before it goes, and nothing goes until you tap Send. It is one picture and one question, with your own Claude key. Each send is in the Sent log, without the picture.",
-                    "What is kept: each meal's name and day, and whether you marked it as a takeaway or a snack, for 35 days, on this device only. Never a figure.",
+                    "What is kept: each meal's name and day, and whether you marked it as a takeaway or a snack, for 35 days, on this device only. Then only each month's counts stay, until you delete them: how many meals, takeaways and snacks. Never a figure.",
                     PlateEstimate.about
                 ])
             } footer: {
@@ -73,7 +74,7 @@ struct FoodPhotosView: View {
         }
         #if DEBUG
         .task {
-            guard FoodPhotoSeed.isOn, !opened, let photo = FoodPhotoSeed.photo else { return }
+            guard FoodPhotoSeed.opensSheet, !opened, let photo = FoodPhotoSeed.photo else { return }
             opened = true
             logging = true
             await model.takeFoodPhoto(photo)
@@ -120,6 +121,31 @@ private struct FoodPhotoMealRow: View {
     private var details: String {
         let day = MealDay.date(meal.day, calendar: .current)?.formatted(.dateTime.weekday(.wide).day().month(.wide)) ?? meal.day
         return [day, meal.mark?.label, meal.inHealth ? "in Apple Health" : nil].compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+/// The months that have ended, one under another beneath the week: counts, and nothing else.
+private struct FoodMonthsSection: View {
+    @Environment(AppModel.self) private var model
+    let person: FamilyProfile
+
+    /// A year of them here. What Inglenook knows has them all.
+    private static let most = 12
+
+    var body: some View {
+        let months = model.vault.foodLog.months(for: person.id, now: Date(), calendar: .current).prefix(Self.most)
+        if !months.isEmpty {
+            Section {
+                ForEach(months) { month in
+                    Text(month.line(now: Date(), calendar: .current)).fixedSize(horizontal: false, vertical: true)
+                }
+            } header: {
+                SectionHeader("Month by month")
+            } footer: {
+                FooterText(FoodPhotos.monthsFooter + " Delete them in Settings, What Inglenook knows.")
+            }
+            .lookRows()
+        }
     }
 }
 
@@ -460,6 +486,7 @@ struct FoodPhotosKnownSection: View {
 
     var body: some View {
         let kept = model.vault.foodLog
+        let months = kept.months(now: Date(), calendar: .current)
         if kept != .empty {
             Section {
                 ForEach(kept.meals) { FoodPhotoMealRow(meal: $0) }
@@ -470,12 +497,26 @@ struct FoodPhotosKnownSection: View {
                 if let chosen = kept.model {
                     ValueRow("Claude model for food photos", value: chosen)
                 }
+                if !months.isEmpty {
+                    if model.numbersHidden {
+                        Text("Each month's counts, out of sight with your health numbers")
+                    } else {
+                        ForEach(months) { month in Text(month.line(now: Date(), calendar: .current)).fixedSize(horizontal: false, vertical: true) }
+                            .onDelete { offsets in
+                                let gone = offsets.compactMap { months.indices.contains($0) ? months[$0].id : nil }
+                                model.update { vault in gone.forEach { vault.foodLog.forgetMonth($0) } }
+                            }
+                    }
+                    Button("Delete the monthly counts", role: .destructive) {
+                        model.update { $0.foodLog.forgetAllMonths(now: Date(), calendar: .current) }
+                    }
+                }
                 if let note { NoticeRow(note, kind: .problem) }
                 Button("Delete them all", role: .destructive) { Task { note = await model.forgetFoodPhotos() } }
             } header: {
                 SectionHeader("Food photos")
             } footer: {
-                FooterText("Each meal you logged, by its name, its day and how you marked it, on this device only and for 35 days. Never the picture or a figure. Deleting one also takes out what Inglenook wrote for it in Apple Health.")
+                FooterText("Each meal you logged, by its name, its day and how you marked it, on this device only and for 35 days. After that only each month's counts are kept, until you delete them. Never the picture or a figure. Deleting a meal also takes out what Inglenook wrote for it in Apple Health.")
             }
             .lookRows()
         }
