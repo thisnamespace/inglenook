@@ -203,7 +203,7 @@ public struct EmailWatch: Codable, Sendable, Equatable {
     }
 
     /// What Use Model is asked to answer when an email holds nothing for the family.
-    static let nothing = "Nothing to add"
+    static let nothing = QuietInbox.nothingToAdd
 
     /// Whether what came is only that answer, whatever the model put round it. Anything more is kept, so a real line is never lost.
     public static func isNothingToAdd(_ text: String?) -> Bool {
@@ -213,11 +213,6 @@ public struct EmailWatch: Codable, Sendable, Equatable {
         guard let range = words.range(of: "^\(nothing.lowercased())(?=[ \\t]*(?:$|[.:!\\n]))", options: .regularExpression) else { return false }
         // "Nothing to add. This is an advert." With a number or a line that fits after it, there may be something.
         return !words[range.upperBound...].contains(where: \.isNumber) && EmailLines.raws(in: text).raws.isEmpty
-    }
-
-    /// Whether a text with no subject or sender, which may be the person's own, is that answer and nothing else.
-    static func isOnlyNothing(_ text: String?) -> Bool {
-        (text ?? "").lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: " ") == nothing.lowercased()
     }
 
     /// The words for `net`, ready to paste. With every email looked at, adverts and the like are named as having nothing in them.

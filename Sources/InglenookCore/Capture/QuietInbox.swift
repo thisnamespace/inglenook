@@ -27,6 +27,15 @@ import Crypto
 // Like `CaptureInbox`, this uses only Foundation and CryptoKit: no vault, no brain, no network.
 
 public enum QuietInbox {
+    /// What the Shortcut answers when an email has nothing in it for Inglenook (`EmailWatch.words`). It is here because the
+    /// share sheet compiles this file without the rest of the module.
+    static let nothingToAdd = "Nothing to add"
+
+    /// Whether a text with no subject or sender, which may be the person's own, is that answer and nothing else.
+    static func isOnlyNothing(_ text: String?) -> Bool {
+        (text ?? "").lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: " ") == nothingToAdd.lowercased()
+    }
+
     public static let folderName = "quiet"
     public static let settingsName = "quiet.settings"
     public static let missedName = "missed"
@@ -249,7 +258,7 @@ public struct QuietInboxFolder: Sendable {
     /// Seals what a Shortcut handed over and keeps it, without opening the app. Nil when kept.
     public func put(text: String?, link: String? = nil, now: Date) -> QuietInbox.Refusal? {
         guard let key = capture.publicKey() else { return .captureOff }
-        guard link != nil || !EmailWatch.isOnlyNothing(text) else { return .nothingInIt }
+        guard link != nil || !QuietInbox.isOnlyNothing(text) else { return .nothingInIt }
         deleteExpired(now: now)
         let limits = limits()
         guard ownWaiting < limits.maxItems else {
