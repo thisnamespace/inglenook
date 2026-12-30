@@ -20,7 +20,7 @@ public enum OwnDeviceSection: String, CaseIterable, Sendable, Codable {
     case memory, skills, personTags, sharedWithOthers, profiles
     case eventOwners, onlyMe
     case checkIns, checkInLog, checkInHistory, extraSupport, sitSessions
-    case stars, stickers, aims, outings, due, meals, gifts, wishes, collections
+    case stars, stickers, aims, outings, due, meals, gifts, wishes, collections, costs
     case voice, readAnswersAloud, shield, app, travel, weekCycle, removeLocationWhenSharing
 
     /// The record's name in the zone.
@@ -51,6 +51,10 @@ public enum OwnDeviceSection: String, CaseIterable, Sendable, Codable {
         case .aims:
             // What shows on this device's Board, and what its own person's workouts offer, are this device's.
             return Set([AimBook.CodingKeys.onBoard, .offersWorkouts, .passed].map(\.rawValue))
+        case .costs:
+            // Which device this is, its single uses, and what was agreed to here today. The totals of each
+            // device travel, and each only ever writes its own (`CostBook.taking`).
+            return Set([CostBook.CodingKeys.device, .uses, .carriedOn, .warned].map(\.rawValue))
         default:
             return []
         }
@@ -135,6 +139,7 @@ extension Vault {
             if let owner = profiles.owner, next.profiles.profile(owner) == nil { next.profiles.owner = nil }
             _ = next.profiles.ensureOwner()
         }
+        if records[.costs] != nil { next.costs = costs.taking(merged.costs) }
         if records[.shield] != nil { next.shield = shield.strictest(with: merged.shield) }
         if records[.removeLocationWhenSharing] != nil { next.removeLocationWhenSharing = removeLocationWhenSharing || merged.removeLocationWhenSharing }
         self = next

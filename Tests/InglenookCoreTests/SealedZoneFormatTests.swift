@@ -146,6 +146,20 @@ import Testing
         #expect(never.isDisjoint(with: OwnDeviceSection.allCases.map(\.rawValue)))
     }
 
+    /// What the keys cost travels as each device's totals, and never which device this is or a single use.
+    @Test func onlyTotalsOfWhatTheKeysCostTravel() throws {
+        var vault = try Self.fullVault()
+        let calendar = Calendar(identifier: .gregorian), now = Date(timeIntervalSince1970: 1_798_600_000)
+        let use = vault.costs.use(AnswerUsage(input: 1_000, output: 100), for: .questions, askedFor: "claude-sonnet-5-5", kind: .claude, at: now, calendar: calendar)
+        vault.costs.record(use, keyMark: CostBook.mark(of: "sk-test-canary"), deviceName: "Ottilie's iPad")
+        vault.costs.carryOn(.claude, now: now, calendar: calendar)
+        let sent = try #require(vault.ownDeviceRecords()[.costs]).asText
+        #expect(sent.contains("claude-sonnet-5-5") && sent.contains("Ottilie's iPad"))
+        for stays in ["sk-test-canary", use.id.uuidString, "\"uses\"", "\"device\"", "carriedOn", "warned"] {
+            #expect(!sent.contains(stays), "\(stays) left the device")
+        }
+    }
+
     @Test func everySectionIsAVaultKey() throws {
         let keys = Set(try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(Self.fullVault())) as? [String: Any]).keys)
         for section in OwnDeviceSection.allCases {
@@ -363,4 +377,8 @@ import Testing
         await zone.signOut(true)
         await #expect(throws: FamilyTransportError.offline) { try await phone.fetchChanges(since: nil) }
     }
+}
+
+private extension Data {
+    var asText: String { String(decoding: self, as: UTF8.self) }
 }

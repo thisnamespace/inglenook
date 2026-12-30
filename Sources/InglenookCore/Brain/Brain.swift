@@ -185,6 +185,8 @@ public enum BrainRequest {
 
         // Gemini is asked by its address instead, above.
         if streaming, settings.kind != .gemini { body["stream"] = true }
+        // ChatGPT says what a streamed answer used only when it is asked to, in one last line.
+        if streaming, settings.kind == .openAI { body["stream_options"] = ["include_usage": true] }
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
