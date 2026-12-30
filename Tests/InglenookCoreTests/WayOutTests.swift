@@ -107,6 +107,22 @@ import Testing
         }
     }
 
+    /// Somewhere to write more than a line asks before it closes on what was written. A plain Close would drop it.
+    @Test func whatWasWrittenIsAskedAbout() {
+        var asks = 0
+        for file in Self.views {
+            for found in Self.matches(#"struct (\w+)[^{]*: [^{]*\bView\b[^{]*\{"#, in: file.code) {
+                let screen = Self.withoutSheets(Self.block(file.code, from: found.end - 1))
+                guard screen.contains("TextField("), screen.contains("axis: .vertical") else { continue }
+                if screen.contains(".wayOut(askingAbout:") { asks += 1 }
+                // Closed and opened again while it is going, so it has a plain Close.
+                guard found.words[0] != "SitWithMeView" else { continue }
+                #expect(!screen.contains(".wayOut(.close)"), "\(found.words[0]) closes on what was written without asking")
+            }
+        }
+        #expect(asks >= 2)
+    }
+
     /// After a lock only unsaved work comes back.
     @Test func aScreenKeepsAPlaceOnlyForSomethingUnsaved() {
         var count = 0
