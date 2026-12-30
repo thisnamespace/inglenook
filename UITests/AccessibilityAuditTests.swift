@@ -2242,6 +2242,10 @@ final class AccessibilityAuditTests: XCTestCase {
         var findings: [String] = []
         for (screen, seed, name) in [("companylogos", [], "Company logos, off"), ("companylogos", ["-InglenookSeedLogos"], "Company logos, on"),
                                      ("companylogossites", [], "Every site Company logos asks"),
+                                     ("bundledlogos", ["-InglenookSeedBundledLogos"], "Logos in this build"), ("bundledlogos", [], "Logos in this build, as it is"),
+                                     ("companylogos", ["-InglenookSeedBundledLogos", "-InglenookSeedLogos"], "Company logos, once the app came with them"),
+                                     ("placelogos", [], "Logos for other places, off"),
+                                     ("otherlogos", ["-InglenookSeedSpent", "-InglenookSeedPlaceLogos"], "Logos for other places, names to send"),
                                      ("placelook", ["-InglenookSeedSpent", "-InglenookSeedLogos"], "Choose a picture"),
                                      ("spent", ["-InglenookSeedSpent", "-InglenookSeedLogos"], "Places with pictures"),
                                      ("bills", ["-InglenookSeedBills", "-InglenookSeedMonths"], "Bills with tiles"),
@@ -2355,6 +2359,35 @@ final class AccessibilityAuditTests: XCTestCase {
                     tapWhenVisible(app.buttons["Use this code"].firstMatch, in: app)
                     XCTAssertTrue(app.buttons["home-link-yes"].firstMatch.waitForExistence(timeout: 5), "The code wasn't read.")
                 }
+                settle(app)
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// The children's charts, a room kept warm for a stay and what was asked aloud, by way of the pretend home, full and
+    /// with nothing there, at both sizes.
+    @MainActor
+    func testHomeChartsStaysAndSpokenPassTheAudit() throws {
+        let home = ["-InglenookSeedHomeLink", "-InglenookSeedHomeControl"], bare = home + ["-InglenookSeedHomeBare"]
+        var findings: [String] = []
+        for (screen, seed, name) in [("homecharts", home, "Whose chart"), ("homecharts", bare, "Whose chart, none"), ("homecharts", [], "Sticker charts, off"),
+                                     ("homechart", home, "A child's chart"), ("homechores", home, "Chores on the frame"), ("homepresents", home, "Presents"),
+                                     ("homestickers", home + ["-InglenookSeedStickers"], "The family's own stickers"), ("homestickers", bare, "The family's own stickers, none"),
+                                     ("homestays", home, "Warm a room for a stay"), ("homestays", bare, "Warm a room for a stay, no rooms"),
+                                     ("spokenathome", ["-InglenookSeedHomeLink", "-InglenookSeedSpoken"], "Spoken at home"),
+                                     ("spokenathome", ["-InglenookSeedHomeLink", "-InglenookSeedSpoken", "-InglenookSeedHomeBare"], "Spoken at home, nothing yet"),
+                                     ("spokenathome", ["-InglenookSeedHomeLink", "-InglenookSeedHomeAdult"], "Spoken at home, off")] as [(String, [String], String)] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookHomeLink", "YES", "-InglenookOpenSettings", screen] + seed
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                closeSidebarOverContent(app)
                 settle(app)
                 try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
                 app.terminate()

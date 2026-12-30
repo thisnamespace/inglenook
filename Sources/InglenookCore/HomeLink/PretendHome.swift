@@ -40,6 +40,10 @@ public struct PretendHome: Sendable {
     public private(set) var letters: [String: (from: String, envelope: StepsEnvelope)] = [:]
     /// False for a home built before `steps`.
     public var knowsSteps = true
+    /// The charts, the stays and what was asked aloud. Which of them a phone may have is `things.also`.
+    public var extras = PretendExtras()
+    /// False for a home built before those three, or with linked phones switched off.
+    public var knowsExtras = true
     /// Asked for again in the next answer.
     public var again: [HomeLinkPart] = []
 
@@ -100,6 +104,13 @@ public struct PretendHome: Sendable {
     public mutating func forget(_ phone: String) {
         phones[phone] = nil
         letters = letters.filter { $0.value.from != phone }
+        extras.leave(phone)
+    }
+
+    /// Something asked aloud at home, for every phone that may read it.
+    public mutating func say(_ question: String, _ answer: String, room: String, at: Date) throws {
+        guard things.also.contains(HomeLinkKind.spoken.rawValue) else { return }
+        try extras.say(question, answer, room: room, at: at, to: phones.mapValues(\.keys))
     }
 
     /// A phone's own answer to one message, or the refusal as `GuardedHTTP` reports it.
@@ -197,8 +208,14 @@ public struct PretendHome: Sendable {
             }
             let found = try JSONSerialization.jsonObject(with: HomeLink.json().encode(wanted.for.compactMap { letters[$0]?.envelope }))
             return try reply(["put": held, "found": found], to: asked, phone.keys, now)
+        case .charts, .spoken, .visitors:
+            guard knowsExtras else { throw Self.refusal(404, "bad_message") }
+            guard saidYes, things.also.contains(asked.kind.rawValue) else { throw Self.refusal(403, "not_allowed") }
+            guard let fields = try? extras.answer(asked.kind, plain, phone: asked.phone, now: now) else { throw Self.refusal(400, "bad_message") }
+            return try reply(fields, to: asked, phone.keys, now)
         case .leave:
             phones[asked.phone] = nil
+            extras.leave(asked.phone)
             lines = [:]
             chores = [:]
             automations = []

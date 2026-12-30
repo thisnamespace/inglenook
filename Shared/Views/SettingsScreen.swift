@@ -26,6 +26,8 @@ enum SettingsScreen: Hashable {
     case people, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
     case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, findPictures, fixCollection, checkPrices, collectionNames, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan, usualBuys, recipe, dish, brainDump, breakDown, wishes, wishList, wish, dockedBoard, whatWeHave, planDinners, homeLinkNext, homeControl, homeAutomations
+    /// With "-InglenookSeedHomeLink" and "-InglenookSeedHomeControl", or "-InglenookSeedSpoken" (`HomeLinkSeed`).
+    case homeCharts, homeChart, homeChores, homePresents, homeStickers, homeStays, spokenAtHome
     /// Pip's, with "-InglenookSeedStickers" (`StickerSeed`).
     case stickers, stickerSheet, stickersChosen
     /// With "-InglenookSeedMail" (`MailSeed`).
@@ -46,6 +48,11 @@ enum SettingsScreen: Hashable {
     case spending, spendingLimits, spendingDay
     /// Every site Company logos asks. Needs no seed: the list is in the app.
     case companyLogosSites
+    /// The logos this build came with, in a Debug build (`BundledLogosView`).
+    case bundledLogos
+    /// Logos for other places, with this month's places to ask about ("-InglenookSeedSpent" and "-InglenookSeedPlaceLogos").
+    /// `placelogos` is the source's own screen, with none.
+    case otherLogos
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -77,6 +84,8 @@ enum SettingsScreen: Hashable {
         case "spent": self = .spent
         case "placelook": self = .placeLook
         case "companylogossites": self = .companyLogosSites
+        case "bundledlogos": self = .bundledLogos
+        case "otherlogos": self = .otherLogos
         case "spending": self = .spending
         case "spendinglimits": self = .spendingLimits
         case "spendingday": self = .spendingDay
@@ -133,6 +142,13 @@ enum SettingsScreen: Hashable {
         case "homelinknext": self = .homeLinkNext
         case "homecontrol": self = .homeControl
         case "homeautomations": self = .homeAutomations
+        case "homecharts": self = .homeCharts
+        case "homechart": self = .homeChart
+        case "homechores": self = .homeChores
+        case "homepresents": self = .homePresents
+        case "homestickers": self = .homeStickers
+        case "homestays": self = .homeStays
+        case "spokenathome": self = .spokenAtHome
         default:
             guard let id = ConnectorID.allCases.first(where: { $0.rawValue.lowercased() == name.lowercased() }) else { return nil }
             self = .source(id)
@@ -188,6 +204,8 @@ enum SettingsScreen: Hashable {
         case .spent: SpentPaymentsView()
         case .placeLook: PlaceLookPicker(name: "Coffee cart", place: "coffee cart", category: .eatingOut)
         case .companyLogosSites: CompanyLogosListView()
+        case .bundledLogos: BundledLogosView()
+        case .otherLogos: MonthPlaceLogosView(month: MoneyMonth(StatementDay(Date(), calendar: .current)))
         case .spending: SpendingView()
         case .spendingLimits: SpendingLimitsView(kind: .claude)
         case .spendingDay: SpendingDayView(kind: .claude, day: CostDay(Date(), calendar: .current))
@@ -247,6 +265,13 @@ enum SettingsScreen: Hashable {
         case .homeLinkNext: HomeLinkNextView()
         case .homeControl: HomeControlView()
         case .homeAutomations: HomeAutomationsView()
+        case .homeCharts: HomeChartsView()
+        case .homeChart: FirstHomeChartScreen(part: .chart)
+        case .homeChores: FirstHomeChartScreen(part: .chores)
+        case .homePresents: FirstHomeChartScreen(part: .presents)
+        case .homeStickers: HomeOwnStickersView()
+        case .homeStays: HomeStaysView()
+        case .spokenAtHome: SpokenAtHomeView()
         }
     }
 }

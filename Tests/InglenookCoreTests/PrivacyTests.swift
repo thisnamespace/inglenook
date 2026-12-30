@@ -37,6 +37,8 @@ struct NetworkGuardTests {
         if id == .fridgePhotos { expected = [] }
         // Nor do the couple of hundred companies' sites, each opened only for its own logo (`Vault.companyLogosGuard`).
         if id == .companyLogos { expected = [] }
+        // Nor logos for other places (`Vault.placeLogosGuard`).
+        if id == .placeLogos { expected = [] }
         #expect(guardian.allowedHosts == expected)
     }
 

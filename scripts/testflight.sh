@@ -3,6 +3,8 @@
 #
 #   scripts/testflight.sh            archive, then upload
 #   scripts/testflight.sh --no-upload  archive and export only, to check signing
+#   scripts/testflight.sh --with-company-logos  include the logos in CompanyLogos/, which belong to their
+#                                    companies. Without it, a build with any of them in stops here.
 #
 # Needs: a paid Apple Developer Program team set in Config/Local.xcconfig (run
 # scripts/setup-mac.sh after choosing the team in Xcode), that team's Apple Account signed in
@@ -12,10 +14,24 @@ set -eu
 cd "$(dirname "$0")/.."
 
 UPLOAD=1
-[ "${1:-}" = "--no-upload" ] && UPLOAD=0
+LOGOS=0
+for option in "$@"; do
+  case "$option" in
+    --no-upload) UPLOAD=0 ;;
+    --with-company-logos) LOGOS=1 ;;
+    *) echo "Unknown option: $option" >&2; exit 2 ;;
+  esac
+done
 
 # A private voice is for one family's devices only, never a TestFlight or App Store build.
 scripts/private-voices.sh check
+
+# Nor are other companies' logos, unless whoever runs this says so.
+if [ "$LOGOS" = 0 ]; then
+  scripts/company-logos.sh check
+else
+  echo "This build includes any company logos in CompanyLogos/. Apple asks for each company's permission to use its mark."
+fi
 
 TEAM="$(sed -n 's/^DEVELOPMENT_TEAM *= *\([A-Z0-9]*\).*/\1/p' Config/Local.xcconfig 2>/dev/null | head -1)"
 if [ -z "$TEAM" ]; then
@@ -43,6 +59,11 @@ xcodebuild archive \
 
 # And in what was archived, in case Xcode left an old copy in a build folder.
 if ! scripts/private-voices.sh check "$OUT/Inglenook.xcarchive"; then
+  rm -rf "$OUT"
+  exit 1
+fi
+
+if [ "$LOGOS" = 0 ] && ! scripts/company-logos.sh check "$OUT/Inglenook.xcarchive"; then
   rm -rf "$OUT"
   exit 1
 fi

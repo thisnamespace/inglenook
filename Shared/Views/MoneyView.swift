@@ -133,6 +133,8 @@ enum MoneyDoor: Hashable {
     case deal(DueItem)
     /// Payments on no statement yet, and one of them.
     case spent, payment(UUID)
+    /// Logos for the places in a month that have none.
+    case logos(MoneyMonth)
 
     @MainActor @ViewBuilder var destination: some View {
         switch self {
@@ -142,6 +144,7 @@ enum MoneyDoor: Hashable {
         case .deal(let item): DealLookView(item: item)
         case .spent: SpentPaymentsView()
         case .payment(let id): SpentPaymentView(paymentID: id)
+        case .logos(let month): MonthPlaceLogosView(month: month)
         }
     }
 }

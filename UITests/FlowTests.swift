@@ -463,6 +463,41 @@ final class FlowTests: FlowTestCase {
         snap("A payment by hand")
     }
 
+    /// A build that came with the logos shows them with nothing switched on, and has no switch to get them.
+    @MainActor
+    func testLogosThatCameWithTheApp() throws {
+        for came in [true, false] {
+            try launch(arguments: ["-InglenookSeedBoard", "-InglenookOpenSettings", "money"] + (came ? ["-InglenookSeedBundledLogos"] : []))
+            XCTAssertTrue(app.navigationBars["Money"].waitForExistence(timeout: 8), "Money didn't open.")
+            XCTAssertEqual(find(app.buttons["money-company-logos"].firstMatch), !came, came ? "The switch is still offered." : "There's no way to the switch.")
+            app.terminate()
+        }
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedBundledLogos", "-InglenookOpenSettings", "bundledlogos"])
+        XCTAssertTrue(text(containing: "In this build: ").waitForExistence(timeout: 8), "The set isn't shown.")
+        snap("Logos in this build")
+    }
+
+    /// A place that isn't a well-known one: its name goes on a tap, its website is shown, and only a second tap gets the logo.
+    /// Everything that comes back is invented, and nothing is asked.
+    @MainActor
+    func testALogoForAnotherPlace() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedSpent", "-InglenookSeedPlaceLogos", "-InglenookOpenSettings", "otherlogos"])
+        XCTAssertTrue(app.navigationBars["Logos for other places"].waitForExistence(timeout: 8), "The screen didn't open.")
+        XCTAssertTrue(find(app.switches["coffee cart"].firstMatch), "The names aren't on the screen before they go.")
+        let send = app.buttons["place-logos-send"].firstMatch
+        XCTAssertTrue(find(send, swipes: 8), "There's no way to ask.")
+        snap("Names to send")
+        send.tap()
+        let get = app.buttons["place-logos-get"].firstMatch
+        XCTAssertTrue(find(get, swipes: 8), "The websites aren't shown.")
+        XCTAssertTrue(text(containing: "Each site you allow sees your internet address").exists, "It doesn't say what a site learns.")
+        snap("Websites to allow")
+        get.tap()
+        XCTAssertTrue(get.waitForNonExistence(timeout: 10), "The logos weren't kept.")
+        XCTAssertTrue(findAbove(text(containing: "Got ")) || find(text(containing: "Got ")), "It doesn't say how many came.")
+        snap("Logos kept")
+    }
+
     /// A place is given a symbol and put back, and another has its photo removed and photos switched off.
     @MainActor
     func testAPlaceIsGivenAPicture() throws {
@@ -685,6 +720,63 @@ final class FlowTests: FlowTestCase {
         snap("What the automation will do")
         add.tap()
         XCTAssertTrue(app.switches["Running"].firstMatch.waitForExistence(timeout: 10), "It isn't in the list.")
+    }
+
+    /// A child's chart on their frame at home: a sticker is given and taken back, and it says whose chores these are.
+    @MainActor
+    func testAStickerGoesOnTheFrameAtHome() throws {
+        try launch(arguments: Self.controlledHome + ["-InglenookOpenSettings", "homecharts"])
+        let pip = app.buttons["Pip"].firstMatch
+        XCTAssertTrue(pip.waitForExistence(timeout: 10), "Pip's chart isn't listed.")
+        snap("Whose chart")
+        pip.tap()
+        XCTAssertTrue(text(containing: "4 of 5 stickers towards Swimming with Gran").waitForExistence(timeout: 10), "The way to the present isn't there.")
+        XCTAssertFalse(text(containing: "Ella").exists, "Another child is on Pip's chart.")
+        reach(app.buttons["Choose a sticker, Tidy toys"].firstMatch)
+        let robot = app.buttons["robot"].firstMatch
+        XCTAssertTrue(find(robot), "The stickers didn't open.")
+        snap("Choosing a sticker for the frame")
+        robot.tap()
+        XCTAssertTrue(text(containing: "It's on the frame.").waitForExistence(timeout: 10), "The home didn't say it was done.")
+        XCTAssertTrue(find(text(containing: "All 5 stickers towards Swimming with Gran")), "The sticker isn't on the way to the present.")
+        XCTAssertTrue(find(app.buttons["Take back, Tidy toys"].firstMatch), "It can't be taken back.")
+        XCTAssertTrue(find(text(containing: "They aren't the ones in Reminders")), "It doesn't say which chores these are.")
+        snap("Pip's chart")
+    }
+
+    /// A room is kept warm only after a tap on the sentence that says all of it, and can be ended.
+    @MainActor
+    func testARoomIsKeptWarmForAStay() throws {
+        try launch(arguments: Self.controlledHome + ["-InglenookOpenSettings", "homestays"])
+        reach(app.buttons["Keep it warm"].firstMatch)
+        let yes = app.buttons["Yes, keep it warm"].firstMatch
+        XCTAssertTrue(yes.waitForExistence(timeout: 5), "It didn't ask first.")
+        snap("Keep a room warm?")
+        yes.tap()
+        XCTAssertTrue(text(containing: "Your home will keep it warm.").waitForExistence(timeout: 10), "The home didn't say it was done.")
+        let end = button(startingWith: "End it: Spare room at 19 degrees")
+        XCTAssertTrue(find(end), "The stay isn't listed.")
+        end.tap()
+        app.buttons["End it"].firstMatch.tap()
+        XCTAssertTrue(end.waitForNonExistence(timeout: 10), "It is still kept warm.")
+    }
+
+    /// What was asked aloud is off until switched on, then collected, then cleared.
+    @MainActor
+    func testSpokenAtHomeIsOffThenCollectedThenCleared() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookHomeLink", "YES", "-InglenookSeedHomeLink", "-InglenookSeedHomeAdult", "-InglenookOpenSettings", "spokenathome"])
+        let keep = app.switches["Keep what's asked aloud at home"].firstMatch
+        XCTAssertTrue(keep.waitForExistence(timeout: 10), "There is no switch.")
+        XCTAssertEqual(keep.value as? String, "0", "It starts on.")
+        app.terminate()
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookHomeLink", "YES", "-InglenookSeedHomeLink", "-InglenookSeedSpoken", "-InglenookOpenSettings", "spokenathome"])
+        let look = app.buttons["Look now"].firstMatch
+        if look.waitForExistence(timeout: 10), look.isEnabled { look.tap() }
+        XCTAssertTrue(find(text(containing: "How long do you boil an egg?")), "What was asked in the kitchen didn't come.")
+        snap("Spoken at home")
+        reach(app.buttons["Clear all of it"].firstMatch)
+        app.alerts.buttons["Clear"].firstMatch.tap()
+        XCTAssertTrue(text(containing: "How long do you boil an egg?").waitForNonExistence(timeout: 5), "Clear left it there.")
     }
 
     /// What was ticked off at home is ticked here, and what was added there waits for a yes (rule 4).

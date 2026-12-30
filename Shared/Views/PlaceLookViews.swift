@@ -73,8 +73,8 @@ struct PlaceLookPicker: View {
         List {
             Section {
                 HStack(spacing: 12) {
-                    // The photo kept, until a symbol or a colour is tapped.
-                    if symbol == nil, colour == nil, let photo = kept?.photo, let image = model.companyLogoShelf.image(from: photo) {
+                    // The photo or logo kept, until a symbol or a colour is tapped.
+                    if symbol == nil, colour == nil, let picture = kept?.picture, let image = model.companyLogoShelf.image(from: picture) {
                         LogoSquare(image: image, side: 44).accessibilityHidden(true)
                     } else {
                         TileSquare(tile: tile, side: 44).accessibilityHidden(true)

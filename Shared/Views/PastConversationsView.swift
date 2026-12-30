@@ -86,6 +86,8 @@ struct PastConversationsView: View {
             }
             .lookRows()
 
+            if query.isEmpty { SpokenAtHomeLink() }
+
             // A shared one has a question of its own, so with any of those they go one at a time.
             if query.isEmpty, !shelf.isEmpty, !shelf.hasFamily { DeletePastConversationsSection() }
         }

@@ -78,6 +78,14 @@ struct AcknowledgementsView: View {
                 SectionHeader("Stickers")
             }
             .lookRows()
+            if BundledLogoShelf.shared.isInBuild {
+                Section {
+                    Text("Each company's logo belongs to that company. They are here only to tell places apart in your money, and none of these companies has anything to do with Inglenook.")
+                } header: {
+                    SectionHeader("Company logos")
+                }
+                .lookRows()
+            }
             Section {
                 Text(Self.apacheLicence)
                     .font(.footnote)

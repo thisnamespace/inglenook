@@ -194,15 +194,18 @@ public struct HomeThings: Codable, Sendable, Hashable {
     public private(set) var things: [HomeThing]
     /// What an automation may wait for: "time", "sun", "home".
     public var triggers: Set<String>
+    /// What else this phone may do: "charts", "spoken", "visitors". Each is ticked for it at home.
+    public var also: Set<String>
 
-    public init(on: Bool = true, rooms: [HomeRoom], things: [HomeThing], triggers: Set<String> = ["time", "sun"]) {
+    public init(on: Bool = true, rooms: [HomeRoom], things: [HomeThing], triggers: Set<String> = ["time", "sun"], also: Set<String> = []) {
         self.on = on
         self.rooms = rooms
         self.things = things
         self.triggers = triggers
+        self.also = also
     }
 
-    enum CodingKeys: String, CodingKey { case on, rooms, things, triggers }
+    enum CodingKeys: String, CodingKey { case on, rooms, things, triggers, also }
 
     /// One room or thing that can't be read is left out alone.
     public init(from decoder: Decoder) throws {
@@ -214,7 +217,11 @@ public struct HomeThings: Codable, Sendable, Hashable {
         let read = ((try? c.decodeIfPresent([Lenient<HomeThing>].self, forKey: .things)) ?? []).compactMap(\.value)
         things = on ? Array(read.filter { seen.insert($0.id).inserted }.prefix(Self.mostThings)) : []
         triggers = (try? c.decodeIfPresent(Set<String>.self, forKey: .triggers)) ?? []
+        also = (try? c.decodeIfPresent(Set<String>.self, forKey: .also)) ?? []
     }
+
+    public var hasCharts: Bool { also.contains(HomeLinkKind.charts.rawValue) }
+    public var hasStays: Bool { also.contains(HomeLinkKind.visitors.rawValue) }
 
     /// Said when the home lets this phone control nothing. Just after linking that only means nobody there has said
     /// yes yet.

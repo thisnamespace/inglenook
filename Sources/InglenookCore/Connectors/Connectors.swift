@@ -54,6 +54,8 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case placeSorting
     /// The logos of a fixed list of well-known companies, each from its own site, with no key (30 Dec 2026).
     case companyLogos
+    /// The logos of other places money goes to: their websites from Claude, then each site the person allows (30 Dec 2026).
+    case placeLogos
     /// The family's own Home Assistant, sent what its screen shows (29 Dec 2026). Planned, and hidden in
     /// this build (`HomeLink.inThisBuild`).
     case homeLink
@@ -338,8 +340,15 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             // depends on a payment (`CompanyLogos.toAsk`), and no brain is shown any of it.
             hosts: KnownPlaces.all.map(\.domain), userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
+            id: .placeLogos, name: "Logos for other places",
+            reads: "Names of places from your payments that no logo is known for. The list is on the screen before it goes. Never an amount, a day, an account or how often, and never a bank transfer or a place whose name says something about health, faith, politics, the law or a school",
+            writes: "The logo from each site you allow, as the picture for that place, and which places were looked for: in the money lock's own file, and nowhere else",
+            // One host here, with a guard of its own (`Vault.placeLogosGuard`). Each site the person then allows has one
+            // too, for that site and no other (`Vault.placeLogoGuard`).
+            hosts: [PlaceLogos.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+        ConnectorManifest(
             id: .homeLink, name: "Your home",
-            reads: "The home you link shows what was ticked off there, on the shopping list and the chores, and anything added there, which waits for your tap",
+            reads: "The home you link shows what was ticked off there, on the shopping list and the chores, and anything added there, which waits for your tap. With Spoken at home on, everyday questions asked aloud there and their answers, as words, kept here for as long as you choose",
             writes: "To that home, only what you switch on: the next 7 days of the calendars you pick, meals, chores and shopping. Never a trip away, anything Only me, notes, places, guests, gifts, money, health or allergies. If you share your steps with another adult, a sealed envelope it passes to their phone and can't open",
             // The address is the one the person linked, and a second for their Tailscale if the home gave one, with a
             // guard of its own (`Vault.homeLinkGuard`). Only the home network or their Tailscale will do
@@ -347,8 +356,8 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: true, status: .planned, maxCloudVisibility: .none),
         ConnectorManifest(
             id: .homeControl, name: "Control your home",
-            reads: "What your linked home lets this phone control: the rooms, the lights, music, heating, blinds, scenes, locks, garage doors and alarm in them, and how each one is. Never a camera. Read when you look, and again for up to a minute while a lock, a garage door or the alarm is still moving, never kept",
-            writes: "Changes you ask for: lights, music, heating, blinds and scenes straight away, and locks, garage doors and the alarm only with your tap and Face ID each time. Automations you confirm one at a time",
+            reads: "The children's sticker charts and the rooms that can be kept warm for a stay, if your home allows this phone. And what it lets this phone control: the rooms, the lights, music, heating, blinds, scenes, locks, garage doors and alarm in them, and how each one is. Never a camera. Read when you look, and again for up to a minute while a lock, a garage door or the alarm is still moving, never kept",
+            writes: "Changes you ask for: lights, music, heating, blinds and scenes straight away, and locks, garage doors and the alarm only with your tap and Face ID each time. Automations you confirm one at a time. Stickers, chores and presents on a child's frame, a sticker drawn for you once you've looked at it, and a room kept warm for a stay, each at your tap",
             // The linked home's address, with a guard of its own (`Vault.homeControlGuard`). No brain is shown the
             // list or how anything is: a brain can only suggest words, which plain code reads (`HomeSpeech`).
             hosts: [], userSuppliedHost: true, status: .planned, maxCloudVisibility: .none)

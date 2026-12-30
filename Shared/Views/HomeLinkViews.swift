@@ -467,10 +467,13 @@ struct HomeLinkKnownSection: View {
             Section {
                 NavigationLink { HomeLinkView() } label: { ValueRow("Linked to", value: link.name) }
                 ValueRow("Since", value: link.linkedAt.formatted(date: .abbreviated, time: .omitted))
+                if link.spoken.isOn || !link.spoken.lines.isEmpty {
+                    NavigationLink { SpokenAtHomeView() } label: { ValueRow("Spoken at home", value: "\(link.spoken.lines.count)") }
+                }
             } header: {
                 SectionHeader("Your home")
             } footer: {
-                FooterText("The home's address, or its two, and its keys, this phone's own keys for it, what you chose to send, and which shopping lines and chores it has been sent, as names of foods and codes. On this phone only: no copy carries it, and no AI sees it. Unlink there deletes it all.")
+                FooterText("The home's address, or its two, and its keys, this phone's own keys for it, what you chose to send, and which shopping lines and chores it has been sent, as names of foods and codes. If you switched it on, also what was asked aloud at home and its answers, with the room and the time, for as long as you chose. On this phone only: no copy carries it, and no AI sees it. Unlink there deletes it all.")
             }
             .lookRows()
         }

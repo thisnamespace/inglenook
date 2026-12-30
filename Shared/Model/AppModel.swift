@@ -2115,6 +2115,7 @@ final class AppModel {
     /// At each unlock: deletes those whose time is up, and clears away the kinds tidying has learned,
     /// if the person chose that. What it cleared is said in Ask, with a way to put it back.
     func tidyConversations(now: Date = Date()) {
+        purgeSpokenAtHome(now: now)
         var shelf = vault.conversations
         shelf.purge(keep: vault.app.keepConversations, now: now)
         tidiedConversations = shelf.tidyByItself(now: now)

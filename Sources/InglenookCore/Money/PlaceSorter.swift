@@ -85,7 +85,7 @@ public enum PlaceSorter {
     public static func read(_ text: String, names: [String]) -> [String: MoneyCategory] {
         text.split(whereSeparator: \.isNewline).reduce(into: [:]) { sorted, line in
             let parts = line.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }
-            guard parts.count == 2, let number = Int(parts[0]), names.prefix(most).indices.contains(number - 1),
+            guard parts.count == 2, let number = Int(parts[0]), number > 0, names.prefix(most).indices.contains(number - 1),
                   let kind = kinds.first(where: { $0.rawValue.lowercased() == parts[1].lowercased() }) else { return }
             sorted[names[number - 1]] = kind
         }

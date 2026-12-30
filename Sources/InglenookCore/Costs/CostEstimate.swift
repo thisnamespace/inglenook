@@ -59,6 +59,12 @@ public enum CostEstimate {
         return Guess(read: 8_000...50_000, written: 500...6_000, searches: 1...max(searches, 1), times: times)
     }
 
+    /// Finding the websites of some places, which runs a search for each, a few to an answer (`PlaceLogos`).
+    public static func websites(places: Int) -> Guess {
+        let times = (max(places, 1) + PlaceLogos.together - 1) / PlaceLogos.together, each = min(max(places, 1), PlaceLogos.together)
+        return Guess(read: 4_000...40_000, written: 60...1_000, searches: 1...each, times: times)
+    }
+
     /// Checking the prices of a list, which runs a search for each shop.
     public static func prices(searches: Int) -> Guess {
         let most = min(max(searches, 1), PriceCheck.maxSearches)

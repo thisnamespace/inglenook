@@ -92,4 +92,56 @@ enum HomeLinkVectors {
     static let secureEnvelope = #"""
     {"v":1,"kind":"secure","phone":"7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55","n":11,"t":"2026-12-30T18:05:04Z","box":"-YCAJdUiYCkqF6tIBnyecsoJUfQ6jElKYTLmwLMSrFTohQE0kHK35Y-mF18cJKtqN0dEnnNSnxbElolEVsylx-KyqqWEEhDJrjo_JCtl6brU6dN5dGHnu48oIYVBf9q8iXDjEHu4mXIxAlGr3d0NJeell8RIuLyTCfg0O796SvZwcukQh7s-IfPVa50wAEjaA1H7oNZFHNOlA35hkftlCsXMF9E6pPcVrcQkKBw8_VBkYOX1Px5CsDwIsI_1e0xb0E_gCA","sig":"pd-C9lN-z8tLyK07URRNLBXOmatWcs7LFTv7U9z66fpfykl24-v6nw7j0WHgojc-2fKsAblyQh5dGE7n-VfDDQ"}
     """#
+
+    static let chartsHeader = """
+    inglenook-home-link/1
+    to-home
+    charts
+    7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55
+    12
+    2026-12-30T18:15:00Z
+    """
+    static let chartsPlain = #"""
+    {"once":"a2f4c6e8-1b3d-4f5a-8c7e-9d0b2a4c6e8f","do":"give","child":"01JH4Z8Q","chore":"Feed the fish","sticker":"rocket"}
+    """#
+    static let chartsEnvelope = #"""
+    {"v":1,"kind":"charts","phone":"7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55","n":12,"t":"2026-12-30T18:15:00Z","box":"BIjscAat2CyjYoYzvVzR-t775zvnWxWDR6ZlmefvSWzuu3OAn52kZ7ww7snHv2IvbTXV4VISDvWVHRHWt-HnC2aqU9FW7ys4rHg8ie2WNDJuDb7X4IBB52TJU6oRvOakCMM1moE5a067G--_tGYOjjWWjygYTliMMAFoW1aJI_tJiid-3Mr5mOz3w-YbcFIGzQEXrX6zlqOAT9NWxJX4Gy7rOSVBHoHpYg","sig":"Y-hVmLr-Xlu8HmOGloyfB9oKDE79sGWweQAS_kLLXXSqtGLT5GBsmBJU_ZZ83Q7jtOilR4tyVKlp26xvM8mGBQ"}
+    """#
+
+    static let spokenHeader = """
+    inglenook-home-link/1
+    to-phone
+    spoken
+    7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55
+    13
+    2026-12-30T18:21:00Z
+    """
+    static let spokenPlain = #"""
+    {"spoken":[{"id":"5b1f0e9c7d2a4c3e8f60a1b2c3d4e5f6","at":"2026-12-30T18:20:00Z","box":"0iH-9lO9XAnfy-ZcnJ1RwEsQ9noXeyY7zmdqtApFO13gzMO7bvPGTlQdJQSe_zVadAd2lwTFB52XT5D2hVccg2rc-ghVqWHJXZAAUxeRGdagSNGP4KiJl4oTh2g65PPOmukV2ny9g623X_pEOpwRHbxRE98ndXfMvQPVmLrCKYlJ8dU2OXHM8Q4kOy9dSUMSj_FLa93xCnYrQJw"}],"more":false,"forget":[]}
+    """#
+    static let spokenEnvelope = #"""
+    {"v":1,"kind":"spoken","phone":"7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55","n":13,"t":"2026-12-30T18:21:00Z","box":"dRDVCiaF2JTDeLp1xAe7LXJGvb2Lj8S-Uf_UN-_LVGr7uoA-F4fh25U5acwySzNh3DrSuEMyfx2oO0kf-KWPDmVW6quqn8PAN3Qnpuo_Ym7aVek4-cES7CPlfKOOp2OZnuwyUVDMUmp8oEiFYp0KZc3I81TIWOm113QhnlHKOE-TI_XqsHJ_zV3lMx-Rlqx2ZHzCAmI6UGLJH1BACbA6txMxPU8D8m_VWauLk189p7OtR11UzymFdP5Tje8j_y8xwJ6kdf0VwoKRUABGxCtx-EyHIf8igw-i-40bW0g8PtA0yCePTJdrC_XTFcxQfFET3n5-9TE_sYgAgkf717qeY-1fMNpJMlIqY1HgTcjcB5ZYbMAa-0R8bihiKWePHLckvJsk0mMpZOCU0JCiyh2pPQFFxUG9JgIt2tOI2MbhoS5cJCe_CPwEuo6btriEP_C8eM0-HDoBKPXXcwa5g16TYWB7xpaRzdTOgAkF5_AOAZsdTzE","sig":"pDFfmV1REDLcj3XVSmkXKWI_U6zwmGJvsD66UkOYjLe9sgnJUYwZgLClxTctYi5MfDV9xjETN_ALgrhaafsfCg"}
+    """#
+
+    static let visitorsHeader = """
+    inglenook-home-link/1
+    to-home
+    visitors
+    7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55
+    14
+    2026-12-30T18:25:00Z
+    """
+    static let visitorsPlain = #"""
+    {"once":"0d9c8b7a-6f5e-4d3c-8b2a-1f0e9d8c7b6a","add":{"room":"spare_room","from":"2027-01-08","until":"2027-01-11","temperature":19.5}}
+    """#
+    static let visitorsEnvelope = #"""
+    {"v":1,"kind":"visitors","phone":"7c0e4b1a-52d3-4f6e-9a18-0d3b6f2c9e55","n":14,"t":"2026-12-30T18:25:00Z","box":"eq1qeAcEC6oNc__VhHTOSmJdcuGt_m-HUzS7rT9_0HUdP0ngwMEcgv3xYBqLizknzmTZJcAREnx_KlWbA25ItNSP7lnfetcJ9sG0d9NX0kVNahApcUeJVSbJzX2DCHJ4zRafwmzm5D1mMPPL_PpJbPR4-V7f-ZXTksx7afqmqIAq65yj-41tYCdojvvGVxNLvFCEnS9OxyUAco4GPF7uqixLQ7p4cIjqcDJIhwpZd6xPfLX-ibXi","sig":"lyFY-ODLiVMUFrzI1Nd-1PMOFZuec8WePJPCJstzhb_g2CQBV-2wk8kH8gVRbQ4AOe96-a_WBBkYl9VmeiuvAw"}
+    """#
+
+    /// What is inside the one in `spokenPlain`, sealed by itself when it was asked.
+    static let saidID = "5b1f0e9c7d2a4c3e8f60a1b2c3d4e5f6"
+    static let saidAt = "2026-12-30T18:20:00Z"
+    static let saidPlain = #"""
+    {"room":"Kitchen","question":"How long do you boil an egg?","answer":"About eight minutes for a hard one."}
+    """#
 }

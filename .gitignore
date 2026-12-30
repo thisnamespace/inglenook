@@ -28,3 +28,8 @@ docs/page.md
 # The speech model, its voices and dictionaries: fetched by scripts/fetch-voice-model.sh, never committed.
 /VoiceModel/*
 !/VoiceModel/.keep
+
+# Company logos for your own builds: got by scripts/fetch-company-logos.py, never committed. The second is which to leave out.
+/CompanyLogos/*
+!/CompanyLogos/.keep
+/Config/logos-leave-out.txt

@@ -166,7 +166,7 @@ import Testing
 
     /// Each screen that holds amounts of its own is covered while money is locked. A new one belongs here.
     @Test func amountsAreCoveredOnceMoneyLocks() throws {
-        for (path, screens) in ["Shared/Views/StatementView.swift": 3, "Shared/Views/MoneySpendingViews.swift": 2, "Shared/Views/MoneyMonthsViews.swift": 1,
+        for (path, screens) in ["Shared/Views/StatementView.swift": 3, "Shared/Views/MoneySpendingViews.swift": 3, "Shared/Views/MoneyMonthsViews.swift": 1,
                                 "Shared/Views/DealLookView.swift": 1, "Shared/Views/SpentViews.swift": 1, "Shared/Views/BillsView.swift": 1] {
             let source = try OutsideClearingSourceTests.source(path)
             #expect(source.components(separatedBy: ".coversMoney(").count - 1 == screens, "\(path)")
