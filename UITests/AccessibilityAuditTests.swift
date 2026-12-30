@@ -2605,6 +2605,27 @@ final class AccessibilityAuditTests: XCTestCase {
         ])
     }
 
+    /// The family's chat (30 Dec 2026): the chats, one with messages, an answer and options, one chosen, a yes to give, an option
+    /// to add, a conversation looked over first, what is known, then with no chats and switched off, at both sizes.
+    @MainActor
+    func testTheFamilyChatPassesTheAudit() throws {
+        let seeded = ["-InglenookSeedFamilyChat"], empty = seeded + ["-InglenookSeedFamilyChatEmpty"], off = seeded + ["-InglenookSeedFamilyChatOff"]
+        try auditSeeded([
+            ("Family chats", seeded + ["-InglenookOpenSettings", "familychats"], true),
+            ("A family chat", seeded + ["-InglenookOpenSettings", "familychat"], true),
+            ("A family chat, one chosen", seeded + ["-InglenookSeedFamilyChatChosen", "-InglenookOpenSettings", "familychat"], true),
+            ("A family chat, a yes to give", seeded + ["-InglenookSeedFamilyChatYes", "-InglenookOpenSettings", "familychat"], true),
+            ("An option to add", seeded + ["-InglenookOpenSettings", "familychatoption"], false),
+            ("A conversation, looked over", seeded + ["-InglenookOpenSettings", "familychatstart"], true),
+            ("About a family chat", seeded + ["-InglenookSeedFamilyChatYes", "-InglenookOpenSettings", "familychatabout"], true),
+            ("Known, with a family chat", seeded + ["-InglenookOpenSettings", "knows"], true),
+            ("Family, with the chat on", seeded + ["-InglenookOpenSettings", "family"], true),
+            ("Family chats, none yet", empty + ["-InglenookOpenSettings", "familychats"], true),
+            ("Family, with the chat off", off + ["-InglenookOpenSettings", "family"], true),
+            ("Family chats, on a quiet day with no family", ["-InglenookSeedQuiet", "-InglenookOpenSettings", "familychats"], true)
+        ])
+    }
+
     /// One question a week (30 Dec 2026): its settings on and off, the question, what an answer could become and what
     /// comes in its place, home with each of its two lines, and what is known, at both sizes.
     @MainActor

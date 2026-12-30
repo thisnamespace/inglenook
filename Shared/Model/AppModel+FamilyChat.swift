@@ -82,10 +82,22 @@ extension AppModel {
 
     func setFamilyChat(_ on: Bool) async {
         guard vault.family?.replica != nil, !on || mayUseFamilyChat else { return }
+        let mark = openMark
         if !on { await stopFamilyChatNotice() }
+        guard stillOpen(mark) else { return }
         update { $0.family?.setSharingChat(on) }
         syncLockScreenFile()
         await syncFamily()
+    }
+
+    /// Family is about to be switched off on this phone. The chats go from it, since nothing would show them, and stay on
+    /// the others.
+    func familyChatGoesWithFamily() async {
+        guard vault.family?.sharing.chat == true else { return }
+        let mark = openMark
+        await stopFamilyChatNotice()
+        guard stillOpen(mark) else { return }
+        update { $0.family?.setSharingChat(false) }
     }
 
     /// At each unlock, on coming to the foreground and when Keep conversations for changes: chats whose time is up go, and

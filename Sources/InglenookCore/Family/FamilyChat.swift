@@ -25,6 +25,9 @@ public enum SharedChat: Codable, Sendable, Hashable {
     case agreement(SharedChatAgreement)
 
     static let prefix = "chat."
+    /// Thousandths of a second since 1970, or a little past them. Further on than this is no time at all, and would leave
+    /// nowhere for the next message to go.
+    static let orders = 1...(1 << 60)
 
     static func name(room id: UUID) -> String { prefix + "room." + id.uuidString }
     static func name(message id: UUID) -> String { prefix + "message." + id.uuidString }
@@ -130,7 +133,7 @@ public struct SharedChatMessage: Codable, Sendable, Hashable, Identifiable {
 
     func validate() throws {
         try FamilyLimits.text(text, max: Self.maxLength, what: "Message")
-        guard order > 0 else { throw FamilyModelError.invalid("A message has no place") }
+        guard SharedChat.orders.contains(order) else { throw FamilyModelError.invalid("A message has no place") }
         guard isAnswer || brain == nil else { throw FamilyModelError.invalid("Only an answer has a brain") }
     }
 }
@@ -157,7 +160,7 @@ public struct SharedChatOption: Codable, Sendable, Hashable, Identifiable {
         try FamilyLimits.text(name, max: Self.maxNameLength, what: "Name")
         guard price.count <= Self.maxPriceLength, line.count <= Self.maxLineLength else { throw FamilyModelError.invalid("The words on an option are too long") }
         guard link.isEmpty || ChatLink.checked(link) != nil else { throw FamilyModelError.invalid("Not a safe link") }
-        guard order > 0 else { throw FamilyModelError.invalid("An option has no place") }
+        guard SharedChat.orders.contains(order) else { throw FamilyModelError.invalid("An option has no place") }
     }
 }
 

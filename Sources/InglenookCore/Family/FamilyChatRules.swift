@@ -164,32 +164,37 @@ public enum FamilyChatRules {
         guard let replica = family.replica, let me = replica.me else { return nil }
         let names = [me.name] + chat.others.map(\.name)
         func name(_ message: FamilyChat.Message) -> String { message.isMine ? me.name : message.name }
-        var said: [(isAnswer: Bool, text: String)] = []
+        var said: [(isAnswer: Bool, isMine: Bool, text: String)] = []
         for entry in chat.entries {
             switch entry {
             case .message(let message):
-                said.append((message.isAnswer, message.isAnswer ? message.text : "\(name(message)): \(message.text)"))
+                let text = message.isAnswer ? message.text : "\(name(message)): \(message.text)"
+                said.append((isAnswer: message.isAnswer, isMine: message.isMine, text: text))
             case .option(let option):
                 let parts = [option.price, option.line].filter { !$0.isEmpty }
                 let views = option.views(calling: me.name)
-                let words = "Option: " + ([option.name] + parts).joined(separator: ", ") + (views.isEmpty ? "" : ". \(views)") + (option.isChosen ? " Chosen." : "")
-                said.append((false, words))
+                var words = "Option: " + ([option.name] + parts).joined(separator: ", ")
+                if !views.isEmpty { words += ". \(views)" }
+                if option.isChosen { words += " Chosen." }
+                said.append((isAnswer: false, isMine: option.isMine, text: words))
             }
         }
-        // The question is the last thing said, so it goes on its own and not twice.
-        guard let last = said.lastIndex(where: { !$0.isAnswer }) else { return nil }
+        // The question is the last thing this adult said, or anyone did, so it goes on its own and not twice.
         let isOwn = question != nil
+        guard let last = said.lastIndex(where: { !$0.isAnswer && (!isOwn || $0.isMine) }) else { return nil }
         let asked = question.map { "\(me.name): \($0)" } ?? said[last].text
         said.remove(at: last)
-        let most = kind == .onDevice ? 12 : 60
+        // Apple's model has a small window, so it gets the last of it, and no long message whole.
+        let most = kind == .onDevice ? 12 : 60, longest = kind == .onDevice ? 700 : SharedChatMessage.maxLength
         var history: [ConversationTurn] = []
         for one in said.suffix(most) {
             let role: ConversationTurn.Role = one.isAnswer ? .assistant : .user
+            let text = String(one.text.prefix(longest))
             // A provider takes turns one side at a time, and starts with the person's.
             if let before = history.last, before.role == role {
-                history[history.count - 1].text += "\n" + one.text
+                history[history.count - 1].text += "\n" + text
             } else if role == .user || !history.isEmpty {
-                history.append(ConversationTurn(role: role, text: one.text))
+                history.append(ConversationTurn(role: role, text: text))
             }
         }
         let items = ContextGate.filter(shared(in: replica, sharing: family.sharing, now: now, calendar: calendar), policy: own, brain: kind)

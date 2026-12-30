@@ -893,8 +893,7 @@ final class AppModel {
         }
         // Gmail: Google's own sign-in page, for what was asked. Off signs out (`AppModel+MailSignIn.swift`).
         if id == .gmail { grant = await mailGrant(grant) }
-        // Off, this phone could no longer ask iCloud to stop telling it of new messages.
-        if id == .family, grant.access == .off { await stopFamilyChatNotice() }
+        if id == .family, grant.access == .off { await familyChatGoesWithFamily() }
         // Locked while iOS asked: the choice is made again after unlocking.
         guard stillOpen(mark) else { return }
         update {
