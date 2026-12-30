@@ -28,6 +28,31 @@ extension AppModel {
         }
     }
 
+    // MARK: For a sitter
+
+    var sitterPage: SitterPage {
+        SitterPage(sheet: vault.daysThatMatter.sitter, profiles: vault.profiles.people, now: Date(), calendar: .current)
+    }
+
+    /// Shows the sheet and nothing else. Whatever was being said or listened to stops first, since it isn't for them.
+    func showSitter(_ page: SitterPage) {
+        AnswerSpeaker.shared.stop()
+        #if os(iOS)
+        Task { await HandsFreeCall.shared.end() }
+        #endif
+        closeMoney()
+        dayDesk.sitter = page
+    }
+
+    /// The only way out of it: Inglenook locks, so what comes next is Face ID and not the family's things.
+    func endSitter() {
+        lockNow()
+        #if DEBUG
+        lockForTest()
+        #endif
+        dayDesk.sitter = nil
+    }
+
     /// Tonight's line about tomorrow, at the level it would come at.
     var tomorrowPreview: String? {
         TomorrowLine.text(evening: Date(), events: eventsForOthers, level: vault.lockScreenSettings.level, calendar: .current)

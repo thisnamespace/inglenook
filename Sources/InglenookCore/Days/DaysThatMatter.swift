@@ -11,17 +11,21 @@ public struct DaysThatMatter: Codable, Sendable, Hashable {
     public var evening: EveningSettings
     /// Home has a button in the morning that plays the day. Off to start with; saying "Good morning" works either way.
     public var morningButton: Bool
+    /// What a sitter needs beside the children's profiles (`SitterSheet`).
+    public var sitter: SitterSheet
 
-    public init(familyCalendar: String? = nil, covers: FamilyCovers = FamilyCovers(), evening: EveningSettings = .standard, morningButton: Bool = false) {
+    public init(familyCalendar: String? = nil, covers: FamilyCovers = FamilyCovers(), evening: EveningSettings = .standard, morningButton: Bool = false,
+                sitter: SitterSheet = .empty) {
         self.familyCalendar = familyCalendar
         self.covers = covers
         self.evening = evening
         self.morningButton = morningButton
+        self.sitter = sitter
     }
 
     public static let none = DaysThatMatter()
 
-    enum CodingKeys: String, CodingKey { case familyCalendar, covers, evening, morningButton }
+    enum CodingKeys: String, CodingKey { case familyCalendar, covers, evening, morningButton, sitter }
 
     /// Every part may be missing, or be one this version can't read, without losing the rest.
     public init(from decoder: Decoder) throws {
@@ -30,6 +34,7 @@ public struct DaysThatMatter: Codable, Sendable, Hashable {
         covers = (try? c.decodeIfPresent(FamilyCovers.self, forKey: .covers)) ?? FamilyCovers()
         evening = (try? c.decodeIfPresent(EveningSettings.self, forKey: .evening)) ?? .standard
         morningButton = (try? c.decodeIfPresent(Bool.self, forKey: .morningButton)) ?? false
+        sitter = (try? c.decodeIfPresent(SitterSheet.self, forKey: .sitter)) ?? .empty
     }
 
     /// For a copy opened on another device, where these events have other identifiers. What the family sees stays in

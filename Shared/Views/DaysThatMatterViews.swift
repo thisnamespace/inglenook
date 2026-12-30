@@ -9,6 +9,13 @@ struct DaysThatMatterSection: View {
     var body: some View {
         let visits = model.visitsTomorrow
         let desk = model.dayDesk
+        if let sitter = model.vault.sitterToday(now: Date(), calendar: .current) {
+            Section {
+                NavigationLink { SitterSheetView() } label: { Text("Sitter's sheet for \(sitter.name)") }
+                    .accessibilityHint("Bedtime, meals, allergies and who to call, to show, print or share")
+            }
+            .lookRows()
+        }
         if model.offersMorning() {
             Section {
                 Button("Good morning: hear the day") { model.hear(.morning) }

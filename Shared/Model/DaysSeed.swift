@@ -22,6 +22,16 @@ enum DaysSeed {
         vault.briefing.level = .details
         vault.daysThatMatter.evening = EveningSettings(quietFrom: 20 * 60, mayCome: .bigTomorrow, tomorrowAt: 19 * 60 + 30, readsTomorrow: true)
         vault.checkIns = [CheckIn(id: "seed-bins", subject: .own(question: "Are the bins out?"), start: 20 * 60 + 30, lastAsk: 21 * 60, created: now)]
+        // Two children and a babysitter this evening.
+        var juno = FamilyProfile(name: "Juno", stage: .child, birthMonth: 5, birthYear: 2020, allergies: [ProfileTag(text: "nuts")],
+                                 likes: [ProfileTag(text: "dinosaurs")], dislikes: [ProfileTag(text: "the dark")])
+        juno.food = [ProfileTag(text: "vegetarian")]
+        let ella = FamilyProfile(name: "Ella", stage: .child)
+        vault.profiles.people = [juno, ella]
+        vault.daysThatMatter.sitter.set(SitterNotes(bedtime: "19:30, bath and two stories, night light on", meals: "Tea at 17:00, milk at 18:30"), for: juno.id)
+        if let call = SitterCall(name: "Robin", number: "07700 900123") { vault.daysThatMatter.sitter.add(call) }
+        let sitter = Visitor(name: "Ottilie", kind: .babysitter)
+        vault.visitors = VisitorBook(people: [sitter], visits: [Visit(visitorID: sitter.id, day: MealDay.stamp(now, calendar: .current), arrives: 18 * 60)])
         return vault
     }
 

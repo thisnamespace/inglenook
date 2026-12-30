@@ -97,4 +97,20 @@ final class DaysFlowTests: FlowTestCase {
         XCTAssertTrue(find(text(containing: "To get ready: Ballet")) || find(text(containing: "Starts with Ballet")), "Tonight's line isn't shown.")
         snap("Evenings")
     }
+
+    /// The sitter's sheet fills the screen with nothing else to tap, and finishing with it locks Inglenook.
+    @MainActor
+    func testTheSittersSheetLeadsNowhereButTheLock() throws {
+        try launch(arguments: Self.seed + ["-InglenookOpenSettings", "sitter"])
+        let show = app.buttons["sitter-show"].firstMatch
+        XCTAssertTrue(find(show))
+        snap("The sitter's sheet, to fill in")
+        show.tap()
+        XCTAssertTrue(text(containing: "Allergic to: nuts").waitForExistence(timeout: 5), "The allergy isn't on it.")
+        XCTAssertEqual(app.buttons.count, 1, "There is more than one thing to tap.")
+        XCTAssertFalse(app.tab("Settings").exists, "The tabs can be reached.")
+        snap("Only the sitter's sheet")
+        app.buttons["sitter-finished"].firstMatch.tap()
+        XCTAssertTrue(text(containing: "Inglenook is locked").waitForExistence(timeout: 5), "Finishing with it doesn't lock Inglenook.")
+    }
 }

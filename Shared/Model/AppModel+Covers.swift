@@ -12,11 +12,14 @@ final class DayDesk {
     var asks: [CoverAsk] = []
     /// What was just done about one, said once on Home.
     var note: String?
+    /// The sitter's sheet, while someone else holds the phone. It takes the place of the whole app (`RootView`).
+    var sitter: SitterPage?
 
     func clear() {
         covers = []
         asks = []
         note = nil
+        sitter = nil
     }
 }
 

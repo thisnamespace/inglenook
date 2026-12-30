@@ -653,6 +653,7 @@ final class AppModel {
             vault.meals.forget(person: gone)
             vault.healthPlan.forget(person: gone)
             vault.aims.forget(person: gone)
+            vault.daysThatMatter.sitter.forget(person: gone)
         }
         // Your own profile deleted: no one is you until the next unlock marks a new "Me".
         if let owner = vault.profiles.owner, vault.profiles.profile(owner) == nil { vault.profiles.owner = nil }

@@ -239,6 +239,14 @@ struct DaysKnownSection: View {
                 .lookRows()
             }
         }
+        if days.sitter != .empty {
+            Section {
+                NavigationLink { SitterSheetView() } label: { Text("Sitter's sheet") }
+            } footer: {
+                FooterText("Bedtime, meals and snacks for each child, and who to call.")
+            }
+            .lookRows()
+        }
         if days.familyCalendar != nil || !days.covers.items.isEmpty {
             Section {
                 if days.familyCalendar != nil {
