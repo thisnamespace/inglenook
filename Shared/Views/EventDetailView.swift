@@ -58,6 +58,8 @@ struct EventDetailView: View {
                 }
                 .lookRows()
 
+                EventDayRows(event: event)
+
                 // The clash, whole: the rows on Today and the Board shorten the other title, and
                 // here it is said in full.
                 if clash != nil || leaveBy != nil {

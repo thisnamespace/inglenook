@@ -242,6 +242,8 @@ public enum BriefingBuilder {
         // Said after the day's events: chores due and the evening's meal.
         var extras = choreLines(chores, readable: remindersReadable, day: start, end: end, level: level, calendar: calendar)
         if let meal = mealLine(meals, day: start, level: level, calendar: calendar) { extras.append(meal) }
+        // First, since it can't wait: what today's events ask for, from the lines in their notes (`EventLines`).
+        if let ready = DayLines.ready(todays, level: level, calendar: calendar) { extras.insert(ready, at: 0) }
         // Read long before it is shown: say when, so an old list isn't taken for today's.
         let oldRead = isOld(readAt: readAt, shownAt: shownAt) ? readAt : nil
         let after = extras + (oldRead.map { [asOfLine($0, calendar: calendar)] } ?? [])

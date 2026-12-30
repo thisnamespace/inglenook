@@ -51,10 +51,11 @@ enum TodaySeed {
         grant.access = .read
         vault.policy.set(grant, for: .calendar)
         vault.personTags = ["seed-sam": "Sam", "seed-ella": "Ella", "seed-pip": "Pip"]
-        return vault
+        return DaysSeed.isOn ? DaysSeed.vault(vault) : vault
     }
 
     static func events(now: Date, calendar: Calendar = .current) -> [FamilyEvent] {
+        if DaysSeed.isOn { return DaysSeed.events(now: now) }
         let today = calendar.startOfDay(for: now)
         func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
             let start = calendar.date(byAdding: .day, value: day, to: today) ?? today
