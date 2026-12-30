@@ -149,10 +149,13 @@ import Testing
     /// A page with no Save writes what was typed as Inglenook leaves the front and as it locks, and not only as the page goes:
     /// by then the vault has closed.
     @Test func whatIsTypedOnAPageWithNoSaveIsWrittenBeforeALock() throws {
-        for name in ["ProfilesView.swift", "VisitorViews.swift", "PeopleView.swift", "WishViews.swift"] {
+        for name in ["ProfilesView.swift", "VisitorViews.swift", "PeopleView.swift", "WishViews.swift", "CollectionItemViews.swift",
+                     "ShopViews.swift", "DayOutViews.swift", "WeekNamesView.swift", "FoodLabelViews.swift"] {
             let file = try #require(Self.views.first { $0.name == name })
             #expect(file.code.contains(".savesAsItGoes"), "\(name)")
-            #expect(!file.code.contains(".onDisappear(perform: save"), "\(name) saves only as it goes")
+            for old in [".onDisappear(perform: save", ".onDisappear { save", ".onDisappear { commit"] {
+                #expect(!file.code.contains(old), "\(name) saves only as it goes")
+            }
         }
         let keeps = try #require(Self.views.first { $0.name == "KeepsTyped.swift" })
         #expect(keeps.code.contains("if before == .active"))

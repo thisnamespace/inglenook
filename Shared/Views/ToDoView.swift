@@ -227,7 +227,7 @@ struct ToDoView: View {
                     .keyboardShortcut("n")
                 }
             }
-            .sheet(item: $seed) { seed in
+            .sheet(item: $seed, onDismiss: { if seed == nil { model.sheetTurns.closed(.asked) } }) { seed in
                 ReminderEditorView(seed: seed).talksInFront()
             }
             .refreshable { await model.refreshReminders() }
@@ -239,10 +239,12 @@ struct ToDoView: View {
                 searching = true
             }
             // From Siri's "Add a chore". The form opens filled in; nothing is saved until you tap Add.
-            .onChange(of: IntentInbox.shared.pendingChore, initial: true) { _, chore in
-                guard let chore else { return }
+            .onChange(of: choreNow, initial: true) { _, asked in
+                // Looked at again: a form put back after a lock may have opened in the same moment.
+                guard asked != nil, let chore = choreNow else { return }
                 IntentInbox.shared.pendingChore = nil
                 if model.canWriteReminders {
+                    model.sheetTurns.take(.asked)
                     seed = ReminderSeed(title: chore, repeats: .weekly)
                 } else {
                     error = "Inglenook can't add reminders. Set Reminders to Read and write in Settings, Connections."
@@ -258,6 +260,9 @@ struct ToDoView: View {
 }
 
 extension ToDoView {
+    /// The chore Siri handed over, once no form put back after a lock is in front of it.
+    private var choreNow: String? { model.sheetTurns.mayOpen(.asked) ? IntentInbox.shared.pendingChore : nil }
+
     /// Whose list a new reminder is offered for: the person shown, or no one for All and Everyone.
     private func newPerson(_ shown: String?) -> String? {
         shown == ToDoBoardBuilder.everyone ? nil : shown

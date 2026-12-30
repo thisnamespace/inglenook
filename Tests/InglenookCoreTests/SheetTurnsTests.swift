@@ -36,6 +36,10 @@ struct SheetTurnsTests {
         #expect(!kept.contains("Bindable(model).reopenSheet") && !kept.contains("Bindable(model).reopenCapture"))
         #expect(home.contains("sheetTurns.mayOpen(.asked)") && home.contains("sheetTurns.closed(.asked)"))
         #expect(controls.contains("sheetTurns.mayOpen(.asked)") && controls.contains("sheetTurns.take(.asked)"))
+        // Siri's "Add a chore" opens its form in To do.
+        let chore = try Self.source("Shared/Views/ToDoView.swift")
+        #expect(chore.contains("sheetTurns.mayOpen(.asked)") && chore.contains("sheetTurns.take(.asked)"))
+        #expect(chore.contains("sheetTurns.closed(.asked)") && !chore.contains("onChange(of: IntentInbox.shared.pendingChore"))
     }
 
     /// The guide to Emails that matter sends you to Shortcuts. It opens again over Home, after anything unsaved, and
