@@ -65,6 +65,8 @@ struct CaptureView: View {
     @State private var leftOut = 0
     /// What was read with lines left out, in memory only while the sheet is open, for Read it anyway.
     @State private var heldBack: [HeldBack] = []
+    /// Pictures shared to Inglenook, by their fingerprints, to pin one at home (`CapturePinSection`).
+    @State private var shared: [CapturePicture] = []
     /// The event or reminder form Add opened, over the sheet.
     @State private var form: CaptureForm?
 
@@ -160,6 +162,8 @@ struct CaptureView: View {
                     .lookRows()
                 }
 
+                if hasRead { CapturePinSection(shared: shared) }
+
                 if leftOut > 0 {
                     Section {
                         NoticeRow(SecurityCodes.why(leftOut) + (heldBack.isEmpty ? " To read it anyway, paste it here." : ""),
@@ -225,7 +229,10 @@ struct CaptureView: View {
             }
             // From "Read this in Inglenook", once unlocked.
             // Said once.
-            .onDisappear { model.quietMissed = 0 }
+            .onDisappear {
+                model.quietMissed = 0
+                model.homePins.clear()
+            }
             .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
                 guard pending, let handover = IntentInbox.shared.pendingCapture else { return }
                 IntentInbox.shared.pendingCapture = nil
@@ -332,6 +339,8 @@ struct CaptureView: View {
         }
         reading = true
         defer { reading = false }
+        // Kept in memory to pin at home, if this phone may.
+        await model.offerPin(data)
         do {
             read(try await CaptureImageText.text(in: data), assetID: assetID)
         } catch {
@@ -347,6 +356,7 @@ struct CaptureView: View {
         if let text = handover.text { read(text, screened: true) }
         // Pictures from the share extension: which of the drafts each one gave.
         for piece in IntentInbox.shared.pendingPictures {
+            shared += piece.pictures
             let found = model.captureDrafts(from: piece.text, readCodes: true)
             origins.append(CaptureOrigin(pictures: piece.pictures, draftIDs: Set(found.map(\.id)),
                                          complete: ScreenshotCleanup.readInFull(piece.text, found: found.count, readCodes: true)))

@@ -23,6 +23,8 @@ public enum AskShortcut: String, Sendable, CaseIterable, Identifiable {
     case tidy
     case mailDates
     case cleanUpMail
+    /// Pictures for the screens at home, on a phone linked to it (`HomePins`).
+    case pinAtHome
 
     public var id: String { rawValue }
 
@@ -33,6 +35,7 @@ public enum AskShortcut: String, Sendable, CaseIterable, Identifiable {
         case .tidy: "Open Tidy"
         case .mailDates: "Open Dates in your email"
         case .cleanUpMail: "Open Clean up email"
+        case .pinAtHome: "Open Pin a picture"
         }
     }
 
@@ -42,15 +45,19 @@ public enum AskShortcut: String, Sendable, CaseIterable, Identifiable {
         case .cleanUpPhotos, .findPhotos: [.photos]
         case .tidy: [.calendar, .reminders]
         case .mailDates, .cleanUpMail: [.gmail]
+        case .pinAtHome: [.homeControl]
         }
     }
 
     public func isAvailable(policy: AccessPolicy) -> Bool {
-        sources.contains { policy.allows(.read, on: $0) }
+        // Hidden with the rest of the home link.
+        if self == .pinAtHome, !HomeLink.isShown { return false }
+        return sources.contains { policy.allows(.read, on: $0) }
     }
 
     /// The screen a question is asking for, if any.
     public static func match(_ question: String) -> AskShortcut? {
+        if HomePinWords.asks(question) { return .pinAtHome }
         let words = Set(question.lowercased().split { !$0.isLetter }.map(String.init))
         func has(_ any: String...) -> Bool { any.contains(where: words.contains) }
         let photos = has("photo", "photos", "picture", "pictures", "screenshot", "screenshots", "burst", "bursts")

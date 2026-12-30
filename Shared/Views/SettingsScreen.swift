@@ -30,9 +30,10 @@ enum SettingsScreen: Hashable {
     case source(ConnectorID)
     case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, findPictures, fixCollection, checkPrices, collectionNames, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan, usualBuys, recipe, dish, brainDump, breakDown, wishes, wishList, wish, dockedBoard, whatWeHave, planDinners, homeLinkNext, homeControl, homeAutomations
     /// With "-InglenookSeedHomeLink" and "-InglenookSeedHomeControl", or "-InglenookSeedSpoken" (`HomeLinkSeed`).
-    case homeCharts, homeChart, homeChores, homePresents, homeStickers, homeStays, spokenAtHome
+    case homeCharts, homeChart, homeChores, homePresents, homeStickers, homeStays, homePins, spokenAtHome
     /// With "-InglenookSeedHomeLink" and "-InglenookSeedFromHome" too.
     case fromHome, fromHomeRead, fromHomeChange, homePeople, homePhotos, homeThisDay, homeAlbums, homeRemember
+    case outsidePlaces
     /// Percy's, with "-InglenookSeedStickers" (`StickerSeed`).
     case stickers, stickerSheet, stickersChosen
     /// With "-InglenookSeedMail" (`MailSeed`).
@@ -226,6 +227,8 @@ enum SettingsScreen: Hashable {
         case "homepresents": self = .homePresents
         case "homestickers": self = .homeStickers
         case "homestays": self = .homeStays
+        case "homepins": self = .homePins
+        case "outsideplaces": self = .outsidePlaces
         case "spokenathome": self = .spokenAtHome
         case "fromhome": self = .fromHome
         case "fromhomeread": self = .fromHomeRead
@@ -413,6 +416,8 @@ enum SettingsScreen: Hashable {
         case .homePresents: FirstHomeChartScreen(part: .presents)
         case .homeStickers: HomeOwnStickersView()
         case .homeStays: HomeStaysView()
+        case .homePins: HomePinsView()
+        case .outsidePlaces: OutsidePlacesView()
         case .spokenAtHome: SpokenAtHomeView()
         case .fromHome: HomeAbilitiesView()
         case .fromHomeRead: HomeAbilityView(abilityID: "watch.lately")

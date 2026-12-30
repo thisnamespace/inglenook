@@ -128,13 +128,14 @@ struct FoodPhotoPicture: View {
 struct FoodPhotoCropView: View {
     @Environment(\.dismiss) private var dismiss
     let whole: FoodPhotoOnDevice.Drawn?
+    var hint = "Drag the corners so only the food is left."
     let done: (CropBox) -> Void
     @State private var box = CropBox.whole
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 16) {
-                Text("Drag the corners so only the food is left.")
+                Text(hint)
                     .foregroundStyle(Color.primary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let whole {

@@ -39,6 +39,8 @@ public struct PretendExtras: Sendable {
     public private(set) var stays: [HomeStay] = []
     private(set) var said: [Said] = []
     private var toForget: [String: [String]] = [:]
+    /// The pictures that are up (`PretendPins`).
+    public var pins = PretendPins()
     /// The words of changes done, by phone.
     private var done: [String: [String]] = [:]
     /// Says it is still doing the next change, this many times.
@@ -93,6 +95,7 @@ public struct PretendExtras: Sendable {
     mutating func leave(_ phone: String) {
         for index in said.indices { said[index].sealed[phone] = nil }
         toForget[phone] = nil
+        pins.up.removeAll { $0.phone == phone }
         done[phone] = nil
     }
 
@@ -122,6 +125,8 @@ public struct PretendExtras: Sendable {
             fields["rooms"] = try Self.object(rooms)
             fields["visitors"] = try Self.object(stays)
             return fields
+        case .pin:
+            return try answerPins(plain, phone: phone, now: now)
         default:
             let ask = try JSONDecoder().decode(HomeChartChange.Body.self, from: plain.count > 2 ? plain : Data(#"{"do":""}"#.utf8))
             if ask.do == "picture" {
@@ -140,7 +145,7 @@ public struct PretendExtras: Sendable {
         }
     }
 
-    private mutating func once(_ word: String?, _ phone: String, _ change: (inout PretendExtras) -> String?) -> [String: Any] {
+    mutating func once(_ word: String?, _ phone: String, _ change: (inout PretendExtras) -> String?) -> [String: Any] {
         guard let word, !word.isEmpty else { return ["ok": false, "why": "not_clear"] }
         if done[phone]?.contains(word) == true { return ["ok": true, "again": true] }
         if busyFor > 0 {
@@ -233,6 +238,6 @@ public struct PretendExtras: Sendable {
         return text
     }
 
-    private static func object<Value: Encodable>(_ value: Value) throws -> Any { try JSONSerialization.jsonObject(with: HomeLink.json().encode(value)) }
+    static func object<Value: Encodable>(_ value: Value) throws -> Any { try JSONSerialization.jsonObject(with: HomeLink.json().encode(value)) }
 }
 #endif

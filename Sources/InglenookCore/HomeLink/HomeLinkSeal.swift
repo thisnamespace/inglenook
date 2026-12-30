@@ -35,6 +35,8 @@ public enum HomeLinkKind: String, Codable, Sendable, CaseIterable {
     case run = "do"
     /// Company logos the home collected (`HomeLogos`).
     case logos
+    /// A picture someone chose for the screens at home, and what is up there now (`HomePins`).
+    case pin
 
     public var path: String { "/api/inglenook/phone/\(rawValue)" }
 }

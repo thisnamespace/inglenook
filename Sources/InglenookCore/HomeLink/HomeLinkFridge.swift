@@ -160,7 +160,11 @@ enum HomeLinkTrips {
 
     static func mayBeTrip(_ event: FamilyEvent, calendar: Calendar) -> Bool {
         if lastsOvernight(event, calendar: calendar) || PassportCheck.isTrip(event) { return true }
-        return CaptureReader.match(words, in: event.title) != nil && CaptureReader.match(PassportCheck.notTravel, in: event.title) == nil
+        return saysTrip(event.title)
+    }
+
+    static func saysTrip(_ text: String) -> Bool {
+        CaptureReader.match(words, in: text) != nil && CaptureReader.match(PassportCheck.notTravel, in: text) == nil
     }
 
     /// True for an all-day event of more than a day, and a timed one that is still on at 4 the next morning.

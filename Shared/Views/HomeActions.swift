@@ -55,6 +55,7 @@ struct HomeSheets: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .modifier(OpensFromControls(door: door))
             .sheet(item: $door.sheet) { sheet in
                 Group {
                     switch sheet {
@@ -119,6 +120,7 @@ private struct HomeToolSheet: View {
                 case .tidy: TidyView()
                 case .mailDates: MailDatesView()
                 case .cleanUpMail: MailCleanUpView()
+                case .pinAtHome: HomePinsView()
                 }
             }
             .toolbar { CloseToolbarItem() }

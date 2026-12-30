@@ -194,7 +194,7 @@ public struct HomeThings: Codable, Sendable, Hashable {
     public private(set) var things: [HomeThing]
     /// What an automation may wait for: "time", "sun", "home".
     public var triggers: Set<String>
-    /// What else this phone may do: "charts", "spoken", "visitors", "abilities", "do", "logos". Each is ticked for it at home.
+    /// What else this phone may do: "charts", "spoken", "visitors", "abilities", "do", "logos", "pin". Each is ticked for it at home.
     public var also: Set<String>
 
     public init(on: Bool = true, rooms: [HomeRoom], things: [HomeThing], triggers: Set<String> = ["time", "sun"], also: Set<String> = []) {
@@ -225,6 +225,7 @@ public struct HomeThings: Codable, Sendable, Hashable {
     /// Both are needed: the list, and running what is on it.
     public var hasAbilities: Bool { also.contains(HomeLinkKind.abilities.rawValue) && also.contains(HomeLinkKind.run.rawValue) }
     public var hasLogos: Bool { also.contains(HomeLinkKind.logos.rawValue) }
+    public var hasPins: Bool { also.contains(HomeLinkKind.pin.rawValue) }
 
     /// Said when the home lets this phone control nothing. Just after linking that only means nobody there has said
     /// yes yet.

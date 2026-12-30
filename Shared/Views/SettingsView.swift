@@ -1531,6 +1531,15 @@ struct BriefingSettingsView: View {
                 SectionHeader("Siri")
             }
             .lookRows()
+
+            #if os(iOS)
+            Section {
+                NavigationLink("Where to put Inglenook") { OutsidePlacesView() }
+            } footer: {
+                FooterText("Buttons for Control Centre, the Lock Screen and the Action button, and the widgets.")
+            }
+            .lookRows()
+            #endif
         }
         .navigationTitle("Briefing")
         // iOS's Show Previews for Inglenook, read each time the screen opens, since it is changed in

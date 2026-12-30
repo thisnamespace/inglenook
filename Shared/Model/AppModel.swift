@@ -955,6 +955,7 @@ final class AppModel {
         savedEmails.guideIsOpen = false
         fridgePhoto.clear()
         recipePages.clear()
+        homeControl.clear()
         askDraft = ""
         reopenScreen = nil
         reopenSheet = nil
@@ -1935,6 +1936,8 @@ final class AppModel {
         if feature == .ask, brain == nil, !handedOver, answerCollection(asked, exchange: exchange.id, spoken: spoken) { return }
         // "Can you fix my calendar?", "Any clashes?": looked for here, over three months, where a brain sees a week.
         if feature == .ask, brain == nil, !handedOver, await answerCalendarCheck(asked, exchange: exchange.id, spoken: spoken) { return }
+        // "Pin this to the kitchen": the way to the picture, by plain code. No brain is asked.
+        if feature == .ask, brain == nil, !handedOver, answerPin(asked, exchange: exchange.id, spoken: spoken) { return }
         // Something to change at home, read by plain code against the home's own names: no brain is told them. A
         // light goes straight away, and a lock only ever waits on a card.
         if feature == .ask, brain == nil, await answerHome(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
