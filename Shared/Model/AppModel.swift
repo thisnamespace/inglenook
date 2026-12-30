@@ -1791,6 +1791,8 @@ final class AppModel {
         let settings = brain ?? self.brain(for: feature)
         // "Hey Mary, what's on?" is a question for the assistant, not about someone called Mary.
         let asked = AssistantName.removingAddress(from: text, name: vault.app.assistantName)
+        // "Yes", "no" or "the first one", to what Inglenook has just offered.
+        if feature == .ask, brain == nil, await answerOffer(asked, shown: text, from: way, spoken: spoken, handedOver: handedOver) { return }
         startThread(from: way, question: text, feature: feature, handedOver: handedOver)
         // A question about something talked about before offers to carry on from there. Not one from Siri or a
         // Shortcut, which could be anyone's words.
@@ -1799,6 +1801,7 @@ final class AppModel {
         let shown = ShownAsk.short(text)
         let exchange = Exchange(question: shown, feature: feature, handedOver: handedOver, brain: settings, instruction: shown == text ? nil : text)
         exchanges.append(exchange)
+        if exchanges.count == 1 { offerToGoBack(after: exchange.id, spoken: spoken) }
         doing(.thinking)
         let slow = spoken ? sayIfSlow(exchange.id) : nil
         defer {
@@ -1877,9 +1880,12 @@ final class AppModel {
             exchanges[index].partial = nil
             exchanges[index].stoppedByShield = error is CloudShieldStop
             exchanges[index].triedHost = mark.host
-            // Never switched without asking: the other brains set up are offered, one tap each.
-            exchanges[index].alternatives = alternatives(after: error, tried: settings)
-            if spoken { AnswerSpeaker.shared.speak("That didn't work. \(reason)", voice: vault.voice, plainly: true) }
+            // Never switched without asking: the other brains set up are offered, one tap each. The phone's own
+            // may be had with a word.
+            let others = alternatives(after: error, tried: settings)
+            exchanges[index].alternatives = others
+            let instead = offerPhonesAI(for: exchanges[index], others: others).map { " " + $0 } ?? ""
+            if spoken { AnswerSpeaker.shared.speak("That didn't work. \(reason)\(instead)", voice: vault.voice, plainly: true) }
         }
     }
 
@@ -1960,9 +1966,15 @@ final class AppModel {
 
     /// Asks a turn that failed again, with a brain the user tapped. The failed turn stays in the
     /// thread with its reason; the new one is asked as a fresh question to that brain.
-    func retry(_ exchange: Exchange, with brain: BrainSettings) async {
+    func retry(_ exchange: Exchange, with brain: BrainSettings, spoken: Bool = false) async {
         if let index = exchanges.firstIndex(where: { $0.id == exchange.id }) { exchanges[index].alternatives = [] }
-        await say(exchange.instruction ?? exchange.question, feature: exchange.feature, using: brain, handedOver: exchange.handedOver)
+        await say(exchange.instruction ?? exchange.question, feature: exchange.feature, using: brain, spoken: spoken, handedOver: exchange.handedOver)
+    }
+
+    /// Takes cards off a turn, so that the one after it can show them.
+    func takeCards(_ ids: [PendingAction.ID], from turn: Exchange.ID) {
+        guard let index = exchanges.firstIndex(where: { $0.id == turn }) else { return }
+        exchanges[index].result?.proposed.removeAll { ids.contains($0) }
     }
 
     /// True when Ask's brain is Claude, ChatGPT or Gemini and its key is saved.
@@ -2008,22 +2020,31 @@ final class AppModel {
         let lastUsed: Date
         /// The question that led to it, to ask again in the other conversation.
         let question: String
+        /// The word of the question it shares, such as "boiler".
+        let about: String?
     }
 
     private func pickUpThread(for question: String) {
         guard vault.conversations.picksUp,
               OwnAnswers.answer(question, gifts: vault.gifts, collections: vault.collections, profiles: vault.profiles, aloud: false) == nil else { return }
-        guard let id = vault.conversations.pickUp(question, names: vault.people + vault.profiles.people.map(\.name)) else { return }
-        pickedUp = vault.conversations.listed.first { $0.id == id }
-            .map { PickedUp(id: id, title: $0.title, lastUsed: $0.lastUsed, question: question) }
+        pickedUp = vault.conversations.pickUps(question, names: vault.people + vault.profiles.people.map(\.name)).compactMap { match in
+            vault.conversations.conversation(match.id).map {
+                PickedUp(id: match.id, title: $0.title, lastUsed: $0.lastUsed, question: question, about: match.about)
+            }
+        }
     }
 
-    /// "Carry on from it": the question is asked again in the earlier conversation.
-    func carryOnInstead() async {
-        guard let picked = pickedUp else { return }
-        leaveThread()
+    /// "Carry on from it", tapped or said: the question is asked again in the earlier conversation.
+    func carryOn(from picked: PickedUp, spoken: Bool = false) async {
+        makeWay()
         openConversation(picked.id)
-        await say(picked.question, picksUp: false)
+        await say(picked.question, spoken: spoken, picksUp: false)
+    }
+
+    /// Before going back to another conversation. This one goes if it is only the question about to be asked
+    /// again there. With more in it, it goes on the list.
+    func makeWay() {
+        if exchanges.count > 1 { newConversation() } else { leaveThread() }
     }
 
     /// Takes the thread out of Ask without putting it on the list, or changing the one it came from. What its
@@ -2063,8 +2084,9 @@ final class AppModel {
         exchanges = []
         threadSawOthers = false
         lastCleanSearch = nil
-        pickedUp = nil
+        pickedUp = []
         leftBehind = nil
+        liveOffer = nil
         splitOffer = nil
         threadTouchedAt = nil
         handedOverLabels = [:]
@@ -2174,7 +2196,10 @@ final class AppModel {
         }
     }
 
-    var pickedUp: PickedUp?
+    var pickedUp: [PickedUp] = []
+
+    /// The offer a "yes" would answer now (`AppModel+Offers.swift`). In memory only.
+    var liveOffer: LiveOffer?
 
     /// The conversation a reply left behind, the one long conversation there is to split, and the split just
     /// made (`AppModel+Threads.swift`). In memory only.

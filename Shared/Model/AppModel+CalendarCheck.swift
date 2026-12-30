@@ -47,12 +47,25 @@ extension AppModel {
         answer(id, reply: words, web: nil, plainly: true, calendarCheck: CalendarCheckTurn(question: question, check: check))
         // As for a question about the day: a cloud brain may see less of the calendar than this says (rule 8).
         if brain(for: .ask).kind == .onDevice { remember(question: text, reply: words, for: .onDevice) }
+        // Nothing that is only yours is said to the room.
+        let heard = spoken || vault.readAnswersAloud ? look(found.filter { !vault.onlyMe.isPrivate($0) }) : check
+        offerToHide(spoken ? heard.doubled : check.doubled, question: question, after: id)
         if spoken || vault.readAnswersAloud {
-            // Nothing that is only yours is said to the room.
-            let heard = look(found.filter { !vault.onlyMe.isPrivate($0) })
             AnswerSpeaker.shared.speak(CalendarCheckAnswer.words(question, heard, aloud: true, now: now, calendar: calendar), voice: vault.voice)
         }
         return true
+    }
+
+    /// "Hide one?", answered with a word as well as the button. Hiding is Inglenook's own, and undone with Show again.
+    private func offerToHide(_ doubled: [CalendarCheck.Doubled], question: CalendarCheckQuestion, after id: Exchange.ID) {
+        guard !question.onlyClashes, !doubled.isEmpty else { return }
+        offer(SpokenOffer(.hideCalendar, choices: doubled.map { SpokenOffer.Choice(id: $0.id, name: $0.hide.title) }), after: id, wasAsked: true) { _ in
+            "OK, they both stay."
+        } accept: { model, chosen, _ in
+            let pairs = doubled.filter { chosen.contains($0.id) }
+            for pair in pairs { await model.hideCalendar(pair.hide.id, keeping: pair.keep.id) }
+            return .say(CalendarCheckAnswer.hidden(pairs.map(\.hide.title)))
+        }
     }
 
     /// Whether a calendar is hidden in Inglenook.

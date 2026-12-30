@@ -38,6 +38,8 @@ Each rule keeps its number: code comments and tests cite them. Rules 1, 6 and 10
    - **Anything built from words someone else wrote**: an email, a capture, a pasted answer, a phrase handed over by Siri or a Shortcut, a title from a shared list, and anything an AI app on the Mac proposes (rule 8). One exception (asked for by Michael, 29 Dec 2026): a photo of a shelf marks a thing already on the family's own collection list as owned when its name or number is a clear match, says how many it marked, and one Undo takes them all back. Anything less clear is asked about.
    - **Anything that changes what Inglenook does later by itself**: a new skill, or a change to when a check-in asks.
 
+   A yes in words, typed or said by the person, is as good as a tap only for an offer Inglenook makes about its own data that can be undone (Michael's decision, 30 Dec 2026). Never for these four, money or a lock at home. See `OfferKind.takesWords`.
+
    At home, lights, music, heating, blinds and scenes go when the person asks. Locks, garage doors and the alarm need a tap and Face ID every time, both ways. Automations always wait for a tap and never include those three. A cloud brain's suggestion always waits (Michael's decision, 30 Dec 2026).
 
    The user may let other actions run without asking, but only for Apple's on-device brain unless they choose otherwise for cloud brains, and Inglenook then tells them and offers undo.

@@ -83,7 +83,8 @@ import Testing
         #expect(pair.hide.id == "b" && pair.keep.id == "a")
         let said = Self.words(check)
         #expect(said.hasPrefix("Two calendars hold the same 2 events: Family (iCloud) and Family (Google). Hide one?"))
-        #expect(Self.words(check, aloud: true).contains("There's a button in the conversation to hide one."))
+        #expect(Self.words(check, aloud: true).hasSuffix("Shall I hide one?"))
+        #expect(CalendarCheckAnswer.hidden(["Family (Google)"]) == "Done. Family (Google) is hidden in Inglenook. The Calendar app still shows it.")
     }
 
     @Test func theSamePartyInTwoPeoplesCalendarsIsEachTheirOwn() {

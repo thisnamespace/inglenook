@@ -1572,4 +1572,45 @@ final class FlowTests: FlowTestCase {
                       "It doesn't say what it looked at.")
         snap("Nothing wrong with the calendar")
     }
+
+    /// "Yes", typed, does what the button does for an offer about Inglenook's own data: going back to an earlier
+    /// conversation, and hiding a doubled calendar.
+    @MainActor
+    func testAYesInWordsTakesUpAnOffer() throws {
+        try launch(brain: .scripted, script: ["choir": ["reply": "Ella asked for blue ones."]],
+                   arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedAskThread", "-InglenookAskThreadAge", "60",
+                               "-InglenookSaysToTalk", "What about those choir folders?"])
+        let words = answer("Ella asked for blue ones."), conversation = app.buttons["home-conversation"].firstMatch
+        if !words.waitForExistence(timeout: 8), conversation.exists { conversation.tap() }
+        XCTAssertTrue(words.waitForExistence(timeout: 10), "What was said wasn't answered.")
+        XCTAssertTrue(find(app.buttons["carry-on-from-it"].firstMatch), "Going back isn't offered.")
+        snap("Going back is offered")
+        type("Yes please", into: growingField)
+        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["carry-on-from-it"].firstMatch.waitForNonExistence(timeout: 5), "A yes didn't take it up.")
+        XCTAssertTrue(find(text(containing: "Is there anything to buy before Saturday?")) || text(containing: "Add the vet for Pip").exists,
+                      "It didn't go back to the earlier conversation.")
+        app.terminate()
+
+        try launch(brain: .scripted, arguments: ["-InglenookSeedCalendarCheck", "-InglenookOpenTab", "Ask"])
+        type("Tidy my calendar", into: growingField)
+        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
+        XCTAssertTrue(text(containing: "Hide one?").waitForExistence(timeout: 10))
+        type("Yes, hide it", into: growingField)
+        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
+        XCTAssertTrue(text(containing: "Done. Family (Google) is hidden in Inglenook.").waitForExistence(timeout: 5), "A yes didn't hide it.")
+        snap("Hidden with a word")
+    }
+
+    /// A change waiting on a card isn't made by a yes in words: it says it needs a tap, with the card under it.
+    @MainActor
+    func testAYesInWordsNeverConfirmsACard() throws {
+        try launch(brain: .scripted, arguments: ["-InglenookSeedAskThread", "-InglenookOpenTab", "Ask"])
+        type("Yes", into: growingField)
+        app.buttons.matching(NSPredicate(format: "label == %@", "Send")).firstMatch.tap()
+        XCTAssertTrue(text(containing: "so it needs your tap").waitForExistence(timeout: 5), "It doesn't say it needs a tap.")
+        XCTAssertTrue(find(app.buttons["Confirm"].firstMatch), "The button has gone.")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Confirm'")).count, 1, "The card shows twice.")
+        snap("A yes that needs a tap")
+    }
 }
