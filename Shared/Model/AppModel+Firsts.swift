@@ -23,9 +23,9 @@ extension AppModel {
         var book = vault.firsts
         do { try change(&book) } catch { return error.localizedDescription }
         guard book != vault.firsts else { return nil }
-        update { $0.firsts = book }
+        update { $0.setFirsts(book, now: Date()) }
         // The other parent's phone sees it soon, if they are shared.
-        if vault.family?.sharing.firsts == true { syncFamilyIfOn() }
+        if vault.family?.sharing.firsts == true || vault.family?.sharing.stories == true { syncFamilyIfOn() }
         return nil
     }
 

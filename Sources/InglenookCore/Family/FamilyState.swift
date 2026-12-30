@@ -44,6 +44,19 @@ public struct FamilyState: Codable, Sendable, Equatable {
         self.lastOffline = lastOffline
     }
 
+    /// This phone after an encrypted copy is restored here. What the copy lacks wasn't deleted by anyone, so the next sync
+    /// starts as when sharing was switched on: nothing is taken back, and what the family has comes in again.
+    func afterRestoring() -> FamilyState {
+        var next = self
+        next.mealsBaseline = nil
+        next.mealsHeld = []
+        next.stickersKnown = nil
+        next.aimsKnown = nil
+        next.firstsKnown = nil
+        next.storiesKnown = nil
+        return next
+    }
+
     enum CodingKeys: String, CodingKey { case replica, sharing, zone, lastOffline, mealsBaseline, mealsHeld, voiceAnswered, settings, stickersKnown, aimsKnown, firstsKnown, storiesKnown }
 
     public init(from decoder: Decoder) throws {

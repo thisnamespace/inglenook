@@ -78,17 +78,21 @@ extension AppModel {
         var family = before
         // While joining, the request is sent again sealed to the keys the family lists now.
         if family.phase == .joining, family.safetyCode != nil { try? family.replica?.requestToJoin() }
+        // A part this version couldn't read all of waits for one that can: what is missing from it wasn't deleted.
+        let readsMeals = vault.readsAll(of: "meals", "profiles")
+        let readsStickers = vault.readsAll(of: "stickers", "stars", "profiles"), readsAims = vault.readsAll(of: "aims", "profiles")
+        let readsFirsts = vault.readsAll(of: "firsts", "profiles"), readsStories = vault.readsAll(of: "stories", "profiles")
         // Meals changed here since the last sync, if meals are shared, except what waits for a tap.
         let meals = vault.meals
-        let keptBack = family.shareMealChanges(meals, people: FamilyMealPeople(vault.profiles))
+        let keptBack = !readsMeals ? [] : family.shareMealChanges(meals, people: FamilyMealPeople(vault.profiles))
         let stickers = vault.stickers, stickerPeople = FamilyStickerPeople(vault.profiles)
-        family.shareStickers(stickers, stars: vault.stars, people: stickerPeople, marks: familyMarks)
+        if readsStickers { family.shareStickers(stickers, stars: vault.stars, people: stickerPeople, marks: familyMarks) }
         let aims = vault.aims, aimPeople = FamilyAimPeople(vault.profiles)
-        family.shareAims(aims, people: aimPeople, marks: familyMarks)
+        if readsAims { family.shareAims(aims, people: aimPeople, marks: familyMarks) }
         let firsts = vault.firsts
-        family.shareFirsts(firsts, people: aimPeople)
+        if readsFirsts { family.shareFirsts(firsts, people: aimPeople) }
         let stories = vault.stories
-        family.shareStories(stories, people: aimPeople)
+        if readsStories { family.shareStories(stories, people: aimPeople) }
         let report = await family.sync(over: transport, marks: familyMarks)
         familyActivity.syncing = false
         // CloudKit made the requests itself, so this line is how they are listed (rule 1). Held in
@@ -104,16 +108,16 @@ extension AppModel {
         // What the other phones changed, into the meals as they are now: anything changed here
         // while the sync was out stays, and goes next time.
         var latest = vault.meals
-        family.receiveMeals(into: &latest, sharedFrom: meals, people: FamilyMealPeople(vault.profiles))
+        if readsMeals { family.receiveMeals(into: &latest, sharedFrom: meals, people: FamilyMealPeople(vault.profiles)) }
         let mealsChanged = latest != vault.meals
         var book = vault.stickers, stars = vault.stars
-        family.receiveStickers(into: &book, stars: &stars, sharedFrom: stickers, people: stickerPeople, chores: familyChores)
+        if readsStickers { family.receiveStickers(into: &book, stars: &stars, sharedFrom: stickers, people: stickerPeople, chores: familyChores) }
         var aimBook = vault.aims
-        family.receiveAims(into: &aimBook, sharedFrom: aims, people: aimPeople)
+        if readsAims { family.receiveAims(into: &aimBook, sharedFrom: aims, people: aimPeople) }
         var firstsBook = vault.firsts
-        family.receiveFirsts(into: &firstsBook, sharedFrom: firsts, people: aimPeople)
+        if readsFirsts { family.receiveFirsts(into: &firstsBook, sharedFrom: firsts, people: aimPeople) }
         var storyBook = vault.stories
-        family.receiveStories(into: &storyBook, sharedFrom: stories, people: aimPeople)
+        if readsStories { family.receiveStories(into: &storyBook, sharedFrom: stories, people: aimPeople) }
         update { vault in
             vault.family = family
             vault.stickers = book

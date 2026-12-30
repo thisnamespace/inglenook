@@ -199,16 +199,19 @@ public struct FirstsBook: Codable, Sendable, Equatable {
     /// The cards on home answered Not now, each by who or which child and the day it was for. Never a word of
     /// what is kept, and each goes once its day has passed.
     private(set) var putAway: Set<String>
+    /// What someone else marked Just me, kept for them and shown to nobody else (`JustMeAside.swift`).
+    var others: [FirstsAside]
 
     public init() {
         firsts = []
         questions = []
         putAway = []
+        others = []
     }
 
     public static let empty = FirstsBook()
 
-    enum CodingKeys: String, CodingKey { case firsts, questions, putAway }
+    enum CodingKeys: String, CodingKey { case firsts, questions, putAway, others }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -216,6 +219,7 @@ public struct FirstsBook: Codable, Sendable, Equatable {
         firsts = ((try? c.decodeIfPresent([Lenient<ChildFirst>].self, forKey: .firsts)) ?? []).compactMap(\.value)
         questions = ((try? c.decodeIfPresent([Lenient<ChildQuestion>].self, forKey: .questions)) ?? []).compactMap(\.value)
         putAway = (try? c.decodeIfPresent(Set<String>.self, forKey: .putAway)) ?? []
+        others = ((try? c.decodeIfPresent([Lenient<FirstsAside>].self, forKey: .others)) ?? []).compactMap(\.value)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -223,6 +227,7 @@ public struct FirstsBook: Codable, Sendable, Equatable {
         try c.encode(firsts, forKey: .firsts)
         try c.encode(questions, forKey: .questions)
         try c.encode(putAway.sorted(), forKey: .putAway)
+        if !others.isEmpty { try c.encode(others, forKey: .others) }
     }
 
     public var isEmpty: Bool { firsts.isEmpty && questions.isEmpty }

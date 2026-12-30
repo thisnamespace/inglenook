@@ -160,6 +160,20 @@ struct FamilyFirstsSharingTests {
         #expect(alex.lines == ["Took her first steps"])
     }
 
+    /// A copy from last week lacks what was added since, and nobody deleted that.
+    @Test func restoringAnOlderCopyTakesNothingFromTheOtherPhone() async throws {
+        var (sam, alex, _) = try await Self.phones()
+        try sam.keep("Took her first steps")
+        await Self.settle(&sam, &alex)
+        let copy = sam.vault.forAnotherDevice()
+        try sam.keep("Waved at the bus")
+        await Self.settle(&sam, &alex)
+        sam.vault = sam.vault.restoring(copy)
+        #expect(sam.lines == ["Took her first steps"])
+        await Self.settle(&sam, &alex)
+        #expect(alex.lines == ["Took her first steps", "Waved at the bus"] && sam.lines == alex.lines)
+    }
+
     /// Family itself can't be switched on in this build, whatever is chosen here, and a brain can never share one.
     @Test func itSitsBehindFamilysOwnSwitch() {
         #expect(!MultiDevice.inThisBuild && ConnectorManifest.manifest(for: .family).status == .planned)

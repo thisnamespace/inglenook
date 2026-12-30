@@ -563,6 +563,9 @@ public struct Vault: Codable, Sendable, Equatable {
         policy.grant(for: .webSearch).access >= .read && webSearch.agreedAt != nil
     }
 
+    /// False while this version couldn't read all of a part (`VaultLoss.sections`): what is missing from it wasn't deleted.
+    public func readsAll(of parts: String...) -> Bool { unreadSections.allSatisfy { !parts.contains($0) } }
+
     /// The guard for a search: only the host of the brain web search was agreed to for, while Ask
     /// uses that brain, and nothing a source or another brain declares.
     public var webSearchGuard: NetworkGuard { webSearchGuard(searchingWith: brain(for: .ask).kind) }
@@ -630,6 +633,8 @@ public struct Vault: Codable, Sendable, Equatable {
     /// your figures.
     public func forAnotherDevice() -> Vault {
         var copy = self
+        // Only the person who marked something Just me sees it again, wherever the copy is opened.
+        copy.putJustMeAside(for: profiles.owner)
         copy.profiles.owner = nil
         copy.brainKeys = [:]
         copy.homeAssistantToken = ""
@@ -664,6 +669,8 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.ownDevices = nil
         copy.skills = skillsThatTravel
         copy.homeLink = nil
+        // What may be asked of a home is chosen again with the next link.
+        for id in [ConnectorID.homeLink, .homeControl, .homeAbilities] where copy.policy.grant(for: id) != .off { copy.policy.set(.off, for: id) }
         copy.moneyLock = nil
         copy.pictureKey = nil
         copy.companyLogos = nil
@@ -722,7 +729,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.daysThatMatter = next.daysThatMatter.keepingOwn(of: daysThatMatter)
         // A copy never holds conversations, so restoring one leaves this device's alone.
         next.conversations = conversations
-        next.family = family
+        next.family = family?.afterRestoring()
         // The lock stays on. Prices the copy holds are out of sight until money is next opened.
         next.moneyLock = moneyLock
         next.pictureKey = pictureKey
@@ -747,6 +754,7 @@ public struct Vault: Codable, Sendable, Equatable {
         // person to pick themselves in Settings, People.
         if let owner = profiles.owner, next.profiles.profile(owner) != nil { next.profiles.owner = owner }
         next.profiles.ensureOwner()
+        if let owner = next.profiles.owner { next.bringBackJustMe(of: owner) }
         return next
     }
 
@@ -758,6 +766,9 @@ public struct Vault: Codable, Sendable, Equatable {
         guard profiles.profile(id) != nil, profiles.owner != id else { return }
         let old = profiles.ownerProfile
         profiles.owner = id
+        // The untouched "Me" was this person all along. Anyone else keeps what they marked Just me.
+        if let old, !ProfileBook.isUntouchedPlaceholder(old) { putJustMeAside(for: old.id) }
+        bringBackJustMe(of: id)
         guard let old else { return }
         if meals.thisPerson == old.id { meals.thisPerson = id }
         if ProfileBook.isUntouchedPlaceholder(old), !meals.mentions(person: old.id) {

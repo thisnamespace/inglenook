@@ -61,6 +61,9 @@ extension AppModel {
         if let mine = vault.profiles.ownerProfile, ProfileBook.isUntouchedPlaceholder(mine), vault.profiles.people.count > 1 {
             message += " Which profile is you doesn't travel in a copy, so pick yours in Settings, People."
         }
+        if vault.justMeAside.contains(where: { $0.person == nil }) {
+            message += " What was marked Just me is out of sight until you say whose it is, in Settings, What Inglenook knows."
+        }
         return (message, true)
     }
 }
