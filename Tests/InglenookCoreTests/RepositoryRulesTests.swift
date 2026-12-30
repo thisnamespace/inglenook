@@ -86,7 +86,7 @@ struct RepositoryRulesTests {
             // streamed answer, which is counted beside it.
             "AppModel+Costs.swift": 1, "AppModel.swift": 2,
             "AppModel+HomeLink.swift": 1, "AppModel+OutsideLists.swift": 1, "AppModel+MailSignIn.swift": 4, "AppModel+MailCleanUp.swift": 1,
-            "AppModel+FoodLabels.swift": 1
+            "AppModel+FoodLabels.swift": 1, "AppModel+BookLookUp.swift": 1
         ]
         for file in try Self.swiftFiles(in: ["Shared"]) {
             let name = URL(fileURLWithPath: file.path).lastPathComponent

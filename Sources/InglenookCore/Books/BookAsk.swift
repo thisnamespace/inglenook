@@ -94,11 +94,11 @@ public enum BookAsk: Sendable, Hashable {
         })
         guard !line.isEmpty, line.count == said.count else { return nil }
         if opens(line) { return .open }
-        if let question = question(line, shelf: shelf, now: now, calendar: calendar) { return question }
-        if let logged = log(line, said: said, shelf: shelf, now: now, calendar: calendar) { return logged }
-        if let thought = thought(line, said: said, shelf: shelf) { return thought }
+        if let question = readQuestion(line, shelf: shelf, now: now, calendar: calendar) { return question }
+        if let logged = readLog(line, said: said, shelf: shelf, now: now, calendar: calendar) { return logged }
+        if let thought = readThought(line, said: said, shelf: shelf) { return thought }
         guard let asked, shelf.book(asked) != nil else { return nil }
-        return answer(line, said: said, about: asked)
+        return readAnswer(line, said: said, about: asked)
     }
 
     // MARK: Questions
@@ -121,7 +121,7 @@ public enum BookAsk: Sendable, Hashable {
         return words.joined(separator: " ")
     }
 
-    private static func question(_ line: String, shelf: MyBooks, now: Date, calendar: Calendar) -> BookAsk? {
+    private static func readQuestion(_ line: String, shelf: MyBooks, now: Date, calendar: Calendar) -> BookAsk? {
         let words = plain(line)
         if nexts.contains(words) { return .next }
         if readings.contains(words) { return .reading }
@@ -191,7 +191,7 @@ public enum BookAsk: Sendable, Hashable {
         Opening(pattern: have + #"(?:(?:gave|given) up on|abandoned|couldn't finish|didn't finish) (.+)$"#, state: .gaveUp, clarity: .weak)
     ]
 
-    private static func log(_ line: String, said: String, shelf: MyBooks, now: Date, calendar: Calendar) -> BookAsk? {
+    private static func readLog(_ line: String, said: String, shelf: MyBooks, now: Date, calendar: Calendar) -> BookAsk? {
         // "I've finished The Quiet Harbour?" is a question. One at the end of what they thought isn't.
         guard !line.hasSuffix("?") || line.dropLast().contains(where: { ".!,;".contains($0) }) else { return nil }
         for opening in Self.opening {
@@ -235,11 +235,13 @@ public enum BookAsk: Sendable, Hashable {
             }
             let text = String(words.dropFirst(lead)), original = String(said.dropFirst(lead))
             guard !text.isEmpty else { return nil }
-            let known = BookAsk.known(text, shelf: shelf)
+            var known = BookAsk.known(text, shelf: shelf)
             let from = known?.count ?? 0
             let end = Self.endOfTitle(text, from: from)
             var head = String(text.prefix(end)).trimmingCharacters(in: Self.edges)
             readWhole(&head, now: now, calendar: calendar)
+            // A title of one word could be a person: "I've started Emma on solids" is about no book.
+            if let one = known, !one.book.title.contains(" "), head.count > one.count, !head.dropFirst(one.count).lowercased().hasPrefix(" by ") { known = nil }
             let tail = Self.words(String(original.dropFirst(end)))
             readTail(tail, now: now, calendar: calendar)
             if let known {
@@ -280,7 +282,7 @@ public enum BookAsk: Sendable, Hashable {
             // A sentence of its own. "Mr. Fell" and "J. Reed" aren't the end of one.
             #"(?<!\bMr)(?<!\bMrs)(?<!\bDr)(?<!\bSt)(?<!\b\p{Lu})[.!;] +"#,
             #" [\x{2013}\x{2014}-] (?=[a-z])"#,
-            #", *(?=(?:(?:and|but) )?(?:[Ii]|[Ii]'\w+|[Ii]t|[Ii]t's|so|very|really|absolutely|not|loved|liked|hated|enjoyed|adored|didn't|couldn't|wasn't|what an?|such an?|a bit|bit|brilliant|great|good|ok|okay|boring|slow|wonderful|amazing|beautiful|terrible|awful|fantastic|lovely|funny|sad|moving|gripping|dull|disappointing|best|worst|my favourite|made|would|wouldn't|\d[\d.\x{00BD}]*|one|two|three|four|five|half) ?\b)"#,
+            #", *(?=(?:(?:and|but) )?(?:[Ii]|[Ii]'\w+|[Ii]t|[Ii]t's|so|too|far too|very|really|absolutely|not|loved|liked|hated|enjoyed|adored|didn't|couldn't|wasn't|what an?|such an?|a bit|bit|brilliant|great|good|ok|okay|boring|slow|wonderful|amazing|beautiful|terrible|awful|fantastic|lovely|funny|sad|moving|gripping|dull|disappointing|best|worst|my favourite|made|would|wouldn't|\d[\d.\x{00BD}]*|one|two|three|four|five|half) ?\b)"#,
             #", *(?=\p{Lu}[\p{L}']*(?: \p{Lu}[\p{L}']*)? (?:lent|recommended) )"#,
             #", *(?=[Mm]y \p{L}+ (?:lent|recommended) )"#,
             #", *(?=(?:lent|recommended|borrowed) )"#,
@@ -401,7 +403,7 @@ public enum BookAsk: Sendable, Hashable {
             "the messages", "the news today", "music", "the radio", "a podcast", "the washing", "the ironing", "the shopping", "the dishes", "the washing up", "at last"
         ]
         private static let neverStarts = ["to ", "about ", "up ", "too ", "more ", "less ", "your ", "my ", "our ", "their ", "through ", "in ", "out ", "and ", "with ",
-                                          "for ", "some ", "at ", "on ", "off ", "all ", "it ", "that ", "a story to ", "stories", "work ", "doing ", "making ", "cooking "]
+                                          "for ", "some ", "at ", "on ", "off ", "all ", "it ", "that ", "a story to ", "stories", "a book ", "an article", "articles", "work ", "doing ", "making ", "cooking "]
 
         private static func isNoBook(_ head: String) -> Bool {
             let folded = ProfileText.folded(head)
@@ -414,17 +416,17 @@ public enum BookAsk: Sendable, Hashable {
 
     /// "I loved The Quiet Harbour", "The Quiet Harbour was slow to start", "Four stars for The Quiet Harbour".
     /// Only for one that is here, and only with a title of two words or more: Emma could be anybody.
-    private static func thought(_ line: String, said: String, shelf: MyBooks) -> BookAsk? {
+    private static func readThought(_ line: String, said: String, shelf: MyBooks) -> BookAsk? {
         guard !line.hasSuffix("?"), !shelf.books.isEmpty else { return nil }
-        func known(_ words: String) -> Book? { Self.known(unquoted(words), shelf: shelf, twoWords: true)?.book }
-        if let rest = groups(#"^(?:i |i've )?(?:(?:really|absolutely|quite|just) )*(?:loved|liked|hated|enjoyed|adored|didn't like|didn't enjoy) (.+)$"#, line)?[0], let book = known(rest) {
+        func known(_ words: String) -> (book: Book, count: Int)? { Self.known(unquoted(words), shelf: shelf, twoWords: true) }
+        if let rest = groups(#"^(?:i |i've )?(?:(?:really|absolutely|quite|just) )*(?:loved|liked|hated|enjoyed|adored|didn't like|didn't enjoy) (.+)$"#, line)?[0], let book = known(rest)?.book {
             return .thought(book.id, words: said, halfStars: BookStars.read(line))
         }
-        if let stars = BookStars.read(line), let rest = groups(#"^(?:.*\bfor|(?:i'd |i |i would )?(?:give|gave|rate)) (.+)$"#, line)?[0] ?? Optional(line), let book = known(rest) {
+        if let stars = BookStars.read(line), let rest = groups(#"^(?:.*\bfor|(?:i'd |i |i would )?(?:give|gave|rate)) (.+)$"#, line)?[0] ?? Optional(line), let book = known(rest)?.book {
             return .thought(book.id, words: nil, halfStars: stars)
         }
-        if let book = known(line) {
-            let rest = plain(String(line.dropFirst(book.title.count)))
+        if let (book, count) = known(line) {
+            let rest = plain(String(unquoted(line).dropFirst(count)))
             guard ["was ", "is ", "wasn t ", "isn t ", "made me ", "had ", "felt "].contains(where: { rest.hasPrefix($0) }) else { return nil }
             return .thought(book.id, words: said, halfStars: BookStars.read(line))
         }
@@ -441,7 +443,8 @@ public enum BookAsk: Sendable, Hashable {
             var titles = [book.title]
             if let cut = book.title.firstIndex(where: { $0 == ":" || $0 == "(" }) { titles.append(String(book.title[..<cut]).trimmingCharacters(in: .whitespaces)) }
             for title in titles where title.count > (best?.count ?? 0) && title.count <= words.count && (!twoWords || title.contains(" ")) {
-                if let next = words.dropFirst(title.count).first, next.isLetter || next.isNumber { continue }
+                // "Emma's coat" isn't the book.
+                if let next = words.dropFirst(title.count).first, next.isLetter || next.isNumber || next == "'" || next == "\u{2019}" { continue }
                 let straight = title.replacingOccurrences(of: "\u{2019}", with: "'")
                 if ProfileText.folded(String(words.prefix(title.count))) == ProfileText.folded(straight) { best = (book, title.count) }
             }
@@ -457,7 +460,7 @@ public enum BookAsk: Sendable, Hashable {
         "delete", "move", "make", "send", "thanks", "thank", "cheers", "good", "hello", "hi", "hey", "yes", "yeah", "ok", "okay"
     ]
 
-    private static func answer(_ line: String, said: String, about book: Book.ID) -> BookAsk? {
+    private static func readAnswer(_ line: String, said: String, about book: Book.ID) -> BookAsk? {
         let words = plain(line)
         if refusals.contains(words) { return .leaveIt }
         guard !line.hasSuffix("?"), let first = words.split(separator: " ").first.map(String.init) else { return nil }
@@ -489,7 +492,7 @@ public enum BookAsk: Sendable, Hashable {
     }
 
     /// What follows "by" when it isn't a person: "by the sea", "by candlelight".
-    private static let nobody: Set<String> = ["the", "a", "an", "my", "this", "that", "now", "then", "myself", "himself", "herself", "tomorrow", "tonight", "heart",
+    private static let nobody: Set<String> = ["the", "a", "an", "my", "me", "you", "us", "this", "that", "now", "then", "myself", "himself", "herself", "tomorrow", "tonight", "heart",
                                               "accident", "chance", "night", "day", "sea", "candlelight", "moonlight"]
 
     /// "The Quiet Harbour by Nora Fell". Nil when what follows "by" doesn't look like a person.
