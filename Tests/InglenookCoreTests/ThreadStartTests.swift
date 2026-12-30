@@ -182,7 +182,8 @@ import Testing
 
         // One is carried on, then all are joined again: nothing is lost.
         let newest = try #require(shelf.listed.first)
-        var more = try #require(shelf.open(newest.id, now: Self.at(5, 10)))
+        let opened = shelf.open(newest.id, now: Self.at(5, 10))
+        var more = try #require(opened)
         #expect(shelf.partsLeft(with: newest.id) == 3)
         let whileOpen = shelf.joinAgain(offer.id, mask: NameMask(labels: [:]), now: Self.at(5, 10))
         #expect(!whileOpen)
