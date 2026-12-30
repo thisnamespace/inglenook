@@ -520,6 +520,7 @@ struct ConversationThread: View {
     private func hasRows(under exchange: AppModel.Exchange) -> Bool {
         if !exchange.pasted, let shortcut = AskShortcut.match(exchange.question),
            shortcut.isAvailable(policy: model.vault.policy) { return true }
+        if !exchange.pasted, FreeTimeRow.time(of: exchange, model: model) != nil { return true }
         guard let result = exchange.result else {
             return exchange.error != nil && (!exchange.alternatives.isEmpty || exchange.stoppedByShield)
         }
@@ -535,6 +536,7 @@ struct ConversationThread: View {
         if !exchange.pasted {
             // A screen of Inglenook's own that does this, if the question asks for one.
             AskShortcutRow(question: exchange.question)
+            FreeTimeRow(exchange: exchange)
         }
         if let weather = exchange.weather { WeatherTurnRows(exchange: exchange, turn: weather, disabled: thinking) }
         if let web = exchange.web {
