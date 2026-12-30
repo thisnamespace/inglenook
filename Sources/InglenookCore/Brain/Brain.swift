@@ -67,11 +67,12 @@ public enum BrainKind: String, Codable, Sendable, CaseIterable {
         }
     }
 
-    /// A starting model the user can change in Settings. Checked against each provider's docs on 7 Dec 2026.
+    /// A starting model the user can change in Settings. Checked against each provider's docs on
+    /// 30 Dec 2026. A brain already chosen keeps the model it was given, since that is kept with it.
     public var defaultModel: String {
         switch self {
         case .onDevice, .privateCloud: "system"
-        case .claude: "claude-sonnet-5-5"
+        case .claude: "claude-sonnet-5-6"
         case .openAI: "gpt-6.2-sol"
         case .gemini: "gemini-flash-latest"
         case .ollama: "llama3.3"
