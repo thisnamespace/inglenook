@@ -213,6 +213,10 @@ public struct FamilyProfile: Codable, Sendable, Hashable, Identifiable {
         stageIsGuessed = (try? c.decodeIfPresent(Bool.self, forKey: .stageIsGuessed)) ?? nil
     }
 
+    /// A child, or someone nobody has said is an adult yet. Anything only for adults, such as a figure for calories or
+    /// weight, asks this and never the stage alone.
+    public var mayBeChild: Bool { stage == .child || stageIsGuessed == true }
+
     public func tags(_ field: Field) -> [ProfileTag] {
         switch field {
         case .allergies: allergies

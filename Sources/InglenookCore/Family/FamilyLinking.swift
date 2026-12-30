@@ -137,12 +137,13 @@ public enum FamilyMatch {
         }
     }
 
-    /// A child typed on the Family screen. They are the person with that name in People when there is one, and are added there
-    /// when there is nobody it could be. Where it could be either, the list on this phone asks.
+    /// A child typed on the Family screen. They are the person with that name in People when that is a child, or someone
+    /// nobody has said is an adult, and are added there when there is nobody it could be. An adult with that name, whoever
+    /// this phone belongs to, and a name that could be either are left for the list on this phone to ask about.
     public static func addChild(named name: String, to replica: inout FamilyReplica, book: inout ProfileBook, now: Date = Date()) throws {
         let member = try replica.addChild(name: name, colour: nextColour(replica.members), now: now)
         let here = alike(member, in: book)
-        if here.count == 1, ProfileText.isSame(here[0].name, member.name) {
+        if here.count == 1, ProfileText.isSame(here[0].name, member.name), here[0].mayBeChild, here[0].id != book.owner {
             try link(member, to: here[0].id, in: &book)
         } else if here.isEmpty {
             // Someone linked to another member has that name, or People is full: the list asks.

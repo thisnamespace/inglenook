@@ -451,6 +451,32 @@ struct FamilyJoiningTests {
         #expect(book.profile(ella.id)?.memberID == nil)
     }
 
+    /// A child typed on the Family screen is joined only to a child, or to someone nobody has said is an adult.
+    @Test func aChildTypedWithAnAdultsNameIsAskedAbout() async throws {
+        let family = try await Self.family()
+        var replica = family.sam.replica, book = ProfileBook()
+        let robin = try book.addProfile(named: "Robin")
+        let percy = try book.addProfile(named: "Percy")
+        let juno = try book.addProfile(named: "Juno", stage: .child)
+        let owner = try book.addProfile(named: "Ottilie", stage: .child)
+        book.owner = owner.id
+        let place = try #require(book.people.firstIndex { $0.id == percy.id })
+        book.people[place].stageIsGuessed = true
+        for name in ["Robin", "Percy", "Juno", "Ottilie"] { try FamilyMatch.addChild(named: name, to: &replica, book: &book) }
+        // Nobody is joined to the adult, or to whoever this phone belongs to, and nobody is added beside them.
+        #expect(book.profile(robin.id)?.memberID == nil && book.profile(robin.id)?.stage == .adult)
+        #expect(book.profile(owner.id)?.memberID == nil && book.people.count == 4)
+        // The other two are the children they were.
+        #expect(book.profile(percy.id)?.memberID != nil && book.profile(percy.id)?.stage == .child)
+        #expect(book.profile(percy.id)?.stageIsGuessed == nil && book.profile(juno.id)?.memberID != nil)
+        // The list on this phone asks about the adult by itself, and not in the one yes for all.
+        let suggestions = FamilyMatch.suggestions(members: replica.members, profiles: book, me: replica.memberID)
+        let asked = FamilyMatch.toAnswer(suggestions, profiles: book)
+        let singly = asked.singly.map(\.member.name), together = asked.together.map(\.member.name)
+        #expect(singly.contains("Robin") && !together.contains("Robin"))
+        #expect((singly + together).contains("Ottilie"))
+    }
+
     @Test func theSecondAdultIsAskedForEachChildsAllergies() async throws {
         let family = try await Self.family()
         var book = ProfileBook()
