@@ -1,199 +1,303 @@
 import Foundation
 import InglenookCore
 
-/// What each thing on Home is worth just now, for `HomeDeck` to choose between. Plain code on what is held already
-/// (rule 12): nothing new is read, sent or kept. How a new card joins is at the top of `HomeCard.swift`.
+/// What each thing on Home is worth just now, for `HomeJudge` to choose between. Plain code on what is held already
+/// (rule 12): nothing new is read or sent. How a new card joins is at the top of `HomeCard.swift`.
 extension AppModel {
-    /// What the stage's own day holds, worked out once for the whole screen.
+    /// What Home's own day holds, worked out once for the whole screen.
     struct HomeToday {
         let now: Date
+        let moment: HomeMoment
         let events: [FamilyEvent]
+        /// The day's rows, with what belongs to each.
+        let rows: [HomeDayRow]
+        /// What comes next, by day, once nothing more is on.
         let ahead: HomeAhead?
+        let headline: HomeHeadline
         let toDo: [FamilyReminder]
-        let house: AroundTheHouse
+    }
+
+    /// Not read is not free, so nothing is said of a day the calendar couldn't be read for.
+    var homeReadsCalendar: Bool { vault.policy.allows(.read, on: .calendar) && !systemRefusesCalendars }
+
+    /// Whose Home it is, by name, so their own things don't carry it. Nil until they have one.
+    var homeOwner: FamilyProfile? {
+        vault.profiles.ownerProfile.flatMap { $0.name == ProfileBook.ownerPlaceholderName ? nil : $0 }
     }
 
     func homeToday(now: Date) -> HomeToday {
-        let calendar = Calendar.current, calendarOn = vault.policy.allows(.read, on: .calendar)
-        let today = calendarOn ? WeekStrip.events(events, on: calendar.startOfDay(for: now), calendar: calendar) : []
-        let ahead = calendarOn ? HomeAhead(after: HomeDay(today, now: now), events: events, now: now, calendar: calendar) : nil
-        return HomeToday(now: now, events: today, ahead: ahead, toDo: homeToDos(now: now), house: aroundTheHouse(now: now))
+        let calendar = Calendar.current, moment = homeMoment(now: now), reads = homeReadsCalendar, me = homeOwner?.name
+        let today = reads ? WeekStrip.events(events, on: calendar.startOfDay(for: now), calendar: calendar) : []
+        let needs = EventNeeds.needs(on: now, events: today, facts: vault.memory, people: vault.people, calendar: calendar)
+        let showsDinner = !vault.homeLayout.isNever(.meals) && vault.whatIUse.uses(anyOf: HomePart.meals.areas)
+        let dinner = showsDinner
+            ? meals.homeDinner(on: MealDay.stamp(now, calendar: calendar), people: mealPeople, isMorning: calendar.component(.hour, from: now) < 12) : nil
+        let rows = HomeDayRows.rows(today, needs: needs, people: vault.profiles.people, me: me, dinner: dinner, now: now, calendar: calendar)
+        // In the evening the sentence at the top has tomorrow.
+        let ahead = reads && moment == .day ? HomeAhead(after: HomeDay(today, now: now), events: events, now: now, calendar: calendar) : nil
+        let headline = HomeHeadline(moment: moment, events: reads ? events : nil, leaveBy: homeLeaveBy, me: me, now: now, calendar: calendar,
+                                    time: { $0.formatted(.dateTime.hour().minute()) })
+        return HomeToday(now: now, moment: moment, events: today, rows: rows, ahead: ahead, headline: headline, toDo: homeToDos(now: now))
+    }
+
+    private var homeLeaveBy: [String: Date] {
+        #if DEBUG
+        if HomeDaySeed.isOn { return HomeDaySeed.leaveBy() }
+        #endif
+        return leaveByTimes
+    }
+
+    /// Today's to-dos and the late ones, with a tick still on show until its moment is over.
+    private func homeToDos(now: Date) -> [FamilyReminder] {
+        let board = toDoBoard()
+        return ticks.listed(board.items(.overdue) + board.items(.today), now: now)
     }
 
     func homeMoment(now: Date) -> HomeMoment {
         HomeShot.moment ?? HomeMoment(now, evening: vault.daysThatMatter.evening, calendar: .current)
     }
 
-    /// The parts on Home with something to show, of what this person has a hand with.
-    func homeDrawn(_ today: HomeToday) -> Set<HomePart> {
-        vault.homeLayout.drawn(with: homeHolds(house: today.house, now: today.now), using: vault.whatIUse)
+    func homeScene(now: Date) -> HomeScene { HomeShot.scene ?? HomeScene(homeMoment(now: now), now: now, calendar: .current) }
+
+    /// The one line of weather, by day and while something is still to come this evening.
+    func homeWeather(now: Date) -> String? {
+        weather(on: now).map { WeatherSentence.line($0, now: now, calendar: .current) }
     }
+
+    // MARK: The cards
 
     /// - Parameters:
     ///   - taken: places used by a change waiting for a tap over the day.
     ///   - last: how Home stood a moment ago, while it is on screen.
-    func homeDeck(_ today: HomeToday, drawn: Set<HomePart>, taken: Int = 0, after last: HomeDeck? = nil) -> HomeDeck {
-        let layout = vault.homeLayout
-        let day = layout.parts.filter { !$0.canBePinned && drawn.contains($0) }
+    func homeDeck(_ today: HomeToday, cards: [HomeCard], taken: Int = 0, after last: HomeDeck? = nil) -> HomeDeck {
+        let layout = vault.homeLayout, use = vault.whatIUse
         // The day's own events are said by the day, and what comes next by what is coming.
-        var said = Set(day.contains(.today) ? today.events.map { HomeCard.event($0.id) } : [])
-        if day.contains(.coming), let ahead = today.ahead { said.formUnion(ahead.events.map { HomeCard.event($0.id) }) }
-        let use = vault.whatIUse
+        // So does whatever the sentence at the top is about.
+        let said = Set(((today.events + (today.ahead?.events ?? [])).map(\.id) + [today.headline.eventID].compactMap { $0 }).map { HomeCard.event($0) })
         let before = last?.keeping { id in
-            switch id {
-            case .part(let part): layout.isShown(part) && (layout.isPinned(part) || use.uses(anyOf: part.areas))
-            case .aside(let aside): use.uses(anyOf: aside.areas)
-            }
+            layout.choice(for: id) != .never && (layout.choice(for: id) == .always || use.uses(anyOf: Self.areas(of: id)))
         }
         let hasProblem = saveProblem != nil || openedPreviousVault || !vault.unreadNames.isEmpty
-        return HomeDeck.arrange(homeCards(today, drawn: drawn), day: day, pinned: layout.kept, pinnedAbove: layout.keptAboveToday,
-                                said: said, taken: taken + (hasProblem ? 1 : 0),
-                                hasTiles: HouseFeature.allCases.contains { use.uses(anyOf: $0.areas) }, moment: homeMoment(now: today.now),
-                                now: today.now, after: before)
+        return HomeJudge.choose(cards, choices: layout, leans: vault.homeHabits.leans(at: homeTime(now: today.now), mode: homeLearning), said: said,
+                                taken: taken + (hasProblem ? 1 : 0), moment: today.moment, now: today.now, after: before)
     }
 
-    /// Everything Home could say, the parts first and in the person's own order.
-    private func homeCards(_ today: HomeToday, drawn: Set<HomePart>) -> [HomeCard] {
-        let declared = Dictionary(partCards(today).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        var cards = vault.homeLayout.parts.filter { $0.canBePinned && drawn.contains($0) }.map { declared[.part($0)] ?? .undeclared($0) }
-        // Taken off Home, or never chosen, these two still show for what can't wait (`HomeLayout.alwaysShown`).
-        if !drawn.contains(.checkIns), !checkInsAskingNow.isEmpty { cards.append(.checkIns(asking: 1, open: 1)) }
-        if !drawn.contains(.visitors), visitWarning != nil { cards.append(Self.allergyCard) }
-        return cards + asideCards(today).filter { card in
-            guard case .aside(let aside) = card.id else { return true }
-            return card.mustShow || vault.whatIUse.uses(anyOf: aside.areas)
+    private static func areas(of id: HomeCardID) -> Set<HelpArea> {
+        switch id {
+        case .part(let part): part.areas
+        case .aside(let aside): aside.areas
         }
     }
 
-    private static let allergyCard = HomeCard(.part(.visitors), .needsYouToday, when: .today, reason: "An allergy to know about", mustShow: true)
+    /// Everything Home could say, in its own order: what this person has a hand with, and what they asked for.
+    func homeCards(_ today: HomeToday) -> [HomeCard] {
+        let layout = vault.homeLayout, use = vault.whatIUse
+        var cards = partCards(today)
+        let said = Set(cards.map(\.id))
+        // Asked for, so it is there with nothing to say too.
+        for part in HomePart.allCases where layout.asksFor(part) && part != .meals && !said.contains(.part(part)) && homeCanShow(part) {
+            cards.append(.asked(for: part))
+        }
+        return (cards + asideCards(today)).filter { card in
+            card.mustShow || layout.choice(for: card.id) == .always || use.uses(anyOf: Self.areas(of: card.id))
+        }
+    }
 
-    /// The parts that say what they are worth. One missing here waits under "more".
+    /// Whether a part has a card to draw with nothing in it. The rest draw nothing until there is something.
+    private func homeCanShow(_ part: HomePart) -> Bool { part.feature != nil || part == .toDos }
+
+    /// The parts with something to say. One that isn't here is in Family, unless it was asked for.
     private func partCards(_ today: HomeToday) -> [HomeCard] {
         let now = today.now, calendar = Calendar.current
         var cards: [HomeCard] = []
-        if let toDos = HomeCard.toDos(vault.homeLayout.toDoRows(today.toDo), now: now, calendar: calendar) { cards.append(toDos) }
+        // Judged on all of them, so one past the few with a row still counts.
+        if let toDos = HomeCard.toDos(today.toDo, now: now, calendar: calendar) { cards.append(toDos) }
         let checkIns = checkInsToday
         if !checkIns.isEmpty {
-            cards.append(.checkIns(asking: checkInsAskingNow.count, open: checkIns.count { checkInState($0, now: now).takesDone }))
+            cards.append(.checkIns(asking: checkInsAskingNow.count, open: checkIns.count { checkInState($0, now: now).takesDone },
+                                   missedMedicine: missedMedicines(now: now).count))
         }
         if visitWarning != nil {
-            cards.append(Self.allergyCard)
+            cards.append(HomeCard(.part(.visitors), .due, when: .today, reason: "There is an allergy to know about.", mustShow: true))
         } else if let card = visitCard {
             switch card {
             case .ready(let plan):
                 let day = MealDay.date(plan.visit.day, calendar: calendar) ?? now
                 cards.append(.visit(on: day, isReady: plan.visit.isReady || plan.toAdd.isEmpty, now: now, calendar: calendar))
             case .offer:
-                cards.append(HomeCard(.part(.visitors), .worthKnowing, reason: "Someone may be coming"))
+                cards.append(HomeCard(.part(.visitors), .decision, reason: "Someone may be coming."))
             }
         }
         let house = houseNow(now: now)
-        cards.append(.house(low: house.low.count, due: house.due.count, washingToday: house.tip != nil))
-        if aroundTheHouseState.tonight != nil { cards.append(.dinner(isPlanned: true, now: now, calendar: calendar)) }
-        let bill = BillsPage.build(dueItems, now: now, calendar: calendar).next
-        cards.append(.bills(next: bill?.due, reminderID: bill?.id, now: now, calendar: calendar))
+        if !house.isEmpty { cards.append(.house(low: house.low.count, due: house.due.count, washingToday: house.tip != nil)) }
+        if !aimsShowing(now: now).isEmpty || hasStepsFromOthers(now: now) {
+            cards.append(HomeCard(.part(.aims), .canWait, reason: "Your family has an aim going."))
+        }
+        if stepsOn || standingOn { cards.append(HomeCard(.part(.movement), .canWait, reason: "You have steps or standing on.")) }
+        if let shopping = HomeCard.shopping(toBuy: meals.list.items.count { !$0.ticked }) { cards.append(shopping) }
+        let bill = homeNextBill(now: now)
+        if let bills = HomeCard.bills(next: bill?.due, reminderID: bill?.id, now: now, calendar: calendar) { cards.append(bills) }
+        if extraSupport.has(.sitWithMe) || (extraSupport.has(.roughDay) && !roughDayProposal(now: now).isEmpty) {
+            cards.append(HomeCard(.part(.support), .canWait, reason: "You have Extra support on."))
+        }
         return cards
     }
 
-    /// What has no place of its own in Edit home, each while there is something in it.
+    /// The soonest bill or renewal from today on.
+    func homeNextBill(now: Date) -> DueItem? { BillsPage.build(dueItems, now: now, calendar: .current).next }
+
+    /// The medicines whose last ask has gone with nobody marking them.
+    func missedMedicines(now: Date) -> [CheckIn] {
+        checkInsToday.filter { vault.checkInLog.isMissedMedicine($0, now: now, calendar: .current) }
+    }
+
+    /// What Home shows of itself, each while there is something in it.
     private func asideCards(_ today: HomeToday) -> [HomeCard] {
         let now = today.now, calendar = Calendar.current
         let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
         var cards: [HomeCard] = []
-        if taskTimer != nil { cards.append(HomeCard(.aside(.timer), .needsYouToday, when: .today, reason: "A timer you set", mustShow: true)) }
+        if taskTimer != nil { cards.append(HomeCard(.aside(.timer), .due, when: .today, reason: "You set a timer.", mustShow: true)) }
         if vault.sitterToday(now: now, calendar: calendar) != nil {
-            cards.append(HomeCard(.aside(.sitter), .happeningToday, when: .today, reason: "A sitter comes today", until: midnight))
+            cards.append(HomeCard(.aside(.sitter), .now, when: .today, reason: "A sitter comes today.", until: midnight))
         }
-        // Switched on by hand to be there each morning, so it is.
-        if offersMorning(now: now) { cards.append(HomeCard(.aside(.goodMorning), .happeningToday, when: .beforeLeaving, reason: "The day, read out", mustShow: true)) }
+        if offersMorning(now: now) { cards.append(HomeCard(.aside(.goodMorning), .now, when: .beforeLeaving, reason: "You switched on hearing the day each morning.")) }
         if let outing = outingToPack(now: now), let pack = outing.pack {
             cards.append(.packing(day: MealDay.date(outing.day, calendar: calendar) ?? now, leaveAt: outing.leaveAt,
                                   isDone: pack.allSatisfy(\.isIn), now: now, calendar: calendar))
         }
         if vault.whatIUse.isOffered || vault.whatIUse.isPartWay(vault.policy) {
-            cards.append(HomeCard(.aside(.whatIUse), .worthKnowing, reason: "Choose what you want a hand with"))
+            cards.append(HomeCard(.aside(.whatIUse), .decision, reason: "You can choose what you want a hand with."))
         } else if !vault.supportsToOffer.isEmpty {
-            cards.append(HomeCard(.aside(.whatIUse), .canWait, reason: "Buttons that go with what you chose"))
+            cards.append(HomeCard(.aside(.whatIUse), .canWait, reason: "There are buttons that go with what you chose."))
         }
         if !dayDesk.asks.isEmpty || dayDesk.note != nil {
             cards.append(.covers(asking: dayDesk.asks.count))
         }
-        if let clash = homeClashes(today).min(by: { $0.second.start < $1.second.start }) {
-            let when = HomeCard.When.on(clash.second.start, now: now, calendar: calendar)
-            cards.append(HomeCard(.aside(.clashes), when == .anytime ? .worthKnowing : .needsYouToday, when: when, reason: "Two things clash this week"))
+        if let clash = homeClashes(now: now).first {
+            cards.append(.clash(at: max(clash.first.start, clash.second.start), now: now, calendar: calendar))
         }
         let visits = visitsTomorrow
         if !visits.isEmpty {
-            cards.append(HomeCard(.aside(.visitTomorrow), .worthKnowing, when: .tomorrow, reason: "Something booked tomorrow",
+            cards.append(HomeCard(.aside(.visitTomorrow), .worthKnowing, when: .tomorrow, reason: "Something is booked tomorrow.",
                                   says: Set(visits.map { HomeCard.event($0.id) })))
         }
         if let occasion = occasionsToSort.first {
             let when = HomeCard.When.on(occasion.date, now: now, calendar: calendar)
-            cards.append(HomeCard(.aside(.occasions), when == .tomorrow ? .needsYouToday : .worthKnowing, when: when, reason: "A day to get ready for"))
+            cards.append(HomeCard(.aside(.occasions), when == .tomorrow ? .due : .worthKnowing, when: when, reason: "There is a day to get ready for."))
         }
-        if let ran = skillResultsShown.map(\.ran).max() { cards.append(HomeCard(.aside(.skills), .worthKnowing, reason: "From your skills", since: ran)) }
+        if let ran = skillResultsShown.map(\.ran).max() { cards.append(HomeCard(.aside(.skills), .worthKnowing, reason: "One of your skills has run.", since: ran)) }
         if savedDetails.waiting > 0 {
-            cards.append(HomeCard(.aside(.mailDates), .needsYouToday, reason: "Something you asked Siri to hand over"))
+            cards.append(HomeCard(.aside(.mailDates), .decision, reason: "You asked Siri to hand something over."))
         } else if !mail.finds.isEmpty || savedEmails.waiting > 0 || !savedEmails.things.isEmpty {
-            cards.append(HomeCard(.aside(.mailDates), .worthKnowing, reason: "Something in your emails"))
+            cards.append(HomeCard(.aside(.mailDates), .decision, reason: "There is something in your emails to look at."))
         }
-        if offersDinnerTonight { cards.append(.dinner(isPlanned: false, now: now, calendar: calendar)) }
-        if dinnerToAsk() != nil { cards.append(HomeCard(.aside(.afterDinner), .happeningToday, when: .today, reason: "After dinner")) }
+        if offersDinnerTonight { cards.append(.noDinner(now: now, calendar: calendar)) }
+        if dinnerToAsk() != nil { cards.append(HomeCard(.aside(.afterDinner), .now, when: .today, reason: "You have had dinner.")) }
         if outingToAsk(now: now) != nil || likeToOffer != nil || dislikeToOffer != nil {
-            cards.append(HomeCard(.aside(.outing), .worthKnowing, reason: "How a day out was"))
+            cards.append(HomeCard(.aside(.outing), .worthKnowing, reason: "You had a day out."))
         }
-        if craftBook.toAsk(now: now, calendar: calendar) != nil { cards.append(HomeCard(.aside(.craft), .canWait, reason: "How something you made was")) }
-        if giftPrompt != nil { cards.append(HomeCard(.aside(.gifts), .worthKnowing, reason: "A present to think about")) }
+        if craftBook.toAsk(now: now, calendar: calendar) != nil { cards.append(HomeCard(.aside(.craft), .canWait, reason: "You made something.")) }
+        if giftPrompt != nil { cards.append(HomeCard(.aside(.gifts), .worthKnowing, reason: "There is a present to think about.")) }
         if let visit = questionsVisit(now: now) {
             let when = MealDay.date(visit.day, calendar: calendar).map { HomeCard.When.on($0, now: now, calendar: calendar) } ?? .anytime
-            cards.append(HomeCard(.aside(.questions), when == .today ? .needsYouToday : .worthKnowing, when: when == .today ? .beforeLeaving : when,
-                                  reason: "Questions to ask at an appointment"))
+            cards.append(HomeCard(.aside(.questions), when == .today ? .due : .worthKnowing, when: when == .today ? .beforeLeaving : when,
+                                  reason: "You have questions to ask at an appointment."))
         }
-        if birthdayLookBack(now: now) != nil { cards.append(HomeCard(.aside(.lookBack), .happeningToday, when: .today, reason: "A birthday today")) }
-        if nextWeekAsking(now: now) != nil { cards.append(HomeCard(.aside(.nextWeek), .worthKnowing, reason: "One question about next week")) }
+        if birthdayLookBack(now: now) != nil { cards.append(HomeCard(.aside(.lookBack), .now, when: .today, reason: "It is a birthday today.")) }
+        if nextWeekAsking(now: now) != nil { cards.append(HomeCard(.aside(.nextWeek), .decision, reason: "It is the evening you chose for one question.")) }
         if vault.statementReminder.shows(on: StatementDay(now, calendar: calendar)) {
-            cards.append(HomeCard(.aside(.statement), .canWait, reason: "Time to share a statement"))
+            cards.append(HomeCard(.aside(.statement), .canWait, reason: "It is time to share a statement."))
         }
-        if hiddenCalendarsNote != nil { cards.append(HomeCard(.aside(.hiddenCalendars), .worthKnowing, reason: "Some calendars were hidden")) }
-        if !extraSupport.asked, vault.supportsToOffer.isEmpty { cards.append(HomeCard(.aside(.extraSupport), .canWait, reason: "One question about extra help")) }
+        if hiddenCalendarsNote != nil { cards.append(HomeCard(.aside(.hiddenCalendars), .worthKnowing, reason: "Some calendars were hidden.")) }
+        if !extraSupport.asked, vault.supportsToOffer.isEmpty {
+            cards.append(HomeCard(.aside(.extraSupport), .canWait, reason: "There is one question about extra help."))
+        }
         return cards
     }
 
-    /// Clashes on another day, less any the rows of the day say for themselves.
-    func homeClashes(_ today: HomeToday) -> [Clash] {
-        guard vault.policy.allows(.read, on: .calendar) else { return [] }
-        let shown = today.events + (vault.homeLayout.isShown(.coming) ? today.ahead?.events ?? [] : [])
-        return WeekStrip.clashesElsewhere(clashes, shown: shown)
+    /// Clashes still to come, today's first and then any on another day, the soonest first.
+    func homeClashes(now: Date) -> [Clash] {
+        guard homeReadsCalendar else { return [] }
+        return clashes.filter { max($0.first.start, $0.second.start) > now || ($0.first.end > now && $0.second.end > now) }
+            .sorted { (max($0.first.start, $0.second.start), $0.id) < (max($1.first.start, $1.second.start), $1.id) }
     }
 
-    /// Why a part of Home is, or isn't, in front of you now. For the notes in Edit home.
-    func homeReasons(now: Date) -> [HomePart: String] {
-        let today = homeToday(now: now), drawn = homeDrawn(today)
-        let deck = homeDeck(today, drawn: drawn)
-        var reasons: [HomePart: String] = [:]
-        for card in homeCards(today, drawn: drawn) {
-            guard let part = card.id.homePart else { continue }
-            reasons[part] = deck.shown.contains(card.id) ? "In front now: \(card.reason.prefix(1).lowercased() + card.reason.dropFirst())" : "Under more"
-        }
-        return reasons
+    // MARK: Why, and what it learns
+
+    /// What a card says when it is held.
+    func homeWhy(_ card: HomeCard, now: Date) -> String {
+        HomeJudge.why(card, choice: vault.homeLayout.choice(for: card.id), learned: vault.homeHabits.why(card.id, at: homeTime(now: now), mode: homeLearning))
     }
+
+    var homeLearning: LearningMode { vault.policy.learning.mode(for: .home) }
+
+    private func homeTime(now: Date) -> HomeTime? { HomeTime(now, moment: homeMoment(now: now), calendar: .current) }
+
+    /// Home has just come on screen: what was learned since is taken in now, and never while someone looks at it.
+    func homeOpened(now: Date) {
+        changeHomeHabits { $0.settle(homeLearning, choices: vault.homeLayout, now: now, calendar: .current) }
+    }
+
+    /// These were in front as it opened. Counted by kind and time of the week, and nothing about what was in them.
+    func homeSaw(_ deck: HomeDeck, now: Date) {
+        guard homeLearning != .off, let time = homeTime(now: now) else { return }
+        let cards = deck.cards.filter { vault.homeLayout.choice(for: $0) == nil }
+        changeHomeHabits { $0.saw(cards, at: time, now: now, calendar: .current) }
+    }
+
+    /// A card was opened, or something on it was tapped.
+    func homeUsed(_ id: HomeCardID, now: Date = Date()) {
+        guard homeLearning != .off, id.isCounted, vault.homeLayout.choice(for: id) == nil, let time = homeTime(now: now) else { return }
+        changeHomeHabits { $0.opened(id, at: time, now: now, calendar: .current) }
+    }
+
+    /// The change to ask about, with the switch at Ask me.
+    func homeOffer(now: Date) -> HomeLearned? {
+        homeLearning == .askMe ? vault.homeHabits.offer(choices: vault.homeLayout, now: now, calendar: .current) : nil
+    }
+
+    /// Only written when a count changed.
+    func changeHomeHabits(_ change: (inout HomeHabits) -> Void) {
+        var habits = vault.homeHabits
+        change(&habits)
+        if habits != vault.homeHabits { update { $0.homeHabits = habits } }
+    }
+
+    // MARK: Swapping dinner
+
+    /// Puts the best other dinner in tonight's place, and says what it swapped. Nil where there is nothing to swap or
+    /// nothing saved that fits, and never one nobody could check for an allergy.
+    func swapTonightsDinner(passing passed: Set<String>, now: Date = Date()) -> (swap: DinnerSwap, picked: String, needsLabels: Bool)? {
+        let day = MealDay.stamp(now, calendar: .current)
+        guard let old = meals.swappableDinner(on: day), let idea = dinnerToPick(for: day, passed: passed.union(meals.picks(of: old))) else { return nil }
+        var swap: DinnerSwap?
+        setMeals { swap = $0.swapDinner(for: idea) }
+        return swap.map { ($0, idea.pick, MealCheck.allergyMatters(for: [idea.dish], people: mealPeople)) }
+    }
+
+    func takeBack(_ swap: DinnerSwap) { setMeals { $0.takeBack(swap) } }
 }
 
 /// How a test opens Home. UI tests were written for a Home with everything on it, at whatever hour they run, so in test
 /// mode it is daytime with the rest open unless a test asks otherwise: "-InglenookHomeCalm day" is Home as a person
-/// finds it, and "evening" and "quiet" are the other two parts of the day.
+/// finds it, and "morning", "evening" and "quiet" are the other parts of the day.
 enum HomeShot {
     #if DEBUG
     private static let isTest = ProcessInfo.processInfo.arguments.contains("-InglenookUITestMode")
-    private static let asked: HomeMoment? = {
+    private static let asked: String? = {
         let arguments = ProcessInfo.processInfo.arguments
         guard isTest, let flag = arguments.firstIndex(of: "-InglenookHomeCalm") else { return nil }
-        return flag + 1 < arguments.count ? HomeMoment(rawValue: arguments[flag + 1]) ?? .day : .day
+        return flag + 1 < arguments.count ? arguments[flag + 1] : "day"
     }()
-    static var moment: HomeMoment? { isTest ? asked ?? .day : nil }
+    static var moment: HomeMoment? { isTest ? asked.flatMap(HomeMoment.init(rawValue:)) ?? .day : nil }
+    static var scene: HomeScene? {
+        guard isTest else { return nil }
+        return asked == "quiet" ? .night : asked.flatMap(HomeScene.init(rawValue:)) ?? .day
+    }
     static var startsOpen: Bool { isTest && asked == nil }
     #else
     static var moment: HomeMoment? { nil }
+    static var scene: HomeScene? { nil }
     static var startsOpen: Bool { false }
     #endif
 }

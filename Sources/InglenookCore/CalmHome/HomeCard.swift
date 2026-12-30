@@ -1,19 +1,18 @@
 import Foundation
 
-// What Home could say, and what each thing is worth just now (30 Dec 2026). Home shows the day and at most two
-// other things, so everything else on it is a card that says why it is there, what kind of thing it is and when
-// it stops mattering, and `HomeDeck` chooses between them. Plain code, with no brain (rule 12), and nothing kept.
+// What Home could say, and what each thing is worth just now (30 Dec 2026). Home is the moment, the day and a few
+// cards, so everything else on it is a card that says why it is there, what kind of thing it is and when it stops
+// mattering, and `HomeJudge` chooses between them. Plain code, with no brain (rule 12).
 //
 // How a new card joins:
-// 1. Something with a place in Edit home is a case of `HomePart`. Anything else is a case of `HomeAside`. Each
-//    says which of the things a person may want a hand with it belongs to (`areas`).
-// 2. `HomeDayView` draws it, in `part` or `aside`.
-// 3. `AppModel.homeCards` says what it is worth now: `HomeCard(.aside(.mine), .worthKnowing, reason: "New today")`.
-// A `HomePart` that skips the third step still works: it waits under "more". So does a section put in
-// `HomeDayView.undeclared`, which needs no case at all.
+// 1. Something a person may want on Home whenever they like is a case of `HomePart`. Anything else is a case of
+//    `HomeAside`. Each says which of the things a person may want a hand with it belongs to (`areas`).
+// 2. `HomeCardView` draws it.
+// 3. `AppModel.homeCards` says what it is worth now: `HomeCard(.aside(.mine), .worthKnowing, reason: "New today.")`.
+// A `HomePart` that skips the third step isn't on Home until someone asks for it.
 
-/// Something Home shows that has no place of its own in Edit home: a question, an offer or a line for today.
-/// In the order they are in under "more".
+/// Something Home shows only when there is something in it: a question, an offer or a line for today. In the order
+/// they are in under "more".
 public enum HomeAside: String, CaseIterable, Sendable, Hashable {
     case timer, sitter, goodMorning, packing
     /// Choosing what to have a hand with: offered once, or left part-way.
@@ -23,6 +22,34 @@ public enum HomeAside: String, CaseIterable, Sendable, Hashable {
     case dinnerTonight, afterDinner
     case outing, craft, gifts, questions, lookBack, nextWeek, statement
     case hiddenCalendars, extraSupport
+
+    /// What it is, for What Home shows and for what Inglenook says it learned.
+    public var title: String {
+        switch self {
+        case .timer: "A timer"
+        case .sitter: "The sitter's sheet"
+        case .goodMorning: "Hear the day"
+        case .packing: "What to take"
+        case .whatIUse: "What you want a hand with"
+        case .covers: "What the family sees"
+        case .clashes: "Clashes"
+        case .visitTomorrow: "Something booked tomorrow"
+        case .occasions: "Days to get ready for"
+        case .skills: "From your skills"
+        case .mailDates: "Things from your emails"
+        case .dinnerTonight: "What shall we eat?"
+        case .afterDinner: "After dinner"
+        case .outing: "How a day out was"
+        case .craft: "How something you made was"
+        case .gifts: "Presents to think about"
+        case .questions: "Questions for an appointment"
+        case .lookBack: "A birthday look back"
+        case .nextWeek: "One question a week"
+        case .statement: "Time to share a statement"
+        case .hiddenCalendars: "Hidden calendars"
+        case .extraSupport: "Extra support"
+        }
+    }
 }
 
 public enum HomeCardID: Hashable, Sendable, Identifiable {
@@ -36,24 +63,49 @@ public enum HomeCardID: Hashable, Sendable, Identifiable {
         }
     }
 
-    /// The part in Edit home it is, or nil.
+    /// The part it is, or nil.
     public var homePart: HomePart? {
         if case .part(let part) = self { return part }
         return nil
     }
 
-    var isTile: Bool { homePart?.isTile ?? false }
+    public var title: String {
+        switch self {
+        case .part(let part): part.title
+        case .aside(let aside): aside.title
+        }
+    }
+
+    /// The name it is kept under. A part's is its own, as it was when only parts could be chosen.
+    var kept: String {
+        switch self {
+        case .part(let part): part.rawValue
+        case .aside: id
+        }
+    }
+
+    init?(kept: String) {
+        if let part = HomePart(rawValue: kept) {
+            self = .part(part)
+        } else if kept.hasPrefix("aside-"), let aside = HomeAside(rawValue: String(kept.dropFirst(6))) {
+            self = .aside(aside)
+        } else {
+            return nil
+        }
+    }
 }
 
 /// One thing Home could say now.
 public struct HomeCard: Sendable, Equatable, Identifiable {
     public enum Kind: Int, Sendable, CaseIterable, Comparable {
-        /// There is something to do about it today.
-        case needsYouToday
-        /// It is on today, with nothing to do.
-        case happeningToday
+        /// There is something to do about it soon.
+        case due
+        /// It waits for a yes, a no or a choice.
+        case decision
+        /// Only any use now.
+        case now
         case worthKnowing
-        /// Never put in front of anyone. It waits under "more", or stays where it was pinned.
+        /// Not put in front of anyone unless they ask for it. It waits under "more".
         case canWait
 
         public static func < (one: Kind, other: Kind) -> Bool { one.rawValue < other.rawValue }
@@ -69,7 +121,7 @@ public struct HomeCard: Sendable, Equatable, Identifiable {
     public let id: HomeCardID
     public var kind: Kind
     public var when: When
-    /// Why it is worth a place, in a few words. Edit home says it.
+    /// Why it is worth a place, in one sentence. Holding the card says it (`HomeJudge.why`).
     public var reason: String
     /// When it has to be done by. Once past it counts for nothing, so something late never climbs.
     public var by: Date?
@@ -77,7 +129,7 @@ public struct HomeCard: Sendable, Equatable, Identifiable {
     public var since: Date?
     /// When it stops mattering, and goes.
     public var until: Date?
-    /// It shows whatever else there is, whatever the hour and whether or not it was taken off home.
+    /// It comes first whatever else there is, whatever the hour and whatever was chosen for it. Never learned away.
     public var mustShow: Bool
     /// What it is about, such as "event:7" or "reminder:3", so that two cards never say one thing.
     public var says: Set<String>
@@ -95,8 +147,8 @@ public struct HomeCard: Sendable, Equatable, Identifiable {
         self.says = says
     }
 
-    /// A part that hasn't said what it is worth: it waits.
-    public static func undeclared(_ part: HomePart) -> HomeCard { HomeCard(.part(part), .canWait, reason: "Waits until you want it") }
+    /// A part with nothing to say now, there because it was asked for.
+    public static func asked(for part: HomePart) -> HomeCard { HomeCard(.part(part), .canWait, reason: "You asked for \(part.title) on Home.") }
 
     public static func event(_ id: String) -> String { "event:\(id)" }
     public static func reminder(_ id: String) -> String { "reminder:\(id)" }
@@ -126,65 +178,81 @@ extension HomeCard {
         let onToday = due.filter { calendar.isDate($0, inSameDayAs: now) }
         if !onToday.isEmpty {
             let next = open.compactMap { $0.dueHasTime ? $0.due : nil }.filter { $0 > now }.min()
-            return HomeCard(.part(.toDos), .needsYouToday, when: .today, reason: "\(onToday.count) due today", by: next, says: says)
+            return HomeCard(.part(.toDos), .due, when: .today, reason: onToday.count == 1 ? "It is due today." : "\(onToday.count) things are due today.", by: next, says: says)
         }
         let yesterday = calendar.date(byAdding: .day, value: -1, to: today) ?? today
         if due.contains(where: { $0 >= yesterday }) {
-            return HomeCard(.part(.toDos), .needsYouToday, when: .today, reason: "Left from yesterday", since: yesterday, says: says)
+            return HomeCard(.part(.toDos), .due, when: .today, reason: "It was left from yesterday.", since: yesterday, says: says)
         }
-        return HomeCard(.part(.toDos), .canWait, reason: open.isEmpty ? "All ticked off" : "Has waited a few days", since: due.max(), says: says)
+        return HomeCard(.part(.toDos), .canWait, reason: open.isEmpty ? "It is all ticked off." : "It has waited a few days.", since: due.max(), says: says)
     }
 
-    /// Check-ins: one asking now always shows. One still to come today is worth knowing, and answered ones can wait.
-    public static func checkIns(asking: Int, open: Int) -> HomeCard {
-        if asking > 0 { return HomeCard(.part(.checkIns), .needsYouToday, when: .today, reason: "Asking now", mustShow: true) }
-        if open > 0 { return HomeCard(.part(.checkIns), .worthKnowing, when: .today, reason: "Still to do today") }
-        return HomeCard(.part(.checkIns), .canWait, reason: "All answered today")
+    /// Check-ins: one asking now comes first, and so does a medicine nobody marked. One still to come today is worth
+    /// knowing, and answered ones can wait.
+    public static func checkIns(asking: Int, open: Int, missedMedicine: Int = 0) -> HomeCard {
+        if missedMedicine > 0 {
+            return HomeCard(.part(.checkIns), .due, when: .beforeLeaving, reason: "A medicine check-in wasn't marked today.", mustShow: true)
+        }
+        if asking > 0 { return HomeCard(.part(.checkIns), .due, when: .today, reason: "A check-in is asking now.", mustShow: true) }
+        if open > 0 { return HomeCard(.part(.checkIns), .worthKnowing, when: .today, reason: "It is still to do today.") }
+        return HomeCard(.part(.checkIns), .canWait, reason: "They are all answered today.")
+    }
+
+    /// Two things at once for one person. One still to come today always comes first.
+    public static func clash(at start: Date, now: Date, calendar: Calendar) -> HomeCard {
+        switch When.on(start, now: now, calendar: calendar) {
+        case .today, .beforeLeaving:
+            HomeCard(.aside(.clashes), .decision, when: .today, reason: "Two things clash today.", by: start, mustShow: true)
+        case .tomorrow: HomeCard(.aside(.clashes), .decision, when: .tomorrow, reason: "Two things clash tomorrow.")
+        case .anytime: HomeCard(.aside(.clashes), .decision, reason: "Two things clash this week.")
+        }
+    }
+
+    /// The shopping list, while there is something on it to buy.
+    public static func shopping(toBuy: Int) -> HomeCard? {
+        toBuy == 0 ? nil : HomeCard(.part(.shopping), .canWait, reason: toBuy == 1 ? "There is 1 thing to buy." : "There are \(toBuy) things to buy.")
     }
 
     /// What the family sees in place of an event of yours. A question about one waits for a tap, so it always shows.
     public static func covers(asking: Int) -> HomeCard {
-        HomeCard(.aside(.covers), asking > 0 ? .needsYouToday : .worthKnowing, when: .today, reason: "What the family sees has changed", mustShow: asking > 0)
+        HomeCard(.aside(.covers), asking > 0 ? .decision : .worthKnowing, when: .today, reason: "What the family sees in place of an event of yours has changed.", mustShow: asking > 0)
     }
 
-    /// Bills and renewals, by the soonest from today on. Never an amount.
-    public static func bills(next: Date?, reminderID: String?, now: Date, calendar: Calendar) -> HomeCard {
+    /// Bills and renewals, by the soonest from today on. Never an amount. Nil with nothing due within a fortnight: the
+    /// list is in Family.
+    public static func bills(next: Date?, reminderID: String?, now: Date, calendar: Calendar) -> HomeCard? {
         let says = Set(reminderID.map { [reminder($0)] } ?? [])
-        guard let next else { return HomeCard(.part(.bills), .canWait, reason: "Nothing due soon") }
+        guard let next, let away = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: next)).day,
+              away <= 14 else { return nil }
         switch When.on(next, now: now, calendar: calendar) {
-        case .today, .beforeLeaving: return HomeCard(.part(.bills), .needsYouToday, when: .today, reason: "One is due today", says: says)
-        case .tomorrow: return HomeCard(.part(.bills), .needsYouToday, when: .tomorrow, reason: "One is due tomorrow", says: says)
-        case .anytime: return HomeCard(.part(.bills), .canWait, reason: "Nothing due yet", says: says)
+        case .today, .beforeLeaving: return HomeCard(.part(.bills), .due, when: .today, reason: "A bill or renewal is due today.", says: says)
+        case .tomorrow: return HomeCard(.part(.bills), .due, when: .tomorrow, reason: "A bill or renewal is due tomorrow.", says: says)
+        case .anytime: return HomeCard(.part(.bills), .canWait, reason: "A bill or renewal is due in \(away) days.", says: says)
         }
     }
 
     /// Someone coming, by the day they arrive.
     public static func visit(on day: Date, isReady: Bool, now: Date, calendar: Calendar) -> HomeCard {
         switch When.on(day, now: now, calendar: calendar) {
-        case .today, .beforeLeaving: HomeCard(.part(.visitors), isReady ? .happeningToday : .needsYouToday, when: .today, reason: "They come today")
-        case .tomorrow: HomeCard(.part(.visitors), isReady ? .worthKnowing : .needsYouToday, when: .tomorrow, reason: "They come tomorrow")
-        case .anytime: HomeCard(.part(.visitors), .worthKnowing, reason: "They come in a few days")
+        case .today, .beforeLeaving: HomeCard(.part(.visitors), isReady ? .now : .due, when: .today, reason: "They come today.")
+        case .tomorrow: HomeCard(.part(.visitors), isReady ? .worthKnowing : .due, when: .tomorrow, reason: "They come tomorrow.")
+        case .anytime: HomeCard(.part(.visitors), .worthKnowing, reason: "They come in a few days.")
         }
     }
 
     /// The house: only what can be acted on comes forward.
     public static func house(low: Int, due: Int, washingToday: Bool) -> HomeCard {
-        if low > 0 { return HomeCard(.part(.house), .worthKnowing, reason: low == 1 ? "Something is running low" : "Some things are running low") }
-        if washingToday { return HomeCard(.part(.house), .worthKnowing, when: .today, reason: "Washing to think about") }
-        if due > 0 { return HomeCard(.part(.house), .worthKnowing, reason: "Something is due") }
-        return HomeCard(.part(.house), .canWait, reason: "Nothing is due")
+        if low > 0 { return HomeCard(.part(.house), .worthKnowing, reason: low == 1 ? "Something is running low." : "Some things are running low.") }
+        if washingToday { return HomeCard(.part(.house), .worthKnowing, when: .today, reason: "There is washing to think about.") }
+        if due > 0 { return HomeCard(.part(.house), .worthKnowing, reason: "Something in the house is due.") }
+        return HomeCard(.part(.house), .canWait, reason: "Nothing in the house is due.")
     }
 
-    /// Tonight's dinner: with one planned it is simply on today, and with none it needs thinking about from the afternoon.
-    public static func dinner(isPlanned: Bool, now: Date, calendar: Calendar) -> HomeCard {
-        let hour = calendar.component(.hour, from: now)
-        if isPlanned {
-            return HomeCard(.part(.meals), .happeningToday, when: .today, reason: "Tonight's dinner",
-                            until: calendar.date(bySettingHour: 21, minute: 0, second: 0, of: now))
-        }
-        return hour >= 15
-            ? HomeCard(.aside(.dinnerTonight), .needsYouToday, when: .today, reason: "No dinner planned tonight")
-            : HomeCard(.aside(.dinnerTonight), .worthKnowing, reason: "No dinner planned tonight")
+    /// Tonight with no dinner planned, which needs thinking about from the afternoon. One that is planned is in the day.
+    public static func noDinner(now: Date, calendar: Calendar) -> HomeCard {
+        calendar.component(.hour, from: now) >= 15
+            ? HomeCard(.aside(.dinnerTonight), .decision, when: .today, reason: "No dinner is planned for tonight.")
+            : HomeCard(.aside(.dinnerTonight), .worthKnowing, reason: "No dinner is planned for tonight.")
     }
 
     /// What to take on a day out: before leaving on the day, or the evening before.
@@ -192,9 +260,9 @@ extension HomeCard {
         let when = When.on(day, now: now, calendar: calendar)
         let leave = leaveAt.flatMap { calendar.date(bySettingHour: $0 / 60, minute: $0 % 60, second: 0, of: calendar.startOfDay(for: day)) }
         if when == .today {
-            return HomeCard(.aside(.packing), isDone ? .happeningToday : .needsYouToday, when: .beforeLeaving, reason: "To take before you go",
+            return HomeCard(.aside(.packing), isDone ? .now : .due, when: .beforeLeaving, reason: "It is what to take before you go.",
                             by: leave, until: leave)
         }
-        return HomeCard(.aside(.packing), isDone ? .worthKnowing : .needsYouToday, when: when, reason: "To take tomorrow", by: leave)
+        return HomeCard(.aside(.packing), isDone ? .worthKnowing : .due, when: when, reason: "It is what to take tomorrow.", by: leave)
     }
 }

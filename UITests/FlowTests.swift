@@ -24,167 +24,149 @@ final class FlowTests: FlowTestCase {
         snap("Days out")
     }
 
-    /// The home screen in Today's place (29 Dec 2026): the day first, everything Today's More menu had,
-    /// a new event, and the conversation one tap away. Every other flow here still walks the old tabs.
+    /// Home (30 Dec 2026): the sentence at the top, the day and a few cards, with no menu and no plus. Your face leads
+    /// to your own settings, and the conversation is one tap away.
     @MainActor
-    func testHomeDoesWhatTodayDid() throws {
-        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedExtras"])
-        let more = app.buttons["home-more"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 8), "Home doesn't open on the day.")
-        snap("Home")
-        more.tap()
-        for entry in ["Find a time", "Days out", "Share the day", "Edit home"] {
-            XCTAssertTrue(app.buttons[entry].firstMatch.waitForExistence(timeout: 5), "Home's More menu has no \(entry).")
-        }
-        XCTAssertFalse(app.buttons["Open Today in full"].exists, "Home still opens the screen it replaced.")
-        app.buttons["Share the day"].firstMatch.tap()
-        let share = app.navigationBars["Share the day"].firstMatch
-        XCTAssertTrue(share.waitForExistence(timeout: 5), "Share the day doesn't open.")
-        share.buttons.firstMatch.tap()
-        XCTAssertTrue(share.waitForNonExistence(timeout: 5))
-        app.buttons["Add event"].firstMatch.tap()
-        let cancel = app.buttons["Cancel"].firstMatch
-        XCTAssertTrue(cancel.waitForExistence(timeout: 5), "Add event doesn't open the form.")
-        cancel.tap()
+    func testHomeIsTheMomentTheDayAndAFewCards() throws {
+        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedExtras", "-InglenookSeedHomeDay",
+                               "-InglenookHomeCalm", "morning"])
+        let top = homeHeadline
+        XCTAssertTrue(top.waitForExistence(timeout: 8), "Home doesn't open on the day.")
+        XCTAssertTrue(top.label.hasPrefix("Leave by") && top.label.contains("for Ella's school"), "It doesn't say when to leave: \(top.label)")
+        XCTAssertTrue(top.label.contains("4°, and rain by"), "It doesn't say the weather: \(top.label)")
+        for gone in ["More", "Show", "Add event"] { XCTAssertFalse(app.navigationBars.buttons[gone].exists, "Home still has \(gone).") }
+        XCTAssertTrue(app.buttons["home-face"].firstMatch.exists, "Home has no way to your own settings.")
+        snap("Home on a school morning")
         // An iPad has the room for both: the conversation sits beside the day, with no Talk bar.
         if UIDevice.current.userInterfaceIdiom == .pad {
             XCTAssertTrue(growingField.waitForExistence(timeout: 5), "The conversation isn't beside the day.")
-            XCTAssertTrue(more.exists, "The day went when the conversation showed.")
             snap("The day and the conversation")
             return
         }
         XCTAssertTrue(app.buttons["home-talk"].firstMatch.exists, "The day has no button to talk with.")
         app.buttons["home-conversation"].firstMatch.tap()
-        XCTAssertTrue(more.waitForNonExistence(timeout: 5), "The conversation doesn't take the screen.")
+        XCTAssertTrue(top.waitForNonExistence(timeout: 5), "The conversation doesn't take the screen.")
         snap("The conversation")
     }
 
-    /// A day with nothing on is a short screen, only a little taller than the phone. Its last tile has to
-    /// come clear of the Talk button, and the date has to be there at the top.
+    /// What belongs to an event is in its row. The kit is ticked there, and dinner swapped there, each with Undo.
+    @MainActor
+    func testTheDayTicksAndSwapsWithUndo() throws {
+        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedHomeDay", "-InglenookHomeCalm", "day"])
+        let kit = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'home-need' AND label == 'PE kit'")).firstMatch
+        XCTAssertTrue(kit.waitForExistence(timeout: 8), "School has no kit in its row.")
+        XCTAssertEqual(kit.value as? String, "Not done")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'home-event' AND label CONTAINS 'Robin is taking Percy'")).firstMatch.exists,
+                      "Swimming doesn't say who is taking them.")
+        kit.tap()
+        XCTAssertEqual(kit.value as? String, "Done", "A tap doesn't tick it.")
+        snap("The kit is in")
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertEqual(kit.value as? String, "Not done", "Undo doesn't untick it.")
+
+        let dinner = app.buttons["home-dinner"].firstMatch
+        XCTAssertTrue(find(dinner) && dinner.label.contains("Fish pie"), "Dinner isn't in the day.")
+        app.buttons["home-swap"].firstMatch.tap()
+        XCTAssertTrue(text(containing: "not Fish pie").waitForExistence(timeout: 5), "Swap doesn't say what it did.")
+        XCTAssertFalse(dinner.label.contains("Fish pie"), "Swap left the same dinner.")
+        snap("Dinner swapped")
+        app.buttons["Undo"].firstMatch.tap()
+        let back = expectation(for: NSPredicate(format: "label CONTAINS 'Fish pie'"), evaluatedWith: dinner)
+        wait(for: [back], timeout: 5)
+    }
+
+    /// A day with nothing on is a short screen. Its end has to come clear of the Talk button, and it says what is next.
     @MainActor
     func testAQuietDayScrollsToItsEnd() throws {
-        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedQuiet", "-InglenookSeedExtras"])
+        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedQuiet", "-InglenookSeedExtras",
+                               "-InglenookHomeCalm", "day"])
         let talk = app.buttons["home-talk"].firstMatch
         XCTAssertTrue(talk.waitForExistence(timeout: 8), "Home doesn't open on the day.")
-        let bar = app.navigationBars.firstMatch
-        let date = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH %@", Date().formatted(.dateTime.weekday(.wide)))).firstMatch
-        XCTAssertTrue(date.exists && date.frame.minY >= bar.frame.maxY - 1, "The date is missing or under the header.")
+        XCTAssertTrue(homeHeadline.label.contains("Nothing on today"), "A free day doesn't say so: \(homeHeadline.label)")
         XCTAssertTrue(app.staticTexts["Tomorrow"].firstMatch.exists, "A day with nothing on doesn't say what is on tomorrow.")
         snap("A quiet day")
-        // A little way down, where the date is half under the header: it is cut off there and nowhere
-        // below. A picture, since what is painted over the words doesn't change where they are.
-        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.6))
-        from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -40)),
-                   withVelocity: .slow, thenHoldForDuration: 0.3)
-        snap("A quiet day, scrolled a little")
-        let tiles = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'home-tile-'"))
+        let more = app.buttons["home-more-line"].firstMatch
+        if find(more) { more.tap() }
         for _ in 0..<4 { app.swipeUp() }
-        XCTAssertGreaterThan(tiles.count, 0, "Around the house has no tiles.")
-        let lowest = tiles.allElementsBoundByIndex.map(\.frame.maxY).max() ?? 0
-        XCTAssertLessThanOrEqual(lowest, talk.frame.minY + 1, "The last tile stops under the Talk button.")
+        XCTAssertLessThanOrEqual(more.frame.maxY, talk.frame.minY + 1, "The end stops under the Talk button.")
         snap("The end of a quiet day")
     }
 
-    /// Edit home: a part moved with no drag, one taken off, and one put back; then one taken off from its own
-    /// card, and Undo.
+    /// Holding a card says why it is there, and more, less, always or never, each with Undo and in What Home shows.
     @MainActor
-    func testHomeIsArranged() throws {
-        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard"])
-        let main = app.buttons["home-main-event"].firstMatch
-        XCTAssertTrue(main.waitForExistence(timeout: 8), "Home doesn't open on the day.")
-        let strip = app.buttons["day-0"].firstMatch
-        XCTAssertTrue(strip.exists, "Home doesn't start with the week.")
+    func testHoldingACardSaysWhyAndChangesHome() throws {
+        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedShopping"])
+        let list = app.buttons["home-card-shopping"].firstMatch
+        XCTAssertTrue(find(list, swipes: 10), "The shopping list isn't under more.")
+        list.press(forDuration: 1.2)
+        for choice in ["Why is this here?", "More of this", "Less of this", "Always show it", "Never on Home"] {
+            XCTAssertTrue(app.buttons[choice].firstMatch.waitForExistence(timeout: 5), "Holding a card has no \(choice)")
+        }
+        snap("Holding a card")
+        app.buttons["Why is this here?"].firstMatch.tap()
+        XCTAssertTrue(app.alerts.staticTexts.matching(NSPredicate(format: "label CONTAINS 'to buy'")).firstMatch.waitForExistence(timeout: 5), "It doesn't say why.")
+        snap("Why is this here?")
+        app.alerts.buttons["OK"].firstMatch.tap()
 
-        openEditHome()
-        let week = row("week"), today = row("today")
-        XCTAssertTrue(week.waitForExistence(timeout: 5) && today.exists, "Edit home doesn't list what is on home.")
-        XCTAssertLessThan(week.frame.minY, today.frame.minY)
-        app.buttons["edit-home-menu-today"].firstMatch.tap()
-        let top = app.buttons["Move to the top"].firstMatch
-        XCTAssertTrue(top.waitForExistence(timeout: 5), "A part's menu has no way to move it.")
-        top.tap()
-        for _ in 0..<10 where today.frame.minY >= week.frame.minY { Thread.sleep(forTimeInterval: 0.5) }
-        XCTAssertLessThan(today.frame.minY, week.frame.minY, "Move to the top doesn't move it.")
-        snap("Today moved to the top, with home behind")
-        app.buttons["edit-home-remove-week"].firstMatch.tap()
-        XCTAssertTrue(week.waitForNonExistence(timeout: 5), "The minus doesn't take the week off.")
-        closeEditHome()
-        XCTAssertTrue(strip.waitForNonExistence(timeout: 5), "The week is still on home.")
-        snap("Home with no week")
-
-        openEditHome()
-        let add = app.buttons["edit-home-add-week"].firstMatch
-        for _ in 0..<4 where !(add.exists && add.isHittable) { app.collectionViews.firstMatch.swipeUp() }
-        XCTAssertTrue(add.exists, "The week isn't under More to add.")
-        snap("More to add")
-        add.tap()
-        XCTAssertTrue(add.waitForNonExistence(timeout: 5))
-        closeEditHome()
-        XCTAssertTrue(strip.waitForExistence(timeout: 5), "The week didn't come back.")
-
-        main.press(forDuration: 1.2)
-        let remove = app.buttons["Remove from home"].firstMatch
-        XCTAssertTrue(remove.waitForExistence(timeout: 5), "Touch and hold on a card has no Remove from home.")
-        XCTAssertTrue(app.buttons["Edit home"].firstMatch.exists, "Touch and hold on a card has no Edit home.")
-        snap("A card's menu")
-        remove.tap()
-        XCTAssertTrue(main.waitForNonExistence(timeout: 5), "Remove from home leaves the card there.")
+        list.press(forDuration: 1.2)
+        app.buttons["Never on Home"].firstMatch.tap()
+        XCTAssertTrue(list.waitForNonExistence(timeout: 5), "Never on Home leaves the card there.")
         app.buttons["Undo"].firstMatch.tap()
-        XCTAssertTrue(main.waitForExistence(timeout: 5), "Undo doesn't put the card back.")
+        XCTAssertTrue(find(list, swipes: 10) || findAbove(list), "Undo doesn't put the card back.")
+
+        list.press(forDuration: 1.2)
+        app.buttons["Always show it"].firstMatch.tap()
+        XCTAssertTrue(text(containing: "Shopping list always shows").waitForExistence(timeout: 5))
+        XCTAssertTrue(findAbove(list) || find(list))
+        list.press(forDuration: 1.2)
+        app.buttons["What Home shows"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["What Home shows"].waitForExistence(timeout: 5), "What Home shows doesn't open.")
+        let row = app.descendants(matching: .any)["home-shows-part-shopping"].firstMatch
+        XCTAssertTrue(find(row), "What Home shows doesn't list the card.")
+        snap("What Home shows")
     }
 
-    /// Home as someone arranged it, on a full day and on a quiet one: the order, what is off it, and an empty
-    /// tile kept on it.
+    /// Home as someone chose it, on a full day and on a quiet one: what they asked for is there, and what they took off isn't.
     @MainActor
-    func testAnArrangedHomeOnAFullAndAQuietDay() throws {
+    func testAChosenHomeOnAFullAndAQuietDay() throws {
         for quiet in [false, true] {
             let day = quiet ? "a quiet day" : "a full day"
-            try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedHomeEdited"]
+            try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedHomeEdited", "-InglenookHomeCalm", "day"]
                        + (quiet ? ["-InglenookSeedQuiet"] : []))
-            let talk = app.buttons["home-talk"].firstMatch
-            XCTAssertTrue(talk.waitForExistence(timeout: 8), "Home doesn't open on \(day).")
-            XCTAssertFalse(app.buttons["day-0"].firstMatch.exists, "The week is on home on \(day).")
-            let toDo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'All' AND label ENDSWITH ', To do'")).firstMatch
-            XCTAssertTrue(toDo.exists, "The to-dos aren't on home on \(day).")
-            let next = quiet ? app.staticTexts["Tomorrow"].firstMatch : app.buttons["home-main-event"].firstMatch
-            XCTAssertTrue(next.exists, "Today isn't on home on \(day).")
-            // On an iPhone it is one column, so first is highest.
-            if UIDevice.current.userInterfaceIdiom == .phone {
-                XCTAssertLessThan(toDo.frame.minY, next.frame.minY, "The to-dos aren't first on \(day).")
-            }
-            snap("An arranged home on \(day)")
-            for _ in 0..<5 { app.swipeUp() }
-            let kept = app.buttons["home-tile-daysOut"].firstMatch
-            XCTAssertTrue(kept.exists, "Days out isn't kept on home on \(day).")
-            XCTAssertTrue(kept.label.contains("Find somewhere to go"), "An empty tile doesn't say what a tap does.")
-            XCTAssertLessThanOrEqual(kept.frame.maxY, talk.frame.minY + 1, "The last tile stops under the Talk button.")
-            XCTAssertFalse(app.descendants(matching: .any)["home-tile-gifts"].exists, "Gift ideas is on home on \(day).")
-            snap("The end of an arranged home on \(day)")
+            XCTAssertTrue(homeHeadline.waitForExistence(timeout: 8), "Home doesn't open on \(day).")
+            let kept = app.buttons["home-card-daysOut"].firstMatch
+            XCTAssertTrue(find(kept), "Days out isn't always there on \(day).")
+            XCTAssertTrue(kept.label.contains("Find somewhere to go"), "One with nothing in it doesn't say what a tap does.")
+            XCTAssertFalse(app.buttons["home-all-to-do"].exists, "The to-dos are on Home on \(day).")
+            snap("A chosen home on \(day)")
             app.terminate()
         }
     }
 
+    /// The shopping list has been opened at this time for weeks: Home puts it in front, says so once, and Undo takes it back.
     @MainActor
-    private func row(_ part: String) -> XCUIElement {
-        app.descendants(matching: .any)["edit-home-row-\(part)"].firstMatch
+    func testHomeSaysWhatItLearnedAndUndoTakesItBack() throws {
+        let seed = ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedQuiet", "-InglenookSeedHomeLearned", "-InglenookHomeCalm", "day"]
+        try launch(arguments: seed)
+        let line = app.staticTexts["home-learned"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 8), "Home doesn't say what it changed.")
+        XCTAssertTrue(line.label.contains("Shopping list comes forward"), line.label)
+        XCTAssertTrue(app.buttons["home-card-shopping"].firstMatch.exists, "The shopping list isn't in front.")
+        snap("What Home learned")
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(line.waitForNonExistence(timeout: 5), "Undo leaves the line there.")
+        app.terminate()
+
+        try launch(arguments: seed + ["-InglenookSeedHomeAsks"])
+        XCTAssertTrue(line.waitForExistence(timeout: 8) && line.label.hasPrefix("Put Shopping list in front"), "At Ask me it doesn't ask.")
+        snap("What Home asks")
+        app.buttons["No thanks"].firstMatch.tap()
+        XCTAssertTrue(line.waitForNonExistence(timeout: 5), "No thanks leaves the question there.")
     }
 
+    /// The sentence at the top, a button where it opens something.
     @MainActor
-    private func openEditHome() {
-        app.buttons["home-more"].firstMatch.tap()
-        let edit = app.buttons["Edit home"].firstMatch
-        XCTAssertTrue(edit.waitForExistence(timeout: 5), "Home's More menu has no Edit home.")
-        edit.tap()
-        XCTAssertTrue(app.navigationBars["Edit home"].waitForExistence(timeout: 5), "Edit home doesn't open.")
-    }
-
-    @MainActor
-    private func closeEditHome() {
-        let bar = app.navigationBars["Edit home"]
-        bar.buttons["way-out"].firstMatch.tap()
-        XCTAssertTrue(bar.waitForNonExistence(timeout: 5), "Close doesn't close Edit home.")
-    }
+    var homeHeadline: XCUIElement { app.descendants(matching: .any)["home-headline"].firstMatch }
 
     /// The Board and To do have home's foot, with the conversation in a sheet over them.
     @MainActor
@@ -403,14 +385,12 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(all.waitForNonExistence(timeout: 5), "The totals are still listed after Delete all.")
     }
 
-    /// Money has a way in from Settings and from home, and says the latest month.
+    /// Money has a way in from Settings, and says the latest month. It is on Home only for whoever asks for it there.
     @MainActor
     func testMoneyHasItsOwnWayIn() throws {
         try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedBills", "-InglenookSeedMonths"])
-        let tile = app.buttons["home-tile-money"].firstMatch
-        XCTAssertTrue(find(tile, swipes: 10), "Home has no Money card with a month kept.")
-        XCTAssertFalse(tile.label.contains("£"), "Home says an amount.")
-        snap("Money on home")
+        XCTAssertFalse(app.buttons["home-card-money"].firstMatch.waitForExistence(timeout: 3), "Money is on Home unasked.")
+        XCTAssertFalse(text(containing: "£").exists, "Home says an amount.")
         openSettings()
         reach(app.buttons["Money"].firstMatch)
         XCTAssertTrue(app.navigationBars["Money"].waitForExistence(timeout: 5), "Settings has no way into Money.")

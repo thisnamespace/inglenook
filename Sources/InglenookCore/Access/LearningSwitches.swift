@@ -28,6 +28,8 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
     case books
     /// How often a stronger model was asked for, by kind of job, to offer a bigger start (`ModelSizing`).
     case modelSizes
+    /// Which cards on Home are opened, and at what time of the week (`HomeHabits`).
+    case home
 
     /// Who a fact was learned from, given who proposed it. An email wins over everything else.
     public init(proposer: Proposer, fromMail: Bool) {
@@ -58,6 +60,7 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
         case .house: "What the house runs out of"
         case .books: "My books"
         case .modelSizes: "Asking for a stronger model"
+        case .home: "What you open on Home"
         }
     }
 
@@ -78,13 +81,18 @@ public enum LearningSource: String, Codable, CodingKeyRepresentable, Sendable, C
         case .house: "how often you bought it"
         case .books: "the stars you gave"
         case .modelSizes: "how often you asked for a stronger model"
+        case .home: "what you open on Home"
         }
     }
 
     /// Only your own questions may learn without asking. Everything else is someone else's words
     /// or a proposal that always waits (rules 4 and 8), so its choices stop at Ask me. Reviews are your
-    /// own taps, and teach only our own words about how often you kept something.
-    public var mayLearnWithoutAsking: Bool { self == .ask || self == .reviews }
+    /// own taps, and teach only our own words about how often you kept something. What you open on Home is only
+    /// counts, and changes nothing but which card is in front.
+    public var mayLearnWithoutAsking: Bool { self == .ask || self == .reviews || self == .home }
+
+    /// Where its switch starts. Ask me, but for Home, which learns and says so with Undo (Michael's decision, 30 Dec 2026).
+    public var start: LearningMode { self == .home ? .learnAndShow : .askMe }
 
     public var modes: [LearningMode] {
         mayLearnWithoutAsking ? LearningMode.allCases : [.off, .askMe]
@@ -106,7 +114,7 @@ public enum LearningMode: String, Codable, Sendable, CaseIterable, Hashable {
     }
 }
 
-/// The learning switches. Every source starts at Ask me (rule 6).
+/// The learning switches. Every source starts at Ask me (rule 6), but for what is opened on Home.
 public struct LearningSettings: Codable, Sendable, Hashable {
     private var modes: [LearningSource: LearningMode]
 
@@ -118,7 +126,7 @@ public struct LearningSettings: Codable, Sendable, Hashable {
     public static let standard = LearningSettings()
 
     public func mode(for source: LearningSource) -> LearningMode {
-        modes[source] ?? .askMe
+        modes[source] ?? source.start
     }
 
     /// A choice a source can't have is kept as Ask me, never as something looser.

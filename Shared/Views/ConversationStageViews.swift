@@ -6,15 +6,14 @@ import SwiftUI
 // screens as Today, To do, Meals and the rest. A brain never draws it or puts words on it. Confirm
 // on the stage is `PendingRow`, the same path as everywhere else, through `ActionValidator` (rule 4).
 
-/// The stage: what is being talked about, with a Show menu to choose something yourself. A choice
-/// made here wins over the next answer (`StageFollower`).
+/// The stage: Home's day, or what is being talked about. Something opened by a tap wins over the next answer
+/// (`StageFollower`).
 struct StagePane<Foot: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(HomeDoor.self) private var door
     @Binding var follower: StageFollower
     /// What sits at the foot of what is shown: the Talk button, where the conversation isn't beside it.
     @ViewBuilder let foot: Foot
-    @State private var goingToDate = false
 
     var body: some View {
         NavigationStack {
@@ -22,7 +21,7 @@ struct StagePane<Foot: View>: View {
                 // Inside the stack, so what scrolls keeps room for it. Around the stack, the end of a short
                 // day sat under it, out of reach (Michael's iPhone, 29 Dec 2026).
                 .safeAreaInset(edge: .bottom, spacing: 0) { foot }
-                .navigationTitle(StageTitle.words(follower.showing, model: model))
+                .navigationTitle(follower.showing == .today ? "Home" : StageTitle.words(follower.showing, model: model))
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
@@ -31,8 +30,6 @@ struct StagePane<Foot: View>: View {
                 .wayOut(follower.showing == .today ? nil : .back("Home")) { follower.tapped(.today) }
                 .toolbar {
                     ToolbarItemGroup(placement: .primaryAction) {
-                        showMenu
-                        HomeMoreMenu()
                         if let day = dayShown, model.vault.policy.allows(.read, on: .calendar) {
                             Button {
                                 door.sheet = .newEvent(EditorSeed(draft: model.blankDraft(on: day)))
@@ -43,59 +40,23 @@ struct StagePane<Foot: View>: View {
                         }
                     }
                 }
-                .solidHeader()
                 .settingsWithinReach()
                 // After a lock, what was half done opens again, over the day.
                 .reopensKeptPlace()
         }
-        .sheet(isPresented: $goingToDate) {
-            GoToDateSheet(day: dayShown ?? Date()) { day in
-                follower.tapped(Calendar.current.isDateInToday(day) ? .today : .day(MealDay.stamp(day, calendar: .current)))
-            }
-            .talksInFront()
-        }
     }
 
-    /// Everything the stage can show, from the fixed list, chosen by you.
-    private var showMenu: some View {
-        Menu {
-            Button("Today", systemImage: "sun.max") { follower.tapped(.today) }
-            Button("Tomorrow", systemImage: "calendar") { tomorrow.map { follower.tapped(.day($0)) } }
-            Button("This week", systemImage: "calendar.day.timeline.left") { follower.tapped(.week) }
-            if model.vault.policy.allows(.read, on: .calendar) {
-                Button("Go to date", systemImage: "calendar.badge.clock") { goingToDate = true }
-            }
-            let use = model.vault.whatIUse
-            Button("To do", systemImage: "checklist") { follower.tapped(.toDos) }
-            if use.uses(.meals) {
-                Button("Meals", systemImage: "fork.knife") { follower.tapped(.meals) }
-                Button("Shopping list", systemImage: "cart") { follower.tapped(.shoppingList) }
-            }
-            if use.uses(.money) { Button("Bills and renewals", systemImage: "doc.text") { follower.tapped(.bills) } }
-            let people = model.vault.profiles.people
-            if !people.isEmpty {
-                Menu("People") {
-                    ForEach(people) { person in
-                        Button(person.name) { follower.tapped(.person(person.id)) }
-                    }
-                }
-            }
-        } label: {
-            Label("Show", systemImage: "rectangle.on.rectangle")
-        }
-    }
-
-    /// The day on the stage, for a new event to start on. Nil for the rest, such as bills.
+    /// The day on the stage, for a new event to start on. Nil for the rest, such as bills, and on Home, where the bar
+    /// at its foot adds one. A Mac keeps the button for its shortcut.
     private var dayShown: Date? {
+        #if os(macOS)
+        if follower.showing == .today { return Date() }
+        #endif
         switch follower.showing {
-        case .today, .week: Date()
-        case .day(let stamp): MealDay.date(stamp, calendar: .current)
-        default: nil
+        case .week: return Date()
+        case .day(let stamp): return MealDay.date(stamp, calendar: .current)
+        default: return nil
         }
-    }
-
-    private var tomorrow: String? {
-        Calendar.current.date(byAdding: .day, value: 1, to: Date()).map { MealDay.stamp($0, calendar: .current) }
     }
 }
 
@@ -134,9 +95,13 @@ struct StageContent: View {
     let show: (StageView) -> Void
 
     var body: some View {
+        // Home's header is the colour of its picture, which it sets itself.
+        if view == .today { HomeDayView(show: show) } else { others.solidHeader() }
+    }
+
+    @ViewBuilder private var others: some View {
         switch view {
-        case .today:
-            HomeDayView(show: show)
+        case .today: EmptyView()
         case .day(let stamp):
             if let date = MealDay.date(stamp, calendar: .current) {
                 StageDayList(day: date)
@@ -183,7 +148,7 @@ struct StageNothing: View {
         List {
             Section {
                 EmptyState(title: "Nothing to show", systemImage: "rectangle.dashed",
-                           message: "Choose something from Show, or ask about it.")
+                           message: "It may have been deleted. Go back to Home, or ask about it.")
             }
             .lookRows()
         }

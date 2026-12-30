@@ -167,11 +167,13 @@ struct PersonAvatar: View {
     let person: String?
     /// `person-1` to `person-6`, from `EventRowStyle.colourSlot`.
     let slot: Int
+    /// On Home's rows, where there is one at the end of each.
+    var isSmall = false
     @ScaledMetric(relativeTo: .headline) private var size: CGFloat = 44
 
     var body: some View {
         // Grows with the text, up to a point, so the title keeps the room at the largest sizes.
-        let side = min(size, 64)
+        let side = isSmall ? min(size * 0.73, 48) : min(size, 64)
         ZStack {
             Circle().fill(Brand.person(slot))
             if let initial = EventRowStyle.initial(for: person) {

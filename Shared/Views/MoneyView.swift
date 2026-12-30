@@ -2,7 +2,7 @@ import InglenookCore
 import SwiftUI
 
 // Money's own screen (30 Dec 2026: months and budgets could only be reached through Bills). Opened from Settings, and
-// from home's Money card, which is there once something is kept or when Edit home puts it there.
+// from home's Money card, which is there for whoever asks for it in What Home shows.
 
 /// Everything about money in one list: the latest month, then bills, months and budgets, and where you could save.
 struct MoneyView: View {

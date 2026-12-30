@@ -244,9 +244,12 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Steps and standing: the goal, the afternoon nudge and the reminders to stand (`MovementSettings`).
     /// Never a figure. On this device only: a copy never carries it. Listed in What Inglenook knows (rule 6).
     public var movement: MovementSettings = .off
-    /// Which parts are on home, in what order, and which tiles stay when empty (`HomeLayout`). On this device
-    /// only: a copy never carries it. Listed in What Inglenook knows once it is changed (rule 6).
+    /// What was chosen for each card on Home: more, less, always or never (`HomeLayout`). On this device
+    /// only: a copy never carries it. Listed in What Inglenook knows once something is (rule 6).
     public var homeLayout: HomeLayout = .standard
+    /// Which kinds of card on Home are opened, by weekday and part of the day, and what was learned from that
+    /// (`HomeHabits`). Counts only. On this device only: a copy never carries it. Listed in What Inglenook knows (rule 6).
+    public var homeHabits: HomeHabits = .empty
     /// What this person has a hand with; the rest is out of sight (`WhatIUse`). On this device only, as `homeLayout`
     /// is, and listed the same way (rule 6). Everything shows until something is chosen.
     public var whatIUse: WhatIUse = .everything
@@ -342,7 +345,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case family, ownDevices, eventOwnersMissing, seenHere, movement
         case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers, homeLink, aims, stepsTogether
         case mail, companyLogos, placeWords, costs, sizing, firsts, nextWeek, daysThatMatter, books, stories
-        case house, emailWatch, mornings, ways, whatIUse, familyKey
+        case house, emailWatch, mornings, ways, whatIUse, familyKey, homeHabits
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -447,6 +450,7 @@ public struct Vault: Codable, Sendable, Equatable {
         madeByAI = (try? c.decodeIfPresent(MadeByAIBook.self, forKey: .madeByAI)) ?? MadeByAIBook()
         movement = (try? c.decodeIfPresent(MovementSettings.self, forKey: .movement)) ?? .off
         homeLayout = (try? c.decodeIfPresent(HomeLayout.self, forKey: .homeLayout)) ?? .standard
+        homeHabits = (try? c.decodeIfPresent(HomeHabits.self, forKey: .homeHabits)) ?? .empty
         whatIUse = (try? c.decodeIfPresent(WhatIUse.self, forKey: .whatIUse)) ?? .everything
         foodLog = (try? c.decodeIfPresent(FoodPhotoBook.self, forKey: .foodLog)) ?? .empty
         healthPlan = (try? c.decodeIfPresent(HealthPlanSettings.self, forKey: .healthPlan)) ?? .off
@@ -662,6 +666,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.taskTimer = nil
         copy.movement = .off
         copy.homeLayout = .standard
+        copy.homeHabits = .empty
         copy.whatIUse = .everything
         copy.foodLog = .empty
         copy.healthPlan = .off
@@ -729,6 +734,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.taskTimer = taskTimer
         next.movement = movement
         next.homeLayout = homeLayout
+        next.homeHabits = homeHabits
         next.whatIUse = whatIUse
         next.costs = costs.restoring(copy.costs)
         next.sizing = sizing.restoring(copy.sizing)

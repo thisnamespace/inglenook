@@ -15,6 +15,8 @@ public struct WeatherDay: Sendable, Hashable, Identifiable {
     public let low: Int
     /// From 0 to 100.
     public let rainChance: Int
+    /// Hour by hour, where it was asked for. Empty otherwise.
+    public var hours: [WeatherHour] = []
     public var id: Date { date }
 
     public init(date: Date, symbol: String, words: String, high: Double, low: Double, rainChance: Double) {

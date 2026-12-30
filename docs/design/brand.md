@@ -69,7 +69,7 @@ Four colours carry meaning. Everything else is plaster and ink.
 - Never let colour carry meaning alone. `ember` and `brass` are close in lightness in the light theme, and `ember` and `danger` in the dark theme, so each always sits beside its word or symbol.
 - Show one prominent, tile-filled button on a screen at most.
 - Give each family member one of `person-1` to `person-6` in the order they were added, unless iOS supplies a colour for their calendar. Text on a person colour is `ink`.
-- In the standard look, do not tint whole screens. In no look use gradients. The other looks are the one place a page takes a colour of Inglenook's own (see Looks).
+- In the standard look, do not tint whole screens. In no look use gradients. The one picture is the flat band at the top of Home, a small house in the morning, the day, the evening or the night (`HomeSky`): its colours are from the families below, words on it are `ink`, and it never moves. The other looks are the one place a page takes a colour of Inglenook's own (see Looks).
 
 ## Looks
 

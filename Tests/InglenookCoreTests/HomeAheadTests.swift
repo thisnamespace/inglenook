@@ -83,36 +83,6 @@ struct HomeAheadTests {
     }
 }
 
-@Suite("Tiles in Around the house")
-struct HomeTilesTests {
-    @Test("As many to a row as fit, and never none")
-    func columns() {
-        #expect(HomeTiles.columns(width: 361, minimum: 150, spacing: 12) == 2)
-        #expect(HomeTiles.columns(width: 608, minimum: 150, spacing: 12) == 3)
-        #expect(HomeTiles.columns(width: 312, minimum: 150, spacing: 12) == 2)
-        #expect(HomeTiles.columns(width: 311, minimum: 150, spacing: 12) == 1)
-        #expect(HomeTiles.columns(width: 0, minimum: 150, spacing: 12) == 1)
-        #expect(HomeTiles.columns(width: .infinity, minimum: 150, spacing: 12) == 1)
-    }
-
-    @Test("What is left over goes on a last row")
-    func rows() {
-        #expect(HomeTiles.rows(0, columns: 2) == [])
-        #expect(HomeTiles.rows(1, columns: 2) == [1])
-        #expect(HomeTiles.rows(4, columns: 2) == [2, 2])
-        #expect(HomeTiles.rows(5, columns: 2) == [2, 2, 1])
-        #expect(HomeTiles.rows(5, columns: 3) == [3, 2])
-        #expect(HomeTiles.rows(2, columns: 0) == [1, 1])
-    }
-
-    @Test("One on a row takes the full width, and the rest keep their column")
-    func widths() {
-        #expect(HomeTiles.width(inRowOf: 1, columns: 2, total: 361, spacing: 12) == 361)
-        #expect(HomeTiles.width(inRowOf: 2, columns: 2, total: 312, spacing: 12) == 150)
-        #expect(HomeTiles.width(inRowOf: 2, columns: 3, total: 474, spacing: 12) == 150)
-    }
-}
-
 @Suite("The way into the conversation")
 struct ConversationButtonTests {
     @Test("It says what it opens, and what the number on it counts")

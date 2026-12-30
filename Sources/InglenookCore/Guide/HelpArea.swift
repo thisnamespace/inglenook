@@ -84,7 +84,6 @@ public enum HelpArea: String, Codable, Sendable, CaseIterable, Hashable, Identif
 extension HomePart {
     public var areas: Set<HelpArea> {
         switch self {
-        case .week, .today, .coming: [.days]
         case .checkIns: [.remembering]
         case .toDos: [.remembering, .days]
         case .visitors: [.days, .house]

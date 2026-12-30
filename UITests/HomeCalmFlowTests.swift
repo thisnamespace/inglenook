@@ -1,6 +1,6 @@
 import XCTest
 
-/// Home as a person finds it (30 Dec 2026): the day and two other things, less in the evening, and only what they said
+/// Home as a person finds it (30 Dec 2026): the day and three cards at most, less in the evening, and only what they said
 /// they want a hand with. "-InglenookHomeCalm" is the part of the day; without it a UI test's Home is daytime with the
 /// rest open, as the flows written before it expect.
 extension FlowTests {
@@ -8,43 +8,46 @@ extension FlowTests {
     private static let fullDay = ["-InglenookSeedBoard", "-InglenookSeedBills", "-InglenookSeedExtras", "-InglenookSeedHouse", "-InglenookSeedAims"]
 
     @MainActor private var moreLine: XCUIElement { app.buttons["home-more-line"].firstMatch }
-    @MainActor private var aroundTheHouse: XCUIElement { app.buttons["All, Around the house"].firstMatch }
+    /// The cards on show, a clash or anything else that comes first included.
+    @MainActor private var toDos: XCUIElement { app.buttons["home-all-to-do"].firstMatch }
 
     @MainActor
-    func testAFullDayIsTheDayAndTwoThings() throws {
+    func testAFullDayIsTheDayAndAFewCards() throws {
         try launch(arguments: Self.calm + ["day"] + Self.fullDay)
-        XCTAssertTrue(app.buttons["home-main-event"].firstMatch.waitForExistence(timeout: 8), "Home doesn't open on the day.")
+        XCTAssertTrue(homeHeadline.waitForExistence(timeout: 8), "Home doesn't open on the day.")
+        XCTAssertTrue(app.buttons["home-clash"].firstMatch.exists, "A clash today isn't first.")
+        XCTAssertTrue(app.buttons["home-event"].firstMatch.exists, "The day has no rows.")
         snap("A full day, calmer")
+        XCTAssertTrue(find(toDos, swipes: 6), "What is due today isn't on Home.")
         XCTAssertTrue(find(moreLine, swipes: 6), "There is no line for the rest.")
         XCTAssertTrue(moreLine.label.contains("more when you want"), "The line doesn't say how many.")
-        XCTAssertFalse(aroundTheHouse.exists, "Around the house is on show before it is asked for.")
+        let bills = app.buttons["home-card-bills"].firstMatch
+        XCTAssertFalse(bills.exists, "A bill that isn't due yet is on show before it is asked for.")
         snap("The end of a full day")
         moreLine.tap()
-        XCTAssertTrue(aroundTheHouse.waitForExistence(timeout: 5), "The rest doesn't open in place.")
+        XCTAssertTrue(bills.waitForExistence(timeout: 5), "The rest doesn't open in place.")
         XCTAssertEqual(moreLine.label, "Show less")
         snap("The rest, open")
         XCTAssertTrue(findAbove(moreLine), "Show less is out of reach.")
         moreLine.tap()
-        XCTAssertTrue(aroundTheHouse.waitForNonExistence(timeout: 5), "Show less leaves the rest open.")
+        XCTAssertTrue(bills.waitForNonExistence(timeout: 5), "Show less leaves the rest open.")
     }
 
     @MainActor
     func testEveningsShowLessAndThenOneLine() throws {
         try launch(arguments: Self.calm + ["evening"] + Self.fullDay)
-        XCTAssertTrue(moreLine.waitForExistence(timeout: 8) || find(moreLine, swipes: 6), "Home doesn't open.")
-        XCTAssertFalse(app.buttons["day-0"].firstMatch.exists, "The week is on show in the evening.")
+        XCTAssertTrue(homeHeadline.waitForExistence(timeout: 8), "Home doesn't open.")
         snap("An evening")
         app.terminate()
 
         try launch(arguments: Self.calm + ["quiet"] + Self.fullDay)
-        let night = app.buttons["home-night"].firstMatch
-        XCTAssertTrue(night.waitForExistence(timeout: 8), "There is no line about tomorrow.")
-        XCTAssertTrue(night.label.contains("Park run"), "It doesn't say how tomorrow starts.")
-        XCTAssertFalse(app.buttons["home-main-event"].firstMatch.exists, "The day is still on show.")
+        XCTAssertTrue(homeHeadline.waitForExistence(timeout: 8), "There is nothing about tomorrow.")
+        XCTAssertTrue(homeHeadline.label.contains("starts with park run"), "It doesn't say how tomorrow starts: \(homeHeadline.label)")
+        XCTAssertFalse(app.buttons["home-event"].firstMatch.exists, "The day is still on show.")
         XCTAssertEqual(moreLine.label, "The rest of Home")
         snap("Once it is quiet")
         moreLine.tap()
-        XCTAssertTrue(app.buttons["home-main-event"].firstMatch.waitForExistence(timeout: 5), "The rest has no day in it.")
+        XCTAssertTrue(app.buttons["home-event"].firstMatch.waitForExistence(timeout: 5), "The rest has no day in it.")
     }
 
     /// A new person: two things chosen, the list of what Inglenook may use passed with nothing ticked, and the rest out of

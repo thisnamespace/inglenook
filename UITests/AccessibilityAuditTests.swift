@@ -2652,6 +2652,9 @@ final class AccessibilityAuditTests: XCTestCase {
         }
         try auditSeeded([
             ("A calm home, a full day", full + home("day"), false),
+            ("A calm home, a school morning", ["-InglenookSeedHomeDay"] + home("morning"), false),
+            ("A calm home, what it learned", ["-InglenookSeedQuiet", "-InglenookSeedHomeLearned"] + home("day"), false),
+            ("Known, with what Home learned", ["-InglenookSeedHomeLearned", "-InglenookSeedHomeEdited", "-InglenookOpenSettings", "knows"], true),
             ("A calm home, a quiet day", ["-InglenookSeedQuiet"] + home("day"), false),
             ("A calm home, an evening", full + home("evening"), false),
             ("A calm home, once it is quiet", full + home("quiet"), false),
@@ -2908,22 +2911,24 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// Edit home (29 Dec 2026), over home and as opened from What Inglenook knows, at both sizes.
+    /// What Home shows, over Home and as opened from Settings, at both sizes.
     @MainActor
-    func testEditHomePassesTheAudit() throws {
+    func testWhatHomeShowsPassesTheAudit() throws {
         var findings: [String] = []
         for large in [false, true] {
             let size = large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : []
             let over = XCUIApplication()
-            over.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedHomeEdited",
+            over.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedHomeEdited", "-InglenookHomeCalm", "day",
                                     "-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"] + size
             over.launch()
             settle(over)
-            over.buttons["home-more"].firstMatch.tap()
-            pickFromMenu(over.buttons["Edit home"].firstMatch)
-            XCTAssertTrue(over.navigationBars["Edit home"].waitForExistence(timeout: 5))
+            let card = over.buttons["home-card-daysOut"].firstMatch
+            for _ in 0..<8 where !(card.exists && card.isHittable) { over.swipeUp() }
+            card.press(forDuration: 1.2)
+            pickFromMenu(over.buttons["What Home shows"].firstMatch)
+            XCTAssertTrue(over.navigationBars["What Home shows"].waitForExistence(timeout: 5))
             settle(over)
-            try auditAtLargeText(over, "Edit home" + (large ? ", large text" : ""), into: &findings)
+            try auditAtLargeText(over, "What Home shows" + (large ? ", large text" : ""), into: &findings)
             over.terminate()
 
             let page = XCUIApplication()
@@ -2933,18 +2938,18 @@ final class AccessibilityAuditTests: XCTestCase {
             if !page.tab("Settings").isSelected { open("Settings", in: page) }
             closeSidebarOverContent(page)
             settle(page)
-            // Its end, with More to add, Reset and what always shows.
+            // Its end, with what it learned, Reset and what always shows.
             for _ in 0..<(large ? 8 : 4) { page.swipeUp() }
             settle(page)
-            try auditAtLargeText(page, "The end of Edit home" + (large ? ", large text" : ""), into: &findings)
+            try auditAtLargeText(page, "The end of What Home shows" + (large ? ", large text" : ""), into: &findings)
             page.terminate()
         }
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
-    /// Home as someone arranged it, on a full day and a quiet one, at both sizes.
+    /// Home as someone chose it, on a full day and a quiet one, at both sizes.
     @MainActor
-    func testAnArrangedHomePassesTheAudit() throws {
+    func testAChosenHomePassesTheAudit() throws {
         var findings: [String] = []
         for (seed, day) in [([], "a full day"), (["-InglenookSeedQuiet"], "a quiet day")] as [([String], String)] {
             for large in [false, true] {
@@ -2954,7 +2959,7 @@ final class AccessibilityAuditTests: XCTestCase {
                     + seed + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
                 app.launch()
                 settle(app)
-                try auditAtLargeText(app, "An arranged home on \(day)" + (large ? ", large text" : ""), into: &findings)
+                try auditAtLargeText(app, "A chosen home on \(day)" + (large ? ", large text" : ""), into: &findings)
                 app.terminate()
             }
         }
@@ -3087,7 +3092,7 @@ final class AccessibilityAuditTests: XCTestCase {
         ("What a catalogue showed", "Search by name or code", .textClipped),
         ("Months and budgets", "December 2026", .textClipped),
         ("Months and budgets, empty", "Set a budget", .textClipped),
-        ("The end of Edit home", "Gift ideas", .textClipped),
+        ("The end of What Home shows", "Gift ideas", .textClipped),
         ("An arranged home on a quiet day", "Shopping list", .contrast),
         ("Where you could save", "Film service costs £12 a year more than it did.", .textClipped),
         ("Months and budgets", "Month", .textClipped),
