@@ -32,8 +32,8 @@ struct LogoHuntTests {
 
     @Test func aGoodIconAtTheKnownNameIsTheOnlyRequest() throws {
         var hunt = try Self.hunt()
-        let next = hunt.next()
-        let step = try #require(next)
+        let start = hunt.next()
+        let step = try #require(start)
         #expect(step.url.absoluteString == "https://www.tesco.com/apple-touch-icon.png" && step.want == .picture)
         let better = hunt.took(side: 180), next = hunt.next()
         #expect(better && next == nil)
