@@ -37,9 +37,9 @@ final class FamilyChatDesk {
     /// Changes an answer proposed that wait for a tap here.
     fileprivate(set) var proposed: [FamilyChat.ID: [AppModel.PendingAction.ID]] = [:]
     /// The person asked their own brain, and hasn't said yet that the chat may go to that company.
-    fileprivate(set) var wantsYes: [FamilyChat.ID: BrainKind] = [:]
+    fileprivate(set) var wantsYes: [FamilyChat.ID: ChatRecipient] = [:]
     /// Companies put off with Not now, until the next unlock.
-    fileprivate var putOff: [FamilyChat.ID: Set<BrainKind>] = [:]
+    fileprivate var putOff: [FamilyChat.ID: Set<ChatRecipient>] = [:]
     /// Goes up each time iCloud says something was written, so an open chat looks at once.
     var bells = 0
     /// iOS wouldn't let this build be woken by iCloud.
@@ -91,13 +91,14 @@ extension AppModel {
     }
 
     /// Family is about to be switched off on this phone. The chats go from it, since nothing would show them, and stay on
-    /// the others.
+    /// the others. One last sync sends what was taken back.
     func familyChatGoesWithFamily() async {
         guard vault.family?.sharing.chat == true else { return }
         let mark = openMark
         await stopFamilyChatNotice()
         guard stillOpen(mark) else { return }
         update { $0.family?.setSharingChat(false) }
+        await syncFamily()
     }
 
     /// At each unlock, on coming to the foreground and when Keep conversations for changes: chats whose time is up go, and
@@ -233,7 +234,7 @@ extension AppModel {
     }
 
     func addOption(_ draft: ChatOptionDraft, to id: FamilyChat.ID) -> String? {
-        if let refusal = chatRefusal([draft.name, draft.line]) { return refusal }
+        if let refusal = chatRefusal(draft.texts) { return refusal }
         return changeChats { try $0.addOption(draft, in: id) }
     }
 
@@ -291,6 +292,8 @@ extension AppModel {
         guard let carried = FamilyChatRules.carried(starting.thread, check: starting.check, choice: choice) else {
             return .failure(FamilyChatProblem(words: FamilyChatWords.nothingLeft))
         }
+        // The first of them is its title too.
+        if let refusal = chatRefusal(carried.map(\.text)) { return .failure(FamilyChatProblem(words: refusal)) }
         var started: FamilyChat.ID?
         let keep = vault.app.keepConversations
         let problem = changeChats { started = try $0.startChat(from: carried, keep: keep) }
@@ -315,19 +318,19 @@ extension AppModel {
 
     // MARK: Who has agreed
 
-    /// The companies to ask this phone's adult about, in this chat.
-    func companiesToAgree(in chat: FamilyChat) -> [BrainKind] {
+    /// Where this phone's adult is to be asked about, in this chat.
+    func companiesToAgree(in chat: FamilyChat) -> [ChatRecipient] {
         let mine = familyChatDesk.wantsYes[chat.id].map { [$0] } ?? []
         let off = familyChatDesk.putOff[chat.id] ?? []
         return (mine + chat.askedOfMe.filter { !mine.contains($0) }).filter { !chat.hasAgreed(to: $0) && !off.contains($0) }
     }
 
-    func agree(to company: BrainKind, in id: FamilyChat.ID, _ yes: Bool = true) -> String? {
+    func agree(to company: ChatRecipient, in id: FamilyChat.ID, _ yes: Bool = true) -> String? {
         if familyChatDesk.wantsYes[id] == company { familyChatDesk.wantsYes[id] = nil }
         return changeChats { try $0.agree(to: company, in: id, yes) }
     }
 
-    func putOffAgreeing(to company: BrainKind, in id: FamilyChat.ID) {
+    func putOffAgreeing(to company: ChatRecipient, in id: FamilyChat.ID) {
         familyChatDesk.putOff[id, default: []].insert(company)
         if familyChatDesk.wantsYes[id] == company { familyChatDesk.wantsYes[id] = nil }
     }
@@ -348,10 +351,10 @@ extension AppModel {
         case .brain: break
         case .onDeviceInstead(let line):
             why = line
-            askForYes(to: settings.kind, in: chat)
+            askForYes(to: chat.recipient(for: settings), in: chat)
             settings = .onDevice
         case .waits(let line):
-            askForYes(to: settings.kind, in: chat)
+            askForYes(to: chat.recipient(for: settings), in: chat)
             familyChatDesk.notes[id] = line
             return
         }
@@ -364,7 +367,7 @@ extension AppModel {
                 problem = changeChats { try $0.say(answer.reply, in: id, isAnswer: true, brain: kind) }.map { _ in FamilyChatWords.answerKeptBack }
             }
             let refused = queue(answer.actions, from: chat, by: answer.brain)
-            familyChatDesk.notes[id] = problem ?? refused ?? why
+            familyChatDesk.notes[id] = problem ?? refused ?? why ?? (answer.leftOut ? FamilyChatWords.leftOut : nil)
         } catch {
             guard stillOpen(mark) else { return }
             familyChatDesk.notes[id] = error is ConsentError ? error.localizedDescription
@@ -372,14 +375,14 @@ extension AppModel {
         }
     }
 
-    private func askForYes(to company: BrainKind, in chat: FamilyChat) {
+    private func askForYes(to company: ChatRecipient, in chat: FamilyChat) {
         guard !chat.hasAgreed(to: company) else { return }
         familyChatDesk.putOff[chat.id]?.remove(company)
         familyChatDesk.wantsYes[chat.id] = company
     }
 
     /// One question to one brain: the limits, the consent sheet, the shield, then the send, as `ask` does them.
-    private func familyChatAnswer(in id: FamilyChat.ID, question: String?, with chosen: BrainSettings) async throws -> (reply: String, actions: [ProposedAction], brain: BrainKind) {
+    private func familyChatAnswer(in id: FamilyChat.ID, question: String?, with chosen: BrainSettings) async throws -> (reply: String, actions: [ProposedAction], brain: BrainKind, leftOut: Bool) {
         let mark = openMark
         try checkReady(chosen)
         try await requireConsent(from: .ask, settings: chosen)
@@ -388,10 +391,15 @@ extension AppModel {
         let settings = try await agreeCost(chosen, CostEstimate.question(characters: said), onDevice: true)
         guard stillOpen(mark) else { throw LockedMeanwhile() }
         // Read again: something may have been written, or a yes taken back, while the sheets were up.
-        guard let chat = familyChat(id), chat.mayGo(to: settings.kind), let family = vault.family,
-              let told = FamilyChatRules.told(question, in: chat, family: family, policy: vault.policy, brain: settings.kind, now: Date(), calendar: .current)
-        else { throw FamilyReplicaError.refused(FamilyChatWords.gone) }
-        let kind = settings.kind
+        guard let chat = familyChat(id), let family = vault.family else { throw FamilyReplicaError.refused(FamilyChatWords.gone) }
+        let kind = settings.kind, recipient = chat.recipient(for: settings), heard = chat.heard(by: recipient)
+        guard chat.mayGo(to: recipient) else { throw FamilyReplicaError.refused(FamilyChatWords.yesTakenBack) }
+        guard let told = FamilyChatRules.told(question, in: chat, family: family, policy: vault.policy, brain: recipient, now: Date(), calendar: .current)
+        else { throw FamilyReplicaError.refused(chat.leavesOut(for: recipient) ? FamilyChatWords.leftOut : FamilyChatWords.gone) }
+        // Looked at again just before it goes: a yes may be taken back while the words are being checked.
+        func checkStillAgreed() throws {
+            guard familyChat(id)?.stillMayGo(to: recipient, heard: heard) == true else { throw FamilyReplicaError.refused(FamilyChatWords.yesTakenBack) }
+        }
 
         // The other adults' names go as labels too, whether or not they are in People here.
         let names = NameMask.namesAreSwapped(for: kind, policy: vault.policy)
@@ -416,12 +424,14 @@ extension AppModel {
         case .privateCloud:
             guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
             try checkConsentStillCovers(settings)
+            try checkStillAgreed()
             let record = EgressRecord(host: BrainKind.privateCloudDestination, purpose: purpose, sources: sources, bytesSent: (system + user).utf8.count,
                                       removed: shielded?.removed)
             reply = try await logged(record, plainPurpose: plain) { try await PrivateCloudBrain.reply(system: system, user: user) }
         case .claude, .openAI, .gemini, .ollama:
             let request = try BrainRequest.make(settings: settings, apiKey: vault.brainKey(for: kind), system: system, user: user, history: words.history)
             try checkConsentStillCovers(settings)
+            try checkStillAgreed()
             // This brain's host and no other's (rule 2).
             let networkGuard = vault.networkGuard(sendingTo: settings)
             let record = EgressRecord(host: request.url?.host ?? "", purpose: purpose, sources: sources, bytesSent: request.httpBody?.count ?? 0,
@@ -431,10 +441,10 @@ extension AppModel {
             if BrainRequest.wasCutOff(sent.data, kind: kind) { reply.reply = CutOffReply.words(reply.reply) }
         }
         guard stillOpen(mark) else { throw LockedMeanwhile() }
-        reply = reply.unmasking(shielded?.restoring)
+        reply = reply.unmasking(FamilyChatRules.restoring(shielded, names: names, told: told))
         let readable = reply.readable(shown: words.items)
         let text = readable.isEmpty ? "No answer." : String(readable.prefix(SharedChatMessage.maxLength))
-        return (text, FamilyChatRules.proposed(in: reply).map(vault.profiles.resolvingLabels(in:)), kind)
+        return (text, FamilyChatRules.proposed(in: reply).map(vault.profiles.resolvingLabels(in:)), kind, chat.leavesOut(for: recipient))
     }
 
     /// Each change waits for this phone's adult, on this phone alone. None ever runs by itself: another adult's words are

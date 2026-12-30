@@ -109,6 +109,14 @@ extension FamilyShareGate {
     }
 }
 
+/// What a phone that has no copy of the family's key still knows of it, so that it can be taken back: never the key.
+struct AIKeyNotHere: Codable, Sendable, Equatable {
+    var id: UUID
+    var kind: BrainKind
+    /// The change of it that was here last.
+    var counter: UInt64
+}
+
 extension FamilyReplica {
     /// The family's key, if this phone may use one: it is in the family, whoever added it still is, and iCloud can
     /// still be asked whether that is so. The adult who added it keeps it while the family's space is out of reach.
@@ -117,6 +125,18 @@ extension FamilyReplica {
               record.author == key.addedBy, adults.contains(where: { $0.id == key.addedBy }) else { return nil }
         guard spaceGoneSince == nil || key.addedBy == memberID else { return nil }
         return key
+    }
+
+    /// The company of the family's key, whether or not this phone has a copy: what goes when an adult does.
+    public var aiKeyCompany: BrainKind? {
+        if case .aiKey(.key(let key))? = entries[SharedAIKey.recordName]?.record.item { return key.kind }
+        return entries[SharedAIKey.recordName] == nil ? aiKeyNotHere?.kind : nil
+    }
+
+    /// Which key the family has, as far as this phone knows.
+    var aiKeyID: UUID? {
+        if case .aiKey(.key(let key))? = entries[SharedAIKey.recordName]?.record.item { return key.id }
+        return entries[SharedAIKey.recordName] == nil ? aiKeyNotHere?.id : nil
     }
 
     /// The family's key was deleted for everyone, and none has taken its place.
@@ -174,14 +194,23 @@ extension FamilyReplica {
         takeBackAIKey(now: now)
     }
 
-    /// An adult is leaving or was removed, and may have kept the key, so it goes from every phone, whoever added it.
+    /// An adult is leaving or was removed, and may have kept the key, so it goes from every phone, whoever added it, and
+    /// whether or not this one has a copy.
     mutating func takeBackAIKey(now: Date) {
-        guard phase == .member, let item = entries[SharedAIKey.recordName]?.record.item else { return }
-        write(item, deleted: true, now: now)
+        guard phase == .member else { return }
+        if let entry = entries[SharedAIKey.recordName] {
+            if let item = entry.record.item { write(item, deleted: true, now: now) }
+        } else if let gone = aiKeyNotHere {
+            entries[SharedAIKey.recordName] = Entry(record: FamilyRecord(takenBack: SharedAIKey.recordName, counter: gone.counter + 1, deviceID: deviceID),
+                                                    serverTag: nil, pending: true, sealedEpoch: nil)
+        }
     }
 
     /// Deletes this phone's copy and nobody else's.
     mutating func dropAIKeyHere() {
+        if let record = entries[SharedAIKey.recordName]?.record, case .aiKey(.key(let key))? = record.item {
+            aiKeyNotHere = AIKeyNotHere(id: key.id, kind: key.kind, counter: record.counter)
+        }
         entries[SharedAIKey.recordName] = nil
         held[SharedAIKey.recordName] = nil
         outbox[SharedAIKey.recordName] = nil

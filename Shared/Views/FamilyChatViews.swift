@@ -326,7 +326,7 @@ struct FamilyChatView: View {
         }
         ForEach(model.companiesToAgree(in: chat), id: \.self) { company in
             Section {
-                Text(FamilyChatWords.agreeQuestion(company))
+                Text(FamilyChatWords.agreeQuestion(company, in: chat))
                 if chat.askedOfMe.contains(company) {
                     Text("\(chat.askers(of: company)) said yes.").font(.footnote).foregroundStyle(Brand.inkMuted)
                 }
@@ -656,11 +656,11 @@ struct FamilyChatDetailsView: View {
                     FooterText(FamilyChatWords.kept(chat.keep) + " Either of you can change this, for both of you.")
                 }
                 .lookRows()
-                let agreed = BrainKind.allCases.filter { chat.hasAgreed(to: $0) }
+                let agreed = chat.agreedByMe
                 if !agreed.isEmpty {
                     Section {
                         ForEach(agreed, id: \.self) { company in
-                            Toggle(FamilyChatRules.company(company), isOn: Binding(get: { chat.hasAgreed(to: company) },
+                            Toggle(chat.name(of: company).capitalisedFirst, isOn: Binding(get: { chat.hasAgreed(to: company) },
                                                                                    set: { problem = model.agree(to: company, in: chatID, $0) }))
                             let waiting = chat.stillToAgree(to: company)
                             if !waiting.isEmpty {
@@ -670,7 +670,7 @@ struct FamilyChatDetailsView: View {
                     } header: {
                         SectionHeader("You said its messages may go to")
                     } footer: {
-                        FooterText("Nothing goes to a company until everyone in the chat has said yes. What has gone already can't be taken back.")
+                        FooterText("Nothing goes to a company until everyone in the chat has said yes, and what someone who has left wrote never goes. What has gone already can't be taken back.")
                     }
                     .lookRows()
                 }
@@ -738,7 +738,11 @@ struct StartFamilyChatView: View {
                 if check.isClear {
                     Button("Start the chat") { start(.shareAll) }.accessibilityIdentifier("start-family-chat")
                 } else {
-                    if check.canShareAll { Button("Go ahead with all of it") { start(.shareAll) } }
+                    if FamilyChatRules.mayCarryAll(check) {
+                        Button("Go ahead with all of it") { start(.shareAll) }
+                    } else if check.canShareAll {
+                        Text(FamilyChatWords.onlyMeStays)
+                    }
                     if check.turnsLeftWithout > 0 {
                         Button("Start one without those") { start(.newWithout) }.accessibilityIdentifier("start-family-chat-without")
                     } else {

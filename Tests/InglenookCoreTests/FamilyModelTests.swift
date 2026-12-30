@@ -61,18 +61,19 @@ struct FamilyModelTests {
         .aiKey(.key(SharedAIKey(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000F0")!, kind: .claude, key: "an-invented-family-key", addedBy: sam,
                                 addedAt: Date(timeIntervalSince1970: 1_800_000_000), month: 20_000_000))),
         .aiKey(.spent(SharedAISpend(keyID: UUID(uuidString: "00000000-0000-0000-0000-0000000000F0")!, deviceID: phone, month: "2027-01", cents: 320))),
-        .chat(.room(SharedChatRoom(id: chatID, from: sam, people: [sam, robin], title: "A new hoover", keep: .oneWeek, at: chatAt))),
+        .chat(.room(SharedChatRoom(id: chatID, from: sam, people: [sam, robin], title: "A new hoover", keep: .oneWeek, at: chatAt, salt: chatSalt))),
         .chat(.message(SharedChatMessage(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000C2")!, chatID: chatID, from: sam, text: "Look for a light one.",
                                          at: chatAt, order: 1_800_000_000_000, isAnswer: true, brain: .onDevice, fromBefore: false))),
         .chat(.option(SharedChatOption(id: optionID, chatID: chatID, from: robin, name: "The red one", price: "£120", line: "Cordless",
                                        link: "https://example.com/red", at: chatAt, order: 1_800_000_000_001))),
-        .chat(.view(SharedChatView(chatID: chatID, optionID: optionID, by: sam, likes: true))),
+        .chat(.view(SharedChatView(chatID: chatID, optionID: optionID, by: sam, likes: true, salt: chatSalt))),
         .chat(.pick(SharedChatPick(chatID: chatID, optionID: optionID, by: robin, at: chatAt))),
-        .chat(.agreement(SharedChatAgreement(chatID: chatID, by: sam, company: .claude, at: chatAt)))
+        .chat(.agreement(SharedChatAgreement(chatID: chatID, by: sam, company: .claude, at: chatAt, salt: chatSalt)))
     ]
     static let robin = UUID(uuidString: "00000000-0000-0000-0000-0000000000B2")!
     static let chatID = UUID(uuidString: "00000000-0000-0000-0000-0000000000C1")!
     static let optionID = UUID(uuidString: "00000000-0000-0000-0000-0000000000C3")!
+    static let chatSalt = UUID(uuidString: "00000000-0000-0000-0000-0000000000C4")!
     static let chatAt = Date(timeIntervalSince1970: 1_800_000_000)
 
     // MARK: Off by default, no host

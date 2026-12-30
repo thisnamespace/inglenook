@@ -119,7 +119,70 @@ struct FamilyChatTests {
         #expect(sam.texts(id) == ["Hoover"])
     }
 
+    /// Words said to be from this phone that it didn't write aren't taken in, and its own go again over changed ones.
+    @Test func whatThisPhoneWroteIsAsItWasWrittenHere() async throws {
+        var (sam, alex, _) = try await Self.phones()
+        let id = try sam.start("Hoover")
+        await Self.settle(&sam, &alex)
+        let samID = try #require(sam.family.replica?.memberID), samsPhone = try #require(sam.family.replica?.deviceID)
+        var replica = try #require(alex.family.replica)
+        let new = SharedChatMessage(id: UUID(), chatID: id, from: samID, text: "I'll pay", at: Self.now, order: Int(4e12), isAnswer: false, brain: nil, fromBefore: false)
+        let record = FamilyRecord(item: .chat(.message(new)), counter: 1, deviceID: samsPhone, author: samID, at: Self.now)
+        replica.entries[record.name] = FamilyReplica.Entry(record: record, serverTag: nil, pending: true, sealedEpoch: nil)
+        let mine = try #require(sam.chat(id)?.messages.first)
+        var changed = new
+        changed.id = mine.id
+        changed.text = "Two hoovers"
+        let over = FamilyRecord(item: .chat(.message(changed)), counter: 5, deviceID: samsPhone, author: samID, at: Self.now)
+        replica.entries[over.name]?.record = over
+        replica.entries[over.name]?.pending = true
+        alex.family.replica = replica
+        await alex.sync()
+        await Self.settle(&sam, &alex)
+        #expect(sam.texts(id) == ["Hoover"])
+        #expect(alex.texts(id).contains("Hoover") && !alex.texts(id).contains("Two hoovers"))
+    }
+
+    /// Off and on again, everything is read from the start, this phone's own words with it.
+    @Test func itsOwnWordsComeBackWhenItIsSwitchedOnAgain() async throws {
+        var (sam, alex, _) = try await Self.phones()
+        let id = try sam.start("Hoover")
+        await Self.settle(&sam, &alex)
+        sam.family.setSharingChat(false)
+        await sam.sync()
+        #expect(sam.family.chats.isEmpty)
+        sam.family.setSharingChat(true)
+        await Self.settle(&sam, &alex)
+        #expect(sam.texts(id) == ["Hoover"])
+    }
+
     // MARK: Taking back
+
+    /// What was taken back with no connection still goes from the others after the chat is switched off here, and so does
+    /// this adult's yes to a company.
+    @Test func whatWasTakenBackIsSentAfterItIsSwitchedOff() async throws {
+        var (sam, alex, cloud) = try await Self.phones()
+        let id = try sam.start("Hoover")
+        await Self.settle(&sam, &alex)
+        let oops = try alex.say("CANARY", in: id, at: Self.later(1))
+        try alex.family.replica?.agree(to: .claude, in: id, now: Self.later(1))
+        await Self.settle(&sam, &alex)
+        #expect(sam.texts(id) == ["Hoover", "CANARY"] && sam.chat(id)?.stillToAgree(to: .claude).isEmpty == true)
+        await cloud.setOffline("alex", true)
+        try alex.family.replica?.takeBackFromChat(oops, in: id, now: Self.later(2))
+        await alex.sync()
+        alex.family.setSharingChat(false, now: Self.later(3))
+        await alex.sync()
+        let kept = alex.family.replica?.entries.filter { $0.key.hasPrefix(SharedChat.prefix) }.map { $0.value.record } ?? []
+        #expect(kept.count == 2)
+        for record in kept { #expect(record.deleted && record.item == nil) }
+        await cloud.setOffline("alex", false)
+        await alex.sync()
+        await sam.sync()
+        #expect(sam.texts(id) == ["Hoover"])
+        #expect(sam.chat(id)?.stillToAgree(to: .claude).map(\.name) == ["Alex"])
+        #expect(alex.family.replica?.entries.keys.contains { $0.hasPrefix(SharedChat.prefix) } == false)
+    }
 
     @Test func yourOwnMessageGoesFromBoth() async throws {
         var (sam, alex, cloud) = try await Self.phones()
@@ -277,6 +340,33 @@ struct FamilyChatTests {
 
     // MARK: What is kept out
 
+    /// An option's price and link are words too.
+    @Test func everyPartOfAnOptionIsChecked() async throws {
+        var (sam, _, _) = try await Self.phones()
+        let id = try sam.start("Hoover")
+        let price = ChatOptionDraft(name: "Red", price: "security code 482913"), link = ChatOptionDraft(name: "Red", link: "https://example.com/security-code/482913")
+        for draft in [price, link] {
+            #expect(throws: FamilyReplicaError.refused(FamilyChatWords.securityCode)) { try sam.family.replica?.addOption(draft, in: id) }
+        }
+        let gift = [FamilyConversationCheck.Private("Lego Orchid", .gift)]
+        let present = ChatOptionDraft(name: "This", link: "https://www.example.com/toys/lego-orchid?size=2")
+        #expect(present.texts.contains { FamilyChatRules.refusal(of: $0, kept: gift) != nil })
+        let plain = ChatOptionDraft(name: "The red one", price: "£120", line: "Cordless", link: "https://www.example.com/hoovers/red")
+        #expect(!plain.texts.contains { FamilyChatRules.refusal(of: $0, kept: gift) != nil })
+        let added = try sam.family.replica?.addOption(plain, in: id)
+        #expect(added != nil)
+    }
+
+    /// The names iCloud can read hold nothing to try each adult and company against.
+    @Test func aRecordsNameDoesNotSayWhoThinksWhat() {
+        let chat = UUID(), option = UUID(), sam = UUID()
+        let names = [UUID(), UUID()].flatMap { salt in
+            [SharedChat.view(SharedChatView(chatID: chat, optionID: option, by: sam, likes: true, salt: salt)).recordName,
+             SharedChat.agreement(SharedChatAgreement(chatID: chat, by: sam, company: .claude, at: Self.now, salt: salt)).recordName]
+        }
+        #expect(Set(names).count == 4)
+    }
+
     @Test func theGateRefusesHealthAndCodes() async throws {
         var (sam, _, _) = try await Self.phones()
         let id = try sam.start("Hoover")
@@ -345,6 +435,8 @@ struct FamilyChatTests {
         await Self.settle(&sam, &alex)
         let third = try #require(sam.chat(id))
         #expect(FamilyChatRules.answerer(for: claude, in: third, onDeviceReady: true) == .brain(claude))
+        let both = third.heard(by: .claude)
+        #expect(both.count == 2 && third.stillMayGo(to: .claude, heard: both))
         // One company's yes is not another's, and one chat's is not the next one's.
         #expect(!third.mayGo(to: .openAI))
         let next = try sam.start("Something else")
@@ -352,7 +444,67 @@ struct FamilyChatTests {
         // Taken back, it stops.
         try alex.family.replica?.agree(to: .claude, in: id, false)
         await Self.settle(&sam, &alex)
-        #expect(sam.chat(id)?.mayGo(to: .claude) == false)
+        let last = try #require(sam.chat(id))
+        #expect(!last.mayGo(to: .claude) && !last.stillMayGo(to: .claude, heard: both))
+    }
+
+    /// Gran wrote in it and has left, whether or not there was a yes: Gran's words stay on the phone, and so do answers that
+    /// may repeat them.
+    @Test(arguments: [true, false]) func whatSomeoneWhoLeftWroteGoesToNoCompany(saidYes: Bool) async throws {
+        var (sam, _, _) = try await Self.phones()
+        let gran = FamilyMember(name: "Gran", colour: .green, devices: [FamilyDevice(name: "Gran's iPhone", publicKey: FamilyDeviceKey().publicKey)])
+        try sam.family.replica?.share(.member(gran), now: Self.now)
+        let id = try sam.start("We need a new hoover")
+        let alexID = try #require(sam.chat(id)?.others.first { $0.name == "Alex" }?.id)
+        sam.family.replica?.invent("CANARY of Gran's", from: gran.id, in: id, at: Self.later(1))
+        sam.family.replica?.invent("Light, please", from: alexID, in: id, at: Self.later(2))
+        try sam.family.replica?.say("CANARY repeated", in: id, isAnswer: true, brain: .onDevice, now: Self.later(3))
+        try sam.say("Ingle, which one?", in: id, at: Self.later(4))
+        try sam.family.replica?.agree(to: .claude, in: id, now: Self.later(5))
+        sam.family.replica?.inventYes(to: .claude, by: alexID, in: id, at: Self.later(5))
+        if saidYes { sam.family.replica?.inventYes(to: .claude, by: gran.id, in: id, at: Self.later(5)) }
+        #expect(sam.chat(id)?.mayGo(to: .claude) == saidYes)
+        try sam.family.replica?.remove(gran.id, now: Self.later(6))
+        let chat = try #require(sam.chat(id))
+        #expect(chat.mayGo(to: .claude) && chat.leavesOut(for: .claude) && !chat.leavesOut(for: .onDevice))
+        func said(_ brain: ChatRecipient) throws -> String {
+            let told = try #require(FamilyChatRules.told("Which one?", in: chat, family: sam.family, policy: FamilyWiringTests.generousPolicy(), brain: brain,
+                                                         now: Self.later(7), calendar: StickersTests.london))
+            return told.words.history.map(\.text).joined(separator: "\n")
+        }
+        let away = try said(.claude), here = try said(.onDevice)
+        #expect(away == "Sam: We need a new hoover\nAlex: Light, please")
+        #expect(here.contains("CANARY of Gran's") && here.contains("CANARY repeated"))
+    }
+
+    /// A yes to an Ollama computer is to whose it is, at the address it had.
+    @Test func aYesToAnOllamaComputerIsToThatOne() async throws {
+        var (sam, alex, _) = try await Self.phones()
+        let id = try sam.start("Hoover")
+        await Self.settle(&sam, &alex)
+        let sams = BrainSettings(kind: .ollama, ollamaHost: "192.168.1.20:11434"), moved = BrainSettings(kind: .ollama, ollamaHost: "192.168.1.99:11434")
+        let to = try #require(sam.chat(id)?.recipient(for: sams))
+        try sam.family.replica?.agree(to: to, in: id)
+        await Self.settle(&sam, &alex)
+        let theirs = try #require(alex.chat(id))
+        #expect(theirs.askedOfMe == [to] && theirs.name(of: to) == "Sam's Ollama computer")
+        try alex.family.replica?.agree(to: to, in: id)
+        await Self.settle(&sam, &alex)
+        let mine = try #require(sam.chat(id)), other = try #require(alex.chat(id))
+        #expect(mine.mayGo(to: to) && mine.name(of: to) == "your Ollama computer")
+        #expect(!mine.mayGo(to: mine.recipient(for: moved)) && !other.mayGo(to: other.recipient(for: sams)))
+    }
+
+    /// Only a name that was in what went is put back in an answer both read.
+    @Test func anAnswerNamesNobodyWhoWasNotInTheChat() throws {
+        let mask = NameMask(profiles: .empty, people: ["Alex", "Ottilie"])
+        let words = CloudWords(question: "Alex: Is it Person B?")
+        let told = FamilyChatRules.Told(system: "", words: words, names: [])
+        let shielded = try CloudShield(names: mask).plainClean(words)
+        #expect(shielded.words.question == "Person A: Is it Person B?")
+        let back = try #require(FamilyChatRules.restoring(shielded, names: mask, told: told))
+        #expect(back.unmasking("Person A, it isn't Person B.") == "Alex, it isn't Person B.")
+        #expect(FamilyChatRules.restoring(nil, names: mask, told: told) == nil)
     }
 
     @Test func aBrainIsToldTheChatAndOnlyWhatTheyShare() async throws {
@@ -360,6 +512,9 @@ struct FamilyChatTests {
         let id = try sam.start("We need a new hoover")
         await Self.settle(&sam, &alex)
         try alex.say("Light, please", in: id, at: Self.later(1))
+        await Self.settle(&sam, &alex)
+        try sam.family.replica?.agree(to: .claude, in: id)
+        try alex.family.replica?.agree(to: .claude, in: id)
         await Self.settle(&sam, &alex)
         let samID = try #require(sam.family.replica?.memberID)
         try sam.family.replica?.share(.fact(SharedFact(text: "The stairs are steep", sharedBy: samID)), now: Self.now)
@@ -414,6 +569,18 @@ struct FamilyChatTests {
         #expect(theirs.messages.map(\.fromBefore) == [true, true])
         #expect(theirs.messages[1].answeredBy == "Answered by Claude (Anthropic)")
         for text in alex.texts(id) { #expect(!text.contains("Orchid") && !text.contains("Northgate")) }
+    }
+
+    /// All of it may go but for something marked Only me, which stays out as when it is typed.
+    @Test func whatIsMarkedOnlyMeStaysOutOfAChat() {
+        let thread = ConversationShelfFamilyTests.mixed
+        let interview = FamilyConversationCheck.Private("Interview at Northgate", .onlyMe)
+        let marked = FamilyConversationCheck(thread, privateThings: [interview], now: Self.now), plain = FamilyConversationCheck(thread, privateThings: [], now: Self.now)
+        #expect(marked.canShareAll && !FamilyChatRules.mayCarryAll(marked))
+        #expect(FamilyChatRules.carried(thread, check: marked, choice: .shareAll) == nil)
+        let rest = FamilyChatRules.carried(thread, check: marked, choice: .newWithout) ?? []
+        #expect(!rest.isEmpty && !rest.contains { $0.text.contains("Northgate") })
+        #expect(FamilyChatRules.mayCarryAll(plain) && FamilyChatRules.carried(thread, check: plain, choice: .shareAll) != nil)
     }
 
     @Test func askRobinTooIsReadByPlainCode() {

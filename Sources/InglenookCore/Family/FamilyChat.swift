@@ -33,17 +33,19 @@ public enum SharedChat: Codable, Sendable, Hashable {
     static func name(message id: UUID) -> String { prefix + "message." + id.uuidString }
     static func name(option id: UUID) -> String { prefix + "option." + id.uuidString }
 
-    /// The record's name, the same on every phone. One that would say who thinks what is a hash.
+    /// The record's name, the same on every phone, which iCloud can read. One that would say who thinks what is a hash, with
+    /// the chat's salt in it, which is only ever sealed.
     var recordName: String {
         switch self {
         case .room(let room): Self.name(room: room.id)
         case .message(let message): Self.name(message: message.id)
         case .option(let option): Self.name(option: option.id)
-        case .view(let view): Self.prefix + "view." + FamilyItem.hashed(view.optionID.uuidString + "|" + view.by.uuidString)
+        case .view(let view): Self.prefix + "view." + FamilyItem.hashed([view.salt, view.optionID, view.by].map(\.uuidString).joined(separator: "|"))
         // One for each chat, so two adults choosing at once settle on one.
         case .pick(let pick): Self.prefix + "pick." + pick.chatID.uuidString
         case .agreement(let yes):
-            Self.prefix + "yes." + FamilyItem.hashed([yes.chatID.uuidString, yes.by.uuidString, yes.company.rawValue].joined(separator: "|"))
+            Self.prefix + "yes." + FamilyItem.hashed([yes.salt.uuidString, yes.by.uuidString, yes.company.kind.rawValue, yes.company.whose?.uuidString ?? "",
+                                                      yes.company.place ?? ""].joined(separator: "|"))
         }
     }
 
@@ -75,7 +77,7 @@ public enum SharedChat: Codable, Sendable, Hashable {
         switch self {
         case .room(let room): [room.title]
         case .message(let message): [message.text]
-        case .option(let option): [option.name, option.line]
+        case .option(let option): ChatOptionDraft(name: option.name, price: option.price, line: option.line, link: option.link).texts
         case .view, .pick, .agreement: []
         }
     }
@@ -87,7 +89,7 @@ public enum SharedChat: Codable, Sendable, Hashable {
         case .option(let option): try option.validate()
         case .view, .pick: break
         case .agreement(let yes):
-            guard yes.company.leavesDevice else { throw FamilyModelError.invalid("Nothing leaves the device for that brain") }
+            try yes.company.validate()
         }
     }
 }
@@ -103,6 +105,8 @@ public struct SharedChatRoom: Codable, Sendable, Hashable, Identifiable {
     public var title: String
     public var keep: ConversationKeep
     public var at: Date
+    /// Goes into the names of the records that say what one adult thinks (`SharedChat.recordName`), and nowhere else.
+    var salt = UUID()
 
     func validate() throws {
         try FamilyLimits.text(title, max: Self.maxTitleLength, what: "Title")
@@ -170,6 +174,8 @@ public struct SharedChatView: Codable, Sendable, Hashable {
     public var optionID: UUID
     public var by: UUID
     public var likes: Bool
+    /// The chat's own (`SharedChatRoom.salt`).
+    var salt: UUID
 }
 
 /// "We're getting this one."
@@ -180,12 +186,41 @@ public struct SharedChatPick: Codable, Sendable, Hashable {
     public var at: Date
 }
 
-/// One adult's yes to this chat's messages going to one company, asked once for each.
+/// One adult's yes to this chat's messages going to one place, asked once for each.
 public struct SharedChatAgreement: Codable, Sendable, Hashable {
     public var chatID: UUID
     public var by: UUID
-    public var company: BrainKind
+    public var company: ChatRecipient
     public var at: Date
+    /// The chat's own (`SharedChatRoom.salt`).
+    var salt: UUID
+}
+
+/// Where a chat's messages may go: one company, or the Ollama computer of one of the adults, at the address it has now.
+public struct ChatRecipient: Codable, Sendable, Hashable {
+    public let kind: BrainKind
+    /// Whose Ollama computer it is, and a fingerprint of its address. Nil for a company.
+    let whose: UUID?
+    let place: String?
+
+    public init(_ kind: BrainKind) {
+        self.kind = kind
+        whose = nil
+        place = nil
+    }
+
+    init(ollamaOf member: UUID, place: String) {
+        kind = .ollama
+        whose = member
+        self.place = place
+    }
+
+    public static let onDevice = ChatRecipient(.onDevice), claude = ChatRecipient(.claude), openAI = ChatRecipient(.openAI), gemini = ChatRecipient(.gemini)
+
+    func validate() throws {
+        guard kind.leavesDevice else { throw FamilyModelError.invalid("Nothing leaves the device for that brain") }
+        guard (kind == .ollama) == (whose != nil && place != nil) else { throw FamilyModelError.invalid("It isn't said whose computer it is") }
+    }
 }
 
 /// A web address in an option. Https only, with no sign-in hidden in it, and nothing opens until a tap.
@@ -199,6 +234,11 @@ public enum ChatLink {
               parts.user == nil, parts.password == nil, let host = parts.host, host.contains("."),
               !host.hasPrefix("."), !host.hasSuffix(".") else { return nil }
         return parts.url
+    }
+
+    /// The address as words, so that what may not be written in a chat isn't in one either.
+    static func words(_ link: String) -> String {
+        (link.removingPercentEncoding ?? link).split { !$0.isLetter && !$0.isNumber }.joined(separator: " ")
     }
 
     /// The site's name, to show in place of the whole address.
@@ -218,6 +258,7 @@ extension FamilyItem {
 public struct FamilyChat: Sendable, Equatable, Identifiable {
     public struct Message: Sendable, Equatable, Identifiable {
         public var id: UUID
+        var from: UUID
         /// "You", a name, or "Someone who has left". For an answer, who asked.
         public var name: String
         public var isMine: Bool
@@ -236,6 +277,7 @@ public struct FamilyChat: Sendable, Equatable, Identifiable {
 
     public struct Option: Sendable, Equatable, Identifiable {
         public var id: UUID
+        var from: UUID
         public var fromName: String
         public var isMine: Bool
         public var name: String
@@ -279,6 +321,13 @@ public struct FamilyChat: Sendable, Equatable, Identifiable {
             case .option(let option): option.id
             }
         }
+
+        var from: UUID {
+            switch self {
+            case .message(let message): message.from
+            case .option(let option): option.from
+            }
+        }
     }
 
     public var id: UUID
@@ -289,11 +338,12 @@ public struct FamilyChat: Sendable, Equatable, Identifiable {
     public var entries: [Entry]
     /// When something was last written in it.
     public var lastAt: Date
-    /// Who has said yes to each company.
-    public var agreed: [BrainKind: Set<UUID>]
+    /// Who has said yes to each place its messages may go.
+    var agreed: [ChatRecipient: Set<UUID>]
     /// Something came in that hasn't been read here.
     public var hasNew: Bool
     var me: UUID
+    var salt: UUID
 
     public var messages: [Message] {
         entries.compactMap { entry in
@@ -316,26 +366,65 @@ public struct FamilyChat: Sendable, Equatable, Identifiable {
         others.isEmpty ? "the other adult" : FamilyConversationCheck.Finding.list(others.map(\.name))
     }
 
-    public func hasAgreed(to company: BrainKind) -> Bool { agreed[company]?.contains(me) == true }
-
-    /// The other adults whose yes to this company is still to come.
-    public func stillToAgree(to company: BrainKind) -> [FamilyMember] {
-        others.filter { agreed[company]?.contains($0.id) != true }
+    /// Where this chat's messages would go with a brain set up on this phone.
+    public func recipient(for settings: BrainSettings) -> ChatRecipient {
+        guard settings.kind == .ollama else { return ChatRecipient(settings.kind) }
+        let address = HostName.scheme(of: settings.ollamaHost) + "://" + (HostName.hostAndPort(of: settings.ollamaHost) ?? "").lowercased()
+        return ChatRecipient(ollamaOf: me, place: FamilyItem.hashed(salt.uuidString + "|" + address))
     }
 
-    /// Whether every adult in it has said yes to its messages going to this company.
-    public func mayGo(to company: BrainKind) -> Bool {
-        !company.leavesDevice || (hasAgreed(to: company) && stillToAgree(to: company).isEmpty)
+    /// "Anthropic", or "Robin's Ollama computer".
+    public func name(of recipient: ChatRecipient) -> String {
+        guard let whose = recipient.whose else { return ConsentBook.recipient(recipient.kind) }
+        if whose == me { return "your Ollama computer" }
+        return others.first { $0.id == whose }.map { "\($0.name)'s Ollama computer" } ?? "an Ollama computer"
     }
 
-    /// Companies another adult has said yes to, that wait for this phone's adult.
-    public var askedOfMe: [BrainKind] {
-        BrainKind.allCases.filter { !(agreed[$0] ?? []).isEmpty && !hasAgreed(to: $0) }
+    public func hasAgreed(to recipient: ChatRecipient) -> Bool { agreed[recipient]?.contains(me) == true }
+
+    /// The other adults whose yes to this is still to come.
+    public func stillToAgree(to recipient: ChatRecipient) -> [FamilyMember] {
+        others.filter { agreed[recipient]?.contains($0.id) != true }
+    }
+
+    /// Whether every adult in it has said yes to its messages going there.
+    public func mayGo(to recipient: ChatRecipient) -> Bool {
+        !recipient.kind.leavesDevice || (hasAgreed(to: recipient) && stillToAgree(to: recipient).isEmpty)
+    }
+
+    /// The adults whose words may go there: in the family now, with a yes that stands. Nobody else's do, such as those of
+    /// someone who has left.
+    public func heard(by recipient: ChatRecipient) -> Set<UUID> {
+        Set(([me] + others.map(\.id)).filter { agreed[recipient]?.contains($0) == true })
+    }
+
+    /// Whether something in it was written by someone whose words don't go there.
+    public func leavesOut(for recipient: ChatRecipient) -> Bool {
+        guard recipient.kind.leavesDevice else { return false }
+        let whose = heard(by: recipient)
+        return entries.contains { !whose.contains($0.from) }
+    }
+
+    /// Whether what was made ready to go there still may: nobody whose words are in it has taken their yes back or left.
+    public func stillMayGo(to recipient: ChatRecipient, heard before: Set<UUID>) -> Bool {
+        mayGo(to: recipient) && (!recipient.kind.leavesDevice || before.isSubset(of: heard(by: recipient)))
+    }
+
+    /// Where this phone's adult has said it may go.
+    public var agreedByMe: [ChatRecipient] { inOrder { hasAgreed(to: $0) } }
+
+    /// What another adult in it has said yes to, that waits for this phone's adult.
+    public var askedOfMe: [ChatRecipient] {
+        inOrder { recipient in !hasAgreed(to: recipient) && others.contains { agreed[recipient]?.contains($0.id) == true } }
+    }
+
+    private func inOrder(_ which: (ChatRecipient) -> Bool) -> [ChatRecipient] {
+        agreed.keys.filter(which).sorted { ($0.kind.rawValue, $0.place ?? "") < ($1.kind.rawValue, $1.place ?? "") }
     }
 
     /// Who asked for one of those: "Robin".
-    public func askers(of company: BrainKind) -> String {
-        let names = others.filter { agreed[company]?.contains($0.id) == true }.map(\.name)
+    public func askers(of recipient: ChatRecipient) -> String {
+        let names = others.filter { agreed[recipient]?.contains($0.id) == true }.map(\.name)
         return names.isEmpty ? "Someone" : FamilyConversationCheck.Finding.list(names)
     }
 }

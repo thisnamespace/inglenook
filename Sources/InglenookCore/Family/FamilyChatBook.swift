@@ -23,8 +23,8 @@ extension FamilyReplica {
     /// Whether anything in a chat waits to be read here.
     public var hasNewInChats: Bool { !newInChats.isEmpty && chats.contains { $0.hasNew } }
 
-    /// The live chat records by chat. One that doesn't say who wrote it as its writer's own record does is left out: an
-    /// adult's words are only ever theirs.
+    /// The live chat records by chat. One that names another writer than its record does is left out. Both are as the phone
+    /// that sent it says: a record is sealed with the family's key, and not signed by a person.
     private var chatRecords: [UUID: [SharedChat]] {
         let genuine = live(\.asChat).filter { shared, record in shared.by == nil || shared.by == record.author }
         return Dictionary(grouping: genuine.map(\.0), by: \.chatID)
@@ -35,7 +35,7 @@ extension FamilyReplica {
         var room: SharedChatRoom?
         var pick: SharedChatPick?
         var views: [UUID: [SharedChatView]] = [:]
-        var agreed: [BrainKind: Set<UUID>] = [:]
+        var agreed: [ChatRecipient: Set<UUID>] = [:]
         for record in records {
             switch record {
             case .room(let value): room = value
@@ -56,7 +56,7 @@ extension FamilyReplica {
             switch record {
             case .message(let message) where room.people.contains(message.from):
                 lastAt = max(lastAt, message.fromBefore ? room.at : message.at)
-                let shown = FamilyChat.Message(id: message.id, name: name(message.from), isMine: message.from == me, text: message.text,
+                let shown = FamilyChat.Message(id: message.id, from: message.from, name: name(message.from), isMine: message.from == me, text: message.text,
                                                at: message.at, isAnswer: message.isAnswer, brain: message.brain, fromBefore: message.fromBefore)
                 placed.append((order: message.order, entry: .message(shown)))
             case .option(let option) where room.people.contains(option.from):
@@ -66,7 +66,7 @@ extension FamilyReplica {
                 let others = said.filter { $0.by != me }
                 let mine = said.first { $0.by == me }
                 let chooser = pick?.optionID == option.id ? pick?.by : nil
-                let shown = FamilyChat.Option(id: option.id, fromName: name(option.from), isMine: option.from == me, name: option.name,
+                let shown = FamilyChat.Option(id: option.id, from: option.from, fromName: name(option.from), isMine: option.from == me, name: option.name,
                                               price: option.price, line: option.line, link: ChatLink.checked(option.link),
                                               liked: others.filter { $0.likes }.map { name($0.by) }.sorted(),
                                               ruledOut: others.filter { !$0.likes }.map { name($0.by) }.sorted(),
@@ -78,7 +78,7 @@ extension FamilyReplica {
         placed.sort { ($0.order, $0.entry.id.uuidString) < ($1.order, $1.entry.id.uuidString) }
         let hasNew = records.contains { newInChats.contains($0.recordName) }
         return FamilyChat(id: id, title: room.title, keep: room.keep, others: here.filter { $0.id != me && room.people.contains($0.id) },
-                          entries: placed.map(\.entry), lastAt: lastAt, agreed: agreed, hasNew: hasNew, me: me)
+                          entries: placed.map(\.entry), lastAt: lastAt, agreed: agreed, hasNew: hasNew, me: me, salt: room.salt)
     }
 
     // MARK: Writing
@@ -155,7 +155,7 @@ extension FamilyReplica {
     /// Likes an option, rules it out, or with nil says neither.
     public mutating func setView(of option: UUID, in chat: UUID, likes: Bool?, now: Date = Date()) throws {
         guard let me = memberID, hasOption(option, in: chat) else { throw FamilyReplicaError.refused(FamilyChatWords.gone) }
-        let view = SharedChatView(chatID: chat, optionID: option, by: me, likes: likes ?? true)
+        let view = SharedChatView(chatID: chat, optionID: option, by: me, likes: likes ?? true, salt: try room(chat).salt)
         if likes == nil { return takeBack(.view(view), now: now) }
         try put(.view(view), now: now)
     }
@@ -171,11 +171,11 @@ extension FamilyReplica {
         for case .pick(let pick) in chatRecords[chat] ?? [] { takeBack(.pick(pick), now: now) }
     }
 
-    /// This phone's adult lets the chat's messages go to one company, or takes that back.
-    public mutating func agree(to company: BrainKind, in chat: UUID, _ yes: Bool = true, now: Date = Date()) throws {
-        _ = try room(chat)
+    /// This phone's adult lets the chat's messages go to one place, or takes that back.
+    public mutating func agree(to company: ChatRecipient, in chat: UUID, _ yes: Bool = true, now: Date = Date()) throws {
+        let salt = try room(chat).salt
         guard let me = memberID else { throw FamilyReplicaError.refused(FamilyChatWords.gone) }
-        let agreement = SharedChat.agreement(SharedChatAgreement(chatID: chat, by: me, company: company, at: now))
+        let agreement = SharedChat.agreement(SharedChatAgreement(chatID: chat, by: me, company: company, at: now, salt: salt))
         if yes { try put(agreement, now: now) } else { takeBack(agreement, now: now) }
     }
 
@@ -266,17 +266,27 @@ extension FamilyReplica {
     }
 
     /// Whether this phone keeps the family's chats. Off, its copies go and none is taken in; the other phone keeps its own.
+    /// This adult's yeses are taken back first. What was taken back stays until it has been sent, with no words in it.
     /// On again, the next sync reads everything from the start.
-    public mutating func setTakesChats(_ on: Bool) {
+    public mutating func setTakesChats(_ on: Bool, now: Date = Date()) {
         guard takesChats != on else { return }
+        if !on {
+            for case (.agreement(let yes), _) in live(\.asChat) where yes.by == memberID { takeBack(.agreement(yes), now: now) }
+        }
         takesChats = on
         newInChats = []
         chatBellDue = false
         if on {
             changeToken = nil
         } else {
-            for name in entries.keys where name.hasPrefix(SharedChat.prefix) { entries[name] = nil }
+            for (name, entry) in entries where name.hasPrefix(SharedChat.prefix) && !(entry.record.deleted && entry.pending) { entries[name] = nil }
         }
+    }
+
+    /// With the chat off, what was taken back goes from here once iCloud has it.
+    mutating func dropChatIfOff(_ name: String) {
+        guard !takesChats, name.hasPrefix(SharedChat.prefix), let entry = entries[name], !(entry.record.deleted && entry.pending) else { return }
+        entries[name] = nil
     }
 
     /// Marks what another adult wrote as new, the first time it comes in.
@@ -312,10 +322,10 @@ extension FamilyReplica {
 
 extension FamilyState {
     /// Switches the chat on or off on this phone.
-    public mutating func setSharingChat(_ on: Bool) {
+    public mutating func setSharingChat(_ on: Bool, now: Date = Date()) {
         sharing.chat = on
         if !on { chatNotice = false }
-        replica?.setTakesChats(on)
+        replica?.setTakesChats(on, now: now)
     }
 
     /// Whether iCloud should tell this phone that something was written: only with the chat and its notice on, in a family.
@@ -335,11 +345,11 @@ extension FamilyReplica {
 
     /// The same, for their view of an option, and for their yes to a company.
     public mutating func inventView(of option: UUID, by member: UUID, likes: Bool, in chat: UUID, at date: Date) {
-        invent(.view(SharedChatView(chatID: chat, optionID: option, by: member, likes: likes)), from: member, at: date)
+        invent(.view(SharedChatView(chatID: chat, optionID: option, by: member, likes: likes, salt: (try? room(chat))?.salt ?? UUID())), from: member, at: date)
     }
 
-    public mutating func inventYes(to company: BrainKind, by member: UUID, in chat: UUID, at date: Date) {
-        invent(.agreement(SharedChatAgreement(chatID: chat, by: member, company: company, at: date)), from: member, at: date)
+    public mutating func inventYes(to company: ChatRecipient, by member: UUID, in chat: UUID, at date: Date) {
+        invent(.agreement(SharedChatAgreement(chatID: chat, by: member, company: company, at: date, salt: (try? room(chat))?.salt ?? UUID())), from: member, at: date)
     }
 
     private mutating func invent(_ shared: SharedChat, from member: UUID, at date: Date) {
