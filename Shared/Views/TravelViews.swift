@@ -63,8 +63,6 @@ struct DirectionsMenu: View {
 /// Settings, Travel: which app opens each journey, and how leave-by times are worked out.
 struct TravelSettingsView: View {
     @Environment(AppModel.self) private var model
-    @State private var address = ""
-    @State private var busy = false
 
     var body: some View {
         let travel = model.vault.travel
@@ -145,50 +143,15 @@ struct TravelSettingsView: View {
             }
 
             Section {
-                if let home = travel.home {
-                    ValueRow("Home", value: home.name)
-                    Button("Delete home", role: .destructive) {
-                        Task { await model.deleteHome() }
-                    }
-                } else {
-                    AddRow("Home address", text: $address, addLabel: "Save home", add: saveHome)
-                        #if os(iOS)
-                        .textContentType(.fullStreetAddress)
-                        #endif
-                        .disabled(busy)
-                    Button("Use where I am now") {
-                        busy = true
-                        Task {
-                            await model.saveHomeHere()
-                            busy = false
-                        }
-                    }
-                    .disabled(busy)
-                }
-                HowThisWorksLink("How home is used", paragraphs: [
-                    "Saved only if you choose, in Inglenook's encrypted vault, as the start of each journey.",
-                    "Saving an address asks Apple Maps where it is.",
-                    "Without home, journeys start from where you are while Inglenook is open, which iOS asks you about first."
-                ])
-            } header: {
-                SectionHeader("Home")
+                NavigationLink { HomePlaceView() } label: { ValueRow("Home", value: HomePlaceView.value(in: model.vault)) }
+                    .accessibilityIdentifier("travel-home")
             } footer: {
-                FooterText("Saved only if you choose, in Inglenook's encrypted vault. Saving an address asks Apple Maps where it is.")
+                FooterText("Where journeys start, if you save an address. It is the same Home as in People.")
             }
             .lookRows()
         }
         .navigationTitle("Travel")
         .lookPage()
-    }
-
-    private func saveHome() {
-        guard !busy, !address.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        busy = true
-        Task {
-            await model.saveHome(address: address)
-            if model.vault.travel.home != nil { address = "" }
-            busy = false
-        }
     }
 }
 

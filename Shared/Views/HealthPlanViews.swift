@@ -105,7 +105,7 @@ struct HealthPlanView: View {
     private var noOne: some View {
         Section {
             NoticeRow(HealthPlanSafety.Refusal.notAnAdult.message)
-            NavigationLink("Open People") { PeopleView() }
+            WhoYouAreRows(adultsOnly: true)
         }
         .lookRows()
     }
@@ -516,6 +516,7 @@ struct HealthPlanSourceSection: View {
                 Text("For \(person.name), on this device")
             } else {
                 NoticeRow(HealthPlanSafety.Refusal.notAnAdult.message, kind: .warning)
+                WhoYouAreRows(adultsOnly: true)
             }
             if let note = model.movement.note { NoticeRow(note, kind: .warning) }
             NavigationLink("Health plan") { HealthPlanView() }

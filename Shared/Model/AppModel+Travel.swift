@@ -63,6 +63,8 @@ extension AppModel {
             update {
                 $0.travel.home = SavedPlace(name: trimmed, point: point)
                 $0.travel.start = .home
+                // The town is in the address, so it isn't asked for too. One typed already stays.
+                if $0.profiles.homeArea.isEmpty, let area = HomeArea.inAddress(trimmed) { $0.profiles.homeArea = area }
             }
             travelEstimates = [:]
             await syncTravelTimes()

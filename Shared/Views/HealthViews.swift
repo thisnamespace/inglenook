@@ -118,6 +118,7 @@ struct HealthSourceSection: View {
                 Text("For \(person.name), on this device")
             } else if let problem = HealthNutrition.problem(in: model.vault.profiles) {
                 NoticeRow(problem, kind: .warning)
+                WhoYouAreRows(adultsOnly: true)
             }
             if let note = model.healthNote {
                 NoticeRow(note)

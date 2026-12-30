@@ -291,8 +291,51 @@ extension AppModel {
 
     // MARK: People
 
-    func addFamilyChild(name: String, colour: FamilyColour) async -> String? {
-        await changeFamily { _ = try $0.replica?.addChild(name: name, colour: colour) }
+    func addFamilyChild(name: String) async -> String? {
+        await addToFamily { replica, book in try FamilyMatch.addChild(named: name, to: &replica, book: &book) }
+    }
+
+    /// Children in People who aren't in the family yet.
+    var familyChildrenToOffer: [FamilyProfile] {
+        guard let replica = vault.family?.replica, replica.phase == .member else { return [] }
+        return FamilyMatch.childrenToOffer(profiles: vault.profiles, members: replica.members)
+    }
+
+    /// Adds those ticked, each linked to the person they are here, so nothing is asked about them after.
+    func addFamilyChildren(_ ids: [FamilyProfile.ID]) async -> String? {
+        await addToFamily { replica, book in try FamilyMatch.addChildren(ids, from: &book, to: &replica) }
+    }
+
+    /// A change to the family and to People together, all or nothing, then a sync so the others see it.
+    private func addToFamily(_ change: (inout FamilyReplica, inout ProfileBook) throws -> Void) async -> String? {
+        guard var family = vault.family, var replica = family.replica else { return FamilyWords.notInFamily }
+        var book = vault.profiles
+        do { try change(&replica, &book) } catch { return FamilyWords.words(for: error) }
+        family.replica = replica
+        update {
+            $0.family = family
+            $0.profiles = book
+        }
+        await syncFamily()
+        return nil
+    }
+
+    /// Before starting or joining: this phone's person is the one picked in People, or the empty page Inglenook made takes
+    /// the name typed. Returns why not, or nil.
+    func sayWhoIAm(_ id: FamilyProfile.ID?, named name: String) async -> String? {
+        if let id { return await chooseOwner(id) ? nil : OwnerChange.refused }
+        guard let mine = vault.profiles.ownerProfile, ProfileBook.isUntouchedPlaceholder(mine) else { return nil }
+        // Someone here with that name may be them or not, so nothing is renamed: the list after joining asks.
+        update { _ = try? $0.renamePerson(mine.id, to: name) }
+        return nil
+    }
+
+    /// One yes for the list on this phone.
+    func acceptFamilyMatches(_ matches: [FamilyMatchSuggestion]) -> String? {
+        var book = vault.profiles
+        do { try FamilyMatch.accept(matches, in: &book) } catch { return FamilyWords.words(for: error) }
+        update { $0.profiles = book }
+        return nil
     }
 
     /// A child goes from every phone; an adult only by the organiser, and the keys change.

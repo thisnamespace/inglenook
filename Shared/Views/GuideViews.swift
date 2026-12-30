@@ -54,58 +54,6 @@ struct HiddenCalendarsNote: View {
     }
 }
 
-/// What was left of the set-up guide by someone it opened a first run for, calendars first. Each row
-/// says what tapping it does, "Switch on", and opens that source's own screen, which says what it
-/// reads, writes and sends before anything is switched on. It stays until the person puts it away.
-struct SetupSection: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        // An answered question isn't listed again, and with none left there is no list.
-        let left = SetupStep.toCarryOn(in: model.vault)
-        if !left.isEmpty {
-            Section {
-                ForEach(left) { step in
-                    let done = step.isDone(in: model.vault)
-                    NavigationLink {
-                        destination(step)
-                    } label: {
-                        // No circle to tick: it read as a to-do list. The last line is the action,
-                        // under the words at every text size, so the row keeps one layout.
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(done ? "\(step.title): \(step.status(in: model.vault))" : step.title)
-                            Text(step.line).font(.footnote).foregroundStyle(Brand.inkMuted)
-                            Text(step.actionLabel(in: model.vault))
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.tint)
-                                .padding(.top, 2)
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-                Button("Put this list away") {
-                    model.update { $0.app.setupHidden = true }
-                }
-            } header: {
-                Text("Start here")
-            } footer: {
-                FooterText(SetupStep.startHereFooter)
-            }
-            .lookRows()
-        }
-    }
-
-    @ViewBuilder
-    private func destination(_ step: SetupStep) -> some View {
-        switch step {
-        case .calendars: ConnectorView(manifest: ConnectorManifest.manifest(for: .calendar))
-        case .reminders: ConnectorView(manifest: ConnectorManifest.manifest(for: .reminders))
-        case .briefing: BriefingSettingsView()
-        case .brain: BrainSettingsView()
-        }
-    }
-}
-
 /// A link under a question in Ask to the screen of Inglenook's own that does what it asks for.
 /// Plain code picks it from the question's words, so it shows whichever brain answers.
 struct AskShortcutRow: View {
@@ -125,20 +73,5 @@ struct AskShortcutRow: View {
                 }
             }
         }
-    }
-}
-
-/// The set-up guide as the sheet it is, for a shot and for a test.
-struct SetUpGuideShot: View {
-    @State private var showing = false
-
-    var body: some View {
-        FindSettingView()
-            .task {
-                // A sheet opened as the tabs appear is sometimes dropped.
-                try? await Task.sleep(for: .seconds(0.7))
-                showing = true
-            }
-            .sheet(isPresented: $showing) { OnboardingView().talksInFront() }
     }
 }

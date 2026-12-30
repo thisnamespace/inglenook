@@ -40,7 +40,8 @@ struct SpokenAtHomeView: View {
                 if model.vault.homeLink == nil {
                     NoticeRow("This phone isn't linked to a home.")
                 } else if !model.vault.isAnAdultsPhone {
-                    NoticeRow("This is only for an adult's own phone. Say whose phone this is in Settings, People.")
+                    NoticeRow("This is only for an adult's own phone. Say which one is you.")
+                    WhoYouAreRows(adultsOnly: true)
                 } else {
                     Toggle("Keep what's asked aloud at home", isOn: Binding(get: { spoken.isOn }, set: { on in Task { await model.setSpokenAtHome(on) } }))
                     if spoken.isOn {

@@ -47,6 +47,7 @@ extension AppModel {
         update { vault in
             guard let index = vault.profiles.people.firstIndex(where: { $0.id == id }) else { return }
             vault.profiles.people[index].stage = stage
+            vault.profiles.people[index].stageIsGuessed = nil
         }
         return true
     }

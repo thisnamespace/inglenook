@@ -28,7 +28,7 @@ struct ConnectionsView: View {
             switch self {
             case .apple: "Read on this device, through iOS. Messages, Mail, Event invites and Shortcuts only hand over something for you to send."
             case .own: "Kept in Inglenook's vault on this device."
-            case .beyond: "Each reaches only the places its screen names, and sends only what it says: your own Home Assistant, Gmail, Open Food Facts, Open Library, Apple Maps, Transport for London, National Rail, well-known companies' own sites for their logos, your own Apple Watch, or the AI you chose."
+            case .beyond: "Each reaches only the places its screen names, and sends only what it says: your own Home Assistant, Gmail, Open Food Facts, Open Library, Apple Maps, Transport for London, National Rail, well-known companies' own sites for their logos, your own Apple Watch, your family's own iCloud space where you've joined one, or the AI you chose."
             case .later: "Planned for a later version. Nothing is read or sent."
             }
         }
@@ -46,15 +46,21 @@ struct ConnectionsView: View {
 
     var body: some View {
         Form {
+            if !model.offeredConnections.isEmpty {
+                Section {
+                    NavigationLink { ConnectSeveralView() } label: {
+                        SettingsRow("Switch on several", systemImage: "checklist.checked", tint: .accentColor)
+                    }
+                    .accessibilityIdentifier("connect-several")
+                } footer: {
+                    FooterText("Tick what you'd like, and iOS asks about each, one after the other.")
+                }
+                .lookRows()
+            }
             ForEach(Kind.allCases, id: \.self) { group in
-                // The link with the home isn't named at all while this build hides it.
+                // The links with the home and the other adult aren't named at all while this build hides them.
                 // Nor is Company logos where the app came with them, unless it was switched on before.
-                let sources = ConnectorManifest.all.filter { Self.group(of: $0) == group && (![.homeLink, .homeControl, .homeAbilities].contains($0.id) || HomeLink.isShown) }
-                    .filter { $0.id != .companyLogos || model.offersLogoDownload || model.vault.companyLogosOn }
-                    // Only an iPhone has a watch.
-                    .filter { $0.id != .watch || AppModel.offersWatch }
-                    // A child is never offered it.
-                    .filter { $0.id != .placeLogos || model.offersPlaceLogos }
+                let sources = ConnectorManifest.all.filter { Self.group(of: $0) == group && Self.isListed($0.id, model: model) }
                 if !sources.isEmpty {
                     Section {
                         ForEach(sources) { manifest in
@@ -94,9 +100,26 @@ struct ConnectionsView: View {
         return manifest.label(for: model.vault.policy.grant(for: manifest.id).access)
     }
 
+    /// Whether a source has a row here, and in Find a setting. One this build doesn't have isn't named at all.
+    static func isListed(_ id: ConnectorID, model: AppModel) -> Bool {
+        switch id {
+        case .homeLink, .homeControl, .homeAbilities: HomeLink.isShown
+        case .family: MultiDevice.allows(.family, switchedOn: true)
+        // Its switch is Settings, Your devices, where a build has it.
+        case .ownDevices: false
+        case .companyLogos: model.offersLogoDownload || model.vault.companyLogosOn
+        // Only an iPhone has a watch.
+        case .watch: AppModel.offersWatch
+        // A child is never offered it.
+        case .placeLogos: model.offersPlaceLogos
+        default: true
+        }
+    }
+
     private static func group(of manifest: ConnectorManifest) -> Kind {
         // Listed only where it can be linked, so never as coming later.
         if [.homeLink, .homeControl, .homeAbilities].contains(manifest.id) { return .beyond }
+        if manifest.id == .family { return .beyond }
         if manifest.status == .planned { return .later }
         // A source with a host, or that reaches the user's own network, goes off the device.
         if !manifest.hosts.isEmpty || manifest.userSuppliedHost { return .beyond }
@@ -385,7 +408,7 @@ struct SettingsView: View {
                     .id(SettingsScreen.help.row)
                     // Every screen, whether or not it is on this page.
                     NavigationLink("Find a setting") { FindSettingView() }
-                    // Who is in the family, what shows while locked and the rest, a question to a screen, as it is set now.
+                    // The one set-up: what to have a hand with, then what Inglenook may use.
                     Button("Set-up guide") { showGuide = true }
                     // The version, and the notices for the voice model and its dictionaries.
                     NavigationLink("About") { AboutView() }
@@ -474,8 +497,7 @@ struct SettingsView: View {
             // Test mode only: "-InglenookOpenSettings sent" opens that screen for a screenshot.
             .opensAskedSettingsScreen()
             .navigationTitle("Settings")
-            .sheet(isPresented: $showGuide) { OnboardingView().talksInFront() }
-            .onChange(of: model.reopenSetUp, initial: true) { _, reopens in if reopens { showGuide = true } }
+            .sheet(isPresented: $showGuide) { WhatIUseView().talksInFront() }
             // An alert, not a confirmation dialog: on an iPhone the dialog opened as a popover with
             // no Cancel, its arrow at the row above (simulator check, 28 Dec 2026). The way out of
             // erasing everything should be a button.
@@ -571,7 +593,7 @@ struct BrainSettingsView: View {
             SpendingLinkSection()
 
             // No card here of what the brain gives and risks: the two footers above say it, and the
-            // card repeated them (design pass, round 2). The set-up guide still shows it.
+            // card repeated them (design pass, round 2).
 
             if !brain.kind.runsOnAppleModels {
                 Section {
@@ -1111,7 +1133,7 @@ struct ConnectorView: View {
 
             if manifest.id == .profiles {
                 Section {
-                    NavigationLink("People and profiles") { PeopleView() }
+                    NavigationLink("People") { PeopleView() }
                     HowThisWorksLink(paragraphs: [
                         "At Ages and interests, a cloud brain sees each person as a label such as Child B, 9, with their likes, dislikes, food, access needs and memberships, and every allergy, because a suggestion that ignores one is worse than none.",
                         "Names and notes go only to Claude, ChatGPT or Gemini on your own key, and only at Everything.",
@@ -1198,11 +1220,12 @@ struct ConnectorView: View {
 
             if (manifest.id == .calendar || manifest.id == .reminders) && grant.access > .off {
                 Section {
-                    NavigationLink("Shared outside the family") { SharedWithOthersView(lists: manifest.id == .reminders) }
+                    NavigationLink("Whose each is, and who shares it") { CalendarsAndListsView() }
+                        .accessibilityIdentifier("source-calendars")
                 } footer: {
                     FooterText(manifest.id == .reminders
                                ? "iOS doesn't tell Inglenook which lists you share. Mark any that people outside the family add to, and the brain will ask before acting on what's in them."
-                               : "Invitations and subscribed calendars are treated this way already. Mark any other calendar that people outside the family add to.")
+                               : "Invitations and subscribed calendars are treated as shared already. Mark any other calendar that people outside the family add to.")
                 }
                 .lookRows()
                 if manifest.id == .calendar {
@@ -1347,123 +1370,6 @@ struct HiddenCalendarsSection: View {
             }
             .lookRows()
         }
-    }
-}
-
-/// The calendars or reminder lists people outside the family add to. iOS has no way to tell an
-/// app which are shared, so the user marks them. What is in a marked one counts as someone
-/// else's words: when the brain is shown any of it, every change it proposes waits for a tap.
-struct SharedWithOthersView: View {
-    @Environment(AppModel.self) private var model
-    /// Reminder lists, or calendars.
-    let lists: Bool
-
-    var body: some View {
-        let all = model.sources.calendars().filter { $0.title.hasSuffix(" (reminders)") == lists }
-        Form {
-            if all.isEmpty {
-                Text(lists ? "There are no reminder lists to show." : "There are no calendars to show.")
-            }
-            Section {
-                ForEach(all) { item in
-                    Toggle(isOn: Binding(
-                        get: { model.vault.sharedWithOthers.contains(item.id) },
-                        set: { on in
-                            model.update { vault in
-                                if on { vault.sharedWithOthers.insert(item.id) } else { vault.sharedWithOthers.remove(item.id) }
-                            }
-                        })) {
-                        VStack(alignment: .leading) {
-                            Text(item.title)
-                            Text(item.account).font(.footnote).foregroundStyle(Brand.inkMuted)
-                        }
-                    }
-                }
-            } footer: {
-                FooterText("Turn on each one that someone outside your family can add to. Inglenook still reads it. When the brain is shown anything from it, each change the brain proposes waits for your Confirm, whatever you chose under Allow and tell me.")
-            }
-            .lookRows()
-        }
-        .pushedTitle("Shared outside the family")
-        .lookPage()
-    }
-}
-
-struct PeopleView: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let calendars = model.sources.calendars()
-        Form {
-            Section {
-                if calendars.isEmpty {
-                    NoticeRow("Turn on Calendars or Reminders in Settings, Connections first.")
-                }
-                ForEach(calendars) { calendar in
-                    TextField(calendar.title, text: Binding(
-                        get: { model.vault.personTags[calendar.id] ?? "" },
-                        set: { name in
-                            model.update { vault in
-                                let trimmed = name.trimmingCharacters(in: .whitespaces)
-                                vault.personTags[calendar.id] = trimmed.isEmpty ? nil : trimmed
-                            }
-                        // Upright, so a long calendar name's prompt wraps at large text instead of
-                        // being cut off (the iPad mini audit, 22 Dec 2026).
-                        }), prompt: Text("Who is \(calendar.title) for?"), axis: .vertical)
-                }
-            } header: {
-                SectionHeader("Calendars and lists")
-            } footer: {
-                TipText("Type a family member's name next to each calendar or list. Clashes and briefings use these names.")
-            }
-            .lookRows()
-
-            OwnerSection()
-            ProfilesSection()
-            DaysOutSection()
-
-            Section {
-                NavigationLink {
-                    OnlyMeView()
-                } label: {
-                    ValueRow("Only me", value: "\(model.vault.onlyMe.calendars.count + model.vault.onlyMe.marks.count)")
-                }
-                NavigationLink {
-                    VisitorsView()
-                } label: {
-                    ValueRow("People who visit", value: "\(model.vault.visitors.people.count)")
-                }
-                NavigationLink {
-                    GiftsView()
-                } label: {
-                    ValueRow("Gift ideas, only for you", value: "\(model.vault.gifts.ideas.count)")
-                }
-                WishListsLink()
-                NavigationLink { BooksView() } label: {
-                    ValueRow("My books", value: !model.vault.booksAreYours || !model.booksOpen ? "Off" : "\(model.vault.books.books.count)")
-                }
-                NavigationLink {
-                    StarsSettingsView()
-                } label: {
-                    ValueRow("Chore stars", value: model.vault.stars.on ? "On" : "Off")
-                }
-                NavigationLink {
-                    AimsView()
-                } label: {
-                    ValueRow("Family aims", value: "\(model.vault.aims.aims.count)")
-                }
-                if model.mayKeepFirsts {
-                    NavigationLink("Firsts and questions") { FirstsView() }
-                    NavigationLink("Stories") { StoriesView() }
-                    NavigationLink { NextWeekSettingsView() } label: { ValueRow("One question a week", value: model.vault.nextWeek.isOn ? "On" : "Off") }
-                }
-            }
-            .lookRows()
-        }
-        .navigationTitle("People")
-        // Names feed the briefing, so bring the widget and notifications up to date.
-        .onDisappear { Task { await model.refresh() } }
-        .lookPage()
     }
 }
 
@@ -1616,13 +1522,15 @@ struct BriefingSettingsView: View {
     }
 
     private func explanation(for level: BriefingLevel) -> String {
+        // What the level risks ends it, as it does wherever a choice is offered.
+        let risk = " " + ChoiceNote.briefing(level).risk
         switch level {
         case .off:
-            return "Off: no briefing, and the widget and Siri show nothing. \(PrivacyLines.briefingOff)"
+            return "Off: no briefing, and the widget and Siri show nothing. \(PrivacyLines.briefingOff)" + risk
         case .summary:
-            return "Counts only, such as \u{201C}3 events, 1 clash\u{201D}. No titles or names are kept or shown outside the lock."
+            return "Counts only, such as \u{201C}3 events, 1 clash\u{201D}. No titles or names are kept or shown outside the lock." + risk
         case .details:
-            return "Titles, times and names show in the notification and on the widget, and Siri reads them out, without unlocking Inglenook. iOS holds the next 7 mornings' notifications until they're due. Your iPhone's own lock still applies."
+            return "Titles, times and names show in the notification and on the widget, and Siri reads them out, without unlocking Inglenook. iOS holds the next 7 mornings' notifications until they're due. Your iPhone's own lock still applies." + risk
         }
     }
 }

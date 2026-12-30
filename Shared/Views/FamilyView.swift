@@ -80,6 +80,8 @@ private struct FamilyStartSection: View {
     @Environment(AppModel.self) private var model
     @Binding var problem: String?
     @State private var name = ""
+    /// Which one in People this is, when nobody has said yet.
+    @State private var me: FamilyProfile.ID?
     @State private var colour: FamilyColour = .teal
     @State private var working = false
 
@@ -87,9 +89,9 @@ private struct FamilyStartSection: View {
         Group {
             if model.familyActivity.invite != nil {
                 Section {
-                    TextField("Your name", text: $name)
+                    nameRows
                     Button("Join the family") {
-                        Task { await run { await model.joinFamily(name: name, deviceName: deviceName) } }
+                        Task { await run { await model.joinFamily(name: trimmed, deviceName: deviceName) } }
                     }
                     .disabled(trimmed.isEmpty || working)
                 } header: {
@@ -101,10 +103,10 @@ private struct FamilyStartSection: View {
             } else {
                 FamilyPasteInviteSection(problem: $problem)
                 Section {
-                    TextField("Your name", text: $name)
+                    nameRows
                     FamilyColourPicker(colour: $colour)
                     Button("Start a family") {
-                        Task { await run { await model.startFamily(name: name, colour: colour, deviceName: deviceName) } }
+                        Task { await run { await model.startFamily(name: trimmed, colour: colour, deviceName: deviceName) } }
                     }
                     .disabled(trimmed.isEmpty || working)
                 } header: {
@@ -115,15 +117,33 @@ private struct FamilyStartSection: View {
                 .lookRows()
             }
         }
-        .onAppear { if name.isEmpty { name = model.vault.profiles.ownerProfile?.name ?? "" } }
+        // "Me" is only what Inglenook called an empty page, so it is never the family's name for anyone.
+        .onAppear { if name.isEmpty { name = model.vault.chosenOwner?.name ?? "" } }
     }
 
-    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    /// Someone in People already is picked, and only somebody new is typed.
+    @ViewBuilder private var nameRows: some View {
+        let people = model.vault.chosenOwner == nil ? model.vault.ownerChoices : []
+        if !people.isEmpty {
+            Picker("Which one are you?", selection: $me) {
+                Text("Someone else").tag(FamilyProfile.ID?.none)
+                ForEach(people) { Text($0.name).tag(FamilyProfile.ID?.some($0.id)) }
+            }
+            .tint(Brand.inkMuted)
+        }
+        if people.isEmpty || me == nil { TextField("Your name", text: $name) }
+    }
+
+    private var trimmed: String {
+        if let me, let person = model.vault.profiles.profile(me) { return person.name }
+        return name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
     private var deviceName: String { "\(trimmed)'s \(AppModel.familyDeviceKind)" }
 
     private func run(_ step: () async -> String?) async {
         working = true
-        problem = await step()
+        problem = await model.sayWhoIAm(me, named: trimmed)
+        if problem == nil { problem = await step() }
         working = false
     }
 }
@@ -209,7 +229,8 @@ private struct FamilyMemberSections: View {
     @State private var ready: FamilyInvite?
     #endif
     @State private var childName = ""
-    @State private var childColour: FamilyColour = .pink
+    /// Children in People, and people on the list to match, whose tick was taken off.
+    @State private var leftOut: Set<UUID> = []
     @State private var removing: FamilyMember?
     @State private var confirmingLeave = false
     @State private var confirmingKeys = false
@@ -289,15 +310,26 @@ private struct FamilyMemberSections: View {
                     }
                 }
             }
-            TextField("Child's name", text: $childName)
-            FamilyColourPicker(colour: $childColour)
-            Button("Add child") {
+            // The children in People already, by name, and a field for one who isn't.
+            let children = model.familyChildrenToOffer
+            ForEach(children) { child in
+                TickRow(title: child.name, line: "In People on this phone", isOn: !leftOut.contains(child.id)) { flip(child.id) }
+                    .accessibilityIdentifier("family-child-\(child.name)")
+            }
+            let chosen = children.filter { !leftOut.contains($0.id) }
+            if !chosen.isEmpty {
+                Button(chosen.count == 1 ? "Add \(chosen[0].name)" : "Add \(chosen.count) children") {
+                    Task { problem = await model.addFamilyChildren(chosen.map(\.id)) }
+                }
+                .accessibilityIdentifier("family-add-children")
+            }
+            AddRow(children.isEmpty ? "Child's name" : "Another child's name", text: $childName, addLabel: "Add child") {
+                let name = childName
                 Task {
-                    problem = await model.addFamilyChild(name: childName, colour: childColour)
+                    problem = await model.addFamilyChild(name: name)
                     if problem == nil { childName = "" }
                 }
             }
-            .disabled(childName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         } header: {
             SectionHeader("People")
         } footer: {
@@ -317,6 +349,10 @@ private struct FamilyMemberSections: View {
         }
     }
 
+    private func flip(_ id: UUID) {
+        if leftOut.contains(id) { leftOut.remove(id) } else { leftOut.insert(id) }
+    }
+
     private func mayRemove(_ member: FamilyMember) -> Bool {
         guard member.id != replica?.memberID else { return false }
         return member.role == .child || replica?.isOrganiser == true
@@ -325,24 +361,31 @@ private struct FamilyMemberSections: View {
     // MARK: Who is who on this phone
 
     @ViewBuilder private var matches: some View {
-        let open = model.familyMatches.filter { if case .linked = $0.proposal { false } else { true } }
+        let open = FamilyMatch.toAnswer(model.familyMatches, profiles: model.vault.profiles)
+        let chosen = open.together.filter { !leftOut.contains($0.member.id) }
         let children = replica?.children ?? []
         let notes = FamilyAllergies.notes(children: children, profiles: model.vault.profiles)
-        if !open.isEmpty || !notes.isEmpty {
+        if !open.together.isEmpty || !open.singly.isEmpty || !notes.isEmpty {
             Section {
-                ForEach(open) { suggestion in
+                // One list, all ticked, and one yes. Nobody is linked until it is tapped.
+                ForEach(open.together) { suggestion in
+                    TickRow(title: suggestion.member.name, line: here(suggestion), isOn: !leftOut.contains(suggestion.member.id)) { flip(suggestion.member.id) }
+                        .accessibilityIdentifier("family-match-\(suggestion.member.name)")
+                }
+                if !chosen.isEmpty {
+                    Button(chosen.count == 1 ? "Yes, that's right" : "Yes to all \(chosen.count)") { problem = model.acceptFamilyMatches(chosen) }
+                        .accessibilityIdentifier("family-match-all")
+                }
+                // Only where a name could be more than one person here.
+                ForEach(open.singly) { suggestion in
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(suggestion.question).fixedSize(horizontal: false, vertical: true)
-                        switch suggestion.proposal {
-                        case .same(let profile):
-                            Button("Yes, the same person") { problem = model.linkFamilyMember(suggestion.member, to: profile) }
+                        Text("Who is \(suggestion.member.name) in the family?").fixedSize(horizontal: false, vertical: true)
+                        ForEach(FamilyMatch.alike(suggestion.member, in: model.vault.profiles)) { person in
+                            Button("\(person.name), \(person.stage.label.lowercased())") { problem = model.linkFamilyMember(suggestion.member, to: person.id) }
                                 .buttonStyle(.bordered)
-                        case .add:
-                            Button("Add to People") { problem = model.addFamilyMemberToPeople(suggestion.member) }
-                                .buttonStyle(.bordered)
-                        case .linked:
-                            EmptyView()
                         }
+                        Button("Someone else, to add") { problem = model.addFamilyMemberToPeople(suggestion.member) }
+                            .buttonStyle(.bordered)
                     }
                 }
                 ForEach(notes, id: \.self) { NoticeRow($0, kind: .warning) }
@@ -353,6 +396,11 @@ private struct FamilyMemberSections: View {
             }
             .lookRows()
         }
+    }
+
+    private func here(_ suggestion: FamilyMatchSuggestion) -> String {
+        guard case .same(let id) = suggestion.proposal, let person = model.vault.profiles.profile(id) else { return "Not on this phone yet, so added to People" }
+        return id == model.vault.profiles.owner ? "You, on this phone" : "The same as \(person.name) on this phone"
     }
 
     // MARK: Invite

@@ -4,8 +4,14 @@ import InglenookCore
 /// What this person has a hand with (`WhatIUse`): the short set-up's answers, saying it in words, and one offer when
 /// something out of sight is asked about. It only ever changes what shows here. Plain code, with no brain (rule 12).
 extension AppModel {
+    /// Past the list of what Inglenook may use, whatever was ticked. Nothing on it is asked about again.
+    func passConnections(_ list: [ConnectorID]) {
+        update { $0.passConnections(list, refused: connecting.outcome?.refused ?? []) }
+    }
+
     /// The end of the short set-up, on a first run or later.
     func finishWhatIUse() {
+        connecting.outcome = nil
         update {
             $0.whatIUse.finish()
             $0.app.setupHidden = true
@@ -15,15 +21,17 @@ extension AppModel {
     /// Puts things on Home. What they need to read is asked about under the answer, and never switched on by this. The
     /// buttons that go with them are, and the answer says so.
     func addToWhatIUse(_ areas: [HelpArea], in turn: Exchange.ID?) -> String {
-        let use = vault.whatIUse
+        let before = vault.whatIUse
         var supports: [ExtraSupportFeature] = []
         update { supports = $0.addToWhatIUse(areas) }
         let added = HelpWords.added(areas, switchingOn: supports)
-        let needed = Set(areas.flatMap(\.needs)).contains { vault.policy.grant(for: $0).access == .off }
-        guard needed, use != vault.whatIUse else { return added }
-        update { $0.whatIUse.askWhatIsNeeded() }
+        // Only what nobody has answered about: a source left off before isn't asked about again.
+        var use = vault.whatIUse
+        use.askWhatIsNeeded(vault.policy)
+        guard use != vault.whatIUse, before != vault.whatIUse else { return added }
+        update { $0.whatIUse = use }
         helpTurn = turn.map { HelpTurn(turn: $0, opens: true) }
-        return added + " There's something to say yes to first. The button is on the screen."
+        return added + " There's something to switch on first. The button is on the screen."
     }
 
     // MARK: In the conversation
@@ -114,6 +122,15 @@ enum WhatIUseSeed {
             return WhatIUse(Set(arguments[flag + 1].split(separator: ",").compactMap { HelpArea(rawValue: String($0)) }))
         }
         var use = WhatIUse()
+        // "-InglenookSetUpAt connect" is a first run on its second page, and "done" its last with nothing switched on.
+        if let flag = arguments.firstIndex(of: "-InglenookSetUpAt"), flag + 1 < arguments.count {
+            use.begin()
+            use.tick(.days, true)
+            use.tick(.remembering, true)
+            use.confirm()
+            if arguments[flag + 1] == "done" { use.answered(list: ConnectionRun.offered) }
+            return use
+        }
         if !arguments.contains("-InglenookOfferUse") { use.skip() }
         return use
     }

@@ -279,7 +279,6 @@ struct HomeDayView: View {
         case .nextWeek: HomeCards { NextWeekHomeSection(now: now) }
         case .statement: HomeCards { StatementReminderSection() }
         case .hiddenCalendars: HomeCards { HiddenCalendarsNote() }
-        case .startHere: HomeCards { SetupSection() }
         case .extraSupport: HomeCards { if !model.extraSupport.asked { ExtraSupportQuestion() } }
         }
     }

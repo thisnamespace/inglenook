@@ -513,10 +513,8 @@ struct TodayView: View {
     /// Today itself, in the order it is needed: what waits for you, the day's events, what is
     /// still to do, support, then Around the house.
     @ViewBuilder private var todaySections: some View {
-        SetupSection()
-
-        // Never asked: the choice comes first, since without it Today has no days to show. It is
-        // the same choice the set-up guide offers, in place (`SwitchOnInPlace.swift`).
+        // Never asked: the choice comes first, since without it Today has no days to show
+        // (`SwitchOnInPlace.swift`).
         if !calendarOn, model.vault.whyOff(.calendar) != .chosen {
             Section {
                 SourceOffRows(id: .calendar, brief: true)
