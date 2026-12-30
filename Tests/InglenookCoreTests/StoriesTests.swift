@@ -562,7 +562,7 @@ struct StoriesTests {
         }
         for path in ["Shared/Model/AppModel+Stories.swift", "Shared/Views/StoriesViews.swift", "Shared/Views/StoryBookViews.swift", naming] {
             let source = try OutsideClearingSourceTests.source(path)
-            for word in ["GuardedHTTP", "InlineAsk", "ask(asked", "PrivateCloud", "remember(question", "UNUserNotification"] { #expect(!source.contains(word), "\(path): \(word)") }
+            for word in ["GuardedHTTP", "InlineAsk", "ask(asked", "PrivateCloud", "remember(id", "UNUserNotification"] { #expect(!source.contains(word), "\(path): \(word)") }
         }
         // Only what `StoryNaming` allows is shown to it, and what comes back is checked.
         let model = try OutsideClearingSourceTests.source("Shared/Model/AppModel+Stories.swift")

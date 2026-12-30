@@ -87,6 +87,16 @@ struct RepositoryRulesTests {
         }
     }
 
+    /// A copy is taken in at one place, once `mayRestore` has agreed.
+    @Test func aCopyIsTakenInOnlyAfterAsking() throws {
+        let backup = "Shared/Model/AppModel+Backup.swift"
+        let files = try Self.swiftFiles(in: ["Shared"])
+        let source = files.first { $0.path.hasSuffix(backup) }?.source ?? ""
+        let asks = try #require(source.range(of: "guard await mayRestore(copy) else")), takes = try #require(source.range(of: ".restoring(copy)"))
+        #expect(asks.lowerBound < takes.lowerBound)
+        for file in files where !file.path.hasSuffix(backup) { #expect(!file.source.contains("$0.restoring("), "\(file.path)") }
+    }
+
     /// Apple has one model on the device and one on its servers. Everything said to stay on the device
     /// names the first, in one place, and the second is used only by the brain the user has to choose.
     @Test func whatStaysOnTheDeviceNamesApplesOnDeviceModel() throws {

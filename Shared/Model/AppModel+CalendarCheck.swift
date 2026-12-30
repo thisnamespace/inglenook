@@ -26,7 +26,7 @@ extension AppModel {
               vault.policy.allows(.read, on: .calendar), !systemRefusesCalendars else { return false }
         let mark = openMark
         var library = await sources.tidyLibrary(now: now)
-        guard stillOpen(mark) else { return true }
+        guard stillOpen(mark), isHere(id) else { return true }
         let span = question.span(now: now, calendar: calendar)
         var found = events(from: span.start, to: span.end)
         #if DEBUG
@@ -46,7 +46,7 @@ extension AppModel {
         let words = CalendarCheckAnswer.words(question, check, now: now, calendar: calendar)
         answer(id, reply: words, web: nil, plainly: true, calendarCheck: CalendarCheckTurn(question: question, check: check))
         // As for a question about the day: a cloud brain may see less of the calendar than this says (rule 8).
-        if brain(for: .ask).kind == .onDevice { remember(question: text, reply: words, for: .onDevice) }
+        if brain(for: .ask).kind == .onDevice { remember(id, question: text, reply: words, for: .onDevice) }
         // Nothing that is only yours is said to the room.
         let heard = spoken || vault.readAnswersAloud ? look(found.filter { !vault.onlyMe.isPrivate($0) }) : check
         offerToHide(spoken ? heard.doubled : check.doubled, question: question, after: id)

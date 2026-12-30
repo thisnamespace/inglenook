@@ -381,7 +381,9 @@ struct ProfileEditor: View {
 
             Section {
                 Button("Delete profile", role: .destructive) { confirmDelete = true }
-                    .disabled(asking)
+                    .disabled(asking || model.whyProfileStays(profileID) != nil)
+            } footer: {
+                if let why = model.whyProfileStays(profileID) { FooterText(why) }
             }
             .lookRows()
         }

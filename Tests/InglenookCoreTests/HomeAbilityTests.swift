@@ -591,7 +591,7 @@ struct HomeAbilityTests {
         #expect(chooser.contains("OnDeviceModel.session(") && !chooser.contains("GuardedHTTP") && !chooser.contains("PrivateCloud"))
         // An answer in the conversation is marked to stay, so it isn't kept with it, told to a brain later or handed on.
         let app = try #require(try RepositoryRulesTests.swiftFiles(in: ["Shared/Model"]).first { $0.path.hasSuffix("AppModel+HomeAbilities.swift") }).source
-        #expect(app.contains("answer(id, reply: words, web: nil, plainly: true)\n        keepHere(id)") && !app.contains("remember(question:"))
+        #expect(app.contains("answer(id, reply: words, web: nil, plainly: true)\n        keepHere(id)") && !app.contains("remember(id"))
         for word in ["Notification", "WidgetCenter", "saveNow", "UserDefaults"] { #expect(!app.contains(word), "\(word)") }
     }
 

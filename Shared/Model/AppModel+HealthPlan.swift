@@ -223,6 +223,8 @@ extension AppModel {
             guard planOn, PlanQuestion.reads(text), let review = await planReview() else { return false }
             words = review.summary(vault.healthPlan, activityOn: activityOn, weightOn: weightOn)
         }
+        // The conversation it was asked in has ended meanwhile.
+        guard isHere(id) else { return true }
         // The question that follows may be "And yesterday?", which is about steps: this one is about the week.
         answer(id, reply: words, web: nil, plainly: true, movement: MovementQuestion(about: .both, span: .week))
         if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice, plainly: true) }

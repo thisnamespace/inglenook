@@ -343,7 +343,7 @@ struct FirstsTests {
         // And the code that keeps them asks no brain and sends nothing.
         for path in ["Shared/Model/AppModel+Firsts.swift", "Shared/Views/FirstsViews.swift", "Shared/Views/PlainPaper.swift"] {
             let source = try OutsideClearingSourceTests.source(path)
-            for word in ["GuardedHTTP", "InlineAsk", "ask(asked", "OnDeviceBrain", "remember(question", "UNUserNotification"] { #expect(!source.contains(word), "\(path): \(word)") }
+            for word in ["GuardedHTTP", "InlineAsk", "ask(asked", "OnDeviceBrain", "remember(id", "UNUserNotification"] { #expect(!source.contains(word), "\(path): \(word)") }
         }
     }
 

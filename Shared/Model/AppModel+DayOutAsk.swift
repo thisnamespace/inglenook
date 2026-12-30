@@ -27,9 +27,16 @@ extension AppModel {
             return true
         }
         guard daysOutOn, question.isBig(calendar: calendar), !dayOuts.isLooking else { return false }
+        let isPrivate = privateChat != nil
         await planDaysOut(OutingPlan(going: going, start: question.time.start, end: question.time.end, travel: vault.profiles.travel,
                                      budget: dayOutBudget, weather: weather(on: question.time.start)))
         guard state == .unlocked else { return true }
+        // The conversation it was asked in has ended meanwhile. What was found for a private one goes too.
+        guard isHere(id) else {
+            if isPrivate { dayOuts = DayOutSession(look: dayOuts.look + 1) }
+            return true
+        }
+        dayOuts.isPrivate = isPrivate
         if let problem = dayOuts.problem {
             tellDayOut(problem, in: id, spoken: spoken)
         } else if let first = dayOuts.days.first {
@@ -106,6 +113,7 @@ extension AppModel {
         findSomethingSmall(size, going: going, start: start, end: end)
         // Too wet or cold for outside: home it is.
         if dayOuts.small.isEmpty, size != .home { findSomethingSmall(.home, going: going, start: start, end: end) }
+        dayOuts.isPrivate = privateChat != nil
         guard !dayOuts.small.isEmpty else { return tellDayOut("Nothing I know of fits that. Try a longer time.", in: id, spoken: spoken) }
         offerSmall(at: 0, in: id, spoken: spoken)
     }

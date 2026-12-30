@@ -212,6 +212,57 @@ struct JustMeAsideTests {
         #expect(phone.ownerChange(deleting: Self.sam.id) == .nothing)
     }
 
+    /// Your profile deleted, what you marked Just me is out of sight for whoever is next, and Undo brings it back.
+    @Test func deletingYourOwnProfilePutsYoursAside() throws {
+        let whole = try Self.samsPhone()
+        var phone = whole
+        let gone = phone.profiles.remove(Self.sam.id)
+        let removed = try #require(gone)
+        phone.settleDeletedOwner()
+        #expect(phone.profiles.owner == nil && Self.read(phone) == Self.shared)
+        var undone = phone
+        undone.restoreProfile(removed)
+        #expect(undone.profiles.owner == Self.sam.id && Self.read(undone) == Self.read(whole) && undone.justMeAside.isEmpty)
+        // The new "Me", and then Robin, see none of it.
+        phone.profiles.ensureOwner(now: Self.now)
+        phone.chooseOwner(Self.robin.id)
+        #expect(Self.read(phone) == Self.shared && phone.justMeAside.map { $0.person } == [nil])
+        // With nobody deleted it changes nothing.
+        var same = whole
+        same.settleDeletedOwner()
+        #expect(same == whole)
+    }
+
+    @Test func aProfileStaysWhileItsJustMeThingsAreKept() throws {
+        var phone = try Self.samsPhone()
+        phone.chooseOwner(Self.robin.id)
+        #expect(phone.ownerChange(deleting: Self.sam.id) == .keptAside && phone.ownerChange(deleting: Self.ella.id) == .nothing)
+        phone.deleteJustMeAside()
+        #expect(phone.ownerChange(deleting: Self.sam.id) == .nothing)
+        #expect(OwnerChange.staysWords("Sam").contains("Sam"))
+    }
+
+    @Test func aCopyThatChangesWhoYouAreAsksFirst() throws {
+        // A new phone takes any copy.
+        var new = Vault.fresh
+        new.profiles.ensureOwner(now: Self.now)
+        let sams = try Self.samsPhone().forAnotherDevice()
+        #expect(new.ownerChange(restoring: sams) == .free)
+        // Your own copy leaves you as you are.
+        var ellas = Self.freshPhone()
+        ellas.chooseOwner(Self.ella.id)
+        #expect(ellas.ownerChange(restoring: ellas.forAnotherDevice()) == .nothing)
+        // One without you in it, and one that has you as an adult.
+        #expect(ellas.ownerChange(restoring: Vault.fresh) == .asksOwner)
+        var older = ellas.forAnotherDevice()
+        let index = try #require(older.profiles.people.firstIndex { $0.id == Self.ella.id })
+        older.profiles.people[index].stage = .adult
+        #expect(ellas.ownerChange(restoring: older) == .asksOwner)
+        // What is marked Just me here would be replaced.
+        let own = try Self.samsPhone()
+        #expect(own.ownerChange(restoring: own.forAnotherDevice()) == .asksOwner)
+    }
+
     @Test func makingYourselfAnAdultOrAChildAsksFirst() throws {
         var phone = Self.freshPhone()
         let me = try #require(phone.profiles.owner)
@@ -230,7 +281,7 @@ struct JustMeAsideTests {
 
     @Test func whatItAsksReadsPlainly() {
         for words in [OwnerChange.reason, OwnerChange.claimReason, OwnerChange.deleteReason, OwnerChange.deleteProfileReason, OwnerChange.stageReason,
-                      OwnerChange.asksFirst, OwnerChange.refused] {
+                      OwnerChange.asksFirst, OwnerChange.refused, OwnerChange.restoreReason, OwnerChange.copyLine, OwnerChange.staysWords("Sam")] {
             #expect(!words.isEmpty && !words.contains("\u{2014}"))
         }
         #expect(OwnerChange.refused.contains("nothing has changed"))

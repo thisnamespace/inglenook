@@ -40,6 +40,8 @@ struct DayOutSession {
     var place = 0
     /// Goes up with each look, so an answer to an older one is dropped.
     var look = 0
+    /// Asked for in a private chat, so it goes with it, and a price check on it leaves no words in the Sent log.
+    var isPrivate = false
 }
 
 extension AppModel {
@@ -179,7 +181,7 @@ extension AppModel {
         let ask = brain(for: .ask), kind = ask.kind, mark = openMark
         let name = WebSearch.searcher(kind) ?? kind.name, now = Date()
         // A day planned in a private chat: the Sent log lists the search without its words.
-        let isPrivate = privateChat != nil && exchanges.contains { $0.id == dayOuts.turn }
+        let isPrivate = dayOuts.isPrivate
         let words = DayOutPrices.words(for: day.place.name, on: day.times.arrive, calendar: .current)
         // `ownWords` false: the name is Apple's words, so any amount in it comes out.
         let search: CleanSearch

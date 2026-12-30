@@ -46,6 +46,7 @@ extension AppModel {
         guard state == .unlocked else {
             return ("Inglenook locked before the copy was read, so nothing was changed. Unlock and try again.", false)
         }
+        guard await mayRestore(copy) else { return (OwnerChange.refused, false) }
         update { $0 = $0.restoring(copy) }
         // iOS's own permissions don't travel. Each source the copy had on asks iOS here, and is
         // switched off again if iOS says no. Capture makes this device its own inbox key.
