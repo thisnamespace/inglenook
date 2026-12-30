@@ -133,7 +133,7 @@ struct SetUpGuideShot: View {
     @State private var showing = false
 
     var body: some View {
-        FindSettingView()
+        HelpSettingsView()
             .task {
                 // A sheet opened as the tabs appear is sometimes dropped.
                 try? await Task.sleep(for: .seconds(0.7))

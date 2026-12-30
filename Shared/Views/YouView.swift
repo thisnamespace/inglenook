@@ -46,6 +46,7 @@ struct YouView: View {
                     .lookRows()
                 }
             }
+            .lookPage()
             .navigationTitle(MainPlace.you.title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -62,7 +63,6 @@ struct YouView: View {
             }
             // Test mode only: "-InglenookOpenSettings look" opens that page here, for a screenshot.
             .opensAskedScreen(in: .you)
-            .lookPage()
         }
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 560)

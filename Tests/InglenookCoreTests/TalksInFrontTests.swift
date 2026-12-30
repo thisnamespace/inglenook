@@ -27,8 +27,6 @@ import Testing
         "AimViews.swift": 1, "HomeLinkViews.swift": 1,
         // The distress card, over the question about next week.
         "NextWeekViews.swift": 1,
-        // The Board as a screen locks Inglenook, so no conversation carries on behind it.
-        "DockedBoardSettingsView.swift": 1,
         // Not a sheet at all: the sums for a plate.
         "HealthMealViews.swift": 1,
     ]

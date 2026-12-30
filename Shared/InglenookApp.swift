@@ -381,7 +381,7 @@ private struct WindowTabs: View {
     @Environment(AppModel.self) private var model
     @State private var window: WindowTab
     @State private var findRequest = 0
-
+    /// Test mode only: where "-InglenookOpenTab" asked to begin.
     private let start: StartingPlace?
 
     init(opening tab: AppTab, start: StartingPlace?) {
@@ -397,9 +397,9 @@ private struct WindowTabs: View {
         if IntentInbox.shared.pendingAsk == nil { IntentInbox.shared.pendingAsk = .onlyOpens }
     }
 
-    var body: some View {
-        // A tab bar on iPhone; a sidebar on iPad and Mac. One bar to ask or tell Inglenook sits above the tabs on
-        // every one of them, and on the pages inside them (`asksFromHere`). Home has it from the same place.
+    /// A tab bar on iPhone; a sidebar on iPad and Mac. One bar to ask or tell Inglenook sits above the tabs on
+    /// every one of them, and on the pages inside them (`asksFromHere`). Home has it from the same place.
+    private var tabs: some View {
         TabView(selection: selection) {
             Tab(AppTab.today.title, systemImage: "house", value: AppTab.today) {
                 ConversationHomeView().onDisappear { model.homeControl.stopFollowing() }
@@ -424,6 +424,10 @@ private struct WindowTabs: View {
         }
         .environment(\.openTab, OpenTabAction(window: window))
         .environment(\.openYou, OpenYouAction(window: window))
+    }
+
+    var body: some View {
+        tabs
         // The model keeps the tab last in front, for after a lock and for the kept place.
         .onChange(of: window.selected, initial: true) { _, tab in
             if model.selectedTab != tab { model.selectedTab = tab }

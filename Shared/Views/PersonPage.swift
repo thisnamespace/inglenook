@@ -58,6 +58,7 @@ struct PersonPage: View {
                 .lookRows()
             }
         }
+        .lookPage()
         .navigationTitle(person.name)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -71,7 +72,6 @@ struct PersonPage: View {
                     .accessibilityIdentifier("person-edit")
             }
         }
-        .lookPage()
     }
 
     // MARK: Rows
