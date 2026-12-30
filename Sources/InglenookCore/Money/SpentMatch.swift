@@ -60,7 +60,7 @@ public struct SpentMaybe: Sendable, Hashable, Identifiable {
 
     /// "£23.10 at Marks and Spencer on 3 Dec, and M&S SIMPLY FOOD on 4 Dec."
     public var text: String {
-        "\(spent.amountText) at \(spent.placeName) on \(MonthBreakdown.dayText(spent.day)), and \(line.payee) on \(MonthBreakdown.dayText(line.day)) on \(line.account)'s statement."
+        "\(spent.amountText) at \(spent.placeName) on \(MonthBreakdown.dayText(spent.day)), and \(PlaceName.shown(line.payee)) on \(MonthBreakdown.dayText(line.day)) on \(line.account)'s statement."
     }
 }
 
@@ -238,6 +238,21 @@ extension PaymentBook {
     /// saved as it was spent. A month kept before each payment was has only its totals.
     public func showsEach(in month: MoneyMonth, kept: MoneyMonths) -> Bool {
         months.contains(month) || kept.parts(in: month).isEmpty && spent.contains { $0.pence != 0 && month.contains($0.day) }
+    }
+
+    /// Accounts whose totals for a month are kept without their payments: from before the money lock was on, or after
+    /// every payment was deleted. The payments aren't anywhere, so only their statements can bring them back.
+    public func withoutPayments(in month: MoneyMonth, kept: MoneyMonths) -> [String] {
+        let theirs = Dictionary(grouping: payments.filter { month.contains($0.day) }) { $0.account.lowercased() }
+        // Days with no total had nothing on them to look into.
+        return MoneyMonths.names(kept.parts(in: month).filter { part in
+            !part.totals.isEmpty && !(theirs[part.account.lowercased()] ?? []).contains { (part.first...part.last).contains($0.day.day) }
+        })
+    }
+
+    /// Whether every payment of a month and of the one before is here, so more or less between them means something.
+    public func hasEach(in month: MoneyMonth, kept: MoneyMonths) -> Bool {
+        withoutPayments(in: month, kept: kept).isEmpty && withoutPayments(in: month.previous, kept: kept).isEmpty
     }
 
     /// What kind of place one is counted under, and nil when its name says nothing to go by.

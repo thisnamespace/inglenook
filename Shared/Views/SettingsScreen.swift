@@ -16,6 +16,7 @@ import SwiftUI
 ///   `chores` (Pip's), `daysout`, `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
 ///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `findpictures` and `fixcollection` (their sheets over the first collection, with "-InglenookSeedPictures", see `CollectionJobSeed`), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlist` and `wish` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed, `maildates` and `mailcleanup` (with "-InglenookSeedMail"), `dockedboard` (iPad), `whatwehave`, `plandinners` (both with "-InglenookSeedPantry"), `aims`, `aim` (the first, with "-InglenookSeedAims"), `newaim` (the form), `stepstogether` (with "-InglenookSeedSteps"). Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
+/// - `money`, and `statement` (Read a bank statement, with three read)
 /// - `savepayments` (Save payments as you spend) and `spent` (Not on a statement yet), with "-InglenookSeedSpent" (`SpentSeed`)
 enum SettingsScreen: Hashable {
     case brain, connections, skills
@@ -34,6 +35,9 @@ enum SettingsScreen: Hashable {
     case stepsTogether
     /// Where you could save, with "-InglenookSeedBills" and "-InglenookSeedMonths".
     case savings
+    /// Money's own screen, with the same or with nothing. `statement` is Read a bank statement over it, with an invented
+    /// card's three months read; add "-InglenookSeedSpent" for the money lock, on and open.
+    case money, statement
     case savePayments, spent
     /// Choosing a picture for a place, with "-InglenookSeedSpent".
     case placeLook
@@ -62,6 +66,8 @@ enum SettingsScreen: Hashable {
         case "bills": self = .bills
         case "months": self = .months
         case "savings": self = .savings
+        case "money": self = .money
+        case "statement": self = .statement
         case "savepayments": self = .savePayments
         case "spent": self = .spent
         case "placelook": self = .placeLook
@@ -165,6 +171,8 @@ enum SettingsScreen: Hashable {
         case .bills: BillsView()
         case .months: MoneyMonthsView()
         case .savings: MoneySavingsView()
+        case .money: MoneyView()
+        case .statement: StatementScreen()
         case .savePayments: SavePaymentsView()
         case .spent: SpentPaymentsView()
         case .placeLook: PlaceLookPicker(name: "Coffee cart", place: "coffee cart", category: .eatingOut)
@@ -223,6 +231,23 @@ enum SettingsScreen: Hashable {
         case .homeControl: HomeControlView()
         case .homeAutomations: HomeAutomationsView()
         }
+    }
+}
+
+/// Read a bank statement over Money, as the sheet it is, with statements in it already.
+private struct StatementScreen: View {
+    @Environment(AppModel.self) private var model
+    @State private var showing = false
+    var body: some View {
+        MoneyView()
+            #if DEBUG
+            .task {
+                // A sheet opened as the tabs appear is sometimes dropped.
+                try? await Task.sleep(for: .seconds(0.7))
+                showing = true
+            }
+            .sheet(isPresented: $showing) { StatementView(bills: model.spendingBills, reading: MoneyMonthsSeed.sparrow(now: Date())).talksInFront() }
+            #endif
     }
 }
 

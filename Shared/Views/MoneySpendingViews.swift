@@ -11,6 +11,9 @@ struct SpendingSections: View {
     let book: PaymentBook
     let kept: MoneyMonths
     let bills: [DueItem]
+    let open: (MoneyDoor) -> Void
+    /// Accounts that have only their totals this month, so nothing of theirs is here.
+    var without: [String] = []
     /// Whether this month and the one before have the same accounts and days in, so more or less means something.
     var compares = true
     @State private var worked: Worked?
@@ -33,7 +36,7 @@ struct SpendingSections: View {
         Group {
             if let worked {
                 planned(worked)
-                groups(worked)
+                if !worked.spending.groups.isEmpty { groups(worked) }
                 if !worked.spending.unplannedPlaces.isEmpty { unplanned(worked) }
             } else {
                 Section { ProgressView("Adding up") }.lookRows()
@@ -58,6 +61,7 @@ struct SpendingSections: View {
         return Section {
             Text(split.text)
             ProgressView(value: split.share).accessibilityHidden(true)
+            if !without.isEmpty { NoticeRow("Without \(without.formatted()), so this isn't the whole month.") }
             if worked.spending.unnamedRegulars > 0 {
                 NoticeRow("\(MoneyText.pounds(worked.spending.unnamedRegulars)) of that is Direct Debits and standing orders that aren't in Bills yet. Say what they are when you read a statement, and they count as planned.")
             }
@@ -72,7 +76,7 @@ struct SpendingSections: View {
     private func groups(_ worked: Worked) -> some View {
         Section {
             ForEach(worked.spending.groups) { group in
-                NavigationLink { SpendingGroupView(month: month, groupID: group.id) } label: {
+                MoneyDoorRow { open(.group(month, group.id)) } label: {
                     Marked(PlaceFace(group.group)) {
                         SpendingRow(name: group.group.label, pence: group.pence, before: compares ? group.before : nil, split: group.split)
                     }
@@ -90,7 +94,7 @@ struct SpendingSections: View {
     private func unplanned(_ worked: Worked) -> some View {
         Section {
             ForEach(worked.spending.unplannedPlaces) { place in
-                NavigationLink { SpendingPlaceView(month: month, start: place) } label: {
+                MoneyDoorRow { open(.place(month, place)) } label: {
                     Marked(PlaceFace(place)) { ValueRow(place.name, value: place.text) }
                 }
             }
@@ -101,19 +105,28 @@ struct SpendingSections: View {
     }
 }
 
-/// Said under a month with only its totals.
+/// Said on a month with only its totals, or only some accounts' payments. Totals kept before the money lock was on
+/// have no payments anywhere, so the statements are the only place to get them, and the way to read one is here.
 struct SpendingOffer: View {
     @Environment(AppModel.self) private var model
+    /// Those with only their totals, when others have their payments. Empty for all of them.
+    var accounts: [String] = []
+    let read: () -> Void
 
     var body: some View {
         Section {
             if model.moneyLockIsOn {
-                Text("Only this month's totals are kept. Read its statements again to look into each payment.")
+                Text(accounts.isEmpty ? "Only this month's totals are kept, and not its payments. Read its statements again to look into each payment."
+                    : "Only the totals are kept for \(accounts.formatted()) this month. Read \(accounts.count == 1 ? "its statement" : "their statements") again to look into each payment.")
+                    .accessibilityIdentifier("money-read-again")
+                ReadStatementRows(read: read)
             } else {
                 NavigationLink("Set up the money lock to keep each payment") { MoneyLockView() }
             }
         } footer: {
-            FooterText("Then you can go from food to a shop to each payment, and see what was planned, in any month.")
+            FooterText(model.moneyLockIsOn
+                ? "Give the account the same name as before. Its payments are added, and nothing is counted twice."
+                : "Then you can go from food to a shop to each payment, and see what was planned, in any month.")
         }
         .lookRows()
     }
@@ -133,7 +146,7 @@ private struct SpendingRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            ValueRow(name, value: (pence < 0 ? "-" : "") + MoneyText.pounds(pence))
+            ValueRow(name, value: MoneyText.net(pence))
             if split.total > 0 { Text(split.text).font(.footnote).foregroundStyle(Color.primary) }
             if let change { Text(change).font(.footnote).foregroundStyle(Brand.inkMuted) }
         }
@@ -177,9 +190,13 @@ struct SpendingGroupView: View {
     let month: MoneyMonth
     let groupID: SpendingMonth.Group.ID
     @State private var worked: SpendingSections.Worked?
+    @State private var door: MoneyDoor?
 
     var body: some View {
-        page.modifier(LiveSpending(month: month, worked: $worked))
+        page
+            .modifier(LiveSpending(month: month, worked: $worked))
+            .navigationDestination(item: $door) { $0.destination }
+            .coversMoney()
     }
 
     @ViewBuilder private var page: some View {
@@ -188,14 +205,15 @@ struct SpendingGroupView: View {
         } else if worked != nil {
             List { Section { Text("Nothing is here this month now.") }.lookRows() }.lookPage()
         } else {
-            ProgressView("Adding up")
+            ProgressView("Adding up").frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
     /// As on the month's page: "less than the month before" only when the two have the same accounts and days in.
     private var compares: Bool {
         guard let kept = model.moneyMonths else { return false }
-        return MoneyMonthPage(kept, month: month, today: StatementDay(Date(), calendar: .current), soFar: model.spentSoFar).isLikeForLike
+        return model.keptPayments?.hasEach(in: month, kept: kept) == true
+            && MoneyMonthPage(kept, month: month, today: StatementDay(Date(), calendar: .current), soFar: model.spentSoFar).isLikeForLike
     }
 
     private func list(_ group: SpendingMonth.Group, _ worked: SpendingSections.Worked) -> some View {
@@ -205,14 +223,14 @@ struct SpendingGroupView: View {
             ForEach(group.kinds) { kind in
                 Section {
                     ForEach(kind.places) { place in
-                        NavigationLink { SpendingPlaceView(month: month, start: place) } label: {
-                    Marked(PlaceFace(place)) { ValueRow(place.name, value: place.text) }
-                }
+                        MoneyDoorRow { door = .place(month, place) } label: {
+                            Marked(PlaceFace(place)) { ValueRow(place.name, value: place.text) }
+                        }
                     }
                 } header: {
                     // With a budget, what was set beside what went (30 Dec 2026: the £400 showed nowhere here).
                     Marked(PlaceFace(kind.category)) {
-                        SectionHeader("\(kind.category.label), \(MoneyText.pounds(kind.pence))"
+                        SectionHeader("\(kind.category.label), \(MoneyText.net(kind.pence))"
                             + (model.moneyMonths?.budget(kind.category).map { " of \(MoneyText.pounds($0))" } ?? ""))
                     }
                 }
@@ -241,9 +259,10 @@ struct SpendingPlaceView: View {
 
     var body: some View {
         Group {
-            if let worked { page(worked) } else { ProgressView("Adding up") }
+            if let worked { page(worked) } else { ProgressView("Adding up").frame(maxWidth: .infinity, maxHeight: .infinity) }
         }
         .modifier(LiveSpending(month: month, worked: $worked))
+        .coversMoney()
     }
 
     private func page(_ worked: SpendingSections.Worked) -> some View {
@@ -253,7 +272,7 @@ struct SpendingPlaceView: View {
             Section {
                 ForEach(worked.spending.payments(to: place)) { payment in
                     VStack(alignment: .leading, spacing: 2) {
-                        ValueRow(MoneyText.day(payment.day), value: MoneyText.payment(payment.pence))
+                        ValueRow(MoneyText.day(payment.day), value: MoneyText.payment(payment.pence, from: place.category))
                         if let account = payment.origin.account { Text(account).font(.footnote).foregroundStyle(Brand.inkMuted) }
                         if payment.origin.isSpent { Text("Not on a statement yet").font(.footnote).foregroundStyle(Brand.inkMuted) }
                         if let note = worked.notes[payment.id] { Text(note).font(.footnote).foregroundStyle(Color.primary) }
@@ -277,9 +296,7 @@ struct SpendingPlaceView: View {
             .lookRows()
             if history.count > 1 {
                 Section {
-                    ForEach(history, id: \.month) { one in
-                        ValueRow(one.month.label, value: MoneyText.pounds(one.pence) + (one.times == 1 ? ", once" : ", \(one.times) times"))
-                    }
+                    ForEach(history) { ValueRow($0.month.label, value: $0.text) }
                 } header: {
                     SectionHeader("Each month")
                 }

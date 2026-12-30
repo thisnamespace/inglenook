@@ -170,10 +170,12 @@ struct HostRow: View {
     }
 }
 
-/// A label and an address, such as a Home Assistant's, on one line. A long address is shortened in
-/// the middle rather than wrapped, since iOS hyphenated one like a word at the largest text sizes
+/// A label and an address, such as a Home Assistant's. Side by side they are on one line, with a long
+/// address shortened in the middle: iOS hyphenated one like a word when it wrapped
 /// ("homeassistant.loc-al:8123"), which reads as a different address (Michael, 27 Dec 2026: never
-/// split a word with a hyphen). VoiceOver hears it whole, and the row leads to a screen with all of it.
+/// split a word with a hyphen). At the largest text sizes it wraps at a dot instead, whole, since
+/// little was left of one cut in the middle (30 Dec 2026). VoiceOver hears it whole, and the row
+/// leads to a screen with all of it.
 struct AddressRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var widthClass
@@ -193,7 +195,9 @@ struct AddressRow: View {
                 if typeSize.isAccessibilitySize, widthClass == .compact {
                     VStack(alignment: .leading) {
                         Text(label)
-                        shortened
+                        Text(address.addressesKeptWhole)
+                            .foregroundStyle(Brand.inkMuted)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 } else {

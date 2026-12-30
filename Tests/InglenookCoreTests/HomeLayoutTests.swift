@@ -166,7 +166,7 @@ struct HomeLayoutTests {
         #expect(home.isShown(.visitors) && home.isShown(.checkIns) && home.isShown(.week))
         // The week, first of all, is first. Visitors are under the to-dos, wherever those went.
         #expect(home.parts.prefix(6) == [.week, .checkIns, .toDos, .visitors, .aims, .today])
-        #expect(home.shown.suffix(6) == [.bills, .chores, .daysOut, .collections, .gifts, .support])
+        #expect(home.shown.suffix(7) == [.bills, .money, .chores, .daysOut, .collections, .gifts, .support])
         #expect(Set(home.parts).count == HomePart.allCases.count)
     }
 
@@ -204,7 +204,7 @@ struct HomeLayoutTests {
 
     @Test("In one column: the parts in order, what is asked now and then after the to-dos, the tiles together")
     func oneColumn() {
-        let tiles: [HomePart] = [.meals, .shopping, .bills, .chores, .daysOut, .collections, .gifts]
+        let tiles: [HomePart] = [.meals, .shopping, .bills, .money, .chores, .daysOut, .collections, .gifts]
         #expect(HomeLayout.standard.blocks(drawn: full) == [
             .part(.week), .part(.checkIns), .part(.today), .part(.coming), .part(.toDos), .asides, .part(.visitors), .part(.aims), .part(.movement),
             .tiles(0, tiles, headed: true), .part(.support),
@@ -217,7 +217,7 @@ struct HomeLayoutTests {
         home.move(.shopping, to: 0)
         let blocks = home.blocks(drawn: full)
         #expect(blocks.first == .tiles(0, [.shopping], headed: false))
-        #expect(blocks.contains(.tiles(1, [.meals, .bills, .chores, .daysOut, .collections, .gifts], headed: true)))
+        #expect(blocks.contains(.tiles(1, [.meals, .bills, .money, .chores, .daysOut, .collections, .gifts], headed: true)))
         // A part with nothing to show doesn't part two tiles.
         home.move(.meals, to: 2)
         #expect(home.shown.prefix(3) == [.shopping, .week, .meals])

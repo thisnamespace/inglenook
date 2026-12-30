@@ -68,6 +68,9 @@ extension AppModel {
         return moneyOpen.map { $0.store.months ?? .empty }
     }
 
+    /// Whether anything about months is kept, or may be behind the lock, for home's Money card. Never a figure.
+    var keepsMoney: Bool { moneyLockIsOn || !vault.moneyMonths.isEmpty }
+
     /// Changes them where they are kept: the locked store with the money lock on, or else the vault. Changes
     /// nothing while money is locked, or when the change or the save fails.
     @discardableResult
@@ -230,11 +233,23 @@ extension AppModel {
         if waiting?.hasPaymentsWaiting == true { update { $0.moneyLock?.clearPaymentsWaiting() } }
         try? saveMoneyAttempts(StoreAttempts())
         moneyCloses?.cancel()
+        if isUITest { testMoney.openings += 1 }
+        let staysOpen = moneyStaysOpen
         moneyCloses = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(MoneyLock.staysOpen))
+            try? await Task.sleep(for: .seconds(staysOpen))
             guard !Task.isCancelled else { return }
             self?.closeMoney()
         }
+    }
+
+    /// "-InglenookMoneyCloses 12": the first time money opens in a UI test, it locks itself after that many seconds.
+    private var moneyStaysOpen: TimeInterval {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if isUITest, testMoney.openings == 1, let flag = arguments.firstIndex(of: "-InglenookMoneyCloses"), flag + 1 < arguments.count,
+           let seconds = TimeInterval(arguments[flag + 1]) { return seconds }
+        #endif
+        return MoneyLock.staysOpen
     }
 
     /// Locks it now. Its key and every amount leave memory.
@@ -400,6 +415,8 @@ extension AppModel {
         var file: Data?
         var device: Data?
         var attempts = StoreAttempts()
+        /// How often money has been opened, for a test in which it locks itself once.
+        var openings = 0
     }
 
     private var moneyKeychain: StoreKeychain { StoreKeychain(store: .money) }

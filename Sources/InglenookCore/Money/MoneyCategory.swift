@@ -51,7 +51,8 @@ public enum MoneyCategory: String, Sendable, Hashable, CaseIterable, Identifiabl
 /// well-known places (`KnownPlaces`); never anything learned from the family.
 public enum PayeeRules {
     /// Goes up when the same payee may be guessed differently, so months kept before are added up again (`MoneyStore.addUpWithNewRules`).
-    static let version = 1
+    /// 2: a refund is sorted with the place it came from.
+    static let version = 2
 
     static let words: [(MoneyCategory, [String])] = [
         (.groceries, ["corner shop", "supermarket", "grocer", "greengrocer", "butcher", "baker", "bakery", "farm shop", "market", "food hall",

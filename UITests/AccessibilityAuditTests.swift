@@ -1975,6 +1975,36 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Money's own screen full and with nothing in, a statement being read, and the same once money has locked itself.
+    @MainActor
+    func testMoneysOwnScreenPassesTheAudit() throws {
+        var findings: [String] = []
+        for (screen, seed, name) in [("money", ["-InglenookSeedBills", "-InglenookSeedMonths"], "Money"), ("money", [], "Money, empty"),
+                                     ("statement", ["-InglenookSeedSpent"], "A statement"),
+                                     ("statement", ["-InglenookSeedSpent", "-InglenookMoneyCloses", "4"], "A statement, covered")] as [(String, [String], String)] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookOpenSettings", screen] + seed
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                if screen == "statement" {
+                    XCTAssertTrue(app.navigationBars["Bank statement"].waitForExistence(timeout: 10), "\(name) didn't open.")
+                    if seed.contains("-InglenookMoneyCloses") {
+                        XCTAssertTrue(app.buttons["money-cover-unlock"].firstMatch.waitForExistence(timeout: 15), "Nothing covers the statement.")
+                    }
+                } else {
+                    if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                    closeSidebarOverContent(app)
+                }
+                settle(app)
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Payments as you spend: the switch before anything is set up, off and on, what isn't on a statement yet with
     /// some and with none, and the month they count in, at both sizes.
     @MainActor

@@ -8,38 +8,57 @@ struct MoneySavingsView: View {
     @Environment(AppModel.self) private var model
     @State private var sheet: MoneySheet?
     @State private var problem: String?
-
-    private var bills: [DueItem] {
-        model.remindersOn ? DueRules.items(in: model.ticks.listed(model.reminders, now: Date()), extras: model.billNotes) : []
-    }
+    @State private var reading = false
+    @State private var adding: BillForm.Subject?
+    @State private var door: MoneyDoor?
 
     var body: some View {
         let today = StatementDay(Date(), calendar: .current)
         List {
             if model.moneyLockIsOn { MoneyLockedSection(sheet: $sheet) }
             if let kept = model.moneyMonths {
-                let items = bills
+                let items = model.spendingBills
                 let ideas = Savings.fromBills(items) + Savings.fromMonths(kept, today: today)
                 let subscriptions = items.filter { $0.kind == .subscription }
                 if ideas.isEmpty, subscriptions.isEmpty, kept.months.isEmpty {
                     Section {
                         EmptyState(title: "Nothing to go on yet", systemImage: "magnifyingglass",
-                                   message: "Read a bank or card statement in Bills and renewals. Inglenook asks what the regular payments are, and adds up the rest a month at a time.")
+                                   message: "Read a bank or card statement. Inglenook asks what the regular payments are, and adds up the rest a month at a time.")
+                        starting
                     }
                     .lookRows()
                 }
                 if !ideas.isEmpty { worthALook(ideas) }
                 if !subscriptions.isEmpty { using(subscriptions, total: SubscriptionReview.total(items)) }
-                let paid = items.filter { [.bill, .subscription, .insurance].contains($0.kind) && $0.extras.use != .unused }
+                let paid = items.filter { [.bill, .subscription, .insurance].contains($0.kind) && $0.extras.use != .unused && DealSearch.hasDeals($0) }
                 if !paid.isEmpty { deals(paid) }
                 let habits = MoneyHabits.lines(kept, today: today)
                 if !habits.isEmpty { usual(habits) }
                 if !kept.months.isEmpty { monthByMonth(kept, today: today) }
+                // Some bills, and no statement yet: this is what more to look at would come from.
+                if kept.months.isEmpty, !ideas.isEmpty || !subscriptions.isEmpty {
+                    Section { starting } footer: {
+                        FooterText("Keep a statement's totals and this also shows fees, what is usual for you, and each month side by side.")
+                    }
+                    .lookRows()
+                }
             }
         }
         .pushedTitle("Where you could save")
         .moneySheet($sheet)
+        .navigationDestination(item: $door) { $0.destination }
+        .sheet(isPresented: $reading) { StatementView(bills: model.spendingBills).talksInFront() }
+        .sheet(item: $adding) { BillForm(subject: $0).talksInFront() }
         .lookPage()
+    }
+
+    /// The two ways to put something in.
+    @ViewBuilder private var starting: some View {
+        ReadStatementRows { reading = true }
+        if model.canWriteReminders {
+            Button("Add a bill or subscription", systemImage: "plus") { adding = BillForm.Subject() }
+                .accessibilityIdentifier("savings-add")
+        }
     }
 
     private func worthALook(_ ideas: [SavingIdea]) -> some View {
@@ -96,14 +115,14 @@ struct MoneySavingsView: View {
     private func deals(_ paid: [DueItem]) -> some View {
         Section {
             ForEach(paid) { item in
-                NavigationLink { DealLookView(item: item) } label: {
+                MoneyDoorRow { door = .deal(item) } label: {
                     Marked(PlaceFace(item)) { Text(item.title) }
                 }
             }
         } header: {
             SectionHeader("Look for a better deal")
         } footer: {
-            FooterText("Your AI searches the web for the kind of thing it is. You see the words before they go, and what you pay is never in them.")
+            FooterText("Your AI searches the web for the kind of thing it is. You see the words before they go, and what you pay is never in them. Bills with nobody else to buy from, such as council tax, aren't listed.")
         }
         .lookRows()
     }
@@ -114,9 +133,9 @@ struct MoneySavingsView: View {
         return Section {
             if let average = Savings.average(kept, today: today) { Text(average) }
             ForEach(pages.reversed(), id: \.month) { page in
-                NavigationLink { MoneyMonthsView(month: page.month) } label: {
+                MoneyDoorRow { door = .month(page.month) } label: {
                     VStack(alignment: .leading, spacing: 6) {
-                        ValueRow(page.month.label + (page.isSoFar ? ", so far" : ""), value: MoneyText.pounds(max(page.spent, 0)))
+                        ValueRow(page.month.label + (page.isSoFar ? ", so far" : ""), value: MoneyText.net(page.spent))
                         ProgressView(value: Double(max(page.spent, 0)), total: Double(most))
                             .accessibilityHidden(true)
                     }
@@ -154,17 +173,17 @@ struct RegularPaymentsSection: View {
                 ForEach(found) { regular in
                     Marked(PlaceFace(payee: regular.payee)) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(regular.payee)
+                            Text(regular.place)
                             Text(regular.text).foregroundStyle(Brand.inkMuted)
                         }
                     }
                     .accessibilityElement(children: .combine)
                     if model.canWriteReminders {
                         Button("Say what it is", systemImage: "square.and.pencil") { name(regular) }
-                            .accessibilityLabel("Say what \(regular.payee), \(regular.price.text), is")
+                            .accessibilityLabel("Say what \(regular.place), \(regular.price.text), is")
                     }
                     Button("It isn't regular", systemImage: "xmark.circle") { settle(regular) }
-                        .accessibilityLabel("\(regular.payee), \(regular.price.text), isn't regular")
+                        .accessibilityLabel("\(regular.place), \(regular.price.text), isn't regular")
                 }
                 AllowWritingRows(id: .reminders)
                 if let problem { NoticeRow(problem, kind: .problem) }

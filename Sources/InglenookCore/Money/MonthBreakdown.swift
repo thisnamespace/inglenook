@@ -42,7 +42,8 @@ public struct MonthBreakdown: Sendable, Hashable {
 
         /// "Food shopping: £312.40, 14 payments, £20.10 more than November 2026".
         public func text(previous: MoneyMonth) -> String {
-            var text = "\(category.label): \(Bills.money(pence)), \(count) \(count == 1 ? "payment" : "payments")"
+            // Only refunds: "0 payments" says nothing.
+            var text = "\(category.label): \(MoneyText.net(pence))" + (count == 0 ? "" : ", \(count) \(count == 1 ? "payment" : "payments")")
             if let before {
                 let change = pence - before
                 text += change == 0 ? ", the same as \(previous.label)"
@@ -59,7 +60,7 @@ public struct MonthBreakdown: Sendable, Hashable {
         public let after: Int
         public let day: StatementDay
         public var id: String { payee + "\(day)" }
-        public var text: String { "\(payee) went up from \(Bills.money(before)) to \(Bills.money(after))." }
+        public var text: String { "\(PlaceName.shown(payee)) went up from \(Bills.money(before)) to \(Bills.money(after))." }
     }
 
     /// The same amount to the same payee twice within a few days: perhaps taken twice.
@@ -70,7 +71,7 @@ public struct MonthBreakdown: Sendable, Hashable {
         public let second: StatementDay
         public var id: String { payee + "\(first)\(second)" }
         public var text: String {
-            "\(payee) took \(Bills.money(pence)) twice, \(MonthBreakdown.dayText(first)) and \(MonthBreakdown.dayText(second)). Worth checking it wasn't taken twice by mistake."
+            "\(PlaceName.shown(payee)) took \(Bills.money(pence)) twice, \(MonthBreakdown.dayText(first)) and \(MonthBreakdown.dayText(second)). Worth checking it wasn't taken twice by mistake."
         }
     }
 
@@ -95,6 +96,12 @@ public struct MonthBreakdown: Sendable, Hashable {
     /// Payments that look like subscriptions and aren't in Bills.
     public let unlistedSubscriptions: [Payment]
     public let soFar: SoFar?
+
+    /// "£512.30 spent, £2,500 came in."
+    public var headline: String {
+        (spent < 0 ? "\(MoneyText.pounds(spent)) more came back than was spent" : "\(MoneyText.pounds(spent)) spent")
+            + (moneyIn == 0 ? "." : ", \(MoneyText.pounds(moneyIn)) came in.")
+    }
 
     /// Each month the payments touch, oldest first.
     public static func months(in payments: [Payment]) -> [MoneyMonth] {
@@ -235,8 +242,14 @@ public enum MoneyText {
     /// "£1,234.56", "£12": always above zero.
     public static func pounds(_ pence: Int) -> String { Bills.money(abs(pence)) }
 
-    /// "£12.40 out", "£2.40 in".
-    public static func payment(_ pence: Int) -> String { pounds(pence) + (pence < 0 ? " out" : " in") }
+    /// What was spent, or that it came back: "£12", "£4.50 came back".
+    public static func net(_ pence: Int) -> String { pounds(pence) + (pence < 0 ? " came back" : "") }
+
+    /// "£12.40 out", "£2.40 in", and "£2.40 refunded" for money back from somewhere it is spent.
+    public static func payment(_ pence: Int, from category: MoneyCategory? = nil) -> String {
+        let isRefund = category.map { $0.isSpending && $0 != .fees } ?? false
+        return pounds(pence) + (pence < 0 ? " out" : isRefund ? " refunded" : " in")
+    }
 
     /// "2 Dec 2026".
     public static func day(_ day: StatementDay) -> String { MonthBreakdown.dayText(day) + " \(day.year)" }

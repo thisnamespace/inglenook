@@ -10,7 +10,7 @@ public enum HomePart: String, CaseIterable, Sendable, Hashable, Identifiable {
     // home arranged before there was one.
     case week, checkIns, today, coming, toDos, visitors, aims, movement
     // Around the house, a tile each, named as `HouseFeature` is.
-    case meals, shopping, bills, chores, daysOut, collections, gifts
+    case meals, shopping, bills, money, chores, daysOut, collections, gifts
     case support
 
     public var id: String { rawValue }
@@ -24,6 +24,7 @@ public enum HomePart: String, CaseIterable, Sendable, Hashable, Identifiable {
         case .meals: self = .meals
         case .shopping: self = .shopping
         case .bills: self = .bills
+        case .money: self = .money
         case .chores: self = .chores
         case .daysOut: self = .daysOut
         case .collections: self = .collections
@@ -42,7 +43,7 @@ public enum HomePart: String, CaseIterable, Sendable, Hashable, Identifiable {
         case .aims: "Family aims"
         case .movement: "Steps and standing"
         case .support: "Sit with me and Rough day"
-        case .meals, .shopping, .bills, .chores, .daysOut, .collections, .gifts: feature?.title ?? rawValue
+        case .meals, .shopping, .bills, .money, .chores, .daysOut, .collections, .gifts: feature?.title ?? rawValue
         }
     }
 
@@ -58,7 +59,7 @@ public enum HomePart: String, CaseIterable, Sendable, Hashable, Identifiable {
         case .aims: "Shows while you have an aim"
         case .movement: "Shows with steps or standing on"
         case .support: "Shows with Extra support on"
-        case .meals, .shopping, .bills, .chores, .daysOut, .collections, .gifts: "Shows once it has something in it"
+        case .meals, .shopping, .bills, .money, .chores, .daysOut, .collections, .gifts: "Shows once it has something in it"
         }
     }
 
@@ -75,6 +76,7 @@ extension HouseFeature {
         case .meals: "Plan a dinner"
         case .shopping: "Add something to buy"
         case .bills: "Add a bill or renewal"
+        case .money: "Read a bank statement"
         case .chores: "Set up stars"
         case .daysOut: "Find somewhere to go"
         case .collections: "Start a collection"
@@ -226,11 +228,11 @@ public struct HomeLayout: Codable, Sendable, Equatable {
     // MARK: Drawing
 
     /// The parts home draws now: those on it with something to show, the tiles kept there, and while no
-    /// tile has anything in it, the first four to start with.
+    /// tile has anything in it, four to start with.
     /// - Parameter something: every part with something to show, on home or not.
     public func drawn(with something: Set<HomePart>) -> Set<HomePart> {
         let isNew = !something.contains(where: \.isTile)
-        let starters: [HomePart] = isNew ? HouseFeature.allCases.prefix(4).map { HomePart($0) } : []
+        let starters: [HomePart] = isNew ? [.meals, .shopping, .bills, .chores] : []
         return Set(shown.filter { something.contains($0) || isPinned($0) || starters.contains($0) })
     }
 

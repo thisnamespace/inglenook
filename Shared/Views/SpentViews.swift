@@ -56,7 +56,7 @@ struct SavePaymentsView: View {
                     }
                     if needs.contains(.capture) {
                         Text("Capture must be on. A payment is sealed with Capture's key until you open Inglenook.")
-                        Button("Turn on Capture") { Task { await turnOnCapture() } }
+                        Button("Turn on Capture") { Task { await model.turnOnCapture() } }
                             .accessibilityIdentifier("save-payments-capture")
                     }
                     if needs.contains(.moneyOpen) {
@@ -74,7 +74,7 @@ struct SavePaymentsView: View {
             } header: {
                 SectionHeader("Make the automation")
             } footer: {
-                FooterText("Once is enough. Pay for something small, then open Inglenook: it's in Bills and renewals, Months and budgets. To stop, switch this off and delete the automation.")
+                FooterText("Once is enough. Pay for something small, then open Inglenook: it's in Money, Months and budgets. To stop, switch this off and delete the automation.")
             }
             .lookRows()
 
@@ -91,12 +91,6 @@ struct SavePaymentsView: View {
     private func set(_ on: Bool) {
         problem = nil
         do { try model.setSavingPayments(on) } catch { problem = error.localizedDescription }
-    }
-
-    private func turnOnCapture() async {
-        var grant = model.vault.policy.grant(for: .capture)
-        grant.access = .read
-        await model.setGrant(grant, for: .capture)
     }
 }
 
@@ -121,6 +115,7 @@ struct SavePaymentsLink: View {
 /// when there are none.
 struct SpentAsksSections: View {
     @Environment(AppModel.self) private var model
+    let open: (MoneyDoor) -> Void
     @State private var problem: String?
 
     var body: some View {
@@ -161,7 +156,7 @@ struct SpentAsksSections: View {
             }
             Section {
                 if !book.spent.isEmpty {
-                    NavigationLink { SpentPaymentsView() } label: { ValueRow("Not on a statement yet", value: "\(book.spent.count)") }
+                    MoneyDoorRow { open(.spent) } label: { ValueRow("Not on a statement yet", value: "\(book.spent.count)") }
                         .accessibilityIdentifier("money-spent")
                 }
                 if book.missed > 0 {
@@ -185,7 +180,7 @@ struct SpentAsksSections: View {
 /// "£12 at the butcher's", typed or dictated, and read by plain code.
 struct AddPaymentSection: View {
     @Environment(AppModel.self) private var model
-    @State private var words = ""
+    @Binding var words: String
     @State private var added: String?
     @State private var problem: String?
     @State private var there: String?
@@ -238,6 +233,7 @@ struct AddPaymentSection: View {
 struct SpentPaymentsView: View {
     @Environment(AppModel.self) private var model
     @State private var sheet: MoneySheet?
+    @State private var door: MoneyDoor?
     @State private var confirming = false
     @State private var problem: String?
 
@@ -253,7 +249,7 @@ struct SpentPaymentsView: View {
                                    message: "A payment saved as you spend, or added by hand, is here until a statement has it.")
                     }
                     ForEach(spent) { one in
-                        NavigationLink { SpentPaymentView(paymentID: one.id) } label: { SpentRow(one: one, category: kinds[one.id]) }
+                        MoneyDoorRow { door = .payment(one.id) } label: { SpentRow(one: one, category: kinds[one.id]) }
                     }
                     .onDelete { offsets in
                         let gone = offsets.map { spent[$0].id }
@@ -282,6 +278,7 @@ struct SpentPaymentsView: View {
         }
         .pushedTitle("Not on a statement yet")
         .moneySheet($sheet)
+        .navigationDestination(item: $door) { $0.destination }
         .lookPage()
     }
 
@@ -367,7 +364,7 @@ struct SpentPaymentView: View {
                 .lookRows()
             } else {
                 Section {
-                    NoticeRow(model.moneyIsLocked ? "Money is locked. Go back to unlock it." : "This payment isn't here any more.", kind: .warning)
+                    NoticeRow("This payment isn't here any more.", kind: .warning)
                 }
                 .lookRows()
             }
@@ -375,6 +372,7 @@ struct SpentPaymentView: View {
         .onAppear { note = model.keptPayments?.spent.first { $0.id == paymentID }?.note ?? "" }
         .pushedTitle("Payment")
         .lookPage()
+        .coversMoney()
     }
 
     private func choose(_ kind: MoneyCategory, for one: SpentPayment) {

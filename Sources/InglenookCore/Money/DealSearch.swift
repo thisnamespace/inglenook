@@ -21,6 +21,23 @@ public enum DealSearch {
         return "\(service) UK plans and prices, and cheaper alternatives"
     }
 
+    /// Whether there is anyone else to buy it from. Not a tax, a licence, a fine, school, childcare, rent or water,
+    /// which comes from whoever has the pipes: "Look for a better deal" on council tax could only find nothing.
+    public static func hasDeals(_ item: DueItem) -> Bool {
+        let names = [item.title, item.extras.service ?? "", item.extras.onStatement ?? ""].map { " " + SubscriptionReview.normalised($0) + " " }
+        func says(_ words: [String]) -> Bool { names.contains { name in words.contains { name.contains(" \($0) ") } } }
+        if item.kind == .insurance || says(["insurance"]) { return true }
+        // "Parking fine" and "Thames Water", and not "Fine Wine Club" or "Water cooler".
+        let ends = names.contains { name in ["fine", "fines", "water"].contains { name.hasSuffix(" \($0) ") } }
+        return !ends && !says(noDeals)
+    }
+
+    private static let noDeals = [
+        "tax", "taxes", "hmrc", "dvla", "tv licence", "tv license", "tv licensing", "council", "water bill", "water rates", "sewerage",
+        "school", "schools", "nursery", "childcare", "childminder", "child maintenance", "student loan", "university",
+        "penalty", "penalties", "pcn", "court", "rent", "ground rent", "service charge", "donation", "charity"
+    ]
+
     private static let known: [([String], String)] = [
         (["broadband", "internet", "fibre", "wifi"], "best value home broadband deals UK"),
         (["mobile", "sim", "phone"], "best value SIM only phone plans UK"),

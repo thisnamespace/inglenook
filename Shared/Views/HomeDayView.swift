@@ -128,7 +128,7 @@ struct HomeDayView: View {
         case .movement: if model.stepsOn || model.standingOn { HomeMovementCard().homeMenu(.movement) }
         case .support: hardDay
         // Each is drawn with the tiles beside it.
-        case .meals, .shopping, .bills, .chores, .daysOut, .collections, .gifts: EmptyView()
+        case .meals, .shopping, .bills, .money, .chores, .daysOut, .collections, .gifts: EmptyView()
         }
     }
 
@@ -404,7 +404,7 @@ struct HomeDayView: View {
             case .shopping: Button { show(.shoppingList) } label: { label }
             case .bills: Button { show(.bills) } label: { label }
             case .daysOut: Button { door.sheet = .daysOut } label: { label }
-            case .chores, .collections, .gifts:
+            case .money, .chores, .collections, .gifts:
                 NavigationLink {
                     if let only { CollectionView(collectionID: only.id) } else { feature.destination }
                 } label: { label }

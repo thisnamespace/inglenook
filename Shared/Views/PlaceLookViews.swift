@@ -26,7 +26,8 @@ struct PlaceLookSection: View {
                 Marked(PlaceFace(payee: payee, category: category)) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(name)
-                        if name != payee { Text(payee).font(.footnote).foregroundStyle(Brand.inkMuted) }
+                        // What the statement calls it, where that isn't the name.
+                        if name != PlaceName.shown(payee) { Text(PlaceName.shown(payee)).font(.footnote).foregroundStyle(Brand.inkMuted) }
                     }
                     .accessibilityElement(children: .combine)
                 }

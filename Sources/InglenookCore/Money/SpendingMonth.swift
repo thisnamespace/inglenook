@@ -55,6 +55,7 @@ public struct PlannedSplit: Sendable, Hashable {
 
     /// "£1,241 planned, £312 not."
     public var text: String {
+        if total == 0 { return "Nothing spent." }
         if unplanned == 0 { return "\(MoneyText.pounds(planned)), all planned." }
         if planned == 0 { return "\(MoneyText.pounds(unplanned)), none of it planned." }
         return "\(MoneyText.pounds(planned)) planned, \(MoneyText.pounds(unplanned)) not."
@@ -164,10 +165,24 @@ public struct SpendingMonth: Sendable {
     /// One place's payments in the month, newest first.
     public func payments(to place: PlaceTotal) -> [Payment] { payments.filter { PaymentKey.payee($0.payee) == place.key } }
 
+    /// What went to one place in one month.
+    public struct PlaceMonth: Sendable, Hashable, Identifiable {
+        public let month: MoneyMonth
+        /// Spent, with refunds taken off.
+        public let pence: Int
+        /// As `PlaceTotal.text` says it.
+        public let text: String
+        public var id: MoneyMonth { month }
+    }
+
     /// What went to one place in each month kept, newest first, for as long as there are any.
-    public static func history(of place: String, in all: [Payment]) -> [(month: MoneyMonth, pence: Int, times: Int)] {
+    public static func history(of place: String, in all: [Payment]) -> [PlaceMonth] {
         Dictionary(grouping: all.filter { PaymentKey.payee($0.payee) == place && $0.kind != .transfer }) { MoneyMonth($0.day) }
-            .map { month, theirs in (month, theirs.reduce(0) { $0 - $1.pence }, theirs.count { $0.pence < 0 }) }
-            .sorted { $0.0 > $1.0 }
+            .map { month, theirs in
+                let pence = theirs.reduce(0) { $0 - $1.pence }
+                return PlaceMonth(month: month, pence: pence, text: PlaceTotal.text(pence: pence, times: theirs.count { $0.pence < 0 },
+                                                                                    refunded: theirs.reduce(0) { $0 + max($1.pence, 0) }, isFee: theirs.contains { $0.kind == .fee }))
+            }
+            .sorted { $0.month > $1.month }
     }
 }

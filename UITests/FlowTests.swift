@@ -401,6 +401,46 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(all.waitForNonExistence(timeout: 5), "The totals are still listed after Delete all.")
     }
 
+    /// Money has a way in from Settings and from home, and says the latest month.
+    @MainActor
+    func testMoneyHasItsOwnWayIn() throws {
+        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedBills", "-InglenookSeedMonths"])
+        let tile = app.buttons["home-tile-money"].firstMatch
+        XCTAssertTrue(find(tile, swipes: 10), "Home has no Money card with a month kept.")
+        XCTAssertFalse(tile.label.contains("£"), "Home says an amount.")
+        snap("Money on home")
+        openSettings()
+        reach(app.buttons["Money"].firstMatch)
+        XCTAssertTrue(app.navigationBars["Money"].waitForExistence(timeout: 5), "Settings has no way into Money.")
+        XCTAssertTrue(app.buttons["money-latest"].firstMatch.label.contains("£"), "Money doesn't say the latest month.")
+        snap("Money")
+        // Capture is off, so reading a statement says what it needs, with the switch beside it.
+        reach(app.buttons["money-turn-on-capture"].firstMatch)
+        XCTAssertTrue(app.buttons["money-read-statement"].firstMatch.waitForExistence(timeout: 5), "Capture didn't come on there.")
+        XCTAssertTrue(findAbove(app.buttons["money-months"].firstMatch), "Money has no way to Months and budgets.")
+        app.buttons["money-months"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Months and budgets"].waitForExistence(timeout: 5))
+    }
+
+    /// A statement being read when money locks itself: no amount stays, and unlocking puts it back as it was.
+    @MainActor
+    func testAStatementIsCoveredOnceMoneyLocks() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedSpent", "-InglenookMoneyCloses", "20", "-InglenookOpenSettings", "statement"])
+        XCTAssertTrue(app.navigationBars["Bank statement"].waitForExistence(timeout: 10), "The statement didn't open.")
+        XCTAssertTrue(find(text(containing: "£10.99 a month"), swipes: 8), "Apple's dearer payment isn't asked about.")
+        snap("A statement being read")
+        let unlock = app.buttons["money-cover-unlock"].firstMatch
+        XCTAssertTrue(unlock.waitForExistence(timeout: 40), "Nothing covers the statement once money locks.")
+        XCTAssertFalse(text(containing: "£").exists, "An amount shows once money is locked.")
+        snap("The statement covered")
+        unlock.tap()
+        type("482915", into: app.secureTextFields["PIN"].firstMatch)
+        app.buttons["money-unlock-open"].firstMatch.tap()
+        XCTAssertTrue(unlock.waitForNonExistence(timeout: 15), "The right PIN didn't uncover it.")
+        XCTAssertTrue(text(containing: "£10.99 a month").waitForExistence(timeout: 5), "It isn't back where it was.")
+        snap("The statement back")
+    }
+
     /// Payments saved as they were spent: the month is up to date to today and says a budget is nearly spent, the two
     /// questions are answered, one is typed by hand, and money locked shows none of it.
     @MainActor

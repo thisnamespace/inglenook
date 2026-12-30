@@ -120,6 +120,6 @@ public enum Savings {
         return Dictionary(grouping: small) { PaymentKey.payee($0.payee) }.filter { !$0.key.isEmpty && $0.value.count >= oftenAtLeast }
             .map { _, theirs in (theirs.reduce(0) { $0 - $1.pence }, theirs) }
             .sorted { ($0.0, $1.1[0].payee) > ($1.0, $0.1[0].payee) }
-            .map { total, theirs in SavingIdea(.often, "\(theirs[0].payee): \(theirs.count) times in \(month.label), \(MoneyText.pounds(total)) in all.") }
+            .map { total, theirs in SavingIdea(.often, "\(theirs[0].place): \(theirs.count) times in \(month.label), \(MoneyText.pounds(total)) in all.") }
     }
 }
