@@ -761,6 +761,60 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(end.waitForNonExistence(timeout: 10), "It is still kept warm.")
     }
 
+    /// A picture is pinned from the screen that shows exactly what goes, comes down by its date, and is taken down with a tap.
+    @MainActor
+    func testAPictureIsPinnedAtHomeAndTakenDown() throws {
+        try launch(arguments: Self.controlledHome + ["-InglenookSeedPin", "-InglenookOpenSettings", "homepins"])
+        let yes = app.buttons["home-pin-yes"].firstMatch
+        XCTAssertTrue(app.navigationBars["Pin a picture"].waitForExistence(timeout: 10), "The sheet didn't open.")
+        XCTAssertTrue(find(text(containing: "Anyone in the room can see it.")), "It doesn't say who can see it.")
+        snap("Before a picture goes up")
+        let comesDown = app.switches["home-pin-comes-down"].firstMatch
+        XCTAssertTrue(find(comesDown), "Its date isn't offered.")
+        XCTAssertEqual(comesDown.value as? String, "1", "The date read off it isn't taken up.")
+        reach(yes)
+        XCTAssertTrue(text(containing: "It's up at home.").waitForExistence(timeout: 10), "The home didn't say it was up.")
+        XCTAssertTrue(find(text(containing: "Also on it")), "What was read off it isn't offered.")
+        snap("Pinned, with what was on it")
+        app.buttons["Done"].firstMatch.tap()
+        let down = app.buttons["Take it down: A picture"].firstMatch
+        XCTAssertTrue(find(down, swipes: 8), "It isn't in the list.")
+        snap("Up at home")
+        down.tap()
+        XCTAssertTrue(down.waitForNonExistence(timeout: 10), "It is still up.")
+    }
+
+    /// Everything plain checks find is pointed out before a picture goes, and it is still the person's to decide.
+    @MainActor
+    func testAPictureIsLookedOverBeforeItGoesUp() throws {
+        try launch(arguments: Self.controlledHome + ["-InglenookSeedPin", "warns", "-InglenookOpenSettings", "homepins"])
+        for words in ["2 faces in it", "a password, a door code or a Wi-Fi key", "a phone number on it", "an address on it", "when you're away"] {
+            XCTAssertTrue(find(text(containing: words)), "It doesn't point out: \(words)")
+        }
+        snap("What is pointed out")
+    }
+
+    /// "Pin this to the kitchen" is answered here, with the way to the picture, and no brain is asked.
+    @MainActor
+    func testPinningIsAskedForInWords() throws {
+        try launch(brain: .scripted, script: ["zebra": ["reply": "Not this."]], arguments: Self.controlledHome)
+        ask("Pin this to the kitchen", expecting: "Tap below to choose the picture or take one.")
+        XCTAssertTrue(find(app.buttons["Open Pin a picture"].firstMatch), "There is no way to the picture.")
+        snap("Pin this to the kitchen")
+    }
+
+    /// Each control opens Inglenook at its own place, once it is unlocked.
+    @MainActor
+    func testTheControlsOpenTheirPlaces() throws {
+        for (control, title) in [("capture", "Capture"), ("next", "Now"), ("eat", "What shall we eat?")] {
+            // The pin seed has Capture switched on.
+            try launch(arguments: Self.controlledHome + ["-InglenookSeedPin", "-InglenookControl", control])
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10), "\(control) didn't open \(title).")
+            snap("Opened by the control, \(control)")
+            app.terminate()
+        }
+    }
+
     /// What was asked aloud is off until switched on, then collected, then cleared.
     @MainActor
     func testSpokenAtHomeIsOffThenCollectedThenCleared() throws {

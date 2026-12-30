@@ -28,6 +28,7 @@ enum SettingsScreen: Hashable {
     case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, findPictures, fixCollection, checkPrices, collectionNames, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan, usualBuys, recipe, dish, brainDump, breakDown, wishes, wishList, wish, dockedBoard, whatWeHave, planDinners, homeLinkNext, homeControl, homeAutomations
     /// With "-InglenookSeedHomeLink" and "-InglenookSeedHomeControl", or "-InglenookSeedSpoken" (`HomeLinkSeed`).
     case homeCharts, homeChart, homeChores, homePresents, homeStickers, homeStays, homePins, spokenAtHome
+    case outsidePlaces
     /// Percy's, with "-InglenookSeedStickers" (`StickerSeed`).
     case stickers, stickerSheet, stickersChosen
     /// With "-InglenookSeedMail" (`MailSeed`).
@@ -192,6 +193,7 @@ enum SettingsScreen: Hashable {
         case "homestickers": self = .homeStickers
         case "homestays": self = .homeStays
         case "homepins": self = .homePins
+        case "outsideplaces": self = .outsidePlaces
         case "spokenathome": self = .spokenAtHome
         default:
             guard let id = ConnectorID.allCases.first(where: { $0.rawValue.lowercased() == name.lowercased() }) else { return nil }
@@ -347,6 +349,7 @@ enum SettingsScreen: Hashable {
         case .homeStickers: HomeOwnStickersView()
         case .homeStays: HomeStaysView()
         case .homePins: HomePinsView()
+        case .outsidePlaces: OutsidePlacesView()
         case .spokenAtHome: SpokenAtHomeView()
         }
     }

@@ -250,6 +250,8 @@ Notifications follow iOS's own Show Previews, as a messaging app's do. With When
 
 Some things never show outside Inglenook, whatever the level or iOS's settings: anything marked Only me (the family sees only the name you chose for it, if you chose one), gift ideas, people who visit, children's firsts and questions to ask, money beyond which bills are due (an amount in a title is taken out), health figures, and security codes (a title holding one says "Untitled").
 
+Four buttons can go in Control Centre, on the Lock Screen or on the Action button (iPhone and iPad): Talk to Inglenook, Inglenook Capture, What's next and What to eat. Each looks the same whatever is in Inglenook, at every level, and only opens the app: iOS asks you to unlock the phone, and Inglenook then asks for Face ID if it has locked. None shows anything about your family, and none changes anything. Which one was pressed is held in memory until Inglenook is unlocked. Settings, Briefing, Where to put Inglenook says what can go where.
+
 A task timer and a Sit with me session each show a countdown on the Lock Screen and in the Dynamic Island while they run (iPhone and iPad). At Titles, times and names the countdown is labelled with the to-do or the task; below that it says only "Timer". It has no buttons, and it goes when the timer or the session ends.
 
 Lowering the level, or switching Calendars off, takes effect on what is already there too. Notifications already delivered that say more than the new level allows are removed, those still to come are worded again, spoken clips are made again or deleted, and a running countdown starts again with the new label. Erase everything removes all of it.

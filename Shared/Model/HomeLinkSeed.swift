@@ -66,6 +66,8 @@ enum HomeLinkSeed {
             home.things.also = ["charts", "visitors", "pin"]
             if !isBare { home.extras = PretendExtras.seaview(now: now) }
             home.extras.pins = HomePinSeed.pins(isBare: isBare)
+            // So that what is written on the flyer is offered.
+            if HomePinSeed.opensSheet { vault.policy.set(Grant(access: .read), for: .capture) }
             vault.policy.set(Grant(access: .readWrite), for: .homeControl)
         }
         // Both are only for an adult's own phone.

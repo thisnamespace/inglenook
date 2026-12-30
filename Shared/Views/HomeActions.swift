@@ -53,6 +53,7 @@ struct HomeSheets: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .modifier(OpensFromControls(door: door))
             .sheet(item: $door.sheet) { sheet in
                 Group {
                     switch sheet {

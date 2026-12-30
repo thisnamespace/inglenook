@@ -2628,6 +2628,39 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Pictures pinned at home, by way of the pretend home (`HomePinSeed`): what is up and nothing up, the sheet with a date
+    /// read off a flyer, with everything pointed out and with nothing on it, and the guide to what can be put where, at both sizes.
+    @MainActor
+    func testPinsAndTheGuideToPlacesPassTheAudit() throws {
+        let home = ["-InglenookSeedHomeLink", "-InglenookSeedHomeControl"]
+        var findings: [String] = []
+        for (screen, seed, name) in [("homepins", home, "Up at home"), ("homepins", home + ["-InglenookSeedHomeBare"], "Up at home, nothing"), ("homepins", [], "Up at home, off"),
+                                     ("homepins", home + ["-InglenookSeedPin"], "Pin a picture"), ("homepins", home + ["-InglenookSeedPin", "warns"], "Pin a picture, with warnings"),
+                                     ("homepins", home + ["-InglenookSeedPin", "plain"], "Pin a picture, no words"),
+                                     ("outsideplaces", [], "Where to put Inglenook")] as [(String, [String], String)] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookHomeLink", "YES", "-InglenookOpenSettings", screen] + seed
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                if seed.contains("-InglenookSeedPin") {
+                    XCTAssertTrue(app.navigationBars["Pin a picture"].waitForExistence(timeout: 10), "The sheet didn't open.")
+                } else {
+                    if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                    closeSidebarOverContent(app)
+                }
+                settle(app)
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.swipeUp()
+                settle(app)
+                try auditAtLargeText(app, name + ", further down" + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Email (30 Dec 2026), from the pretend mailbox (`MailSeed`): dates waiting and none, newsletters and none,
     /// signed out by Google, and Gmail's own screen in each state, at both sizes.
     @MainActor

@@ -416,6 +416,12 @@ private struct WindowTabs: View {
         .onChange(of: NotificationResponder.shared.ledgerTicks) { _, _ in
             Task { await model.syncCheckIns() }
         }
+        #if os(iOS)
+        // A control was pressed: Home, which opens what it asked for.
+        .onChange(of: ControlDoor.shared.wanted, initial: true) { _, place in
+            if place != nil { window.selected = .today }
+        }
+        #endif
         // "Read this in Inglenook" handed something over: show Today, which opens Capture.
         .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
             if pending { window.selected = .today }

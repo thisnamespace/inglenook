@@ -974,6 +974,10 @@ struct InglenookWidgetBundle: WidgetBundle {
         BriefingWidget()
         BillsWidget()
         TaskTimerLiveActivity()
+        TalkControl()
+        CaptureControl()
+        WhatsNextControl()
+        WhatToEatControl()
     }
 }
 
