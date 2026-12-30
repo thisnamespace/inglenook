@@ -58,7 +58,8 @@ public struct ModelPrice: Sendable, Hashable {
 
     /// What an answer cost, in millionths of a dollar, rounded up.
     public func cost(of usage: AnswerUsage) -> Int {
-        let rates = longOver.map { usage.tokensIn > $0 } == true ? longRates ?? rates : rates
+        let isLong = longOver.map { usage.tokensIn > $0 } ?? false
+        let rates = isLong ? longRates ?? self.rates : self.rates
         // Dollars for a million tokens are millionths of a dollar for one.
         var sum = Double(usage.input) * rates.input + Double(usage.cached) * rates.cached
             + Double(usage.cacheWrite) * rates.cacheWrite + Double(usage.longCacheWrite) * rates.longCacheWrite
