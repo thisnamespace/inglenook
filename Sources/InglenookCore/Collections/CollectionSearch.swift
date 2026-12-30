@@ -62,6 +62,37 @@ public enum CollectionSearch {
         return (asked, held)
     }
 
+    /// Which of a collection's things may be looked up, worked out as Inglenook locks for a job that goes on: what is
+    /// taken out needs the family's names and places, and those are locked away. The range's name and ids, and nothing else.
+    public struct ClearNames: Sendable, Equatable {
+        /// `range(of:isClear:)`, or nil when it stays here.
+        public let range: String?
+        private let clear: Set<CollectionItem.ID>
+        /// Of those, the ones whose own number doesn't go.
+        private let withoutNumber: Set<CollectionItem.ID>
+        private let held: Set<CollectionItem.ID>
+
+        public init(range: String?, _ items: [(id: CollectionItem.ID, name: String, code: ProductCode?)], isClear: (String) -> Bool) {
+            let (asked, held) = CollectionSearch.askable(items, isClear: isClear)
+            let numbered = Set(items.filter { $0.code?.kind == .makersNumber }.map(\.id))
+            self.range = range
+            clear = Set(asked.map(\.id))
+            withoutNumber = Set(asked.filter { $0.code == nil && numbered.contains($0.id) }.map(\.id))
+            self.held = Set(held)
+        }
+
+        /// As `CollectionSearch.askable`. One found since the lock can't be looked over here, so it isn't asked about until
+        /// the person looks again: `later`.
+        public func askable(_ items: [(id: CollectionItem.ID, name: String, code: ProductCode?)]) -> (asked: [Asked], held: [CollectionItem.ID], later: [CollectionItem.ID]) {
+            let asked = items.filter { clear.contains($0.id) }.map { item in
+                Asked(id: item.id, name: ProfileText.oneLine(item.name),
+                      code: withoutNumber.contains(item.id) ? nil : item.code.flatMap { $0.kind == .makersNumber ? $0.value : nil })
+            }
+            let rest = items.map(\.id).filter { !clear.contains($0) }
+            return (asked, rest.filter(held.contains), rest.filter { !held.contains($0) })
+        }
+    }
+
     /// The range to look up, with what is there now, numbered.
     public static func rangeWords(_ range: String, _ asked: [Asked]) -> CleanSearch {
         let shown = asked.prefix(mostShown)

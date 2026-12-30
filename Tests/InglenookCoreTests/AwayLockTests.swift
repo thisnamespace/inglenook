@@ -38,4 +38,33 @@ import Testing
         #expect(!AwayJob.isWaitedFor(stillOpen: true, screen: false, isAway: false))
         for screen in [Bool?.none, true, false] { #expect(!AwayJob.isWaitedFor(stillOpen: false, screen: screen, isAway: false)) }
     }
+
+    // MARK: Locked, with no more than the work needs
+
+    /// Which things may be looked up is worked out at the lock, and only their ids stay for it.
+    @Test func aLockedJobKnowsWhichNamesMayGoAndNotWhy() {
+        let badger = UUID(), kite = UUID(), school = UUID(), new = UUID()
+        let items: [(id: CollectionItem.ID, name: String, code: ProductCode?)] = [
+            (badger, "Bramble Badger", ProductCode("4021")), (kite, "Kite Shop", ProductCode("7700")), (school, "Ottilie's Schoolhouse", nil)
+        ]
+        // The number beside the kite shop is somebody's, and so is the name on the schoolhouse.
+        let names = CollectionSearch.ClearNames(range: "Thimble Row", items) { !$0.contains("Ottilie") && !$0.contains("7700") }
+        let matched: [(id: CollectionItem.ID, name: String, code: ProductCode?)] = [
+            (badger, "Bramble Badger Family", ProductCode("4021")), (kite, "Kite Shop", ProductCode("7700")), (school, "Schoolhouse", nil), (new, "Village Pump", nil)
+        ]
+        let found = names.askable(matched)
+        #expect(names.range == "Thimble Row")
+        #expect(found.asked.map(\.id) == [badger, kite] && found.asked.map(\.name) == ["Bramble Badger Family", "Kite Shop"])
+        #expect(found.asked.map(\.code) == ["4021", nil], "A number that stayed here still does")
+        #expect(found.held == [school] && found.later == [new], "One found since waits for the person")
+        #expect(!String(describing: names).contains("Ottilie"))
+    }
+
+    @Test func nothingReadIsHeldLongerThanItsWorkNeeds() throws {
+        let costs = try OutsideClearingSourceTests.source("Shared/Model/AppModel+Costs.swift")
+        #expect(costs.contains("from: mark.wordless, at: now") && costs.contains("mark.request = nil"))
+        let reads = try OutsideClearingSourceTests.source("Shared/Model/AppModel+AwayReads.swift")
+        let statements = try #require(OutsideClearingSourceTests.body(of: "func readStatements(", in: reads))
+        #expect(statements.contains("finding(read.statements), total: files.count") && statements.contains("read.statements = []"))
+    }
 }

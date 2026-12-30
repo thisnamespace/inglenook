@@ -38,14 +38,15 @@ extension AppModel {
                 guard let self, !Task.isCancelled else { break }
                 do {
                     let statement = try await StatementView.statement(from: file.data, isPDF: file.isPDF)
-                    if self.stillOpen(mark) {
-                        read.statements.append(statement)
-                    } else {
-                        self.fileAway(job.ended(finding([statement]), total: files.count, found: 1, stop: .closed))
-                    }
+                    read.statements.append(statement)
                 } catch {
                     // One that can't be read doesn't stop the others.
                     read.unread.append("\(file.name): \(error.localizedDescription)")
+                }
+                // Locked since: all that has been read is sealed now, and none of it is held until the last file.
+                if !self.stillOpen(mark), !read.statements.isEmpty {
+                    self.fileAway(job.ended(finding(read.statements), total: files.count, found: read.statements.count, stop: .closed))
+                    read.statements = []
                 }
                 step(index + 1)
             }

@@ -69,10 +69,10 @@ final class CollectionJob {
     /// Its sheet is open in front of the person, so Home needn't say it is done.
     var isWatched = false
     @ObservationIgnored var name = ""
-    /// What it has of the vault while Inglenook is locked, and only then (`Vault.handedToCollectionJob`), with the family's
-    /// own words that keep a name from being looked up.
+    /// What it has of the vault while Inglenook is locked, and only then (`Vault.handedToCollectionJob`), and which of its
+    /// things may be looked up, by id.
     @ObservationIgnored var given: Vault?
-    @ObservationIgnored var wordsAreClear: ((String) -> Bool)?
+    @ObservationIgnored var clearNames: CollectionSearch.ClearNames?
     /// It came to something that needs Inglenook open, such as asking the AI what it remembers.
     @ObservationIgnored var isPaused = false
     /// The collection before and after Add, for the one Undo.
@@ -192,7 +192,7 @@ final class CollectionJob {
         away = nil
         name = ""
         given = nil
-        wordsAreClear = nil
+        clearNames = nil
         isPaused = false
         pages = [:]
         leads = [:]
@@ -328,8 +328,8 @@ extension AppModel {
         let job = collectionJob, webSearchProblem = collectionSearchProblem
         if let problem = webSearchProblem {
             job.webSearchNeed = problem
-        } else if let range = CollectionSearch.range(of: collection, isClear: collectionWordsAreClear) {
-            let (asked, held) = CollectionSearch.askable(collection.items.map { ($0.id, $0.name, $0.code) }, isClear: collectionWordsAreClear)
+        } else if let range = rangeToLookUp(of: collection) {
+            let (asked, held, _) = askableNames(collection.items.map { ($0.id, $0.name, $0.code) })
             job.held = Set(held)
             do {
                 let kind = jobVault.brain(for: .ask).kind
@@ -394,7 +394,20 @@ extension AppModel {
 
     /// Whether a thing's name may be looked up: not when it has somebody's name, a contact detail or a place of the
     /// family's own in it (`Vault.productWordsAreClear`). They go as they are or not at all (rule 8).
-    var collectionWordsAreClear: (String) -> Bool { state == .unlocked ? vault.productWordsAreClear() : collectionJob.wordsAreClear ?? { _ in false } }
+    var collectionWordsAreClear: (String) -> Bool { state == .unlocked ? vault.productWordsAreClear() : { _ in false } }
+
+    /// The range's name, when it may be looked up. Locked, as it was found to be at the lock.
+    func rangeToLookUp(of collection: ItemCollection) -> String? {
+        state == .unlocked ? CollectionSearch.range(of: collection, isClear: collectionWordsAreClear) : collectionJob.clearNames?.range
+    }
+
+    /// The things that may be asked about, those whose names stay here, and, locked, those nobody has looked over yet.
+    func askableNames(_ items: [(id: CollectionItem.ID, name: String, code: ProductCode?)])
+        -> (asked: [CollectionSearch.Asked], held: [CollectionItem.ID], later: [CollectionItem.ID]) {
+        guard state == .unlocked else { return collectionJob.clearNames?.askable(items) ?? ([], [], items.map(\.id)) }
+        let (asked, held) = CollectionSearch.askable(items, isClear: collectionWordsAreClear)
+        return (asked, held, [])
+    }
 
     /// Why a collection's searches can't run now, or nil. Locked, by what the job was handed.
     var collectionSearchProblem: String? {

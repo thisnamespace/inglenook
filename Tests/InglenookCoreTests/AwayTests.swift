@@ -294,7 +294,7 @@ import Testing
         let packs = try #require(lock.range(of: "packAway()")), saves = try #require(lock.range(of: "saveNow()")), place = try #require(lock.range(of: "packKeptPlace()"))
         #expect(packs.lowerBound < place.lowerBound && place.lowerBound < saves.lowerBound)
         let collection = try OutsideClearingSourceTests.source("Shared/Model/AppModel+AwayCollection.swift")
-        #expect(collection.contains("job.given = nil") && collection.contains("job.wordsAreClear = nil"))
+        #expect(collection.contains("job.given = nil") && collection.contains("job.clearNames = nil"))
         for path in ["Shared/Model/AwayWork.swift", "Shared/Model/AppModel+Away.swift", "Shared/Model/AppModel+AwayReads.swift", "Shared/Model/AppModel+AwayCollection.swift"] {
             let source = try OutsideClearingSourceTests.source(path)
             for word in [".write(to", "FileManager", "UserDefaults", "print(", "Logger(", "keyVault", "VaultCrypto", "UNUserNotification", "GuardedHTTP", "URLSession"] {

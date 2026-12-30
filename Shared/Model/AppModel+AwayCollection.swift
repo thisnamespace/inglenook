@@ -96,7 +96,11 @@ extension AppModel {
         }
         let result = collectionResult(stop: .closed)
         job.given = given
-        job.wordsAreClear = vault.productWordsAreClear()
+        // Worked out now, so that no name or place of the family's is held to do it with.
+        let isClear = vault.productWordsAreClear(), collection = vault.collections.collections.first { $0.id == job.collectionID }
+        let items: [(id: CollectionItem.ID, name: String, code: ProductCode?)] = job.review.map { $0.rows.map { ($0.id, $0.name, $0.code) } }
+            ?? collection.map { $0.items.map { ($0.id, $0.name, $0.code) } } ?? []
+        job.clearNames = CollectionSearch.ClearNames(range: collection.flatMap { CollectionSearch.range(of: $0, isClear: isClear) }, items, isClear: isClear)
         job.pictures = job.pictures.mapValues { $0.held(open: false) }
         job.choicePictures = job.choicePictures.mapValues { $0.held(open: false) }
         // Nobody is here to say which sites may be asked, so it goes on with those that may already.
@@ -108,7 +112,7 @@ extension AppModel {
     func openCollectionJob() async {
         let job = collectionJob
         job.given = nil
-        job.wordsAreClear = nil
+        job.clearNames = nil
         if job.away != nil { return await fillPictures(run: job.run) }
         guard !job.isBusy else { return }
         for result in vault.away.results.reversed() {

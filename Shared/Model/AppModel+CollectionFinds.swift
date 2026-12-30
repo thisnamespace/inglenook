@@ -161,9 +161,10 @@ extension AppModel {
             job.searchProblem = "Web search was off, so no page was looked for."
             return
         }
-        let (asked, held) = CollectionSearch.askable(needing.map { ($0.id, $0.name, $0.code) }, isClear: collectionWordsAreClear)
+        let (asked, held, later) = askableNames(needing.map { ($0.id, $0.name, $0.code) })
         job.held.formUnion(held)
-        let range = CollectionSearch.range(of: collection, isClear: collectionWordsAreClear)
+        if !later.isEmpty { job.searchProblem = "It was found while Inglenook was locked. Look again to look it up." }
+        let range = rangeToLookUp(of: collection)
         for start in stride(from: 0, to: asked.count, by: CollectionSearch.pageBatch) {
             job.stage = .working(.pages(start, of: asked.count))
             // Today's searches ran out part-way: the rest go on with what there is.
