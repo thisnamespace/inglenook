@@ -89,6 +89,8 @@ enum SettingsScreen: Hashable {
     /// Every screen, to look through. `whatiuse` is the short set-up over it, as the sheet it is, with "-InglenookSeedUse days,meals" for
     /// what was chosen.
     case findSetting, whatIUse
+    /// The set-up guide over it, as the sheet it is: its list of answers, or the question "-InglenookWalkThroughStep" names.
+    case setUpGuide
 
     init?(named name: String) {
         switch name.lowercased() {
@@ -220,6 +222,7 @@ enum SettingsScreen: Hashable {
         case "edithome": self = .editHome
         case "findsetting": self = .findSetting
         case "whatiuse": self = .whatIUse
+        case "setupguide": self = .setUpGuide
         // Stage 3's screens, for looking at them in a Debug build with -InglenookMultiDevice YES.
         case "devices": self = .devices
         case "family": self = .family
@@ -406,6 +409,7 @@ enum SettingsScreen: Hashable {
         case .editHome: EditHomeView()
         case .findSetting: FindSettingView()
         case .whatIUse: WhatIUseShot()
+        case .setUpGuide: SetUpGuideShot()
         case .devices: OwnDevicesView()
         case .family: FamilyView()
         case .healthPlan: HealthPlanView()

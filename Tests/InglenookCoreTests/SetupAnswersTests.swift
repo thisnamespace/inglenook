@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import InglenookCore
 
-@Suite("What the walk-through's answers decide")
+@Suite("What the set-up guide's answers decide")
 struct SetupAnswersTests {
     private func vault(calendar: AccessLevel = .off, reminders: AccessLevel = .off, answered: [OnboardingStep] = []) -> Vault {
         var vault = Vault.fresh
@@ -44,7 +44,7 @@ struct SetupAnswersTests {
         #expect(vault().whyReadOnly(.reminders) == nil)
     }
 
-    @Test func theFirstRunListLeavesOutWhatWasAnswered() {
+    @Test func whatIsLeftLeavesOutWhatWasAnswered() {
         let part = vault(answered: [.people, .calendars, .reminders])
         #expect(SetupStep.left(in: part) == [.briefing, .brain])
         let all = vault(answered: OnboardingStep.questions)
@@ -53,7 +53,28 @@ struct SetupAnswersTests {
         #expect(SetupStep.left(in: vault(answered: [.calendars, .reminders, .briefing])).isEmpty)
     }
 
-    @Test func theWelcomeAndTheSummaryAreNotQuestions() {
+    /// Nobody new is given the guide's list. Someone who left the guide part-way when it opened a first run still has it.
+    @Test func onlySomeoneWhoLeftTheGuidePartWayIsGivenTheRest() {
+        #expect(SetupStep.toCarryOn(in: .fresh).isEmpty)
+        // A new person who closed the short set-up, and then switched calendars on in Settings.
+        var new = vault(calendar: .read, answered: [.calendars])
+        #expect(SetupStep.toCarryOn(in: new).isEmpty)
+        new.whatIUse.begin()
+        #expect(SetupStep.toCarryOn(in: new).isEmpty)
+
+        var part = vault(answered: [.people, .calendars])
+        #expect(SetupStep.toCarryOn(in: part) == [.reminders, .briefing, .brain])
+        // What they answered is as they left it, and the short set-up is still offered.
+        #expect(part.app.hasAnswered(.calendars) && part.whatIUse.isOffered)
+        part.whatIUse = WhatIUse([.days])
+        #expect(SetupStep.toCarryOn(in: part).isEmpty)
+        part.whatIUse = .everything
+        part.app.setupHidden = true
+        #expect(SetupStep.toCarryOn(in: part).isEmpty)
+        #expect(SetupStep.toCarryOn(in: vault(answered: OnboardingStep.questions)).isEmpty)
+    }
+
+    @Test func theWelcomeAndTheAnswersAreNotQuestions() {
         var app = AppSettings()
         app.markAnswered(.welcome)
         app.markAnswered(.done)
@@ -91,7 +112,7 @@ struct SetupAnswersTests {
     }
 }
 
-@Suite("The walk-through suggests, and saves on Continue")
+@Suite("The set-up guide suggests, and saves on Continue")
 struct WalkThroughChoicesTests {
     @Test func aSuggestedNameIsNotSavedUntilTheDraftIsApplied() {
         var vault = Vault.fresh
@@ -156,7 +177,7 @@ struct WalkThroughChoicesTests {
         #expect(vault.chosenOwner == nil)
     }
 
-    @Test func aNewInstallTicksNothingInTheWalkThrough() {
+    @Test func aNewInstallTicksNothingInTheGuide() {
         let vault = Vault.fresh
         for step in OnboardingStep.allCases { #expect(!vault.showsChoice(for: step)) }
         var answered = vault
@@ -188,6 +209,8 @@ struct WalkThroughChoicesTests {
             #expect(!step.answer(in: vault).isEmpty)
             #expect(step.shortQuestion.count < step.question.count)
         }
+        #expect(OnboardingStep.done.question == "Your answers")
+        #expect(OnboardingStep.done.detail(policy: vault.policy, brains: []) == "Tap an answer to change it.")
         #expect(SetupStep.calendars.actionLabel(in: vault) == "Switch on")
         #expect(SetupStep.brain.actionLabel(in: vault) == "Change")
     }

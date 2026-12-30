@@ -474,7 +474,8 @@ struct SettingsView: View {
             // Test mode only: "-InglenookOpenSettings sent" opens that screen for a screenshot.
             .opensAskedSettingsScreen()
             .navigationTitle("Settings")
-            .sheet(isPresented: $showGuide) { OnboardingView(fromSettings: true).talksInFront() }
+            .sheet(isPresented: $showGuide) { OnboardingView().talksInFront() }
+            .onChange(of: model.reopenSetUp, initial: true) { _, reopens in if reopens { showGuide = true } }
             // An alert, not a confirmation dialog: on an iPhone the dialog opened as a popover with
             // no Cancel, its arrow at the row above (simulator check, 28 Dec 2026). The way out of
             // erasing everything should be a button.
@@ -570,7 +571,7 @@ struct BrainSettingsView: View {
             SpendingLinkSection()
 
             // No card here of what the brain gives and risks: the two footers above say it, and the
-            // card repeated them (design pass, round 2). The walk-through still shows it.
+            // card repeated them (design pass, round 2). The set-up guide still shows it.
 
             if !brain.kind.runsOnAppleModels {
                 Section {

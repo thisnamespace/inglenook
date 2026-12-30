@@ -49,18 +49,18 @@ public enum LockDelay: String, Codable, Sendable, CaseIterable, Identifiable {
 public struct AppSettings: Codable, Sendable, Equatable {
     /// How long Inglenook stays unlocked after it leaves the foreground.
     public var lockAfter: LockDelay
-    /// True once the person has put the first-run list on Today away.
+    /// True once the person has finished or skipped the short set-up, or put the list of what was left of the guide away.
     public var setupHidden: Bool
     /// How long a conversation in Ask, and the changes waiting for a tap, are kept across a lock.
     public var keepConversations: ConversationKeep
-    /// True once the person has seen the welcome that opens over Today on the first run.
+    /// True once the person has seen the short set-up that opens over Home on the first run.
     public var welcomeSeen: Bool
     /// False once the person has put the short how-to lines away. What a screen says about where
     /// data goes is not a tip, and always shows.
     public var showTips: Bool
     /// How To do sorts its reminders into sections: by due date until the person picks another.
     public var toDoGrouping: ToDoGrouping = .dueDate
-    /// The walk-through's questions the person has answered, by `OnboardingStep` name, so a tab can
+    /// The set-up guide's questions the person has answered, by `OnboardingStep` name, so a tab can
     /// tell "chose Off" from "never asked". Only which questions, never what was chosen.
     public var answered: Set<String> = []
     /// When the notification carrying `OutsideHint.line` comes, so the line is given once. Only a time.

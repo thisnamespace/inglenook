@@ -4,25 +4,20 @@ import SwiftUI
 import UIKit
 #endif
 
-/// The walk-through that opens over Today on the first run: the promise, then one decision to a
-/// screen, then what was chosen. Each choice is written as it is tapped, the way its own screen in
-/// Settings writes it, so nothing is on that wasn't chosen (rules 1 and 3) and iOS asks for
-/// calendars, reminders and notifications at the moment each is switched on. Nothing is ticked in
-/// advance, and whose a calendar is is only suggested until Continue (Michael's decisions, 24 Dec
-/// 2026). Finishing puts the first-run list on Home away. Closing part-way leaves it there.
+/// The set-up guide, from Settings, Help: the list of answers, each opening its own question, and the six questions one
+/// after another for anyone who wants to go through them. A first run opens the short set-up in its place
+/// (`WhatIUseView`, 30 Dec 2026).
 ///
-/// Over Home a first run opens the short set-up in its place (`WhatIUseView`, 30 Dec 2026).
-///
-/// Opened from Settings it is the list of answers, each opening its own question, so changing one
-/// doesn't mean walking all six.
+/// Each choice is written as it is tapped, the way its own screen in Settings writes it, so nothing is on that wasn't
+/// chosen (rules 1 and 3) and iOS asks for calendars, reminders and notifications at the moment each is switched on.
+/// Nothing is ticked in advance, and whose a calendar is is only suggested until Continue (Michael's decisions, 24 Dec
+/// 2026).
 struct OnboardingView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openURL) private var openURL
-    /// True when opened from Settings: the summary is then a list of answers to open one by one.
-    @State private var reviewing: Bool
-    @State private var step: OnboardingStep
+    @State private var step = OnboardingStep.done
     /// True while one question is open from the list of answers. Done goes back to the list.
     @State private var single = false
     @State private var newName = ""
@@ -34,13 +29,6 @@ struct OnboardingView: View {
     @State private var drafts: [ConnectorID: PersonTagDraft] = [:]
     /// Skip was tapped under "Which one are you?". Only on screen: nothing is kept for it (rule 6).
     @State private var skippedOwner = false
-    /// "See what you chose" is open on the last screen. Only on screen.
-    @State private var showsChoices = false
-
-    init(fromSettings: Bool = false) {
-        _reviewing = State(initialValue: fromSettings)
-        _step = State(initialValue: fromSettings ? .done : .welcome)
-    }
 
     /// At the largest text sizes the question and a pinned Continue filled the screen, and every
     /// question could be passed without seeing a choice. There the header is a few words, what
@@ -88,20 +76,13 @@ struct OnboardingView: View {
                         // Back to the answers, keeping no suggestion that wasn't confirmed.
                         Button("Back") { show(.done) }
                     }
-                } else if let previous = step.previous, !(reviewing && step == .done) {
+                } else if step != .done, let previous = step.previous {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Back") { show(previous) }
                     }
                 }
-                if reviewing {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(step == .done ? "Done" : "Close") { dismiss() }
-                    }
-                } else if step != .done {
-                    ToolbarItem(placement: .confirmationAction) {
-                        // Leaves the first-run list on Home, to carry on from there.
-                        Button("Finish later") { dismiss() }
-                    }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(step == .done ? "Done" : "Close") { dismiss() }
                 }
             }
             // The one prominent button, in reach under every question. The welcome carries its
@@ -129,49 +110,33 @@ struct OnboardingView: View {
         // A calendar called after someone named a moment ago is suggested as theirs, once the
         // source may be read and its calendars are in.
         .task(id: suggestKey) { suggest() }
-        // On the first run, a lock part-way keeps the question and a name not yet added, and it
-        // opens on them again after Face ID.
+        // A lock part-way keeps the question and a name not yet added, and it opens on them again.
         .keepsPlaceOnLock { place in
-            guard !reviewing else { return }
-            let now = SetUpPlace(step: step, typedName: newName)
+            let now = SetUpPlace(step: step, typedName: newName, isAlone: single)
             if now.isWorthKeeping { place.setUp = now }
         }
-        .onChange(of: model.reopenSetUp, initial: true) { _, kept in
-            guard !reviewing, let kept else { return }
+        .onAppear {
+            guard let kept = model.takeSetUpPlace() else { return }
             step = kept.step
+            single = kept.isAlone == true
             newName = kept.typedName
-            model.reopenSetUp = nil
         }
         #if DEBUG
-        // UI test mode only: opens on the question a screenshot is wanted of, or on the answers.
-        .onAppear {
-            if AppModel.walkThroughShowsAnswersForTest {
-                reviewing = true
-                step = .done
-            } else if let asked = AppModel.walkThroughStepForTest {
-                step = asked
-            }
-        }
+        // UI test mode only: opens on the question a screenshot is wanted of.
+        .onAppear { if let asked = AppModel.walkThroughStepForTest { step = asked } }
         #endif
     }
 
-    private var question: String {
-        if reviewing, step == .done { return "Your answers" }
-        return compact ? step.shortQuestion : step.question
-    }
+    private var question: String { compact ? step.shortQuestion : step.question }
 
     /// What the step is for, from the state as it stands, so it never says nothing is sent of a
     /// source a cloud brain may see.
-    private var stateDetail: String {
+    private var detail: String {
         step.detail(policy: model.vault.policy, brains: model.vault.brainsInUse.map(\.kind))
     }
 
-    private var detail: String {
-        reviewing && step == .done ? "Tap an answer to change it." : stateDetail
-    }
-
     /// The list of answers closes with Done in the bar, so it has no button of its own.
-    private var showsMainButton: Bool { !(reviewing && step == .done) }
+    private var showsMainButton: Bool { step != .done }
 
     /// Moves to another screen without Continue: a suggestion not confirmed is dropped.
     private func show(_ next: OnboardingStep) {
@@ -192,9 +157,6 @@ struct OnboardingView: View {
                 show(.done)
             } else if let next = step.next {
                 step = next
-            } else {
-                model.update { $0.app.setupHidden = true }
-                dismiss()
             }
         } label: {
             Text(mainTitle)
@@ -212,11 +174,7 @@ struct OnboardingView: View {
 
     private var mainTitle: LocalizedStringKey {
         if single { return "Done" }
-        switch step {
-        case .welcome: return "Get started"
-        case .done: return "Open Home"
-        default: return "Continue"
-        }
+        return step == .welcome ? "Get started" : "Continue"
     }
 
     @ViewBuilder private var choices: some View {
@@ -228,8 +186,7 @@ struct OnboardingView: View {
         case .briefing: briefing
         case .brain: brain
         case .lock: lock
-        case .done:
-            if reviewing { answers } else { summary }
+        case .done: answers
         }
     }
 
@@ -239,7 +196,7 @@ struct OnboardingView: View {
         var lines: [String] = []
         if !model.vault.showsChoice(for: step), let until = step.untilChosen { lines.append(until) }
         if let extra { lines.append(extra) }
-        if compact { lines.append(stateDetail) }
+        if compact { lines.append(detail) }
         if let later = step.changeLater { lines.append(later) }
         return FooterText(lines.joined(separator: " "))
     }
@@ -488,90 +445,9 @@ struct OnboardingView: View {
         .lookRows()
     }
 
-    // MARK: What was chosen
+    // MARK: The answers
 
-    /// The family's own day first, so the person sees Inglenook working on it, then what was
-    /// chosen behind "See what you chose". The event is the one read live a moment ago, held in
-    /// memory as Today holds it, and nothing of it is kept (rule 6).
-    private var summary: some View {
-        let vault = model.vault
-        return Group {
-            firstEvent
-            Section {
-                ForEach(ChosenEffects.rows(in: vault)) { row in
-                    ValueRow(row.effect.label, value: row.value)
-                }
-            } header: {
-                SectionHeader("What your choices can do")
-            }
-            .lookRows()
-            Section {
-                DisclosureGroup("See what you chose", isExpanded: $showsChoices) {
-                    ForEach(OnboardingStep.questions) { asked in
-                        ValueRow(asked.answerTitle, value: asked.answer(in: vault))
-                    }
-                }
-            } footer: {
-                FooterText("All of this can be changed in Settings, and this guide can be opened again from there.")
-            }
-            .lookRows()
-            Section {
-                Toggle("Show tips", isOn: Binding(
-                    get: { vault.app.showTips },
-                    set: { on in model.update { $0.app.showTips = on } }))
-            } footer: {
-                FooterText("Short lines under a list that say how it works. Switch them off once you know your way around.")
-            }
-            .lookRows()
-        }
-    }
-
-    /// Today's first event still to come, or the next after today, with whose it is and any clash.
-    /// With calendars off, it says so and offers the calendars question again, here.
-    @ViewBuilder private var firstEvent: some View {
-        if model.vault.policy.grant(for: .calendar).access >= .read {
-            let now = Date()
-            let shown = SetUpFirstEvent.pick(events: model.events, now: now, calendar: .current,
-                                             namesOnCalendars: !model.vault.people.isEmpty)
-            Section {
-                if let lead = shown.lead {
-                    Text(lead)
-                }
-                if let event = shown.event {
-                    // Today's own row: whose it is, and any clash in words.
-                    // "In 25 minutes" today; one on now already says so over it.
-                    EventRow(event: event, countdown: event.start > now
-                             ? DayTimeline.countdown(event, now: now, calendar: .current) : nil)
-                        .accessibilityIdentifier("set-up-first-event")
-                }
-            } header: {
-                SectionHeader(shown.heading)
-            } footer: {
-                FooterText((compact ? stateDetail + " " : "") + shown.footer)
-            }
-            .lookRows()
-        } else {
-            Section {
-                Label {
-                    Text(SetUpFirstEvent.calendarsOff)
-                } icon: {
-                    Image(systemName: "calendar.badge.exclamationmark").foregroundStyle(Brand.inkMuted)
-                }
-                // The same question as before, opened on its own: Done comes back here.
-                Button("Choose for calendars") {
-                    show(.calendars)
-                    single = true
-                }
-            } header: {
-                SectionHeader("Today")
-            } footer: {
-                if compact { FooterText(stateDetail) }
-            }
-            .lookRows()
-        }
-    }
-
-    /// The guide as Settings opens it: each answer as it stands, opening its own question.
+    /// Each answer as it stands, opening its own question.
     private var answers: some View {
         let vault = model.vault
         return Group {
@@ -593,7 +469,7 @@ struct OnboardingView: View {
                     .buttonStyle(.plain)
                 }
             } footer: {
-                FooterText((compact ? "Tap an answer to change it. " : "")
+                FooterText((compact ? detail + " " : "")
                            + "Each answer can also be changed on its own screen in Settings.")
             }
             .lookRows()
@@ -641,7 +517,7 @@ private struct QuestionHeader: View {
 struct ChoiceRow: View {
     let title: String
     let line: String
-    /// What it can do and what it risks, on the walk-through.
+    /// What it can do and what it risks, on the set-up guide.
     var note: ChoiceNote?
     var selected = false
     let choose: () -> Void
@@ -695,7 +571,7 @@ struct ChoiceNoteText: View {
     }
 }
 
-/// The mark, the name and the promise in three lines: the walk-through's first screen.
+/// The mark, the name and the promise in three lines, before the six questions.
 private struct WelcomeIntro<Start: View>: View {
     @ViewBuilder let start: Start
     private var symbols: [String] { ["lock.shield", "switch.2", "hand.tap"] }

@@ -66,6 +66,8 @@ final class PrivacyFlowTests: FlowTestCase {
         XCTAssertTrue(find(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Help")).firstMatch), "Settings has no Help section.")
         XCTAssertTrue(find(app.switches["Show tips"].firstMatch), "Show tips is gone from Settings.")
         reach(app.buttons["Set-up guide"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Your answers"].firstMatch.waitForExistence(timeout: 5), "The guide doesn't open on the list of answers.")
+        XCTAssertTrue(button(startingWith: "Go through all six again").exists, "The six questions can't be gone through.")
         snap("Set-up guide from Help")
     }
 
@@ -89,11 +91,12 @@ final class PrivacyFlowTests: FlowTestCase {
         snap("Erase asks first")
         erase.tap()
 
-        // Back to the start: Today, with the welcome over it, as on a first run.
-        XCTAssertTrue(app.buttons["Get started"].firstMatch.waitForExistence(timeout: 5), "The welcome doesn't open after Erase.")
-        snap("The welcome after Erase")
-        app.buttons["Finish later"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Get started"].firstMatch.waitForNonExistence(timeout: 5))
+        // Back to the start: Today, with the short set-up over it, as on a first run.
+        let skip = app.buttons["use-skip"].firstMatch
+        XCTAssertTrue(skip.waitForExistence(timeout: 5), "The short set-up doesn't open after Erase.")
+        snap("The short set-up after Erase")
+        skip.tap()
+        XCTAssertTrue(skip.waitForNonExistence(timeout: 5))
 
         openSettings()
         XCTAssertTrue(find(button(startingWith: "Connections")))

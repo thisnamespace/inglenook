@@ -1,6 +1,6 @@
 import Foundation
 
-// What each choice in the walk-through gives and what it risks (Michael, 26 Dec 2026: he wants to
+// What each choice in the set-up guide gives and what it risks (Michael, 26 Dec 2026: he wants to
 // see which choices hold no risk, which hold some, and why he would accept them). As in
 // `PrivacyLines`, a line must be true in every state, so anything the state can change is worked out
 // from the state. No line says a choice is free of risk: it says what can't happen, or what can.
@@ -106,42 +106,5 @@ extension BrainKind {
             ChoiceNote(effects: [.leavesDevice],
                        risk: "What you ask goes to the address you type, with whatever each source allows. Use one you trust.")
         }
-    }
-}
-
-/// What was chosen, sorted by what it can do, for the walk-through's last screen.
-public enum ChosenEffects {
-    public struct Row: Sendable, Equatable, Identifiable {
-        public var effect: ChoiceEffect
-        /// What has this effect: "Calendars, Reminders".
-        public var value: String
-        public var id: String { effect.rawValue }
-    }
-
-    /// One row for each effect, in the same order each time, with "Nothing" where none has it.
-    public static func rows(in vault: Vault) -> [Row] {
-        let policy = vault.policy
-        let brains = vault.brainsInUse.map(\.kind)
-        let calendar = policy.grant(for: .calendar).access
-        let reminders = policy.grant(for: .reminders).access
-        var looks: [String] = []
-        if calendar == .read { looks.append(SetupStep.calendars.title) }
-        if reminders == .read { looks.append(SetupStep.reminders.title) }
-        var changes: [Row] = []
-        if calendar > .read { changes.append(Row(effect: .changesCalendar, value: "When you say so")) }
-        if reminders > .read { changes.append(Row(effect: .changesReminders, value: "When you say so")) }
-        // "When you say so" holds only while every change waits. One set to run by itself says that.
-        for index in changes.indices {
-            let source: ConnectorID = changes[index].effect == .changesCalendar ? .calendar : .reminders
-            if PrivacyLines.someChangesRunWithoutAsking(on: source, grant: policy.grant(for: source), brains: brains) {
-                changes[index].value = "Some without asking"
-            }
-        }
-        var seen: [BrainKind] = []
-        for brain in brains where brain.leavesDevice && !seen.contains(brain) { seen.append(brain) }
-        let leaves = seen.map { "What you ask \($0.name)" }
-        return [Row(effect: .onlyLooks, value: looks.isEmpty ? "Nothing" : looks.joined(separator: ", "))]
-            + changes
-            + [Row(effect: .leavesDevice, value: leaves.isEmpty ? "Nothing you ask" : leaves.joined(separator: ", "))]
     }
 }

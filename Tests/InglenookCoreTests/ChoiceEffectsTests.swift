@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import InglenookCore
 
-/// What each choice in the walk-through says it gives and risks, checked against what happens.
+/// What each choice in the set-up guide says it gives and risks, checked against what happens.
 @Suite("What a choice gives and what it risks")
 struct ChoiceEffectsTests {
     private func policy(_ source: ConnectorID, access: AccessLevel = .off, cloud: CloudVisibility = .none) -> AccessPolicy {
@@ -67,35 +67,34 @@ struct ChoiceEffectsTests {
         }
     }
 
-    @Test func aFreshVaultLeavesNothing() {
-        let rows = ChosenEffects.rows(in: .fresh)
-        #expect(rows.map(\.effect) == [.onlyLooks, .leavesDevice])
-        #expect(rows.first?.value == "Nothing")
-        #expect(rows.last?.value == "Nothing you ask")
-    }
-
-    @Test func theLastScreenSortsWhatWasChosen() {
-        var vault = Vault.fresh
-        vault.policy.set(Grant(access: .readWrite), for: .calendar)
-        vault.policy.set(Grant(access: .read), for: .reminders)
-        vault.brain = BrainSettings(kind: .claude)
-        let rows = ChosenEffects.rows(in: vault)
-        #expect(rows.map(\.effect) == [.onlyLooks, .changesCalendar, .leavesDevice])
-        #expect(rows[0].value == "Reminders")
-        #expect(rows[1].value == "When you say so")
-        #expect(rows[2].value.contains("Claude"))
-    }
-
-    /// The set-up screen's place across a lock: the question, and a name typed and not added.
-    @Test func theWalkThroughKeepsItsPlace() throws {
+    /// The set-up guide's place across a lock: the question, and a name typed and not added.
+    @Test func theGuideKeepsItsPlace() throws {
         let place = SetUpPlace(step: .reminders, typedName: " ")
         #expect(place.isWorthKeeping)
         #expect(SetUpPlace(step: .welcome, typedName: "Percy").isWorthKeeping)
         #expect(!SetUpPlace(step: .welcome, typedName: "").isWorthKeeping)
+        #expect(!SetUpPlace(step: .done, typedName: "").isWorthKeeping)
         let kept = KeptPlace(savedAt: Date(timeIntervalSince1970: 1_800_000_000), setUp: place)
         #expect(!kept.isEmpty)
         #expect(kept.listing.contains("Set-up"))
         let back = try JSONDecoder().decode(KeptPlace.self, from: JSONEncoder().encode(kept))
         #expect(back == kept)
+    }
+
+    /// One kept by an earlier version, part-way through the guide on a first run, opens, and waits until the guide is.
+    @Test func aPlaceKeptBeforeTheGuideMovedStillOpensIt() throws {
+        let older = Data(#"{"step":"briefing","typedName":"Robin"}"#.utf8)
+        let place = try JSONDecoder().decode(SetUpPlace.self, from: older)
+        #expect(place == SetUpPlace(step: .briefing, typedName: "Robin"))
+        #expect(place.isAlone == nil && SetUpPlace(step: .lock, typedName: "", isAlone: true).isAlone == true)
+
+        let then = Date(timeIntervalSince1970: 1_800_000_000), later = then.addingTimeInterval(3600)
+        let waiting = KeptPlace(savedAt: then, setUp: place)
+        // Locked again with nothing new, then with a question typed: it waits, and no longer than its day.
+        #expect(KeptPlace(savedAt: later).keeping(waiting, now: later) == waiting)
+        let both = KeptPlace(savedAt: later, askDraft: "What's on?").keeping(waiting, now: later)
+        #expect(both?.setUp == place && both?.askDraft == "What's on?" && both?.savedAt == then)
+        let newer = SetUpPlace(step: .lock, typedName: "")
+        #expect(KeptPlace(savedAt: later, setUp: newer).keeping(waiting, now: later)?.setUp == newer)
     }
 }

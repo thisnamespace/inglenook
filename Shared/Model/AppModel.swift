@@ -402,7 +402,7 @@ final class AppModel {
             }
             // "-InglenookOpenSettings sent" opens that screen in Settings (see `SettingsScreen`).
             if SettingsScreen.asked != nil { selectedTab = .settings }
-            // "-InglenookSeedSetUp" is a walk-through gone through: three invented people, calendars
+            // "-InglenookSeedSetUp" is the set-up guide gone through: three invented people, calendars
             // and reminders at Read only, the briefing at Counts only.
             if arguments.contains("-InglenookSeedSetUp") { vault = Self.seededAfterSetUp(vault) }
             // "-InglenookSeedCloudBrain" is Claude as the brain with calendars and Memory shown to
@@ -422,8 +422,8 @@ final class AppModel {
             // "-InglenookSeedSpending over" is Claude on an invented key with today's share used (`CostSeed`).
             if CostSeed.isOn { vault = CostSeed.vault(vault) }
             if SizeSeed.isOn { vault = SizeSeed.vault(vault) }
-            // "-InglenookAnswered calendars,reminders" takes those walk-through questions as
-            // answered with what is set, to see a tab as it is after the walk-through.
+            // "-InglenookAnswered calendars,reminders" takes those of the set-up guide's questions as
+            // answered with what is set, to see a tab as it is after them.
             if let flag = arguments.firstIndex(of: "-InglenookAnswered"), flag + 1 < arguments.count {
                 for name in arguments[flag + 1].split(separator: ",") {
                     if let step = OnboardingStep(rawValue: String(name)) { vault.app.markAnswered(step) }
@@ -516,8 +516,8 @@ final class AppModel {
     /// shown as a free day.
     private(set) var systemRefusesCalendars = false
     private(set) var systemRefusesReminders = false
-    /// Where the walk-through was when Inglenook locked, for it to open on again. In memory only.
-    var reopenSetUp: SetUpPlace?
+    /// The set-up guide was open in Settings when Inglenook locked, so it opens again there. In memory only.
+    var reopenSetUp = false
     /// True after Lock now, until Inglenook is left or Unlock is tapped, so the lock screen doesn't
     /// ask for Face ID at once and open again.
     var staysLocked = false
@@ -896,7 +896,7 @@ final class AppModel {
         guard stillOpen(mark) else { return }
         update {
             $0.policy.set(grant, for: id)
-            // The person's own choice answers the walk-through's question, so no tab asks it again.
+            // The person's own choice answers the set-up guide's question, so no tab asks it again.
             // Not when iOS refused: then the choice wasn't taken, and the tab still offers it.
             if grant.access == asked, let question = OnboardingStep.question(for: id) { $0.app.markAnswered(question) }
         }
@@ -978,7 +978,7 @@ final class AppModel {
         reopenScreen = nil
         reopenSheet = nil
         reopenCapture = nil
-        reopenSetUp = nil
+        reopenSetUp = false
         forgetTravel()
         forgetWeather()
         weatherAreaFound = nil

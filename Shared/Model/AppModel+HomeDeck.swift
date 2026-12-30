@@ -149,7 +149,7 @@ extension AppModel {
             cards.append(HomeCard(.aside(.statement), .canWait, reason: "Time to share a statement"))
         }
         if hiddenCalendarsNote != nil { cards.append(HomeCard(.aside(.hiddenCalendars), .worthKnowing, reason: "Some calendars were hidden")) }
-        if !vault.app.setupHidden, vault.whatIUse.stage == nil, vault.whatIUse.chosen == nil, !SetupStep.left(in: vault).isEmpty {
+        if !SetupStep.toCarryOn(in: vault).isEmpty {
             cards.append(HomeCard(.aside(.startHere), .canWait, reason: "Set-up you left"))
         }
         if !extraSupport.asked { cards.append(HomeCard(.aside(.extraSupport), .canWait, reason: "One question about extra help")) }
