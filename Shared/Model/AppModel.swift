@@ -194,6 +194,8 @@ final class AppModel {
     let mail = MailDesk()
     /// Emails an automation in Shortcuts handed over (`AppModel+SavedEmails.swift`). In memory only.
     let savedEmails = SavedEmailDesk()
+    /// What Siri or a Shortcut handed over about a day (`AppModel+SavedDetails.swift`). In memory only.
+    let savedDetails = SavedDetailsDesk()
     /// The BBC's headlines, gone at a lock (`AppModel+News.swift`). In memory only.
     let news = NewsDesk()
     /// The Fix or Find pictures under way in a collection. In memory only.
@@ -381,6 +383,11 @@ final class AppModel {
                 vault = EmailsSeed.vault(vault)
                 savedEmails.seeded = EmailsSeed.waiting
                 savedEmails.waiting = savedEmails.seeded.count
+            }
+            if DetailsSeed.isOn {
+                vault = DetailsSeed.vault(vault)
+                savedDetails.seeded = DetailsSeed.waiting
+                savedDetails.waiting = savedDetails.seeded.count
             }
             if NewsSeed.isOn { vault = NewsSeed.vault(vault) }
             if CalendarCheckSeed.isOn { vault = CalendarCheckSeed.vault(vault) }
@@ -673,6 +680,7 @@ final class AppModel {
         foodPhoto.clear()
         mail.clear()
         savedEmails.clear()
+        savedDetails.clear()
         news.clear()
         homeLinkActivity.clear()
         homeControl.clear()
@@ -968,6 +976,7 @@ final class AppModel {
         foodPhoto.clear()
         mail.clear()
         savedEmails.clear()
+        savedDetails.clear()
         news.clear()
         savedEmails.guideIsOpen = false
         fridgePhoto.clear()

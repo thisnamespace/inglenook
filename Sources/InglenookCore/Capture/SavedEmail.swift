@@ -210,7 +210,7 @@ extension QuietInboxFolder {
         }
         deleteExpired(now: now)
         let limits = limits()
-        guard emailsWaiting().count < limits.maxEmails, everythingWaiting < limits.maxItems else {
+        guard othersWaiting().count < limits.maxEmails, everythingWaiting < limits.maxItems else {
             countMissed(in: missedURL)
             return .full
         }

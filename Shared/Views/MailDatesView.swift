@@ -146,7 +146,8 @@ struct MailFoundSection: View {
     @Environment(HomeDoor.self) private var door
 
     var body: some View {
-        // The ones an automation handed over, whether or not Gmail is on.
+        // The ones an automation or Siri handed over, whether or not Gmail is on.
+        SavedDetailsSection()
         SavedEmailsSection()
         let finds = model.mail.finds
         if !finds.isEmpty {

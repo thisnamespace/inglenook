@@ -5,3 +5,7 @@ DEVELOPMENT_TEAM = ABCDE12345
 // For Gmail: the client id of your own iOS client in Google Cloud. README.md, Email, has the steps.
 // Leave it out and Gmail says "Not set up in this build".
 // INGLENOOK_GMAIL_CLIENT_ID = 
+// For Siri AI to fill "Add details to Inglenook" by itself, from an email it found. It needs Xcode 27.3 or later, and an
+// iPhone on iOS 27.3 with Siri AI. While it is on, Siri no longer answers to Inglenook's other phrases, such as
+// "What's on today in Inglenook": Apple stops an app's phrases once it has an action like this.
+// INGLENOOK_SIRI_DETAILS = INGLENOOK_SIRI_TOOL

@@ -45,6 +45,7 @@ struct SchoolEmailsView: View {
                 senders(watch)
                 steps
                 test(watch)
+                AskSiriSection()
             }
             Section { HowThisWorksLink("What is kept, and where", paragraphs: Self.facts) }
                 .lookRows()

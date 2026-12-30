@@ -18,6 +18,29 @@ final class MorningFlowTests: FlowTestCase {
         snap("Emails, opened")
     }
 
+    /// What Siri handed over is one line on Home. A tap opens it, and Add has every field in the form.
+    @MainActor
+    func testDetailsFromSiriFillTheForm() throws {
+        try launch(arguments: ["-InglenookSeedToday", "-InglenookSeedDetails", "-InglenookConversationFirst", "YES"])
+        let card = app.buttons["home-saved-details"].firstMatch
+        XCTAssertTrue(find(card), "Home doesn't say something is waiting.")
+        XCTAssertFalse(text(containing: "Ballet dress-up day").exists, "It says what it is before it is opened.")
+        snap("Details from Siri, on Home")
+        card.tap()
+        XCTAssertTrue(find(text(containing: "Ballet dress-up day")), "The details aren't on the sheet.")
+        XCTAssertTrue(find(text(containing: "Wear: fairy outfit, wings.")), "It doesn't say what to wear.")
+        snap("Details from Siri, opened")
+        let reminder = app.buttons["Add as a reminder"].firstMatch
+        XCTAssertTrue(find(reminder), "It can't be a reminder.")
+        let add = app.buttons["Add event"].firstMatch
+        XCTAssertTrue(find(add))
+        add.tap()
+        XCTAssertTrue(app.textFields["Title"].firstMatch.waitForExistence(timeout: 10), "The form didn't open.")
+        XCTAssertEqual(app.textFields["Title"].firstMatch.value as? String, "Ballet dress-up day")
+        XCTAssertEqual(app.textFields["Location"].firstMatch.value as? String, "Town Hall")
+        snap("The form, filled in")
+    }
+
     /// The guide says whether it works, has each address to copy, and offers the test.
     @MainActor
     func testTheGuideSaysWhetherItWorks() throws {

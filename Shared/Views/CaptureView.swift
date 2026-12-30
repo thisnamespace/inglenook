@@ -136,6 +136,8 @@ struct CaptureView: View {
                     .lookRows()
                 }
 
+                SavedDetailsWaitingSection()
+
                 if !emails.isEmpty {
                     Section {
                         ForEach(emails) { SavedEmailRow(email: $0) }
@@ -241,6 +243,10 @@ struct CaptureView: View {
             // From Home's card, or Read above.
             .onChange(of: model.savedEmails.opened.count, initial: true) { _, count in
                 if count > 0 { readEmails() }
+            }
+            // What Siri handed over fills the drafts as it is. It isn't kept in `captured`, so no brain is offered it.
+            .onChange(of: model.savedDetails.opened.count, initial: true) { _, count in
+                if count > 0 { merge(model.takeOpenedDetails()) }
             }
             .onChange(of: photo) { _, item in
                 guard let item else { return }
@@ -469,7 +475,7 @@ struct CaptureView: View {
     /// Add opens the form filled in. Nothing is added until it is saved there.
     private func addReminder(_ draft: CaptureDraft) {
         form = CaptureForm(draftID: draft.id, kind: .reminder(
-            ReminderSeed(person: draft.person, title: draft.title, due: draft.start, dueHasTime: !draft.isAllDay)))
+            ReminderSeed(person: draft.person, title: draft.reminderTitle, due: draft.start, dueHasTime: !draft.isAllDay)))
     }
 
     /// The form opened by Add was saved: its draft is done.
@@ -586,6 +592,12 @@ struct CaptureDraftRow: View {
             .accessibilityElement(children: .combine)
             FoundDayActions(found: FoundDay(draft, on: Date(), calendar: .current), draft: draft.eventDraft,
                             onAddReminder: draft.kind == .reminder ? onReminder : nil, onOpen: onOpen, onSkip: onSkip)
+            // Fields that Siri gave don't say which it is.
+            if draft.handedOver == true, draft.kind == .event {
+                Button("Add as a reminder", action: onReminder)
+                    .buttonStyle(.borderless)
+                    .frame(minHeight: 44)
+            }
         }
         .padding(.vertical, 6)
     }
