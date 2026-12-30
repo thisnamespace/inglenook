@@ -139,7 +139,7 @@ private struct AwayStatementsView: View {
                         #if os(iOS)
                         .navigationBarTitleDisplayMode(.inline)
                         #endif
-                        .toolbar { CloseToolbarItem() }
+                        .wayOut(.close)
                 }
                 #if os(macOS)
                 .frame(minWidth: 480, minHeight: 520)
@@ -191,16 +191,18 @@ private struct AwayPricesView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .wayOut(.close)
             .toolbar {
-                CloseToolbarItem()
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Use") {
-                        model.useAwayPrices(result)
-                        dismiss()
+                // With none found there is nothing to use, and each row says so.
+                if !prices.isEmpty {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Use") {
+                            model.useAwayPrices(result)
+                            dismiss()
+                        }
+                        .accessibilityLabel("Use these prices")
+                        .accessibilityIdentifier("away-use-prices")
                     }
-                    .disabled(prices.isEmpty)
-                    .accessibilityLabel("Use these prices")
-                    .accessibilityIdentifier("away-use-prices")
                 }
             }
         }
