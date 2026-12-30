@@ -54,7 +54,7 @@ struct CatalogueTests {
     }
 
     @Test func aListOfShortCodesMakesAChecklist() {
-        let list = "Hedgerow friends, series 2\n1/40 Pip the badger\n2/40 Old oak\n3/40 Millpond\n4/40 Lantern moth\n5/40 Dew cap £1.50"
+        let list = "Hedgerow friends, series 2\n1/40 Percy the badger\n2/40 Old oak\n3/40 Millpond\n4/40 Lantern moth\n5/40 Dew cap £1.50"
         let entries = Catalogue.entries(in: list)
         #expect(entries.map(\.code.value) == ["1/40", "2/40", "3/40", "4/40", "5/40"])
         #expect(entries.last?.name == "Dew cap" && entries.last?.pricePence == 150)

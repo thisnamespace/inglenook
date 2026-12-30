@@ -1,6 +1,6 @@
 # The test household
 
-An invented family for trying new builds on: Sam, Ella and Pip. Nothing here is anyone's (rule 7).
+An invented family for trying new builds on: Sam, Ella and Percy. Nothing here is anyone's (rule 7).
 
 - `Statements/`: a joint account and a card, November and December 2026. `HouseholdTests` holds what they add up to. The `.txt` is the PDF's text, for Linux, which has no PDFKit.
 - `More statements/`: a second card, October to December 2026, for what comes round: Apple at two prices, a gym, music that went up, a fee and a lot of coffee. Not put on the simulators, so the months above still add up: open them by hand. `SavingsTests` reads them.

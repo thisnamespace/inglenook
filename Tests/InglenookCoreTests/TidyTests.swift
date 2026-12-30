@@ -322,15 +322,15 @@ struct NotCopiesTests {
 
     @Test func aCalendarWithAPersonIsNeverHiddenByItself() {
         let calendars = [TidyCalendar(id: "uk", title: "Bank holidays", allowsChanges: false, isSubscribed: true),
-                         TidyCalendar(id: "term", title: "Pip's term dates", allowsChanges: false, isSubscribed: true)]
+                         TidyCalendar(id: "term", title: "Percy's term dates", allowsChanges: false, isSubscribed: true)]
         let days = (0..<4).map { Self.at.addingTimeInterval(Double($0) * 86_400) }
         let events = days.flatMap { day in
             ["uk", "term"].map { FamilyEvent(id: "\($0)-\(day)", title: "Holiday", start: day,
                                              end: day.addingTimeInterval(86_400), isAllDay: true, calendarID: $0) }
         }
-        // With no people, Bank holidays comes first by name and Pip's calendar would be hidden.
+        // With no people, Bank holidays comes first by name and Percy's calendar would be hidden.
         #expect(HolidayCalendars.choose(calendars, events: events) == ["term": "uk"])
-        // Pip's is kept, and the other hidden in its place.
-        #expect(HolidayCalendars.choose(calendars, events: events, personTags: ["term": "Pip"]) == ["uk": "term"])
+        // Percy's is kept, and the other hidden in its place.
+        #expect(HolidayCalendars.choose(calendars, events: events, personTags: ["term": "Percy"]) == ["uk": "term"])
     }
 }

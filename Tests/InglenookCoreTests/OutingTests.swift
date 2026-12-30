@@ -11,7 +11,7 @@ struct OutingTests {
     static let alex = FamilyProfile(name: "Alex", memberships: [tag("Sample Trust")])
     static let sam = FamilyProfile(name: "Sam", stage: .child, birthMonth: 3, birthYear: 2018, allergies: [tag("nuts")],
                                    likes: [tag("dinosaurs"), tag("steam trains")], dislikes: [tag("long walks")])
-    static let pip = FamilyProfile(name: "Pip", stage: .child, birthMonth: 6, birthYear: 2023, likes: [tag("animals")], access: [tag("a buggy")])
+    static let percy = FamilyProfile(name: "Percy", stage: .child, birthMonth: 6, birthYear: 2023, likes: [tag("animals")], access: [tag("a buggy")])
 
     static func at(_ hour: Int, day: Int = 15, month: Int = 5) -> Date {
         utc.date(from: DateComponents(year: 2027, month: month, day: day, hour: hour))!
@@ -37,7 +37,7 @@ struct OutingTests {
     @Test func ideasSuitThePeopleGoing() {
         #expect(Self.ideas(Self.plan([Self.sam])).first?.place == Self.museum)
         #expect(Self.ideas(Self.plan([Self.sam])).first?.reasons.first == "Sam likes dinosaurs")
-        #expect(Self.ideas(Self.plan([Self.pip])).first?.place == Self.farm)
+        #expect(Self.ideas(Self.plan([Self.percy])).first?.place == Self.farm)
         // Sam's dislike of long walks puts the wood last.
         #expect(Self.ideas(Self.plan([Self.sam])).last?.place == Self.wood)
     }
@@ -45,10 +45,10 @@ struct OutingTests {
     /// The same Saturday with and without one person gives different ideas, and nothing said about them.
     @Test func someoneWhoIsNotGoingBlocksNothing() throws {
         var book = OutingBook.empty
-        book.set(Outing(place: OutingPlace(name: "Fern Wood", kind: .woodland), day: "2027-04-01", who: [Self.alex.id, Self.pip.id],
-                        ratings: [Self.alex.id: .loved, Self.pip.id: .loved], asked: true))
-        let without = Self.ideas(Self.plan([Self.alex, Self.pip]), book)
-        let with = Self.ideas(Self.plan([Self.alex, Self.pip, Self.sam]), book)
+        book.set(Outing(place: OutingPlace(name: "Fern Wood", kind: .woodland), day: "2027-04-01", who: [Self.alex.id, Self.percy.id],
+                        ratings: [Self.alex.id: .loved, Self.percy.id: .loved], asked: true))
+        let without = Self.ideas(Self.plan([Self.alex, Self.percy]), book)
+        let with = Self.ideas(Self.plan([Self.alex, Self.percy, Self.sam]), book)
         let woodWithout = try #require(without.first { $0.place == Self.wood }), woodWith = try #require(with.first { $0.place == Self.wood })
         #expect(woodWithout.score > woodWith.score)
         #expect(without.firstIndex(of: woodWithout) ?? 9 < with.firstIndex(of: woodWith) ?? 0)
@@ -100,10 +100,10 @@ struct OutingTests {
         book.set(Outing(place: Self.museum, day: "2026-10-03", who: [Self.sam.id], ratings: [Self.sam.id: .notForMe], asked: true))
         #expect(Self.ideas(Self.plan([Self.sam]), book).first?.place != Self.museum)
         book.pass(OutingPass(place: Self.farm, reason: .notForUs, day: "2026-10-03"))
-        #expect(!Self.ideas(Self.plan([Self.pip]), book).contains { $0.place == Self.farm })
+        #expect(!Self.ideas(Self.plan([Self.percy]), book).contains { $0.place == Self.farm })
         book.pass(OutingPass(place: Self.farm, reason: .notNow, day: "2026-10-03"))
         #expect(book.passes.count == 1)
-        #expect(Self.ideas(Self.plan([Self.pip]), book).contains { $0.place == Self.farm })
+        #expect(Self.ideas(Self.plan([Self.percy]), book).contains { $0.place == Self.farm })
     }
 
     @Test func thereIsAlwaysSomethingNew() {
@@ -123,15 +123,15 @@ struct OutingTests {
     @Test func eachPersonGetsATurn() {
         var book = OutingBook.empty
         for day in 1...4 {
-            book.set(Outing(place: OutingPlace(name: "Rail \(day)", kind: .railway), day: "2027-04-0\(day)", who: [Self.sam.id, Self.pip.id],
-                            ratings: [Self.sam.id: .loved, Self.pip.id: .fine], asked: true))
+            book.set(Outing(place: OutingPlace(name: "Rail \(day)", kind: .railway), day: "2027-04-0\(day)", who: [Self.sam.id, Self.percy.id],
+                            ratings: [Self.sam.id: .loved, Self.percy.id: .fine], asked: true))
         }
-        #expect(OutingScorer.turn([Self.sam, Self.pip], book) == Self.pip.id)
-        #expect(OutingScorer.turn([Self.sam, Self.pip], .empty) == nil)
+        #expect(OutingScorer.turn([Self.sam, Self.percy], book) == Self.percy.id)
+        #expect(OutingScorer.turn([Self.sam, Self.percy], .empty) == nil)
     }
 
     @Test func aCardSaysWhatToCheck() throws {
-        let idea = try #require(Self.ideas(Self.plan([Self.alex, Self.sam, Self.pip])).first { $0.place == Self.farm })
+        let idea = try #require(Self.ideas(Self.plan([Self.alex, Self.sam, Self.percy])).first { $0.place == Self.farm })
         #expect(idea.checks == ["Check it's open: Inglenook doesn't know its times or prices.", "Check for a buggy.",
                                 "Allergies going: nuts. Ask before anyone eats there.", "See whether Sample Trust covers it."])
     }
@@ -172,15 +172,15 @@ struct OutingTests {
     @Test func whatEachPersonLovedIsSeenWithNoAI() {
         var book = OutingBook.empty
         #expect(book.lovedKinds(for: Self.sam.id).isEmpty)
-        book.set(Outing(place: Self.farm, day: "2027-04-01", who: [Self.sam.id, Self.pip.id],
-                        ratings: [Self.sam.id: .loved, Self.pip.id: .fine], asked: true))
+        book.set(Outing(place: Self.farm, day: "2027-04-01", who: [Self.sam.id, Self.percy.id],
+                        ratings: [Self.sam.id: .loved, Self.percy.id: .fine], asked: true))
         book.set(Outing(place: Self.castle, day: "2027-04-02", who: [Self.sam.id], ratings: [Self.sam.id: .loved], asked: true))
         book.set(Outing(place: OutingPlace(name: "Moat Hall", kind: .castle), day: "2027-04-03", who: [Self.sam.id],
                         ratings: [Self.sam.id: .loved], asked: true))
         book.set(Outing(place: Self.wood, day: "2027-04-04", who: [Self.sam.id], ratings: [Self.sam.id: .notForMe], asked: true))
         // Castles twice, so first; the farm once; the wood not at all.
         #expect(book.lovedKinds(for: Self.sam.id) == [.castle, .farm])
-        #expect(book.lovedKinds(for: Self.pip.id).isEmpty)
+        #expect(book.lovedKinds(for: Self.percy.id).isEmpty)
         #expect(book.lovedKinds(for: Self.alex.id).isEmpty)
     }
 
@@ -200,7 +200,7 @@ struct OutingTests {
                                 calendarTitle: "Sam", person: "Sam")
         let short = FamilyEvent(id: "s", title: "Haircut", start: Self.at(10), end: Self.at(11), isAllDay: false, calendarID: "c",
                                 calendarTitle: "Alex", person: "Alex")
-        #expect(OutingScorer.free([Self.alex, Self.sam, Self.pip], events: [match, short], from: Self.at(10), to: Self.at(16)) == [Self.alex.id, Self.pip.id])
+        #expect(OutingScorer.free([Self.alex, Self.sam, Self.percy], events: [match, short], from: Self.at(10), to: Self.at(16)) == [Self.alex.id, Self.percy.id])
     }
 
     /// The words sent to Apple Maps are the kind of place and nothing else.

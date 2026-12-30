@@ -119,7 +119,7 @@ public struct ChoreBuild: Sendable, Hashable {
         }
     }
 
-    /// The list made for someone with none: "Pip's chores".
+    /// The list made for someone with none: "Percy's chores".
     public static func listTitle(for person: String) -> String {
         "\(Possessive.of(ProfileText.oneLine(person))) chores"
     }

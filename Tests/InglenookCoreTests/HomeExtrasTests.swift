@@ -113,19 +113,19 @@ struct HomeExtrasTests {
     @Test func aChartIsReadOneChildAtATime() throws {
         var (phone, home) = try Self.linked()
         let charts = try Self.charts(&phone, &home)
-        #expect(charts.children.map(\.name) == ["Pip", "Ella"] && charts.themes == ["space", "meadow", "sea"] && charts.draws("rocket") && !charts.draws("unicorn"))
-        let pip = try #require(charts.chart("chart-pip"))
-        #expect(pip.days.count == 7 && pip.days.first == "2026-12-28" && pip.today == Self.today)
-        #expect(pip.openDays == ["2026-12-28", "2026-12-29", "2026-12-30"])
-        let rows = pip.rows(on: Self.today)
+        #expect(charts.children.map(\.name) == ["Percy", "Ella"] && charts.themes == ["space", "meadow", "sea"] && charts.draws("rocket") && !charts.draws("unicorn"))
+        let percy = try #require(charts.chart("chart-percy"))
+        #expect(percy.days.count == 7 && percy.days.first == "2026-12-28" && percy.today == Self.today)
+        #expect(percy.openDays == ["2026-12-28", "2026-12-29", "2026-12-30"])
+        let rows = percy.rows(on: Self.today)
         #expect(rows.map(\.text) == ["Brush teeth", "Feed the fish", "Tidy toys"] && rows.map(\.sticker) == ["fox", "comet", nil] && rows.map(\.many) == [2, 1, 0])
         #expect(rows[0].takesAnother && !rows[1].takesAnother && !rows[2].takesAnother)
-        #expect(pip.pathLine == "4 of 5 stickers towards Swimming with Gran." && !pip.isEarned)
+        #expect(percy.pathLine == "4 of 5 stickers towards Swimming with Gran." && !percy.isEarned)
         let ella = try #require(charts.chart("chart-ella"))
         #expect(ella.isEarned && ella.pathLine == "All 3 stickers towards Cinema.")
         // Nothing said of one names another, and nothing says what wasn't done.
         for child in charts.children {
-            let said = ([child.pathLine] + pip.openDays.flatMap { child.rows(on: $0).map(\.text) }).joined(separator: " ").lowercased()
+            let said = ([child.pathLine] + percy.openDays.flatMap { child.rows(on: $0).map(\.text) }).joined(separator: " ").lowercased()
             for word in ["missed", "not done", "behind", "ahead", "more than", "best", "streak"] { #expect(!said.contains(word)) }
             for other in charts.children where other.id != child.id { #expect(!said.contains(other.name.lowercased())) }
         }
@@ -135,7 +135,7 @@ struct HomeExtrasTests {
     }
 
     @Test func oneChildThatCannotBeReadIsLeftOutAlone() throws {
-        let text = #"{"children":[{"id":"a","name":"Pip","days":["2026-12-30"],"today":"2026-12-30","chores":[{"text":"Teeth"},{"no":1}],"goal":-4},{"name":"No id"},7],"stickers":{},"own":[{"id":"own-../x","name":"x"},{"id":"own-3f2504e0-4f89","name":"Boat"}]}"#
+        let text = #"{"children":[{"id":"a","name":"Percy","days":["2026-12-30"],"today":"2026-12-30","chores":[{"text":"Teeth"},{"no":1}],"goal":-4},{"name":"No id"},7],"stickers":{},"own":[{"id":"own-../x","name":"x"},{"id":"own-3f2504e0-4f89","name":"Boat"}]}"#
         let charts = try HomeLinkAnswer.read(HomeCharts.self, from: Data(text.utf8))
         #expect(charts.children.map(\.id) == ["a"] && charts.own.map(\.name) == ["Boat"] && charts.result == nil)
         let chart = try #require(charts.children.first)
@@ -146,24 +146,24 @@ struct HomeExtrasTests {
     @Test func everyChangeAGrownUpCanMake() throws {
         var (phone, home) = try Self.linked()
         var charts = try Self.charts(&phone, &home)
-        func pip() throws -> HomeChart { try #require(charts.chart("chart-pip")) }
-        charts = try Self.change(.give(child: "chart-pip", chore: "Tidy toys", sticker: "robot", day: "2026-12-29"), in: charts, &phone, &home)
+        func percy() throws -> HomeChart { try #require(charts.chart("chart-percy")) }
+        charts = try Self.change(.give(child: "chart-percy", chore: "Tidy toys", sticker: "robot", day: "2026-12-29"), in: charts, &phone, &home)
         #expect(charts.result == HomeResult(ok: true))
-        var chart = try pip()
+        var chart = try percy()
         #expect(chart.rows(on: "2026-12-29").last?.sticker == "robot" && chart.isEarned)
-        charts = try Self.change(.given(child: "chart-pip"), in: charts, &phone, &home)
-        chart = try pip()
+        charts = try Self.change(.given(child: "chart-percy"), in: charts, &phone, &home)
+        chart = try percy()
         #expect(chart.path.isEmpty && chart.present?.name == "New crayons" && chart.goal == 10)
-        charts = try Self.change(.takeBack(child: "chart-pip", chore: "Feed the fish", day: Self.today), in: charts, &phone, &home)
-        charts = try Self.change(.often(child: "chart-pip", chore: "Tidy toys", true), in: charts, &phone, &home)
-        charts = try Self.change(.theme(child: "chart-pip", "meadow"), in: charts, &phone, &home)
-        charts = try Self.change(.presents(child: "chart-pip", [HomePresent(id: "present-2", name: "New crayons", goal: 8), HomePresent(name: "A den", goal: 12)]), in: charts, &phone, &home)
-        chart = try pip()
+        charts = try Self.change(.takeBack(child: "chart-percy", chore: "Feed the fish", day: Self.today), in: charts, &phone, &home)
+        charts = try Self.change(.often(child: "chart-percy", chore: "Tidy toys", true), in: charts, &phone, &home)
+        charts = try Self.change(.theme(child: "chart-percy", "meadow"), in: charts, &phone, &home)
+        charts = try Self.change(.presents(child: "chart-percy", [HomePresent(id: "present-2", name: "New crayons", goal: 8), HomePresent(name: "A den", goal: 12)]), in: charts, &phone, &home)
+        chart = try percy()
         #expect(chart.rows(on: Self.today)[1].sticker == nil && chart.chores[2].often && chart.theme == "meadow")
         #expect(chart.presents.map(\.goal) == [8, 12] && chart.presents.first?.id == "present-2" && chart.presents.last?.id != nil)
         // Swapped out, a chore with stickers on it can still have one taken back, and nothing more given.
-        charts = try Self.change(.chores(child: "chart-pip", ["Tidy toys", "Water plants"]), in: charts, &phone, &home)
-        chart = try pip()
+        charts = try Self.change(.chores(child: "chart-percy", ["Tidy toys", "Water plants"]), in: charts, &phone, &home)
+        chart = try percy()
         #expect(chart.chores.map(\.text) == ["Tidy toys", "Water plants"] && chart.known.contains("Brush teeth"))
         let teeth = try #require(chart.rows(on: Self.today).first { $0.text == "Brush teeth" })
         #expect(!teeth.isOnTheChart && !teeth.takesAnother && teeth.sticker == "fox")
@@ -174,11 +174,11 @@ struct HomeExtrasTests {
         var (phone, home) = try Self.linked()
         let charts = try Self.charts(&phone, &home)
         let wrong: [HomeChartChange] = [
-            .give(child: "nobody", chore: "Tidy toys", sticker: "fox", day: Self.today), .give(child: "chart-pip", chore: "Homework", sticker: "fox", day: Self.today),
-            .give(child: "chart-pip", chore: "Tidy toys", sticker: "unicorn", day: Self.today), .give(child: "chart-pip", chore: "Tidy toys", sticker: "fox", day: "2026-12-31"),
-            .takeBack(child: "chart-pip", chore: "Tidy toys", day: Self.today), .chores(child: "chart-pip", []), .chores(child: "chart-pip", (1...7).map { "Chore \($0)" }),
-            .often(child: "chart-pip", chore: "Homework", true), .presents(child: "chart-pip", [HomePresent(name: "Bike", goal: 31)]),
-            .presents(child: "chart-pip", [HomePresent(name: "", goal: 5)]), .given(child: "chart-pip"), .theme(child: "chart-pip", "gore"), .forgetSticker("own-3f2504e0"),
+            .give(child: "nobody", chore: "Tidy toys", sticker: "fox", day: Self.today), .give(child: "chart-percy", chore: "Homework", sticker: "fox", day: Self.today),
+            .give(child: "chart-percy", chore: "Tidy toys", sticker: "unicorn", day: Self.today), .give(child: "chart-percy", chore: "Tidy toys", sticker: "fox", day: "2026-12-31"),
+            .takeBack(child: "chart-percy", chore: "Tidy toys", day: Self.today), .chores(child: "chart-percy", []), .chores(child: "chart-percy", (1...7).map { "Chore \($0)" }),
+            .often(child: "chart-percy", chore: "Homework", true), .presents(child: "chart-percy", [HomePresent(name: "Bike", goal: 31)]),
+            .presents(child: "chart-percy", [HomePresent(name: "", goal: 5)]), .given(child: "chart-percy"), .theme(child: "chart-percy", "gore"), .forgetSticker("own-3f2504e0"),
         ]
         for change in wrong { #expect(throws: HomeRefusal.self, "\(change)") { try change.plain(once: "a", in: charts) } }
         #expect(HomeChartChange.tidied([" Teeth ", "teeth", "", "Make\nbed"]) == ["Teeth", "Make bed"])
@@ -191,19 +191,19 @@ struct HomeExtrasTests {
     @Test func aLostAnswerNeverGivesTwoStickers() throws {
         var (phone, home) = try Self.linked()
         let charts = try Self.charts(&phone, &home)
-        let give = HomeChartChange.give(child: "chart-pip", chore: "Brush teeth", sticker: "robot", day: Self.today)
+        let give = HomeChartChange.give(child: "chart-percy", chore: "Brush teeth", sticker: "robot", day: Self.today)
         var once = HomeOnce(word: "one tap")
         // Done at home, and the answer lost on the way.
         _ = try Self.change(give, once: once.word, in: charts, &phone, &home)
         let lost = once.lost(HomeLinkTests.timedOut)
         #expect(lost == .again(after: HomeOnce.pause))
         let after = try Self.change(give, once: once.word, in: charts, &phone, &home)
-        #expect(after.result == HomeResult(ok: true, again: true) && after.chart("chart-pip")?.rows(on: Self.today).first?.many == 3)
+        #expect(after.result == HomeResult(ok: true, again: true) && after.chart("chart-percy")?.rows(on: Self.today).first?.many == 3)
         let end = once.heard(after.result)
         #expect(end == .done)
         // Another tap is another sticker.
         let next = try Self.change(give, in: after, &phone, &home)
-        #expect(next.chart("chart-pip")?.rows(on: Self.today).first?.many == 4)
+        #expect(next.chart("chart-percy")?.rows(on: Self.today).first?.many == 4)
     }
 
     @Test func stillDoingItIsAskedAgainAndNoIsNot() throws {
@@ -211,13 +211,13 @@ struct HomeExtrasTests {
         let charts = try Self.charts(&phone, &home)
         home.extras.busyFor = 1
         var once = HomeOnce(word: "w")
-        let first = try Self.change(.theme(child: "chart-pip", "sea"), once: once.word, in: charts, &phone, &home)
+        let first = try Self.change(.theme(child: "chart-percy", "sea"), once: once.word, in: charts, &phone, &home)
         #expect(first.result?.why == "doing")
         let step = once.heard(first.result)
         #expect(step == .again(after: HomeOnce.pause))
-        let second = try Self.change(.theme(child: "chart-pip", "sea"), once: once.word, in: charts, &phone, &home)
+        let second = try Self.change(.theme(child: "chart-percy", "sea"), once: once.word, in: charts, &phone, &home)
         let done = once.heard(second.result)
-        #expect(done == .done && second.chart("chart-pip")?.theme == "sea")
+        #expect(done == .done && second.chart("chart-percy")?.theme == "sea")
 
         var refused = HomeOnce(word: "x")
         let no = refused.heard(HomeResult(ok: false, why: "full"))
@@ -269,10 +269,10 @@ struct HomeExtrasTests {
         #expect(charts.own == [HomeOwnSticker(id: ready.id, name: "a boat")] && charts.draws(ready.id))
         let picture = try HomeChartsAsk.picture(from: try HomeLinkTests.ask(.charts, try HomeChartsAsk.picture(ready.id), &phone, &home))
         #expect(picture == Self.png)
-        charts = try Self.change(.give(child: "chart-pip", chore: "Tidy toys", sticker: ready.id, day: Self.today), in: charts, &phone, &home)
+        charts = try Self.change(.give(child: "chart-percy", chore: "Tidy toys", sticker: ready.id, day: Self.today), in: charts, &phone, &home)
         charts = try Self.change(.forgetSticker(ready.id), in: charts, &phone, &home)
         // Taken away, it is a star where it was.
-        #expect(charts.own.isEmpty && charts.chart("chart-pip")?.path.last == ready.id && charts.spoken(ready.id, pack: .empty) == "star")
+        #expect(charts.own.isEmpty && charts.chart("chart-percy")?.path.last == ready.id && charts.spoken(ready.id, pack: .empty) == "star")
     }
 
     /// The largest one sent still fits in a message, sealed.
@@ -438,12 +438,12 @@ struct HomeExtrasTests {
         _ = try Self.collect(&spoken, &phone, &home)
         phone.spoken = spoken
         var vault = Vault.fresh
-        let robin = try vault.profiles.addProfile(named: "Robin"), pip = try vault.profiles.addProfile(named: "Pip", stage: .child)
+        let robin = try vault.profiles.addProfile(named: "Robin"), percy = try vault.profiles.addProfile(named: "Percy", stage: .child)
         vault.setHomeLink(phone)
         #expect(!vault.spokenAtHomeOn(shown: true))
         vault.profiles.owner = robin.id
         #expect(vault.spokenAtHomeOn(shown: true) && !vault.spokenAtHomeOn(shown: false))
-        vault.profiles.owner = pip.id
+        vault.profiles.owner = percy.id
         #expect(!vault.spokenAtHomeOn(shown: true))
         let key = VaultCrypto.newKey()
         let opened = try VaultCrypto.open(try VaultCrypto.seal(vault, key: key), key: key)

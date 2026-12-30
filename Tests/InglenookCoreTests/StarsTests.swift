@@ -135,7 +135,7 @@ struct StarsTests {
     }
 
     @Test func aChildsScreenIsTheirStars() {
-        #expect(StarBook.title(for: "Pip") == "Pip's stars")
+        #expect(StarBook.title(for: "Percy") == "Percy's stars")
         #expect(StarBook.title(for: "James") == "James's stars")
         #expect(Possessive.of(" Ella ") == "Ella's")
         #expect(Possessive.of("") == "")

@@ -14,18 +14,18 @@ struct ProfileTests {
 
     static let now = london.date(from: DateComponents(year: 2026, month: 12, day: 13, hour: 9))!
 
-    /// Robin, an adult with no birth year, and Pip, a child of 9 with a nut allergy and notes.
+    /// Robin, an adult with no birth year, and Percy, a child of 9 with a nut allergy and notes.
     static func book() throws -> ProfileBook {
         var book = ProfileBook(homeArea: "Thornbury", travel: .hour, budget: .low)
         let robin = try book.addProfile(named: "Robin", stage: .adult, now: now)
-        let pip = try book.addProfile(named: "Pip", stage: .child, now: now)
+        let percy = try book.addProfile(named: "Percy", stage: .child, now: now)
         try book.addTag("National Trust", to: .memberships, for: robin.id)
-        try book.addTag("dinosaurs", to: .likes, for: pip.id)
-        try book.addTag("climbing", to: .likes, for: pip.id)
-        try book.addTag("loud places", to: .dislikes, for: pip.id)
-        try book.addTag("vegetarian", to: .food, for: pip.id)
-        try book.addTag("nuts", to: .allergies, for: pip.id)
-        let index = try #require(book.people.firstIndex { $0.id == pip.id })
+        try book.addTag("dinosaurs", to: .likes, for: percy.id)
+        try book.addTag("climbing", to: .likes, for: percy.id)
+        try book.addTag("loud places", to: .dislikes, for: percy.id)
+        try book.addTag("vegetarian", to: .food, for: percy.id)
+        try book.addTag("nuts", to: .allergies, for: percy.id)
+        let index = try #require(book.people.firstIndex { $0.id == percy.id })
         book.people[index].birthMonth = 3
         book.people[index].birthYear = 2017
         book.people[index].notes = "Gets tired after 2 hours"
@@ -79,7 +79,7 @@ struct ProfileTests {
             "Child B, 9. Allergies: nuts. Food: vegetarian. Likes: dinosaurs, climbing. Dislikes: loud places",
             "Family. Home area: Thornbury. Travel: up to an hour. Budget: low cost"
         ])
-        #expect(!text.contains("Robin") && !text.contains("Pip"))
+        #expect(!text.contains("Robin") && !text.contains("Percy"))
         #expect(!text.contains("tired"))
         #expect(items.allSatisfy { $0.detail == nil })
     }
@@ -89,7 +89,7 @@ struct ProfileTests {
         #expect(items[0].title == "Adult A. Memberships: National Trust")
         #expect(items[0].detail == "Name: Robin")
         #expect(items[1].title.hasPrefix("Child B, 9. Allergies: nuts."))
-        #expect(items[1].detail == "Name: Pip. Notes: Gets tired after 2 hours")
+        #expect(items[1].detail == "Name: Percy. Notes: Gets tired after 2 hours")
     }
 
     /// Items built at Everything, as the on-device brain gets them, lose names and notes at the
@@ -99,7 +99,7 @@ struct ProfileTests {
         let gated = ContextGate.filter(items, policy: Self.policy(.full), leavesDevice: true, yourKey: false)
         let text = PromptBuilder.lines(gated).joined(separator: "\n")
         #expect(gated.count == items.count)
-        #expect(!text.contains("Robin") && !text.contains("Pip") && !text.contains("tired"))
+        #expect(!text.contains("Robin") && !text.contains("Percy") && !text.contains("tired"))
         #expect(text.contains("Allergies: nuts"))
     }
 
@@ -122,17 +122,17 @@ struct ProfileTests {
         let labels = book.labels
         let reply = "Child B would like the climbing wall, and Adult A's membership covers it. child b loves dinosaurs."
         #expect(labels.restoringNames(in: reply, people: book.people)
-                == "Pip would like the climbing wall, and Robin's membership covers it. Pip loves dinosaurs.")
-        #expect(book.resolve("Child B")?.name == "Pip")
-        #expect(book.resolve("Child B, 9")?.name == "Pip")
-        #expect(book.resolve("pip")?.name == "Pip")
+                == "Percy would like the climbing wall, and Robin's membership covers it. Percy loves dinosaurs.")
+        #expect(book.resolve("Child B")?.name == "Percy")
+        #expect(book.resolve("Child B, 9")?.name == "Percy")
+        #expect(book.resolve("percy")?.name == "Percy")
         #expect(book.resolve("Child C") == nil)
     }
 
     @Test func aProposalForALabelNamesThePerson() throws {
         let book = try Self.book()
         let action = ProposedAction(tool: ProfileBook.addTool, arguments: ["person": "Child B", "field": "likes", "text": "museums"])
-        #expect(book.resolvingLabels(in: action).arguments["person"] == "Pip")
+        #expect(book.resolvingLabels(in: action).arguments["person"] == "Percy")
         let named = ProposedAction(tool: "calendar.create", arguments: ["title": "Swim", "person": "Robin"])
         #expect(book.resolvingLabels(in: named) == named)
     }
@@ -144,9 +144,9 @@ struct ProfileTests {
     @Test(arguments: [false, true])
     func allergiesAlwaysGoWithAgesAndInterests(yourKey: Bool) throws {
         var book = ProfileBook()
-        let pip = try book.addProfile(named: "Pip", stage: .child)
-        try book.addTag("eggs", to: .allergies, for: pip.id)
-        try book.addTag("sesame", to: .allergies, for: pip.id)
+        let percy = try book.addProfile(named: "Percy", stage: .child)
+        try book.addTag("eggs", to: .allergies, for: percy.id)
+        try book.addTag("sesame", to: .allergies, for: percy.id)
         for visibility in [CloudVisibility.summary, .full] {
             let policy = Self.policy(visibility)
             let items = ProfileBrief.items(book, policy: policy, leavesDevice: true, yourKey: yourKey,
@@ -167,7 +167,7 @@ struct ProfileTests {
     // MARK: Ages
 
     @Test func ageIsWorkedOutFromMonthAndYear() {
-        var profile = FamilyProfile(name: "Pip", stage: .child, birthMonth: 12, birthYear: 2017)
+        var profile = FamilyProfile(name: "Percy", stage: .child, birthMonth: 12, birthYear: 2017)
         #expect(profile.age(on: Self.now, calendar: Self.london) == 9, "In the birth month, the birthday counts as passed")
         profile.birthMonth = 3
         #expect(profile.age(on: Self.now, calendar: Self.london) == 9)
@@ -183,27 +183,27 @@ struct ProfileTests {
 
     @Test func tagsAreKeptOnceAndWithinLimits() throws {
         var book = ProfileBook()
-        let pip = try book.addProfile(named: "Pip", stage: .child)
-        #expect(try book.addTag("Trains", to: .likes, for: pip.id) != nil)
-        #expect(try book.addTag(" trains ", to: .likes, for: pip.id) == nil)
-        #expect(throws: ProfileError.emptyTag) { try book.addTag("  ", to: .likes, for: pip.id) }
-        #expect(throws: ProfileError.tagTooLong) { try book.addTag(String(repeating: "a", count: 41), to: .likes, for: pip.id) }
-        #expect(throws: ProfileError.nameTaken("pip")) { try book.addProfile(named: "pip") }
+        let percy = try book.addProfile(named: "Percy", stage: .child)
+        #expect(try book.addTag("Trains", to: .likes, for: percy.id) != nil)
+        #expect(try book.addTag(" trains ", to: .likes, for: percy.id) == nil)
+        #expect(throws: ProfileError.emptyTag) { try book.addTag("  ", to: .likes, for: percy.id) }
+        #expect(throws: ProfileError.tagTooLong) { try book.addTag(String(repeating: "a", count: 41), to: .likes, for: percy.id) }
+        #expect(throws: ProfileError.nameTaken("percy")) { try book.addProfile(named: "percy") }
         #expect(throws: ProfileError.emptyName) { try book.addProfile(named: " ") }
-        for n in 1..<FamilyProfile.maxTagsPerField { try book.addTag("tag \(n)", to: .likes, for: pip.id) }
-        #expect(throws: ProfileError.tooManyTags("likes")) { try book.addTag("one more", to: .likes, for: pip.id) }
+        for n in 1..<FamilyProfile.maxTagsPerField { try book.addTag("tag \(n)", to: .likes, for: percy.id) }
+        #expect(throws: ProfileError.tooManyTags("likes")) { try book.addTag("one more", to: .likes, for: percy.id) }
     }
 
     @Test func aLearnedTagSaysWhereItCameFrom() throws {
         var book = ProfileBook()
-        let pip = try book.addProfile(named: "Pip", stage: .child)
-        let tag = try #require(try book.addTag("museums", to: .likes, for: pip.id, source: .ask, learnedBy: "Claude (Anthropic)"))
+        let percy = try book.addProfile(named: "Percy", stage: .child)
+        let tag = try #require(try book.addTag("museums", to: .likes, for: percy.id, source: .ask, learnedBy: "Claude (Anthropic)"))
         #expect(tag.provenance == "Learned from a question in the conversation, by Claude (Anthropic)")
-        #expect(book.profile(pip.id)?.learnedTags.map(\.tag.text) == ["museums"])
-        try book.addTag("trains", to: .likes, for: pip.id)
-        #expect(book.profile(pip.id)?.likes.last?.provenance == "Added by you")
-        book.removeTag(tag.id, from: .likes, for: pip.id)
-        #expect(book.profile(pip.id)?.learnedTags.isEmpty == true)
+        #expect(book.profile(percy.id)?.learnedTags.map(\.tag.text) == ["museums"])
+        try book.addTag("trains", to: .likes, for: percy.id)
+        #expect(book.profile(percy.id)?.likes.last?.provenance == "Added by you")
+        book.removeTag(tag.id, from: .likes, for: percy.id)
+        #expect(book.profile(percy.id)?.learnedTags.isEmpty == true)
     }
 
     @Test func homeAreaIsATownOrDistrictNeverAnAddress() {
@@ -271,7 +271,7 @@ struct ProfileTests {
         #expect(!isError)
         #expect(text.contains("Child B"))
         #expect(text.contains("Allergies: nuts"))
-        #expect(!text.contains("Pip") && !text.contains("tired"))
+        #expect(!text.contains("Percy") && !text.contains("tired"))
     }
 }
 
@@ -286,16 +286,16 @@ private struct FixedSource: ConnectorSource {
 @Suite("Undoing a deleted profile")
 struct ProfileUndoTests {
     @Test func undoPutsItBackWhereItWas() throws {
-        let pip = FamilyProfile(name: "Pip", stage: .child), ella = FamilyProfile(name: "Ella", stage: .adult)
+        let percy = FamilyProfile(name: "Percy", stage: .child), ella = FamilyProfile(name: "Ella", stage: .adult)
         let sam = FamilyProfile(name: "Sam", stage: .child)
-        var book = ProfileBook(people: [pip, ella, sam], owner: ella.id)
+        var book = ProfileBook(people: [percy, ella, sam], owner: ella.id)
         let first = book.remove(ella.id)
         let removed = try #require(first)
-        #expect(book.people.map(\.name) == ["Pip", "Sam"])
+        #expect(book.people.map(\.name) == ["Percy", "Sam"])
         let again = book.remove(ella.id)
         #expect(again == nil)
         book.restore(removed)
-        #expect(book.people == [pip, ella, sam])
+        #expect(book.people == [percy, ella, sam])
         #expect(book.owner == ella.id)
         // Twice changes nothing.
         book.restore(removed)
@@ -321,8 +321,8 @@ struct ProfileUndoTests {
 struct ProfileDetailsTests {
     @Test func aNameAloneIsNoDetail() throws {
         var book = ProfileBook()
-        let pip = try book.addProfile(named: "Pip")
-        #expect(!pip.hasDetails)
+        let percy = try book.addProfile(named: "Percy")
+        #expect(!percy.hasDetails)
     }
 
     @Test func anyOneDetailCounts() {
@@ -331,14 +331,14 @@ struct ProfileDetailsTests {
             { $0.notes = "Gets tired after 2 hours" }, { $0.alsoCalled = ["Pippin"] }
         ]
         for change in changes {
-            var pip = FamilyProfile(name: "Pip")
-            change(&pip)
-            #expect(pip.hasDetails)
+            var percy = FamilyProfile(name: "Percy")
+            change(&percy)
+            #expect(percy.hasDetails)
         }
         for field in FamilyProfile.Field.allCases {
-            var pip = FamilyProfile(name: "Pip")
-            pip.setTags([ProfileTag(text: "Dinosaurs")], for: field)
-            #expect(pip.hasDetails, "\(field) isn't counted")
+            var percy = FamilyProfile(name: "Percy")
+            percy.setTags([ProfileTag(text: "Dinosaurs")], for: field)
+            #expect(percy.hasDetails, "\(field) isn't counted")
         }
     }
 }

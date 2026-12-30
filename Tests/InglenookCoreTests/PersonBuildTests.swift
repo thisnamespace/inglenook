@@ -21,42 +21,42 @@ import Testing
     }
 
     @Test func readsEachField() throws {
-        let pip = try build(["name": " Pip ", "stage": "Child", "born": "2019-05",
+        let percy = try build(["name": " Percy ", "stage": "Child", "born": "2019-05",
                              "likes": "Dinosaurs\n- drawing\n", "dislikes": "loud places", "food": "vegetarian",
                              "allergies": "peanuts, sesame"])
-        #expect(pip.existing == nil && pip.name == "Pip" && pip.stage == .child)
-        #expect(pip.birthYear == 2019 && pip.birthMonth == 5)
-        #expect(pip.tags[.likes] == ["Dinosaurs", "drawing"])
-        #expect(pip.tags[.dislikes] == ["loud places"] && pip.tags[.food] == ["vegetarian"])
-        #expect(pip.tags[.allergies] == ["peanuts", "sesame"])
+        #expect(percy.existing == nil && percy.name == "Percy" && percy.stage == .child)
+        #expect(percy.birthYear == 2019 && percy.birthMonth == 5)
+        #expect(percy.tags[.likes] == ["Dinosaurs", "drawing"])
+        #expect(percy.tags[.dislikes] == ["loud places"] && percy.tags[.food] == ["vegetarian"])
+        #expect(percy.tags[.allergies] == ["peanuts", "sesame"])
     }
 
     @Test func aWholeDateKeepsOnlyTheMonthAndABadOneIsLeftOut() throws {
-        #expect(try build(["name": "Pip", "stage": "child", "born": "2019-05-14"]).birthMonth == 5)
-        #expect(try build(["name": "Pip", "stage": "child", "born": "2019"]).birthMonth == nil)
+        #expect(try build(["name": "Percy", "stage": "child", "born": "2019-05-14"]).birthMonth == 5)
+        #expect(try build(["name": "Percy", "stage": "child", "born": "2019"]).birthMonth == nil)
         for born in ["May 2019", "2019-13", "1850-01", "2027-06", "soon"] {
-            #expect(try build(["name": "Pip", "stage": "child", "born": born]).birthYear == nil, "\(born)")
+            #expect(try build(["name": "Percy", "stage": "child", "born": born]).birthYear == nil, "\(born)")
         }
     }
 
     @Test func foldsAndCapsTags() throws {
         let likes = (1...30).map { "Thing \($0)" } + ["thing 1", "THING 2"]
-        let pip = try build(["name": "Pip", "stage": "child", "likes": likes.joined(separator: "\n"),
+        let percy = try build(["name": "Percy", "stage": "child", "likes": likes.joined(separator: "\n"),
                              "food": "Vegetarian\nvégétarian"])
-        #expect(pip.tags[.likes]?.count == FamilyProfile.maxTagsPerField)
-        #expect(pip.tags[.food] == ["Vegetarian"])
-        let long = try build(["name": "Pip", "stage": "child", "likes": String(repeating: "a", count: 90)])
+        #expect(percy.tags[.likes]?.count == FamilyProfile.maxTagsPerField)
+        #expect(percy.tags[.food] == ["Vegetarian"])
+        let long = try build(["name": "Percy", "stage": "child", "likes": String(repeating: "a", count: 90)])
         #expect(long.tags[.likes]?.first?.count == ProfileTag.maxLength)
     }
 
     @Test func eachProblem() throws {
         #expect(throws: PersonBuild.Problem.noName) { try build(["name": "  ", "stage": "child"]) }
         #expect(throws: PersonBuild.Problem.noName) { try build(["name": "Child C", "stage": "child"]) }
-        #expect(throws: PersonBuild.Problem.badStage("")) { try build(["name": "Pip"]) }
-        #expect(throws: PersonBuild.Problem.badStage("toddler")) { try build(["name": "Pip", "stage": "toddler"]) }
+        #expect(throws: PersonBuild.Problem.badStage("")) { try build(["name": "Percy"]) }
+        #expect(throws: PersonBuild.Problem.badStage("toddler")) { try build(["name": "Percy", "stage": "toddler"]) }
         #expect(throws: PersonBuild.Problem.nothing) { try build(["name": "Robin", "likes": "cycling"]) }
         let full = ProfileBook(people: (1...ProfileBook.maxProfiles).map { FamilyProfile(name: "Person \($0)") })
-        #expect(throws: PersonBuild.Problem.full) { try build(["name": "Pip", "stage": "child"], in: full) }
+        #expect(throws: PersonBuild.Problem.full) { try build(["name": "Percy", "stage": "child"], in: full) }
         for problem in [PersonBuild.Problem.noName, .full, .badStage(""), .badStage("toddler"), .nothing] {
             #expect(!problem.reason.isEmpty)
         }
@@ -91,11 +91,11 @@ import Testing
 
     @Test func aNewPersonIsAddedWithTheirOwnWords() throws {
         var book = profiles
-        let made = try build(["name": "Pip", "stage": "child", "born": "2019-05", "allergies": "peanuts"]).apply(to: &book, now: Self.now)
+        let made = try build(["name": "Percy", "stage": "child", "born": "2019-05", "allergies": "peanuts"]).apply(to: &book, now: Self.now)
         #expect(made.before == nil)
-        let pip = try #require(book.profile(made.id))
-        #expect(pip.name == "Pip" && pip.stage == .child && pip.birthYear == 2019 && pip.birthMonth == 5)
-        #expect(pip.allergies.map(\.text) == ["peanuts"] && pip.allergies.first?.source == nil)
+        let percy = try #require(book.profile(made.id))
+        #expect(percy.name == "Percy" && percy.stage == .child && percy.birthYear == 2019 && percy.birthMonth == 5)
+        #expect(percy.allergies.map(\.text) == ["peanuts"] && percy.allergies.first?.source == nil)
         #expect(book.people.count == 3)
         _ = book.remove(made.id)
         #expect(book.people.map(\.id) == profiles.people.map(\.id))
@@ -111,37 +111,37 @@ import Testing
 
     @Test func fullAtTwentyWhenApplied() throws {
         var book = ProfileBook(people: (1..<ProfileBook.maxProfiles).map { FamilyProfile(name: "Person \($0)") })
-        let pip = try build(["name": "Pip", "stage": "child"], in: book)
+        let percy = try build(["name": "Percy", "stage": "child"], in: book)
         try book.addProfile(named: "Robin")
-        #expect(throws: PersonBuild.Problem.full) { try pip.apply(to: &book, now: Self.now) }
+        #expect(throws: PersonBuild.Problem.full) { try percy.apply(to: &book, now: Self.now) }
     }
 
     @Test func theCardNamesEveryAllergy() throws {
         let allergies = ["peanuts", "sesame", "eggs", "milk", "kiwi", "latex", "wasp stings"]
-        let pip = try build(["name": "Pip", "stage": "child", "born": "2019-05", "allergies": allergies.joined(separator: "\n"),
+        let percy = try build(["name": "Percy", "stage": "child", "born": "2019-05", "allergies": allergies.joined(separator: "\n"),
                              "likes": (1...8).map { "Like \($0)" }.joined(separator: "\n")])
-        for allergy in allergies { #expect(pip.sentence.contains(allergy)) }
-        #expect(pip.sentence.hasPrefix("Add Pip to People: a child, born May 2019"))
-        #expect(pip.sentence.contains("and 3 more"))
+        for allergy in allergies { #expect(percy.sentence.contains(allergy)) }
+        #expect(percy.sentence.hasPrefix("Add Percy to People: a child, born May 2019"))
+        #expect(percy.sentence.contains("and 3 more"))
     }
 
     @Test func anAllergyIsNeverCutShortOrDroppedWithoutAWord() throws {
         let long = "nuts that grow on trees, but not the ones in the ground".replacingOccurrences(of: ",", with: "")
         #expect(long.count > ProfileTag.maxLength)
-        #expect(throws: PersonBuild.Problem.allergy(long)) { try build(["name": "Pip", "stage": "child", "allergies": long]) }
+        #expect(throws: PersonBuild.Problem.allergy(long)) { try build(["name": "Percy", "stage": "child", "allergies": long]) }
         // More than a profile has room for.
         let many = (1...FamilyProfile.maxTagsPerField + 1).map { "Food \($0)" }
         #expect(throws: PersonBuild.Problem.allergy("Food 21")) {
-            try build(["name": "Pip", "stage": "child", "allergies": many.joined(separator: "\n")])
+            try build(["name": "Percy", "stage": "child", "allergies": many.joined(separator: "\n")])
         }
     }
 
     @Test func noneIsNothingToAddAndNeverSaysThereAreNoAllergies() throws {
         for words in ["None", "none.", "No known allergies", "N/A", "unknown", "no allergies"] {
-            let pip = try build(["name": "Pip", "stage": "child", "allergies": words, "likes": "trains"])
-            #expect(pip.tags[.allergies] == nil, "\(words)")
+            let percy = try build(["name": "Percy", "stage": "child", "allergies": words, "likes": "trains"])
+            #expect(percy.tags[.allergies] == nil, "\(words)")
             var book = profiles
-            let made = try pip.apply(to: &book, now: Self.now)
+            let made = try percy.apply(to: &book, now: Self.now)
             #expect(book.profile(made.id)?.noKnownAllergies == false)
         }
         #expect(throws: PersonBuild.Problem.noName) { try build(["name": "[name 1]", "stage": "child"]) }
@@ -149,7 +149,7 @@ import Testing
 
     /// Michael's default for question 72: a person always waits for a tap, from anyone, whatever the grant.
     @Test func itAlwaysWaitsAndFollowsTheProfilesGrant() throws {
-        let action = ProposedAction(tool: BuildTools.person, arguments: ["name": "Pip", "stage": "child"])
+        let action = ProposedAction(tool: BuildTools.person, arguments: ["name": "Percy", "stage": "child"])
         var policy = AccessPolicy()
         #expect(ActionValidator.decide(action, policy: policy, from: .onDeviceBrain) != .needsConfirmation)
         policy.set(Grant(access: .read, cloudVisibility: .summary), for: .profiles)

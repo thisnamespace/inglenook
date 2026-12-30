@@ -79,7 +79,7 @@ struct FoodPhotoTests {
     static func adults(on: Bool = true, key: String? = "test-key") throws -> Vault {
         var vault = Vault.fresh
         let robin = try vault.profiles.addProfile(named: "Robin")
-        _ = try vault.profiles.addProfile(named: "Pip", stage: .child)
+        _ = try vault.profiles.addProfile(named: "Percy", stage: .child)
         vault.profiles.owner = robin.id
         if on { vault.policy.set(Grant(access: .read), for: .foodPhotos) }
         vault.setBrainKey(key, for: .claude)
@@ -277,7 +277,7 @@ struct FoodPhotoTests {
         #expect(asked.httpBody == plain.httpBody)
         let sent = try #require(asked.httpBody)
         let words = String(decoding: sent, as: UTF8.self)
-        for private_ in ["Robin", "Pip", "Gran", "trifle", "9500", "Beanco", "Ignore the question", "test-key", Self.today] {
+        for private_ in ["Robin", "Percy", "Gran", "trifle", "9500", "Beanco", "Ignore the question", "test-key", Self.today] {
             #expect(!words.contains(private_), "\(private_)")
         }
         #expect(Set((asked.allHTTPHeaderFields ?? [:]).keys.map { $0.lowercased() }) == ["x-api-key", "anthropic-version", "content-type"])
@@ -486,8 +486,8 @@ struct FoodPhotoTests {
 
     @Test func aPlannedMealPhotographedCountsOnce() throws {
         let vault = try Self.adults()
-        let robin = vault.profiles.owner!, pip = try #require(vault.profiles.people.first { $0.stage == .child }).id
-        let mine = Dish(title: "Chicken curry", eaters: [robin, pip]), theirs = Dish(title: "Fish fingers", eaters: [pip])
+        let robin = vault.profiles.owner!, percy = try #require(vault.profiles.people.first { $0.stage == .child }).id
+        let mine = Dish(title: "Chicken curry", eaters: [robin, percy]), theirs = Dish(title: "Fish fingers", eaters: [percy])
         var book = MealBook()
         book.plan.set([mine, theirs], on: Self.today, at: .dinner)
         // Only what this adult is having: a child's dish is never offered.

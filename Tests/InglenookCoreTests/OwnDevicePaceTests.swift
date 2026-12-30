@@ -11,13 +11,13 @@ import Testing
         try await pad.sync()
         #expect(await OwnDeviceSync.look(pad.state, over: pad.client) == .quiet)
 
-        phone.remember("Pip likes pears")
+        phone.remember("Percy likes pears")
         try await phone.sync()
         #expect(await OwnDeviceSync.look(pad.state, over: pad.client) == .news)
         // Looking takes nothing in: the sync does.
-        #expect(!pad.memory.contains("Pip likes pears"))
+        #expect(!pad.memory.contains("Percy likes pears"))
         try await pad.sync()
-        #expect(pad.memory.contains("Pip likes pears"))
+        #expect(pad.memory.contains("Percy likes pears"))
         #expect(await OwnDeviceSync.look(pad.state, over: pad.client) == .quiet)
     }
 

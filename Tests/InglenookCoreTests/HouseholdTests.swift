@@ -90,12 +90,12 @@ struct HouseholdTests {
     }
 
     @Test func whatIsLostIsNoticed() {
-        let old = JSONValue.object(["people": .array([.object(["name": .string("Pip")]), .object(["name": .string("Sam")])]), "on": .bool(true)])
+        let old = JSONValue.object(["people": .array([.object(["name": .string("Percy")]), .object(["name": .string("Sam")])]), "on": .bool(true)])
         #expect(Self.lost(from: old, in: old).isEmpty)
-        #expect(Self.lost(from: old, in: .object(["people": .array([.object(["name": .string("Pip"), "age": .int(7)]), .object(["name": .string("Sam")])]),
+        #expect(Self.lost(from: old, in: .object(["people": .array([.object(["name": .string("Percy"), "age": .int(7)]), .object(["name": .string("Sam")])]),
                                                    "on": .bool(true), "new": .int(1)])).isEmpty)
         #expect(Self.lost(from: old, in: .object(["on": .bool(true)])) == ["people"])
-        #expect(Self.lost(from: old, in: .object(["people": .array([.object(["name": .string("Pip")])]), "on": .bool(false)])) == ["on", "people (2 became 1)"])
+        #expect(Self.lost(from: old, in: .object(["people": .array([.object(["name": .string("Percy")])]), "on": .bool(false)])) == ["on", "people (2 became 1)"])
     }
 
     /// It can only ever run in a simulator, only on an empty Inglenook, and only save the invented family.

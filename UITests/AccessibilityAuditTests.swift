@@ -715,10 +715,10 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         let field = app.textFields["Name"].firstMatch
         tapWhenVisible(field, in: app)
-        field.typeText("Pip\n")  // Return adds the profile.
+        field.typeText("Percy\n")  // Return adds the profile.
         settle(app)
         try auditAtLargeText(app, "People", into: &findings)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pip'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Percy'")).firstMatch, in: app)
         settle(app)
         try auditAtLargeText(app, "Profile", into: &findings)
 
@@ -830,7 +830,7 @@ final class AccessibilityAuditTests: XCTestCase {
         open("Settings", in: app)
         tapWhenVisible(app.buttons["People"].firstMatch, in: app)
         settle(app)
-        for person in ["Pip", "Kit"] {
+        for person in ["Percy", "Kit"] {
             let field = app.textFields["Name"].firstMatch
             tapWhenVisible(field, in: app)
             field.typeText("\(person)\n")  // Return adds the profile.
@@ -869,7 +869,7 @@ final class AccessibilityAuditTests: XCTestCase {
         // Seen whole in the audit's own screenshot on an iPhone 17 Pro at this size (27 Dec 2026): the audit
         // steps the text size and calls it clipped before its row catches up.
         try auditAtLargeText(app, "New dish", into: &findings) { $0 != "None, just a note" }
-        XCTAssertEqual(app.switches["Pip"].firstMatch.value as? String, "1", "A new dish starts with everyone eating it")
+        XCTAssertEqual(app.switches["Percy"].firstMatch.value as? String, "1", "A new dish starts with everyone eating it")
         let name = app.textFields["Dish name"].firstMatch
         tapWhenVisible(name, in: app)
         name.typeText("Takeaway\n")
@@ -936,8 +936,8 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         let person = app.textFields["Name"].firstMatch
         tapWhenVisible(person, in: app)
-        person.typeText("Pip\n")  // Return adds the profile.
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pip'")).firstMatch, in: app)
+        person.typeText("Percy\n")  // Return adds the profile.
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Percy'")).firstMatch, in: app)
         settle(app)
         let allergy = app.textFields["Add an allergy"].firstMatch
         tapWhenVisible(allergy, in: app)
@@ -969,7 +969,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons["Satay noodles"].firstMatch, in: app)
         settle(app)
         // A warning is a notice row: its symbol and its words read as one element.
-        let warning = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Pip: peanut butter contains peanuts (nuts).")).firstMatch
+        let warning = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Percy: peanut butter contains peanuts (nuts).")).firstMatch
         XCTAssertTrue(reveal(warning, in: app, below: true), "The dish warns before it is saved")
         try auditAtLargeText(app, "A dish with an allergy warning", into: &findings)
         tapWhenVisible(app.buttons["Add"].firstMatch, in: app)
@@ -1005,8 +1005,8 @@ final class AccessibilityAuditTests: XCTestCase {
         settle(app)
         let person = app.textFields["Name"].firstMatch
         tapWhenVisible(person, in: app)
-        person.typeText("Pip\n")  // Return adds the profile.
-        let profile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pip'")).firstMatch
+        person.typeText("Percy\n")  // Return adds the profile.
+        let profile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Percy'")).firstMatch
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
         // A new profile is an adult's; a parent says this one is a child's.
         tapWhenVisible(profile, in: app)
@@ -1047,7 +1047,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tracking'")).firstMatch, in: app)
         settle(app)
         try auditAtLargeText(app, "Tracking, off", into: &findings)
-        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pip'")).firstMatch, in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Percy'")).firstMatch, in: app)
         settle(app)
         // A child's profile is offered no figures.
         XCTAssertFalse(app.switches["Calories"].exists, "A child's profile offers no calories")
@@ -2031,10 +2031,10 @@ final class AccessibilityAuditTests: XCTestCase {
                     words.tap()
                     // Return, as the other audits do: a field still being typed in reads as clipped.
                     words.typeText("Goods wagon\n")
-                    XCTAssertTrue(app.staticTexts["Yes, Pip has it"].waitForExistence(timeout: 5)
+                    XCTAssertTrue(app.staticTexts["Yes, Percy has it"].waitForExistence(timeout: 5)
                         || app.buttons["collection-look-up-answer"].firstMatch.exists)
                     settle(app)
-                    try auditAtLargeText(app, "Has Pip got it?", into: &findings)
+                    try auditAtLargeText(app, "Has Percy got it?", into: &findings)
                 }
                 app.terminate()
             }

@@ -2,9 +2,9 @@
 import Foundation
 import InglenookCore
 
-/// Pip's invented stickers: "-InglenookSeedStickers" beside "-InglenookSeedBoard", in a UI test's throwaway
+/// Percy's invented stickers: "-InglenookSeedStickers" beside "-InglenookSeedBoard", in a UI test's throwaway
 /// vault only (rule 7). With "-InglenookSeedQuiet" too, stickers are on and nothing has been earned yet.
-/// "-InglenookOpenSettings" opens `stickers` (Pip's theme and frame), `stickersheet` (the sheet, for two
+/// "-InglenookOpenSettings" opens `stickers` (Percy's theme and frame), `stickersheet` (the sheet, for two
 /// chores), `stickerschosen` or `newstickers`.
 enum StickerSeed {
     static let isOn = BoardSeed.isOn && ProcessInfo.processInfo.arguments.contains("-InglenookSeedStickers")
@@ -12,15 +12,15 @@ enum StickerSeed {
     static func vault(_ fresh: Vault, now: Date) -> Vault {
         var vault = fresh
         vault.stars.on = true
-        if !vault.stars.people.contains("Pip") { vault.stars.people.append("Pip") }
-        vault.stickers.setAsks(true, for: "Pip")
+        if !vault.stars.people.contains("Percy") { vault.stars.people.append("Percy") }
+        vault.stickers.setAsks(true, for: "Percy")
         vault.policy.set(Grant(access: .read), for: .newStickers)
         guard !BoardSeed.isQuiet else { return vault }
-        vault.stickers.setTheme(.meadow, for: "Pip", at: now)
-        vault.stickers.setNeeded(6, for: "Pip", at: now)
+        vault.stickers.setTheme(.meadow, for: "Percy", at: now)
+        vault.stickers.setNeeded(6, for: "Percy", at: now)
         let picked = ["unicorn", "octopus", "rocket", "unicorn"]
-        for (award, sticker) in zip(vault.stars.awards.filter { $0.person == "Pip" }, picked) {
-            vault.stickers.place(sticker, person: "Pip", choreID: award.choreID, day: award.day, at: now.addingTimeInterval(-3_600))
+        for (award, sticker) in zip(vault.stars.awards.filter { $0.person == "Percy" }, picked) {
+            vault.stickers.place(sticker, person: "Percy", choreID: award.choreID, day: award.day, at: now.addingTimeInterval(-3_600))
         }
         if let drawing { vault.stickers.keep(DrawnSticker(words: "a purple dragon", drawing: drawing, at: now)) }
         return vault
@@ -29,7 +29,7 @@ enum StickerSeed {
     static var asks: [StickerDesk.Ask] {
         let day = StarBook.stamp(Date(), calendar: .current)
         return [("seed-fish", "Feed the fish"), ("seed-room", "Tidy the room")].map {
-            StickerDesk.Ask(id: $0.0, person: "Pip", title: $0.1, externalID: nil, day: day)
+            StickerDesk.Ask(id: $0.0, person: "Percy", title: $0.1, externalID: nil, day: day)
         }
     }
 

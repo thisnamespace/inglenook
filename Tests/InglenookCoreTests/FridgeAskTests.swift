@@ -11,7 +11,7 @@ struct FridgeAskTests {
     static func vault(on: Bool = true, pantry: Bool = true, key: String? = "test-key") throws -> Vault {
         var vault = Vault.fresh
         let robin = try vault.profiles.addProfile(named: "Robin")
-        _ = try vault.profiles.addProfile(named: "Pip", stage: .child)
+        _ = try vault.profiles.addProfile(named: "Percy", stage: .child)
         vault.profiles.owner = robin.id
         if pantry { vault.meals.useWhatWeHave(now: PantryTests.at(PantryTests.sunday), calendar: PantryTests.calendar) }
         if on { vault.policy.set(Grant(access: .read), for: .fridgePhotos) }
@@ -67,7 +67,7 @@ struct FridgeAskTests {
         let sent = try #require((source["data"] as? String).flatMap { Data(base64Encoded: $0) })
         #expect(sent == checked.picture.bytes && content[1]["text"] as? String == FridgePhotoAsk.question)
         let words = String(decoding: try #require(request.httpBody), as: UTF8.self)
-        for word in ["Robin", "Pip", "mince", "Puffin", "Ignore the question", "test-key"] { #expect(!words.contains(word), "\(word)") }
+        for word in ["Robin", "Percy", "mince", "Puffin", "Ignore the question", "test-key"] { #expect(!words.contains(word), "\(word)") }
     }
 
     @Test func onlyNamesOfFoodsComeBackAndEachIsConfirmed() throws {

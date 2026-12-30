@@ -409,7 +409,7 @@ public enum AimWords {
         return parts.isEmpty ? nil : parts.joined(separator: ". ")
     }
 
-    /// "Sam, Ella and Pip", in the order they were chosen. Anyone whose profile has gone is left out.
+    /// "Sam, Ella and Percy", in the order they were chosen. Anyone whose profile has gone is left out.
     public static func people(_ aim: FamilyAim, in book: ProfileBook) -> String? {
         let names = aim.people.compactMap { book.profile($0)?.name }
         return names.isEmpty ? nil : Recipients.list(names)

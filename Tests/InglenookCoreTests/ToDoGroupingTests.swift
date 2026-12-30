@@ -68,12 +68,12 @@ struct ToDoGroupingTests {
 
     @Test func aNameIsOnePersonWhateverItsCapitals() {
         let mixed = [
-            reminder("a", "Feed the cat", person: "Pip"),
-            reminder("b", "Walk the dog", person: "pip")
+            reminder("a", "Feed the cat", person: "Percy"),
+            reminder("b", "Walk the dog", person: "percy")
         ]
         let board = ToDoBoardBuilder.build(now: now, reminders: mixed, calendar: utc)
-        let groups = ToDoBoardBuilder.groups(of: board, by: .person, people: ["Pip", "PIP"])
-        #expect(groups.map(\.title) == ["Pip"])
+        let groups = ToDoBoardBuilder.groups(of: board, by: .person, people: ["Percy", "PERCY"])
+        #expect(groups.map(\.title) == ["Percy"])
         #expect(groups[0].items.count == 2)
     }
 
@@ -169,7 +169,7 @@ struct ToDoGroupingTests {
     func showHasNoMeWithoutAnOwnersList() {
         let none = ToDoBoardBuilder.showChoices(people: ["Ella", "Sam"], reminders: reminders, owner: nil)
         #expect(none.map(\.label) == ["All", "Ella", "Sam", "Everyone"])
-        let other = ToDoBoardBuilder.showChoices(people: ["Ella", "Sam"], reminders: reminders, owner: "Pip")
+        let other = ToDoBoardBuilder.showChoices(people: ["Ella", "Sam"], reminders: reminders, owner: "Percy")
         #expect(other.map(\.label) == ["All", "Ella", "Sam", "Everyone"])
         // The profile Inglenook starts as "Me" is no one's list, and the untagged lists are not the owner's.
         let placeholder = ToDoBoardBuilder.showChoices(people: ["Ella", "Sam"], reminders: reminders, owner: "Everyone")

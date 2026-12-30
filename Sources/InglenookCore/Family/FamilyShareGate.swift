@@ -175,7 +175,7 @@ public enum FamilyShareGate {
 
     static let mealsOff = "Sharing is off for meals. Switch it on in Family first."
 
-    /// "Dairy-free pancakes" is a recipe and is shared. "Pip's allergy pancakes" is about a person, so it isn't.
+    /// "Dairy-free pancakes" is a recipe and is shared. "Percy's allergy pancakes" is about a person, so it isn't.
     static func aboutSomeonesHealth(_ texts: [String], members: [FamilyMember]) -> FamilyRuleDecision {
         for text in texts {
             if text.range(of: "allerg", options: [.caseInsensitive, .diacriticInsensitive]) != nil,

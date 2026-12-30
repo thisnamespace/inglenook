@@ -90,7 +90,7 @@ struct ChoiceEffectsTests {
     @Test func theWalkThroughKeepsItsPlace() throws {
         let place = SetUpPlace(step: .reminders, typedName: " ")
         #expect(place.isWorthKeeping)
-        #expect(SetUpPlace(step: .welcome, typedName: "Pip").isWorthKeeping)
+        #expect(SetUpPlace(step: .welcome, typedName: "Percy").isWorthKeeping)
         #expect(!SetUpPlace(step: .welcome, typedName: "").isWorthKeeping)
         let kept = KeptPlace(savedAt: Date(timeIntervalSince1970: 1_800_000_000), setUp: place)
         #expect(!kept.isEmpty)

@@ -65,7 +65,7 @@ extension FlowTests {
     func testAskingForACollectionsPicturesIsNotAWebSearch() throws {
         try launch(brain: .scripted, arguments: ["-InglenookSeedBoard", "-InglenookSeedExtras", "-InglenookSeedWebSearch"])
         open("Ask")
-        say("Can you get the product images for Pip's train set??")
+        say("Can you get the product images for Percy's train set??")
         let way = app.buttons["conversation-open-collection"].firstMatch
         XCTAssertTrue(way.waitForExistence(timeout: 10), "There is no way to the collection.")
         XCTAssertFalse(app.buttons["Search anyway"].exists, "It went to web search.")

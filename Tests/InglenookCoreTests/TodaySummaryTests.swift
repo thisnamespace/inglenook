@@ -35,8 +35,8 @@ struct TodaySummaryTests {
     var events: [FamilyEvent] {
         [event("fair", "School winter fair", "2026-12-11T00:00:00Z", "2026-12-11T23:59:00Z", allDay: true),
          event("piano", "Piano lesson", "2026-12-11T16:00:00Z", "2026-12-11T16:45:00Z", who: "Ella"),
-         event("vet", "Vet, Pip's rabbit has her yearly check", "2026-12-11T16:30:00Z", "2026-12-11T17:00:00Z", who: "Ella"),
-         event("club", "Film club", "2026-12-12T18:00:00Z", "2026-12-12T20:00:00Z", who: "Pip")]
+         event("vet", "Vet, Percy's rabbit has her yearly check", "2026-12-11T16:30:00Z", "2026-12-11T17:00:00Z", who: "Ella"),
+         event("club", "Film club", "2026-12-12T18:00:00Z", "2026-12-12T20:00:00Z", who: "Percy")]
     }
 
     func parts(day: Date? = nil, events: [FamilyEvent]? = nil, reminders: [FamilyReminder] = []) -> [TodaySummary.Part] {
@@ -101,15 +101,15 @@ struct TodaySummaryTests {
 
     @Test func aClashWithAnEventOnAnotherDayIsNotThisDays() {
         // Late on Friday into Saturday: only Saturday's line has both events.
-        let list = [event("a", "Sleepover", "2026-12-11T20:00:00Z", "2026-12-12T09:00:00Z", who: "Pip"),
-                    event("b", "Swimming", "2026-12-12T08:00:00Z", "2026-12-12T09:00:00Z", who: "Pip")]
+        let list = [event("a", "Sleepover", "2026-12-11T20:00:00Z", "2026-12-12T09:00:00Z", who: "Percy"),
+                    event("b", "Swimming", "2026-12-12T08:00:00Z", "2026-12-12T09:00:00Z", who: "Percy")]
         #expect(parts(events: list).map(\.text) == ["1 thing on"])
         #expect(parts(day: date("2026-12-12T00:00:00Z"), events: list).map(\.text)
                 == ["2 things on", "Sleepover and Swimming clash at 08:00"])
     }
 
     @Test func aShortTitleStopsAtItsFirstComma() {
-        #expect(TodaySummary.shortTitle("Vet, Pip's rabbit") == "Vet")
+        #expect(TodaySummary.shortTitle("Vet, Percy's rabbit") == "Vet")
         #expect(TodaySummary.shortTitle("Swimming: lengths") == "Swimming")
         #expect(TodaySummary.shortTitle("A title that is far too long to say") == nil)
         #expect(TodaySummary.shortTitle("  ") == nil)

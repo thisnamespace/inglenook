@@ -6,7 +6,7 @@ import Foundation
 // and is left as it was.
 public enum EatingSupport {
     /// Each is matched as whole words, after `DistressCheck.normalise`. Few on purpose, and hard to read any
-    /// other way, so "Pip barely touched his tea" shows nothing.
+    /// other way, so "Percy barely touched his tea" shows nothing.
     public static let phrases: [String] = [
         // Bingeing
         "binge eating", "binge eat", "binge ate", "binged on food", "bingeing on food", "binging on food", "cant stop bingeing", "cant stop binging",

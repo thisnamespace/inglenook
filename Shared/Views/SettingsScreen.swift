@@ -13,7 +13,7 @@ import SwiftUI
 /// - a source by its id, which opens its screen in Connections: `calendars`, `reminders`,
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
 /// - screens opened from elsewhere, for the design review's shots: `bills`, `months` (with "-InglenookSeedMonths"), `stars`, `starshistory`,
-///   `chores` (Pip's), `daysout` (with "-InglenookSeedDayOut" for whole days, `DayOutSeed`), `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
+///   `chores` (Percy's), `daysout` (with "-InglenookSeedDayOut" for whole days, `DayOutSeed`), `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
 ///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `findpictures`, `fixcollection`, `checkprices` and `collectionnames` (their sheets over the first collection, with "-InglenookSeedPictures", see `CollectionJobSeed`), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlist` and `wish` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed, `maildates` and `mailcleanup` (with "-InglenookSeedMail"), `dockedboard` (iPad), `whatwehave`, `plandinners` (both with "-InglenookSeedPantry"), `aims`, `aim` (the first, with "-InglenookSeedAims"), `newaim` (the form), `stepstogether` (with "-InglenookSeedSteps"), `house`, `laundry`, `replace`, `bins` and `taketurns` (with "-InglenookSeedHouse", see `HouseSeed`), `clothes`, `stillfits`, `storedclothes`. Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 /// - `money`, and `statement` (Read a bank statement, with three read)
@@ -28,7 +28,7 @@ enum SettingsScreen: Hashable {
     case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, findPictures, fixCollection, checkPrices, collectionNames, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan, usualBuys, recipe, dish, brainDump, breakDown, wishes, wishList, wish, dockedBoard, whatWeHave, planDinners, homeLinkNext, homeControl, homeAutomations
     /// With "-InglenookSeedHomeLink" and "-InglenookSeedHomeControl", or "-InglenookSeedSpoken" (`HomeLinkSeed`).
     case homeCharts, homeChart, homeChores, homePresents, homeStickers, homeStays, spokenAtHome
-    /// Pip's, with "-InglenookSeedStickers" (`StickerSeed`).
+    /// Percy's, with "-InglenookSeedStickers" (`StickerSeed`).
     case stickers, stickerSheet, stickersChosen
     /// With "-InglenookSeedMail" (`MailSeed`).
     case mailDates, mailCleanUp
@@ -258,9 +258,9 @@ enum SettingsScreen: Hashable {
         case .mailCleanUp: MailCleanUpView()
         case .stars: StarsSettingsView()
         case .starsHistory: StarsHistoryView()
-        case .stickers: ChildStickersView(person: "Pip")
+        case .stickers: ChildStickersView(person: "Percy")
         case .stickerSheet: StickerSheetScreen()
-        case .stickersChosen: StickersKnownView(person: "Pip")
+        case .stickersChosen: StickersKnownView(person: "Percy")
         case .aims: AimsView()
         case .aim: FirstAimScreen()
         case .newAim: NewAimScreen()
@@ -286,7 +286,7 @@ enum SettingsScreen: Hashable {
         case .nextWeekAsk: NextWeekShot(words: "")
         case .nextWeekOffers: NextWeekShot(words: "Not having choir on top of the big shop")
         case .nextWeekHard: NextWeekShot(words: "I can't cope with it all")
-        case .chores: ChildChoresView(person: "Pip")
+        case .chores: ChildChoresView(person: "Percy")
         case .daysOut: DaysOutView()
         case .outings: OutingHistoryView()
         case .crafts: CraftsView()
@@ -399,11 +399,11 @@ private struct GiftPersonScreen: View {
     }
 }
 
-/// The sheet a child picks a sticker from, over Pip's screen, for a shot.
+/// The sheet a child picks a sticker from, over Percy's screen, for a shot.
 private struct StickerSheetScreen: View {
     @Environment(AppModel.self) private var model
     var body: some View {
-        ChildChoresView(person: "Pip")
+        ChildChoresView(person: "Percy")
             #if DEBUG
             .task {
                 // A sheet opened as the tabs appear is sometimes dropped.

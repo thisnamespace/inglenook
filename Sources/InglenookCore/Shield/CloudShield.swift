@@ -401,7 +401,7 @@ public struct CloudShield: Sendable {
     static let contactRules: [Rule] = amountRules + [
         Rule(kind: .email, pattern: Pattern(#"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#)),
         Rule(kind: .email, pattern: Pattern(#"\b[A-Z0-9._-]+ +at +[A-Z0-9-]+(?: +dot +[A-Z]{2,})+\b"#)),
-        // "Pip's birthday is on 14 March" is a day to plan for, and stays: only what is said to be a
+        // "Percy's birthday is on 14 March" is a day to plan for, and stays: only what is said to be a
         // birth, or a full date long gone, is one.
         Rule(kind: .birthDate, pattern: Pattern(#"\b(?:d\.?o\.?b\.?|date of birth)\b[ :]*(?:is |was )?\d[\d/.-]*(?:(?:st|nd|rd|th)?(?: of)? *"# + month + #"(?:,? *\d{4})?)?"#)),
         Rule(kind: .birthDate, pattern: Pattern(#"\b\d{1,2}[/.-]\d{1,2}[/.-]\d{4}\b"#), stays: { !$1.isLongPast($0) }),

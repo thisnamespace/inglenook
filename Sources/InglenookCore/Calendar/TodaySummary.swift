@@ -115,7 +115,7 @@ public enum TodaySummary {
         return "\(EventRowStyle.name(for: clash.person)) has a clash at \(at)"
     }
 
-    /// A title as a few words: up to its first comma or colon ("Vet, Pip's rabbit's check" is
+    /// A title as a few words: up to its first comma or colon ("Vet, Percy's rabbit's check" is
     /// "Vet"). Nil when it is still too long to read in a line.
     static func shortTitle(_ title: String) -> String? {
         let head = title.split(whereSeparator: { $0 == "," || $0 == ":" || $0.isNewline }).first.map(String.init) ?? title

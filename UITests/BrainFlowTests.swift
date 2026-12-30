@@ -293,8 +293,8 @@ final class BrainFlowTests: FlowTestCase {
     @MainActor
     func testBuildingWithAIStaysOnItsOwnScreen() throws {
         try launch(brain: .scripted, script: [
-            "dinosaurs": ["reply": "Here is Pip to check.",
-                          "actions": [["tool": "profiles.build", "arguments": ["name": "Pip", "stage": "child", "likes": "dinosaurs"]]]]
+            "dinosaurs": ["reply": "Here is Percy to check.",
+                          "actions": [["tool": "profiles.build", "arguments": ["name": "Percy", "stage": "child", "likes": "dinosaurs"]]]]
         ])
         turnOn("Profiles")
         open("Today")
@@ -302,17 +302,17 @@ final class BrainFlowTests: FlowTestCase {
         reach(app.buttons["People"].firstMatch)
         let field = app.descendants(matching: .any).matching(identifier: "ask-to-build-words").firstMatch
         XCTAssertTrue(find(field), "People has no Ask AI to build it.")
-        type("Pip, a child who loves dinosaurs", into: field)
+        type("Percy, a child who loves dinosaurs", into: field)
         // As a person does it: the keyboard stays up and Build it is scrolled above it. Putting the
         // keyboard away first left the tap with nothing to do (28 Dec 2026).
         reach(app.buttons["ask-to-build"].firstMatch)
 
         // The answer comes in under the button, which may be at the foot of the screen: scroll to it.
         _ = app.buttons["ask-to-build"].firstMatch.waitForExistence(timeout: 10)
-        XCTAssertTrue(find(text(containing: "Here is Pip to check.")), "The draft didn't come back on People.")
+        XCTAssertTrue(find(text(containing: "Here is Percy to check.")), "The draft didn't come back on People.")
         snap("A person drafted on People")
         reach(app.buttons["Confirm"].firstMatch)
-        XCTAssertTrue(button(startingWith: "Pip").waitForExistence(timeout: 5), "Confirm didn't add Pip.")
+        XCTAssertTrue(button(startingWith: "Percy").waitForExistence(timeout: 5), "Confirm didn't add Percy.")
 
         open("Ask")
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "You asked")).firstMatch.exists,

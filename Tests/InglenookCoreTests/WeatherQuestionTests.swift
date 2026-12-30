@@ -46,7 +46,7 @@ struct WeatherQuestionTests {
     @Test(arguments: [
         "What's on today?", "Who's at swimming on Saturday?", "What's the weather and what's for tea?", "Is it hot in the kitchen?",
         "What temperature for roast chicken?", "Search the web for the weather in Leeds", "Add rain cover to my shopping list",
-        "Will it rain at swimming?", "What was the weather yesterday?", "How much is a raincoat?", "Is Pip's coat clean?",
+        "Will it rain at swimming?", "What was the weather yesterday?", "How much is a raincoat?", "Is Percy's coat clean?",
         "What's the weather at 14 Larch Grove", "cold", "Move the picnic if it rains"
     ])
     func leavesTheRestToAsk(text: String) {

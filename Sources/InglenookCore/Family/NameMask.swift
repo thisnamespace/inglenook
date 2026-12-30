@@ -142,7 +142,7 @@ public struct NameMask: Sendable, Equatable {
         "heather", "holly", "honey", "hope", "hunter", "iris", "ivy", "jack", "jade", "jasmine", "jay", "jewel", "john", "joy",
         "june", "king", "lance", "lane", "lark", "laurel", "lee", "leo", "lily", "major", "mark", "marina", "mason", "max", "may", "mercy", "mike",
         "miles", "mum", "dad", "mummy", "daddy", "nan", "nana", "nick", "olive", "opal", "page", "pansy", "pat", "patience", "peg",
-        "penny", "pearl", "pepper", "pip", "poppy", "prince", "ray", "red", "reed", "rich", "river", "rob", "robin", "rock",
+        "penny", "pearl", "pepper", "percy", "poppy", "prince", "ray", "red", "reed", "rich", "river", "rob", "robin", "rock",
         "rose", "rosemary", "ruby", "rusty", "sage", "sandy", "sky", "skip", "stone", "storm", "sue", "summer", "sunny", "tab",
         "teddy", "tony", "trinity", "troy", "van", "vera", "victor", "violet", "ward", "warren", "wade", "will", "willow", "winter", "woody", "wren"
     ]

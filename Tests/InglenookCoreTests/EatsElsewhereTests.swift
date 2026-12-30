@@ -4,11 +4,11 @@ import Testing
 
 /// Meals someone has somewhere else each week. The family is invented.
 @Suite("Eats elsewhere") struct EatsElsewhereTests {
-    let sam = UUID(), ella = UUID(), pip = UUID()
+    let sam = UUID(), ella = UUID(), percy = UUID()
     var people: [FamilyProfile] {
-        [FamilyProfile(id: sam, name: "Sam"), FamilyProfile(id: ella, name: "Ella"), FamilyProfile(id: pip, name: "Pip", stage: .child)]
+        [FamilyProfile(id: sam, name: "Sam"), FamilyProfile(id: ella, name: "Ella"), FamilyProfile(id: percy, name: "Percy", stage: .child)]
     }
-    var everyone: [UUID] { [sam, ella, pip] }
+    var everyone: [UUID] { [sam, ella, percy] }
     var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/London")!
@@ -17,7 +17,7 @@ import Testing
     /// 4 January 2027 is a Monday.
     let monday = "2027-01-04", tuesday = "2027-01-05", wednesday = "2027-01-06"
     /// Lunch at nursery on Mondays and Tuesdays.
-    var nursery: EatsElsewhere { EatsElsewhere(person: pip, place: " nursery\n", weekdays: [2, 3, 9], slots: [.lunch]) }
+    var nursery: EatsElsewhere { EatsElsewhere(person: percy, place: " nursery\n", weekdays: [2, 3, 9], slots: [.lunch]) }
 
     @Test func aNewDishStartsWithoutThem() {
         var book = MealBook()
@@ -34,24 +34,24 @@ import Testing
         book.setElsewhere(nursery, today: monday, calendar: calendar)
         book.setElsewhere(EatsElsewhere(person: sam, place: "", weekdays: [2], slots: [.lunch]), today: monday, calendar: calendar)
         #expect(book.elsewhereLines(on: monday, people: people, calendar: calendar).map(\.text)
-                == ["Lunch: Pip is at nursery and Sam is eating elsewhere"])
-        #expect(book.elsewhereLines(on: tuesday, people: people, calendar: calendar).map(\.text) == ["Lunch: Pip is at nursery"])
+                == ["Lunch: Percy is at nursery and Sam is eating elsewhere"])
+        #expect(book.elsewhereLines(on: tuesday, people: people, calendar: calendar).map(\.text) == ["Lunch: Percy is at nursery"])
         #expect(book.elsewhereLines(on: wednesday, people: people, calendar: calendar).isEmpty)
         // At home after all: put on a dish by hand.
-        book.plan.add(Dish(title: "Soup", eaters: [pip, ella]), on: tuesday, at: .lunch)
+        book.plan.add(Dish(title: "Soup", eaters: [percy, ella]), on: tuesday, at: .lunch)
         #expect(book.elsewhereLines(on: tuesday, people: people, calendar: calendar).isEmpty)
     }
 
     @Test func mealsAlreadyPlannedAreChangedFromTodayAndTheirOwnDishStays() {
         var book = MealBook()
-        let soup = Dish(title: "Soup", eaters: everyone, portions: [pip: 0.4], swaps: [DishSwap(eaters: [pip], title: "Toast")])
+        let soup = Dish(title: "Soup", eaters: everyone, portions: [percy: 0.4], swaps: [DishSwap(eaters: [percy], title: "Toast")])
         book.plan.set([soup], on: monday, at: .lunch)
-        book.plan.set([Dish(title: "Pie", eaters: everyone), Dish(title: "Packed lunch", eaters: [pip])], on: tuesday, at: .lunch)
+        book.plan.set([Dish(title: "Pie", eaters: everyone), Dish(title: "Packed lunch", eaters: [percy])], on: tuesday, at: .lunch)
         book.plan.set([Dish(title: "Stew", eaters: everyone)], on: tuesday, at: .dinner)
         book.setElsewhere(nursery, today: tuesday, calendar: calendar)
         // Monday has gone, so what was eaten stands.
         #expect(book.plan.meal(on: monday, at: .lunch)?.dishes == [soup])
-        #expect(book.plan.meal(on: tuesday, at: .lunch)?.dishes.map(\.eaters) == [[sam, ella], [pip]])
+        #expect(book.plan.meal(on: tuesday, at: .lunch)?.dishes.map(\.eaters) == [[sam, ella], [percy]])
         #expect(book.plan.meal(on: tuesday, at: .dinner)?.dishes.first?.eaters == everyone)
 
         book.setElsewhere(nursery, today: monday, calendar: calendar)
@@ -89,8 +89,8 @@ import Testing
         book.setElsewhere(nursery, today: monday, calendar: calendar)
         #expect(try JSONDecoder().decode(MealBook.self, from: JSONEncoder().encode(book)) == book)
         #expect(try JSONDecoder().decode(MealBook.self, from: Data("{}".utf8)).eatsElsewhere.isEmpty)
-        #expect(book.mentions(person: pip))
-        book.forget(person: pip)
+        #expect(book.mentions(person: percy))
+        book.forget(person: percy)
         #expect(book.eatsElsewhere.isEmpty)
     }
 
@@ -103,7 +103,7 @@ import Testing
         #expect(book.eatsElsewhere == [entry])
         for _ in 0..<60 { book.setElsewhere(nursery, today: monday, calendar: calendar) }
         #expect(book.eatsElsewhere.count == EatsElsewhere.most)
-        #expect(!EatsElsewhere(person: pip, place: "nursery", weekdays: [], slots: [.lunch]).isComplete)
+        #expect(!EatsElsewhere(person: percy, place: "nursery", weekdays: [], slots: [.lunch]).isComplete)
         book.removeElsewhere(entry.id)
         #expect(!book.eatsElsewhere.contains { $0.id == entry.id })
     }
@@ -114,19 +114,19 @@ import Testing
         book.setElsewhere(nursery, today: monday, calendar: calendar)
         #expect(book.usualEaters(on: monday, at: .lunch, people: everyone, calendar: calendar) == [ella])
         #expect(book.elsewhereLines(on: monday, people: people, calendar: calendar).map(\.text)
-                == ["Breakfast: Sam is at work", "Lunch: Sam is at work and Pip is at nursery"])
+                == ["Breakfast: Sam is at work", "Lunch: Sam is at work and Percy is at nursery"])
     }
 
     /// Two meals at home: a dish for some of the table takes them off the other, and keeps the rest on it.
     @Test func aDifferentDishAtHomeIsInsteadOfTheFamilyOne() {
         var plan = MealPlan()
-        let curry = Dish(title: "Curry", eaters: everyone, portions: [pip: 0.4])
+        let curry = Dish(title: "Curry", eaters: everyone, portions: [percy: 0.4])
         plan.set([curry], on: monday, at: .dinner)
-        let pasta = Dish(title: "Pasta", eaters: [pip])
+        let pasta = Dish(title: "Pasta", eaters: [percy])
         #expect(plan.looksDifferent(pasta, on: monday, at: .dinner))
         plan.put(pasta, on: monday, at: .dinner, instead: true)
         #expect(plan.meal(on: monday, at: .dinner)?.dishes.map(\.title) == ["Curry", "Pasta"])
-        #expect(plan.meal(on: monday, at: .dinner)?.dishes.map(\.eaters) == [[sam, ella], [pip]])
+        #expect(plan.meal(on: monday, at: .dinner)?.dishes.map(\.eaters) == [[sam, ella], [percy]])
         #expect(plan.dish(curry.id)?.portions.isEmpty == true)
         #expect(plan.meal(on: monday, at: .dinner)?.doubleBooked.isEmpty == true)
     }

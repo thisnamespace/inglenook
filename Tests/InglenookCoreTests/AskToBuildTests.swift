@@ -6,8 +6,8 @@ import Testing
 /// it asks for. The names are invented.
 @Suite("Ask AI to build it: people, chores and bills") struct AskToBuildTests {
     @Test func eachNewScreenAsksForItsOwnAction() throws {
-        let person = try #require(AskToBuild.person(named: nil).prompt("Pip, born May 2019, likes dinosaurs"))
-        #expect(person.contains(BuildTools.person) && person.contains("Pip, born May 2019"))
+        let person = try #require(AskToBuild.person(named: nil).prompt("Percy, born May 2019, likes dinosaurs"))
+        #expect(person.contains(BuildTools.person) && person.contains("Percy, born May 2019"))
         let more = try #require(AskToBuild.person(named: "Robin").prompt("likes swimming"))
         #expect(more.contains("Robin's profile") && more.contains("with name Robin"))
         let chores = try #require(AskToBuild.chores(person: nil).prompt("bins on Thursdays"))
@@ -60,7 +60,7 @@ import Testing
     /// A person always waits for a tap, whatever the grant (rule 4), since a wrong allergy is worse
     /// than none. Chores and bills follow the Reminders grant.
     @Test func aPersonAlwaysWaits() {
-        let person = ProposedAction(tool: BuildTools.person, arguments: ["name": "Pip", "stage": "child"])
+        let person = ProposedAction(tool: BuildTools.person, arguments: ["name": "Percy", "stage": "child"])
         var policy = AccessPolicy()
         policy.set(Grant(access: .read), for: .profiles)
         guard case .denied = ActionValidator.decide(person, policy: policy, from: .onDeviceBrain) else {
