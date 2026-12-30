@@ -2518,6 +2518,29 @@ final class AccessibilityAuditTests: XCTestCase {
         ])
     }
 
+    /// Family, with why an invite isn't ready said under its button, at both sizes. iCloud isn't asked.
+    @MainActor
+    func testAnInviteThatIsNotReadyPassesTheAudit() throws {
+        var findings: [String] = []
+        for large in [false, true] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedSteps", "-InglenookInviteTrouble", "signInAgain",
+                                   "-InglenookOpenSettings", "family"]
+                + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+            app.launch()
+            settle(app)
+            if !app.tab("Settings").isSelected { open("Settings", in: app) }
+            closeSidebarOverContent(app)
+            tapWhenVisible(app.buttons["family-invite"].firstMatch, in: app, reach: 30)
+            let why = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Open Settings and tap your name")).firstMatch
+            XCTAssertTrue(why.waitForExistence(timeout: 5), "It doesn't say why there is no invite.")
+            settle(app)
+            try auditAtLargeText(app, "Family, no invite" + (large ? ", large text" : ""), into: &findings)
+            app.terminate()
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Firsts, and questions to ask (30 Dec 2026): each screen and form with something in it, home with its two
     /// cards, what is known, then a quiet day and the empty screens, at both sizes.
     @MainActor

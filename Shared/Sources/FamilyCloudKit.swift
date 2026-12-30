@@ -71,31 +71,58 @@ final class FamilyCloudKitTransport: FamilyTransport, @unchecked Sendable {
         try await zone.makeZone()
     }
 
-    /// The organiser's zone and its share, made when they tap Invite, or the share made last time.
+    /// How long someone who tapped Invite is kept waiting. CloudKit's own requests can wait for days.
+    static let inviteLimit = Duration.seconds(25)
+
+    /// The organiser's zone and its share, made when they tap Invite, or the share made last time, always with its link.
     /// No one may join by the link alone: the share's public permission is none, so only the people
-    /// invited are added.
+    /// invited are added. Throws a `FamilyInviteTrouble` and nothing else, once the time is up at the latest.
     func prepareShare() async throws -> CKShare {
-        guard isOrganiser else { throw FamilyTransportError.familyEnded }
-        let shareID = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)
+        do {
+            return try await TimeLimit.within(Self.inviteLimit) { ReadyShare(share: try await self.findOrMakeShare()) }.share
+        } catch {
+            print("Inglenook family: the invite wasn't made ready, \(error)")
+            throw FamilyInviteTrouble(error).given(await ICloudStanding.now(in: container))
+        }
+    }
+
+    private func findOrMakeShare() async throws -> CKShare {
+        guard isOrganiser else { throw FamilyInviteTrouble.spaceGone }
+        // First, since a request made while the sign-in has lapsed may get no answer.
+        if let trouble = await ICloudStanding.now(in: container).trouble { throw trouble }
         // Looked for first, and the zone saved only when it isn't there: saving a zone again once it is shared
         // is refused ("Zone PCS oplock failed"), and iOS then has no link to give (29 Dec 2026).
         do {
-            if let existing = try await database.record(for: shareID) as? CKShare { return existing }
+            if let existing = try await savedShare() { return existing }
         } catch let error as CKError where error.code == .unknownItem {
             // The zone is there and has never been shared.
         } catch let error as CKError where error.code == .zoneNotFound {
-            try await zone.makeZone()
-        } catch {
-            throw zone.mapped(error)
+            let made = try await database.modifyRecordZones(saving: [CKRecordZone(zoneID: zoneID)], deleting: [])
+            if case .failure(let error)? = made.saveResults[zoneID] { throw error }
         }
         let share = CKShare(recordZoneID: zoneID)
         share.publicPermission = .none
         share[CKShare.SystemFieldKey.title] = "Inglenook family" as CKRecordValue
         let results = try await database.modifyRecords(saving: [share], deleting: [], savePolicy: .ifServerRecordUnchanged)
-        guard case .success(let saved as CKShare)? = results.saveResults[share.recordID] else {
-            throw FamilyTransportError.offline
+        switch results.saveResults[share.recordID] {
+        case .success(let saved)?:
+            if let saved = saved as? CKShare, saved.url != nil { return saved }
+        case .failure(let error)?:
+            // Another of the organiser's devices made it meanwhile, and that one is as good.
+            guard (error as? CKError)?.code == .serverRecordChanged else { throw error }
+        case nil:
+            throw FamilyInviteTrouble.other
         }
+        guard let saved = try await savedShare() else { throw FamilyInviteTrouble.noLink }
         return saved
+    }
+
+    /// The zone's share as iCloud has it. The sheet opens empty on one with no link, so that is never handed over.
+    private func savedShare() async throws -> CKShare? {
+        let shareID = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)
+        guard let share = try await database.record(for: shareID) as? CKShare else { return nil }
+        guard share.url != nil else { throw FamilyInviteTrouble.noLink }
+        return share
     }
 
     /// What an invite link opens, for one that was pasted. Nil while Family is off or the build has more than one
@@ -112,6 +139,7 @@ final class FamilyCloudKitTransport: FamilyTransport, @unchecked Sendable {
         case .unknownItem, .permissionFailure, .zoneNotFound, .userDeletedZone: return FamilyReplicaError.refused(FamilyInviteLink.notForYou)
         case .participantMayNeedVerification: return FamilyTransportError.needsVerification
         case .notAuthenticated: return FamilyReplicaError.refused("Sign in to iCloud in the Settings app first, then try the link again.")
+        case .accountTemporarilyUnavailable: return FamilyInviteTrouble.signInAgain
         case .networkUnavailable, .networkFailure, .serviceUnavailable, .requestRateLimited, .zoneBusy: return FamilyTransportError.offline
         default: return error
         }

@@ -175,16 +175,25 @@ extension AppModel {
     #if os(macOS)
     var familyInvite: FamilyInvite? { inviting.map { FamilyInvite(transport: $0) } }
     #else
-    var mayInviteToFamily: Bool { inviting != nil }
+    var mayInviteToFamily: Bool {
+        #if DEBUG
+        if isUITest, FamilyInviteSeed.trouble != nil { return true }
+        #endif
+        return inviting != nil
+    }
 
-    /// The share, made or found, for iOS's sheet to add people to. Nobody is invited by this alone.
+    /// The share, made or found, for iOS's sheet to add people to. Nobody is invited by this alone. It answers within
+    /// `FamilyCloudKitTransport.inviteLimit` and a few seconds, with the invite or with why there is none.
     func prepareFamilyInvite() async -> Result<FamilyInvite, FamilyInviteProblem> {
+        #if DEBUG
+        if isUITest, let trouble = FamilyInviteSeed.trouble { return .failure(FamilyInviteProblem(words: trouble.words)) }
+        #endif
         guard state == .unlocked, let transport = inviting else { return .failure(FamilyInviteProblem(words: FamilyWords.off)) }
         let mark = openMark
         do {
             let share = try await transport.prepareShare()
             logInvite("an invite made ready", bytes: 0, worked: true)
-            guard stillOpen(mark) else { return .failure(FamilyInviteProblem(words: FamilyWords.offline)) }
+            guard stillOpen(mark) else { return .failure(FamilyInviteProblem(words: FamilyInviteTrouble.locked.words)) }
             return .success(FamilyInvite(share: share, container: transport.container))
         } catch {
             logInvite("an invite made ready", bytes: 0, worked: false)
@@ -523,6 +532,7 @@ enum FamilyWords {
     static func words(for error: Error) -> String {
         switch error {
         case FamilyReplicaError.refused(let words), FamilyReplicaError.notReady(let words): return words
+        case let trouble as FamilyInviteTrouble: return trouble.words
         case FamilyTransportError.offline: return offline
         case FamilyTransportError.familyEnded: return "The family isn't there any more."
         case FamilyTransportError.needsVerification: return FamilyRules.verificationNotice
@@ -531,3 +541,15 @@ enum FamilyWords {
         }
     }
 }
+
+#if DEBUG
+/// "-InglenookInviteTrouble signInAgain" beside "-InglenookSeedBoard" and "-InglenookSeedSteps", which has Sam's family:
+/// Invite an adult is answered with that `FamilyInviteTrouble`, and iCloud isn't asked. In a UI test only.
+enum FamilyInviteSeed {
+    static let trouble: FamilyInviteTrouble? = {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let flag = arguments.firstIndex(of: "-InglenookInviteTrouble"), flag + 1 < arguments.count else { return nil }
+        return FamilyInviteTrouble(rawValue: arguments[flag + 1])
+    }()
+}
+#endif

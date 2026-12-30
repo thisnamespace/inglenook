@@ -204,6 +204,8 @@ private struct FamilyMemberSections: View {
     @Binding var problem: String?
     #if !os(macOS)
     @State private var gettingInvite = false
+    /// Said under the button, where the person is looking.
+    @State private var inviteProblem: String?
     @State private var ready: FamilyInvite?
     #endif
     @State private var childName = ""
@@ -376,6 +378,7 @@ private struct FamilyMemberSections: View {
                     .disabled(gettingInvite)
                     .accessibilityIdentifier("family-invite")
                 if gettingInvite { ProgressView("Getting the invite ready") }
+                if let inviteProblem { NoticeRow(inviteProblem, kind: .problem) }
             } footer: {
                 FooterText(Self.inviteFooter)
             }
@@ -389,9 +392,10 @@ private struct FamilyMemberSections: View {
     private func getInvite() async {
         gettingInvite = true
         problem = nil
+        inviteProblem = nil
         switch await model.prepareFamilyInvite() {
         case .success(let invite): ready = invite
-        case .failure(let why): problem = why.words
+        case .failure(let why): inviteProblem = why.words
         }
         gettingInvite = false
     }
