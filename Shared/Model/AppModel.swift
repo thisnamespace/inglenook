@@ -544,6 +544,7 @@ final class AppModel {
         // Anything ticked and waiting for its Undo time is written now, so a lock loses no tick.
         for tick in ticks.all() { try? setReminder(tick.reminder, done: true) }
         stickerDesk.clear()
+        stopSteps()
         // Where you were goes into the vault, sealed with the rest of it (see `KeptPlace`).
         vault.keptPlace = packKeptPlace()
         // The conversation in Ask and the changes waiting for a tap, for as long as Settings says.
@@ -701,6 +702,8 @@ final class AppModel {
         guard state == .unlocked else { return }
         // Whatever the grace says: money has a lock of its own.
         closeMoney()
+        // Nothing is said to a phone nearby once Inglenook isn't in front.
+        stopSteps()
         if vault.app.lockAfter == .atOnce {
             lock()
             return

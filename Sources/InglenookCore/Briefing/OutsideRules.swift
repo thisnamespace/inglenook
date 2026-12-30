@@ -19,7 +19,7 @@ public enum NeverOutside {
         /// Money beyond the bills list: amounts in a title are taken out, and the bills widget and
         /// nudges never carry one (`LockScreenBill`, `BillNudges`).
         case money
-        /// Apple Health's figures, which are read live on the device and never leave the app.
+        /// Apple Health's figures, which are read live on the device, and what another adult shared of their steps.
         case health
         /// One-time codes and sign-in messages (`SecurityCodes`): a title holding one isn't said.
         case securityCodes

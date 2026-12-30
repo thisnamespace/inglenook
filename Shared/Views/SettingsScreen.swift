@@ -14,7 +14,7 @@ import SwiftUI
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
 /// - screens opened from elsewhere, for the design review's shots: `bills`, `months` (with "-InglenookSeedMonths"), `stars`, `starshistory`,
 ///   `chores` (Pip's), `daysout`, `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
-///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlist` and `wish` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed, `maildates` and `mailcleanup` (with "-InglenookSeedMail"), `dockedboard` (iPad), `whatwehave`, `plandinners` (both with "-InglenookSeedPantry"), `aims`, `aim` (the first, with "-InglenookSeedAims"), `newaim` (the form). Use with "-InglenookSeedBoard" and
+///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlist` and `wish` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed, `maildates` and `mailcleanup` (with "-InglenookSeedMail"), `dockedboard` (iPad), `whatwehave`, `plandinners` (both with "-InglenookSeedPantry"), `aims`, `aim` (the first, with "-InglenookSeedAims"), `newaim` (the form), `stepstogether` (with "-InglenookSeedSteps"). Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 /// - `savepayments` (Save payments as you spend) and `spent` (Not on a statement yet), with "-InglenookSeedSpent" (`SpentSeed`)
 enum SettingsScreen: Hashable {
@@ -30,6 +30,8 @@ enum SettingsScreen: Hashable {
     case mailDates, mailCleanUp
     /// With "-InglenookSeedAims" (`AimSeed`).
     case aims, aim, newAim
+    /// With "-InglenookSeedSteps" (`StepsSeed`).
+    case stepsTogether
     /// Where you could save, with "-InglenookSeedBills" and "-InglenookSeedMonths".
     case savings
     case savePayments, spent
@@ -70,6 +72,7 @@ enum SettingsScreen: Hashable {
         case "aims": self = .aims
         case "aim": self = .aim
         case "newaim": self = .newAim
+        case "stepstogether": self = .stepsTogether
         case "chores": self = .chores
         case "daysout": self = .daysOut
         case "outings": self = .outings
@@ -167,6 +170,7 @@ enum SettingsScreen: Hashable {
         case .aims: AimsView()
         case .aim: FirstAimScreen()
         case .newAim: NewAimScreen()
+        case .stepsTogether: StepsTogetherView()
         case .chores: ChildChoresView(person: "Pip")
         case .daysOut: DaysOutView()
         case .outings: OutingHistoryView()

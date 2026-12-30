@@ -22,6 +22,7 @@ struct AimsView: View {
                 }
                 .lookRows()
             }
+            StepsTodaySection()
             if !running.isEmpty {
                 Section {
                     ForEach(running) { aim in link(aim) }
@@ -43,6 +44,7 @@ struct AimsView: View {
             choices
         }
         .pushedTitle("Family aims")
+        .task(id: [model.stepsOn, model.numbersHidden]) { await model.refreshSteps() }
         .sheet(item: $making) { AimForm(subject: $0) }
         .lookPage()
     }
@@ -488,9 +490,15 @@ struct HomeAimsCard: View {
                     AimTickRows(aim: aim)
                     if let offer, offer.aim == aim.id { AimOfferRows(offer: offer) { self.offer = nil } }
                 }
+                if model.hasStepsFromOthers() {
+                    if !aims.isEmpty { Divider() }
+                    Text("Steps today").font(.headline).foregroundStyle(Color.primary)
+                    ForEach(model.stepsRows()) { StepsRowView(row: $0) }
+                }
             }
             .homeCard(padding: 14)
         }
+        .task(id: model.hasStepsFromOthers()) { if model.hasStepsFromOthers() { await model.refreshSteps() } }
         .task(id: model.vault.aims) { offer = await model.readAimOffer() }
     }
 }

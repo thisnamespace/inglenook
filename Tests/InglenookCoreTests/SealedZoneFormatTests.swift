@@ -136,7 +136,9 @@ import Testing
                                   // Google's sign-in, and which emails were dealt with here.
                                   "mail", "handledMailIDs",
                                   // The link with the home, which is this phone's own keys.
-                                  "homeLink"]
+                                  "homeLink",
+                                  // What another adult shared of their steps today.
+                                  "stepsTogether"]
         #expect(never.isDisjoint(with: OwnDeviceSection.allCases.map(\.rawValue)))
     }
 

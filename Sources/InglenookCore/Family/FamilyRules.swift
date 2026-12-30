@@ -48,6 +48,9 @@ public enum FamilyRules {
         /// Never (Michael, 26 Dec 2026): a profile and what is in it, ages, health details,
         /// anything learned from an email, and anything marked Only me.
         case profile, allergies, age, health, fromEmail, onlyMe
+        /// An adult's steps and goal. Never here: they go straight to the other adult's phone or through the home,
+        /// sealed, and never through iCloud (`StepsTogether`; Michael's decision, 30 Dec 2026).
+        case steps
     }
 
     /// What an item is, for `mayShare`.
@@ -115,6 +118,8 @@ public enum FamilyRules {
         case .health:
             // Apple limits health information in iCloud, and Inglenook keeps to that.
             return .refused("Health details are never shared through iCloud.")
+        case .steps:
+            return .refused("Steps never go through iCloud. They go straight to the other phone, or through your home.")
         case .fromEmail:
             return .refused("Anything from your email stays on this phone.")
         case .onlyMe:

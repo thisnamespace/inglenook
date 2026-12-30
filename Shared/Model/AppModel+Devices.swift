@@ -15,5 +15,6 @@ extension AppModel {
         guard !isUITest, state == .unlocked else { return }
         syncOwnDevicesIfOn()
         syncFamilyIfOn()
+        syncStepsIfOn()
     }
 }

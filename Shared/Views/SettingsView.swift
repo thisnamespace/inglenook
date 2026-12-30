@@ -1576,6 +1576,7 @@ struct KnowsView: View {
             WishesKnownSection()
             HomeLinkKnownSection()
             AimsKnownSection()
+            StepsKnownSection()
 
             if model.vault.gifts != .empty || model.vault.collections != .empty {
                 Section {
