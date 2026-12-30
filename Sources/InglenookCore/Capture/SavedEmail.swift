@@ -203,6 +203,7 @@ extension QuietInboxFolder {
     /// Seals an email and keeps it, without opening the app. Nil when kept.
     public func saveEmail(text: String?, subject: String?, sender: String?, now: Date) -> QuietInbox.Refusal? {
         guard let key = capture.publicKey() else { return .captureOff }
+        guard !EmailWatch.isNothingToAdd(text) else { return .nothingInIt }
         let email: SavedEmail
         switch SavedEmail.read(text: text, subject: subject, sender: sender, now: now) {
         case .success(let read): email = read

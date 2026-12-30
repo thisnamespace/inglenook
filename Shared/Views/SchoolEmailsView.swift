@@ -17,6 +17,8 @@ struct SchoolEmailsView: View {
     @State private var problem: String?
     @State private var testProblem: String?
     @State private var copied: WatchedSender.ID?
+    @State private var net = EmailWatch.Net.everyone
+    @State private var netIsSet = false
     @State private var hands = EmailWatch.Hands.details
     @State private var copiedWords = false
     #if os(iOS)
@@ -24,9 +26,9 @@ struct SchoolEmailsView: View {
     #endif
 
     private static let facts = [
-        "Apple's Mail app gets your email as it always has. When one comes from a sender you chose, the Shortcuts app hands it to Inglenook on this device. Nobody signs in to anything, and nothing is sent.",
+        "Apple's Mail app gets your email as it always has. When one comes that you asked for, the Shortcuts app hands it to Inglenook on this device. Nobody signs in to anything, and nothing is sent.",
         "It works with every account in Mail: iCloud, Gmail, Hotmail, Outlook and your own domain.",
-        "With Only the details, Apple's AI reads the email inside Shortcuts, on this device while you choose On-Device there. Inglenook gets what it picked out, the subject and the sender.",
+        "With Only the details, Apple's AI reads the email inside Shortcuts, on this device while you choose On-Device there. Inglenook gets what it picked out, the subject and the sender. When it says there was nothing, none of that is kept.",
         "What comes waits sealed, so only Inglenook can open it, for up to 3 days. At most 20 wait at once, or fewer if you keep less in Settings, Connections, Capture, and the oldest gives way when something you saved yourself or a payment needs the room. Home says how many are waiting. A tap opens them and deletes the sealed copies. The email itself stays in Mail.",
         "Nothing goes in a calendar or a list until you add it. Links in an email are never opened, and a one-time code or a sign-in message is never kept.",
         "No AI off this device is shown them. With Apple's on-device brain chosen for Capture, it looks for dates in them here.",
@@ -42,7 +44,8 @@ struct SchoolEmailsView: View {
             }
             .lookRows()
             if model.captureOn {
-                senders(watch)
+                who
+                if net == .chosen { senders(watch) }
                 steps
                 test(watch)
                 AskSiriSection()
@@ -52,7 +55,12 @@ struct SchoolEmailsView: View {
         }
         .pushedTitle("Emails from school and clubs")
         .lookPage()
-        .onAppear { model.savedEmails.guideIsOpen = true }
+        .onAppear {
+            model.savedEmails.guideIsOpen = true
+            // Someone who has listed who matters opens on that.
+            if !netIsSet, watch.senders.contains(where: { !$0.isYou }) { net = .chosen }
+            netIsSet = true
+        }
         // Going while locked is the lock itself, and it opens here again after it.
         .onDisappear { if model.state == .unlocked { model.savedEmails.guideIsOpen = false } }
         // One may come while this is on screen.
@@ -85,6 +93,21 @@ struct SchoolEmailsView: View {
 
     // MARK: Who
 
+    private var who: some View {
+        Section {
+            Picker("Which emails", selection: $net) {
+                ForEach(EmailWatch.Net.allCases) { Text($0.title).tag($0) }
+            }
+            .tint(Brand.inkMuted)
+            .accessibilityIdentifier("emails-net")
+            Text(net.line).font(.footnote).foregroundStyle(Brand.inkMuted).fixedSize(horizontal: false, vertical: true)
+        } header: {
+            SectionHeader("1. Which emails")
+        }
+        .lookRows()
+        .onChange(of: net) { copiedWords = false }
+    }
+
     private func senders(_ watch: EmailWatch) -> some View {
         Section {
             ForEach(watch.senders) { sender in
@@ -112,7 +135,7 @@ struct SchoolEmailsView: View {
             #endif
             if let problem { NoticeRow(problem, kind: .problem) }
         } header: {
-            SectionHeader("1. Who matters")
+            SectionHeader("Who matters")
         } footer: {
             FooterText("The school, a club, the surgery. Use the exact address they write from.")
         }
@@ -129,18 +152,20 @@ struct SchoolEmailsView: View {
 
     private var steps: some View {
         Section {
-            Picker("What Inglenook gets", selection: $hands) {
-                ForEach(EmailWatch.Hands.allCases) { Text($0.title).tag($0) }
+            if net == .chosen {
+                Picker("What Inglenook gets", selection: $hands) {
+                    ForEach(EmailWatch.Hands.allCases) { Text($0.title).tag($0) }
+                }
+                .tint(Brand.inkMuted)
+                .accessibilityIdentifier("emails-hands")
+                Text(hands.line).font(.footnote).foregroundStyle(Brand.inkMuted).fixedSize(horizontal: false, vertical: true)
             }
-            .tint(Brand.inkMuted)
-            .accessibilityIdentifier("emails-hands")
-            Text(hands.line).font(.footnote).foregroundStyle(Brand.inkMuted).fixedSize(horizontal: false, vertical: true)
-            ForEach(Array(EmailWatch.steps(hands).enumerated()), id: \.offset) { step in
+            ForEach(Array(EmailWatch.steps(hands, from: net).enumerated()), id: \.offset) { step in
                 Text("\(step.offset + 1). \(step.element)").fixedSize(horizontal: false, vertical: true)
             }
-            if hands == .details {
+            if net == .everyone || hands == .details {
                 Button(copiedWords ? "Copied" : "Copy the words for Use Model") {
-                    Clipboard.copy(EmailWatch.wordsForTheModel, for: 600)
+                    Clipboard.copy(EmailWatch.words(net), for: 600)
                     copiedWords = true
                 }
                 .accessibilityIdentifier("emails-copy-words")
@@ -160,7 +185,7 @@ struct SchoolEmailsView: View {
     @ViewBuilder private func test(_ watch: EmailWatch) -> some View {
         Section {
             if let you = watch.you {
-                Text("Add \(you.address) to Sender too. Then send yourself the test.")
+                Text(net == .everyone ? "Send yourself a test, to the account you chose. It should come here as something to bring on Friday." : "Add \(you.address) to Sender too. Then send yourself the test.")
                 Button("Send yourself a test") { open(watch.test()) { testProblem = $0 } }
                     .accessibilityHint("Opens an email to you in your mail app. It goes when you tap Send there")
                     .accessibilityIdentifier("emails-test")

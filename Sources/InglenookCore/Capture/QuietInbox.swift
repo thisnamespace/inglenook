@@ -83,6 +83,8 @@ public enum QuietInbox {
         /// "Save payments as you spend" is off, or Capture is, which turns it off.
         case paymentsOff
         case noAmount
+        /// Apple's AI read an email in Shortcuts and found nothing to pass on.
+        case nothingInIt
 
         /// What the Shortcut is told. Never what the text said.
         public var message: String {
@@ -94,6 +96,7 @@ public enum QuietInbox {
             case .notWritten: "Inglenook couldn't save it. Nothing was kept."
             case .paymentsOff: "Save payments as you spend is off. Switch it on in Inglenook, in Settings. Nothing was kept."
             case .noAmount: "There was no amount to save. Nothing was kept."
+            case .nothingInIt: "There was nothing to add in that one. Nothing was kept."
             }
         }
     }
