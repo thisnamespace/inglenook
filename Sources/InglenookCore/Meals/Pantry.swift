@@ -27,6 +27,8 @@ public struct PantryItem: Codable, Sendable, Hashable, Identifiable {
         case said
         /// It was ticked off the shopping list.
         case bought
+        /// It was named from a photo and someone confirmed it (`FridgeFinds`).
+        case photo
     }
 
     public var id: UUID
@@ -107,8 +109,20 @@ public struct PantryItem: Codable, Sendable, Hashable, Identifiable {
         }
     }
 
-    /// False for fresh food nobody has said the age of. It is never planned for a child.
-    public var isAgeKnown: Bool { !goesOff || boughtOn != nil || useBy != nil }
+    /// False for fresh food nobody has said the age of, and for anything from a photo until someone gives it a date:
+    /// a jar in the fridge may have been open for weeks. It is never planned for a child.
+    public var isAgeKnown: Bool {
+        if boughtOn != nil || useBy != nil { return true }
+        return !goesOff && (origin != .photo || bestBefore != nil)
+    }
+
+    /// Whether what is known of its age is good enough for a child. "We've still got the mince" ten days on
+    /// doesn't make it fresh.
+    private func isFreshEnough(on day: String) -> Bool {
+        guard isAgeKnown else { return false }
+        guard goesOff, useBy == nil, let boughtOn, let age = MealDay.days(from: boughtOn, to: day) else { return true }
+        return age <= fades.likely
+    }
 
     /// How long it is taken to be in after someone says so, and how long after that it probably is, in days.
     private var fades: (firm: Int, likely: Int) {
@@ -129,7 +143,7 @@ public struct PantryItem: Codable, Sendable, Hashable, Identifiable {
     public func sure(on day: String) -> Sure {
         guard !isDoubtful, !isPastUseBy(on: day), let gone = MealDay.days(from: seenOn, to: day) else { return .notSure }
         let fades = fades
-        if origin == .said, gone <= fades.firm { return .isIn }
+        if origin != .bought, gone <= fades.firm { return .isIn }
         // With a date on the packet, that says how long it is good for.
         return gone <= fades.likely || useBy != nil ? .probably : .notSure
     }
@@ -137,7 +151,7 @@ public struct PantryItem: Codable, Sendable, Hashable, Identifiable {
     /// Whether a meal on this day may count on it. Nothing past its use by, nothing that isn't sure, and for a
     /// child nothing whose age isn't known.
     public func mayBeUsed(on day: String, byChild: Bool) -> Bool {
-        sure(on: day) != .notSure && (!byChild || isAgeKnown)
+        sure(on: day) != .notSure && (!byChild || isFreshEnough(on: day))
     }
 
     /// Whether it should go into a meal soon: someone said so, or its use by is near.
@@ -290,17 +304,35 @@ public struct Pantry: Codable, Sendable, Hashable {
     }
 
     /// Takes what someone just said about a food as how it is now, in place of what was known of it. Its dates
-    /// stay when nothing newer was said, the earliest of them, since it may be the same pack.
+    /// stay when nothing newer was said, the earliest of them, since it may be the same pack: a use by is never
+    /// lost by saying a food is there.
     public mutating func say(_ item: PantryItem) {
         guard !item.food.isEmpty else { return }
         var item = item
         let before = items.filter { $0.food == item.food && $0.isFrozen == item.isFrozen }
-        if item.boughtOn == nil, item.useBy == nil, !before.isEmpty, before.allSatisfy(\.isAgeKnown) {
-            item.boughtOn = before.compactMap(\.boughtOn).min()
+        // What was found by photo has the dates that were on the screen as it was confirmed, and no others.
+        if item.boughtOn == nil, item.useBy == nil, item.origin != .photo {
             item.useBy = before.compactMap(\.useBy).min()
+            if before.allSatisfy(\.isAgeKnown) { item.boughtOn = before.compactMap(\.boughtOn).min() }
         }
         items.removeAll { old in before.contains { $0.id == old.id } }
         add(item)
+    }
+
+    /// Takes in what the person confirmed from photos. One renamed to a food with a use by already put down keeps
+    /// that date, since it was never on the screen to be taken off.
+    /// - Returns: what went in.
+    public mutating func take(in finds: FridgeFinds, today: String) -> [PantryItem] {
+        var taken: [PantryItem] = []
+        for (find, found) in finds.confirmedItems(today: today) {
+            var item = found
+            if item.useBy == nil, item.boughtOn == nil, find.offeredFor != item.food {
+                item.useBy = items.filter { $0.food == item.food && $0.isFrozen == item.isFrozen }.compactMap(\.useBy).min()
+            }
+            say(item)
+            taken.append(item)
+        }
+        return taken
     }
 
     /// Saves a change to one, made on its own screen.

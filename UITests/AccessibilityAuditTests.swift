@@ -1351,6 +1351,32 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// A photo of the fridge, with made-up foods found in a drawn picture: one confirmed, one skipped, and one that was
+    /// cooked and can't be taken without a date.
+    @MainActor
+    func testAPhotoOfTheFridgePassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+                               "-InglenookSeedPantry", "full", "-InglenookSeedFridgePhoto", "-InglenookOpenSettings", "whatWeHave"]
+        app.launch()
+        var findings: [String] = []
+        XCTAssertTrue(app.navigationBars.buttons["Done"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.navigationBars.buttons["Done"].firstMatch.isEnabled, "Nothing is in until it is confirmed")
+        try auditAtLargeText(app, "A photo of the fridge", into: &findings)
+        tapWhenVisible(app.buttons["fridge-in-Cheddar"].firstMatch, in: app, reach: 20)
+        settle(app)
+        XCTAssertTrue(reveal(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Cheddar is in'")).firstMatch, in: app))
+        tapWhenVisible(app.buttons["Skip Yoghurt"].firstMatch, in: app, reach: 20)
+        tapWhenVisible(app.buttons["fridge-in-Cooked rice"].firstMatch, in: app, reach: 20)
+        XCTAssertTrue(reveal(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'This looks cooked'")).firstMatch, in: app))
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'example.com'")).firstMatch.exists)
+        try auditAtLargeText(app, "A photo of the fridge, with foods confirmed", into: &findings)
+        app.navigationBars.buttons["Done"].firstMatch.tap()
+        settle(app)
+        XCTAssertTrue(reveal(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Noted: cheddar is in.'")).firstMatch, in: app))
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Planning dinners from what is in: the question passed by, a dinner passed over, and the rest put on the plan.
     @MainActor
     func testPlanningDinnersFromWhatIsInPassesTheAudit() throws {

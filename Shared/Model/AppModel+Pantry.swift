@@ -6,6 +6,7 @@ import InglenookCore
 // may be asked is a dish for a few foods, by their names alone, on a tap (`OddBits`).
 extension AppModel {
     func setUsesWhatWeHave(_ on: Bool) {
+        if !on { fridgePhoto.clear() }
         setMeals { book in
             if on { book.useWhatWeHave(now: Date(), calendar: .current) } else { book.pantry.switchOff() }
         }

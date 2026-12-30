@@ -173,6 +173,8 @@ final class AppModel {
     let movement = MovementReads()
     /// A food photo and the meal made from it, gone at a lock (`AppModel+FoodPhotos.swift`). In memory only.
     let foodPhoto = FoodPhotoSession()
+    /// Photos of the fridge and the foods found in them, gone at a lock (`AppModel+FridgePhotos.swift`). In memory only.
+    let fridgePhoto = FridgePhotoSession()
     var priceNote: String?
     @ObservationIgnored lazy var travelTimes = TravelTimes(isUITest: isUITest)
     @ObservationIgnored lazy var locationFinder = LocationFinder()
@@ -549,6 +551,7 @@ final class AppModel {
         shieldReads.clear()
         movement.clear()
         foodPhoto.clear()
+        fridgePhoto.clear()
         // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
         SitWithMeSession.shared.forgetConversation()
         forgetTravel()
@@ -809,6 +812,7 @@ final class AppModel {
         clearThread()
         movement.clear()
         foodPhoto.clear()
+        fridgePhoto.clear()
         askDraft = ""
         reopenScreen = nil
         reopenSheet = nil

@@ -35,6 +35,7 @@ struct WhatWeHaveView: View {
             if pantry.isOn {
                 Section {
                     AddRow("Such as half a cabbage, some mince", text: $typed, addLabel: "Add what is in", wraps: true, fieldLabel: "What is in", add: add)
+                    FridgePhotoButton { said = ($0, true) }
                     if let said { NoticeRow(said.words, kind: said.isRead ? .done : .warning) }
                 } header: {
                     SectionHeader("What we have in")
@@ -86,6 +87,7 @@ struct WhatWeHaveView: View {
             Section {
                 HowThisWorksLink(paragraphs: [
                     "In is what you've said lately. Probably in is what you ticked off, or said a while ago. Not sure is anything older: it is bought again, so nothing runs short. Salt, oil and the like are taken as in.",
+                    "A photo of the fridge, cupboard or freezer is drawn again with nothing of where or when it was taken, and Apple's model on this device names the foods. Each counts only once you tap It's in, and a use by is only ever what you give. The photos are held in memory, never sent or kept, and go when you tap Done or Cancel, or Inglenook locks.",
                     "Nothing past its use by is ever planned. Best before is only about quality. Fresh food is planned for a child only once Inglenook knows when it was bought or its use by.",
                     "Allergies come first. Leftovers keep the allergens of the dish they came from, whatever happens to the recipe. A help, not a promise: read the label.",
                     "A child's portion is never made smaller to save money or to stretch a dish. A dish with leftovers in the plan is cooked bigger.",
@@ -189,6 +191,7 @@ private struct PantryItemRow: View {
         var notes: [String] = []
         if let howMuch = item.howMuch { notes.append(howMuch.prefix(1).uppercased() + howMuch.dropFirst()) }
         if item.isFrozen { notes.append("In the freezer") }
+        if item.origin == .photo { notes.append("From a photo, confirmed by you") }
         if item.isPastUseBy(on: today) {
             notes.append("Past its use by, so throw it away")
         } else if let useBy = item.useBy {
@@ -303,7 +306,9 @@ private struct PantryItemEditor: View {
             return
         }
         func stamp(_ date: Date) -> String { MealDay.stamp(date, calendar: .current) }
-        let changed = PantryItem(id: item.id, name: name, amount: size, origin: .said, seenOn: stamp(Date()), boughtOn: knowsBought ? stamp(bought) : nil,
+        // Found by photo and still with no date, its age is as unknown as it was.
+        let isDated = knowsBought || hasUseBy || hasBestBefore
+        let changed = PantryItem(id: item.id, name: name, amount: size, origin: item.origin == .photo && !isDated ? .photo : .said, seenOn: stamp(Date()), boughtOn: knowsBought ? stamp(bought) : nil,
                                  useBy: hasUseBy ? stamp(useBy) : nil, bestBefore: hasBestBefore ? stamp(bestBefore) : nil, isFrozen: isFrozen,
                                  needsUsing: needsUsing, isDoubtful: !isThere, listItem: item.listItem)
         model.setMeals { $0.pantry.change(changed) }
