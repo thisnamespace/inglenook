@@ -1762,6 +1762,51 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Shopping, a dish's portions, a recipe's figures and wish lists, with something in them and with
+    /// nothing, at both sizes (`ShoppingSeed`).
+    @MainActor
+    func testShoppingGapsAndWishListsPassTheAudit() throws {
+        var findings: [String] = []
+        let full = [("shopping", "Shopping list with what they usually buy"), ("usualbuys", "Usually buy"), ("recipe", "A recipe's figures"),
+                    ("dish", "Portions of a dish"), ("wishes", "Wish lists"), ("wishlist", "One wish list"), ("wish", "One wish")]
+        let empty = [("usualbuys", "Usually buy, empty"), ("wishes", "Wish lists, empty"), ("wishlist", "One wish list, empty")]
+        for (screen, name) in full + empty {
+            let seed = name.hasSuffix(", empty") ? [] : ["-InglenookSeedShopping"]
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookOpenSettings", screen] + seed
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                closeSidebarOverContent(app)
+                settle(app)
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Break this down and What's on my mind, each a sheet with something typed, at both sizes.
+    @MainActor
+    func testBreakingDownAndSortingPassTheAudit() throws {
+        var findings: [String] = []
+        for (screen, name) in [("breakdown", "Break this down"), ("braindump", "What's on my mind")] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookOpenSettings", screen]
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                XCTAssertTrue(app.navigationBars[name].firstMatch.waitForExistence(timeout: 10), "\(name) didn't open.")
+                settle(app)
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Months and budgets, with two months in and with nothing in, at both sizes.
     @MainActor
     func testMonthsAndBudgetsPassTheAudit() throws {
