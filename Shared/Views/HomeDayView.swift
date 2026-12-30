@@ -9,7 +9,6 @@ import SwiftUI
 /// Today on the stage, before anything is said and whenever you go back to it.
 struct HomeDayView: View {
     @Environment(AppModel.self) private var model
-    @Environment(HomeDoor.self) private var door
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

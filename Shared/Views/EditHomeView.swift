@@ -95,7 +95,8 @@ private struct HomeChoiceRow: View {
     let choices: [HomeChoice]
 
     var body: some View {
-        Picker(selection: Binding(get: { model.vault.homeLayout.choice(for: id) },
+        // One this card no longer offers, as an older version could leave it, reads as nothing chosen.
+        Picker(selection: Binding(get: { model.vault.homeLayout.choice(for: id).flatMap { choices.contains($0) ? $0 : nil } },
                                   set: { choice in model.update { $0.homeLayout.choose(choice, for: id) } })) {
             Text("When it helps").tag(HomeChoice?.none)
             ForEach(choices) { Text($0.value).tag(HomeChoice?.some($0)) }

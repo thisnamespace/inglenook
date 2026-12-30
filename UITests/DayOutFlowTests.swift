@@ -2,15 +2,12 @@ import XCTest
 
 /// A whole day out from the tap to the bag, with invented places and prices (`DayOutSeed`).
 final class DayOutFlowTests: FlowTestCase {
-    /// One tap on Home finds the days; prices are added up here; one tap goes with one, and one Undo takes it back.
+    /// One tap in Days out finds the days; prices are added up here; one tap goes with one, and one Undo takes it back.
     @MainActor
     func testAWholeDayIsPlannedAndTakenBack() throws {
-        try launch(arguments: ["-InglenookConversationFirst", "YES", "-InglenookSeedBoard", "-InglenookSeedDayOut"])
-        let more = app.buttons["home-more"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 8))
-        more.tap()
-        let ask = button(startingWith: "What shall we do")
-        XCTAssertTrue(ask.waitForExistence(timeout: 5), "Home's More menu doesn't ask for a whole day.")
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedDayOut", "-InglenookOpenSettings", "daysout"])
+        let ask = button(startingWith: "Find ideas")
+        XCTAssertTrue(find(ask, swipes: 6), "Days out has nothing to find a day with.")
         ask.tap()
         let go = app.buttons["day-out-go"].firstMatch
         XCTAssertTrue(find(go, swipes: 10), "No whole day was found.")
