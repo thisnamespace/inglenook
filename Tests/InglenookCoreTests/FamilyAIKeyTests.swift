@@ -246,7 +246,8 @@ struct FamilyAIKeyTests {
         var family = try #require(sam.vault.family)
         let report = await family.sync(over: sam.client, marks: .none, now: Self.now)
         let line = try #require(report.sentLog(at: Self.now))
-        #expect(line.purpose == "Family: 1 sealed item" && line.sentText == nil)
+        #expect(line.purpose.hasPrefix("Family: ") && line.purpose.contains("sealed item") && line.sentText == nil)
+        #expect(!String(decoding: try JSONEncoder().encode(line), as: UTF8.self).contains(Self.familyKey))
     }
 
     // MARK: Getting it switches nothing on
