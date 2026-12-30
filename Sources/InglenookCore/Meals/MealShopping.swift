@@ -17,6 +17,12 @@ public enum PortionChoice: Double, CaseIterable, Sendable, Hashable {
         }
     }
 
+    /// For one dish: "Usual, half a portion".
+    public static func usual(_ size: Double) -> String {
+        let words = nearest(to: size).label
+        return "Usual, " + words.prefix(1).lowercased() + words.dropFirst()
+    }
+
     /// The nearest choice to a size, for showing one that was set some other way.
     public static func nearest(to size: Double) -> PortionChoice {
         allCases.min { abs($0.rawValue - size) < abs($1.rawValue - size) } ?? .one

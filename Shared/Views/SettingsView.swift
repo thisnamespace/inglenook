@@ -1628,10 +1628,11 @@ struct KnowsView: View {
                 } label: {
                     ValueRow("Recipes", value: RecipesView.count(model.meals.recipes.count))
                 }
+                UsualBuysLink()
             } header: {
                 SectionHeader("Meals")
             } footer: {
-                FooterText("Recipes you added. Tap to change or delete them.")
+                FooterText("Recipes you added, and what you usually buy. Tap to change or delete them.")
             }
             .lookRows()
 

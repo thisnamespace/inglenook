@@ -58,6 +58,7 @@ enum BoardSeed {
         if hasBills || withEverything { vault.due = billNotes }
         if MoneyMonthsSeed.isOn { MoneyMonthsSeed.add(to: &vault, now: now) }
         if hasExtras || withEverything { vault = extras(vault, now: now) }
+        if ShoppingSeed.isOn { vault = ShoppingSeed.vault(vault, now: now) }
         if isQuiet {
             vault.meals = .empty
             vault.stars = StarBook()

@@ -652,6 +652,8 @@ struct DishEditor: View {
             }
             .lookRows()
 
+            DishPortionsSection(dish: $draft)
+
             let others = model.meals.plan.others(than: draft, on: day, at: slot)
             if !others.isEmpty {
                 Section {
@@ -813,6 +815,8 @@ struct DishEditor: View {
             kept.eaters.removeAll { !dish.eaters.contains($0) }
             return kept.eaters.isEmpty ? nil : kept
         }
+        let eaters = dish.eaters
+        dish.portions = dish.portions.filter { eaters.contains($0.key) }
         if dish.leftoverOf != nil { dish.recipeID = nil }
         let instead = insteadOfOthers
         model.setMeals { $0.plan.put(dish, on: day, at: slot, instead: instead) }

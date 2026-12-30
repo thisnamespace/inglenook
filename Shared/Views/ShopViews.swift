@@ -234,7 +234,8 @@ struct ShopListView: View {
         let book = model.meals
         let list = book.shops.shopLists(for: book.list, prices: book.prices).first { $0.shop == shop }
         let items = list?.items ?? []
-        let open = items.filter { !$0.ticked }
+        let open = items.filter { !$0.ticked && !$0.isForNextShop() }
+        let later = items.filter { $0.isForNextShop() }
         Form {
             if let total = list?.roughTotalPence {
                 Section {
@@ -261,6 +262,14 @@ struct ShopListView: View {
                     .lookRows()
                 }
             }
+            if !later.isEmpty {
+                Section("For the next shop") {
+                    ForEach(later) { item in
+                        ShopItemRow(item: item)
+                    }
+                }
+                .lookRows()
+            }
             let bought = items.filter(\.ticked)
             if !bought.isEmpty {
                 Section("Bought") {
@@ -280,6 +289,7 @@ struct ShopListView: View {
 private struct ShopItemRow: View {
     @Environment(AppModel.self) private var model
     let item: GroceryItem
+    @State private var missing = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -297,10 +307,19 @@ private struct ShopItemRow: View {
             NavigationLink {
                 GroceryItemView(itemID: item.id)
             } label: {
-                Text(item.line)
-                    .strikethrough(item.ticked)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.line)
+                        .strikethrough(item.ticked)
+                    if let note = item.missedNote() {
+                        Text(note).font(.footnote).foregroundStyle(Brand.inkMuted)
+                    }
+                }
             }
         }
+        .swipeActions(edge: .trailing) {
+            if !item.ticked { Button("Didn't have it") { missing = true } }
+        }
+        .asksAboutMissing(item, isPresented: $missing)
     }
 }
 
@@ -329,6 +348,8 @@ struct GroceryItemView: View {
                 }
                 .lookRows()
 
+                MissedItemSection(item: item)
+
                 if let shop = placement.shop, let url = GroceryLink.url(for: item.name, at: shop) {
                     Section {
                         Link("Find at \(GroceryLink.searchName(for: shop))", destination: url)
@@ -344,7 +365,10 @@ struct GroceryItemView: View {
                             get: { placement.shop },
                             set: { shop in
                                 guard let shop else { return }
-                                model.setMeals { $0.shops.move(item, to: shop) }
+                                model.setMeals { book in
+                                    book.list.forgetMissed(item.id)
+                                    book.shops.move(item, to: shop)
+                                }
                             })) {
                             if placement.shop == nil {
                                 Text("No shop yet").tag(ShopID?.none)
