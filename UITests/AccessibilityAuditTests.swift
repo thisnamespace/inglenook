@@ -2452,10 +2452,9 @@ final class AccessibilityAuditTests: XCTestCase {
     /// then the list and the washing with nothing in them.
     @MainActor
     func testTheHousePassesTheAudit() throws {
-        var findings: [String] = []
         let seeded = ["-InglenookSeedHouse"]
         let home = ["-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
-        let screens: [(name: String, arguments: [String], inSettings: Bool)] = [
+        try auditSeeded([
             ("The house", seeded + ["-InglenookOpenSettings", "house"], true),
             ("The washing", seeded + ["-InglenookOpenSettings", "laundry"], true),
             ("Needs replacing", seeded + ["-InglenookOpenSettings", "replace"], false),
@@ -2470,7 +2469,53 @@ final class AccessibilityAuditTests: XCTestCase {
             ("The house, a quiet day", seeded + ["-InglenookSeedQuiet"] + home, false),
             ("The house, nothing yet", ["-InglenookOpenSettings", "house"], true),
             ("The washing, not set up", ["-InglenookOpenSettings", "laundry"], true)
-        ]
+        ])
+    }
+
+    /// Firsts, and questions to ask (30 Dec 2026): each screen and form with something in it, home with its two
+    /// cards, what is known, then a quiet day and the empty screens, at both sizes.
+    @MainActor
+    func testFirstsAndQuestionsPassTheAudit() throws {
+        let seeded = ["-InglenookSeedFirsts"], quiet = ["-InglenookSeedFirsts", "-InglenookSeedQuiet"]
+        let home = ["-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
+        try auditSeeded([
+            ("Firsts and questions", seeded + ["-InglenookOpenSettings", "firsts"], true),
+            ("One child's firsts", seeded + ["-InglenookOpenSettings", "childfirsts"], true),
+            ("A new first", seeded + ["-InglenookOpenSettings", "newfirst"], false),
+            ("Looking back", seeded + ["-InglenookOpenSettings", "lookback"], true),
+            ("Questions to ask", seeded + ["-InglenookOpenSettings", "questions"], true),
+            ("A new question", seeded + ["-InglenookOpenSettings", "newquestion"], false),
+            ("Home with questions, on a birthday", seeded + ["-InglenookSeedBirthday"] + home, false),
+            ("Known, with firsts", seeded + ["-InglenookOpenSettings", "knows"], true),
+            ("One child's firsts, just begun", quiet + ["-InglenookOpenSettings", "childfirsts"], true),
+            ("Looking back, just begun", quiet + ["-InglenookOpenSettings", "lookback"], true),
+            ("Home with firsts, a quiet day", quiet + home, false),
+            ("Questions, none", ["-InglenookOpenSettings", "questions"], true)
+        ])
+    }
+
+    /// One question a week (30 Dec 2026): its settings on and off, the question, what an answer could become and what
+    /// comes in its place, home with each of its two lines, and what is known, at both sizes.
+    @MainActor
+    func testOneQuestionAWeekPassesTheAudit() throws {
+        let seeded = ["-InglenookSeedNextWeek"], helped = ["-InglenookSeedNextWeek", "-InglenookSeedNextWeekHelped"]
+        let home = ["-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
+        try auditSeeded([
+            ("One question a week", helped + ["-InglenookOpenSettings", "nextweek"], true),
+            ("The question about next week", seeded + ["-InglenookOpenSettings", "nextweekask"], false),
+            ("What it could become", seeded + ["-InglenookOpenSettings", "nextweekoffers"], false),
+            ("When it's a lot", seeded + ["-InglenookOpenSettings", "nextweekhard"], false),
+            ("Home with the question", seeded + home, false),
+            ("Home, did it help", helped + ["-InglenookSeedQuiet"] + home, false),
+            ("Known, with an answer", helped + ["-InglenookOpenSettings", "knows"], true),
+            ("One question a week, off", ["-InglenookOpenSettings", "nextweek"], true)
+        ])
+    }
+
+    /// Each screen, opened beside the invented family by its arguments, at the usual and a large text size.
+    @MainActor
+    private func auditSeeded(_ screens: [(name: String, arguments: [String], inSettings: Bool)]) throws {
+        var findings: [String] = []
         for screen in screens {
             for large in [false, true] {
                 let app = XCUIApplication()

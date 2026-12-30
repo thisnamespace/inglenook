@@ -106,6 +106,8 @@ final class AppModel {
         var sawHealth = false
         /// The answer holds something from an email, so it is never kept, and no brain is told of it.
         var sawMail = false
+        /// About a child's firsts, a question to ask, or what would make next week easier: never kept with the conversation, and never handed on.
+        var staysHere = false
         /// The kinds of detail the shield took out before the question went. Empty for a turn put
         /// back after a lock.
         var removed: [ShieldDetail] = []
@@ -245,6 +247,10 @@ final class AppModel {
         var collection: CollectionTurn?
         /// What a question about tidying the calendar found (`AppModel+CalendarCheck.swift`). In memory only.
         var calendarCheck: CalendarCheckTurn?
+        /// A child's first, or a question to ask (`AppModel+Firsts.swift`). In memory only.
+        var firsts: FirstsTurn?
+        /// The one question about next week, or its answer (`AppModel+NextWeek.swift`). In memory only.
+        var nextWeek: NextWeekTurn?
         /// When it was asked. Nil for a turn put back from before turns had a time of their own.
         var at: Date? = Date()
         /// It waits at a spending limit and nothing has gone, with the ways on under it. In memory only.
@@ -1849,6 +1855,10 @@ final class AppModel {
         let policy = vault.policy
         // The rest of this conversation waits too: the brain's reply to it goes back as history.
         if handedOver { threadSawOthers = true }
+        // A child's first, or a question to ask: kept by plain code, before any brain could be shown it.
+        if feature == .ask, brain == nil, answerFirsts(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+        // The one question about next week, and what this person says to it.
+        if feature == .ask, brain == nil, answerNextWeek(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // Something to make at home, "next" while making it, and "We've run out of glue": plain code, nothing sent.
         if feature == .ask, brain == nil, !handedOver, answerCraft(asked, exchange: exchange.id, spoken: spoken) { return }
         // A whole day out, or something small, and "the next one" said to it: plain code and Apple Maps, no brain.
@@ -1976,6 +1986,14 @@ final class AppModel {
     func setEat(_ turn: EatTurn, for id: Exchange.ID) {
         guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
         exchanges[index].eat = turn
+    }
+
+    /// Marks an answered turn as staying on this device, with what goes under it.
+    func keepHere(_ id: Exchange.ID, firsts: FirstsTurn? = nil, nextWeek: NextWeekTurn? = nil) {
+        guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
+        exchanges[index].result?.staysHere = true
+        exchanges[index].firsts = firsts
+        exchanges[index].nextWeek = nextWeek
     }
 
     /// A question that waits at a spending limit: what it means, with the ways on under it.
@@ -2113,7 +2131,7 @@ final class AppModel {
     }
 
     private func pickUpThread(for question: String) {
-        guard vault.conversations.picksUp,
+        guard vault.conversations.picksUp, !staysHere(question),
               OwnAnswers.answer(question, gifts: vault.gifts, collections: vault.collections, profiles: vault.profiles, aloud: false) == nil else { return }
         pickedUp = vault.conversations.pickUps(question, names: vault.people + vault.profiles.people.map(\.name)).compactMap { match in
             vault.conversations.conversation(match.id).map {
@@ -2152,6 +2170,7 @@ final class AppModel {
     /// if the person chose that. What it cleared is said in Ask, with a way to put it back.
     func tidyConversations(now: Date = Date()) {
         purgeSpokenAtHome(now: now)
+        tidyNextWeek(now: now)
         var shelf = vault.conversations
         shelf.purge(keep: vault.app.keepConversations, now: now)
         tidiedConversations = shelf.tidyByItself(now: now)
@@ -2198,7 +2217,7 @@ final class AppModel {
                                 sentTo: result.sentTo, proposed: result.proposed, sawOthers: result.sawOthers,
                                 refusedSources: result.refusedSources.isEmpty ? nil : result.refusedSources,
                                 // Something from an email is left out of what is kept, as Health's figures are.
-                                sawHealth: result.sawHealth || result.sawMail, at: exchange.at)
+                                sawHealth: result.sawHealth || result.sawMail || result.staysHere, at: exchange.at)
             kept.spent = result.spent
             return kept
         }
@@ -2668,7 +2687,7 @@ final class AppModel {
     /// share into the Claude app. Nil before the first question.
     /// Throws a `CloudShieldStop`, with nothing to share, when the shield can't pass the words.
     func handover() async throws -> Handover? {
-        guard state == .unlocked, let last = exchanges.last(where: { !$0.pasted }) else { return nil }
+        guard state == .unlocked, let last = exchanges.last(where: { !$0.pasted && $0.result?.staysHere != true }) else { return nil }
         let question = last.instruction ?? last.question
         let mark = openMark
         let items = await context(for: question).items

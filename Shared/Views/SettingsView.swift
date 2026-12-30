@@ -1382,6 +1382,10 @@ struct PeopleView: View {
                 } label: {
                     ValueRow("Family aims", value: "\(model.vault.aims.aims.count)")
                 }
+                if model.mayKeepFirsts {
+                    NavigationLink("Firsts and questions") { FirstsView() }
+                    NavigationLink { NextWeekSettingsView() } label: { ValueRow("One question a week", value: model.vault.nextWeek.isOn ? "On" : "Off") }
+                }
             }
             .lookRows()
         }
@@ -1612,6 +1616,8 @@ struct KnowsView: View {
             HomeLinkKnownSection()
             AimsKnownSection()
             StepsKnownSection()
+            FirstsKnownSection()
+            NextWeekKnownSection()
             LeftBehindWishesSection()
 
             if model.vault.gifts != .empty || model.vault.collections != .empty {

@@ -25,6 +25,8 @@ import Testing
         "MoneyLockViews.swift": -1,
         // The aim form's distress card, and the camera that reads the home's code.
         "AimViews.swift": 1, "HomeLinkViews.swift": 1,
+        // The distress card, over the question about next week.
+        "NextWeekViews.swift": 1,
         // The Board as a screen locks Inglenook, so no conversation carries on behind it.
         "DockedBoardSettingsView.swift": 1,
         // Not a sheet at all: the sums for a plate.

@@ -29,6 +29,8 @@ public struct FamilyState: Codable, Sendable, Equatable {
     public var stickersKnown: Set<String>?
     /// The same for family aims and their days (`FamilyAimSharing`).
     public var aimsKnown: Set<String>?
+    /// The same for firsts and questions (`FamilyFirstsSharing`).
+    public var firstsKnown: Set<String>?
     /// Which settings here came from the family, and which are this phone's own (`FamilySettingsHere`).
     public var settings = FamilySettingsHere()
 
@@ -40,7 +42,7 @@ public struct FamilyState: Codable, Sendable, Equatable {
         self.lastOffline = lastOffline
     }
 
-    enum CodingKeys: String, CodingKey { case replica, sharing, zone, lastOffline, mealsBaseline, mealsHeld, voiceAnswered, settings, stickersKnown, aimsKnown }
+    enum CodingKeys: String, CodingKey { case replica, sharing, zone, lastOffline, mealsBaseline, mealsHeld, voiceAnswered, settings, stickersKnown, aimsKnown, firstsKnown }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -52,6 +54,7 @@ public struct FamilyState: Codable, Sendable, Equatable {
         mealsHeld = (try? c.decodeIfPresent(Set<String>.self, forKey: .mealsHeld)) ?? []
         stickersKnown = try? c.decodeIfPresent(Set<String>.self, forKey: .stickersKnown)
         aimsKnown = try? c.decodeIfPresent(Set<String>.self, forKey: .aimsKnown)
+        firstsKnown = try? c.decodeIfPresent(Set<String>.self, forKey: .firstsKnown)
         voiceAnswered = try? c.decodeIfPresent(String.self, forKey: .voiceAnswered)
         settings = (try? c.decodeIfPresent(FamilySettingsHere.self, forKey: .settings)) ?? FamilySettingsHere()
     }
@@ -62,7 +65,8 @@ public struct FamilyState: Codable, Sendable, Equatable {
     public static func == (lhs: FamilyState, rhs: FamilyState) -> Bool {
         guard lhs.sharing == rhs.sharing, lhs.zone == rhs.zone, lhs.lastOffline == rhs.lastOffline,
               lhs.mealsBaseline == rhs.mealsBaseline, lhs.mealsHeld == rhs.mealsHeld,
-              lhs.voiceAnswered == rhs.voiceAnswered, lhs.settings == rhs.settings, lhs.stickersKnown == rhs.stickersKnown, lhs.aimsKnown == rhs.aimsKnown else { return false }
+              lhs.voiceAnswered == rhs.voiceAnswered, lhs.settings == rhs.settings, lhs.stickersKnown == rhs.stickersKnown, lhs.aimsKnown == rhs.aimsKnown,
+              lhs.firstsKnown == rhs.firstsKnown else { return false }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         return (try? encoder.encode(lhs.replica)) == (try? encoder.encode(rhs.replica))

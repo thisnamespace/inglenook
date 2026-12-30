@@ -16,6 +16,8 @@ public enum NeverOutside {
         case giftIdeas
         /// People who visit, when they are coming and anything noted about them (`VisitorBook`).
         case visitors
+        /// A child's firsts, and questions to ask, which are for the parents and nobody else.
+        case firsts
         /// Money beyond the bills list: amounts in a title are taken out, and the bills widget and
         /// nudges never carry one (`LockScreenBill`, `BillNudges`).
         case money
@@ -29,6 +31,7 @@ public enum NeverOutside {
             case .onlyMe: "Anything marked Only me"
             case .giftIdeas: "Ideas for gifts"
             case .visitors: "People who visit, and what is noted about them"
+            case .firsts: "Children's firsts, and questions to ask"
             case .money: "Amounts of money, beyond which bills are due"
             case .health: "Health figures"
             case .securityCodes: "Security codes"
@@ -85,7 +88,7 @@ public enum NeverOutside {
 /// with Show Previews set to Never, and with When Unlocked (iOS's default) until Face ID or the
 /// passcode says the owner is looking. Notifications of a kind share `thread`, so iOS stacks them.
 public enum NotificationPreview: String, CaseIterable, Sendable {
-    case briefing, newClash, choresOverdue, birthday, leaveBy, bills, checkIn, checkInRoutine, taskTimer, walk, stand, weekBack
+    case briefing, newClash, choresOverdue, birthday, leaveBy, bills, checkIn, checkInRoutine, taskTimer, walk, stand, weekBack, nextWeek
 
     /// The category's identifier. A check-in's two keep the names they had, so asks already
     /// scheduled keep their buttons.
@@ -113,7 +116,7 @@ public enum NotificationPreview: String, CaseIterable, Sendable {
         case .checkIn, .checkInRoutine: "A check-in is waiting"
         case .taskTimer: "Time's up"
         // The same for each, and nothing about health.
-        case .walk, .stand, .weekBack: "A gentle nudge"
+        case .walk, .stand, .weekBack, .nextWeek: "A gentle nudge"
         }
     }
 
