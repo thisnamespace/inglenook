@@ -293,7 +293,7 @@ struct CheckInsSettingsView: View {
                 Label("Add a check-in", systemImage: "plus")
             }
         }
-        .sheet(item: $editing) { checkIn in CheckInEditor(checkIn: checkIn) }
+        .sheet(item: $editing) { checkIn in CheckInEditor(checkIn: checkIn).talksInFront() }
         .lookPage()
     }
 }
@@ -325,6 +325,7 @@ struct CheckInEditor: View {
     @State private var planned: Int
     /// Which of the person's devices asks, by its id. Empty until one has taken it.
     @State private var asksOn: String
+    @State private var chime: CheckInChime?
     private let original: CheckIn
     private let isNew: Bool
     /// The check-in as the form showed it on opening, so only the person's own changes make
@@ -358,6 +359,7 @@ struct CheckInEditor: View {
         _afterLastEvent = State(initialValue: checkIn.startsAfterLastEvent)
         _planned = State(initialValue: checkIn.planned ?? 0)
         _asksOn = State(initialValue: checkIn.asksOn ?? "")
+        _chime = State(initialValue: checkIn.chime)
     }
 
     var body: some View {
@@ -421,6 +423,8 @@ struct CheckInEditor: View {
                         : "After the last ask, an unanswered check-in is Not marked. Tomorrow starts clean.")
                 }
                 .lookRows()
+
+                ChimeSection(chime: $chime)
 
                 // Stronger asks, part of Extra support: absent while off, and what was saved is kept.
                 if keepAsking, model.extraSupport.has(.keepAsking), model.extraSupport.has(.ladder) {
@@ -597,6 +601,7 @@ struct CheckInEditor: View {
                            shrinkingGap: shrinkingGap, isMedication: isMedication, created: checkIn.created,
                            routine: routine, afterLastEvent: afterLastEvent, planned: planned)
         form.asksOn = asksOn.isEmpty ? nil : asksOn
+        form.chime = chime
         return form
     }
 
@@ -684,7 +689,7 @@ struct CheckInHistoryView: View {
             }
         }
         .sheet(item: Binding(get: { correcting.map(DayToCorrect.init) }, set: { correcting = $0?.entry })) { item in
-            CheckInDayEditor(checkIn: checkIn, entry: item.entry)
+            CheckInDayEditor(checkIn: checkIn, entry: item.entry).talksInFront()
         }
         .lookPage()
     }

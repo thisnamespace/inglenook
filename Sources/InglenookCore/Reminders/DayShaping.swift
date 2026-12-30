@@ -1,6 +1,6 @@
 import Foundation
 
-/// The two parts of Shaping the day that need a brain: "Break this down" on a to-do, and sorting
+/// What a brain is asked in the two parts of Shaping the day it can help with (`TaskSplitter` does them without one): "Break this down" on a to-do, and sorting
 /// everything on your mind into tasks. Each is a question put through Ask in the user's name, so
 /// the same rules hold: the brain proposes, and every reminder it drafts waits for a tap (rule 4).
 public enum DayShaping {

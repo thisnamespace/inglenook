@@ -216,10 +216,11 @@ struct CaptureView: View {
             } message: {
                 Text(ScreenshotCleanup.detail(offerIDs.count))
             }
-            .sheet(isPresented: $cleaning) { CleanForClaudeView(text: captured) }
-            .sheet(item: $giftSheet) { GiftDraftView(draft: $0.draft) }
+            .sheet(isPresented: $cleaning) { CleanForClaudeView(text: captured).talksInFront() }
+            .sheet(item: $giftSheet) { GiftDraftView(draft: $0.draft).talksInFront() }
             .sheet(isPresented: $askingCloud) {
                 CaptureAskSheet(text: captured, brain: model.brain(for: .capture)) { found in merge(found) }
+                    .talksInFront()
             }
             // A lock keeps the drafts not yet added or skipped, and which one's form is open
             // (Michael's decision, 26 Dec 2026). The form keeps itself.
@@ -231,16 +232,19 @@ struct CaptureView: View {
         }
         // Add's form, over the sheet. Saving it is the tap a capture always waits for (rule 4).
         .sheet(item: $form) { open in
-            switch open.kind {
-            case .event(let seed):
-                EventEditorView(seed: seed, onSaved: { _ in saved(open.draftID) })
-            case .keptEvent(let kept):
-                EventEditorView(kept: kept, onSaved: { _ in saved(open.draftID) })
-            case .reminder(let seed):
-                ReminderEditorView(seed: seed, onSaved: { saved(open.draftID) })
-            case .keptReminder(let kept):
-                ReminderEditorView(kept: kept, onSaved: { saved(open.draftID) })
+            Group {
+                switch open.kind {
+                case .event(let seed):
+                    EventEditorView(seed: seed, onSaved: { _ in saved(open.draftID) })
+                case .keptEvent(let kept):
+                    EventEditorView(kept: kept, onSaved: { _ in saved(open.draftID) })
+                case .reminder(let seed):
+                    ReminderEditorView(seed: seed, onSaved: { saved(open.draftID) })
+                case .keptReminder(let kept):
+                    ReminderEditorView(kept: kept, onSaved: { saved(open.draftID) })
+                }
             }
+            .talksInFront()
         }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 480)

@@ -12,9 +12,9 @@ struct DaysOutView: View {
     let inSheet: Bool
     @State private var start: Date
     @State private var end: Date
-    @State private var going: Set<UUID> = []
+    @State private var going: Set<UUID>
     /// The people going were changed by hand, so the calendar no longer picks them.
-    @State private var chosen = false
+    @State private var chosen: Bool
     @State private var ideas: [OutingIdea]?
     /// What the ideas were found for: the cards' times go by it, not by a time changed since.
     @State private var plan: OutingPlan?
@@ -33,6 +33,16 @@ struct DaysOutView: View {
         let who: [UUID]
     }
 
+    /// For a time already chosen, such as the one asked about in the conversation.
+    init(from: Date, to: Date, who: [UUID] = []) {
+        inSheet = false
+        _start = State(initialValue: from)
+        _end = State(initialValue: to)
+        // Named in the question, so the calendar doesn't pick them.
+        _going = State(initialValue: Set(who))
+        _chosen = State(initialValue: !who.isEmpty)
+    }
+
     init(inSheet: Bool = false, now: Date = Date()) {
         self.inSheet = inSheet
         // The next Saturday, ten till four, or today when it is a Saturday morning.
@@ -47,6 +57,8 @@ struct DaysOutView: View {
         }
         _start = State(initialValue: calendar.date(bySettingHour: 10, minute: 0, second: 0, of: day) ?? day)
         _end = State(initialValue: calendar.date(bySettingHour: 16, minute: 0, second: 0, of: day) ?? day)
+        _going = State(initialValue: [])
+        _chosen = State(initialValue: false)
     }
 
     private var people: [FamilyProfile] { model.vault.profiles.people }
@@ -105,7 +117,7 @@ struct DaysOutView: View {
         .resultBanner($notice)
         .sheet(isPresented: $searching) { AskSheet().environment(model) }
         .sheet(item: $adding) { adding in
-            EventEditorView(seed: adding.seed) { _ in added(adding) }
+            EventEditorView(seed: adding.seed) { _ in added(adding) }.talksInFront()
         }
         .onAppear(perform: pickWhoIsFree)
         .onChange(of: start) { old, new in
@@ -420,6 +432,15 @@ struct HowWasItSection: View {
                 SectionHeader("From your days out")
             }
             .lookRows()
+        } else if let offer = model.dislikeToOffer {
+            Section {
+                Text("Add \u{201C}\(offer.kind.plural)\u{201D} to what \(offer.person.name) doesn't like?")
+                Button("Add") { model.acceptDislike(offer.kind, for: offer.person.id) }
+                Button("No thanks") { model.update { $0.outings.declineDislike(offer.kind, for: offer.person.id) } }
+            } header: {
+                SectionHeader("From your days out")
+            }
+            .lookRows()
         }
     }
 
@@ -485,7 +506,7 @@ struct OutingHistoryView: View {
             }
         }
         .pushedTitle("Days out so far")
-        .sheet(item: $editing) { OutingForm(outing: $0) }
+        .sheet(item: $editing) { OutingForm(outing: $0).talksInFront() }
         .lookPage()
     }
 

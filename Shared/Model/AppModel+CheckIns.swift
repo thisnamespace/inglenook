@@ -412,6 +412,13 @@ extension AppModel {
             sounds[CheckInScheduler.soundKey(clip.checkInID, clip.step)] = clip.file
         }
         #endif
+        for checkIn in checkInsAskedHere {
+            guard let chime = checkIn.chime, chime.url != nil else { continue }
+            // The first step's sound, and that of a spoken one with no clip.
+            for step in CheckInStep.allCases where sounds[CheckInScheduler.soundKey(checkIn.id, step)] == nil {
+                sounds[CheckInScheduler.soundKey(checkIn.id, step)] = chime.file
+            }
+        }
         // The nudges to move are planned first, into the room these asks leave, so the asks always fit. Not
         // taken away and put back: a lock part-way would leave none until Inglenook was next opened.
         await syncMovement()

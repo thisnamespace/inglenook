@@ -346,6 +346,28 @@ public struct OutingBook: Codable, Sendable, Equatable {
         return nil
     }
 
+    /// A dislike worth adding, the other way round: a kind of place that wasn't for them twice and that they
+    /// never loved. Asked once.
+    public func dislikeToOffer(profiles: [FamilyProfile]) -> (person: FamilyProfile, kind: OutingKind)? {
+        for person in profiles {
+            let theirs = outings.compactMap { outing in outing.rating(for: person.id).map { (outing.place.kind, $0) } }
+            for kind in OutingKind.allCases {
+                let ratings = theirs.filter { $0.0 == kind }.map(\.1)
+                guard ratings.filter({ $0 == .notForMe }).count >= 2, !ratings.contains(.loved),
+                      !declined.contains(Self.dislikeOffer(person.id, kind)),
+                      !person.dislikes.contains(where: { OutingScorer.mentions($0.text, kind) }),
+                      // A like they already have of it is theirs to change, not this to argue with.
+                      !person.likes.contains(where: { OutingScorer.mentions($0.text, kind) }) else { continue }
+                return (person, kind)
+            }
+        }
+        return nil
+    }
+
+    public mutating func declineDislike(_ kind: OutingKind, for person: UUID) { declined.insert(Self.dislikeOffer(person, kind)) }
+
+    private static func dislikeOffer(_ person: UUID, _ kind: OutingKind) -> String { offer(person, kind) + "|dislike" }
+
     public mutating func declineLike(_ kind: OutingKind, for person: UUID) { declined.insert(Self.offer(person, kind)) }
 
     private static func offer(_ person: UUID, _ kind: OutingKind) -> String { person.uuidString + "|" + kind.rawValue }

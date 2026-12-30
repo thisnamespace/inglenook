@@ -312,6 +312,7 @@ struct MealWeekView: View {
             NavigationStack {
                 DishEditor(day: new.day, slot: new.slot, dishID: nil, inSheet: true)
             }
+            .talksInFront()
         }
         .confirmationDialog("Replace this week's meals with the week before?", isPresented: $confirmingRepeat, titleVisibility: .visible) {
             Button("Replace this week", role: .destructive) { repeatWeek() }
@@ -551,6 +552,7 @@ struct MealSlotEditor: View {
             NavigationStack {
                 DishEditor(day: day, slot: slot, dishID: nil, inSheet: true)
             }
+            .talksInFront()
         }
         .navigationDestination(item: $reopening) { dish in
             DishEditor(day: day, slot: slot, dishID: dish.dishID, resuming: dish)
@@ -649,6 +651,8 @@ struct DishEditor: View {
                     : "Leave someone off when they're out. For the same days each week, such as nursery, use Eats elsewhere in Settings, Meals. A child counts as half a portion.")
             }
             .lookRows()
+
+            DishPortionsSection(dish: $draft)
 
             let others = model.meals.plan.others(than: draft, on: day, at: slot)
             if !others.isEmpty {
@@ -811,6 +815,8 @@ struct DishEditor: View {
             kept.eaters.removeAll { !dish.eaters.contains($0) }
             return kept.eaters.isEmpty ? nil : kept
         }
+        let eaters = dish.eaters
+        dish.portions = dish.portions.filter { eaters.contains($0.key) }
         if dish.leftoverOf != nil { dish.recipeID = nil }
         let instead = insteadOfOthers
         model.setMeals { $0.plan.put(dish, on: day, at: slot, instead: instead) }

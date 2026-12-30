@@ -4,7 +4,7 @@ import LocalAuthentication
 import Security
 
 /// What a locked store (`LockedStore.swift`) keeps in this device's Keychain. Never in iCloud Keychain
-/// or a backup, and gone if the device's passcode is switched off. Nothing uses it yet.
+/// or a backup, and gone if the device's passcode is switched off. The money lock uses it.
 ///
 /// - The device's half of the wrapping key, without which a PIN opens nothing.
 /// - The count of wrong tries, kept here so that putting back an old file gives no more of them.

@@ -204,6 +204,9 @@ public struct GroceryItem: Codable, Sendable, Hashable, Identifiable {
     /// anything a person or a voice assistant added is left alone.
     public var fromPlan: Bool
     public var addedAt: Date
+    /// Set when a shop didn't have it, and where it is bought instead this time (`NotInShop`).
+    public var missed: MissedItem?
+    public var buyAt: ShopID?
 
     public init(id: UUID = UUID(), name: String, amount: GroceryAmount = GroceryAmount(), aisle: Aisle? = nil,
                 brand: String? = nil, reasons: [GroceryReason] = [], ticked: Bool = false, fromPlan: Bool = false,
@@ -295,6 +298,8 @@ public struct GroceryList: Codable, Sendable, Hashable {
     public mutating func tick(_ id: UUID, _ ticked: Bool = true) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
         items[index].ticked = ticked
+        // Found after all.
+        if ticked { items[index].missed = nil }
     }
 
     /// Clears what has been bought, after a shop.

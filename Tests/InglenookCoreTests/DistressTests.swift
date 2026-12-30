@@ -110,6 +110,14 @@ struct DistressSourceTests {
         #expect(gate.contains("talk.distressCard = card"))
     }
 
+    /// What's on my mind asks a brain only through the card, and shows it over tasks sorted on the device too.
+    @Test func whatIsOnMyMindIsCheckedBeforeTheBrain() throws {
+        let sheet = try Self.source("Shared/Views/BreakDownViews.swift")
+        let ask = try #require(OutsideClearingSourceTests.body(of: "private func askToSort(", in: sheet))
+        #expect(ask.contains("DistressCardRequest.holding(words, send: send)"))
+        #expect(sheet.contains("if DistressCheck.spots(words) { talk.distressCard = DistressCardRequest() }"))
+    }
+
     /// Home's Talk button sends what is said itself, so it checks it itself.
     @Test func homeChecksWhatIsSaidBeforeTheBrain() throws {
         let home = try Self.source("Shared/Views/HomeTalk.swift")
@@ -136,13 +144,7 @@ struct DistressSourceTests {
         #expect(home.components(separatedBy: "DistressCardView(").count == 2)
         // Over everything that is only there unlocked, so gone with a lock.
         #expect(try Self.source("Shared/InglenookApp.swift").contains("unlocked().modifier(TalksInThisWindow())"))
-        // The sheets a conversation can go on under.
-        let bodies = [("Shared/Views/AskFromHere.swift", 1), ("Shared/Views/HomeActions.swift", 1),
-                      ("Shared/Views/ConversationStageViews.swift", 3), ("Shared/Views/BoardView.swift", 1),
-                      ("Shared/Views/ToDoView.swift", 1)]
-        for (path, sheets) in bodies {
-            #expect(try Self.source(path).components(separatedBy: ".talksInFront()").count == sheets + 1, "\(path)")
-        }
+        // Every sheet a conversation can go on under is checked in `TalksInFrontTests`.
         // Nothing else shows either of them for Ask, or there would be two.
         for path in ["Shared/Views/AskView.swift", "Shared/Views/ConversationHome.swift", "Shared/Views/AskFromHere.swift"] {
             let source = try Self.source(path)

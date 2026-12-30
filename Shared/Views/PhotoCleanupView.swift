@@ -51,10 +51,12 @@ struct PhotoCleanupView: View {
         #if os(iOS)
         .fullScreenCover(item: Bindable(session).gallery) { request in
             CleanupGallery(request: request, chosen: Bindable(session).chosen, current: Bindable(session).galleryCurrent)
+                .talksInFront()
         }
         #else
         .sheet(item: Bindable(session).gallery) { request in
             CleanupGallery(request: request, chosen: Bindable(session).chosen, current: Bindable(session).galleryCurrent)
+                .talksInFront()
         }
         #endif
         .task {

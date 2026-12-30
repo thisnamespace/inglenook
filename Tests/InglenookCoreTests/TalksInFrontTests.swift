@@ -1,0 +1,52 @@
+import Foundation
+import Testing
+
+/// A conversation out loud carries on under a sheet, so every sheet shows what it may have to ask and
+/// the way to end it. Read from the source, since a sheet that forgot it looks right until you talk.
+@Suite struct TalksInFrontTests {
+    private static let views = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().appending(path: "Shared/Views")
+
+    /// Sheets left as they are, by file, and how many.
+    private static let left: [String: Int] = [
+        // The camera and the share sheet are iOS's own, with nothing of Inglenook's drawn in them.
+        "CollectionShelfViews.swift": 1, "CollectionItemViews.swift": 1, "CleanForClaudeView.swift": 1,
+        "ContinueInClaude.swift": 1, "PhotoShareSection.swift": 1, "FoodLabelViews.swift": 1,
+        // The distress card itself, and food photos' camera.
+        "FoodPhotoViews.swift": 2, "RoughDayView.swift": 1, "SitWithMeView.swift": 1, "HealthPlanViews.swift": 2,
+        "HomeTalk.swift": 1,
+        // The conversation's own sheet, which has it inside.
+        "AskFromHere.swift": 1, "DaysOutView.swift": 1,
+        // Over the whole app, outside a window's conversation.
+        "OutboundSheet.swift": 1, "StickerSheet.swift": 1, "FamilyInviteSheet.swift": 1, "FamilyView.swift": 1,
+        // Money.
+        "MoneyLockViews.swift": 1, "MoneyMonthsViews.swift": 2, "BillsView.swift": 3, "StatementView.swift": 1,
+        // Not a sheet at all: the sums for a plate.
+        "HealthMealViews.swift": 1,
+    ]
+
+    @Test func everySheetInsideATabKeepsTheConversationInReach() throws {
+        let files = try FileManager.default.contentsOfDirectory(at: Self.views, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "swift" }
+        #expect(files.count > 50)
+        for file in files {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            let sheets = [".sheet(", ".fullScreenCover(", ".popover("].map { source.components(separatedBy: $0).count - 1 }
+                .reduce(0, +)
+            let kept = source.components(separatedBy: ".talksInFront(").count - 1
+            let own = Self.left[file.lastPathComponent] ?? 0
+            // Ask's sheet puts it on itself, so the file that has it counts one more.
+            let extra = file.lastPathComponent == "AskFromHere.swift" ? 1 : 0
+            #expect(kept - extra + own == sheets, "\(file.lastPathComponent): \(sheets) sheets, \(kept) with talksInFront")
+        }
+    }
+
+    @Test func aSheetHasAWayToEndTheConversation() throws {
+        let home = try String(contentsOf: Self.views.appending(path: "HomeTalk.swift"), encoding: .utf8)
+        #expect(home.contains("modifier(TalkBarInSheet(hasTalkButton: hasTalkButton)).modifier(HomeTalkSheets(isSheet: true))"))
+        let bar = try String(contentsOf: Self.views.appending(path: "TalkBarInSheet.swift"), encoding: .utf8)
+        #expect(bar.contains("if HandsFreeCall.shared.isOn, !hasTalkButton { TalkBarOverSheet() }"))
+        #expect(bar.contains("await call.end()"))
+        #expect(bar.contains("if HandsFreeCall.shared.dimmed { HandsFreeCallScreen() }"))
+    }
+}

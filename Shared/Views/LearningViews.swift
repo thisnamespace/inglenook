@@ -328,7 +328,7 @@ struct CheckInKnownView: View {
             }
             .pushedTitle(model.checkInTitle(checkIn))
             .sheet(item: Binding(get: { editing.map(DayToEdit.init) }, set: { editing = $0?.entry })) { item in
-                CheckInDayEditor(checkIn: checkIn, entry: item.entry)
+                CheckInDayEditor(checkIn: checkIn, entry: item.entry).talksInFront()
             }
             .confirmationDialog("Delete all history for this check-in?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Delete all history", role: .destructive) { Task { await model.clearHistory(checkIn) } }

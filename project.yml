@@ -50,6 +50,10 @@ targets:
       - path: VoiceModel
         type: folder
         buildPhase: resources
+      # The sounds a check-in can ask with, made by scripts/make-chimes.py. Each goes at the top of the bundle,
+      # the only place in it iOS looks for a notification's sound.
+      - path: Assets/Chimes
+        buildPhase: resources
       # The stickers children choose from, their names and Microsoft's licence notice, copied as they are.
       - path: Assets/Stickers
         type: folder
@@ -233,6 +237,10 @@ targets:
       # fills the folder; without it only VoiceModel/.keep is copied and Apple's voice speaks.
       - path: VoiceModel
         type: folder
+        buildPhase: resources
+      # The sounds a check-in can ask with, made by scripts/make-chimes.py. Each goes at the top of the bundle,
+      # the only place in it iOS looks for a notification's sound.
+      - path: Assets/Chimes
         buildPhase: resources
       # The stickers children choose from, their names and Microsoft's licence notice, copied as they are.
       - path: Assets/Stickers

@@ -319,7 +319,7 @@ private struct ShowsMealGoalSheet: ViewModifier {
                 if agreed != nil { then() }
                 agreed = nil
             } content: {
-                MealGoalSheet(agreed: $agreed).environment(model)
+                MealGoalSheet(agreed: $agreed).environment(model).talksInFront()
             }
         }
     }

@@ -71,7 +71,7 @@ struct AskPage: View {
             }
         }
         .sheet(item: $editor) { seed in
-            EventEditorView(seed: seed)
+            EventEditorView(seed: seed).talksInFront()
         }
         // From Siri's "Add a family event". With a brain, it becomes a turn in the conversation and
         // the event waits for you to confirm. Without one, the form opens filled in by plain code.
@@ -520,6 +520,7 @@ struct ConversationThread: View {
     private func hasRows(under exchange: AppModel.Exchange) -> Bool {
         if !exchange.pasted, let shortcut = AskShortcut.match(exchange.question),
            shortcut.isAvailable(policy: model.vault.policy) { return true }
+        if !exchange.pasted, FreeTimeRow.time(of: exchange, model: model) != nil { return true }
         guard let result = exchange.result else {
             return exchange.error != nil && (!exchange.alternatives.isEmpty || exchange.stoppedByShield)
         }
@@ -535,6 +536,7 @@ struct ConversationThread: View {
         if !exchange.pasted {
             // A screen of Inglenook's own that does this, if the question asks for one.
             AskShortcutRow(question: exchange.question)
+            FreeTimeRow(exchange: exchange)
         }
         if let weather = exchange.weather { WeatherTurnRows(exchange: exchange, turn: weather, disabled: thinking) }
         if let web = exchange.web {

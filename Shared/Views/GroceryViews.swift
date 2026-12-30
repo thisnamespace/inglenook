@@ -56,6 +56,8 @@ struct GroceryListView: View {
             }
             .lookRows()
 
+            UsualBuysSection()
+
             if list.items.isEmpty {
                 Section {
                     EmptyState(title: "Nothing on the list", systemImage: "cart",
@@ -76,13 +78,25 @@ struct GroceryListView: View {
 
             ShopListsSection()
 
-            ForEach(list.toBuyByAisle, id: \.aisle) { group in
+            ForEach(list.toFindByAisle(), id: \.aisle) { group in
                 Section {
                     ForEach(group.items) { item in
                         GroceryRow(item: item)
                     }
                 } header: {
                     SectionHeader(group.aisle.label)
+                }
+                .lookRows()
+            }
+
+            let later = list.forNextShop()
+            if !later.isEmpty {
+                Section {
+                    ForEach(later) { item in
+                        GroceryRow(item: item)
+                    }
+                } header: {
+                    SectionHeader("For the next shop")
                 }
                 .lookRows()
             }
@@ -94,7 +108,7 @@ struct GroceryListView: View {
                         GroceryRow(item: item)
                     }
                     Button("Clear what's bought", role: .destructive) {
-                        model.setMeals { $0.list.removeTicked() }
+                        model.setMeals { $0.list.finishShop() }
                     }
                 } header: {
                     SectionHeader("Bought")
@@ -108,8 +122,9 @@ struct GroceryListView: View {
                 } label: {
                     ValueRow("In the cupboard", value: model.meals.cupboard.isEmpty ? "Nothing" : String(model.meals.cupboard.count))
                 }
+                UsualBuysLink()
             } footer: {
-                FooterText("Staples you always keep, such as salt and oil. The meals never put them on the list.")
+                FooterText("Staples you always keep, such as salt and oil, are never put on the list by the meals. What you usually buy is offered here when it isn't on the list.")
             }
             .lookRows()
         }
@@ -138,9 +153,10 @@ private struct GroceryRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let item: GroceryItem
+    @State private var missing = false
 
     var body: some View {
-        let why = item.why(calendar: .current)
+        let why = [item.missedNote(), item.why(calendar: .current)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
         Button(action: tick) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 // The accent, as the circle in To do.
@@ -165,9 +181,12 @@ private struct GroceryRow: View {
         .buttonStyle(.plain)
         .swipeActions(edge: .trailing) {
             Button("Delete", role: .destructive, action: remove)
+            if !item.ticked { Button("Didn't have it") { missing = true } }
         }
         .contextMenu {
             Button(item.ticked ? "Put back on the list" : "Tick off", action: tick)
+            if !item.ticked { Button("Didn't have it") { missing = true } }
+            UsualBuyButton(name: item.name)
             Button("Delete", role: .destructive, action: remove)
         }
         .accessibilityElement(children: .ignore)
@@ -175,6 +194,7 @@ private struct GroceryRow: View {
         .accessibilityValue(item.ticked ? "Bought" : "To buy")
         .accessibilityHint(item.ticked ? "Puts it back on the list" : "Ticks it off")
         .accessibilityAddTraits(.isButton)
+        .asksAboutMissing(item, isPresented: $missing)
     }
 
     /// The move to Bought, or back, is animated unless Reduce Motion is on.
@@ -249,6 +269,8 @@ struct GroceryBuildView: View {
                 if textSize.isAccessibilitySize { SectionHeader("Meals for") }
             }
             .lookRows()
+
+            UsualBuysSection()
 
             if diff.isEmpty {
                 Section {

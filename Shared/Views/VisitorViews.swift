@@ -165,7 +165,7 @@ struct VisitorView: View {
             .lookRows()
         }
         .pushedTitle(visitor.name)
-        .sheet(isPresented: $saying) { ComingSheet(visitor: visitor) }
+        .sheet(isPresented: $saying) { ComingSheet(visitor: visitor).talksInFront() }
         .confirmationDialog("Delete \(visitor.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 model.update { $0.visitors.remove(visitorID) }

@@ -227,6 +227,10 @@ public struct ShopRules: Codable, Sendable, Hashable {
     /// longer uses are ignored.
     public func placement(for item: GroceryItem, prices: [PriceSeen] = [], at now: Date = Date()) -> ShopPlacement {
         let used = Set(shops)
+        // Moved for this time only, because the usual shop didn't have it.
+        if let buyAt = item.buyAt, used.contains(buyAt) {
+            return ShopPlacement(shop: buyAt, ruleID: nil, pricesNotChecked: false, compared: [])
+        }
         let candidates = rules.enumerated()
             .filter { $0.element.matches(item) && $0.element.shops.contains(where: used.contains) }
             .sorted { first, second in

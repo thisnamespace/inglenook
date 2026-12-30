@@ -93,6 +93,22 @@ extension AppModel {
         return vault.outings.likeToOffer(profiles: vault.profiles.people)
     }
 
+    /// A dislike worth offering, on the same terms.
+    var dislikeToOffer: (person: FamilyProfile, kind: OutingKind)? {
+        guard vault.policy.learning.mode(for: .daysOut) != .off else { return nil }
+        return vault.outings.dislikeToOffer(profiles: vault.profiles.people)
+    }
+
+    /// Adds a kind of place to what someone doesn't like, after their tap, with where it came from.
+    func acceptDislike(_ kind: OutingKind, for person: FamilyProfile.ID) {
+        var book = vault.profiles
+        _ = try? book.addTag(kind.plural, to: .dislikes, for: person, source: .daysOut)
+        update {
+            $0.profiles = book
+            $0.outings.declineDislike(kind, for: person)
+        }
+    }
+
     /// Adds a kind of place to someone's likes, after their tap, with where it came from.
     func acceptLike(_ kind: OutingKind, for person: FamilyProfile.ID) {
         var book = vault.profiles

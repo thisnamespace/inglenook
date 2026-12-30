@@ -1164,16 +1164,6 @@ final class AppModel {
                            readCodes: readCodes)
     }
 
-    /// Your Add tap on the Capture sheet is the confirm a capture always needs (rule 4).
-    /// The grant is checked here, as `confirm` does for anything waiting.
-    func addCaptured(_ draft: CaptureDraft) async -> (message: String, added: Bool) {
-        let action = draft.action
-        if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .capture) {
-            return (reason, false)
-        }
-        do { return (try await performMarked(action, by: draft.readBy).message, true) } catch { return (error.localizedDescription, false) }
-    }
-
     /// True when Apple's model is Capture's brain and ready, so it reads each capture too.
     var captureReadsOnDevice: Bool { brain(for: .capture).kind == .onDevice && OnDeviceBrain.isAvailable }
 
@@ -1343,18 +1333,20 @@ final class AppModel {
         let removed: ProfileBook.Removed
         /// The days out as they were, with that person's ratings in them.
         let outings: OutingBook
+        let wishes: WishBook
     }
 
     /// Deletes a profile, after the person's own second tap. What it held stays in memory for Undo.
     func deleteProfile(_ id: FamilyProfile.ID) {
         var removed: ProfileBook.Removed?
-        let outings = vault.outings
+        let outings = vault.outings, wishes = vault.wishes
         update {
             removed = $0.profiles.remove(id)
             $0.outings.forget(id)
+            $0.wishes.forget(id)
         }
         deletedProfile = removed.map {
-            DeletedProfile(message: "Deleted \($0.profile.name)'s profile", date: Date(), removed: $0, outings: outings)
+            DeletedProfile(message: "Deleted \($0.profile.name)'s profile", date: Date(), removed: $0, outings: outings, wishes: wishes)
         }
     }
 
@@ -1365,6 +1357,7 @@ final class AppModel {
         update {
             $0.profiles.restore(deleted.removed)
             $0.outings = deleted.outings
+            $0.wishes = deleted.wishes
         }
     }
 

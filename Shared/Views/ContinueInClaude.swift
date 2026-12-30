@@ -55,9 +55,9 @@ struct ContinueInClaudeSection: View {
         } message: {
             Text(stopped ?? "")
         }
-        .sheet(item: $prepared) { HandoverPreview(handover: $0.handover) }
-        .sheet(isPresented: $pasting) { PasteAnswerSheet() }
-        .sheet(isPresented: $cleaning) { CleanForClaudeView() }
+        .sheet(item: $prepared) { HandoverPreview(handover: $0.handover).talksInFront() }
+        .sheet(isPresented: $pasting) { PasteAnswerSheet().talksInFront() }
+        .sheet(isPresented: $cleaning) { CleanForClaudeView().talksInFront() }
         .lookRows()
     }
 }

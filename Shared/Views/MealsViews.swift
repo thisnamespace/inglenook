@@ -205,6 +205,7 @@ struct RecipesView: View {
             NavigationStack {
                 RecipeEditor(recipeID: nil, inSheet: true)
             }
+            .talksInFront()
         }
         .lookPage()
     }
@@ -314,6 +315,8 @@ struct RecipeEditor: View {
                 }
                 .lookRows()
             }
+
+            RecipeFiguresSection(ingredients: read, serves: serves)
 
             Section {
                 TextEditor(text: $steps)

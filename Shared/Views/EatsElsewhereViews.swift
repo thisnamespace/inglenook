@@ -42,6 +42,7 @@ struct EatsElsewhereView: View {
         .lookPage()
         .sheet(item: $editing) { entry in
             NavigationStack { EatsElsewhereEditor(entry: entry, isNew: !entries.contains { $0.id == entry.id }) }
+                .talksInFront()
         }
     }
 

@@ -185,6 +185,8 @@ struct ToDoView: View {
                         AskToBuildSection(build: .chores(person: newPerson(shown)))
                     }
 
+                    if !model.systemRefusesReminders, search.isEmpty { BrainDumpSection() }
+
                     // Their own list, by date, with prices: below the to-dos, so the first of those stays at the top.
                     if search.isEmpty {
                         Section {
@@ -458,18 +460,17 @@ struct ReminderRow: View {
                 }
                 Button("Delete", systemImage: "trash", role: .destructive) { confirmingDelete = true }
             }
-            // Part of Extra support, and only with an AI model: the steps are drafted as reminders in a
-            // sheet over this screen, each waiting for a tap.
-            if model.brainAvailable(for: .breakDown), model.extraSupport.has(.breakDown), !reminder.isDone,
+            // Part of Extra support: your own steps, or a brain's drafts, in a sheet over this screen. Each
+            // waits for a tap.
+            if model.canWriteReminders, model.extraSupport.has(.breakDown), !reminder.isDone,
                DayShaping.breakDown(title: reminder.title) != nil {
                 Button("Break this down", systemImage: "list.bullet.indent") { breakingDown = true }
             }
         }
         .sheet(isPresented: $breakingDown) {
-            if let prompt = DayShaping.breakDown(title: reminder.title) {
-                InlineAskSheet(title: "Break this down", about: reminder.title, prompt: prompt, feature: .breakDown)
-                    .environment(model)
-            }
+            BreakDownSheet(reminder: reminder)
+                .environment(model)
+                .talksInFront()
         }
         // Deleting always takes a second tap, as it does for an event: a shared list loses it on
         // every device too.

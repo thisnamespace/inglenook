@@ -69,6 +69,9 @@ public struct CheckIn: Codable, Sendable, Hashable, Identifiable {
     /// `CheckIn.everyDevice`. Nil until one of them takes it (`Vault.claimCheckIns`). Optional so
     /// check-ins saved before it still load.
     public var asksOn: String?
+    /// The sound of an ask that isn't spoken, by its name (`CheckInChime`). Nil for the phone's own. Kept as
+    /// text so one from a newer version is not lost with its check-in.
+    public var chimeName: String?
 
     public static let everyDevice = "every"
 

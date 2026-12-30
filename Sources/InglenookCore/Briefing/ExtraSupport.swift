@@ -34,7 +34,7 @@ public enum ExtraSupportFeature: String, Codable, Sendable, CaseIterable, Identi
         case .nowView: "Under More on Home: only what is on, the one thing to do, and what is next."
         case .roughDay: "A button on Home that offers to move what can wait to tomorrow."
         case .learning: "From five entries up, Inglenook shows what it has counted, such as how long a task usually takes, and may offer one change to when a check-in asks. You choose."
-        case .breakDown: "With a brain chosen: a to-do can be broken into small steps, and Inglenook can sort everything on your mind into tasks. Each one waits for you to confirm it."
+        case .breakDown: "Press and hold a to-do to break it into small steps. What's on my mind, in To do and under More on Home, sorts everything you type into tasks. A brain you have chosen can draft them too. Nothing is added until you tap."
         case .sitWithMe: "A timed session for one task. Inglenook counts down, can speak at the points you choose, and asks whether it is done at the end. With a brain chosen, \u{201C}I'm stuck\u{201D} asks it for the next small step."
         }
     }

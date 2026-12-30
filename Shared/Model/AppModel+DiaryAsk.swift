@@ -21,6 +21,11 @@ extension AppModel {
             finishPlainly(text, words: MealAnswer.words(meal, meals: vault.meals, names: people, now: now, calendar: calendar), exchange: id, aloud: aloud)
             return true
         }
+        // Something to do in some free time: who is free, their ages and likes, and the weather (`FreeTimeQuestion`).
+        if let free = FreeTimeQuestion.read(text, people: vault.profiles.people, now: now, calendar: calendar) {
+            finishPlainly(text, words: freeTimeWords(free, now: now, calendar: calendar), exchange: id, aloud: aloud)
+            return true
+        }
         guard let question = DiaryQuestion.read(text, after: before, people: names, now: now, calendar: calendar) else { return false }
         let written: String, said: String, items: [ContextItem]
         switch question.about {

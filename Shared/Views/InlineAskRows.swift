@@ -84,45 +84,6 @@ extension View {
     }
 }
 
-/// The same over a screen with no section to answer in, such as a to-do's menu: a sheet that asks as
-/// it opens, and shows the drafts to confirm.
-struct InlineAskSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let title: String
-    /// The user's own words, or the thing it is about. Never the prompt written around them.
-    let about: String
-    let prompt: String
-    let feature: BrainFeature
-    @State private var ask = InlineAsk()
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    Text(about)
-                        .font(.headline)
-                        .hosts(ask, model: model)
-                    InlineAskRows(ask: ask)
-                } footer: {
-                    FooterText("Nothing is added until you confirm it.")
-                }
-                .lookRows()
-            }
-            .lookPage()
-            .navigationTitle(title)
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar { CloseToolbarItem() }
-        }
-        #if os(macOS)
-        .frame(minWidth: 460, minHeight: 420)
-        #endif
-        .task { if case .idle = ask.phase { ask.start(prompt, for: feature, model: model) } }
-    }
-}
-
 /// A collection a brain drafted, where a long list can be read and unticked before it is added. The
 /// brain wrote what is still needed from memory, so that is what is worth checking.
 struct CollectionDraftRow: View {
@@ -162,7 +123,7 @@ struct CollectionDraftRow: View {
                 }
             }
             .padding(.vertical, 6)
-            .sheet(isPresented: $checking) { list(build) }
+            .sheet(isPresented: $checking) { list(build).talksInFront() }
         } else {
             PendingRow(item: item, onResult: onResult)
         }

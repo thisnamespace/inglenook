@@ -334,6 +334,8 @@ struct ProfileEditor: View {
 
             PersonCollectionsSection(profile: profile)
 
+            PersonWishesSection(profile: profile)
+
             Section {
                 TextField("Such as gets tired after 2 hours", text: $notes, axis: .vertical)
                     .onChange(of: notes) { _, value in
@@ -370,6 +372,7 @@ struct ProfileEditor: View {
                 model.update {
                     $0.profiles.people.removeAll { $0.id == profileID }
                     $0.outings.forget(profileID)
+                    $0.wishes.forget(profileID)
                 }
                 dismiss()
             }
@@ -702,7 +705,7 @@ struct FindTimeView: View {
                     : []
             }
             .sheet(item: $editor, onDismiss: { version += 1 }) { seed in
-                EventEditorView(seed: seed)
+                EventEditorView(seed: seed).talksInFront()
             }
             .lookPage()
         }
