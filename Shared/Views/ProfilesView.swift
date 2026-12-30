@@ -374,7 +374,7 @@ struct ProfileEditor: View {
             notes = profile.notes
             if buildsBelow == nil { buildsBelow = profile.hasDetails }
         }
-        .onDisappear {
+        .savesAsItGoes {
             saveName()
             saveNotes()
         }

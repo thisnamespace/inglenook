@@ -682,6 +682,8 @@ final class AppModel {
         guard !isUITest, state == .unlocked else { return }
         // Anything ticked and waiting for its Undo time is written now, so a lock loses no tick.
         for tick in ticks.all() { try? setReminder(tick.reminder, done: true) }
+        // And what was typed on a page that saves as it goes.
+        placeKeeper.saveAll()
         stickerDesk.clear()
         stopSteps()
         // What goes on without you, and the key for what it finds. Before your place, which leaves out what goes on.

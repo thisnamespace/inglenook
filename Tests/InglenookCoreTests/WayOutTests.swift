@@ -137,6 +137,26 @@ import Testing
         #expect(count > 5)
     }
 
+    /// A page with no Save writes what was typed as Inglenook leaves the front and as it locks, and not only as the page goes:
+    /// by then the vault has closed.
+    @Test func whatIsTypedOnAPageWithNoSaveIsWrittenBeforeALock() throws {
+        for name in ["ProfilesView.swift", "VisitorViews.swift", "PeopleView.swift", "WishViews.swift"] {
+            let file = try #require(Self.views.first { $0.name == name })
+            #expect(file.code.contains(".savesAsItGoes"), "\(name)")
+            #expect(!file.code.contains(".onDisappear(perform: save"), "\(name) saves only as it goes")
+        }
+        let keeps = try #require(Self.views.first { $0.name == "KeepsTyped.swift" })
+        #expect(keeps.code.contains("if before == .active"))
+        let model = try String(contentsOf: Self.appModel, encoding: .utf8)
+        let lock = try #require(model.range(of: "    func lock() {"))
+        let rest = model[lock.upperBound...]
+        let saved = try #require(rest.range(of: "placeKeeper.saveAll()")), closed = try #require(rest.range(of: "vault = .fresh"))
+        #expect(saved.lowerBound < closed.lowerBound)
+    }
+
+    private static let appModel = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().appending(path: "Shared/Model/AppModel.swift")
+
     /// A PIN, a password, a key or a recovery code is never on a form that is kept.
     @Test func nothingSecretIsKeptAcrossALock() {
         var secret = 0

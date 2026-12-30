@@ -445,7 +445,7 @@ struct HomePlaceView: View {
         }
         .pushedTitle("Home")
         .onAppear { area = model.vault.profiles.homeArea }
-        .onDisappear(perform: saveArea)
+        .savesAsItGoes(saveArea)
         .lookPage()
     }
 

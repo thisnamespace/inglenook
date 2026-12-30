@@ -39,6 +39,18 @@ final class PlaceKeeper {
     private(set) var isPacking = false
     /// The last screen to go had something unsaved.
     private var leftUnsaved = false
+    /// The pages on show that save their own boxes as they go (`savesAsItGoes`).
+    private var savers: [UUID: @MainActor () -> Void] = [:]
+
+    func joinSaver(_ id: UUID, _ save: @escaping @MainActor () -> Void) { savers[id] = save }
+
+    func leaveSaver(_ id: UUID) { savers[id] = nil }
+
+    /// As Inglenook locks, while there is still a vault to save to.
+    func saveAll() {
+        for save in savers.values { save() }
+        savers = [:]
+    }
 
     func join(_ id: UUID, isMoney: Bool = false, _ write: @escaping Write) {
         writers.removeAll { $0.id == id }

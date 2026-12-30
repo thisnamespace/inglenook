@@ -216,7 +216,7 @@ struct WishView: View {
             // After the fields' own changes, so opening it saves nothing.
             Task { loaded = true }
         }
-        .onDisappear(perform: save)
+        .savesAsItGoes(save)
         .lookPage()
     }
 
