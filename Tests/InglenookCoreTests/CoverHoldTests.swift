@@ -59,6 +59,45 @@ struct CoverHoldTests {
         #expect(!Self.covers(hold, at: 169) && Self.covers(hold, at: 170.2))
     }
 
+    /// The prompt takes a window out of front once. A second time is something else, such as the app switcher.
+    @Test func itWaitsForThePromptAndNothingElse() {
+        var hold = CoverHold()
+        hold.asked(at: 100)
+        hold.wentInactive("one", at: 100.2)
+        #expect(!Self.covers(hold, at: 101))
+        // Another window goes behind the same prompt.
+        hold.wentInactive("two", at: 101)
+        #expect(!Self.covers(hold, at: 102))
+        hold.wentInactive("one", at: 105)
+        #expect(Self.covers(hold, at: 105) && !hold.isHeld(at: 105))
+        // The next prompt has a wait of its own.
+        hold.asked(at: 110)
+        hold.wentInactive("one", at: 110.2)
+        #expect(!Self.covers(hold, at: 111))
+    }
+
+    @Test func afterTheAnswerAnythingElseIsCoveredAtOnce() {
+        var hold = CoverHold()
+        hold.asked(at: 100)
+        hold.wentInactive("one", at: 100.2)
+        hold.answered(at: 110)
+        #expect(!Self.covers(hold, at: 110.1))
+        hold.wentInactive("one", at: 110.3)
+        #expect(Self.covers(hold, at: 110.3))
+        // With nothing being asked it changes nothing.
+        var idle = CoverHold()
+        idle.wentInactive("one", at: 0)
+        #expect(idle == CoverHold())
+    }
+
+    /// The window is there before it is needed, and the prompt is told of each window that goes out of front.
+    @Test func theCoverIsMadeBeforeItIsNeeded() throws {
+        let cover = try OutsideClearingSourceTests.source("Shared/PrivacyCoverWindow.swift")
+        #expect(cover.contains("PrivacyCoverWindows.shared.uncover(scene)\n                PrivacyCoverWindows.shared.prepare(scene)"))
+        #expect(cover.contains("PermissionPrompt.shared.wentInactive(scene.session.persistentIdentifier)\n                PrivacyCoverWindows.shared.cover(scene)"))
+        #expect(cover.contains("host.view.layoutIfNeeded()"))
+    }
+
     /// The app asks this and nothing else, tells it when Inglenook goes to the background, and says a prompt is coming only
     /// where iOS will show one.
     @Test func theAppCoversByThisRuleAlone() throws {
