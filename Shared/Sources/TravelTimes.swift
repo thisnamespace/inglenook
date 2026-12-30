@@ -72,7 +72,8 @@ final class TravelTimes {
 }
 
 /// Where this device is, once, while Inglenook is open. Asked for only when Travel times is on and
-/// starts from where you are, and only "while using the app". Never stored.
+/// starts from where you are, or as something that looks near home is switched on with nobody having said
+/// where home is, and only "while using the app". Never stored.
 @MainActor
 final class LocationFinder: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
@@ -91,14 +92,21 @@ final class LocationFinder: NSObject, CLLocationManagerDelegate {
         return status == .denied || status == .restricted
     }
 
-    func current() async -> GeoPoint? {
+    /// iOS's one question about where this device is, the first time. Finds nothing by itself.
+    func allow() async -> Bool {
         if manager.authorizationStatus == .notDetermined {
-            await withCheckedContinuation { continuation in
-                authorising.append(continuation)
-                manager.requestWhenInUseAuthorization()
+            await PermissionPrompt.shared.ask(willShow: true) {
+                await withCheckedContinuation { continuation in
+                    authorising.append(continuation)
+                    manager.requestWhenInUseAuthorization()
+                }
             }
         }
-        guard Self.allowed(manager.authorizationStatus) else { return nil }
+        return Self.allowed(manager.authorizationStatus)
+    }
+
+    func current() async -> GeoPoint? {
+        guard await allow() else { return nil }
         return await withCheckedContinuation { continuation in
             waiting.append(continuation)
             if waiting.count == 1 { manager.requestLocation() }

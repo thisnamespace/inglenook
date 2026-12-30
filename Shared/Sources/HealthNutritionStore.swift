@@ -42,11 +42,22 @@ enum HealthNutritionStore {
         }
     }
 
+    /// iOS's own sheet. The cover for the app switcher waits behind it, if there is anything new to ask (`PermissionPrompt`).
+    @MainActor static func ask(toShare: Set<HKSampleType>, read: Set<HKObjectType>) async throws {
+        let status = try? await store.statusForAuthorizationRequest(toShare: toShare, read: read)
+        try await PermissionPrompt.shared.ask(willShow: status == .shouldRequest) {
+            try await store.requestAuthorization(toShare: toShare, read: read)
+        }
+    }
+
+    /// The nutrition figures, for a sheet that asks for other kinds with them (`HealthMovementStore.requestAccess`).
+    static var readTypes: Set<HKObjectType> { Set(HealthField.allCases.map { type(for: $0) as HKObjectType }) }
+
     /// Shows iOS's own sheet for the nutrition figures, for reading and, at Read and write, writing.
     static func requestAccess(writing: Bool) async throws {
         guard isAvailable else { throw Problem.unavailable }
         let types = Set(HealthField.allCases.map { type(for: $0) })
-        try await store.requestAuthorization(toShare: writing ? types : [], read: types)
+        try await ask(toShare: writing ? types : [], read: types)
     }
 
     /// What Health holds as eaten between two moments, for each figure asked about, in the pick's
