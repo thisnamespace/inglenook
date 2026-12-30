@@ -20,6 +20,8 @@ public struct WhatIUse: Codable, Sendable, Equatable {
     private var ticked: [String]
     private var asked: [String]
     private var offered: [String]
+    /// Those whose buttons have been switched on or offered (`AreaSupports.swift`).
+    private var supported: [String]
     /// The one offer to someone who had Inglenook already has been answered.
     public private(set) var settled: Bool
     public private(set) var stage: Stage?
@@ -31,6 +33,7 @@ public struct WhatIUse: Codable, Sendable, Equatable {
         ticked = []
         asked = []
         offered = []
+        supported = []
         settled = false
         stage = nil
     }
@@ -40,9 +43,10 @@ public struct WhatIUse: Codable, Sendable, Equatable {
         self.init()
         names = Self.names(areas)
         settled = true
+        settleSupports(Array(areas))
     }
 
-    enum CodingKeys: String, CodingKey { case names = "chosen", ticked, asked, offered, settled, stage }
+    enum CodingKeys: String, CodingKey { case names = "chosen", ticked, asked, offered, supported, settled, stage }
 
     /// A piece that can't be read is as it starts, and the rest is kept.
     public init(from decoder: Decoder) throws {
@@ -53,6 +57,7 @@ public struct WhatIUse: Codable, Sendable, Equatable {
         ticked = read(.ticked) ?? []
         asked = read(.asked) ?? []
         offered = read(.offered) ?? []
+        supported = read(.supported) ?? []
         settled = (try? c.decodeIfPresent(Bool.self, forKey: .settled)) ?? false
         stage = (try? c.decodeIfPresent(Stage.self, forKey: .stage)) ?? nil
     }
@@ -196,11 +201,20 @@ public struct WhatIUse: Codable, Sendable, Equatable {
         return true
     }
 
+    public func hasSettledSupports(_ area: HelpArea) -> Bool { area.supports.isEmpty || supported.contains(area.rawValue) }
+
+    /// The buttons that go with these are on, or were offered, so they aren't offered again.
+    mutating func settleSupports(_ areas: [HelpArea]) {
+        for area in HelpArea.allCases where areas.contains(area) && !hasSettledSupports(area) { supported.append(area.rawValue) }
+    }
+
     /// What Settings, What Inglenook knows says of it. Empty while nothing is kept.
     public var listings: [String] {
         var lines: [String] = []
         if let chosen { lines.append(chosen.isEmpty ? "You chose nothing" : "You chose: \(HelpArea.list(chosen))") }
         if !offered.isEmpty { lines.append("Offered once: \(HelpArea.list(Self.areas(offered)))") }
+        let buttons = HelpArea.allCases.filter { supported.contains($0.rawValue) }.flatMap(\.supports)
+        if !buttons.isEmpty { lines.append("Switched on or offered with them: \(ExtraSupportFeature.list(buttons))") }
         if stage != nil { lines.append("Set-up left part-way") }
         return lines
     }

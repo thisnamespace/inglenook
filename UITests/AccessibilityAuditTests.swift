@@ -2620,6 +2620,8 @@ final class AccessibilityAuditTests: XCTestCase {
             ("A calm home, once it is quiet", full + home("quiet"), false),
             ("A calm home, meals and days only", ["-InglenookSeedQuiet", "-InglenookSeedUse", "days,meals"] + home("day"), false),
             ("A calm home, offered", ["-InglenookSeedQuiet", "-InglenookOfferUse"] + home("day"), false),
+            ("A calm home, buttons offered", ["-InglenookSeedQuiet", "-InglenookOfferSupports"] + home("day"), false),
+            ("What a choice switches on", ["-InglenookSeedUse", "days,meals", "-InglenookExtraSupportUnasked", "-InglenookOpenSettings", "whatiuse"], false),
             ("What would you like a hand with", ["-InglenookSeedUse", "days,meals", "-InglenookOpenSettings", "whatiuse"], false),
             ("Find a setting", ["-InglenookSeedUse", "days,meals", "-InglenookOpenSettings", "findsetting"], true),
             ("Known, with what is used", ["-InglenookSeedUse", "days,meals", "-InglenookOpenSettings", "knows"], true)

@@ -392,6 +392,7 @@ final class AppModel {
             // The welcome that opens over Today is taken as seen, unless a test asks for it.
             vault.app.welcomeSeen = !ProcessInfo.processInfo.arguments.contains("-InglenookShowWelcome")
             vault.whatIUse = WhatIUseSeed.start()
+            vault = WhatIUseSeed.beforeSupports(vault)
             // Show tips switched off, to look at the quieter screens.
             if ProcessInfo.processInfo.arguments.contains("-InglenookHideTips") { vault.app.showTips = false }
             // "-InglenookOpenTab Board" opens on that tab, so a screenshot of it needs no taps.

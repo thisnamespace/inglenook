@@ -94,7 +94,7 @@ struct WhatIUseView: View {
         .lookRows()
         Section {
             ForEach(HelpArea.allCases) { area in
-                UseTickRow(area: area, isOn: ticks.contains(area)) {
+                UseTickRow(area: area, also: model.vault.supportLine(for: area, isTicked: ticks.contains(area)), isOn: ticks.contains(area)) {
                     model.update { $0.whatIUse.tick(area, !ticks.contains(area)) }
                 }
             }
@@ -120,12 +120,7 @@ struct WhatIUseView: View {
             nothingTicked = true
             return AccessibilityNotification.Announcement("Tick at least one, or tap Skip").post()
         }
-        guard !working else { return }
-        working = true
-        Task {
-            await model.confirmWhatIUse()
-            working = false
-        }
+        model.update { $0.confirmWhatIUse() }
     }
 
     // MARK: One thing to read
@@ -268,9 +263,10 @@ private struct UseHeading: View {
     }
 }
 
-/// One of the eight: what it is, a line on it, and whether it is ticked.
+/// One of the eight: what it is, a line on it, what goes on with it, and whether it is ticked.
 private struct UseTickRow: View {
     let area: HelpArea
+    let also: String?
     let isOn: Bool
     let toggle: () -> Void
 
@@ -280,6 +276,7 @@ private struct UseTickRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(area.title).foregroundStyle(Color.primary)
                     Text(area.line).font(.footnote).foregroundStyle(Brand.inkMuted)
+                    if let also { Text(also).font(.footnote).foregroundStyle(Color.primary) }
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -366,7 +363,8 @@ private struct SayWhatIUseSection: View {
 
 // MARK: Ways in
 
-/// Home's one offer: to someone who had Inglenook already, or to carry on where it was left.
+/// Home's one offer: to someone who had Inglenook already, or to carry on where it was left. Then, once, the buttons that
+/// go with something chosen before choosing it switched them on.
 struct WhatIUseHomeSection: View {
     @Environment(AppModel.self) private var model
     @Environment(HomeDoor.self) private var door
@@ -384,6 +382,22 @@ struct WhatIUseHomeSection: View {
                 SectionHeader("A calmer Home")
             }
             .lookRows()
+        } else {
+            let supports = model.vault.supportsToOffer
+            if !supports.isEmpty {
+                Section {
+                    Text("\(ExtraSupportFeature.list(supports)) \(supports.count == 1 ? "goes" : "go") with what you chose.")
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button(supports.count == 1 ? "Switch it on" : "Switch them on") { model.update { $0.answerSupportOffer(yes: true) } }
+                        .accessibilityIdentifier("home-supports-on")
+                    Button("No thanks") { model.update { $0.answerSupportOffer(yes: false) } }
+                        .accessibilityHint("It isn't offered again. Settings, Extra support has it")
+                        .accessibilityIdentifier("home-supports-no")
+                } header: {
+                    SectionHeader("A little extra help")
+                }
+                .lookRows()
+            }
         }
     }
 }
@@ -397,7 +411,7 @@ struct HelpTurnRows: View {
     var body: some View {
         if let note = turn.note { Label(note, systemImage: "checkmark.circle") }
         if let area = turn.area {
-            Text(HelpWords.offer(area))
+            Text(model.offerToAddWords(area))
             Button("Yes, add it") { model.answerOfferToAdd(area, yes: true) }
                 .accessibilityLabel("Yes, add \(area.words) to Home")
                 .accessibilityIdentifier("help-add")

@@ -58,7 +58,8 @@ public enum HelpArea: String, Codable, Sendable, CaseIterable, Hashable, Identif
         }
     }
 
-    /// The buttons that go on with it. Each only offers something, and none ever asks or reminds.
+    /// The buttons that go on when it is chosen (`AreaSupports.swift`). Each only offers something, and none ever asks or
+    /// reminds.
     public var supports: [ExtraSupportFeature] {
         switch self {
         case .myself: [.sitWithMe, .roughDay]

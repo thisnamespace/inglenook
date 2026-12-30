@@ -112,13 +112,24 @@ public enum HelpWords {
 
     // MARK: What is said
 
-    public static func added(_ areas: [HelpArea]) -> String { "\(HelpArea.list(areas)) \(isAre(areas)) on your Home now." }
+    /// - Parameter supports: the buttons that went on with them.
+    public static func added(_ areas: [HelpArea], switchingOn supports: [ExtraSupportFeature] = []) -> String {
+        let words = "\(HelpArea.list(areas)) \(isAre(areas)) on your Home now."
+        guard !supports.isEmpty else { return words }
+        let one = supports.count == 1
+        return words + " \(ExtraSupportFeature.list(supports)) \(one ? "is" : "are") on too. Settings, Extra support switches \(one ? "it" : "them") off."
+    }
 
     public static func removed(_ areas: [HelpArea]) -> String {
         "\(HelpArea.list(areas)) \(isAre(areas)) out of sight. Nothing is deleted, and you can still ask."
     }
 
-    public static func offer(_ area: HelpArea) -> String { "\(HelpArea.list([area])) \(isAre([area]))n't on your Home. Shall I add \(isMany(area) ? "them" : "it")?" }
+    /// - Parameter supports: the buttons that would go on with it, said before the question.
+    public static func offer(_ area: HelpArea, switchingOn supports: [ExtraSupportFeature] = []) -> String {
+        let it = isMany(area) ? "them" : "it"
+        let also = supports.isEmpty ? "" : " Adding \(it) switches on \(ExtraSupportFeature.list(supports)) too."
+        return "\(HelpArea.list([area])) \(isAre([area]))n't on your Home.\(also) Shall I add \(it)?"
+    }
 
     public static let declined = "OK, left as it is."
     public static let choosing = "You can change that here."
