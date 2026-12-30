@@ -82,9 +82,9 @@ public enum TodaySummary {
             }
         }
         if let first = needs.first {
-            // One event's things in full; more than one, how many, since the line stays short.
+            // One event's things, the first few of a long list; more than one event, how many, since the line stays short.
             parts.append(needs.count == 1
-                ? Part(text: "Pack \(Recipients.list(first.items)) for \(shortTitle(first.title) ?? "it")", target: .event(id: first.id))
+                ? Part(text: "Pack \(Recipients.list(EventNeeds.few(first.items))) for \(shortTitle(first.title) ?? "it")", target: .event(id: first.id))
                 : Part(text: "\(needs.count) events need packing for", target: .events))
         }
         if let dinner, let title = shortTitle(dinner) {

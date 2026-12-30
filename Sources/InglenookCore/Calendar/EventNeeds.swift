@@ -15,11 +15,19 @@ public struct EventNeed: Sendable, Equatable, Identifiable {
 
     /// "Swimming, 17:00: kit, a towel, £1".
     public var text: String {
-        title + (time.map { ", \($0)" } ?? "") + ": " + items.joined(separator: ", ")
+        title + (time.map { ", \($0)" } ?? "") + ": " + EventNeeds.few(items).joined(separator: ", ")
     }
 }
 
 public enum EventNeeds {
+    /// The most things one line names. A whole day out has a list of its own to tick, so the line only points at it.
+    static let mostNamed = 4
+
+    /// The first few things and how many more there are, for a line that is glanced at or heard.
+    static func few(_ items: [String]) -> [String] {
+        items.count > mostNamed ? Array(items.prefix(mostNamed)) + ["\(items.count - mostNamed) more"] : items
+    }
+
     /// What a fact says something needs, or nil when it isn't that kind of fact.
     /// "Swimming needs kit, a towel and £1" gives ("swimming", ["kit", "a towel", "£1"]).
     public static func parse(_ fact: String) -> (subject: String, items: [String])? {

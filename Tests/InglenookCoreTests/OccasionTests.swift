@@ -87,6 +87,6 @@ struct OccasionTests {
     /// The gap this closed: the week that is held is too short for a gift idea's birthday from the calendar.
     @Test func aWeekIsTooShortForAPresent() {
         #expect(Occasions.readAhead >= GiftPrompts.birthdayLeadDays)
-        #expect(Occasions.Kind.allCases.allSatisfy { $0.lead + 7 < Occasions.readAhead })
+        #expect(Occasion.Kind.allCases.allSatisfy { $0.lead + 7 < Occasions.readAhead })
     }
 }

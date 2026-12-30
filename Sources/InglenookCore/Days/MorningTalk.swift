@@ -103,7 +103,7 @@ public enum MorningTalk {
 
     private static func bring(_ events: [FamilyEvent], _ day: Day, now: Date, _ calendar: Calendar) -> [String]? {
         let needs = EventNeeds.needs(on: now, events: events, facts: day.facts, people: day.people, calendar: calendar)
-        let lines = needs.prefix(2).map { "Ready for \(BriefingBuilder.short($0.title)): \(Recipients.list(Array($0.items.prefix(4))))." }
+        let lines = needs.prefix(2).map { "Ready for \(BriefingBuilder.short($0.title)): \(Recipients.list(EventNeeds.few($0.items)))." }
         return lines.isEmpty ? nil : lines
     }
 

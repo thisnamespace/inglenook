@@ -29,7 +29,7 @@ public enum DayLines {
         case .summary:
             return asking.count == 1 ? "1 thing to get ready" : "\(asking.count) things to get ready"
         case .details:
-            let named = asking.prefix(mostNamed).map { "\(BriefingBuilder.short($0.event.title)), \($0.things.joined(separator: ", "))" }
+            let named = asking.prefix(mostNamed).map { "\(BriefingBuilder.short($0.event.title)), \(EventNeeds.few($0.things).joined(separator: ", "))" }
             let more = asking.count - named.count
             return "To get ready: " + named.joined(separator: ". ") + (more > 0 ? ". And \(more) more" : "")
         }

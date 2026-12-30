@@ -163,6 +163,18 @@ struct DayDetailsTests {
         #expect(EventNeeds.needs(on: day, events: [Self.event("b", "Ballet", day)], facts: [], calendar: Self.calendar).isEmpty)
     }
 
+    /// A whole day out has its own list to tick, so the line beside it names a few things and counts the rest.
+    @Test func aLongListIsAShortLine() throws {
+        let day = Self.date(2027, 1, 16)
+        let farm = Self.event("f", "Oakfield Farm", Self.date(2027, 1, 16, 10), notes: "Leave at 09:15, 40 minutes by car.\nBring: Nappies, Spare clothes, Waterproofs, Wellies, Hats, Water.")
+        let needs = EventNeeds.needs(on: day, events: [farm], facts: [], calendar: Self.calendar)
+        #expect(needs.first?.items.count == 6)
+        let briefing = try #require(BriefingBuilder.build(for: day, events: [farm], level: .details, calendar: Self.calendar))
+        #expect(briefing.lines.contains("To get ready: Oakfield Farm, Nappies, Spare clothes, Waterproofs, Wellies, 2 more"))
+        let summary = TodaySummary.parts(day: day, now: day, events: [farm], clashes: [], reminders: [], needs: needs, calendar: Self.calendar) { BriefingBuilder.time($0, Self.calendar) }
+        #expect(summary.contains { $0.text == "Pack Nappies, Spare clothes, Waterproofs, Wellies and 2 more for Oakfield Farm" })
+    }
+
     @Test func theMorningSaysItAtTheLevelAllowed() throws {
         let day = Self.date(2027, 1, 16)
         let events = [Self.event("b", "Ballet", Self.date(2027, 1, 16, 16), notes: "Our door code is 4821\nWear: fairy outfit\nPay: £2")]

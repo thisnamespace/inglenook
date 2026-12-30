@@ -58,7 +58,8 @@ struct SitterSheetTests {
     @Test func anAllergyAddedTodayIsOnItTonight() throws {
         var changed = Self.juno
         changed.setTags([ProfileTag(text: "sesame")], for: .allergies)
-        #expect(SitterPage(sheet: try Self.sheet(), profiles: [changed], now: Self.now, calendar: Self.calendar).text.contains("Allergic to: sesame"))
+        let page = SitterPage(sheet: try Self.sheet(), profiles: [changed], now: Self.now, calendar: Self.calendar)
+        #expect(page.text.contains("Allergic to: sesame"))
     }
 
     @Test func whatIsTypedIsKeptToItsLengthAndGoesWithTheChild() throws {

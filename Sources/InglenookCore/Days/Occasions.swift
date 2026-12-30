@@ -63,7 +63,7 @@ public enum Occasions {
         return events.sorted { ($0.start, $0.id) < ($1.start, $1.id) }.compactMap { event in
             guard let kind = Self.kind(of: event, birthdayCalendarIDs: birthdayCalendarIDs), let days = Self.days(to: event.start, from: now, calendar),
                   (1...kind.lead).contains(days) else { return nil }
-            let id = id(event, calendar)
+            let id = Self.id(event, calendar)
             guard seen.insert(id).inserted else { return nil }
             return Occasion(kind: kind, title: event.title, date: calendar.startOfDay(for: event.start), id: id)
         }
@@ -75,7 +75,7 @@ public enum Occasions {
     }
 
     private static func when(_ occasion: Occasion, now: Date, _ calendar: Calendar) -> String {
-        let days = days(to: occasion.date, from: now, calendar) ?? 0
+        let days = Self.days(to: occasion.date, from: now, calendar) ?? 0
         if days == 1 { return "tomorrow" }
         let away = days % 7 == 0 ? (days == 7 ? "in a week" : "in \(days / 7) weeks") : "in \(days) days"
         return "\(away), on \(NudgeBuilder.dayName(occasion.date, calendar))"
