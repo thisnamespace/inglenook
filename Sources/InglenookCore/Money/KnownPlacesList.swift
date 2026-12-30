@@ -6,7 +6,7 @@
 /// - The words start a statement's line. "!" is for a word others use too, such as "shell!": only the whole name, or
 ///   the name with a branch number after it.
 /// - The web address is the company's own site, without "www.", and it is where its logo comes from (`CompanyLogos`): this
-///   list is every site that source may ask, and no other. Checked on 30 Dec 2026. When a company moves, change it here:
+///   list is every site that source may ask, and no other. Any in doubt were looked up on 30 Dec 2026. When a company moves, change it here:
 ///   an old address that leads to another site gets no logo, never the wrong one.
 /// - At most `CompanyLogos.most`, so a run takes a few minutes.
 extension KnownPlaces {
