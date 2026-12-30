@@ -72,12 +72,13 @@ struct FamilyAIKeyTests {
         return (phone(joined.sam.replica, joined.sam.client), phone(joined.alex.replica, joined.alex.client), joined.cloud)
     }
 
-    /// Sam's key on both phones.
+    /// Sam's key on both phones, and Alex has said yes to using it.
     static func shared(month: Int = 100) async throws -> (sam: Phone, alex: Phone, cloud: FakeICloud) {
         var (sam, alex, cloud) = try await phones()
         try sam.add(month: month)
         await sam.sync()
         await alex.sync()
+        alex.vault.agreeToFamilyKey(for: .claude)
         return (sam, alex, cloud)
     }
 
@@ -137,6 +138,7 @@ struct FamilyAIKeyTests {
         try sam.vault.family?.replica?.approve(join, as: .newAdult(.blue), codeCompared: true, now: Self.now)
         await sam.sync()
         await robin.sync()
+        robin.vault.agreeToFamilyKey(for: .claude)
         #expect(robin.key == Self.familyKey)
     }
 
@@ -282,6 +284,42 @@ struct FamilyAIKeyTests {
         #expect(!alex.vault.needsCloudConsent(for: claude))
     }
 
+    /// With no key of their own nothing is sent with the family's until they say yes, for any feature, and then it is.
+    @Test func theFamilysIsUsedOnlyAfterAYes() async throws {
+        var (sam, alex, _) = try await Self.phones()
+        try sam.add()
+        #expect(sam.key == Self.familyKey)
+        await sam.sync()
+        await alex.sync()
+        #expect(alex.payer == .family && alex.key == nil)
+        #expect(BrainRouting.configured(in: alex.vault).contains(.claude))
+        #expect(FamilyKeyWords.pays(for: .claude, in: alex.vault, now: Self.now, calendar: Self.utc)?.contains("Sam added it") == true)
+        let claude = BrainSettings(kind: .claude)
+        let summary = try #require(ConsentBook.summary(policy: alex.vault.policy, settings: claude))
+        alex.vault.agree(to: summary, at: Self.now)
+        #expect(alex.key == Self.familyKey && !alex.vault.needsCloudConsent(for: claude))
+    }
+
+    /// Their own key is deleted while it pays: the family's waits for a yes before it takes over.
+    @Test func deletingTheirOwnMovesNothingToTheFamilys() async throws {
+        var (sam, alex, _) = try await Self.phones()
+        let claude = BrainSettings(kind: .claude)
+        alex.vault.setBrainKey(Self.alexsOwn, for: .claude)
+        let summary = try #require(ConsentBook.summary(policy: alex.vault.policy, settings: claude))
+        alex.vault.agree(to: summary, at: Self.now)
+        try sam.add()
+        await sam.sync()
+        await alex.sync()
+        alex.vault.choosePayer(.family, for: .claude)
+        alex.vault.choosePayer(.own, for: .claude)
+        #expect(!alex.vault.needsCloudConsent(for: claude))
+        alex.vault.setBrainKey(nil, for: .claude)
+        #expect(alex.key == nil && alex.vault.needsCloudConsent(for: claude))
+        // A key of their own again is theirs to use at once.
+        alex.vault.setBrainKey(Self.alexsOwn, for: .claude)
+        #expect(alex.payer == .own && alex.key == Self.alexsOwn)
+    }
+
     // MARK: Which key pays
 
     @Test func someoneWithTheirOwnStaysOnItUntilTheyChoose() async throws {
@@ -365,7 +403,10 @@ struct FamilyAIKeyTests {
         try sam.add("second-family-canary")
         await sam.sync()
         await alex.sync()
-        #expect(alex.key == "second-family-canary" && alex.vault.familyKey.gone == nil)
+        // Another key is another yes.
+        #expect(alex.key == nil && alex.vault.asksBeforeFamilyKey(.claude, now: Self.now, calendar: Self.utc) && alex.vault.familyKey.gone == nil)
+        alex.vault.agreeToFamilyKey(for: .claude)
+        #expect(alex.key == "second-family-canary")
     }
 
     @Test func anyoneElseDeletesItFromTheirOwnPhoneAlone() async throws {
@@ -411,6 +452,8 @@ struct FamilyAIKeyTests {
             await alex.sync()
             await sam.sync()
         }
+        sam.vault.agreeToFamilyKey(for: .claude)
+        alex.vault.agreeToFamilyKey(for: .claude)
         #expect(sam.key == Self.familyKey && alex.key == Self.familyKey)
         var family = try #require(alex.vault.family)
         _ = try await family.leave(over: alex.client, now: Self.now)
@@ -423,6 +466,30 @@ struct FamilyAIKeyTests {
             #expect(!holds)
         }
         #expect(sam.vault.familyKey.gone == .claude)
+    }
+
+    /// The organiser deleted their own copy. The family's key still goes from everyone when an adult does.
+    @Test func aPhoneWithNoCopyCanStillTakeItBack() async throws {
+        var (sam, alex, _) = try await Self.phones()
+        try alex.add()
+        await alex.sync()
+        await sam.sync()
+        try sam.vault.deleteFamilyAIKey(now: Self.now)
+        #expect(sam.vault.family?.replica?.entries["aikey"] == nil && sam.vault.family?.replica?.aiKeyCompany == .claude)
+        let holds = try sam.holds(Self.familyKey)
+        #expect(!holds)
+
+        var removing = sam
+        let gran = FamilyMember(name: "Gran", colour: .green, devices: [FamilyDevice(name: "Gran's iPhone", publicKey: FamilyDeviceKey().publicKey)])
+        try removing.vault.family?.replica?.share(.member(gran), now: Self.now)
+        try removing.vault.family?.replica?.remove(gran.id, now: Self.now)
+        #expect(removing.vault.family?.replica?.entries["aikey"]?.record.deleted == true)
+
+        sam.vault.family?.replica?.takeBackAIKey(now: Self.now)
+        await sam.sync()
+        await alex.sync()
+        #expect(alex.key == nil && alex.vault.familyKey.gone == .claude)
+        #expect(sam.vault.family?.replica?.aiKeyCompany == nil && !sam.vault.familyKey.wasDeletedHere)
     }
 
     @Test func anAdultRemovedLosesItAsSoonAsTheirPhoneCanTell() async throws {

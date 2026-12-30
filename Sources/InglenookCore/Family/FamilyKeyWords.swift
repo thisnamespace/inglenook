@@ -95,6 +95,10 @@ public enum FamilyKeyWords {
             return "Your own key pays until \(until.words), then the family's does again."
         }
         guard vault.keyPayer(for: kind, now: now, calendar: calendar) == .family else { return nil }
+        if vault.asksBeforeFamilyKey(kind, now: now, calendar: calendar), let key = vault.familyAIKey(now: now, calendar: calendar) {
+            return "The family has a \(name(kind)) key. Nothing is sent with it from here until you say so. " + (key.isMine ? "You added it, so it goes through your account."
+                : "\(key.addedBy) added it, so what you ask goes through their account.")
+        }
         return vault.hasKeyChoice(for: kind) ? "The family's key pays, and your own is kept for when you choose it."
             : "The family's key pays for \(name(kind)). You can add one of your own as well, for when the family's has run out."
     }

@@ -346,6 +346,13 @@ struct KeyPaysRows: View {
         if model.vault.waitsForOwnKey(kind) {
             Button("Use my own key") { model.choosePayer(.own, for: kind) }
                 .accessibilityIdentifier("key-pays-own")
+        } else if model.vault.asksBeforeFamilyKey(kind) {
+            Button("Use the family's key") { model.agreeToFamilyKey(for: kind) }
+                .accessibilityIdentifier("key-pays-family")
+            if model.vault.ownBrainKey(for: kind) != nil {
+                Button("Use my own key") { model.choosePayer(.own, for: kind) }
+                    .accessibilityIdentifier("key-pays-own")
+            }
         } else if model.vault.hasKeyChoice(for: kind) {
             Picker("Which key pays", selection: Binding(get: { model.vault.keyPayer(for: kind) ?? .family }, set: { model.choosePayer($0, for: kind) })) {
                 Text("The family's").tag(KeyPayer.family)

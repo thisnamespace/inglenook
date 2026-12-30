@@ -112,7 +112,7 @@ public enum BrainRouting {
         BrainKind.allCases.filter { kind in
             switch kind {
             case .onDevice, .privateCloud: true
-            case .claude, .openAI, .gemini: vault.brainKey(for: kind) != nil
+            case .claude, .openAI, .gemini: vault.brainKey(for: kind) != nil || vault.asksBeforeFamilyKey(kind)
             case .ollama: HostName.host(of: vault.brain.ollamaHost) != nil
             }
         }

@@ -62,6 +62,11 @@ extension AppModel {
         update { $0.choosePayer(payer, for: kind) }
     }
 
+    /// The person said yes to using the family's key here.
+    func agreeToFamilyKey(for kind: BrainKind) {
+        update { $0.agreeToFamilyKey(for: kind) }
+    }
+
     /// The person said to use their own key where the family's couldn't answer.
     func useOwnKeyForNow(for kind: BrainKind) {
         update { $0.useOwnKeyForNow(for: kind) }
@@ -87,7 +92,7 @@ extension AppModel {
     }
 
     /// Added to the question before an adult leaves or is removed.
-    var familyKeyLeavingNote: String { familyAIKey.map { FamilyKeyWords.leaving($0.kind) } ?? "" }
+    var familyKeyLeavingNote: String { vault.family?.replica?.aiKeyCompany.map { FamilyKeyWords.leaving($0) } ?? "" }
 
     // MARK: When it can't pay
 
