@@ -174,7 +174,8 @@ struct BooksTests {
     @Test func oneBookIsOneBookHoweverItIsSaid() throws {
         var shelf = MyBooks(isOn: true)
         shelf.log(Self.book("The Quiet Harbour", nil, .wantToRead), on: "2027-01-01")
-        let started = try #require(shelf.log(Self.book("Quiet Harbour", "Nora Fell", .reading), on: "2027-01-05"))
+        let made4 = shelf.log(Self.book("Quiet Harbour", "Nora Fell", .reading), on: "2027-01-05")
+        let started = try #require(made4)
         shelf.log(Self.book("the quiet harbour", "Fell, Nora"), on: Self.today)
         #expect(shelf.books.count == 1 && started.before?.state == .wantToRead)
         let book = shelf.books[0]
@@ -192,11 +193,13 @@ struct BooksTests {
     @Test func undoPutsItBackAsItWas() throws {
         var shelf = Self.shelf
         let before = shelf
-        let changed = try #require(shelf.keep(words: "Better the second time.", halfStars: 10, for: shelf.books[0].id))
+        let made5 = shelf.keep(words: "Better the second time.", halfStars: 10, for: shelf.books[0].id)
+        let changed = try #require(made5)
         #expect(shelf.books[0].opinion == "Slow to start. The lighthouse made me cry.\n\nBetter the second time." && shelf.books[0].halfStars == 10)
         shelf.undo(changed)
         #expect(shelf == before)
-        let new = try #require(shelf.log(Self.book("Tin Roofs"), on: Self.today))
+        let made6 = shelf.log(Self.book("Tin Roofs"), on: Self.today)
+        let new = try #require(made6)
         shelf.undo(new)
         #expect(shelf == before)
     }

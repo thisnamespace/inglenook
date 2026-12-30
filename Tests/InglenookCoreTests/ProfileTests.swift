@@ -197,7 +197,8 @@ struct ProfileTests {
     @Test func aLearnedTagSaysWhereItCameFrom() throws {
         var book = ProfileBook()
         let percy = try book.addProfile(named: "Percy", stage: .child)
-        let tag = try #require(try book.addTag("museums", to: .likes, for: percy.id, source: .ask, learnedBy: "Claude (Anthropic)"))
+        let made3 = try book.addTag("museums", to: .likes, for: percy.id, source: .ask, learnedBy: "Claude (Anthropic)")
+        let tag = try #require(made3)
         #expect(tag.provenance == "Learned from a question in the conversation, by Claude (Anthropic)")
         #expect(book.profile(percy.id)?.learnedTags.map(\.tag.text) == ["museums"])
         try book.addTag("trains", to: .likes, for: percy.id)

@@ -92,7 +92,8 @@ struct ShopPageTests {
             <meta name="twitter:image" content="//images.thimblerow.example/card.jpg">
             \(data(#"{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList"},{"@type":["Product"],"name":"Acorn Cart","mpn":4101,"sku":"TR-9","image":["/i/one.jpg",{"@type":"ImageObject","url":"/i/two.jpg"}]}]}"#))
             """)
-        let match = try #require(read.match("acorn cart", code: nil, alone: true))
+        let made1 = read.match("acorn cart", code: nil, alone: true)
+        let match = try #require(made1)
         #expect(match.pictures.map(\.absoluteString) == ["https://www.thimblerow.example/i/one.jpg", "https://www.thimblerow.example/i/two.jpg",
                                                          "https://images.thimblerow.example/share.jpg?w=1200&q=80",
                                                          "https://images.thimblerow.example/card.jpg"])
@@ -103,7 +104,8 @@ struct ShopPageTests {
 
     @Test func aPageWithOnlyAPictureToShareIsReadToo() throws {
         let read = page("<title>Acorn Cart</title><meta property=\"og:image\" content=\"http://www.thimblerow.example/cart.jpg\">")
-        let match = try #require(read.match("Acorn cart", code: nil, alone: true))
+        let made2 = read.match("Acorn cart", code: nil, alone: true)
+        let match = try #require(made2)
         // Written with http, asked for with https.
         #expect(match.pictures.map(\.absoluteString) == ["https://www.thimblerow.example/cart.jpg"])
         #expect(match.number == nil)
