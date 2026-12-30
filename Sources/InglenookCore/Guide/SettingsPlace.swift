@@ -201,7 +201,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable, Hashable, Identifiabl
 
     /// Little words that say nothing about which setting is meant, as in "how do I turn off notifications".
     private static let little: Set<String> = ["a", "an", "the", "my", "our", "i", "me", "do", "does", "how", "where", "to", "of", "for", "in", "is", "it", "and",
-                                              "or", "can", "turn", "change", "set", "stop", "setting", "settings"]
+                                              "or", "can", "turn", "off", "on", "switch", "change", "set", "stop", "setting", "settings"]
 
     private static func meant(by typed: String) -> [String] {
         let all = words(typed), left = all.filter { !little.contains($0) }
