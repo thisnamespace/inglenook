@@ -112,7 +112,7 @@ struct OnlyMeEventRow: View {
             if isOn, let openedIn, !model.vault.onlyMe.calendars.contains(openedIn.id) {
                 FooterText("Saving moves it out of \(openedIn.title). Anyone you share \(openedIn.title) with may have seen it already.")
             } else if isOn {
-                FooterText("Off the Board, the widget, the Lock Screen and Siri, and no AI off this device sees it. Don't use it for something that keeps a child safe, such as a pick-up.")
+                FooterText("Off the Board, the widget, the Lock Screen and Siri, and no AI off this device sees it. Once it's saved, open it to show the family Doctor or Busy instead. Don't use it for something that keeps a child safe, such as a pick-up.")
             } else if model.privateCalendarID == nil {
                 FooterText("Makes a calendar called Private in your own account and puts this in it.")
             }

@@ -8,6 +8,18 @@ struct DaysThatMatterSection: View {
 
     var body: some View {
         let visits = model.visitsTomorrow
+        let desk = model.dayDesk
+        ForEach(desk.asks) { ask in
+            Section { CoverAskRows(ask: ask) }
+                .lookRows()
+        }
+        if let note = desk.note {
+            Section {
+                NoticeRow(note, kind: .done)
+                Button("OK") { desk.note = nil }
+            }
+            .lookRows()
+        }
         if !visits.isEmpty {
             Section {
                 ForEach(visits.prefix(2)) { visit in

@@ -142,7 +142,9 @@ import Testing
                                   // Which sites were agreed to for pictures on this device.
                                   "pictureSites", "pictureKey", "unusedPictures",
                                   // Words marked as places when this device's web search held them back.
-                                  "placeWords"]
+                                  "placeWords",
+                                  // What the family sees in place of an event of yours, by this device's own identifiers.
+                                  "daysThatMatter"]
         #expect(never.isDisjoint(with: OwnDeviceSection.allCases.map(\.rawValue)))
     }
 

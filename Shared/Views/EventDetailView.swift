@@ -108,6 +108,8 @@ struct EventDetailView: View {
                     .lookRows()
                 }
 
+                ShowFamilyAsSection(event: event)
+
                 // Which calendar, then the notes. The same event in several calendars is shown
                 // once, and says which (`SameEvent`). An event in a calendar nothing in Inglenook
                 // changes, a subscribed or birthday one, says so last, as the footer.

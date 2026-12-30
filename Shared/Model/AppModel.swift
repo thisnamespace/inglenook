@@ -192,6 +192,9 @@ final class AppModel {
     let fridgePhoto = FridgePhotoSession()
     /// What waits for an answer about cost, and uses still to be counted (`AppModel+Costs.swift`). In memory only.
     let costs = CostDesk()
+    /// What the family sees in place of an event of yours, and what waits for an answer about it, gone at a lock
+    /// (`AppModel+Covers.swift`). In memory only.
+    let dayDesk = DayDesk()
     var priceNote: String?
     @ObservationIgnored lazy var travelTimes = TravelTimes(isUITest: isUITest)
     @ObservationIgnored lazy var locationFinder = LocationFinder()
@@ -618,6 +621,7 @@ final class AppModel {
         homeLinkActivity.clear()
         homeControl.clear()
         fridgePhoto.clear()
+        dayDesk.clear()
         collectionJob.clear()
         // Sit with me's countdown carries on by the clock, but what was said to the brain goes.
         SitWithMeSession.shared.forgetConversation()
@@ -1196,6 +1200,15 @@ final class AppModel {
     /// The events of a week Today pages to, read live from the calendar for the days asked for
     /// and held by the screen only while it shows them. Nothing is copied or kept (rule 6).
     func events(from start: Date, to end: Date) -> [FamilyEvent] {
+        vault.daysThatMatter.covers.split(eventsAsRead(from: start, to: end)).own
+    }
+
+    /// The same days as everyone else may see them (`Vault.eventsForOthers`).
+    func eventsForOthers(from start: Date, to end: Date) -> [FamilyEvent] {
+        vault.eventsForOthers(eventsAsRead(from: start, to: end))
+    }
+
+    private func eventsAsRead(from start: Date, to end: Date) -> [FamilyEvent] {
         guard state == .unlocked, vault.policy.grant(for: .calendar).access >= .read else { return [] }
         #if DEBUG
         if isUITest, TodaySeed.isOn { return TodaySeed.events(now: Date()) }
@@ -1640,6 +1653,7 @@ final class AppModel {
         readEvents()
         await loadReminders()
         guard stillOpen(mark) else { return }
+        if syncCovers() { readEvents() }
         await syncBriefing()
         guard stillOpen(mark) else { return }
         await syncCheckIns()
@@ -1704,6 +1718,8 @@ final class AppModel {
         #if DEBUG
         if BoardSeed.isOn { events = BoardSeed.events() }
         #endif
+        // What the family sees in place of an event of yours isn't a second thing on your own day.
+        (events, dayDesk.covers) = vault.daysThatMatter.covers.split(events)
         calendarReads += 1
     }
 
@@ -3404,7 +3420,7 @@ final class AppModel {
         if policy.grant(for: .calendar).access >= .read {
             let start = Calendar.current.startOfDay(for: Date())
             let end = Calendar.current.date(byAdding: .day, value: days, to: start) ?? start
-            snapshot.events = vault.onlyMe.forOthers(withOwners(sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)))
+            snapshot.events = vault.eventsForOthers(withOwners(sources.events(from: start, to: end, personTags: vault.personTags, hidden: vault.hiddenCalendars.hidden)))
         }
         if policy.grant(for: .reminders).access >= .read {
             snapshot.reminders = await sources.openReminders(personTags: vault.personTags, onlyMe: vault.onlyMe.calendars).filter { !$0.onlyMe }

@@ -1593,6 +1593,7 @@ struct KnowsView: View {
             CheckInsKnownSection()
             KnowsProfilesSections()
             VisitorsKnownSection()
+            DaysKnownSection()
             PlaceWordsKnownSection()
             CostsKnownSection()
             EventOwnersKnownSection()

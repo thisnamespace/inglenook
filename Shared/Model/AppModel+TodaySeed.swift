@@ -35,10 +35,11 @@ enum TodaySeed {
 
     /// The calendars the form offers, in place of the device's: the ones the seeded events are in.
     static var calendars: [DeviceSources.CalendarInfo] {
-        [.init(id: "seed-family", title: "Home", account: "Seed"),
+        let family: [DeviceSources.CalendarInfo] = [.init(id: "seed-family", title: "Home", account: "Seed"),
          .init(id: "seed-ella", title: "Ella's calendar", account: "Seed"),
          .init(id: "seed-pip", title: "Pip's calendar", account: "Seed"),
          .init(id: "seed-sam", title: "Sam's calendar", account: "Seed")]
+        return DaysSeed.isOn ? family + [DeviceSources.CalendarInfo(id: "seed-private", title: "Private", account: "Seed")] : family
     }
 
     /// The piano lesson is weekly, so the form on it says what a change does to the others.

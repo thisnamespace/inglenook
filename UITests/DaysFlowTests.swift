@@ -41,4 +41,24 @@ final class DaysFlowTests: FlowTestCase {
         XCTAssertTrue(app.buttons["Save"].firstMatch.isEnabled, "The change can't be saved.")
         snap("The form, at the new time")
     }
+
+    /// An appointment that is yours alone says on its own screen what the family sees instead, and shows exactly that
+    /// before anything changes. The day shows it once.
+    @MainActor
+    func testTheFamilySeesDoctorInstead() throws {
+        try launch(arguments: Self.seed + ["-InglenookTodayDay", "2", "-InglenookOpenEvent"])
+        XCTAssertTrue(text(containing: "Fertility clinic").waitForExistence(timeout: 10), "The day's own event didn't open.")
+        let row = app.buttons["show-family-as"].firstMatch
+        XCTAssertTrue(find(row), "Its screen doesn't say what the family sees.")
+        XCTAssertTrue(row.label.contains("Doctor"))
+        snap("What the family sees, on the event")
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Show the family as"].waitForExistence(timeout: 5))
+        XCTAssertTrue(find(text(containing: "Never the real title")), "It doesn't say what they never get.")
+        snap("Show the family as")
+        // The Board is for everyone, and has only the plain one.
+        app.terminate()
+        try launch(arguments: Self.seed + ["-InglenookOpenTab", "Board"])
+        XCTAssertFalse(text(containing: "Fertility clinic").waitForExistence(timeout: 3), "The Board shows the real one.")
+    }
 }

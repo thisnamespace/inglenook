@@ -202,6 +202,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// People who visit, and when they are coming (`VisitorBook`). Kept apart from `profiles`, on this device
     /// only, and shown to no brain. Listed in What Inglenook knows, to change or delete (rule 6).
     public var visitors: VisitorBook = .empty
+    /// The calendar the family shares, what the family sees in place of an event of yours, and the rest of what is
+    /// chosen for the days that matter (`DaysThatMatter`). Never an event's title. Listed in What Inglenook knows (rule 6).
+    public var daysThatMatter: DaysThatMatter = .none
     /// What each person has and wants (`CollectionBook`). "Bought" marks are yours alone.
     public var collections: CollectionBook = .empty
     /// Steps and standing: the goal, the afternoon nudge and the reminders to stand (`MovementSettings`).
@@ -301,7 +304,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI, visitors, wishes
         case family, ownDevices, eventOwnersMissing, seenHere, movement
         case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers, homeLink, aims, stepsTogether
-        case mail, companyLogos, placeWords, costs
+        case mail, companyLogos, placeWords, costs, daysThatMatter
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -391,6 +394,7 @@ public struct Vault: Codable, Sendable, Equatable {
         webSearch = (try? c.decodeIfPresent(WebSearchSettings.self, forKey: .webSearch)) ?? .off
         gifts = (try? c.decodeIfPresent(GiftBook.self, forKey: .gifts)) ?? .empty
         visitors = (try? c.decodeIfPresent(VisitorBook.self, forKey: .visitors)) ?? .empty
+        daysThatMatter = (try? c.decodeIfPresent(DaysThatMatter.self, forKey: .daysThatMatter)) ?? .none
         collections = (try? c.decodeIfPresent(CollectionBook.self, forKey: .collections)) ?? .empty
         madeByAI = (try? c.decodeIfPresent(MadeByAIBook.self, forKey: .madeByAI)) ?? MadeByAIBook()
         movement = (try? c.decodeIfPresent(MovementSettings.self, forKey: .movement)) ?? .off
@@ -596,6 +600,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.healthPlan = .off
         copy.aims = aims.forAnotherDevice
         copy.stepsTogether = .off
+        copy.daysThatMatter = daysThatMatter.forAnotherDevice
         copy.keptPlace = nil
         copy.keptThread = nil
         copy.conversations = ConversationShelf()
@@ -650,6 +655,7 @@ public struct Vault: Codable, Sendable, Equatable {
         next.healthPlan = healthPlan
         next.aims = next.aims.keepingChoices(of: aims)
         next.stepsTogether = stepsTogether
+        next.daysThatMatter = next.daysThatMatter.keepingOwn(of: daysThatMatter)
         // A copy never holds conversations, so restoring one leaves this device's alone.
         next.conversations = conversations
         next.family = family

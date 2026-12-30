@@ -13,6 +13,10 @@ enum DaysSeed {
     static func vault(_ fresh: Vault, now: Date = Date()) -> Vault {
         var vault = fresh
         vault.policy.set(Grant(access: .readWrite), for: .calendar)
+        // A clinic visit that is Only me, which the family sees as Doctor.
+        vault.onlyMe.calendars.insert("seed-private")
+        vault.daysThatMatter.familyCalendar = "seed-family"
+        vault.daysThatMatter.covers.set(cover("seed-clinic", copy: "seed-doctor", at(2, 11, now: now)))
         return vault
     }
 
@@ -22,8 +26,17 @@ enum DaysSeed {
         return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: date) ?? date
     }
 
+    static func cover(_ event: String, copy: String, _ start: Date) -> FamilyCover {
+        FamilyCover(event: event, eventCalendar: "seed-private", copy: copy, calendar: "seed-family", words: "Doctor", start: start,
+                    end: start.addingTimeInterval(1800), isAllDay: false)
+    }
+
     static func events(now: Date) -> [FamilyEvent] {
         [
+            FamilyEvent(id: "seed-clinic", title: "Fertility clinic", start: at(2, 11, now: now), end: at(2, 11, 30, now: now), calendarID: "seed-private",
+                        calendarTitle: "Private", location: "Mill Lane Clinic", notes: "Ask about the results"),
+            FamilyEvent(id: "seed-doctor", title: "Doctor", start: at(2, 11, now: now), end: at(2, 11, 30, now: now), calendarID: "seed-family",
+                        calendarTitle: "Home"),
             FamilyEvent(id: "seed-swim", title: "Swimming", start: at(0, 17, now: now), end: at(0, 18, now: now), calendarID: "seed-sam",
                         calendarTitle: "Sam's calendar", location: "Leisure centre", notes: "Bring: towel, goggles\nPay: £2", person: "Sam"),
             FamilyEvent(id: "seed-ballet", title: "Ballet", start: at(1, 16, now: now), end: at(1, 17, now: now), calendarID: "seed-family",
