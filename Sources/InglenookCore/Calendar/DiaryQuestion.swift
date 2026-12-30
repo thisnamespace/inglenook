@@ -54,7 +54,7 @@ public struct DiaryQuestion: Hashable, Sendable {
         "on", "in", "for", "the", "our", "my", "at", "of", "calendar", "calendars", "diary", "got", "have", "happening", "planned",
         "going", "coming", "up", "else", "please", "a", "all", "everyone", "everybody", "us", "we", "me", "i", "do", "to", "be"
     ]
-    private static let dayWords: Set<String> = [
+    static let dayWords: Set<String> = [
         "today", "tomorrow", "tonight", "weekend", "week", "month", "this", "next", "day", "after", "coming",
         "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
         "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
@@ -120,7 +120,7 @@ public struct DiaryQuestion: Hashable, Sendable {
                              person: person ?? (follows ? before?.person : nil))
     }
 
-    private static func isDayNumber(_ word: String) -> Bool {
+    static func isDayNumber(_ word: String) -> Bool {
         let digits = word.prefix(while: \.isNumber)
         guard let day = Int(digits), (1...31).contains(day) else { return false }
         return ["", "st", "nd", "rd", "th"].contains(String(word.dropFirst(digits.count)))

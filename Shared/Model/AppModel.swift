@@ -331,7 +331,9 @@ final class AppModel {
             vault = Self.seededOwner(vault)
             if FoodPhotoSeed.isOn { vault = FoodPhotoSeed.vault(vault) }
             if MailSeed.isOn { vault = MailSeed.vault(vault) }
+            if CalendarCheckSeed.isOn { vault = CalendarCheckSeed.vault(vault) }
             if ProcessInfo.processInfo.arguments.contains("-InglenookSeedAskThread") { seedAskThread() }
+            if ProcessInfo.processInfo.arguments.contains("-InglenookSeedLongThread") { seedLongThread() }
             // The first-run list is put away, so the flows start on the Today they were written for,
             // unless a test asks to see it.
             vault.app.setupHidden = !ProcessInfo.processInfo.arguments.contains("-InglenookShowSetup")
@@ -1818,6 +1820,8 @@ final class AppModel {
         }
         // Pictures for a collection, or putting one right: a job here, never a web search or a brain's guess.
         if feature == .ask, brain == nil, !handedOver, answerCollection(asked, exchange: exchange.id, spoken: spoken) { return }
+        // "Can you fix my calendar?", "Any clashes?": looked for here, over three months, where a brain sees a week.
+        if feature == .ask, brain == nil, !handedOver, await answerCalendarCheck(asked, exchange: exchange.id, spoken: spoken) { return }
         // Something to change at home, read by plain code against the home's own names: no brain is told them. A
         // light goes straight away, and a lock only ever waits on a card.
         if feature == .ask, brain == nil, await answerHome(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
@@ -1885,7 +1889,7 @@ final class AppModel {
     func answer(_ id: Exchange.ID, reply: String, web: WebTurn?, weather: WeatherTurn? = nil, sentTo: String? = nil,
                 diary: DiaryQuestion? = nil, showing items: [ContextItem] = [], plainly: Bool = false,
                 movement: MovementQuestion? = nil, fromMail: Bool = false,
-                proposed: [PendingAction.ID] = [], collection: CollectionTurn? = nil) {
+                proposed: [PendingAction.ID] = [], collection: CollectionTurn? = nil, calendarCheck: CalendarCheckTurn? = nil) {
         guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
         var result = AskResult(reply: reply)
         result.sentTo = sentTo
@@ -1901,6 +1905,7 @@ final class AppModel {
         exchanges[index].web = web
         exchanges[index].weather = weather
         exchanges[index].collection = collection
+        exchanges[index].calendarCheck = calendarCheck
         doing(nil)
         threadTouchedAt = Date()
     }
@@ -2537,7 +2542,7 @@ final class AppModel {
         let items = await context(for: question).items
         guard stillOpen(mark) else { return nil }
         let made = try await Handover.make(question: question, conversation: conversation, context: items, policy: vault.policy,
-                                           shield: vault.appShield(), questionTyped: last.feature == .ask && !last.handedOver,
+                                           shield: vault.appShield(showsSources: true), questionTyped: last.feature == .ask && !last.handedOver,
                                            model: shieldStep)
         guard stillOpen(mark) else { return nil }
         return made
@@ -3284,7 +3289,7 @@ final class AppModel {
     func connectorSnapshot(days: Int) async -> ConnectorSnapshot? {
         guard state == .unlocked else { return nil }
         let policy = vault.policy
-        var snapshot = ConnectorSnapshot(enabled: vault.localConnectorEnabled, policy: policy, shield: vault.appShield())
+        var snapshot = ConnectorSnapshot(enabled: vault.localConnectorEnabled, policy: policy, shield: vault.appShield(showsSources: true))
         guard snapshot.enabled else { return snapshot }
         // Not read is not free: the connector says so rather than "No events".
         if !sources.calendarAllowed { snapshot.unreadable.insert(.calendar) }

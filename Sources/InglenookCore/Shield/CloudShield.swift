@@ -82,14 +82,26 @@ public struct CloudShield: Sendable {
     public var names: NameMask?
     /// The family's own street, with or without its number. The town in the same line stays.
     private let homeRules: [Rule]
+    /// The family's own town, where this brain isn't shown the home area. An event's place, or a title, says
+    /// it as surely as the profiles do. Empty where the level lets the home area go.
+    private var townRules: [Rule]
     private let now: Date
     private let calendar: Calendar
 
-    /// - Parameter home: home as saved for travel. Its street and house number go wherever they are written.
-    public init(rules: ShieldRules = .standard, names: NameMask?, home: [String] = [], now: Date = Date(), calendar: Calendar = .current) {
+    /// - Parameters:
+    ///   - home: home as saved for travel. Its street and house number go wherever they are written.
+    ///   - towns: the family's own town, or its postcode district, to take out too. Only where the brain's level
+    ///     for Profiles is Nothing: at Ages and interests the home area is shared on purpose.
+    public init(rules: ShieldRules = .standard, names: NameMask?, home: [String] = [], towns: [String] = [], now: Date = Date(),
+                calendar: Calendar = .current) {
         self.rules = rules
         self.names = names
         homeRules = Self.rules(forHome: home)
+        townRules = towns.map { town in
+            let word = NSRegularExpression.escapedPattern(for: town), loud = NSRegularExpression.escapedPattern(for: town.uppercased())
+            // As it is written, or all in capitals: "Reading" is a town, and "reading" is not.
+            return Rule(kind: .address, pattern: Pattern(#"\b(?:"# + word + "|" + loud + #")\b"#, options: []))
+        }
         self.now = now
         self.calendar = calendar
     }
@@ -105,6 +117,7 @@ public struct CloudShield: Sendable {
 
     /// Steps 1 to 3. `model` is Apple's on-device model, or nil where it isn't available.
     public func clean(_ words: CloudWords, model: (@Sendable (String) async throws -> ShieldModelResult)?) async throws -> CloudShielded {
+        if let open = lettingTheTownGo(for: words) { return try await open.clean(words, model: model) }
         var swaps = Swaps()
         var first = try plain(words, into: &swaps)
         if rules.checksWithModel {
@@ -144,9 +157,21 @@ public struct CloudShield: Sendable {
     /// Steps 1 and 3 only: for a capture they see before it goes,
     /// and an AI app on the Mac, which can't wait for the model.
     public func plainClean(_ words: CloudWords) throws -> CloudShielded {
+        if let open = lettingTheTownGo(for: words) { return try open.plainClean(words) }
         var swaps = Swaps()
         let first = try plain(words, into: &swaps)
         return try finish(first, swaps)
+    }
+
+    /// The same shield with the town left in, when the user has just typed or said it themselves: "what's on in
+    /// Thornbury this weekend?" can't be answered about a label. Nil otherwise.
+    private func lettingTheTownGo(for words: CloudWords) -> CloudShield? {
+        guard words.questionTyped, townRules.contains(where: { rule in
+            rule.pattern.replacing(in: words.question) { _ in "" } != words.question
+        }) else { return nil }
+        var open = self
+        open.townRules = []
+        return open
     }
 
     /// True when plain code finds nothing in these words to take out, so they may go as they are where a
@@ -255,6 +280,10 @@ public struct CloudShield: Sendable {
 
         for (range, _, kind) in SearchShield.namedPlaces(in: text) where kind != .other && treatment(kind) != .keep {
             text.replaceSubrange(range, with: swaps.swap(String(text[range]), kind, treatment(kind)))
+        }
+        // After the named places, so a school called after the town is a school.
+        for rule in townRules {
+            text = rule.pattern.replacing(in: text) { swaps.swap($0, rule.kind, treatment(rule.kind)) }
         }
         if treatment(.workplace) != .keep {
             text = Self.workplaces.replacing(in: text, group: 2) { found in
@@ -571,14 +600,27 @@ extension Vault {
         guard kind.leavesDevice else { return nil }
         return CloudShield(rules: shield, names: NameMask.forBrain(kind, policy: policy, profiles: profiles, people: people,
                                                                     visitors: visitors.people.map(\.name)),
-                           home: [travel.home?.name].compactMap { $0 }, now: now, calendar: calendar)
+                           home: [travel.home?.name].compactMap { $0 },
+                           towns: townsHeld(from: policy.cloudVisibility(for: .profiles, yourKey: kind.usesYourKey)), now: now, calendar: calendar)
+    }
+
+    /// The family's own town and postcode district, for a brain or an app whose level for Profiles is Nothing.
+    /// The home area is part of Profiles, so at any other level it is shared, as Settings says.
+    private func townsHeld(from level: CloudVisibility) -> [String] {
+        guard level == .none else { return [] }
+        let area = profiles.homeArea, address = travel.home?.name
+        let all = SearchShield.homeTowns(area: area, address: address) + SearchShield.privateParts(area: area, address: address)
+        return Array(Set(all.filter { $0.count >= 2 }))
     }
 
     /// The shield for an app that isn't one of Inglenook's brains: the Claude app and AI apps on the
     /// Mac. They are never on the family's key, so they are never given names (rule 8).
-    public func appShield(now: Date = Date(), calendar: Calendar = .current) -> CloudShield {
+    /// - Parameter showsSources: what the app is shown comes from the family's own sources, so the town goes by
+    ///   the level for Profiles. False for words that name a shop or a thing, where the town is part of its name.
+    public func appShield(showsSources: Bool = false, now: Date = Date(), calendar: Calendar = .current) -> CloudShield {
         CloudShield(rules: shield, names: nameMask,
-                    home: [travel.home?.name].compactMap { $0 }, now: now, calendar: calendar)
+                    home: [travel.home?.name].compactMap { $0 },
+                    towns: showsSources ? townsHeld(from: policy.cloudVisibility(for: .profiles, yourKey: false)) : [], now: now, calendar: calendar)
     }
 }
 

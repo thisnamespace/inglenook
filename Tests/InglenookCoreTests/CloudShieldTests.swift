@@ -267,3 +267,84 @@ struct CloudShieldTests {
         #expect(back.actions.first?.arguments["title"] == "Ring 07700 900123 about Pip")
     }
 }
+
+/// Whether a brain off the device learns the town the family lives in (Michael, 30 Dec 2026). The home area is
+/// part of Profiles, so it goes at the level chosen for Profiles and by no other way. The town is invented.
+@Suite("The family's own town and cloud brains")
+struct HomeTownShieldTests {
+    static func vault(profiles: CloudVisibility = .none, calendar: CloudVisibility = .full) -> Vault {
+        var vault = Vault.fresh
+        vault.profiles.homeArea = "Thornbury"
+        vault.policy.set(Grant(access: .read, cloudVisibility: calendar), for: .calendar)
+        vault.policy.set(Grant(access: .read, cloudVisibility: profiles), for: .profiles)
+        return vault
+    }
+
+    static let event = FamilyEvent(id: "E1", title: "Thornbury carol concert", start: CloudShieldTests.now, end: CloudShieldTests.now.addingTimeInterval(3600),
+                                   calendarID: "family", location: "Town Hall, Thornbury")
+
+    /// What a cloud brain is sent of that event, with the question.
+    static func sent(_ vault: Vault, question: String = "What's on this week?", typed: Bool = true, to kind: BrainKind = .claude) throws -> CloudWords {
+        let items = ContextGate.filter([event.contextItem(calendar: CloudShieldTests.utc)], policy: vault.policy, brain: kind)
+        let shield = try #require(vault.cloudShield(for: kind, now: CloudShieldTests.now, calendar: CloudShieldTests.utc))
+        return try shield.plainClean(CloudWords(question: question, items: items, history: [ConversationTurn(role: .assistant, text: "It's mild in Thornbury.")],
+                                                questionTyped: typed)).words
+    }
+
+    static func all(_ words: CloudWords) -> String {
+        ([words.question] + words.items.flatMap { [$0.title, $0.detail ?? ""] } + words.history.map(\.text)).joined(separator: "\n")
+    }
+
+    @Test func withProfilesAtNothingNoEventSaysWhereHomeIs() throws {
+        for kind in [BrainKind.claude, .ollama, .privateCloud] {
+            #expect(!Self.all(try Self.sent(Self.vault(), to: kind)).contains("Thornbury"), "\(kind)")
+        }
+        // The rest of the place stays at Everything, and the answer has the town put back here.
+        let shield = try #require(Self.vault().cloudShield(for: .claude, now: CloudShieldTests.now, calendar: CloudShieldTests.utc))
+        let clean = try shield.plainClean(CloudWords(question: "Where is it?", items: [Self.event.contextItem(calendar: CloudShieldTests.utc)]))
+        #expect(clean.words.items.first?.title == "[address 1] carol concert")
+        #expect(clean.words.items.first?.detail == "Town Hall, [address 1]")
+        #expect(clean.restoring.unmasking("It's in [address 1].") == "It's in Thornbury.")
+        #expect(clean.removed == [.address])
+    }
+
+    /// At Titles and times the place is never sent, and a title that names the town is held back the same way.
+    @Test func atTitlesAndTimesThePlaceNeverGoes() throws {
+        let words = try Self.sent(Self.vault(calendar: .summary))
+        #expect(words.items.first?.detail == nil)
+        #expect(!Self.all(words).contains("Thornbury"))
+    }
+
+    /// At Ages and interests the home area is shared on purpose, as Settings says.
+    @Test func withTheHomeAreaSharedItStays() throws {
+        #expect(Self.all(try Self.sent(Self.vault(profiles: .summary))).contains("Town Hall, Thornbury"))
+    }
+
+    /// Asked about by name just now, it is the user's own to say, and a label couldn't be answered about.
+    @Test func theTownYouTypeGoesAsWritten() throws {
+        let words = try Self.sent(Self.vault(), question: "What's on in Thornbury?")
+        #expect(words.question == "What's on in Thornbury?" && words.items.first?.title == "Thornbury carol concert")
+        // Words from a Shortcut aren't typed.
+        #expect(!Self.all(try Self.sent(Self.vault(), question: "What's on in Thornbury?", typed: false)).contains("Thornbury"))
+    }
+
+    /// The Claude app and AI apps on the Mac go by the same level. A shop's name keeps its town where only a
+    /// name is sent, or a place on a statement couldn't be sorted.
+    @Test func appsGoByTheSameLevel() throws {
+        let words = CloudWords(question: "", items: [Self.event.contextItem(calendar: CloudShieldTests.utc)])
+        let shown = try Self.vault().appShield(showsSources: true, now: CloudShieldTests.now, calendar: CloudShieldTests.utc).plainClean(words)
+        #expect(!Self.all(shown.words).contains("Thornbury"))
+        #expect(Self.vault().appShield(now: CloudShieldTests.now, calendar: CloudShieldTests.utc).leavesAlone("Thornbury Bakery"))
+        // An everyday word that is also a town stays a word.
+        var reading = Self.vault()
+        reading.profiles.homeArea = "Reading"
+        let shield = try #require(reading.cloudShield(for: .claude, now: CloudShieldTests.now, calendar: CloudShieldTests.utc))
+        #expect(try shield.plainClean(CloudWords(question: "Any reading ideas?", questionTyped: false)).words.question == "Any reading ideas?")
+    }
+
+    /// The instructions every question goes with name no place.
+    @Test func theInstructionsNameNoPlace() {
+        let words = PromptBuilder.system(policy: Self.vault(profiles: .full).policy, people: ["Ella"], now: CloudShieldTests.now, timeZone: CloudShieldTests.utc.timeZone)
+        #expect(!words.contains("Thornbury"))
+    }
+}

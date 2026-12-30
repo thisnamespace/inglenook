@@ -512,7 +512,7 @@ struct ConversationThread: View {
 
     /// True when a turn has rows to show under its bubbles.
     private func hasRows(under exchange: AppModel.Exchange) -> Bool {
-        if !exchange.pasted, let shortcut = AskShortcut.match(exchange.question),
+        if !exchange.pasted, exchange.calendarCheck == nil, let shortcut = AskShortcut.match(exchange.question),
            shortcut.isAvailable(policy: model.vault.policy) { return true }
         if !exchange.pasted, FreeTimeRow.time(of: exchange, model: model) != nil { return true }
         guard let result = exchange.result else {
@@ -521,6 +521,7 @@ struct ConversationThread: View {
         if let weather = exchange.weather, weather.isOff || weather.offersHome || result.sentTo == ConnectorManifest.appleWeatherDestination { return true }
         if let web = exchange.web, web.waits || web.isHeldBack || !web.results.isEmpty || web.answer != nil { return true }
         if exchange.collection != nil { return true }
+        if let check = exchange.calendarCheck { return CalendarCheckRows.hasAny(check) }
         if exchange.web == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id { return true }
         return !result.done.isEmpty || !result.doneForYou.isEmpty || !result.refused.isEmpty || !result.mentions.isEmpty
             || result.proposedSkills > 0
@@ -529,8 +530,9 @@ struct ConversationThread: View {
 
     @ViewBuilder private func rows(under exchange: AppModel.Exchange) -> some View {
         if !exchange.pasted {
-            // A screen of Inglenook's own that does this, if the question asks for one.
-            AskShortcutRow(question: exchange.question)
+            // A screen of Inglenook's own that does this, if the question asks for one. A look through the
+            // calendar offers Tidy itself, and only when it has something to do there.
+            if exchange.calendarCheck == nil { AskShortcutRow(question: exchange.question) }
             FreeTimeRow(exchange: exchange)
         }
         if let weather = exchange.weather { WeatherTurnRows(exchange: exchange, turn: weather, disabled: thinking) }
@@ -539,6 +541,7 @@ struct ConversationThread: View {
             WebTurnRows(exchange: exchange, turn: web, disabled: thinking)
         }
         if let collection = exchange.collection { CollectionTurnRows(exchange: exchange, turn: collection, disabled: thinking) }
+        if let check = exchange.calendarCheck { CalendarCheckRows(turn: check) }
         if let result = exchange.result {
             // By position: the same message can come back twice, such as two unusable facts.
             ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
@@ -565,7 +568,7 @@ struct ConversationThread: View {
                 }
             }
             // Web search is on, and the brain answered: the same question can go to the web instead.
-            if exchange.web == nil, exchange.collection == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id {
+            if exchange.web == nil, exchange.collection == nil, exchange.calendarCheck == nil, !exchange.pasted, model.vault.webSearchOn, exchange.id == model.exchanges.last?.id {
                 Button("Search the web") { Task { await model.searchWeb(for: exchange) } }
                     .disabled(thinking)
             }
