@@ -61,6 +61,11 @@ public struct ItemPicture: Codable, Sendable, Hashable, Identifiable {
 
     /// "From thimblerow.example", "Your photo".
     public var fromWords: String { site.map { "From \($0)" } ?? from.words }
+
+    /// "Saved on this device. From thimblerow.example, 30 Dec.": the picture itself is kept, and not a link to it.
+    public func savedWords(now: Date = Date(), calendar: Calendar = .current) -> String {
+        "Saved on this device. \(fromWords), \(ShopPrice.day(added, now: now, calendar: calendar))."
+    }
 }
 
 public enum SealedPicture {

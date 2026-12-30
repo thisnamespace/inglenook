@@ -59,15 +59,39 @@ public enum ShopAddress {
     /// The address of a picture as a page wrote it. One written with http is asked for with https, and nothing
     /// ever goes without it.
     static func picture(_ text: String, on page: URL) -> URL? {
+        guard let url = whole(text, on: page), !["svg", "ico"].contains(url.pathExtension.lowercased()) else { return nil }
+        return url
+    }
+
+    /// The address of another page of the same site, as a page wrote it.
+    static func product(_ text: String, on page: URL) -> URL? {
+        guard let url = whole(text, on: page), site(of: url) == site(of: page) else { return nil }
+        return url
+    }
+
+    /// A page's address from a search. One with http is asked for with https: nothing ever goes without it.
+    static func page(_ text: String) -> URL? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return safe(text.lowercased().hasPrefix("http://") ? "https://" + text.dropFirst(7) : text)
+    }
+
+    /// The site an answer sends on to when that is another one, such as the same shop's in another country. It isn't
+    /// followed: it has to be agreed to by its own name.
+    public static func elsewhere(_ location: String?, from url: URL) -> URL? {
+        guard let location, let next = whole(location, on: url), site(of: next) != site(of: url) else { return nil }
+        return next
+    }
+
+    private static func whole(_ text: String, on page: URL) -> URL? {
+        // A space in an address is a slip many shops make, and a browser forgives.
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: " ", with: "%20")
         guard !text.isEmpty, text.count <= mostCharacters, let made = URL(string: text, relativeTo: page)?.absoluteURL,
               var parts = URLComponents(url: made, resolvingAgainstBaseURL: true) else { return nil }
         if parts.scheme?.lowercased() == "http" {
             parts.scheme = "https"
             if parts.port == 80 { parts.port = nil }
         }
-        guard let whole = parts.string, let url = safe(whole), !["svg", "ico"].contains(url.pathExtension.lowercased()) else { return nil }
-        return url
+        return parts.string.flatMap(safe)
     }
 
     /// What a site answers with when it doesn't want to be asked: it is then left alone.
@@ -76,7 +100,7 @@ public enum ShopAddress {
     // MARK: What is sent
 
     /// A page, and nothing but its address: no cookie, no page it was found from, no language of this device's.
-    public static func request(page url: URL) -> URLRequest { request(url, accept: "text/html") }
+    public static func request(page url: URL) -> URLRequest { request(url, accept: "text/html, application/xhtml+xml") }
 
     public static func request(picture url: URL) -> URLRequest { request(url, accept: "image/jpeg, image/png, image/webp") }
 

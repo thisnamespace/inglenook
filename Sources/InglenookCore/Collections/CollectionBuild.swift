@@ -187,7 +187,9 @@ public struct CollectionBuild: Sendable, Hashable {
         }
         for (names, state) in [(has, CollectionItem.State.have), (wants, .want), (needs, .missing)] {
             for name in names {
-                if let index = collection.items.firstIndex(where: { Self.key($0.name) == Self.key(name) }) {
+                // By its name, or by what those words were said to mean before.
+                let meant = collection.remembered(name)?.id
+                if let index = collection.items.firstIndex(where: { Self.key($0.name) == Self.key(name) || $0.id == meant }) {
                     if collection.items[index].state == .missing { collection.items[index].state = state }
                 } else {
                     guard collection.items.count < ItemCollection.maxItems else { throw Problem.full }

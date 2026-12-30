@@ -59,4 +59,13 @@ public enum NumberCheck {
 
     /// "fs53" for "FS-53", so the two ways of writing one are the same.
     static func bare(_ code: String) -> String { code.lowercased().filter { $0.isLetter || $0.isNumber || $0 == "/" } }
+
+    /// Whether these are two different maker's numbers. Many shops put a number of their own, or the barcode, where
+    /// the maker's belongs, so only one written the same way says it is another thing: "4120" and "4199", and not
+    /// "4101" and "88123-A", "TR4101" or "5012345641012".
+    static func differs(_ a: String, from b: String) -> Bool {
+        let a = bare(a), b = bare(b)
+        func shape(_ code: String) -> String { String(code.map { $0.isNumber ? "9" : $0.isLetter ? "a" : $0 }) }
+        return a != b && shape(a) == shape(b)
+    }
 }

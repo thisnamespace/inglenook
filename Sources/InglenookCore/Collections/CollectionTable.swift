@@ -45,7 +45,8 @@ public struct CollectionTableRow: Sendable, Hashable, Identifiable {
     }
     /// How many they have: none until they have one.
     public var count: Int { item.state == .have ? item.count ?? 1 : 0 }
-    public var price: String { item.pricePence.map(GiftPrice.text) ?? "" }
+    /// The last a shop asked, with the day it was seen, or the catalogue's.
+    public var price: String { item.shortPrice() ?? "" }
     public var note: String { item.note ?? "" }
 
     /// Which comes first by one column. A thing with no code, price or note is last whichever way it is
@@ -74,7 +75,7 @@ public struct CollectionTableRow: Sendable, Hashable, Identifiable {
         case .code: blanksLast(code.isEmpty, other.code.isEmpty) { words(code, other.code) }
         case .status: turned(numbers(Self.rank(item.state), Self.rank(other.item.state)))
         case .count: turned(numbers(count, other.count))
-        case .price: blanksLast(item.pricePence == nil, other.item.pricePence == nil) { numbers(item.pricePence ?? 0, other.item.pricePence ?? 0) }
+        case .price: blanksLast(item.knownPence == nil, other.item.knownPence == nil) { numbers(item.knownPence ?? 0, other.item.knownPence ?? 0) }
         case .note: blanksLast(note.isEmpty, other.note.isEmpty) { words(note, other.note) }
         }
         return first == .orderedSame && column != .name ? words(name, other.name) : first

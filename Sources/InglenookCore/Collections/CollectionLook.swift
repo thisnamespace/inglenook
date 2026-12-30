@@ -80,7 +80,7 @@ extension ItemCollection {
     /// Nil when nothing is left or no price is known.
     public var toFinish: String? {
         let left = missing()
-        let prices = left.compactMap(\.pricePence)
+        let prices = left.compactMap(\.knownPence)
         guard !prices.isEmpty else { return nil }
         let total = CollectionWords.price(prices.reduce(0, +))
         return prices.count == left.count ? "\(total) to finish" : "\(total) to finish, \(left.count - prices.count) with no price"
@@ -131,6 +131,8 @@ public struct CollectionLookUp: Sendable, Hashable {
     public let matches: [Match]
     /// Set when the words were a budget: "under £25".
     public let budgetPence: Int?
+    /// Nothing on the list has these words, and `matches` are the nearest to them: "Did you mean ...?"
+    public let isGuess: Bool
 
     public static let maxMatches = 30
 
@@ -141,12 +143,13 @@ public struct CollectionLookUp: Sendable, Hashable {
             Match(item: item, collectionID: collection.id, owner: collection.owner, collectionName: collection.name)
         }
         guard !words.isEmpty else {
-            answer = nil; matches = []; budgetPence = nil
+            answer = nil; matches = []; budgetPence = nil; isGuess = false
             return
         }
         if !scanned, let budget = CollectionAnswers.budget(in: words) {
             answer = nil
             budgetPence = budget
+            isGuess = false
             matches = Self.under(budget, in: collections)
             return
         }
@@ -154,14 +157,22 @@ public struct CollectionLookUp: Sendable, Hashable {
         let exact = collections.compactMap { collection in collection.item(matching: words).map { match($0, collection) } }
         if !exact.isEmpty {
             matches = exact
+            isGuess = false
             // The same thing in two people's collections has two answers, one under each.
             answer = exact.count == 1 ? Self.answer(exact[0]) : nil
             return
         }
         answer = nil
-        matches = scanned ? [] : Array(collections.flatMap { collection in
+        let found = scanned ? [] : Array(collections.flatMap { collection in
             collection.items(searching: words).map { match($0, collection) }
         }.prefix(Self.maxMatches))
+        guard found.isEmpty, !scanned else {
+            matches = found
+            isGuess = false
+            return
+        }
+        matches = Array(collections.flatMap { collection in collection.suggestions(for: words).map { match($0, collection) } }.prefix(6))
+        isGuess = !matches.isEmpty
     }
 
     public static func answer(_ match: Match) -> String {
@@ -175,11 +186,11 @@ public struct CollectionLookUp: Sendable, Hashable {
     /// What is left to find for no more than this, wanted things first, then the cheapest.
     public static func under(_ pence: Int, in collections: [ItemCollection]) -> [Match] {
         let found = collections.flatMap { collection in
-            collection.missing(under: pence).filter { $0.pricePence != nil }
+            collection.missing(under: pence).filter { $0.knownPence != nil }
                 .map { Match(item: $0, collectionID: collection.id, owner: collection.owner, collectionName: collection.name) }
         }
         let wanted = found.filter { $0.item.state == .want }, rest = found.filter { $0.item.state != .want }
-        func cheapest(_ matches: [Match]) -> [Match] { matches.sorted { ($0.item.pricePence ?? 0, $0.item.name) < ($1.item.pricePence ?? 0, $1.item.name) } }
+        func cheapest(_ matches: [Match]) -> [Match] { matches.sorted { ($0.item.knownPence ?? 0, $0.item.name) < ($1.item.knownPence ?? 0, $1.item.name) } }
         return Array((cheapest(wanted) + cheapest(rest)).prefix(maxMatches))
     }
 
@@ -187,7 +198,7 @@ public struct CollectionLookUp: Sendable, Hashable {
     public static func budgets(in collections: [ItemCollection]) -> [Int] {
         var offered: [Int] = [], seen = 0
         for pence in [500, 1_000, 2_500, 5_000, 10_000] {
-            let found = collections.reduce(0) { $0 + $1.missing(under: pence).count { $0.pricePence != nil } }
+            let found = collections.reduce(0) { $0 + $1.missing(under: pence).count { $0.knownPence != nil } }
             if found > seen { offered.append(pence); seen = found }
         }
         return offered

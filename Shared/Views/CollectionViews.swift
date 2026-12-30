@@ -149,7 +149,9 @@ struct CollectionView: View {
     private var tileWidth: CGFloat { (widthClass == .compact ? 104 : 150) * textScale }
 
     private enum Sheet: Identifiable {
-        case lookUp, typing, scan, pictures
+        case lookUp, typing, scan, pictures, names
+        /// The name on a box nobody knew, with what on the list it may be.
+        case box(String, ProductCode)
         /// Fix, or Find pictures (`CollectionJobSheet`).
         case job(CollectionJob.Kind)
         /// A catalogue to read, and whether only for its pictures.
@@ -158,7 +160,9 @@ struct CollectionView: View {
         var id: String {
             switch self {
             case .lookUp: "lookUp"
-            case .job(let kind): kind == .fix ? "fix" : "findPictures"
+            case .job(let kind): kind.name
+            case .names: "names"
+            case .box(_, let code): "box \(code)"
             case .typing: "typing"
             case .scan: "scan"
             case .pictures: "pictures"
@@ -328,6 +332,11 @@ struct CollectionView: View {
         case .job(let kind): CollectionJobSheet(kind: kind, collectionID: collectionID)
         case .typing: CollectionTypeView(collectionID: collectionID)
         case .pictures: CollectionPicturesView(collectionID: collectionID)
+        case .names: HeardNamesView(collectionID: collectionID)
+        case .box(let name, let code):
+            BoxNameSheet(name: name, items: collection.suggestions(for: name)) { chosen in
+                if let chosen { addBox(chosen, called: name, code, collection) } else { addNew(name, code, collection) }
+            }
         case .catalogue(let file, let picturesOnly):
             CatalogueSheet(file: file, collectionID: collectionID, picturesOnly: picturesOnly) { words, was in
                 before = was
@@ -451,7 +460,7 @@ struct CollectionView: View {
         case .want: "wanted"
         case .missing: "needed"
         }
-        let parts = [item.code?.value, withState ? state : item.pricePence.map(GiftPrice.text), item.bought == nil ? nil : "bought by you"]
+        let parts = [item.code?.value, withState ? state : item.shortPrice(), item.bought == nil ? nil : "bought by you"]
         let words = parts.compactMap { $0 }.joined(separator: ", ")
         return words.prefix(1).uppercased() + words.dropFirst()
     }
@@ -518,6 +527,13 @@ struct CollectionView: View {
                     .pickerStyle(.inline)
                 }
                 Divider()
+                if !collection.items.isEmpty {
+                    Button("Check prices", systemImage: "sterlingsign") { sheet = .job(.prices(only: nil)) }
+                        .disabled(!collection.items.contains { $0.state != .have && $0.bought == nil })
+                }
+                if collection.heard?.isEmpty == false {
+                    Button("Names you've chosen", systemImage: "character.bubble") { sheet = .names }
+                }
                 ShareLink("Export, with what you've bought", item: CollectionBook(collections: [collection]).exportCSV())
                 Button("Delete this collection", systemImage: "trash", role: .destructive) { confirmingDelete = true }
             }
@@ -572,19 +588,33 @@ struct CollectionView: View {
             + (likely ? " It was matched by its number, \(known.code?.value ?? ""), inside the barcode, so check that's right." : ""))
     }
 
-    /// A box nothing knew, by the name on it: the one on the list with that name, or a new one.
+    /// A box nothing knew, by the name on it: the one on the list with that name, the nearest to choose from, or a new one.
     private func addNamed(_ name: String, _ code: ProductCode, _ collection: ItemCollection) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
+        if let known = collection.item(matching: name) { return addBox(known, called: name, code, collection) }
+        guard collection.suggestions(for: name).isEmpty else { return sheet = .box(name, code) }
+        addNew(name, code, collection)
+    }
+
+    /// Marks one on the list as had from its box, and remembers the name on it when that isn't its own.
+    private func addBox(_ known: CollectionItem, called name: String, _ code: ProductCode, _ collection: ItemCollection) {
         var changed = collection
-        if let known = collection.item(matching: name) {
-            changed.scanned(known.id, as: code)
-            say("Marked \(known.name) as one \(collection.owner) has.")
-        } else {
-            guard changed.items.count < ItemCollection.maxItems else { return say("This collection is full.", problem: true) }
-            changed.items.append(CollectionItem(name: name, state: .have, barcode: code))
-            say("Added \(name). Open it to add a picture.")
-        }
+        changed.scanned(known.id, as: code)
+        if collection.item(matching: name) == nil { changed.remember(name, as: known.id) }
+        say("Marked \(known.name) as one \(collection.owner) has.")
+        keepBox(changed, from: collection)
+    }
+
+    private func addNew(_ name: String, _ code: ProductCode, _ collection: ItemCollection) {
+        var changed = collection
+        guard changed.items.count < ItemCollection.maxItems else { return say("This collection is full.", problem: true) }
+        changed.items.append(CollectionItem(name: name, state: .have, barcode: code))
+        say("Added \(name). Open it to add a picture.")
+        keepBox(changed, from: collection)
+    }
+
+    private func keepBox(_ changed: ItemCollection, from collection: ItemCollection) {
         before = collection
         model.update { $0.collections.update(changed) }
         afterScan = self.collection

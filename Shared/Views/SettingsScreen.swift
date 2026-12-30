@@ -14,7 +14,7 @@ import SwiftUI
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
 /// - screens opened from elsewhere, for the design review's shots: `bills`, `months` (with "-InglenookSeedMonths"), `stars`, `starshistory`,
 ///   `chores` (Pip's), `daysout`, `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
-///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `findpictures` and `fixcollection` (their sheets over the first collection, with "-InglenookSeedPictures", see `CollectionJobSeed`), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlist` and `wish` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed, `maildates` and `mailcleanup` (with "-InglenookSeedMail"), `dockedboard` (iPad), `whatwehave`, `plandinners` (both with "-InglenookSeedPantry"), `aims`, `aim` (the first, with "-InglenookSeedAims"), `newaim` (the form), `stepstogether` (with "-InglenookSeedSteps"). Use with "-InglenookSeedBoard" and
+///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `findpictures`, `fixcollection`, `checkprices` and `collectionnames` (their sheets over the first collection, with "-InglenookSeedPictures", see `CollectionJobSeed`), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlist` and `wish` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed, `maildates` and `mailcleanup` (with "-InglenookSeedMail"), `dockedboard` (iPad), `whatwehave`, `plandinners` (both with "-InglenookSeedPantry"), `aims`, `aim` (the first, with "-InglenookSeedAims"), `newaim` (the form), `stepstogether` (with "-InglenookSeedSteps"). Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 /// - `money`, and `statement` (Read a bank statement, with three read)
 /// - `savepayments` (Save payments as you spend) and `spent` (Not on a statement yet), with "-InglenookSeedSpent" (`SpentSeed`)
@@ -24,7 +24,7 @@ enum SettingsScreen: Hashable {
     case keep, help, device
     case people, briefing, checkIns, meals, weekNames, travel, support, voice
     case source(ConnectorID)
-    case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, findPictures, fixCollection, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan, usualBuys, recipe, dish, brainDump, breakDown, wishes, wishList, wish, dockedBoard, whatWeHave, planDinners, homeLinkNext, homeControl, homeAutomations
+    case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, findPictures, fixCollection, checkPrices, collectionNames, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan, usualBuys, recipe, dish, brainDump, breakDown, wishes, wishList, wish, dockedBoard, whatWeHave, planDinners, homeLinkNext, homeControl, homeAutomations
     /// Pip's, with "-InglenookSeedStickers" (`StickerSeed`).
     case stickers, stickerSheet, stickersChosen
     /// With "-InglenookSeedMail" (`MailSeed`).
@@ -99,6 +99,8 @@ enum SettingsScreen: Hashable {
         case "collectionlookup": self = .collectionLookUp
         case "findpictures": self = .findPictures
         case "fixcollection": self = .fixCollection
+        case "checkprices": self = .checkPrices
+        case "collectionnames": self = .collectionNames
         case "onlyme": self = .onlyMe
         case "shield": self = .shield
         case "websearch": self = .webSearch
@@ -205,6 +207,8 @@ enum SettingsScreen: Hashable {
         case .collectionLookUp: CollectionLookUpScreen()
         case .findPictures: CollectionJobScreen(kind: .pictures(only: nil))
         case .fixCollection: CollectionJobScreen(kind: .fix)
+        case .checkPrices: CollectionJobScreen(kind: .prices(only: nil))
+        case .collectionNames: CollectionNamesScreen()
         case .onlyMe: OnlyMeView()
         case .shield: ShieldRulesView()
         case .webSearch: WebSearchSettingsView()
@@ -331,6 +335,18 @@ private struct CollectionLookUpScreen: View {
         let words = arguments.firstIndex(of: "-InglenookLookUpWords").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? ""
         FirstCollectionScreen()
             .sheet(isPresented: $showing) { CollectionLookUpView(owner: owner, collectionID: nil, startWords: words).talksInFront() }
+    }
+}
+
+/// Names you've chosen over the first collection, as the sheet it is. "-InglenookSeedPictures rough" has one.
+private struct CollectionNamesScreen: View {
+    @Environment(AppModel.self) private var model
+    @State private var showing = true
+    var body: some View {
+        FirstCollectionScreen()
+            .sheet(isPresented: $showing) {
+                if let collection = model.vault.collections.collections.first { HeardNamesView(collectionID: collection.id).talksInFront() }
+            }
     }
 }
 

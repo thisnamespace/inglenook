@@ -124,12 +124,14 @@ extension CollectionBook {
             var next = CollectionItem(id: item.id, name: item.name, code: item.code.flatMap(ProductCode.init(printed:)), pricePence: here?.pricePence,
                                       state: item.state, bought: here?.bought, barcode: here?.barcode)
             next.picture = here?.picture
+            next.prices = here?.prices
             next.count = here?.count
             next.note = here?.note
             return next
         }
-        let received = ItemCollection(id: shared.id, name: shared.name, owner: owner, profileID: profileID,
+        var received = ItemCollection(id: shared.id, name: shared.name, owner: owner, profileID: profileID,
                                       items: items, catalogue: old?.catalogue)
+        received.heard = old?.heard
         if let index = collections.firstIndex(where: { $0.id == shared.id }) {
             collections[index] = received
         } else {

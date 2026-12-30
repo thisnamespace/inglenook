@@ -103,6 +103,8 @@ public struct CollectionItem: Codable, Sendable, Hashable, Identifiable {
     public var state: State
     public var bought: BoughtMark?
     public var picture: ItemPicture?
+    /// What shops asked for it when it was looked up, the newest first (`ShopPrice`). Nil until one is.
+    public var prices: [ShopPrice]?
     /// How many they have, when it's more than one.
     public var count: Int?
     /// A line of your own about it.
@@ -134,6 +136,8 @@ public struct ItemCollection: Codable, Sendable, Hashable, Identifiable {
     public var items: [CollectionItem]
     /// The catalogue the checklist came from, by its file name only.
     public var catalogue: String?
+    /// What rough names were said to mean (`HeardName`). Nil until one is chosen.
+    public var heard: [HeardName]?
 
     public init(id: UUID = UUID(), name: String, owner: String, profileID: FamilyProfile.ID? = nil,
                 items: [CollectionItem] = [], catalogue: String? = nil) {
@@ -151,7 +155,8 @@ public struct ItemCollection: Codable, Sendable, Hashable, Identifiable {
         let wanted = CollectionWords.core(words)
         guard !wanted.isEmpty else { return nil }
         let matches = items.filter { CollectionWords.same(wanted, CollectionWords.core($0.name)) }
-        return matches.count == 1 ? matches[0] : matches.first { CollectionWords.core($0.name) == wanted }
+        // Its own name first, then what those words were said to mean before.
+        return (matches.count == 1 ? matches[0] : matches.first { CollectionWords.core($0.name) == wanted }) ?? remembered(words)
     }
 
     /// The item with this code, or whose maker's number is inside this barcode when only one fits. The
@@ -185,9 +190,10 @@ public struct ItemCollection: Codable, Sendable, Hashable, Identifiable {
         }
     }
 
-    /// The collection as the person and the family may see it: no "Bought".
+    /// The collection as the person and the family may see it: no "Bought", and none of your own ways of saying a name.
     public var forSharing: ItemCollection {
         var copy = self
+        copy.heard = nil
         for index in copy.items.indices { copy.items[index].bought = nil }
         return copy
     }
@@ -197,10 +203,10 @@ public struct ItemCollection: Codable, Sendable, Hashable, Identifiable {
     public func missing(under budgetPence: Int? = nil) -> [CollectionItem] {
         let open = items.filter { $0.state != .have && $0.bought == nil }
         let priced = open.filter { item in
-            guard let price = item.pricePence else { return false }
+            guard let price = item.knownPence else { return false }
             return budgetPence.map { price <= $0 } ?? true
-        }.sorted { ($0.pricePence ?? 0, $0.name) < ($1.pricePence ?? 0, $1.name) }
-        return priced + open.filter { $0.pricePence == nil }
+        }.sorted { ($0.knownPence ?? 0, $0.name) < ($1.knownPence ?? 0, $1.name) }
+        return priced + open.filter { $0.knownPence == nil }
     }
 }
 
@@ -265,6 +271,7 @@ public struct CollectionBook: Codable, Sendable, Hashable {
     public mutating func deleteItem(_ item: CollectionItem.ID, from id: ItemCollection.ID) {
         guard let index = collections.firstIndex(where: { $0.id == id }) else { return }
         collections[index].items.removeAll { $0.id == item }
+        for heard in collections[index].heard ?? [] where heard.item == item { collections[index].forget(heard.id) }
     }
 
     /// Adds what you confirmed: a new item, or a change of state to one already there.
@@ -293,15 +300,17 @@ public struct CollectionBook: Codable, Sendable, Hashable {
 
     /// Every item as CSV, for Settings, Export. "Bought" is in it, since the export is yours.
     public func exportCSV(calendar: Calendar = .current) -> String {
-        var lines = ["Owner,ItemCollection,Item,Code,Price,State,Bought"]
+        func day(_ date: Date) -> String {
+            let parts = calendar.dateComponents([.year, .month, .day], from: date)
+            return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+        }
+        var lines = ["Owner,ItemCollection,Item,Code,Price,State,Bought,Last price seen,Seen at,Seen on"]
         for collection in collections {
             for item in collection.items {
-                let bought = item.bought.map { mark -> String in
-                    let parts = calendar.dateComponents([.year, .month, .day], from: mark.on)
-                    return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
-                } ?? ""
+                let bought = item.bought.map { day($0.on) } ?? "", seen = item.lastPrice
                 let fields = [collection.owner, collection.name, item.name, item.code?.value ?? "",
-                              item.pricePence.map(CollectionWords.price) ?? "", item.state.rawValue.capitalized, bought]
+                              item.pricePence.map(CollectionWords.price) ?? "", item.state.rawValue.capitalized, bought,
+                              seen?.amount ?? "", seen?.site ?? "", seen.map { day($0.seen) } ?? ""]
                 lines.append(fields.map(CollectionWords.csvField).joined(separator: ","))
             }
         }

@@ -11,7 +11,8 @@ import UniformTypeIdentifiers
 /// throwaway vault a UI test runs with (rule 7).
 ///
 /// After it, `off` (the default) has Web search on and Product pictures off, `on` has both, `agreed` has the two
-/// shops agreed to as well, and `nosearch` has Product pictures on and Web search off.
+/// shops agreed to as well, `rough` is `agreed` with two rough names on the list, one that may be either of two
+/// things and one that is two run together, and `nosearch` has Product pictures on and Web search off.
 enum CollectionJobSeed {
     private static let arguments = ProcessInfo.processInfo.arguments
     static let isOn = ProcessInfo.processInfo.arguments.contains("-InglenookSeedPictures")
@@ -28,7 +29,13 @@ enum CollectionJobSeed {
         vault.policy.set(Grant(access: .readWrite), for: .profiles)
         if mode != "nosearch" { vault.agreeToWebSearch(.claude, perQuestion: 3, perDay: 20, at: now) }
         if mode != "off" { vault.policy.set(Grant(access: .read), for: .productPictures) }
-        if mode == "agreed" { for shop in ["sidings.example", "thimblerow.example"] { vault.pictureSites.set(shop, allowed: true, at: now) } }
+        if mode == "rough", var first = vault.collections.collections.first {
+            first.items += [CollectionItem(name: "green engine", state: .have), CollectionItem(name: "buffer stop goods shed", state: .have)]
+            // One said before, for the list of them.
+            if let tower = first.items.first(where: { $0.name == "Water tower" }) { first.remember("wet tower", as: tower.id, at: now) }
+            vault.collections.update(first)
+        }
+        if ["agreed", "rough"].contains(mode) { for shop in ["sidings.example", "thimblerow.example"] { vault.pictureSites.set(shop, allowed: true, at: now) } }
         return vault
     }
 
@@ -42,7 +49,10 @@ enum CollectionJobSeed {
     }
 
     private static let maker = "sidings.example", other = "thimblerow.example"
-    private static let things = [
+    /// The two engines are only for `rough`.
+    private static let things = mode == "rough" ? known + [Thing(name: "Express engine", number: "4542", shop: maker),
+                                                           Thing(name: "Narrow gauge engine", number: "4543", shop: maker)] : known
+    private static let known = [
         Thing(name: "Goods wagon", number: "4531", shop: maker), Thing(name: "Signal box", number: "4532", shop: maker),
         Thing(name: "Stone tunnel", number: "4533", shop: maker), Thing(name: "Tank engine", number: "4534", shop: maker),
         Thing(name: "Footbridge", number: "4535", shop: maker), Thing(name: "Level crossing", number: "4536", shop: maker, hasPicture: false),
@@ -70,7 +80,7 @@ enum CollectionJobSeed {
             lines += rest.map { "ITEM|\($0.name)|\($0.number)|\($0.page)" }
             shown += rest
         } else {
-            lines = asked.map { "PAGE|\($0.place)|\($0.thing.page)" }
+            lines = ["LIST|https://www.\(maker)/trains"] + asked.map { "PAGE|\($0.place)|\($0.thing.page)" }
         }
         // As Claude's own reply is written, and read by the same code.
         let found: [[String: String]] = shown.map { ["type": "web_search_result", "url": $0.page, "title": $0.name] }
@@ -84,6 +94,7 @@ enum CollectionJobSeed {
 
     static func fetch(_ url: URL) throws -> GuardedHTTP.Fetched {
         let slug = url.deletingPathExtension().lastPathComponent
+        if slug == "trains" { return GuardedHTTP.Fetched(data: Data(list.utf8), movedTo: nil, kind: "text/html", wasCut: false) }
         guard let place = things.firstIndex(where: { $0.slug == slug }) else { throw BrainError.provider(status: 404, message: "") }
         let thing = things[place]
         if url.pathExtension == "png" {
@@ -93,10 +104,22 @@ enum CollectionJobSeed {
         let picture = thing.hasPicture ? #","image":"https://images.\#(thing.shop)/\#(thing.slug).png""# : ""
         let page = """
         <html><head><title>\(thing.name)</title>
-        <script type="application/ld+json">{"@type":"Product","name":"\(thing.name)","mpn":"\(thing.number)"\(picture)}</script>
+        <script type="application/ld+json">{"@type":"Product","name":"\(thing.name)","mpn":"\(thing.number)"\(picture),"offers":{"@type":"Offer","price":"\(price(place))","priceCurrency":"GBP"}}</script>
         </head><body></body></html>
         """
         return GuardedHTTP.Fetched(data: Data(page.utf8), movedTo: nil, kind: "text/html", wasCut: false)
+    }
+
+    private static func price(_ place: Int) -> String { "\(12 + place).50" }
+
+    /// The maker's whole range on one page, as such pages are written: a picture that comes as it is scrolled to, in
+    /// one link, the name in another, and the price after them.
+    private static var list: String {
+        let cards = things.enumerated().filter { $0.element.shop == maker }.map { place, thing in
+            let picture = thing.hasPicture ? "<img src=\"data:image/gif;base64,R0lGOD\" data-src=\"https://images.\(maker)/\(thing.slug).png\" alt=\"\">" : ""
+            return "<li><a href=\"/trains/\(thing.slug)\">\(picture)</a><a href=\"/trains/\(thing.slug)\">\(thing.name)</a><span>£\(price(place))</span></li>"
+        }
+        return "<html><head><title>All trains</title></head><body><ul>\(cards.joined())</ul></body></html>"
     }
 
     /// A box on wheels, in a colour of its own.

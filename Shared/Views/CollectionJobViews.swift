@@ -17,8 +17,11 @@ struct CollectionJobSheet: View {
     private var job: CollectionJob { model.collectionJob }
     private var isHere: Bool { job.collectionID == collectionID }
     private var title: String {
-        guard isHere, job.isBusy else { return kind == .fix ? "Fix" : "Find pictures" }
-        return job.kind == .fix ? "Fix" : "Find pictures"
+        switch isHere && job.isBusy ? job.kind : kind {
+        case .fix: return "Fix"
+        case .pictures: return "Find pictures"
+        case .prices: return "Check prices"
+        }
     }
 
     var body: some View {
@@ -62,6 +65,12 @@ struct CollectionJobSheet: View {
         }
     }
 
+    /// The sites that come up ticked: the fewest with a page for everything.
+    private var best: Set<String> {
+        guard case .sites(let offers) = job.stage else { return [] }
+        return Set(offers.filter(\.isBest).map(\.site))
+    }
+
     /// The button along the foot, for the two stages that have one.
     private var hasFoot: Bool {
         switch job.stage {
@@ -72,9 +81,20 @@ struct CollectionJobSheet: View {
 
     @ViewBuilder private var foot: some View {
         if case .sites = job.stage {
-            Button(ticked.isEmpty ? "Go on without them" : ticked.count == 1 ? "Use this site" : "Use these \(ticked.count) sites") { job.choose(ticked) }
+            Button(ticked.isEmpty ? "Go on without them" : ticked.count == 1 ? "Allow \(ticked.first ?? "this site")" : "Allow these \(ticked.count) sites") {
+                // One unticked here is a no. One left as it was isn't an answer.
+                job.choose(CollectionJob.SiteAnswer(allowed: ticked, declined: ticked.isEmpty ? [] : best.subtracting(ticked)))
+            }
                 .buttonStyle(CollectionFootButtonStyle(prominent: true))
                 .accessibilityIdentifier("picture-sites-use")
+        } else if job.stage == .review, job.review?.rows.contains(where: \.hasChange) != true, job.review?.toChoose.isEmpty != false {
+            // Nothing to add: only why.
+            Button("Done") {
+                job.clear()
+                dismiss()
+            }
+            .buttonStyle(CollectionFootButtonStyle(prominent: true))
+            .accessibilityIdentifier("collection-job-done")
         } else {
             let adding = job.stage == .adding
             Button(adding ? "Adding" : job.review?.confirmWords ?? "Nothing is ticked") { Task { await model.addCollectionJob() } }
@@ -125,7 +145,7 @@ struct CollectionJobSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Which sites may Inglenook ask?").font(.headline).foregroundStyle(Color.primary).accessibilityAddTraits(.isHeader)
-                Text("The search found pages there. Each is asked only for the page of a product and its picture, which may be kept on a host of the site's own. Nothing about you or your family goes. As with any website, it sees this device's internet address.")
+                Text("The search found pages there. The ones ticked have everything between them, and none is asked before you tap Allow. Each is asked only for its pages of products and their pictures, which may be kept on a host of the site's own. Nothing about you or your family goes. As with any website, it sees this device's internet address.")
                     .font(.subheadline).foregroundStyle(Brand.inkMuted)
             }
             VStack(spacing: 0) {
@@ -147,12 +167,12 @@ struct CollectionJobSheet: View {
                 Button("Tick all of them") { ticked = Set(offers.map(\.site)) }
                     .frame(minHeight: 44)
             }
-            Text("You're asked about each site once. Change your mind in Settings, Connections, Product pictures.")
+            Text("Once a site is allowed you aren't asked about it again. Change your mind in Settings, Connections, Product pictures.")
                 .font(.footnote).foregroundStyle(Brand.inkMuted)
             if typeSize.isAccessibilitySize { foot }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .onAppear { ticked = [] }
+        .onAppear { ticked = best }
     }
 
     // MARK: The end
@@ -213,6 +233,14 @@ private struct CollectionJobSetUp: View {
     /// Starts it, with pictures left out or not.
     let start: (Bool) -> Void
 
+    private var title: String {
+        switch kind {
+        case .fix: "Find pictures and prices as well?"
+        case .pictures: "Find a picture of each thing?"
+        case .prices: "Look up what shops ask?"
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if kind == .fix, !model.mayFixCollections {
@@ -228,7 +256,7 @@ private struct CollectionJobSetUp: View {
                 }
                 Button("I've done that") { start(false) }.buttonStyle(CollectionFootButtonStyle(prominent: false))
             } else if !model.vault.productPicturesOn {
-                Text(kind == .fix ? "Find pictures as well?" : "Find a picture of each thing?")
+                Text(title)
                     .font(.headline).foregroundStyle(Color.primary).accessibilityAddTraits(.isHeader)
                 ProductPictureFacts()
                 Button("Switch on Product pictures") {
@@ -261,9 +289,9 @@ struct ProductPictureFacts: View {
         VStack(alignment: .leading, spacing: 10) {
             fact("A thing with a barcode is looked up at \(PictureLookUp.name) by the barcode and nothing else.")
             fact("For the rest, \(searcher ?? "the brain you search the web with") finds the page of each. It is sent the range's name, each thing's name and its maker's number, with Web search on.")
-            fact("Inglenook then opens that page for its picture, only on sites you agree to by name.")
+            fact("Inglenook then opens that page for its picture and its price, only on sites you agree to by name.")
             fact("Nobody is sent whose collection it is, a price, a note or what you've bought.")
-            fact("The pictures stay encrypted on this device, for you to look at. They are never shared, and your own photos are never replaced.")
+            fact("The pictures are saved encrypted on this device, never linked to, so nothing is asked for when you look at them. They are never shared, and your own photos are never replaced.")
         }
     }
 
@@ -282,6 +310,8 @@ private struct CollectionReviewView: View {
     let job: CollectionJob
     /// The button, where it belongs in the page: at the largest text sizes.
     let foot: AnyView?
+    /// The one whose corrected name isn't right, while the range is searched for another.
+    @State private var changing: CollectionReview.Row?
 
     var body: some View {
         if let review = job.review {
@@ -290,7 +320,9 @@ private struct CollectionReviewView: View {
                     Text(review.statusWords).font(.headline).foregroundStyle(Color.primary).accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("collection-job-status")
                     if let source = review.sourceWords { Text(source).foregroundStyle(Brand.inkMuted) }
-                    Text("Untick anything that's wrong. Nothing changes until you tap the button.").foregroundStyle(Brand.inkMuted)
+                    if review.rows.contains(where: \.hasChange) || !review.toChoose.isEmpty {
+                        Text("Untick anything that's wrong. Nothing changes until you tap the button.").foregroundStyle(Brand.inkMuted)
+                    }
                     if let missing = review.missingWords { Text(missing).foregroundStyle(Color.primary).accessibilityIdentifier("collection-job-missing") }
                 }
                 .font(.subheadline)
@@ -298,15 +330,24 @@ private struct CollectionReviewView: View {
                 ForEach(job.notes, id: \.self) { NoticeRow($0) }
                 if let need = job.webSearchNeed { WebSearchNeedRow(words: need) }
                 if let foot { foot }
+                // First what needs an answer, then what was found, then what wasn't and why.
+                if !review.toChoose.isEmpty {
+                    Text("Which are these?").font(.headline).foregroundStyle(Color.primary).accessibilityAddTraits(.isHeader)
+                    ForEach(review.toChoose) { CollectionChoiceCard(job: job, row: $0) }
+                }
                 LazyVGrid(columns: typeSize.isAccessibilitySize ? [GridItem(.adaptive(minimum: 260), spacing: 12, alignment: .top)]
                                                                 : [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 12, alignment: .top)],
                           alignment: .leading, spacing: 16) {
                     ForEach(review.shown) { tile($0) }
                 }
-                Button("Don't add any of it", role: .destructive) { job.clear() }
-                    .frame(minHeight: 44)
-                    .disabled(job.stage == .adding)
+                if !review.without.isEmpty { CollectionWithoutSection(job: job, rows: review.without) }
+                if review.rows.contains(where: \.hasChange) || !review.toChoose.isEmpty {
+                    Button("Don't add any of it", role: .destructive) { model.discardCollectionJob() }
+                        .frame(minHeight: 44)
+                        .disabled(job.stage == .adding)
+                }
             }
+            .sheet(item: $changing) { RangeSearchSheet(job: job, row: $0).talksInFront() }
         }
     }
 
@@ -333,6 +374,14 @@ private struct CollectionReviewView: View {
             .accessibilityValue(row.isOn ? "Ticked" : "Not ticked")
             .accessibilityHint(row.isOn ? "Leaves this one out" : "Puts this one back in")
             .accessibilityIdentifier("collection-job-row")
+            if row.was != nil {
+                Button("Not this one") { changing = row }
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .disabled(job.trying != nil || job.stage == .adding)
+                    .accessibilityLabel("Not \(row.name)")
+                    .accessibilityHint("Shows what else \(row.was ?? "") may be")
+            }
         }
         .opacity(row.isOn ? 1 : 0.6)
     }
@@ -341,13 +390,16 @@ private struct CollectionReviewView: View {
     private static func details(_ row: CollectionReview.Row) -> [String] {
         var words: [String] = []
         if let was = row.was { words.append("Was \(was)") }
+        if let second = row.second { words.append("And \(second.name), added beside it") }
         if row.isNew { words.append("New") }
         if let number = row.number {
             words.append(row.isNew ? "Number \(number.value)" : "Number \(number.value), added")
         } else if let code = row.code {
             words.append(code.value)
         }
-        if row.needsPicture, !row.hasFoundPicture { words.append("No picture found") }
+        if let price = row.price { words.append("\(price.amount) at \(price.site)") }
+        // Why is in the list under these.
+        if row.needsPicture, !row.hasFoundPicture { words.append("No picture yet") }
         return words
     }
 
@@ -455,7 +507,7 @@ struct ProductPicturesView: View {
             } header: {
                 SectionHeader("Sites it may ask")
             } footer: {
-                FooterText("Switch one off and it isn't asked again. Swipe to forget one, and you're asked about it next time. Pictures you kept stay.")
+                FooterText("Switch one off and it isn't asked again. Swipe to forget one, and you're asked about it next time. Pictures and prices you kept stay.")
             }
             .lookRows()
         }

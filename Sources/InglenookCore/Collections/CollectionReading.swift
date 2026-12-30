@@ -223,7 +223,9 @@ public enum CollectionAnswers {
             case .missing: return "No, \(item.name) is missing from \(owner)'s \(collection.name).\(bought)"
             }
         }
-        return "I can't find that in \(owner)'s collections."
+        // Never just "no" while something on the list is near what was said.
+        let near = theirs.flatMap { $0.suggestions(for: thing) }.prefix(RangeList.mostOffered)
+        return ["I can't find that in \(owner)'s collections.", ItemCollection.didYouMean(Array(near))].compactMap { $0 }.joined(separator: " ")
     }
 
     /// "What's missing under £25?" for one person, cheapest first. Unpriced ones are named after.
@@ -233,8 +235,8 @@ public enum CollectionAnswers {
         let budget = budgetPence.map { " under " + CollectionWords.price($0) } ?? ""
         let items = theirs.flatMap { $0.missing(under: budgetPence) }
         guard !items.isEmpty else { return "Nothing missing from \(owner)'s collections\(budget)." }
-        let priced = items.compactMap { item in item.pricePence.map { "\(item.name), \(CollectionWords.price($0))" } }.prefix(8)
-        let unpriced = items.filter { $0.pricePence == nil }.prefix(4).map(\.name)
+        let priced = items.compactMap { item in item.knownPence.map { "\(item.name), \(CollectionWords.price($0))" } }.prefix(8)
+        let unpriced = items.filter { $0.knownPence == nil }.prefix(4).map(\.name)
         var parts: [String] = []
         if !priced.isEmpty { parts.append("Missing\(budget): " + priced.joined(separator: "; ") + ".") }
         if !unpriced.isEmpty { parts.append("No price known for " + unpriced.joined(separator: ", ") + ".") }
