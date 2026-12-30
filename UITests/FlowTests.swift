@@ -708,7 +708,9 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(find(text(containing: "8,250 of 8,000")), "Robin's steps aren't there.")
         XCTAssertTrue(text(containing: "Goal reached on 3 days this week").exists, "The week's days aren't there.")
         snap("Steps today, each against their own goal")
+        XCTAssertTrue(find(text(containing: "link your home on both phones")), "Family aims doesn't say sharing needs the home.")
         reach(app.buttons["Share steps"].firstMatch)
+        XCTAssertTrue(find(text(containing: "Until it is, nothing is shared")), "With no home linked, Share steps doesn't say so.")
         let mine = app.switches["Share my steps with Robin"].firstMatch
         XCTAssertTrue(mine.waitForExistence(timeout: 5), "There is no switch for Robin.")
         let days = app.switches["Tell Robin how many days I reached my goal this week"].firstMatch

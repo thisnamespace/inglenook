@@ -125,7 +125,8 @@ struct StepsTogetherTests {
         let letters = try sam.seal(Self.figure())
         let envelope = try #require(letters.first).envelope
         let back = try JSONDecoder().decode(StepsEnvelope.self, from: JSONEncoder().encode(envelope))
-        #expect(back == envelope && envelope.byteCount < 1_024)
+        let size = try JSONEncoder().encode(envelope).count
+        #expect(back == envelope && size < 1_024)
         for bad in [#"{"v":2}"#, #"{"v":1,"mailbox":"ab","n":1,"until":"2027-01-16T00:00:00Z","key":"","box":""}"#, "[]"] {
             #expect(throws: (any Error).self) { try JSONDecoder().decode(StepsEnvelope.self, from: Data(bad.utf8)) }
         }
@@ -324,6 +325,36 @@ struct StepsTogetherTests {
         #expect(try opened().stepsTogether == .off)
         json["stepsTogether"] = ["receives": "maybe", "heard": [["member": 7]]] as [String: Any]
         #expect(try opened().stepsTogether == .off)
+    }
+
+    /// A vault from when figures also went from phone to phone (30 Dec 2026): it opens with its choices, and its counts
+    /// carry on, so an envelope from then isn't taken for a new one.
+    @Test func aVaultFromWhenPhonesSpokeNearbyOpensAndCountsOn() async throws {
+        var (sam, alex) = try await Self.phones()
+        let before = try sam.seal(Self.figure())
+        alex.take(before)
+        func reopened(_ steps: StepsTogether) throws -> StepsTogether {
+            var vault = Vault.fresh
+            vault.stepsTogether = steps
+            var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(vault)) as? [String: Any])
+            var kept = try #require(json["stepsTogether"] as? [String: Any])
+            // The names it was written with then, and one this build doesn't know.
+            #expect(Set(kept.keys) == ["receives", "sharingWith", "sharingDaysWith", "heard", "told", "counter", "highest"])
+            kept["nearby"] = ["counter": 7]
+            json["stepsTogether"] = kept
+            return try JSONDecoder().decode(Vault.self, from: JSONSerialization.data(withJSONObject: json)).stepsTogether
+        }
+        let samThen = sam.steps, alexThen = alex.steps
+        sam.steps = try reopened(samThen)
+        alex.steps = try reopened(alexThen)
+        #expect(sam.steps == samThen && alex.steps == alexThen && alex.showing() == [6_200])
+        alex.steps.clearHeard()
+        alex.take(before)
+        #expect(alex.showing().isEmpty)
+        let after = try sam.seal(Self.figure(7_000))
+        #expect(after[0].envelope.counter > before[0].envelope.counter)
+        alex.take(after)
+        #expect(alex.showing() == [7_000])
     }
 
     @Test func theBoardWidgetsNotificationsAndBrainsNeverNameThem() throws {

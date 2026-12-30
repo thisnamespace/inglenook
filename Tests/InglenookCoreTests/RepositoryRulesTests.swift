@@ -42,16 +42,13 @@ struct RepositoryRulesTests {
     /// `GuardedHTTP` lives in one file, and nothing else may open a connection of its own.
     @Test func onlyTheGuardReachesTheNetwork() throws {
         let guardFile = "Shared/Brain/BrainClients.swift"
-        // Steps together, device to device (Michael's decision, 30 Dec 2026): the one other file that opens a
-        // connection, and `NearbyRulesTests` holds it to the local link.
-        let nearbyFile = "Shared/Sources/StepsNearby.swift", nearby: Set = ["NWConnection", "NWListener", "import Network"]
         let files = try Self.swiftFiles(in: Self.appFolders)
         let guardIsThere = files.contains { $0.path.hasSuffix(guardFile) && $0.source.contains("enum GuardedHTTP") }
         #expect(guardIsThere, "GuardedHTTP has moved: name its new file here")
         let reaches = ["URLSession", "NSURLConnection", "NWConnection", "NWListener", "import Network",
                        "CFStream", "WKWebView", "SFSafariViewController", "AsyncImage("]
         for file in files where !file.path.hasSuffix(guardFile) {
-            for word in reaches where !(file.path.hasSuffix(nearbyFile) && nearby.contains(word)) {
+            for word in reaches {
                 #expect(!file.source.contains(word), "\(file.path) mentions \(word): send it through GuardedHTTP (rule 2)")
             }
         }

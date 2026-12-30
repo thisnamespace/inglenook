@@ -5,8 +5,8 @@ import Foundation
 // reached it. Never a weight, a workout, exercise minutes or a health plan.
 //
 // The figures never go through iCloud: Apple doesn't let health information be kept there, and `FamilyShareGate`
-// refuses it. They go sealed, phone to phone, by the carriers in `StepsCarrier`: straight to a phone nearby, or
-// through the family's home, which can't open them. What is received is kept for that day and deleted at midnight.
+// refuses it. They go sealed for one phone, only by way of the family's linked home, which can't open them
+// (`HomeStepsCarrier`), and never from phone to phone. What is received is kept for that day and deleted at midnight.
 //
 // There is no ranking, no winner and no streak. People are in the family's own order, and someone who hasn't
 // shared simply isn't there: nothing says so, to anyone.
@@ -66,7 +66,7 @@ public struct StepsTogether: Codable, Sendable, Equatable {
     /// The furthest ahead midnight can be, with the clocks going back and a phone abroad.
     static let furthestAhead: TimeInterval = 26 * 60 * 60
 
-    /// Shows what the others share, and listens for it.
+    /// Shows what the others share, and asks the home for it.
     public private(set) var receives: Bool
     /// The adults this phone shares its own with, by member.
     public private(set) var sharingWith: Set<UUID>
@@ -140,7 +140,7 @@ public struct StepsTogether: Codable, Sendable, Equatable {
     /// Clear, in What Inglenook knows. What comes next is shown as before.
     public mutating func clearHeard() { heard = [] }
 
-    /// Whether there is anything to send, to take back or to listen for.
+    /// Whether there is anything to send, to take back or to ask for.
     public func isActive(now: Date) -> Bool { receives || !sharingWith.isEmpty || told.values.contains { $0 > now } }
 
     // MARK: Midnight
