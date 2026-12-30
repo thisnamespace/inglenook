@@ -114,7 +114,7 @@ extension AppModel {
 
     /// A turn answered with Inglenook's own words.
     @discardableResult
-    private func tell(_ words: String, asked: String, spoken: Bool, cards: [PendingAction.ID] = []) -> Exchange.ID {
+    func tell(_ words: String, asked: String, spoken: Bool, cards: [PendingAction.ID] = []) -> Exchange.ID {
         let turn = Exchange(question: asked, brain: brain(for: .ask))
         appendExchange(turn)
         answer(turn.id, reply: words, web: nil, plainly: true, proposed: cards)

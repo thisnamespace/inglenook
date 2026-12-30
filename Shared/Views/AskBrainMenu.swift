@@ -27,15 +27,16 @@ struct AskBrainMenu: View {
         let vault = model.vault
         let current = current
         let kinds = BrainRouting.configured(in: vault).filter { model.canRun($0) || $0 == current.kind }
-        let name = BrainRouting.label(current, in: vault)
+        let isChosen = model.choosesModel(current.kind)
+        let name = isChosen ? "\(current.kind.name), the model chosen for you" : BrainRouting.label(current, in: vault)
         Menu {
             Group {
                 Text("Who answers")
                 ForEach(kinds, id: \.self) { kind in
                     let models = BrainRouting.models(for: kind, in: vault)
-                    if models.count > 1 {
+                    if models.count > 1 || kind.usesYourKey {
                         Menu {
-                            picker(models.map { BrainChoice(kind: kind, model: $0) }, title: kind.name) { $0.model }
+                            picker(Self.rows(models, of: kind), title: kind.name) { $0.model }
                         } label: {
                             Label(kind.name, systemImage: kind == current.kind ? "checkmark" : Self.symbol(kind))
                         }
@@ -58,7 +59,7 @@ struct AskBrainMenu: View {
             } else {
                 HStack(spacing: 4) {
                     Image(systemName: Self.symbol(current.kind))
-                    Text(short ? BrainRouting.shortLabel(current, in: vault) : name).lineLimit(1)
+                    Text(short ? (isChosen ? SizeWords.name(current.kind) : BrainRouting.shortLabel(current, in: vault)) : name).lineLimit(1)
                     Image(systemName: "chevron.up.chevron.down").font(.caption2)
                 }
                 .font(.footnote.weight(.medium))
@@ -77,7 +78,7 @@ struct AskBrainMenu: View {
         .accessibilityIdentifier("ask-brain")
         .confirmationDialog("Start a new conversation?", isPresented: Binding(get: { switching != nil }, set: { if !$0 { switching = nil } }),
                             titleVisibility: .visible, presenting: switching) { choice in
-            Button("Start with \(BrainRouting.label(choice, in: model.vault))") { model.setBrain(choice, for: .ask) }
+            Button(choice == Self.forMe(choice.kind) ? "Start with \(choice.kind.name)" : "Start with \(BrainRouting.label(choice, in: model.vault))") { apply(choice) }
         } message: { _ in
             Text("Nothing said in this one goes to the other AI.")
         }
@@ -108,7 +109,7 @@ struct AskBrainMenu: View {
     }
 
     private func picker(_ choices: [BrainChoice], title: String, words: @escaping (BrainChoice) -> String) -> some View {
-        Picker(title, selection: Binding(get: { current }, set: choose)) {
+        Picker(title, selection: Binding(get: { shown }, set: choose)) {
             ForEach(choices, id: \.self) { Text(words($0)).tag($0) }
         }
         .pickerStyle(.inline)
@@ -116,10 +117,33 @@ struct AskBrainMenu: View {
     }
 
     private func choose(_ choice: BrainChoice) {
-        guard choice != current else { return }
+        guard choice != shown else { return }
+        // The same company with its model chosen for you: nothing said goes anywhere new, so the conversation carries on.
+        if choice == Self.forMe(current.kind) { return model.setChoosing(true, for: choice.kind) }
+        // Back to the model it was, by name.
+        if choice == current { return model.setChoosing(false, for: choice.kind) }
         // A brain never sees what was said to another, so a change starts a new conversation.
-        if model.exchanges.isEmpty { model.setBrain(choice, for: .ask) } else { switching = choice }
+        if model.exchanges.isEmpty { apply(choice) } else { switching = choice }
     }
+
+    private func apply(_ choice: BrainChoice) {
+        if choice.kind.usesYourKey { model.setChoosing(choice == Self.forMe(choice.kind), for: choice.kind) }
+        guard choice == Self.forMe(choice.kind) else { return model.setBrain(choice, for: .ask) }
+        // The model it goes by when a size isn't to be had: the first offered, as before.
+        model.setBrain(BrainChoice(kind: choice.kind, model: BrainRouting.models(for: choice.kind, in: model.vault).first), for: .ask)
+    }
+
+    /// What is ticked: the brain and model in use, or the row for having the model chosen.
+    private var shown: BrainChoice { model.choosesModel(current.kind) ? Self.forMe(current.kind) : current }
+
+    /// A company's models, with having one chosen first where there is a key to choose with.
+    private static func rows(_ models: [String], of kind: BrainKind) -> [BrainChoice] {
+        let named = models.map { BrainChoice(kind: kind, model: $0) }
+        return kind.usesYourKey ? [forMe(kind)] + named : named
+    }
+
+    /// The row for it among a company's models, by the words it shows.
+    private static func forMe(_ kind: BrainKind) -> BrainChoice { BrainChoice(kind: kind, model: "Choose for me") }
 
     private static func symbol(_ kind: BrainKind) -> String {
         switch kind {

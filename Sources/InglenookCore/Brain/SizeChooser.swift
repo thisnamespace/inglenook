@@ -78,13 +78,17 @@ public struct SizeAsk: Sendable, Equatable {
     public var earlierLetters: Int
     public var earlierTurns: Int
     public var hasPicture: Bool
+    /// False for words Siri or a Shortcut handed over or that were pasted: "think hard" in those is not the person's to pay for.
+    public var isOwnWords: Bool
 
-    public init(_ words: String, feature: BrainFeature = .ask, earlierLetters: Int = 0, earlierTurns: Int = 0, hasPicture: Bool = false) {
+    public init(_ words: String, feature: BrainFeature = .ask, earlierLetters: Int = 0, earlierTurns: Int = 0, hasPicture: Bool = false,
+                isOwnWords: Bool = true) {
         self.words = words
         self.feature = feature
         self.earlierLetters = earlierLetters
         self.earlierTurns = earlierTurns
         self.hasPicture = hasPicture
+        self.isOwnWords = isOwnWords
     }
 }
 
@@ -120,7 +124,7 @@ public enum SizeChooser {
             guess.size = max(guess.size, .middle)
         }
         // What they said about how hard to think comes last, so it wins.
-        if let asked = askedFor(ask.words) {
+        if ask.isOwnWords, let asked = askedFor(ask.words) {
             guess.size = asked
             guess.isSure = true
             guess.wasAsked = true

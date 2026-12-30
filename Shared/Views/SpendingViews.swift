@@ -114,6 +114,7 @@ private struct KeySpending: View {
             }
             .lookRows()
         } else {
+            SavedByChoosingSection(kind: kind, from: from, before: before)
             features(costs.byFeature(kind, from: from, before: before))
             days(costs.byDay(kind, from: from, before: before), share: standing.share)
             models(costs.byModel(kind, from: from, before: before), today: standing.today)

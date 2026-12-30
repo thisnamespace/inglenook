@@ -145,6 +145,14 @@ public enum SizeWords {
         return words.hasPrefix(company) && words.count > company.count ? String(words.dropFirst(company.count)) : words
     }
 
+    /// On "What was sent": which model was chosen and what for. Nil when the person asked for that one themselves.
+    public static func chose(_ one: SizedBrain) -> String? {
+        guard !one.isPicked, let model = badge(one.settings.model, one.settings.kind) else { return nil }
+        if one.settings.model == one.own.model { return "Inglenook stayed with \(model), the model you chose." }
+        let what = one.job == .other ? "" : " It took this for \(one.job.name.lowercased())."
+        return "Inglenook chose \(model) for you.\(what) The same words would have gone to the model you chose."
+    }
+
     /// What a stronger try will probably cost, or nil when it is a penny or two or can't be told.
     /// - Parameter usage: what the answer before it used. The same question reads about as much again, and a stronger model writes more.
     public static func probably(_ usage: AnswerUsage, with price: ModelPrice) -> Int? {

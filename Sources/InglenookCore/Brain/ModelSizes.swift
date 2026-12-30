@@ -167,12 +167,13 @@ public struct ModelSizing: Codable, Sendable, Equatable {
 
     // MARK: What it saved
 
-    /// - Parameter instead: what the person's own model would have cost for the same words read and written.
+    /// - Parameter instead: what the person's own model would have cost for the same words read and written. Nil for a second
+    ///   go with a stronger one, and for a small one's try that came to nothing, which count against the saving in full.
     /// - Parameter spent: what the turn really cost, a small model that handed it up included.
-    public mutating func noteCost(_ kind: BrainKind, instead: Int, spent: Int, on day: CostDay) {
+    public mutating func noteCost(_ kind: BrainKind, instead: Int?, spent: Int, on day: CostDay) {
         guard kind.usesYourKey else { return }
         let had = savings[kind.rawValue]?[day.key] ?? SizeSaving()
-        savings[kind.rawValue, default: [:]][day.key] = had + SizeSaving(amount: instead - spent, answers: 1)
+        savings[kind.rawValue, default: [:]][day.key] = had + SizeSaving(amount: (instead ?? 0) - spent, answers: instead == nil ? 0 : 1)
         let oldest = day.adding(-(Self.savingDays - 1)).key
         savings = savings.mapValues { days in days.filter { $0.key >= oldest } }
     }
@@ -223,12 +224,15 @@ public struct SizedBrain: Sendable, Equatable {
     public var own: BrainSettings
     public var size: ModelSize
     public var job: JobKind
+    /// The person asked for this one themselves, with Try a stronger model.
+    public var isPicked: Bool
 
-    public init(settings: BrainSettings, own: BrainSettings, size: ModelSize, job: JobKind) {
+    public init(settings: BrainSettings, own: BrainSettings, size: ModelSize, job: JobKind, isPicked: Bool = false) {
         self.settings = settings
         self.own = own
         self.size = size
         self.job = job
+        self.isPicked = isPicked
     }
 }
 
@@ -256,6 +260,14 @@ extension Vault {
         return SizedBrain(settings: settings, own: own, size: size, job: job)
     }
 
+    /// Which size a model the person tapped is, or nil when it isn't one of the three or nothing is chosen for this feature.
+    public func sized(tapped settings: BrainSettings, _ job: JobKind, for feature: BrainFeature) -> SizedBrain? {
+        let own = brain(for: feature)
+        guard isSized(feature), settings.kind == own.kind,
+              let size = ModelSize.allCases.last(where: { sizedModel($0, own.kind) == settings.model }) else { return nil }
+        return SizedBrain(settings: settings, own: own, size: size, job: job, isPicked: true)
+    }
+
     /// The next size up from an answer, when there is one and it is a different model.
     public func stronger(than one: SizedBrain) -> SizedBrain? {
         guard sizing.isOn(one.own.kind) else { return nil }
@@ -264,7 +276,7 @@ extension Vault {
             if let model = sizedModel(next, one.own.kind), model != one.settings.model {
                 var settings = one.own
                 settings.model = model
-                return SizedBrain(settings: settings, own: one.own, size: next, job: one.job)
+                return SizedBrain(settings: settings, own: one.own, size: next, job: one.job, isPicked: one.isPicked)
             }
             size = next
         }
