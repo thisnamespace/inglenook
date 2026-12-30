@@ -87,10 +87,10 @@ struct MailTests {
 
     // MARK: Cloud brains and the Mac connector
 
-    @Test func gmailIsOffByDefaultAndNotYetBuilt() {
+    @Test func gmailIsOffByDefaultAndShowsNoCloudBrainAnything() {
         let manifest = ConnectorManifest.manifest(for: .gmail)
         #expect(Vault.fresh.policy.grant(for: .gmail) == .off)
-        #expect(manifest.status == .planned)
+        #expect(manifest.status == .ready)
         #expect(manifest.maxCloudVisibility == CloudVisibility.none)
         #expect(manifest.ownKeyMaxCloudVisibility == CloudVisibility.none)
     }

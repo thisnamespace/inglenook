@@ -27,6 +27,9 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.4.0"
     CURRENT_PROJECT_VERSION: "1"
+    # Google's id for the iOS sign-in client, for Gmail. Empty unless Config/Local.xcconfig, which git
+    # ignores, gives one: then Settings says Gmail is not set up in this build, and nothing can sign in.
+    INGLENOOK_GMAIL_CLIENT_ID: $(inherited)
     # Apple's Enhanced Security: pointer authentication (arm64e), typed allocators, stack zeroing
     # and the security warnings, for every target. The runtime half is the hardened-process
     # entitlements on the two apps below.
@@ -89,6 +92,9 @@ targets:
         # Only standard encryption (CryptoKit, HTTPS), which is exempt, so App Store Connect
         # needn't ask the export compliance question for each build.
         ITSAppUsesNonExemptEncryption: false
+        # Empty in a build with no Google client id. The sign-in's address is this id reversed, which Apple's
+        # sign-in sheet takes by itself, so no URL scheme is registered.
+        InglenookGmailClientID: $(INGLENOOK_GMAIL_CLIENT_ID)
         # XcodeGen writes a fixed "1" otherwise, so scripts/testflight.sh could not raise the build number.
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -275,6 +281,9 @@ targets:
         # Only standard encryption (CryptoKit, HTTPS), which is exempt, so App Store Connect
         # needn't ask the export compliance question for each build.
         ITSAppUsesNonExemptEncryption: false
+        # Empty in a build with no Google client id. The sign-in's address is this id reversed, which Apple's
+        # sign-in sheet takes by itself, so no URL scheme is registered.
+        InglenookGmailClientID: $(INGLENOOK_GMAIL_CLIENT_ID)
         # XcodeGen writes a fixed "1" otherwise, so scripts/testflight.sh could not raise the build number.
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)

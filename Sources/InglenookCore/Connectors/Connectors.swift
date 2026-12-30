@@ -149,10 +149,13 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             leavesDeviceThrough: "Shortcuts"),
         ConnectorManifest(
             id: .gmail, name: "Gmail",
-            reads: "Messages matching a search over the last 30 days",
-            writes: "Archive and label, in batches you approve",
+            reads: "In the last 30 days of your inbox: emails from senders you list, or with words such as \"school trip\", to find dates. For Clean up, only who sent each one and its mailing list. Read when you open Inglenook, never kept",
+            writes: "At Read and write: archives newsletters you choose, under a label, in batches you approve, with Undo. Never deletes, and never sends an email",
+            // `MailCleanUp` and `GoogleOAuth` make every request. A one-click unsubscribe goes to the
+            // sender's own address, after a sheet naming it, with an allowance for that one request
+            // (`OneOffAllowance`). No mail leaves the device for a brain.
             hosts: ["gmail.googleapis.com", "oauth2.googleapis.com", "accounts.google.com"],
-            userSuppliedHost: false, status: .planned, maxCloudVisibility: .none),
+            userSuppliedHost: false, status: .ready, maxCloudVisibility: .none),
         ConnectorManifest(
             id: .homeAssistant, name: "Home Assistant",
             reads: "The names of your to-do lists, and the open items on the one you pick in Settings, Meals, Add by voice",

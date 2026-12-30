@@ -2,3 +2,6 @@
 // To find it: pick your team once in Xcode (target Inglenook, Signing & Capabilities),
 // then run scripts/setup-mac.sh, which reads the ID from the project and saves it.
 DEVELOPMENT_TEAM = ABCDE12345
+// For Gmail: the client id of your own iOS client in Google Cloud. README.md, Email, has the steps.
+// Leave it out and Gmail says "Not set up in this build".
+// INGLENOOK_GMAIL_CLIENT_ID = 

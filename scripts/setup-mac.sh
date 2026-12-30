@@ -65,7 +65,11 @@ if [ -z "$team" ] && [ ! -f "$local_config" ] && [ -f "$project_file" ]; then
   [ -z "$team" ] || echo "Found the team you picked in Xcode: $team."
 fi
 if [ -n "$team" ]; then
+  # Anything else in the file, such as Google's client id for Gmail, is kept.
+  others=""
+  [ ! -f "$local_config" ] || others="$(grep -Ev '^(DEVELOPMENT_TEAM|// Written by scripts/setup-mac.sh)' "$local_config" || true)"
   printf '// Written by scripts/setup-mac.sh. Not committed.\nDEVELOPMENT_TEAM = %s\n' "$team" > "$local_config"
+  [ -z "$others" ] || printf '%s\n' "$others" >> "$local_config"
   echo "Saved your team to $local_config."
 fi
 

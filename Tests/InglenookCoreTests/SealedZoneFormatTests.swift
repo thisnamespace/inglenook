@@ -104,6 +104,8 @@ import Testing
         var vault = Vault()
         vault.setBrainKey("sk-test-canary", for: .claude)
         vault.homeAssistantToken = "ha-token-canary"
+        _ = vault.mail.signIn(GoogleTokens(accessToken: "google-access-canary", refreshToken: "google-refresh-canary", expiresAt: .distantFuture,
+                                           grantedScopes: [GoogleOAuth.readScope]))
         vault.record(EgressRecord(host: "api.example.invalid", purpose: "canary-sent-line", sources: [.memory], bytesSent: 12))
         vault.captureInboxKey = Data("capture-key-canary".utf8)
         vault.localConnectorEnabled = true
@@ -118,7 +120,7 @@ import Testing
     @Test func nothingThatBelongsToThisDeviceTravels() throws {
         let records = try Self.fullVault().ownDeviceRecords()
         let all = records.values.map { String(decoding: $0, as: UTF8.self) }.joined(separator: "\n")
-        for canary in ["sk-test-canary", "ha-token-canary", "canary-sent-line", "Y2FwdHVyZS1rZXktY2FuYXJ5", "deviceKeyRaw", "replica"] {
+        for canary in ["sk-test-canary", "ha-token-canary", "google-refresh-canary", "google-access-canary", "canary-sent-line", "Y2FwdHVyZS1rZXktY2FuYXJ5", "deviceKeyRaw", "replica"] {
             #expect(!all.contains(canary), "\(canary) left the device")
         }
         #expect(all.contains("Ottilie swims on Tuesdays"))
@@ -130,7 +132,9 @@ import Testing
                                   // Money kept by the month, and what guards it.
                                   "moneyMonths", "statementReminder", "moneyLock",
                                   // How this device's home is arranged.
-                                  "homeLayout"]
+                                  "homeLayout",
+                                  // Google's sign-in, and which emails were dealt with here.
+                                  "mail", "handledMailIDs"]
         #expect(never.isDisjoint(with: OwnDeviceSection.allCases.map(\.rawValue)))
     }
 

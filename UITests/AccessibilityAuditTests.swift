@@ -1813,6 +1813,40 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Email (30 Dec 2026), from the pretend mailbox (`MailSeed`): dates waiting and none, newsletters and none,
+    /// signed out by Google, and Gmail's own screen in each state, at both sizes.
+    @MainActor
+    func testMailPassesTheAudit() throws {
+        var findings: [String] = []
+        for (screen, kind, name) in [("maildates", "", "Dates in email"), ("maildates", "empty", "Dates in email, none"),
+                                     ("maildates", "ended", "Dates in email, signed out"), ("mailcleanup", "readwrite", "Clean up email"),
+                                     ("mailcleanup", "", "Clean up email, read only"), ("mailcleanup", "empty", "Clean up email, none"),
+                                     ("gmail", "readwrite", "Gmail"), ("gmail", "off", "Gmail, off"), ("knows", "", "What Inglenook knows, with email")] {
+            for large in [false, true] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-InglenookUITestMode", "-InglenookOpenSettings", screen, "-InglenookSeedMail"] + (kind.isEmpty ? [] : [kind])
+                    + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+                app.launch()
+                settle(app)
+                if !app.tab("Settings").isSelected { open("Settings", in: app) }
+                closeSidebarOverContent(app)
+                settle(app)
+                try auditAtLargeText(app, name + (large ? ", large text" : ""), into: &findings)
+                app.swipeUp()
+                settle(app)
+                try auditAtLargeText(app, name + ", further down" + (large ? ", large text" : ""), into: &findings)
+                app.terminate()
+            }
+        }
+        // A build with no client id, which is every build but the owner's.
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-InglenookOpenSettings", "gmail"]
+        app.launch()
+        settle(app)
+        try auditAtLargeText(app, "Gmail, not set up", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// The home screen's day (29 Dec 2026), with a full day, at both sizes.
     @MainActor
     func testHomeDayPassesTheAudit() throws {

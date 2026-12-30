@@ -217,6 +217,12 @@ public struct AccessPolicy: Codable, Sendable, Hashable {
         grant.cloudVisibility = min(grant.cloudVisibility, manifest.ownKeyMaxCloudVisibility)
         // "Allow and tell me" is only kept on actions that may have it (rule 4). Unknown ids are dropped.
         for (tool, choice) in grant.approvals {
+            // Archiving email is Clean up's own button and no brain's tool, so it has a choice and no
+            // descriptor. It always asks (`MailCleanUp.archiveTool`).
+            if tool == MailCleanUp.archiveTool, connector == .gmail {
+                if choice == .allowAndTell { grant.approvals[tool] = .ask }
+                continue
+            }
             guard let descriptor = ToolDescriptor.descriptor(tool), descriptor.connector == connector else {
                 grant.approvals[tool] = nil
                 continue

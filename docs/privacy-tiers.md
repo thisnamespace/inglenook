@@ -48,7 +48,7 @@ The three providers differ in what they keep:
 | Apple Health: nutrition | Nothing. Inglenook's own code shows the figures; no brain is given them | Nothing | Nothing |
 | Apple Health: steps, and standing | The last 7 days' counts and your step goal, only for a question about them | Nothing | Nothing |
 | Apple Health: activity, and weight | This week's and last week's totals beside your targets, and the weight trend in words, only for a question in Ask about them | Nothing | Nothing |
-| Gmail (planned) | Messages from the last 30 days, read on the device | Nothing | Nothing |
+| Gmail | One email at a time from the last 30 days, to find a date in it. No question in the conversation is shown an email | Nothing | Nothing |
 | Messages, Mail, Invites, Shortcuts | Read nothing | Nothing | Nothing |
 
 ### Always true, whatever you choose

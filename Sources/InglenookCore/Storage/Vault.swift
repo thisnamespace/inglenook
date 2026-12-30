@@ -54,6 +54,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Ids of emails the user has added from or skipped, newest first, so they aren't offered again.
     /// The only thing from mail the vault keeps: never a sender, subject, snippet or draft (rule 6).
     public private(set) var handledMailIDs: [String]
+    /// The Gmail sign-in and the senders to look out for (`MailAccount`). Empty until the user signs in, and
+    /// listed in Settings, Connections, Gmail (rule 6). The sign-in belongs to this device.
+    public var mail: MailAccount = .none
     /// Which nudges to send, worded at the briefing level. All off by default.
     public var nudges: NudgeSettings
     /// Opaque keys of nudges already sent, so none repeats. No titles or names.
@@ -272,6 +275,7 @@ public struct Vault: Codable, Sendable, Equatable {
         case app, webSearch, collections, gifts, onlyMe, conversations, madeByAI, visitors
         case family, ownDevices, eventOwnersMissing, seenHere, movement
         case moneyMonths, statementReminder, homeLayout, foodLog, healthPlan, stickers
+        case mail
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -299,6 +303,7 @@ public struct Vault: Codable, Sendable, Equatable {
         readAnswersAloud = try c.decodeIfPresent(Bool.self, forKey: .readAnswersAloud) ?? false
         voice = try c.decodeIfPresent(VoiceSettings.self, forKey: .voice) ?? .automatic
         handledMailIDs = try c.decodeIfPresent([String].self, forKey: .handledMailIDs) ?? []
+        mail = (try? c.decodeIfPresent(MailAccount.self, forKey: .mail)) ?? .none
         nudges = try c.decodeIfPresent(NudgeSettings.self, forKey: .nudges) ?? .off
         nudgeHistory = try c.decodeIfPresent(NudgeHistory.self, forKey: .nudgeHistory) ?? .empty
         removeLocationWhenSharing = try c.decodeIfPresent(Bool.self, forKey: .removeLocationWhenSharing) ?? true
@@ -538,6 +543,7 @@ public struct Vault: Codable, Sendable, Equatable {
         copy.profiles.owner = nil
         copy.brainKeys = [:]
         copy.homeAssistantToken = ""
+        copy.mail = mail.forAnotherDevice
         copy.ledger = []
         copy.ledgerClearedAt = nil
         copy.lastEncryptedCopyAt = nil
@@ -584,6 +590,7 @@ public struct Vault: Codable, Sendable, Equatable {
         // This device's token goes only to the address it was given for, never to one a copy names.
         next.homeAssistantToken = homeAssistantToken
         if !homeAssistantToken.isEmpty { next.homeAssistantHost = homeAssistantHost }
+        next.mail = mail.restoring(copy.mail)
         next.ledger = ledger
         next.ledgerClearedAt = ledgerClearedAt
         next.lastEncryptedCopyAt = lastEncryptedCopyAt
@@ -662,6 +669,9 @@ public struct Vault: Codable, Sendable, Equatable {
     }
 
     public func isMailHandled(_ messageID: String) -> Bool { handledMailIDs.contains(messageID) }
+
+    /// Clear in What Inglenook knows, and signing out: those emails may be offered again.
+    public mutating func forgetHandledMail() { handledMailIDs = [] }
 }
 
 public enum VaultError: Error, Equatable, Sendable {

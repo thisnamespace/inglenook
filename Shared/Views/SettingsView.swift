@@ -28,7 +28,7 @@ struct ConnectionsView: View {
             switch self {
             case .apple: "Read on this device, through iOS. Messages, Mail, Event invites and Shortcuts only hand over something for you to send."
             case .own: "Kept in Inglenook's vault on this device."
-            case .beyond: "Each reaches one place and sends only what its screen says: your own Home Assistant, Open Food Facts, Apple Maps, or the AI you chose."
+            case .beyond: "Each reaches one place and sends only what its screen says: your own Home Assistant, Gmail, Open Food Facts, Apple Maps, or the AI you chose."
             case .later: "Planned for a later version. Nothing is read or sent."
             }
         }
@@ -77,6 +77,8 @@ struct ConnectionsView: View {
         if manifest.id == .webSearch { return model.vault.webSearchOn ? "On" : "Off" }
         if manifest.id == .newStickers { return model.vault.newStickersOn ? "On" : "Off" }
         if manifest.id == .placeSorting { return model.vault.placeSortingOn ? "On" : "Off" }
+        // Not set up in this build, or signed out by Google.
+        if manifest.id == .gmail, let value = model.mailState.rowValue { return value }
         return manifest.label(for: model.vault.policy.grant(for: manifest.id).access)
     }
 
@@ -907,7 +909,8 @@ struct ConnectorView: View {
     // Several statements before the view: without @ViewBuilder the property has no single return.
     @ViewBuilder private var standard: some View {
         let grant = model.vault.policy.grant(for: manifest.id)
-        let ready = manifest.isSwitchable
+        // Gmail can't be switched on in a build with no Google client id, or twice at once.
+        let ready = manifest.isSwitchable && (manifest.id != .gmail || (model.mailState != .notSetUp && !model.mail.signingIn))
         Form {
             Section {
                 Picker("Inglenook may", selection: Binding(
@@ -1016,6 +1019,8 @@ struct ConnectorView: View {
                 }
                 .lookRows()
             }
+
+            if manifest.id == .gmail { MailSourceSections() }
 
             if manifest.id == .health {
                 HealthSourceSection()
@@ -1541,6 +1546,7 @@ struct KnowsView: View {
             MovementKnownSection()
             HomeLayoutKnownSection()
             FoodPhotosKnownSection()
+            MailKnownSection()
             HealthPlanKnownSection()
             StickersKnownSection()
 

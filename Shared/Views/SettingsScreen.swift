@@ -14,7 +14,7 @@ import SwiftUI
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
 /// - screens opened from elsewhere, for the design review's shots: `bills`, `months` (with "-InglenookSeedMonths"), `stars`, `starshistory`,
 ///   `chores` (Pip's), `daysout`, `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
-///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`. Use with "-InglenookSeedBoard" and
+///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `maildates` and `mailcleanup` (with "-InglenookSeedMail"). Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 enum SettingsScreen: Hashable {
     case brain, connections, skills
@@ -25,6 +25,8 @@ enum SettingsScreen: Hashable {
     case bills, stars, starsHistory, chores, daysOut, outings, noticed, visitors, visitor, gifts, giftPerson, collections, collection, collectionItem, collectionLookUp, onlyMe, shield, webSearch, mealWeek, look, shopping, devices, family, months, editHome, healthPlan
     /// Pip's, with "-InglenookSeedStickers" (`StickerSeed`).
     case stickers, stickerSheet, stickersChosen
+    /// With "-InglenookSeedMail" (`MailSeed`).
+    case mailDates, mailCleanUp
     /// Where you could save, with "-InglenookSeedBills" and "-InglenookSeedMonths".
     case savings
 
@@ -52,6 +54,8 @@ enum SettingsScreen: Hashable {
         case "bills": self = .bills
         case "months": self = .months
         case "savings": self = .savings
+        case "maildates": self = .mailDates
+        case "mailcleanup": self = .mailCleanUp
         case "stars": self = .stars
         case "starshistory": self = .starsHistory
         case "stickers": self = .stickers
@@ -129,6 +133,8 @@ enum SettingsScreen: Hashable {
         case .bills: BillsView()
         case .months: MoneyMonthsView()
         case .savings: MoneySavingsView()
+        case .mailDates: MailDatesView()
+        case .mailCleanUp: MailCleanUpView()
         case .stars: StarsSettingsView()
         case .starsHistory: StarsHistoryView()
         case .stickers: ChildStickersView(person: "Pip")
