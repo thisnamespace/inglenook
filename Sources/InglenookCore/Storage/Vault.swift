@@ -493,6 +493,7 @@ public struct Vault: Codable, Sendable, Equatable {
     /// How a send that was logged as it went ended. Nil outcome: the network guard stopped it, so
     /// nothing left the device and its line goes. A line already gone, cleared or pushed out, is left so.
     public mutating func finishSend(_ id: UUID, outcome: SendOutcome?, bytesSent: Int? = nil, searches: [String]? = nil) {
+        if finishTallied(id, outcome: outcome) { return }
         guard let index = ledger.firstIndex(where: { $0.id == id }) else { return }
         guard let outcome else {
             ledger.remove(at: index)

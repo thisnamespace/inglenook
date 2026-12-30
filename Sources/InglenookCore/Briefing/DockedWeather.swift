@@ -48,7 +48,6 @@ public enum WeatherAccuracy: String, Codable, Sendable, CaseIterable, Identifiab
 
 /// One request to Apple Weather made while the Board was up. When, and how it ended: never what for or where.
 public struct DockedWeatherRequest: Codable, Sendable, Equatable, Identifiable {
-    /// Its line's id in the Sent log, so it is written there once however often it is handed over.
     public var id: UUID
     public var at: Date
     public var outcome: SendOutcome
@@ -58,18 +57,15 @@ public struct DockedWeatherRequest: Codable, Sendable, Equatable, Identifiable {
         self.at = at
         self.outcome = outcome
     }
-
-    /// The line in the Sent log.
-    public var record: EgressRecord {
-        EgressRecord(id: id, date: at, host: ConnectorManifest.appleWeatherDestination, purpose: "The weather on the docked Board",
-                     sources: [.weather], bytesSent: 0, outcome: outcome)
-    }
 }
 
 extension LockScreenDocked {
     /// The wait after a request that failed, doubled each time up to an hour: soon enough to notice the network
     /// coming back, and not one every minute through a night without it.
     static let firstRetry: TimeInterval = 5 * 60
+    /// How many of the latest requests are kept one by one, for when to ask next. Those before are counted by
+    /// day, so the file stays small however long the Board is up.
+    static let keptWhole = 12
 
     /// Whether to ask Apple Weather now: an hour after the last answer, or sooner after a failure. Never with
     /// no area, which is how Weather being off is kept.
@@ -92,11 +88,10 @@ extension LockScreenDocked {
     }
 
     /// Notes a request before it goes. Returns its id, for `endRequest`.
-    public mutating func beginRequest(at now: Date) -> UUID {
+    public mutating func beginRequest(at now: Date, calendar: Calendar = .current) -> UUID {
         let request = DockedWeatherRequest(at: now)
         requests.append(request)
-        // The Sent log holds no more lines than this.
-        if requests.count > Vault.maxLedgerRecords { requests.removeFirst(requests.count - Vault.maxLedgerRecords) }
+        while requests.count > Self.keptWhole { Self.count(requests.removeFirst(), in: &tallies, calendar: calendar) }
         return request.id
     }
 
@@ -107,13 +102,29 @@ extension LockScreenDocked {
         requests[index].outcome = outcome
         return true
     }
-}
 
-extension Vault {
-    /// The Sent log's lines for the weather asked for while the Board was up, oldest first. One already there
-    /// is passed over, as when Inglenook stopped between writing them and clearing the file.
-    public mutating func record(_ requests: [DockedWeatherRequest]) {
-        let logged = Set(ledger.map(\.id))
-        for request in requests where !logged.contains(request.id) { record(request.record) }
+    /// Every request since the Board went up, counted by day, for the Sent log. Each is in one tally, once.
+    public func dailyTallies(calendar: Calendar) -> [SendTally] {
+        var all = tallies
+        for request in requests { Self.count(request, in: &all, calendar: calendar) }
+        // Only the latest can still be waiting: one is asked at a time. An earlier one was cut off.
+        if let last = requests.last, last.outcome == .sending, let index = all.indices.last {
+            all[index].unanswered -= 1
+            all[index].waiting = last.id
+        }
+        return all
+    }
+
+    private static func count(_ request: DockedWeatherRequest, in tallies: inout [SendTally], calendar: Calendar) {
+        let missed = request.outcome == .answered ? 0 : 1
+        guard let index = tallies.indices.last, calendar.isDate(tallies[index].first, inSameDayAs: request.at) else {
+            tallies.append(SendTally(id: request.id, first: request.at, last: request.at, count: 1, unanswered: missed))
+            return
+        }
+        // Either way round, in case the clock was put back.
+        tallies[index].first = min(tallies[index].first, request.at)
+        tallies[index].last = max(tallies[index].last, request.at)
+        tallies[index].count += 1
+        tallies[index].unanswered += missed
     }
 }

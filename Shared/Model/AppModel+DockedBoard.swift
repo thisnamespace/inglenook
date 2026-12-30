@@ -14,10 +14,10 @@ extension AppModel {
     func dockedBoardEnded() {
         guard let up = docked else { return }
         docked = nil
-        // The weather asked for while it was up goes into the Sent log, and is saved before the file that held
-        // it is cleared. Stopped in between, the next unlock writes no line twice.
+        // The weather asked for while it was up goes into the Sent log, a line for each day, and is saved before
+        // the file that held it is cleared. Stopped in between, the next unlock counts nothing twice.
         if !up.requests.isEmpty {
-            update { $0.record(up.requests) }
+            update { $0.recordDockedWeather(up, calendar: .current) }
             saveNow()
         }
         guard !isUITest else { return }

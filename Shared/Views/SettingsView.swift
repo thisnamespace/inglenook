@@ -1810,11 +1810,17 @@ struct LedgerView: View {
                                 .foregroundStyle(Brand.inkMuted)
                             // Written before it went, then how it ended.
                             Text(SendLog.outcomeText(record)).font(.footnote)
+                            // A day's sends on one line: how many, and the first and the last.
+                            if let times = SendLog.timesText(record, time: { $0.formatted(.dateTime.hour().minute()) }) {
+                                Text(times).font(.footnote)
+                            }
                             // A web search, word for word, kept for 30 days.
                             ForEach(record.searches ?? [], id: \.self) { search in
                                 Text("Searched: \u{201C}\(search)\u{201D}").font(.footnote)
                             }
-                            Text(record.date, format: .dateTime).font(.footnote).foregroundStyle(Brand.inkMuted)
+                            if record.tallies == nil {
+                                Text(record.date, format: .dateTime).font(.footnote).foregroundStyle(Brand.inkMuted)
+                            }
                         }
                         .accessibilityElement(children: .combine)
                     }

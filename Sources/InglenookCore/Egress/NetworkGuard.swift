@@ -65,6 +65,8 @@ public struct EgressRecord: Codable, Sendable, Hashable, Identifiable {
     public var sentText: String?
     /// Web search only: what the shield took out.
     public var removed: [ShieldDetail]?
+    /// For a line that stands for a day's sends of one kind, not one send: `date` is then the last of them.
+    public var tallies: [SendTally]?
 
     public init(id: UUID = UUID(), date: Date = Date(), host: String, purpose: String, sources: [ConnectorID], bytesSent: Int,
                 outcome: SendOutcome = .answered, searches: [String]? = nil,
@@ -81,7 +83,7 @@ public struct EgressRecord: Codable, Sendable, Hashable, Identifiable {
         self.removed = removed
     }
 
-    enum CodingKeys: String, CodingKey { case id, date, host, purpose, sources, bytesSent, outcome, searches, sentText, removed }
+    enum CodingKeys: String, CodingKey { case id, date, host, purpose, sources, bytesSent, outcome, searches, sentText, removed, tallies }
 
     /// A line written before sends had an outcome was written once the answer came, so it was answered.
     public init(from decoder: Decoder) throws {
@@ -97,6 +99,7 @@ public struct EgressRecord: Codable, Sendable, Hashable, Identifiable {
         sentText = try? c.decodeIfPresent(String.self, forKey: .sentText)
         // A kind from a newer build is dropped, not the line.
         removed = (try? c.decodeIfPresent([Lenient<ShieldDetail>].self, forKey: .removed))?.compactMap(\.value)
+        tallies = try? c.decodeIfPresent([SendTally].self, forKey: .tallies)
     }
 
     /// True once the kept text is too old to keep.

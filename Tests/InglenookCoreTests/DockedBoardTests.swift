@@ -278,11 +278,11 @@ struct DockedBoardTests {
         #expect(days.count == DockedForecast.mostDays)
         for day in days { #expect(Set(day.keys) == ["day", "symbol", "words", "high", "low", "rainChance"]) }
         // The Board still comes back from a file from before the forecast, or with one this build can't read.
-        for extra in ["", #","forecast":"later""#, #","area":{"latitude":"north"},"requests":[{"at":0},7]"#] {
+        for extra in ["", #","forecast":"later""#, #","area":{"latitude":"north"},"requests":[{"at":0},7],"tallies":["x"]"#] {
             let old = Data((#"{"screen":{},"since":0"# + extra + "}").utf8)
             let read = try JSONDecoder().decode(LockScreenDocked.self, from: old)
             #expect(read.forecast == nil && read.screen == .standard)
-            #expect(read.area == nil && read.requests.isEmpty)
+            #expect(read.area == nil && read.requests.isEmpty && read.tallies.isEmpty)
         }
     }
 
@@ -407,39 +407,76 @@ struct DockedBoardTests {
         #expect(!up.weatherIsDue(at: after(at + 59)))
     }
 
-    @Test func eachRequestReachesTheSentLogOnceAndNeverTwice() throws {
+    static func hours(_ count: Double) -> Date { now.addingTimeInterval(count * 3_600) }
+    static func times(_ line: EgressRecord) -> String? { SendLog.timesText(line) { BriefingBuilder.time($0, utc) } }
+
+    /// Put up at 16:35 on the first day: 8 requests that day, 24 on each of the next two and 1 on the fourth.
+    @Test func theSentLogGetsOneLineADayWithEveryRequestCountedOnce() throws {
         var up = Self.up()
-        let first = up.beginRequest(at: Self.now)
-        up.endRequest(first, .answered)
-        let second = up.beginRequest(at: Self.now.addingTimeInterval(3_600))
+        for hour in 0..<57 {
+            let id = up.beginRequest(at: Self.hours(Double(hour)), calendar: Self.utc)
+            up.endRequest(id, hour == 10 ? .failed : .answered)
+        }
+        // The file stays small: the latest one by one, the rest as a count for each day.
+        #expect(up.requests.count == LockScreenDocked.keptWhole && up.tallies.count == 3)
         // A restart: they come back from the file.
         let kept = try JSONDecoder().decode(LockScreenDocked.self, from: JSONEncoder().encode(up))
-        #expect(kept.requests == up.requests)
+        #expect(kept == up)
 
         var vault = Vault.fresh
-        vault.record(kept.requests)
-        // Handed over again, as when Inglenook stopped before the file was cleared.
-        vault.record(kept.requests)
-        #expect(vault.ledger.map(\.id) == [second, first])
-        #expect(vault.ledger.map(\.date) == [Self.now.addingTimeInterval(3_600), Self.now])
-        #expect(vault.ledger.allSatisfy { $0.host == "Apple Weather" && $0.sources == [.weather] && $0.sentText == nil })
-        // One that ends after the unlock changes its own line.
-        #expect(vault.ledger.map(\.outcome) == [.sending, .answered])
-        vault.finishSend(second, outcome: .failed)
-        #expect(vault.ledger.map(\.outcome) == [.failed, .answered])
-        var next = Self.up()
-        let known = next.endRequest(second, .answered)
-        #expect(!known)
+        vault.record(EgressRecord(date: Self.now, host: "api.anthropic.com", purpose: "Answering you", sources: [], bytesSent: 10))
+        vault.recordDockedWeather(kept, calendar: Self.utc)
+        // Handed over again, as when Inglenook stopped before the file was cleared, then once more after another
+        // request: nothing is counted twice.
+        vault.recordDockedWeather(kept, calendar: Self.utc)
+        var later = kept
+        let id = later.beginRequest(at: Self.hours(57), calendar: Self.utc)
+        later.endRequest(id, .answered)
+        vault.recordDockedWeather(later, calendar: Self.utc)
+
+        let lines = vault.ledger.filter { $0.tallies != nil }
+        #expect(vault.ledger.count == lines.count + 1)
+        #expect(lines.reversed().map(\.sends) == [8, 24, 24, 2])
+        #expect(lines.reversed().map(Self.times) == ["8 times between 16:35 and 23:35", "24 times between 00:35 and 23:35",
+                                                     "24 times between 00:35 and 23:35", "2 times between 00:35 and 01:35"])
+        #expect(lines.reversed().map { SendLog.outcomeText($0, now: Self.hours(60)) } == ["Answered", "1 of 24 got no answer", "Answered", "Answered"])
+        #expect(lines.allSatisfy { $0.host == "Apple Weather" && $0.sources == [.weather] && $0.sentText == nil })
+        // The log's own summary counts requests, not lines, and the lines are listed under their own days.
+        #expect(LedgerSummary.recent(vault.ledger, now: Self.hours(60)).sends == 59)
+        #expect(LedgerSummary.byDay(vault.ledger, calendar: Self.utc).map(\.records.count) == [1, 1, 1, 2])
+        #expect(try JSONDecoder().decode(Vault.self, from: JSONEncoder().encode(vault)).ledger == vault.ledger)
     }
 
-    @Test func leftUpForWeeksItKeepsNoMoreThanTheSentLogDoes() {
-        var up = Self.up()
-        for hour in 0..<(Vault.maxLedgerRecords + 5) {
-            let id = up.beginRequest(at: Self.now.addingTimeInterval(Double(hour) * 3_600))
+    @Test func putUpTwiceInADayItIsStillOneLine() {
+        var vault = Vault.fresh
+        for hour in [0.0, 2] {
+            var up = Self.up()
+            let id = up.beginRequest(at: Self.hours(hour), calendar: Self.utc)
             up.endRequest(id, .answered)
+            vault.recordDockedWeather(up, calendar: Self.utc)
         }
-        #expect(up.requests.count == Vault.maxLedgerRecords)
-        #expect(up.requests.first?.at == Self.now.addingTimeInterval(5 * 3_600))
+        #expect(vault.ledger.count == 1)
+        #expect(vault.ledger.first.flatMap(Self.times) == "2 times between 16:35 and 18:35")
+    }
+
+    @Test func oneStillWaitingAtTheUnlockSaysHowItEnded() {
+        var up = Self.up()
+        let first = up.beginRequest(at: Self.now, calendar: Self.utc)
+        var vault = Vault.fresh
+        vault.recordDockedWeather(up, calendar: Self.utc)
+        func ended(_ hours: Double = 0) -> String? { vault.ledger.first.map { SendLog.outcomeText($0, now: Self.hours(hours)) } }
+        #expect(vault.ledger.first.flatMap(Self.times) == "Once, at 16:35")
+        #expect(ended() == "Sent, waiting for the answer")
+        #expect(ended(1) == "No answer came back")
+        vault.finishSend(first, outcome: .answered)
+        #expect(ended(1) == "Answered")
+        // A second end for it changes nothing.
+        vault.finishSend(first, outcome: .failed)
+        #expect(ended(1) == "Answered" && vault.ledger.count == 1)
+        // Once unlocked, a new Board doesn't know it.
+        var next = Self.up()
+        let known = next.endRequest(first, .answered)
+        #expect(!known)
     }
 
     /// The app asks from one place, which only the docked Board's screen calls: not in the background, and not
@@ -477,7 +514,7 @@ struct DockedBoardTests {
         #expect(try JSONDecoder().decode(LockScreenSettings.self, from: data) == outside)
         let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let docked = try #require(json["docked"] as? [String: Any])
-        #expect(Set(docked.keys) == ["screen", "since", "requests"])
+        #expect(Set(docked.keys) == ["screen", "since", "requests", "tallies"])
         let screen = try #require(docked["screen"] as? [String: Any])
         #expect(Set(screen.keys) == ["awakeOnBattery", "dims", "dimFrom", "dimUntil", "weatherAccuracy"])
         // A file from before it, or one this build can't read, has no Board up.

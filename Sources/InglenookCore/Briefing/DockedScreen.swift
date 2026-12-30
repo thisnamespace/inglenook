@@ -97,8 +97,10 @@ public struct LockScreenDocked: Codable, Sendable, Equatable {
     /// Where the forecast is for, rounded to `screen.weatherAccuracy` and never finer. It has no name, and the
     /// Board never shows it. Nil with Weather off, and then nothing is asked for.
     public private(set) var area: GeoPoint?
-    /// The requests to Apple Weather since it was put up, oldest first, for the Sent log at the next unlock.
+    /// The latest requests to Apple Weather, oldest first, and those before them counted by day, for the Sent
+    /// log at the next unlock.
     public internal(set) var requests: [DockedWeatherRequest] = []
+    public internal(set) var tallies: [SendTally] = []
 
     /// - Parameter point: where the app's own forecast is for, which is rounded here and never kept.
     public init(screen: DockedScreen, since: Date, forecast: DockedForecast? = nil, point: GeoPoint? = nil) {
@@ -108,7 +110,7 @@ public struct LockScreenDocked: Codable, Sendable, Equatable {
         area = point.flatMap { screen.weatherAccuracy.area($0) }
     }
 
-    enum CodingKeys: String, CodingKey { case screen, since, forecast, area, requests }
+    enum CodingKeys: String, CodingKey { case screen, since, forecast, area, requests, tallies }
 
     /// A forecast, area or request this build can't read is left out, and the Board still comes back.
     public init(from decoder: Decoder) throws {
@@ -118,5 +120,6 @@ public struct LockScreenDocked: Codable, Sendable, Equatable {
         forecast = try? c.decodeIfPresent(DockedForecast.self, forKey: .forecast)
         area = try? c.decodeIfPresent(GeoPoint.self, forKey: .area)
         requests = ((try? c.decodeIfPresent([Lenient<DockedWeatherRequest>].self, forKey: .requests)) ?? []).compactMap(\.value)
+        tallies = ((try? c.decodeIfPresent([Lenient<SendTally>].self, forKey: .tallies)) ?? []).compactMap(\.value)
     }
 }

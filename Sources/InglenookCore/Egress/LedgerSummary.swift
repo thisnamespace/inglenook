@@ -15,10 +15,10 @@ public struct LedgerSummary: Sendable, Equatable {
         let cutoff = now.addingTimeInterval(-Double(days) * 86_400)
         let recent = ledger.filter { $0.date > cutoff && $0.date <= now }
         var counts: [String: Int] = [:]
-        for record in recent { counts[record.host, default: 0] += 1 }
+        for record in recent { counts[record.host, default: 0] += record.sends }
         let hosts = counts.keys.sorted { (counts[$0] ?? 0, $1) > (counts[$1] ?? 0, $0) }
         let shared = Set(recent.flatMap(\.sources))
-        return LedgerSummary(sends: recent.count, hosts: hosts,
+        return LedgerSummary(sends: recent.reduce(0) { $0 + $1.sends }, hosts: hosts,
                              sources: ConnectorID.allCases.filter(shared.contains))
     }
 
