@@ -61,7 +61,7 @@ extension AppModel {
         let mark = openMark, networkGuard = vault.newsGuard
         let line = beginSend(EgressRecord(host: BBCNews.host, purpose: BBCNews.purpose, sources: [.news], bytesSent: 0))
         do {
-            let came = try await GuardedHTTP.fetch(request, networkGuard: networkGuard, atMost: HeadlineFeed.maxBytes)
+            let came = try await GuardedHTTP.fetch(request, networkGuard: networkGuard, atMost: HeadlineFeed.maxBytes, within: BBCNews.longest)
             // Sent on somewhere else is no answer, and nothing goes there.
             finishSend(line, came.movedTo == nil ? .answered : .refused)
             guard stillOpen(mark), came.movedTo == nil, !came.wasCut else { return nil }

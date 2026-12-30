@@ -235,6 +235,11 @@ extension Vault {
 
     func homeLogosOn(shown: Bool) -> Bool { homeAbilitiesOn(shown: shown) && isAnAdultsPhone && homeAbilities.logos.isOn }
 
+    /// Whether the home may be asked for the logos of ticked places: both sources have to be on.
+    public var placeLogosAtHomeOn: Bool { placeLogosAtHomeOn(shown: HomeLink.isShown) }
+
+    func placeLogosAtHomeOn(shown: Bool) -> Bool { homeLogosOn(shown: shown) && placeLogosOn }
+
     /// What a run came to.
     public mutating func collected(_ run: HomeLogosRun, at now: Date) {
         guard homeAbilities.logos.isOn else { return }

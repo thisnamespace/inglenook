@@ -194,21 +194,46 @@ enum GuardedHTTP {
         let bytesSent: Int
     }
 
-    static func send(_ request: URLRequest, networkGuard: NetworkGuard) async throws -> Result {
+    /// - Parameters:
+    ///   - limit: the most bytes an answer may have. A longer one is dropped, and the connection stopped. Nil for no limit.
+    ///   - seconds: how long it may take from start to finish, however the answer comes. Nil for iOS's own limit.
+    static func send(_ request: URLRequest, networkGuard: NetworkGuard, atMost limit: Int? = nil, within seconds: TimeInterval? = nil) async throws -> Result {
         guard let url = request.url, let host = url.host else { throw NetworkGuardError.noHost }
         try networkGuard.check(url)
         // Ephemeral: no cookies, cache or credentials written to disk.
-        let session = URLSession(configuration: .ephemeral)
-        defer { session.finishTasksAndInvalidate() }
+        let session = makeSession(within: seconds)
+        defer { session.invalidateAndCancel() }
         // The guard checked this host only, so a redirect is never followed: it would send the
         // body, and a key in a header, to a host nobody switched on. The 3xx reply comes back
         // as it is and is reported below like any other failure.
-        let (data, response) = try await session.data(for: request, delegate: NoRedirects())
+        let (data, response) = try await answer(to: request, in: session, atMost: limit)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             let message = String(data: data.prefix(300), encoding: .utf8) ?? ""
             throw BrainError.provider(status: http.statusCode, message: message)
         }
         return Result(data: data, host: host, bytesSent: request.httpBody?.count ?? 0)
+    }
+
+    /// `URLSession.data`, or the same a byte at a time where there is a limit.
+    private static func answer(to request: URLRequest, in session: URLSession, atMost limit: Int?) async throws -> (Data, URLResponse) {
+        guard let limit else { return try await session.data(for: request, delegate: NoRedirects()) }
+        let (bytes, response) = try await session.bytes(for: request, delegate: NoRedirects())
+        let failed = (response as? HTTPURLResponse).map { !(200..<300).contains($0.statusCode) } ?? false
+        var data = Data()
+        for try await byte in bytes {
+            // Of an error only the start is read, for its message.
+            if failed, data.count == 300 { break }
+            guard data.count < limit else { throw URLError(.dataLengthExceedsMaximum) }
+            data.append(byte)
+        }
+        return (data, response)
+    }
+
+    /// `URLRequest.timeoutInterval` starts again with each piece that comes, so the whole of a request has a limit of its own.
+    private static func makeSession(within seconds: TimeInterval?) -> URLSession {
+        let settings = URLSessionConfiguration.ephemeral
+        if let seconds { settings.timeoutIntervalForResource = seconds }
+        return URLSession(configuration: settings)
     }
 
     /// What came back for a picture or the page that names it.
@@ -224,10 +249,11 @@ enum GuardedHTTP {
 
     /// Like `send`, for something public that could be any size: the same guard, and it stops as soon as `limit`
     /// bytes have come. A redirect isn't followed here either, only told of.
-    static func fetch(_ request: URLRequest, networkGuard: NetworkGuard, atMost limit: Int) async throws -> Fetched {
+    /// - Parameter seconds: how long it may take from start to finish. Two minutes is enough for a large picture on a slow connection.
+    static func fetch(_ request: URLRequest, networkGuard: NetworkGuard, atMost limit: Int, within seconds: TimeInterval = 120) async throws -> Fetched {
         guard let url = request.url else { throw NetworkGuardError.noHost }
         try networkGuard.check(url)
-        let session = URLSession(configuration: .ephemeral)
+        let session = makeSession(within: seconds)
         // Stops the connection too when enough has come.
         defer { session.invalidateAndCancel() }
         let (bytes, response) = try await session.bytes(for: request, delegate: NoRedirects())

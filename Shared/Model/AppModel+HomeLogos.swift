@@ -108,8 +108,8 @@ extension AppModel {
         }
     }
 
-    /// The home may be asked for the logos of ticked places: it is on, and the money lock is open to keep them in.
-    var findsLogosAtHome: Bool { vault.homeLogosOn && offersPlaceLogos && moneyOpen != nil }
+    /// The home may be asked for the logos of ticked places: both sources are on, and the money lock is open to keep them in.
+    var findsLogosAtHome: Bool { vault.placeLogosAtHomeOn && offersPlaceLogos && moneyOpen != nil }
 }
 
 /// The logos of ticked places, by way of the home: each company sees the home's internet address, and not this phone's.
@@ -133,7 +133,9 @@ final class HomeSiteLogos: SiteLogoSource {
         let some = Array(ticked[start...].filter { ends[$0] == nil }.prefix(HomeLogos.mostToFind))
         do {
             guard model.findsLogosAtHome else { return LogoFind(domain: site, end: .stopped, bytes: 0) }
-            let plain = try await model.askHome(.logos, try HomeLogos.find(some), networkGuard: model.vault.homeAbilitiesGuard,
+            let plain = try await model.askHome(.logos, try HomeLogos.find(some),
+                                                // Looked at again as it goes: a switch or the money lock may have closed while it waited.
+                                                networkGuard: model.findsLogosAtHome ? model.vault.homeAbilitiesGuard : NetworkGuard(allowing: []),
                                                 purpose: "Logos for places, by way of your home", sources: [.homeAbilities])
             let found = HomeLogos.found(try HomeLinkAnswer.read(HomeLogos.Answer.self, from: plain), for: some)
             for one in some {
@@ -141,6 +143,8 @@ final class HomeSiteLogos: SiteLogoSource {
                 ends[one] = found[one].flatMap { PlacePicture.logo(from: $0)?.jpeg }.map(LogoFind.End.logo) ?? .nothing
             }
             return LogoFind(domain: site, end: ends[site] ?? .nothing, bytes: 0)
+        } catch is NetworkGuardError {
+            return LogoFind(domain: site, end: .stopped, bytes: 0)
         } catch {
             return LogoFind(domain: site, end: .noAnswer, bytes: 0)
         }

@@ -13,6 +13,8 @@ public enum BookLookUp {
     public static let name = "Open Library"
     public static let host = "openlibrary.org"
     static let most = 5
+    /// Many times what five books come to, and the longest one look-up may take.
+    public static let mostBytes = 1_000_000, longest: TimeInterval = 60
 
     public enum Problem: Error, Equatable, Sendable { case unreadable }
 

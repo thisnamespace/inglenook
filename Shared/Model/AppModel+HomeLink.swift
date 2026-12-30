@@ -350,8 +350,9 @@ extension AppModel {
     // MARK: One message
 
     /// Seals one message to the linked home, sends it and opens the answer. The counter is saved before it goes.
-    /// - Parameter networkGuard: the link's own unless it is for controlling the home, which has a switch of its own.
-    func askHome(_ kind: HomeLinkKind, _ plain: Data, networkGuard: NetworkGuard? = nil, purpose: String,
+    /// - Parameter networkGuard: the link's own unless it is for something with a switch of its own, such as controlling
+    ///   the home. It is made afresh as each try goes, after any wait, so switching that off stops it.
+    func askHome(_ kind: HomeLinkKind, _ plain: Data, networkGuard: @autoclosure () -> NetworkGuard? = nil, purpose: String,
                  sources: [ConnectorID]) async throws -> Data {
         let mark = openMark
         for attempt in 0..<2 {
@@ -363,7 +364,7 @@ extension AppModel {
             guard let link = vault.homeLink else { throw NetworkGuardError.noHost }
             let message = try HomeLinkSeal.seal(plain, .toHome, kind: kind, phone: link.phone, n: counter, at: Date(), to: link.home, by: link.keys)
             do {
-                return try await reachHome(message, at: link.address, away: link.away, networkGuard: networkGuard ?? vault.homeLinkGuard,
+                return try await reachHome(message, at: link.address, away: link.away, networkGuard: networkGuard() ?? vault.homeLinkGuard,
                                            purpose: purpose, sources: sources) { answer in
                     try HomeLinkSeal.openAnswer(answer, to: message, from: link.home, with: link.keys)
                 }
@@ -393,7 +394,7 @@ extension AppModel {
     /// Sends one sealed message to the home's own address and, if the home doesn't answer there, the same one to its
     /// Tailscale address (`HomeLinkTries`). It is never sealed twice, so it can't be done twice. `open` takes only the
     /// home's own answer: anything else at that address, such as another device on someone else's network, counts as none.
-    private func reachHome<Answer>(_ message: HomeLinkEnvelope, at address: String, away: String?, networkGuard: NetworkGuard, purpose: String,
+    private func reachHome<Answer>(_ message: HomeLinkEnvelope, at address: String, away: String?, networkGuard: @autoclosure () -> NetworkGuard, purpose: String,
                                    sources: [ConnectorID], open: (Data) throws -> Answer) async throws -> Answer {
         let mark = openMark, activity = homeLinkActivity
         var tries = HomeLinkTries(HomeLink.order(address, away: away, missedAt: activity.missedAt, now: Date()))
@@ -403,7 +404,7 @@ extension AppModel {
         }
         while let next = tries.next {
             do {
-                let opened = try open(try await sendHome(message, to: next, networkGuard: networkGuard, purpose: purpose, sources: sources))
+                let opened = try open(try await sendHome(message, to: next, networkGuard: networkGuard(), purpose: purpose, sources: sources))
                 homeWasAt(next)
                 return opened
             } catch {
@@ -438,7 +439,7 @@ extension AppModel {
                 return answer
             }
             #endif
-            let result = try await GuardedHTTP.send(request, networkGuard: networkGuard)
+            let result = try await GuardedHTTP.send(request, networkGuard: networkGuard, atMost: HomeLink.maxBody, within: HomeLink.longest)
             finishSend(line, .answered, bytesSent: result.bytesSent)
             return result.data
         } catch {

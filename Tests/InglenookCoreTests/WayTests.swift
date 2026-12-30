@@ -466,6 +466,22 @@ struct WayNewsTests {
         #expect(due([Self.event("Work", 9)], [Self.northern: Self.finding(Self.northern, .good, ago: 900)]) == [Self.northern])
     }
 
+    /// With nothing known, what counts is when it was last asked about.
+    @Test func oneThatGaveNothingWaitsItsTurnToo() throws {
+        var book = WayBook.empty
+        book.set(try WayBookTests.way("Work", [.line(.northern)]))
+        func due(triedAgo: TimeInterval, known: [WayCheck: WayFinding] = [:]) -> [WayCheck] {
+            WayNews.due(events: [Self.event("Work", 9)], book: book, known: known, tried: [Self.northern: Self.now.addingTimeInterval(-triedAgo)],
+                        now: Self.now, calendar: Self.calendar) { _ in true }
+        }
+        #expect(due(triedAgo: 60).isEmpty)
+        #expect(due(triedAgo: WayNews.goodFor) == [Self.northern])
+        // An old answer doesn't bring it forward.
+        #expect(due(triedAgo: 60, known: [Self.northern: Self.finding(Self.northern, .good, ago: 900)]).isEmpty)
+        // The clock was put back.
+        #expect(due(triedAgo: -3600) == [Self.northern])
+    }
+
     @Test func goodServiceSaysNothingAndASmallDelayOnlyCloseTo() throws {
         let way = try WayBookTests.way("Work", [.line(.northern)])
         func trouble(_ found: WayFinding, at hour: Int) -> WayTrouble? {

@@ -31,6 +31,8 @@ public enum BBCNews {
     public static let purpose = "BBC News headlines"
     /// How long one fetch answers for, which is about as often as the list changes.
     public static let goodFor: TimeInterval = 15 * 60
+    /// The longest the whole look-up may take.
+    public static let longest: TimeInterval = 20
 
     /// The one request there is.
     public static func request() -> URLRequest? {

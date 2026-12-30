@@ -70,7 +70,8 @@ public enum WayNews {
 
     /// What to look up now for today's events, the soonest first. National Rail's board is of the next two hours, so its
     /// trains wait until the event is near.
-    public static func due(events: [FamilyEvent], book: WayBook, known: [WayCheck: WayFinding], now: Date, calendar: Calendar,
+    /// - Parameter tried: when each was last asked about, whatever came of it. One that failed waits as long as one that didn't.
+    public static func due(events: [FamilyEvent], book: WayBook, known: [WayCheck: WayFinding], tried: [WayCheck: Date] = [:], now: Date, calendar: Calendar,
                            isOn: (ConnectorID) -> Bool) -> [WayCheck] {
         guard !book.ways.isEmpty else { return [] }
         var due: [WayCheck] = []
@@ -79,14 +80,17 @@ public enum WayNews {
             for check in checks(for: way) where !due.contains(check) && isOn(check.source) {
                 if case .trains = check, event.start.timeIntervalSince(now) > near { continue }
                 if let found = known[check], isFresh(found, now: now, for: goodFor) { continue }
+                if let last = tried[check], isRecent(last, now: now, for: goodFor) { continue }
                 due.append(check)
             }
         }
         return Array(due.prefix(mostChecks))
     }
 
-    static func isFresh(_ found: WayFinding, now: Date, for length: TimeInterval) -> Bool {
-        let age = now.timeIntervalSince(found.at)
+    static func isFresh(_ found: WayFinding, now: Date, for length: TimeInterval) -> Bool { isRecent(found.at, now: now, for: length) }
+
+    private static func isRecent(_ date: Date, now: Date, for length: TimeInterval) -> Bool {
+        let age = now.timeIntervalSince(date)
         return age >= -60 && age < length
     }
 

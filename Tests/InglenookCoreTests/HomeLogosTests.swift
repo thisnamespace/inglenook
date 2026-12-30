@@ -147,8 +147,15 @@ struct HomeLogosTests {
         #expect(!vault.homeLogosOn(shown: true), "The switch over it is off")
         vault.setHomeAbilities(.read)
         #expect(vault.homeLogosOn(shown: true) && !vault.homeLogosOn(shown: false))
+        // The logos of ticked places need their own source on as well.
+        #expect(!vault.placeLogosAtHomeOn(shown: true))
+        vault.policy.set(Grant(access: .read), for: .placeLogos)
+        #expect(vault.placeLogosAtHomeOn(shown: true) && !vault.placeLogosAtHomeOn(shown: false))
+        vault.setHomeAbilities(.off)
+        #expect(!vault.placeLogosAtHomeOn(shown: true))
+        vault.setHomeAbilities(.read)
         vault.profiles.owner = HomeAbilityTests.ella.id
-        #expect(!vault.homeLogosOn(shown: true))
+        #expect(!vault.homeLogosOn(shown: true) && !vault.placeLogosAtHomeOn(shown: true))
         // Nothing about collecting names a payment, a place or a bill.
         let app = try #require(try RepositoryRulesTests.swiftFiles(in: ["Shared/Model"]).first { $0.path.hasSuffix("AppModel+HomeLogos.swift") }).source
         let collecting = try #require(app.components(separatedBy: "func collectHomeLogos").last?.components(separatedBy: "var findsLogosAtHome").first)

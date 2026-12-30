@@ -30,6 +30,8 @@ public enum HomeLink {
     /// The most a message holds, before sealing and as it is sent.
     public static let maxPlain = 256 * 1024
     public static let maxBody = 384 * 1024
+    /// The longest one message and its answer may take.
+    public static let longest: TimeInterval = 30
 
     /// How long after a home couldn't be reached before Inglenook tries again by itself.
     public static let quietFor: TimeInterval = 5 * 60

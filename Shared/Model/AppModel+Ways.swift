@@ -130,7 +130,7 @@ extension AppModel {
     @discardableResult
     func lookAtWays(_ asked: [WayCheck]? = nil) async -> Bool {
         guard state == .unlocked else { return false }
-        let checks = asked ?? WayNews.due(events: events, book: vault.ways, known: wayDesk.known, now: Date(), calendar: .current) { wayOn($0) }
+        let checks = asked ?? WayNews.due(events: events, book: vault.ways, known: wayDesk.known, tried: wayDesk.tried, now: Date(), calendar: .current) { wayOn($0) }
         guard !checks.isEmpty else { return false }
         let mark = openMark, before = wayDesk.known.mapValues(\.words)
         await withTaskGroup(of: Void.self) { group in
@@ -157,9 +157,10 @@ extension AppModel {
             return
         }
         let mark = openMark, networkGuard = vault.wayGuard(for: check), names = WayNews.names(for: check, in: vault.ways.ways)
+        wayDesk.tried[check] = Date()
         do {
             let got = try await logged(EgressRecord(host: check.host, purpose: check.purpose, sources: [check.source], bytesSent: check.bytesSent)) {
-                try await GuardedHTTP.fetch(request, networkGuard: networkGuard, atMost: WayStatus.mostBytes)
+                try await GuardedHTTP.fetch(request, networkGuard: networkGuard, atMost: WayStatus.mostBytes, within: WayStatus.longest)
             }
             // Locked while it answered: nothing of it stays in memory.
             guard stillOpen(mark) else { return }
@@ -168,6 +169,8 @@ extension AppModel {
             wayDesk.problems[check] = nil
         } catch {
             guard stillOpen(mark) else { return }
+            // Nothing went, as with no connection, so it may be asked as soon as it can be.
+            if error is NetworkGuardError || HomeLink.neverLeft(error) { wayDesk.tried[check] = nil }
             wayDesk.problems[check] = WayWords.problem(error, for: check)
         }
     }
@@ -283,12 +286,15 @@ extension AppModel {
 final class WayDesk {
     var known: [WayCheck: WayFinding] = [:]
     var problems: [WayCheck: String] = [:]
+    /// When each was last asked about, whatever came of it.
+    @ObservationIgnored var tried: [WayCheck: Date] = [:]
     /// iOS was asked and won't show Inglenook's notifications.
     var notificationsRefused = false
 
     func clear() {
         known = [:]
         problems = [:]
+        tried = [:]
     }
 }
 

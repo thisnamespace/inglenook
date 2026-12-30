@@ -116,6 +116,8 @@ public enum WayStatus {
     public static let railKeySite = "https://raildata.org.uk"
     /// As much of an answer as is read. A line's status is a few kilobytes, and a board of ten trains well under this.
     public static let mostBytes = 1_000_000
+    /// The longest one look-up may take.
+    public static let longest: TimeInterval = 20
 
     /// TfL's terms ask for these words wherever its data is shown.
     public static let tflCredit = "Powered by TfL Open Data. Contains OS data \u{00A9} Crown copyright and database rights 2016 and Geomni UK Map data \u{00A9} and database rights 2019."

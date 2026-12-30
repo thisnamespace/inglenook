@@ -21,7 +21,7 @@ extension AppModel {
         do {
             let sent: GuardedHTTP.Result
             do {
-                sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
+                sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard, atMost: BookLookUp.mostBytes, within: BookLookUp.longest)
                 finishSend(line, .answered)
             } catch {
                 finishSend(line, SendOutcome.of(error))
