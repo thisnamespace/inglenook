@@ -1634,7 +1634,7 @@ struct KnowsView: View {
                         ValueRow("Days out", value: "\(model.vault.outings.outings.count)")
                     }
                 } footer: {
-                    FooterText("Where you went, who went and how each person liked it, and ideas you passed over. No AI sees these.")
+                    FooterText("Where you went, who went and how each person liked it, what you take, and ideas you passed over. No AI sees these.")
                 }
                 .lookRows()
             }

@@ -524,7 +524,7 @@ struct ConversationThread: View {
     private func hasRows(under exchange: AppModel.Exchange) -> Bool {
         if !exchange.pasted, exchange.calendarCheck == nil, let shortcut = AskShortcut.match(exchange.question),
            shortcut.isAvailable(policy: model.vault.policy) { return true }
-        if !exchange.pasted, FreeTimeRow.time(of: exchange, model: model) != nil { return true }
+        if !exchange.pasted, FreeTimeRow.offered(in: exchange, model: model) || FreeTimeRow.time(of: exchange, model: model) != nil { return true }
         guard let result = exchange.result else {
             return exchange.error != nil && (!exchange.alternatives.isEmpty || exchange.stoppedByShield)
         }

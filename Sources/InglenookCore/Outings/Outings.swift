@@ -203,6 +203,10 @@ public struct Outing: Codable, Sendable, Hashable, Identifiable {
     public var goAgain: Bool?
     /// True once "How was it?" was answered or skipped: it is never asked twice.
     public var asked: Bool
+    /// What to take, with what is in the bag, when it was chosen as a whole day out.
+    public var pack: [PackItem]?
+    /// When to leave, in minutes after midnight, on a day chosen as a whole.
+    public var leaveAt: Int?
 
     public init(id: UUID = UUID(), place: OutingPlace, day: String, who: [UUID], ratings: [UUID: OutingRating] = [:],
                 goAgain: Bool? = nil, asked: Bool = false) {
@@ -265,6 +269,10 @@ public struct OutingBook: Codable, Sendable, Equatable {
     public private(set) var declined: Set<String>
     /// "What have you noticed?" may ask a cloud brain, with no names (`LearnedHistory`). Off to start with.
     public var mayAskWhatWasNoticed = false
+    /// How the family likes to go: by car or train, what to keep it under, and when lunch and tea are.
+    public var wishes = DayOutWishes()
+    /// The family's own changes to what to take, by kind of place.
+    public internal(set) var packs: [OutingPack] = []
 
     public static let empty = OutingBook()
 
@@ -274,7 +282,7 @@ public struct OutingBook: Codable, Sendable, Equatable {
         declined = []
     }
 
-    enum CodingKeys: String, CodingKey { case outings, passes, declined, mayAskWhatWasNoticed }
+    enum CodingKeys: String, CodingKey { case outings, passes, declined, mayAskWhatWasNoticed, wishes, packs }
 
     /// One this build can't read, such as a kind of place from a newer one, is dropped and the rest kept.
     public init(from decoder: Decoder) throws {
@@ -283,6 +291,8 @@ public struct OutingBook: Codable, Sendable, Equatable {
         passes = (try? c.decodeIfPresent([Lenient<OutingPass>].self, forKey: .passes))?.compactMap(\.value) ?? []
         declined = (try? c.decodeIfPresent(Set<String>.self, forKey: .declined)) ?? []
         mayAskWhatWasNoticed = (try? c.decodeIfPresent(Bool.self, forKey: .mayAskWhatWasNoticed)) ?? false
+        wishes = (try? c.decodeIfPresent(DayOutWishes.self, forKey: .wishes)) ?? DayOutWishes()
+        packs = (try? c.decodeIfPresent([Lenient<OutingPack>].self, forKey: .packs))?.compactMap(\.value) ?? []
     }
 
     /// Adds a day out, or changes the one with its id.

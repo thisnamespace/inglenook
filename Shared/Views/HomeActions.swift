@@ -9,7 +9,7 @@ import SwiftUI
 /// A sheet over the home screen, asked for by a button on the stage.
 enum HomeSheet: Identifiable {
     case newEvent(EditorSeed), reminder(ReminderSeed), checkIn(CheckIn), roughDay(RoughDayProposal)
-    case findTime, daysOut, shareDay, capture, sitWithMe, now, editHome, brainDump
+    case findTime, daysOut, planADay, shareDay, capture, sitWithMe, now, editHome, brainDump
     case tool(AskShortcut)
 
     var id: String {
@@ -20,6 +20,7 @@ enum HomeSheet: Identifiable {
         case .roughDay: "rough day"
         case .findTime: "find a time"
         case .daysOut: "days out"
+        case .planADay: "plan a day"
         case .shareDay: "share the day"
         case .capture: "capture"
         case .sitWithMe: "sit with me"
@@ -57,6 +58,7 @@ struct HomeSheets: ViewModifier {
                     case .roughDay(let proposal): RoughDaySheet(proposal: proposal)
                     case .findTime: FindTimeView().onDisappear { Task { await model.refresh() } }
                     case .daysOut: DaysOutView(inSheet: true)
+                    case .planADay: DaysOutView(inSheet: true, findsNow: true)
                     case .shareDay: DayShareSheet()
                     case .capture: CaptureView()
                     case .sitWithMe: SitWithMeView()
@@ -129,6 +131,11 @@ struct HomeMoreMenu: View {
                     .accessibilityHint("Finds when everyone is free")
                 Button("Days out", systemImage: "figure.walk") { door.sheet = .daysOut }
                     .accessibilityHint("Ideas that suit who is going, with drive times")
+                if model.daysOutOn {
+                    // One tap for the whole day: its words are the question, so ideas are looked for as it opens.
+                    let day = DaysOutView.nextDay()
+                    Button("What shall we do \(Calendar.current.isDateInToday(day) ? "today" : "on \(day.formatted(.dateTime.weekday(.wide)))")?", systemImage: "map") { door.sheet = .planADay }
+                }
                 Button("Share the day", systemImage: "square.and.arrow.up") { door.sheet = .shareDay }
             }
             if model.captureOn { Button("Capture", systemImage: "text.viewfinder") { door.sheet = .capture } }

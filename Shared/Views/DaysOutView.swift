@@ -1,8 +1,8 @@
 import InglenookCore
 import SwiftUI
 
-// Days out that learn (Michael, 26 Dec 2026), from Today's More menu: who is going, when, and up to
-// five ideas that suit exactly those people, each with the drive there and back.
+// Days out that learn (Michael, 26 Dec 2026), from Home's More menu: who is going, when, and up to three whole
+// days that suit exactly those people (30 Dec 2026; `DayOutViews.swift`), or something small.
 
 struct DaysOutView: View {
     @Environment(AppModel.self) private var model
@@ -15,23 +15,12 @@ struct DaysOutView: View {
     @State private var going: Set<UUID>
     /// The people going were changed by hand, so the calendar no longer picks them.
     @State private var chosen: Bool
-    @State private var ideas: [OutingIdea]?
-    /// What the ideas were found for: the cards' times go by it, not by a time changed since.
-    @State private var plan: OutingPlan?
-    @State private var finding = false
-    @State private var error: String?
+    @State private var size = DayOutSize.big
+    /// Opened by a tap that asked for ideas, so they are looked for straight away, once.
+    @State private var findsNow = false
     /// Ask, over this screen, with a search typed into it to read and send.
     @State private var searching = false
-    @State private var adding: Adding?
     @State private var notice: String?
-
-    /// An idea on its way into the calendar.
-    struct Adding: Identifiable {
-        let id = UUID()
-        let idea: OutingIdea
-        let seed: EditorSeed
-        let who: [UUID]
-    }
 
     /// For a time already chosen, such as the one asked about in the conversation.
     init(from: Date, to: Date, who: [UUID] = []) {
@@ -43,18 +32,21 @@ struct DaysOutView: View {
         _chosen = State(initialValue: !who.isEmpty)
     }
 
-    init(inSheet: Bool = false, now: Date = Date()) {
-        self.inSheet = inSheet
-        // The next Saturday, ten till four, or today when it is a Saturday morning.
-        let calendar = Calendar.current
-        var day = calendar.startOfDay(for: now)
+    /// The next Saturday, or today when it is a Saturday morning.
+    static func nextDay(now: Date = Date()) -> Date {
+        let calendar = Calendar.current, today = calendar.startOfDay(for: now)
         for offset in 0..<7 {
-            guard let next = calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now)) else { continue }
-            if calendar.component(.weekday, from: next) == 7, offset > 0 || calendar.component(.hour, from: now) < 10 {
-                day = next
-                break
-            }
+            guard let next = calendar.date(byAdding: .day, value: offset, to: today) else { continue }
+            if calendar.component(.weekday, from: next) == 7, offset > 0 || calendar.component(.hour, from: now) < 10 { return next }
         }
+        return today
+    }
+
+    init(inSheet: Bool = false, findsNow: Bool = false, now: Date = Date()) {
+        self.inSheet = inSheet
+        _findsNow = State(initialValue: findsNow)
+        // Ten till four.
+        let calendar = Calendar.current, day = Self.nextDay(now: now)
         _start = State(initialValue: calendar.date(bySettingHour: 10, minute: 0, second: 0, of: day) ?? day)
         _end = State(initialValue: calendar.date(bySettingHour: 16, minute: 0, second: 0, of: day) ?? day)
         _going = State(initialValue: [])
@@ -90,6 +82,7 @@ struct DaysOutView: View {
                 who
                 find
                 results
+                DayOutWishesSection()
                 whatsOn
             }
             Section {
@@ -114,12 +107,14 @@ struct DaysOutView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
             }
         }
-        .resultBanner($notice)
+        .resultBanner($notice, undo: model.canUndoDayOut ? { Task { notice = await model.undoDayOut() } } : nil)
         .sheet(isPresented: $searching) { AskSheet().environment(model) }
-        .sheet(item: $adding) { adding in
-            EventEditorView(seed: adding.seed) { _ in added(adding) }.talksInFront()
-        }
         .onAppear(perform: pickWhoIsFree)
+        .task {
+            guard findsNow else { return }
+            findsNow = false
+            if model.daysOutOn, !going.isEmpty { await look() }
+        }
         .onChange(of: start) { old, new in
             // The end moves with the day, and stays after the start.
             let length = max(end.timeIntervalSince(old), 60 * 60)
@@ -134,6 +129,9 @@ struct DaysOutView: View {
             DatePicker("From", selection: $start, in: Calendar.current.startOfDay(for: Date())..., displayedComponents: [.date, .hourAndMinute])
             DatePicker("Back by", selection: $end, in: start..., displayedComponents: .hourAndMinute)
             WeatherLine(day: start)
+            Picker("How much of a day", selection: $size) {
+                ForEach(DayOutSize.allCases) { Text($0.label).tag($0) }
+            }
         } header: {
             SectionHeader("When")
         }
@@ -177,7 +175,7 @@ struct DaysOutView: View {
             })
     }
 
-    private static let whatItSends = "Asks Apple Maps for places near your area and how long each drive takes. Apple gets the area and words such as \u{201C}castle\u{201D}, never who is going. Each look-up is in the Sent log."
+    private static let whatItSends = "Asks Apple Maps for places near your area, how long each journey takes, and car parks and cafés near the best three. Apple gets the area, the places and words such as \u{201C}castle\u{201D}, never who is going. Each look-up is in the Sent log."
 
     /// While Days out is off: the switch and what it sends, above the form.
     private var turnOn: some View {
@@ -190,14 +188,15 @@ struct DaysOutView: View {
     }
 
     @ViewBuilder private var find: some View {
-        if model.daysOutOn {
+        let finding = model.dayOuts.isLooking
+        if model.daysOutOn || size != .big {
             Section {
-                Button(finding ? "Looking" : "Find ideas") { Task { await look() } }
+                Button(finding ? "Looking" : hasSmall ? "Something else" : "Find ideas") { Task { await look() } }
                     .disabled(finding || going.isEmpty)
                 if finding { ProgressView().accessibilityLabel("Looking for ideas") }
-                if let error { NoticeRow(error, kind: .problem) }
+                if let problem = model.dayOuts.problem { NoticeRow(problem, kind: .problem) }
             } footer: {
-                FooterText(Self.whatItSends)
+                FooterText(size == .big ? Self.whatItSends : "Worked out here from their ages, what they like and the weather. Nothing is looked up.")
             }
             .lookRows()
         }
@@ -241,58 +240,37 @@ struct DaysOutView: View {
         return Array((who.flatMap(\.memberships) + who.flatMap(\.likes)).map(\.text).filter { seen.insert($0.lowercased()).inserted }.prefix(8))
     }
 
-    @ViewBuilder private var results: some View {
-        if let ideas, let plan {
-            if ideas.isEmpty {
-                Section { NoticeRow("Nothing fits that time and distance. Try a longer day, or change how far you'll travel in Settings, People.") }
-                .lookRows()
-            }
-            ForEach(ideas) { idea in
-                Section { card(idea, plan) }
-                .lookRows()
-            }
-        }
-    }
+    private var hasSmall: Bool { size != .big && model.dayOuts.size == size && !model.dayOuts.small.isEmpty }
 
-    @ViewBuilder private func card(_ idea: OutingIdea, _ plan: OutingPlan) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(idea.place.name).font(.title3.bold())
-            Text("\(idea.place.kind.label). \(idea.driveMinutes) minutes' drive each way")
-            Text("Arrive for \(arrive(idea, plan).formatted(date: .omitted, time: .shortened)), with \(FindATime.lengthLabel(minutes: rounded(idea.minutesThere(plan)))) there")
-                .foregroundStyle(Brand.inkMuted)
-            ForEach(idea.reasons, id: \.self) { reason in
-                Label(reason, systemImage: "checkmark").foregroundStyle(Brand.tileInk)
+    /// What was found last, here or in the conversation.
+    @ViewBuilder private var results: some View {
+        let found = model.dayOuts
+        if size == .big {
+            if found.size == .big, found.plan != nil, !found.isLooking, found.problem == nil, found.days.isEmpty {
+                Section { NoticeRow("Nothing fits that time and distance. Try a longer day, change how far you'll travel in Settings, People, or pick something smaller.") }
+                .lookRows()
             }
-            ForEach(idea.checks, id: \.self) { check in
-                Text(check).font(.footnote).foregroundStyle(Brand.inkMuted)
+            ForEach(found.days) { day in
+                Section {
+                    DayOutRows(day: day) { notice = model.goWith(day, inCalendar: true) } onPass: { model.passOver(day, because: $0) } onNote: { notice = $0 }
+                } header: {
+                    SectionHeader(day.times.leave.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                }
+                .lookRows()
+            }
+        } else if found.size == size {
+            if found.plan != nil, found.small.isEmpty {
+                Section { NoticeRow("Nothing here suits that time and the weather. Try At home, or a longer time.") }
+                .lookRows()
+            }
+            ForEach(found.small) { small in
+                Section { SmallDayRows(small: small) { notice = model.goWith(small) } }
+                .lookRows()
             }
         }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
-        if model.canWriteCalendar {
-            Button("Add to the calendar") { add(idea, plan) }
-                .accessibilityLabel("Add \(idea.place.name) to the calendar")
-        } else {
-            Button("We're going") { record(idea, plan) }
-                .accessibilityLabel("We're going to \(idea.place.name)")
-        }
-        Menu {
-            ForEach(OutingPass.Reason.allCases) { reason in
-                Button(reason.label) { pass(idea, reason) }
-            }
-        } label: {
-            Text("Not this one").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        }
-        .accessibilityLabel("Not \(idea.place.name)")
     }
 
     // MARK: Doing
-
-    /// Setting off at the start leaves this moment there.
-    private func arrive(_ idea: OutingIdea, _ plan: OutingPlan) -> Date { plan.start.addingTimeInterval(Double(idea.driveMinutes) * 60) }
-
-    /// To the quarter hour below, since a drive time is an estimate.
-    private func rounded(_ minutes: Int) -> Int { max(15, minutes / 15 * 15) }
 
     private func pickWhoIsFree() {
         guard !chosen else { return }
@@ -301,46 +279,10 @@ struct DaysOutView: View {
     }
 
     private func look() async {
-        finding = true
-        error = nil
-        ideas = nil
-        defer { finding = false }
-        let plan = OutingPlan(going: people.filter { going.contains($0.id) }, start: start, end: end, travel: model.vault.profiles.travel,
-                              budget: model.vault.profiles.budget, weather: model.weather(on: start))
-        do {
-            let found = try await model.findDaysOut(plan)
-            self.plan = plan
-            ideas = found
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
-
-    private func add(_ idea: OutingIdea, _ plan: OutingPlan) {
-        let from = arrive(idea, plan)
-        let draft = EventDraft(title: idea.place.name, start: from, end: from.addingTimeInterval(Double(rounded(idea.minutesThere(plan))) * 60),
-                               location: idea.place.name)
-        adding = Adding(idea: idea, seed: EditorSeed(draft: draft), who: plan.going.map(\.id))
-    }
-
-    /// Only once it is saved in the calendar: a form that was cancelled is never asked about.
-    private func added(_ adding: Adding) {
-        guard let plan else { return }
-        model.update { $0.outings.set(Outing(place: adding.idea.place, day: MealDay.stamp(plan.start, calendar: .current), who: adding.who)) }
-        notice = "Added \(adding.idea.place.name). Inglenook asks how it was, once, that evening or after."
-    }
-
-    private func record(_ idea: OutingIdea, _ plan: OutingPlan) {
-        model.update { $0.outings.set(Outing(place: idea.place, day: MealDay.stamp(plan.start, calendar: .current), who: plan.going.map(\.id))) }
-        notice = "Noted. Inglenook asks how it was, once, that evening or after."
-    }
-
-    private func pass(_ idea: OutingIdea, _ reason: OutingPass.Reason) {
-        model.update {
-            $0.outings.pass(OutingPass(place: idea.place, reason: reason, day: MealDay.stamp(Date(), calendar: .current),
-                                       driveMinutes: idea.driveMinutes))
-        }
-        ideas?.removeAll { $0.id == idea.id }
+        let who = people.filter { going.contains($0.id) }
+        guard size == .big else { return model.findSomethingSmall(size, going: who, start: start, end: end) }
+        await model.planDaysOut(OutingPlan(going: who, start: start, end: end, travel: model.vault.profiles.travel, budget: model.dayOutBudget,
+                                           weather: model.weather(on: start)))
     }
 }
 
@@ -411,6 +353,8 @@ struct HowWasItSection: View {
     @State private var draft: Outing?
 
     var body: some View {
+        // What to take on the next one, the evening before it.
+        PackForTheDaySection()
         if let outing = model.outingToAsk() {
             Section {
                 OutingRatings(outing: Binding(get: { draft?.id == outing.id ? draft ?? outing : outing }, set: { draft = $0 }))
@@ -504,6 +448,7 @@ struct OutingHistoryView: View {
                 }
                 .lookRows()
             }
+            OutingPacksSection()
         }
         .pushedTitle("Days out so far")
         .sheet(item: $editing) { OutingForm(outing: $0).talksInFront() }
