@@ -34,7 +34,7 @@ struct ModelChoosingView: View {
             if kinds.isEmpty {
                 Section {
                     EmptyState(title: "No key yet", systemImage: "key",
-                               message: "This is for Claude, ChatGPT or Gemini on your own key. Add a key in Settings, Brain, and you can switch it on here.")
+                               message: "This is for Claude, ChatGPT or Gemini on your own key. Add a key in Settings, AI, and you can switch it on here.")
                 }
                 .lookRows()
             } else {

@@ -48,7 +48,7 @@ struct EveningsView: View {
                     }
                     Toggle("Read it to me when I tap it", isOn: Binding(get: { evening.readsTomorrow }, set: { on in change { $0.readsTomorrow = on } }))
                     if briefingOff {
-                        NoticeRow("Nothing may show outside Inglenook yet, so it can't come. Choose a level in Settings, Briefing.", kind: .warning)
+                        NoticeRow("Nothing may show outside Inglenook yet, so it can't come. Choose a level in Notifications, under your face on Home.", kind: .warning)
                     } else if let line = model.tomorrowPreview {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Tonight's").font(.footnote).foregroundStyle(Brand.inkMuted)
@@ -60,7 +60,7 @@ struct EveningsView: View {
             } header: {
                 SectionHeader("Tomorrow")
             } footer: {
-                FooterText("What to get ready tonight, and how the day starts. It says as much as Settings, Briefing allows, and doesn't come when nothing is on.")
+                FooterText("What to get ready tonight, and how the day starts. It says as much as Notifications allows, and doesn't come when nothing is on.")
             }
             .lookRows()
         }
@@ -80,7 +80,7 @@ struct EveningsView: View {
         } header: {
             SectionHeader("These still come")
         } footer: {
-            FooterText(checkIns.isEmpty ? "None of your check-ins ask after that." : "You set these for the evening, so they still ask. Change one in Settings, Check-ins.")
+            FooterText(checkIns.isEmpty ? "None of your check-ins ask after that." : "You set these for the evening, so they still ask. Change one in Family, To do, Check-ins.")
         }
         .lookRows()
     }

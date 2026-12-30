@@ -111,7 +111,7 @@ struct BackupView: View {
                         }
                     }
                 if model.moneyIsLocked {
-                    NoticeRow("Money is locked, so what your bills cost, monthly totals and budgets won't be in this copy. To include them, unlock money in Settings, Money lock first.", kind: .warning)
+                    NoticeRow("Money is locked, so what your bills cost, monthly totals and budgets won't be in this copy. To include them, unlock money in Family, Money, Money lock first.", kind: .warning)
                 }
                 if model.vault.holdsJustMe { NoticeRow(OwnerChange.copyLine, kind: .note) }
                 if let madeResult { NoticeRow(madeResult, kind: madeWorked ? .done : .problem) }

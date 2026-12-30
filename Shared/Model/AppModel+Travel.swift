@@ -154,8 +154,8 @@ extension AppModel {
         }
         guard let origin else {
             travelProblem = settings.start == .home
-                ? "Save home in Settings, Travel, or start from where you are."
-                : locationFinder.denied ? "Location is off for Inglenook in the Settings app, so there are no leave-by times. Save home in Settings, Travel, instead."
+                ? "Save home in Travel, under your face on Home, or start from where you are."
+                : locationFinder.denied ? "Location is off for Inglenook in the Settings app, so there are no leave-by times. Save home in Travel, under your face on Home, instead."
                 : "Inglenook couldn't tell where this device is, so there are no leave-by times yet."
             return
         }

@@ -56,7 +56,7 @@ struct CaptureAskSheet: View {
                     } header: {
                         SectionHeader("Also sent")
                     } footer: {
-                        FooterText("The send is listed in Settings, Sent log, without the text.")
+                        FooterText("The send is listed in Settings, Privacy, Sent log, without the text.")
                     }
                     .lookRows()
                 } else if case .failure(let refusal) = model.captureShare(for: text, brain: brain) {

@@ -173,7 +173,7 @@ public enum NextWeekProblem: Error, Equatable, Sendable, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .off: "Switch it on in Settings, People, One question a week first."
+        case .off: "Switch it on in Notifications, under your face on Home, first."
         case .noWords: "Say it in a few words, or skip it."
         case .tooLong: "Keep it to one line, up to \(NextWeekAnswer.maxLength) letters."
         }

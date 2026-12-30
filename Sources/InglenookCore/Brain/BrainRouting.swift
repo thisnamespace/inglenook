@@ -207,16 +207,16 @@ extension BrainRouting {
         let name = brain.kind.noun
         switch error {
         case BrainError.missingAPIKey:
-            return "\(name) has no key on this device. Add one in Settings, Brain."
+            return "\(name) has no key on this device. Add one in Settings, AI."
         case BrainError.badHost:
-            return "Ollama has no address. Add it in Settings, Brain."
+            return "Ollama has no address. Add it in Settings, AI."
         case BrainError.onDeviceHasNoRequest, BrainError.privateCloudHasNoRequest:
             return "\(name) couldn't be asked."
         case BrainError.unreadableResponse(let detail):
             return "\(name) couldn't answer: \(detail)"
         case BrainError.provider(let status, _):
             switch status {
-            case 401, 403: return "\(name) refused the key. Check it in Settings, Brain."
+            case 401, 403: return "\(name) refused the key. Check it in Settings, AI."
             case 404: return "\(name) doesn't offer the model \(brain.model)."
             case 429: return "\(name) is busy or the key has run out of credit. Try again later."
             default: return "\(name) answered with an error (\(status))."

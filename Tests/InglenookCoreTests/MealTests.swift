@@ -2082,7 +2082,7 @@ struct MealBrainTests {
                 #expect(PriceCheck.problem(kind: kind, hasKey: true, policy: low)?.contains("set A cloud brain may see to Everything") == true)
             }
         }
-        #expect(PriceCheck.problem(kind: .gemini, hasKey: false, policy: policy()) == "Add your Gemini key in Settings, Brain.")
+        #expect(PriceCheck.problem(kind: .gemini, hasKey: false, policy: policy()) == "Add your Gemini key in Settings, AI.")
         #expect(PriceCheck.problem(kind: .openAI, hasKey: true, policy: policy()) == nil)
     }
 

@@ -81,7 +81,7 @@ struct FridgeAskSection: View {
         let session = model.fridgePhoto
         Section {
             if model.vault.brainKey(for: .claude) == nil {
-                Text("Asking Claude needs your own Claude key. Add it in Settings, Brain.")
+                Text("Asking Claude needs your own Claude key. Add it in Settings, AI.")
                     .fixedSize(horizontal: false, vertical: true)
             } else if picture.checked != nil {
                 Button(number.map { "Ask Claude about picture \($0)" } ?? "Ask Claude", action: ask)

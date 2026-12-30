@@ -115,7 +115,7 @@ extension AppModel {
             return stopped.localizedDescription
         } catch BrainError.provider(let status, _) {
             // The request reached the provider: its line in the Sent log says Refused.
-            return status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, Brain."
+            return status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, AI."
                                                   : "\(name) answered with an error (\(status)). No prices were changed."
         } catch is NetworkGuardError {
             return "\(name) is switched off, so nothing was sent."

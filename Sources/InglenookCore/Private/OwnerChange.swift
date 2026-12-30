@@ -33,7 +33,7 @@ public enum OwnerChange: Sendable, Equatable {
 
     /// Why someone's profile stays.
     public static func staysWords(_ name: String) -> String {
-        "\(name) marked some firsts or stories Just me, and they're kept here for \(name). Delete those first, in Settings, What Inglenook knows."
+        "\(name) marked some firsts or stories Just me, and they're kept here for \(name). Delete those first, in Settings, Privacy, What Inglenook knows."
     }
 
     /// Where a copy is made.

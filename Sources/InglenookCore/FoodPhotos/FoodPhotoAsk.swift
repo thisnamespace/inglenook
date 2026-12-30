@@ -132,7 +132,7 @@ public enum FoodPhotoAsk {
     public static func reason(_ error: Error, model: String) -> String {
         switch error {
         case let problem as Problem: return problem.words
-        case Refusal.noKey: return "There's no Claude key on this device. Add one in Settings, Brain. Nothing was sent."
+        case Refusal.noKey: return "There's no Claude key on this device. Add one in Settings, AI. Nothing was sent."
         case Refusal.off, is NetworkGuardError: return "Food photos is off, so nothing was sent."
         default: return BrainRouting.reason(error, brain: BrainSettings(kind: .claude, model: model))
         }

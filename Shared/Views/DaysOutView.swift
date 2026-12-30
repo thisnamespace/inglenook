@@ -252,7 +252,7 @@ struct DaysOutView: View {
         let found = model.dayOuts
         if size == .big {
             if found.size == .big, found.plan != nil, !found.isLooking, found.problem == nil, found.days.isEmpty {
-                Section { NoticeRow("Nothing fits that time and distance. Try a longer day, change how far you'll travel in Settings, People, or pick something smaller.") }
+                Section { NoticeRow("Nothing fits that time and distance. Try a longer day, change how far you'll travel under Where home is, or pick something smaller.") }
                 .lookRows()
             }
             ForEach(found.days) { day in

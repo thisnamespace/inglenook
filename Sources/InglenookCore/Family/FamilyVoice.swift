@@ -128,8 +128,8 @@ public enum FamilyVoiceResult: Sendable, Equatable {
         switch self {
         case .applied: nil
         case .packMissing:
-            "This phone hasn't got that voice pack, so your voice hasn't changed. Ask for the file, then add it in Settings, Voice, Add a voice pack."
-        case .full: "Settings, Voice holds \(VoiceSettings.mostMade) voices. Delete one, then try again."
+            "This phone hasn't got that voice pack, so your voice hasn't changed. Ask for the file, then add it in Look and voice, under your face on Home, then Reading voice."
+        case .full: "Reading voice holds \(VoiceSettings.mostMade) voices. Delete one, then try again."
         }
     }
 }
@@ -202,7 +202,7 @@ extension FamilyState {
 public enum FamilyVoiceWords {
     static let organiserOnly = "Only the person who started the family can share a voice."
     public static let recorded = "A voice made from someone's recording stays on this device."
-    public static let shareFooter = "Your family's phones offer this voice in Settings, Voice. Only the mix is sent, never a sound, and it changes nothing there until they tap. A voice pack is named, not sent: they need the same file."
+    public static let shareFooter = "Your family's phones offer this voice in Look and voice, under your face on Home. Only the mix is sent, never a sound, and it changes nothing there until they tap. A voice pack is named, not sent: they need the same file."
 }
 
 extension FamilyItem {

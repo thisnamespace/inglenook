@@ -275,7 +275,7 @@ struct DaysOutSection: View {
         } header: {
             SectionHeader("Home and days out")
         } footer: {
-            FooterText("Home is a town, or the first half of your postcode. Never your address: a full postcode is cut to its first half. The weather and days out start from here, unless you save an address in Settings, Travel.")
+            FooterText("Home is a town, or the first half of your postcode. Never your address: a full postcode is cut to its first half. The weather and days out start from here, unless you save an address in Travel, under your face on Home.")
         }
         .onAppear { area = book.homeArea }
         .onDisappear(perform: saveArea)

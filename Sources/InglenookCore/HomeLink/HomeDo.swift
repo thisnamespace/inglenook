@@ -101,8 +101,8 @@ public struct HomeDo: Sendable, Equatable {
 public enum HomeAbilityWords {
     public static let never = "Locks, garage doors, gates and alarms aren't worked this way. Use Rooms, with your tap and Face ID."
     public static let needsTap = "That changes something at home, so it needs your tap."
-    public static let off = "That's off on this phone. Switch it on in Settings, Home, From your home."
-    public static let changed = "What your home can do has changed, so this was switched off. Read what it does now in Settings, Home, From your home."
+    public static let off = "That's off on this phone. Switch it on in Settings, Home Assistant, From your home."
+    public static let changed = "What your home can do has changed, so this was switched off. Read what it does now in Settings, Home Assistant, From your home."
     public static let newer = "Part of the answer needs a newer Inglenook."
     public static let forAdults = "On a child's phone your home can only help choose something to watch."
 
@@ -144,7 +144,7 @@ public enum HomeAbilityGate {
         case .on: break
         }
         guard ability.changes else { return .run }
-        guard policy.allows(.write, on: .homeAbilities) else { return .denied("Changes are off for this. Switch on Let it change things in Settings, Home, From your home.") }
+        guard policy.allows(.write, on: .homeAbilities) else { return .denied("Changes are off for this. Switch on Let it change things in Settings, Home Assistant, From your home.") }
         let mayGo = book.goesByItself(ability) && !HomeAbilityRules.alwaysWaits(ability) && !handedOver && !guessed
         return mayGo ? .runAndTell : .needsConfirmation
     }

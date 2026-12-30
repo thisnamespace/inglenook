@@ -89,7 +89,7 @@ struct ChildStickersView: View {
             Section {
                 let rewards = book.rewards(for: person)
                 if rewards.isEmpty {
-                    NoticeRow("No rewards yet. Add them in Settings, People, Chore stars.")
+                    NoticeRow("No rewards yet. Add them in Family, To do, Chore stars.")
                 } else {
                     Picker("Saving for", selection: Binding(
                         get: { rewards.first { book.isSaving(person, for: $0) }?.id },

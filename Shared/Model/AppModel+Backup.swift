@@ -55,7 +55,7 @@ extension AppModel {
             if grant.access > .off { await setGrant(grant, for: id) }
         }
         await refresh()
-        var message = "Restored. Brain keys aren't in a copy, so add yours again in Settings, Brain."
+        var message = "Restored. Brain keys aren't in a copy, so add yours again in Settings, AI."
         if !vault.personTags.isEmpty {
             message += " Check who each calendar and list belongs to in Settings, People: iOS names them differently on each device."
         }
@@ -63,7 +63,7 @@ extension AppModel {
             message += " Which profile is you doesn't travel in a copy, so pick yours in Settings, People."
         }
         if vault.justMeAside.contains(where: { $0.person == nil }) {
-            message += " What was marked Just me is out of sight until you say whose it is, in Settings, What Inglenook knows."
+            message += " What was marked Just me is out of sight until you say whose it is, in Settings, Privacy, What Inglenook knows."
         }
         return (message, true)
     }

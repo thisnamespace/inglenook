@@ -38,7 +38,7 @@ extension Vault {
         if !new.isEmpty { return "Choosing this switches on \(ExtraSupportFeature.list(new))." }
         let on = area.supports.filter { extraSupport.has($0) }
         guard !isTicked, !on.isEmpty, let chosen = whatIUse.chosen, chosen.contains(area) else { return nil }
-        return "\(ExtraSupportFeature.list(on)) \(on.count == 1 ? "stays" : "stay") on. Settings, Extra support switches \(on.count == 1 ? "it" : "them") off."
+        return "\(ExtraSupportFeature.list(on)) \(on.count == 1 ? "stays" : "stay") on. What Home shows, under your face on Home, switches \(on.count == 1 ? "it" : "them") off."
     }
 
     /// The ticks count from here, and what goes with those newly chosen goes on.

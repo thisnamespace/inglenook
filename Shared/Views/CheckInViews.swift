@@ -745,7 +745,7 @@ struct CheckInMonthGrid: View {
 enum CheckInText {
     static let notificationsOff = "Notifications are off for Inglenook, so check-ins can't ask. Turn them on in the Settings app, under Notifications, Inglenook."
 
-    static let alarmNeedsBriefing = "No alarm rings while nothing may show outside the lock. Turn Calendars on in Settings, Connections, and choose a level in Settings, Briefing."
+    static let alarmNeedsBriefing = "No alarm rings while nothing may show outside the lock. Turn Calendars on in Settings, Connections, and choose a level in Notifications, under your face on Home."
     static let alarmsRefused = "Inglenook may not set alarms. Allow them in the Settings app, under Apps, Inglenook, then switch Finish with an alarm on."
     static let alarmsNotAsked = "This device hasn't been asked to allow alarms. Switch Finish with an alarm off and on again in the check-in, and allow it."
     static let alarmsNotAllSet = "iOS didn't take every alarm, so a check-in may finish without one. Switch Finish with an alarm off for the check-ins that need it least."

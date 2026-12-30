@@ -38,14 +38,14 @@ struct DockedBoardSettingsView: View {
                     SourceSettingsLink(id: .calendar) { Text("Open Calendars") }
                 } else {
                     if level == .off {
-                        Text("Nothing may show outside Inglenook's lock yet. Choose what may in Briefing first.")
+                        Text("Nothing may show outside Inglenook's lock yet. Choose what may in Notifications first.")
                     } else {
                         Button("Show the Board as a screen") { model.showDockedBoard() }
                     }
                     NavigationLink {
                         BriefingSettingsView()
                     } label: {
-                        SettingsRow("Briefing", value: level.label, systemImage: "sun.horizon", tint: .accentColor)
+                        SettingsRow("Notifications", value: level.label, systemImage: "sun.horizon", tint: .accentColor)
                     }
                 }
             } footer: {

@@ -60,7 +60,7 @@ public enum SharedPhotoProblem: Error, Sendable, Equatable {
 
     public var message: String {
         switch self {
-        case .off: "Photos from your home are off on this phone. Switch them on in Settings, Home, From your home."
+        case .off: "Photos from your home are off on this phone. Switch them on in Settings, Home Assistant, From your home."
         case .couldNot(let words): words
         }
     }

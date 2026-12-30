@@ -204,7 +204,7 @@ extension AppModel {
         } catch let stopped as FamilyKeyStopped {
             return .problem(stopped.localizedDescription)
         } catch BrainError.provider(let status, _) {
-            return .problem(status == 401 || status == 403 ? "Claude refused the key. Check it in Settings, Brain."
+            return .problem(status == 401 || status == 403 ? "Claude refused the key. Check it in Settings, AI."
                                                            : "Claude answered with an error (\(status)).")
         } catch is NetworkGuardError {
             return .problem("New stickers is off, so nothing was sent.")

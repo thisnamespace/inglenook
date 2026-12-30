@@ -34,7 +34,7 @@ struct FamilyAIKeyView: View {
             if model.vault.costAsker == .child {
                 Section { Text("A grown-up looks after this part.") }.lookRows()
             } else if !model.familyAIKeyAvailable {
-                Section { NoticeRow("The family's AI key is for the adults in a family. Start or join one in Settings, Family first.") }.lookRows()
+                Section { NoticeRow("The family's AI key is for the adults in a family. Start or join one in Settings, People and invites first.") }.lookRows()
             } else {
                 if let gone = model.vault.familyKey.gone { FamilyKeyGoneSection(kind: gone) }
                 if let key = model.familyAIKey {

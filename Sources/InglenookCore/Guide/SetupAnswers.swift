@@ -233,7 +233,7 @@ extension OnboardingStep {
             return "Inglenook doesn't look at them."
         case .read:
             return reminders ? "See your reminders in To do. Inglenook changes nothing."
-                             : "See your events on Home and the Board. Inglenook changes nothing."
+                             : "See your events on Home and in Calendar. Inglenook changes nothing."
         default:
             let does = reminders ? "Also add, change and tick off reminders in Inglenook."
                                  : "Also add and change events in Inglenook."

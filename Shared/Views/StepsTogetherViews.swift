@@ -71,7 +71,7 @@ struct StepsTogetherView: View {
         let kept = model.vault.stepsTogether
         Form {
             if model.stepsAdults.isEmpty {
-                Section { NoticeRow("Steps are shared between adults in the same family. Join one in Settings, Family first.") }.lookRows()
+                Section { NoticeRow("Steps are shared between adults in the same family. Join one in Settings, People and invites first.") }.lookRows()
             } else {
                 Section {
                     ForEach(model.stepsAdults) { adult in
@@ -107,7 +107,7 @@ struct StepsTogetherView: View {
                         "Your steps go sealed, so only the phone you chose can open them. They go straight there when the two phones are near each other, and through your home once Inglenook is linked to it. Your home can't open them, and throws them away at midnight.",
                         "They never go through iCloud.",
                         "It happens while Inglenook is open and unlocked. Apple Health can't be read while a phone is locked, so each figure says when it was read.",
-                        "What someone shares with you is kept on this phone until midnight. It is listed in Settings, What Inglenook knows, where you can clear it. It is never on the Board, a widget, a notification or another of your devices, and no AI sees it."
+                        "What someone shares with you is kept on this phone until midnight. It is listed in Settings, Privacy, What Inglenook knows, where you can clear it. It is never on the Board, a widget, a notification or another of your devices, and no AI sees it."
                     ])
                 }
                 .lookRows()

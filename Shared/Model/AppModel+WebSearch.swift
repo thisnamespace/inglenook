@@ -330,7 +330,7 @@ extension AppModel {
             tell(stopped.localizedDescription, to: id, web: WebTurn(query: query, stage: .settled, sent: search, searcher: kind), spoken: spoken, sentTo: host)
         } catch BrainError.provider(let status, _) {
             countSearches(searches)
-            let words = status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, Brain."
+            let words = status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, AI."
                                                        : "\(name) couldn't search just now (error \(status)). Try again in a minute."
             tell(words, to: id, web: WebTurn(query: query, stage: .settled, sent: search, searcher: kind), spoken: spoken, sentTo: host)
         } catch is NetworkGuardError {

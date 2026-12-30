@@ -619,7 +619,7 @@ struct ConversationThread: View {
                     .disabled(thinking)
             }
             if result.proposedSkills > 0 {
-                Text("\(result.proposedSkills) new skill\(result.proposedSkills == 1 ? "" : "s") proposed. Review in Settings, Skills.")
+                Text("\(result.proposedSkills) new skill\(result.proposedSkills == 1 ? "" : "s") proposed. Review in Settings, AI, Skills.")
             }
         } else if exchange.error != nil {
             if exchange.stoppedByShield {

@@ -28,11 +28,11 @@ public struct OutsidePlaces: Sendable, Hashable, Identifiable {
         OutsidePlaces(name: "Home Screen", things: [
             Thing(name: "Family briefing", does: "Today and what's next, for everyone or one person."),
             Thing(name: "Bills and renewals", does: "What is due next, and when. Never how much.")
-        ], how: "Touch and hold the Home Screen, then Edit, Add Widget. They show no more than you choose in Settings, Briefing."),
+        ], how: "Touch and hold the Home Screen, then Edit, Add Widget. They show no more than you choose in Notifications, under your face on Home."),
         OutsidePlaces(name: "Lock Screen widgets", things: [
             Thing(name: "Family briefing", does: "The date and the next event, as a rectangle, a line or a circle."),
             Thing(name: "Bills and renewals", does: "What is due next, as a rectangle.")
-        ], how: "Touch and hold the Lock Screen, Customise, then tap under the time. They follow Settings, Briefing too, and iOS can hide them until it knows it's you."),
+        ], how: "Touch and hold the Lock Screen, Customise, then tap under the time. They follow Notifications too, and iOS can hide them until it knows it's you."),
         OutsidePlaces(name: "Share sheet", things: [
             Thing(name: "Inglenook", does: "Hands over text, a link or up to three pictures for Capture to read.")
         ], how: "Tap Share in another app, then Inglenook. Capture has to be on in Settings, Connections.")

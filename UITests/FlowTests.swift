@@ -289,7 +289,7 @@ final class FlowTests: FlowTestCase {
         XCTAssertTrue(find(brain, swipes: 8))
         brain.tap()
         let rules = button(startingWith: "What is taken out first")
-        XCTAssertTrue(find(rules, swipes: 8), "Settings, Brain has no way to what is taken out.")
+        XCTAssertTrue(find(rules, swipes: 8), "Settings, AI has no way to what is taken out.")
         rules.tap()
         XCTAssertTrue(app.navigationBars["What is taken out"].waitForExistence(timeout: 5))
         snap("What is taken out")
@@ -1475,7 +1475,7 @@ final class FlowTests: FlowTestCase {
         switchOn("Leave-by times")
         XCTAssertTrue(find(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Usually travel by'")).firstMatch),
                       "Travel times has no way of travelling to choose.")
-        snap("Settings, Travel")
+        snap("Travel, under your face on Home")
 
         let title = unique("Swimming")
         open("Today")

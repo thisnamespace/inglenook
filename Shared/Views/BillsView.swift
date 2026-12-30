@@ -502,8 +502,8 @@ struct BillForm: View {
                         get: { fields.compareFirst ?? (fields.kind == .insurance) },
                         set: { fields.compareFirst = $0 == (fields.kind == .insurance) ? nil : $0 }))
                 } footer: {
-                    FooterText("It shows on Home and the Board from then. "
-                        + (model.vault.nudges.bills ? "A notification comes that morning." : "For a notification too, turn on Bills and renewals in Settings, Briefing."))
+                    FooterText("It shows on Home and in Calendar from then. "
+                        + (model.vault.nudges.bills ? "A notification comes that morning." : "For a notification too, turn on Bills and renewals in Notifications, under your face on Home."))
                 }
                 .lookRows()
 

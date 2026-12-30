@@ -117,7 +117,7 @@ struct TravelSettingsView: View {
                     }
                 }
                 HowThisWorksLink("What Apple Maps gets", paragraphs: [
-                    "For events with a place in the next day, Apple Maps works out how long the journey takes, and Inglenook shows when to leave on the event, the Board and the briefing.",
+                    "For events with a place in the next day, Apple Maps works out how long the journey takes, and Inglenook shows when to leave on the event, in Calendar and in the briefing.",
                     "Apple gets the start and end of each journey, as it does when you use Apple Maps.",
                     "Each lookup is listed in the Sent log, without the places.",
                     "The times are kept only while Inglenook is open."

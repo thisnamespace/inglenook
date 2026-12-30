@@ -37,7 +37,7 @@ struct FamilyChatChoiceSection: View {
                     Toggle("Say when there's a new message", isOn: Binding(get: { model.vault.family?.chatNotice == true },
                                                                           set: { on in Task { await model.setFamilyChatNotice(on) } }))
                     if model.vault.family?.chatNotice == true, model.vault.lockScreenSettings.level == .off {
-                        NoticeRow("The briefing is Off, so nothing shows outside Inglenook. Change that in Settings, Briefing.", kind: .note)
+                        NoticeRow("The briefing is Off, so nothing shows outside Inglenook. Change that in Notifications, under your face on Home.", kind: .note)
                     }
                     if let problem = model.familyChatDesk.noticeProblem { NoticeRow(problem, kind: .warning) }
                 } footer: {
@@ -68,7 +68,7 @@ struct FamilyChatsView: View {
                 if !model.mayUseFamilyChat {
                     Section {
                         EmptyState(title: "No family chat yet", systemImage: "bubble.left.and.bubble.right",
-                                   message: model.isGrownUpsDevice ? "Start or join a family in Settings, Family first." : FamilyChatWords.adultsOnly)
+                                   message: model.isGrownUpsDevice ? "Start or join a family in Settings, People and invites first." : FamilyChatWords.adultsOnly)
                     }
                     .lookRows()
                 }

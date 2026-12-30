@@ -142,7 +142,7 @@ private struct FoodMonthsSection: View {
             } header: {
                 SectionHeader("Month by month")
             } footer: {
-                FooterText(FoodPhotos.monthsFooter + " Delete them in Settings, What Inglenook knows.")
+                FooterText(FoodPhotos.monthsFooter + " Delete them in Settings, Privacy, What Inglenook knows.")
             }
             .lookRows()
         }

@@ -491,7 +491,7 @@ private struct BoardPersonStrip: View {
                 .font(.title3)
             }
             if strip.moreReminders > 0 {
-                Text("And \(strip.moreReminders) more on To do")
+                Text("And \(strip.moreReminders) more in To do")
                     .font(.body)
                     .foregroundStyle(Brand.inkMuted)
             }

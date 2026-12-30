@@ -180,9 +180,9 @@ extension AppModel {
     /// "Home is Leeds": the family's own words, saved as the home area, then any question that waited for it.
     private func saveHome(town: String, waiting: WeatherQuestion?, in id: Exchange.ID, spoken: Bool) async -> Bool {
         guard vault.travel.home == nil else {
-            answer(id, reply: "Home is already saved as an address. Change it in Settings, Travel.", web: nil, plainly: true)
+            answer(id, reply: "Home is already saved as an address. Change it in Travel, under your face on Home.", web: nil, plainly: true)
             if spoken || vault.readAnswersAloud {
-                AnswerSpeaker.shared.speak("Home is already saved as an address. Change it in Settings, Travel.", voice: vault.voice)
+                AnswerSpeaker.shared.speak("Home is already saved as an address. Change it in Travel, under your face on Home.", voice: vault.voice)
             }
             return true
         }

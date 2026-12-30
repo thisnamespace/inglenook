@@ -463,7 +463,7 @@ struct FeatureBrainView: View {
 
     private var footer: String {
         let others = BrainKind.allCases.filter { $0.needsAPIKey && model.brainKey(for: $0) == nil }
-        let more = others.isEmpty ? "" : " To offer another brain here, add its key in Settings, Brain."
+        let more = others.isEmpty ? "" : " To offer another brain here, add its key in Settings, AI."
         let chosen = model.vault.isSized(feature) ? " Inglenook is choosing the model here. The one ticked answers when a size isn't to be had." : ""
         return "Choosing another brain starts a new conversation, so nothing said before goes to it. What it sees is set in Settings, Connections." + chosen + more
     }
@@ -528,7 +528,7 @@ struct BrainKeySection: View {
                 "Kept in Inglenook's encrypted vault on this device only, behind Face ID.",
                 "It's sent to \(hosts) with each question, and nowhere else.",
                 "Check key asks which models the key can use: it sends the key and nothing else, and is listed in the Sent log.",
-                "What it costs is added up in Settings, Brain, Spending, where you can set a limit for the month."
+                "What it costs is added up in Settings, AI, Spending, where you can set a limit for the month."
             ])
             if saved {
                 Button("Remove key", role: .destructive) {
@@ -745,7 +745,7 @@ struct ConnectorView: View {
 
             if manifest.id == .memory {
                 Section {
-                    FooterText("What Inglenook learns, and from where, is set in Settings, What Inglenook knows. You can see, change and delete every fact there.")
+                    FooterText("What Inglenook learns, and from where, is set in Settings, Privacy, What Inglenook knows. You can see, change and delete every fact there.")
                 }
                 .lookRows()
             }
@@ -803,7 +803,7 @@ struct ConnectorView: View {
                     if let problem = model.weatherProblem { NoticeRow(problem, kind: .warning) }
                     AppleWeatherLink()
                 } footer: {
-                    FooterText("Shows on Home, the Board and its week, and answers your questions about the weather. Apple gets your area, to about a kilometre, once an hour at most while Inglenook is open, and any other place you ask about."
+                    FooterText("Shows on Home and in Calendar, and answers your questions about the weather. Apple gets your area, to about a kilometre, once an hour at most while Inglenook is open, and any other place you ask about."
                                + (DockedBoardSettingsRow.isOffered ? " The Board as a screen has its own choice of how rough your area is." : ""))
                 }
                 .task(id: grant.access) { await model.syncWeather() }
@@ -815,7 +815,7 @@ struct ConnectorView: View {
                     HowThisWorksLink(paragraphs: captureFacts)
                     HowThisWorksLink("Share with a shortcut", paragraphs: Self.captureShortcutSteps)
                 } footer: {
-                    FooterText("Once it's on, Capture is in the More menu on Home. It reads what you paste, pick or share, and each thing it finds waits for your tap.")
+                    FooterText("Once it's on, the plus button in the conversation reads a letter or photo. It reads what you paste, pick or share, and each thing it finds waits for your tap.")
                 }
                 .lookRows()
                 #if os(iOS)
@@ -877,7 +877,7 @@ struct ConnectorView: View {
     /// Capture's privacy facts in full, behind How this works: what is read, kept and sent.
     private var captureFacts: [String] {
         var facts = [
-            "When it's on, Capture is in the More menu on Home. Paste text, choose a photo or drop something on it, and Inglenook proposes the events and reminders it finds.",
+            "When it's on, the plus button in the conversation has Read a letter or photo. Paste text, choose a photo or drop something on it, and Inglenook proposes the events and reminders it finds.",
             "Each waits for your tap, and adding them needs Calendars or Reminders set to Read and write.",
             "With Apple's on-device brain as your brain, it reads each capture too, on this device.",
             "A cloud brain sees a capture only if you allow it under A cloud brain may see, and only after you tap Ask on the Capture sheet and see what goes."
@@ -1208,7 +1208,7 @@ struct BriefingSettingsView: View {
     private static let nudgeFacts = [
         "A clash that wasn't there before, chores past their date, or a birthday in the next 3 days with nothing else planned.",
         "Each comes once, at the morning notification time, and is worked out when you open Inglenook.",
-        "Time to leave comes 10 minutes before the leave-by time for an event with a place, and needs leave-by times on in Settings, Travel.",
+        "Time to leave comes 10 minutes before the leave-by time for an event with a place, and needs leave-by times on in Travel, under your face on Home.",
         "Bills and renewals come when each one's notice starts, such as 3 days before a bill or 30 before an MOT. They never say an amount."
     ]
 
@@ -1385,7 +1385,7 @@ struct KnowsView: View {
                 } header: {
                     Text("Conversation")
                 } footer: {
-                    FooterText("Kept when Inglenook locked, for \(model.vault.app.keepConversations.label.lowercased()) after its last message, so it is as you left it. Replies can quote your calendar and reminders. Clear deletes the conversation and the changes waiting for your tap. Answers with your Health figures in them are never kept. Change how long in Settings, Keep conversations for.")
+                    FooterText("Kept when Inglenook locked, for \(model.vault.app.keepConversations.label.lowercased()) after its last message, so it is as you left it. Replies can quote your calendar and reminders. Clear deletes the conversation and the changes waiting for your tap. Answers with your Health figures in them are never kept. Change how long in Settings, Privacy, Keep conversations for.")
                 }
                 .lookRows()
             }

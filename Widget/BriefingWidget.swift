@@ -67,7 +67,7 @@ struct BriefingProvider: AppIntentTimelineProvider {
         let settings = LockScreenStore.load()
         let person = WidgetPeople.person(forKey: personKey, in: settings)
         if settings.level == .off {
-            return [BriefingEntry(date: now, board: nil, message: "Choose what to show in Inglenook: Settings, Briefing.")]
+            return [BriefingEntry(date: now, board: nil, message: "Choose what to show: open Inglenook, tap your face, then Notifications.")]
         }
         guard let snapshot = BriefingReader.widgetSnapshot(settings: settings, now: now) else {
             return [BriefingEntry(date: now, board: nil, message: "Open Inglenook to allow calendar access.")]
@@ -146,7 +146,7 @@ extension BriefingEntry {
         mealCount: "3 meals planned, 2 shared")
 
     /// The briefing switched off: nothing to show but where to switch it on.
-    static let sampleOff = BriefingEntry(date: Date(), board: nil, message: "Choose what to show in Inglenook: Settings, Briefing.")
+    static let sampleOff = BriefingEntry(date: Date(), board: nil, message: "Choose what to show: open Inglenook, tap your face, then Notifications.")
 
     static let sampleTomorrow = BriefingEntry(
         date: Date(),

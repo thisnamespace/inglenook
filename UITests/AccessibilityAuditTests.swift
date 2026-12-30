@@ -3472,7 +3472,7 @@ final class AccessibilityAuditTests: XCTestCase {
         tapWhenVisible(checkIns, in: app)
         settle(app)
         let add = app.buttons["Add a check-in"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 3), "Settings, Check-ins doesn't open")
+        XCTAssertTrue(add.waitForExistence(timeout: 3), "Family, To do, Check-ins doesn't open")
         add.tap()
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 3), "Add a check-in doesn't open its form")
         var findings: [String] = []

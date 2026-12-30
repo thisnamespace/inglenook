@@ -217,7 +217,7 @@ struct ShopListsSection: View {
                     let count = first.items.filter { !$0.ticked }.count
                     FooterText("Only \(count == 1 ? "1 item is" : "\(count) items are") at \(shop.name). A separate trip may cost more than it saves: open an item there to move it.")
                 } else {
-                    FooterText("Each item is on one shop's list, by the rules in Settings, Meals, Shops.\(lists.contains { $0.roughTotalPence != nil } ? " Totals add up only the items with a price seen, and every price is about." : "")")
+                    FooterText("Each item is on one shop's list, by the rules in Family, Shopping list, Shops.\(lists.contains { $0.roughTotalPence != nil } ? " Totals add up only the items with a price seen, and every price is about." : "")")
                 }
             }
             .lookRows()

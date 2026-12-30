@@ -79,7 +79,7 @@ struct AimsView: View {
     @ViewBuilder private var choices: some View {
         let aims = model.vault.aims
         Section {
-            Toggle("Show on the Board", isOn: Binding(get: { aims.onBoard }, set: { on in model.changeAims { $0.onBoard = on } }))
+            Toggle("Show in Calendar, Everyone", isOn: Binding(get: { aims.onBoard }, set: { on in model.changeAims { $0.onBoard = on } }))
         } footer: {
             FooterText("One line on this device's Board: what you're doing and the family's total.")
         }

@@ -415,7 +415,7 @@ extension AppModel {
         if error is WebSearch.Refusal || error is NetworkGuardError { return webSearchProblem ?? "The web search was switched off, so nothing more was sent." }
         if let stopped = error as? FamilyKeyStopped { return stopped.localizedDescription }
         if case .provider(let status, _)? = error as? BrainError {
-            return status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, Brain." : "\(name)'s web search answered with an error (\(status))."
+            return status == 401 || status == 403 ? "\(name) refused the key. Check it in Settings, AI." : "\(name)'s web search answered with an error (\(status))."
         }
         return "A web search didn't finish."
     }

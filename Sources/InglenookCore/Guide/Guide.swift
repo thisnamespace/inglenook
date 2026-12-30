@@ -260,8 +260,8 @@ public enum OnboardingStep: String, Codable, Sendable, CaseIterable, Identifiabl
         case .welcome, .done: nil
         case .people: "You can change this later in Settings, People."
         case .calendars, .reminders: "You can change this later in Settings, Connections."
-        case .briefing: "You can change this later in Settings, Briefing."
-        case .brain: "You can change this later in Settings, Brain."
+        case .briefing: "You can change this later in Notifications, under your face on Home."
+        case .brain: "You can change this later in Settings, AI."
         case .lock: "You can change this later in Settings."
         }
     }

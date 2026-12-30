@@ -93,5 +93,5 @@ public struct AimBuild: Sendable, Hashable {
     }
 
     /// Said after Confirm.
-    public var done: String { "Started \(ProposalSentence.clean(title)). It's on the home screen, and in Settings, People, Family aims." }
+    public var done: String { "Started \(ProposalSentence.clean(title)). It's on the home screen, and in Family, To do, Family aims." }
 }

@@ -72,7 +72,7 @@ struct SpendingView: View {
             } else {
                 Section {
                     EmptyState(title: "Nothing to spend", systemImage: "creditcard",
-                               message: "Spending is for Claude, ChatGPT or Gemini on your own key. Add a key in Settings, Brain, and what it uses shows here.")
+                               message: "Spending is for Claude, ChatGPT or Gemini on your own key. Add a key in Settings, AI, and what it uses shows here.")
                 }
                 .lookRows()
             }

@@ -368,7 +368,7 @@ struct ChildChoresView: View {
             .accessibilityLabel(starsLabel(total: total))
         } footer: {
             if !book.collects(person) {
-                FooterText("\(person) doesn't collect stars. Settings, People, Chore stars changes that.")
+                FooterText("\(person) doesn't collect stars. Family, To do, Chore stars changes that.")
             }
         }
         .lookRows()
@@ -411,7 +411,7 @@ struct ChildChoresView: View {
             // What they have enough for first.
             let rewards = book.rewardsAffordableFirst(for: person)
             if rewards.isEmpty {
-                NoticeRow("No rewards yet. Add them in Settings, People, Chore stars.")
+                NoticeRow("No rewards yet. Add them in Family, To do, Chore stars.")
                 NavigationLink("Open Chore stars") { StarsSettingsView() }
             }
             ForEach(rewards) { reward in

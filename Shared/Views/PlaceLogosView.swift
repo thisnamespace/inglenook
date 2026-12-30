@@ -96,7 +96,7 @@ struct PlaceLogosView: View {
         "Claude is told the names you leave ticked, and nothing else: never an amount, a day, an account or how often. Bank transfers, and names that say something about health, a school, faith, politics or the law, are never sent, as far as Inglenook can tell.",
         "You then see each website before anything is asked of it. Each site you allow sees your internet address, as if you had opened it. It isn't told your name, or that you bought anything.",
         "A logo is kept as the picture for that place, drawn again small, behind the money lock on this device. Take it away on the place's own page.",
-        "The Sent log has a line for each site. It names the site only while money is open. Clear it in Settings, Sent log.",
+        "The Sent log has a line for each site. It names the site only while money is open. Clear it in Settings, Privacy, Sent log.",
         "Switching this off stops the looking. Logos already found stay until you take them away."
     ]
 

@@ -72,7 +72,7 @@ private struct PictureSendForm: View {
                     } header: {
                         SectionHeader("What \(FoodPhotoAsk.company) keeps")
                     } footer: {
-                        FooterText("These are \(FoodPhotoAsk.company)'s terms, not Inglenook's. The send is listed in Settings, Sent log, without the picture.")
+                        FooterText("These are \(FoodPhotoAsk.company)'s terms, not Inglenook's. The send is listed in Settings, Privacy, Sent log, without the picture.")
                     }
                     .lookRows()
                 } else {

@@ -634,7 +634,7 @@ struct DishEditor: View {
                     .accessibilityLabel("Dish name")
             } footer: {
                 FooterText(recipes.isEmpty
-                    ? "A note buys nothing. Add recipes in Settings, Meals, Recipes to have their ingredients put on the list."
+                    ? "A note buys nothing. Add recipes in Family, Meals, Recipes to have their ingredients put on the list."
                     : "A dish from a recipe puts its ingredients on the list. A note, such as Takeaway, buys nothing.")
             }
             .lookRows()
@@ -660,7 +660,7 @@ struct DishEditor: View {
             } footer: {
                 FooterText(people.isEmpty
                     ? "Add the family in Settings, People to say who is eating. Until then a recipe is bought as it stands."
-                    : "Leave someone off when they're out. For the same days each week, such as nursery, use Eats elsewhere in Settings, Meals. A child counts as half a portion.")
+                    : "Leave someone off when they're out. For the same days each week, such as nursery, use Eats elsewhere on their page in Family. A child counts as half a portion.")
             }
             .lookRows()
 

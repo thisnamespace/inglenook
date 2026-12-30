@@ -87,7 +87,7 @@ struct MovementView: View {
                     "You can ask in the conversation, such as \u{201C}How am I doing this week?\u{201D} Inglenook answers that itself. For anything it can't, only Apple's on-device brain is shown the figures, and an answer with them in it can't change anything.",
                     "Those answers are cleared when Inglenook locks, whatever you chose under Keep conversations for.",
                     "Nudges are planned each time you open Inglenook. Health can't be read while your phone is locked, so a nudge may come after you've reached your goal.",
-                    "Your goal and nudges are listed in Settings, What Inglenook knows, where you can delete them."
+                    "Your goal and nudges are listed in Settings, Privacy, What Inglenook knows, where you can delete them."
                 ])
             }
             .lookRows()
@@ -234,7 +234,7 @@ struct NudgeProblemRows: View {
 
     var body: some View {
         if model.vault.briefing.level == .off {
-            NoticeRow("Nudges come only while the briefing is on, in Settings, Briefing.", kind: .warning)
+            NoticeRow("Nudges come only while the briefing is on, in Notifications, under your face on Home.", kind: .warning)
         } else if model.movement.notificationsRefused {
             NoticeRow("Notifications are off for Inglenook in the Settings app, so this can't come.", kind: .warning)
         }

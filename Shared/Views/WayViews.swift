@@ -151,7 +151,7 @@ struct WayForm: View {
                         Stepper(value: Binding(get: { minutes }, set: { usual = $0 }), in: Way.usualRange, step: 5) { Text("Usually \(minutes) minutes") }
                     }
                 } footer: {
-                    FooterText("One figure, kept here and nowhere else. Apple Maps' time with traffic is held against it, with leave-by times on in Settings, Travel.")
+                    FooterText("One figure, kept here and nowhere else. Apple Maps' time with traffic is held against it, with leave-by times on in Travel, under your face on Home.")
                 }
                 .lookRows()
             }
@@ -159,7 +159,7 @@ struct WayForm: View {
             Section {
                 Toggle("Tell me if my way there has a problem", isOn: $tells)
                 if tells, model.vault.briefing.level == .off {
-                    NoticeRow("Notifications are off while Show is Off in Settings, Briefing.", kind: .warning)
+                    NoticeRow("Notifications are off while Show is Off in Notifications, under your face on Home.", kind: .warning)
                 }
                 if model.wayDesk.notificationsRefused { NoticeRow("Notifications are off for Inglenook in the Settings app.", kind: .warning) }
             } footer: {

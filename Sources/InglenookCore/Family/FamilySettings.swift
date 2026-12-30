@@ -410,6 +410,6 @@ extension FamilyReplica {
 public enum FamilySettingWords {
     static let adultsOnly = "Only an adult can change the family's settings."
     public static let footer = "Any adult can set these for everyone, and anyone can undo it. Your own setting wins on your phone. Never shared: sign-ins, tokens and keys, what a source or an AI may see or do, Face ID, what shows on the Lock Screen, money, health, gifts and anything marked Only me."
-    static let connected = "This phone already uses a Home Assistant. Disconnect it in Settings, Meals, Add by voice before using another address."
+    static let connected = "This phone already uses a Home Assistant. Disconnect it in Family, Shopping list, Add by voice before using another address."
     static func notMatched(_ name: String) -> String { "\(name) isn't matched to a child in the family on this phone. Do that in Family first, then share this." }
 }

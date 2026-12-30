@@ -42,7 +42,7 @@ struct AddVoicePackView: View {
                 } header: {
                     SectionHeader("Whose voice it is")
                 } footer: {
-                    FooterText("Kept in the vault with the date you agreed. Delete the voice in Settings, Voice to take it back.")
+                    FooterText("Kept in the vault with the date you agreed. Delete the voice in Look and voice, under your face on Home, to take it back.")
                 }
                 .lookRows()
             }

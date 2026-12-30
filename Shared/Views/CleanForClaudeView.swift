@@ -91,7 +91,7 @@ struct CleanForClaudeView: View {
         } header: {
             SectionHeader("Cleaned text")
         } footer: {
-            FooterText("Read it before you share it. Inglenook can miss a detail it doesn't know. Settings, Brain, What is taken out holds the list, with room for words of your own.")
+            FooterText("Read it before you share it. Inglenook can miss a detail it doesn't know. Settings, AI, What is taken out holds the list, with room for words of your own.")
         }
         .lookRows()
         let swaps = shown(result.clean)

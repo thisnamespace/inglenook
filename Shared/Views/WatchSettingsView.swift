@@ -43,13 +43,13 @@ struct WatchSettingsView: View {
                     NavigationLink {
                         BriefingSettingsView()
                     } label: {
-                        SettingsRow("Briefing", value: level.label, systemImage: "sun.horizon", tint: .accentColor)
+                        SettingsRow("Notifications", value: level.label, systemImage: "sun.horizon", tint: .accentColor)
                     }
                 }
             } header: {
                 SectionHeader("What shows there")
             } footer: {
-                FooterText("The same as the widget, at the level you chose in Briefing. The watch keeps today and tomorrow at most, and can't open anything else in Inglenook.")
+                FooterText("The same as the widget, at the level you chose in Notifications. The watch keeps today and tomorrow at most, and can't open anything else in Inglenook.")
             }
             .lookRows()
 

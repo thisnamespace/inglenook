@@ -264,7 +264,7 @@ struct HealthPlanView: View {
             Button(EatingSupport.linkTitle) { supporting = DistressCardRequest() }
             HowThisWorksLink(paragraphs: [
                 "The figures come from Apple Health, on this device. They are read when you look and never kept, and they are never on the Board, a widget, the Lock Screen or anyone else's device.",
-                "Your goal and targets are kept on this device only. They are listed in Settings, What Inglenook knows, where you can delete them.",
+                "Your goal and targets are kept on this device only. They are listed in Settings, Privacy, What Inglenook knows, where you can delete them.",
                 "Weight is only ever a trend over at least two weeks. If it falls by more than 1 kg a week for two weeks, the plan stops encouraging you and suggests your GP.",
                 "Inglenook doesn't show the calories you burned, or how many you have left. Both are rough guesses.",
                 "Plain code works all of it out. When you ask in the conversation about something it can't answer, only Apple's on-device brain is shown the week's totals and the trend.",

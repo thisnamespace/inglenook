@@ -196,7 +196,7 @@ struct WhatIUseView: View {
             } header: {
                 SectionHeader("A hand with")
             } footer: {
-                FooterText("The rest is still there. Ask for it, or look in Settings, Change what I use.")
+                FooterText("The rest is still there. Ask for it, or look in Settings, Help, Change what I use.")
             }
             .lookRows()
         }
@@ -391,7 +391,7 @@ struct WhatIUseHomeSection: View {
                     Button(supports.count == 1 ? "Switch it on" : "Switch them on") { model.update { $0.answerSupportOffer(yes: true) } }
                         .accessibilityIdentifier("home-supports-on")
                     Button("No thanks") { model.update { $0.answerSupportOffer(yes: false) } }
-                        .accessibilityHint("It isn't offered again. Settings, Extra support has it")
+                        .accessibilityHint("It isn't offered again. What Home shows has it, under your face on Home")
                         .accessibilityIdentifier("home-supports-no")
                 } header: {
                     SectionHeader("A little extra help")

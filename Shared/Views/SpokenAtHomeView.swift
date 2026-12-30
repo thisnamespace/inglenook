@@ -51,7 +51,7 @@ struct SpokenAtHomeView: View {
                             .disabled(session.collecting)
                     }
                     if let problem = session.spokenProblem { NoticeRow(problem, kind: .warning) }
-                    if spoken.isOn, !model.vault.homeLinkOn { NoticeRow("Your home is paused, so nothing new comes. Switch it on in Settings, Home.") }
+                    if spoken.isOn, !model.vault.homeLinkOn { NoticeRow("Your home is paused, so nothing new comes. Switch it on in Settings, Home Assistant.") }
                 }
             } footer: {
                 FooterText("Each adult's phone keeps its own copy. Your home sends only everyday questions, from rooms someone who looks after it picked and never a child's, and saying \u{201C}forget that\u{201D} there takes the last one off here too. Only words are kept, on this phone and nowhere else. No AI sees them. Switching this off deletes them, and so does unlinking.")

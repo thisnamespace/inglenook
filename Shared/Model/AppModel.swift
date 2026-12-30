@@ -3123,7 +3123,7 @@ final class AppModel {
     private func pastedSummary(_ action: ProposedAction) -> Result<String, PastedRefusal> {
         switch action.tool {
         case "photos.delete", "photos.find":
-            return .failure(PastedRefusal("Photos can't be changed from a pasted answer. Use Settings, Photos, Clean up"))
+            return .failure(PastedRefusal("Photos can't be changed from a pasted answer. Use Tidy up in Family"))
         default:
             return summary(for: action, askedBy: "Claude's answer")
         }
@@ -3377,7 +3377,7 @@ final class AppModel {
                 throw DeviceSourceError.invalid("That's too long to remember as one fact. Keep it to a sentence or two.")
             }
             guard vault.memory.filter({ $0.origin == .brain }).count < MemoryItem.maxBrainItems else {
-                throw DeviceSourceError.invalid("Memory is full. Delete some facts in Settings, What Inglenook knows, first.")
+                throw DeviceSourceError.invalid("Memory is full. Delete some facts in Settings, Privacy, What Inglenook knows, first.")
             }
             let item = MemoryItem(text: text, origin: .brain,
                                   source: LearningSource(proposer: proposer, fromMail: action.fromMail), learnedBy: by)

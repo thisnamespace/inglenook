@@ -186,7 +186,7 @@ struct LookSettingsView: View {
             Button("Just the look, and keep my voice") { use(look) }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("Any look works with any voice, and you can change it in Settings, Voice.")
+            Text("Any look works with any voice, and you can change it in Look and voice, under your face on Home.")
         }
         .lookPage()
     }
