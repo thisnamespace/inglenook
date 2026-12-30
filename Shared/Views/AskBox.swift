@@ -256,7 +256,10 @@ private struct VoiceButtons: View {
             // Looked at again: home's own button may have taken it in this same moment.
             guard go, IntentInbox.shared.startTalking else { return }
             IntentInbox.shared.startTalking = false
-            Task { await begin(.talk, from: .talk) }
+            Task {
+                await begin(.talk, from: .talk)
+                await model.sayWhatWasAsked()
+            }
         }
         // A conversation begun on the home screen's day carries on here, sent from here.
         .onAppear { call.carryOn { talked($0) } }

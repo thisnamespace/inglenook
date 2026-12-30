@@ -17,6 +17,8 @@ final class IntentInbox {
     var pendingChore: String?
     /// From "Talk to Inglenook": Ask starts a hands-free conversation once Inglenook is unlocked.
     var startTalking = false
+    /// A part of the day to be heard, from a tap, the evening's notification or a Shortcut (`HeardPart`).
+    var pendingHeard: HeardPart?
     /// From "Read this in Inglenook": text, a picture or a PDF for the Capture sheet. Read only once
     /// Inglenook is unlocked; dropped unread if Capture is off.
     var pendingCapture: CaptureHandover?

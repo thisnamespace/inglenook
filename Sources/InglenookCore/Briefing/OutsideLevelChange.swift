@@ -21,6 +21,8 @@ public enum LockScreenItem: String, CaseIterable, Sendable {
 
     /// Every notification identifier starts with one of these, so a delivered one can be told apart.
     public static let briefingPrefix = "briefing-"
+    /// The evening's line about tomorrow, which goes and comes with the mornings.
+    public static let tomorrowPrefix = briefingPrefix + "tomorrow-"
     public static let nudgePrefix = "nudge-"
     public static let checkInPrefix = "checkin-"
     /// A nudge too, with a prefix of its own so that the other nudges being planned again leaves it alone.

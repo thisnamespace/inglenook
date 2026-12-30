@@ -116,6 +116,8 @@ extension AppModel {
         let me = HealthNutrition.person(in: vault.profiles).map { [$0.name] + $0.alsoCalled } ?? []
         let plan = MovementNudges.plan(settings, stepsOn: steps, standingOn: standing, today: today, level: vault.briefing.level,
                                        events: events, owner: me, room: room - (week == nil ? 0 : 1), now: now, calendar: .current)
+            // None once this phone has gone quiet for the evening.
+            .filter { !vault.daysThatMatter.evening.isQuiet($0.fire, calendar: .current) }
         await MovementScheduler.reschedule([week].compactMap { $0 } + plan, now: now)
     }
 

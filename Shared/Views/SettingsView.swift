@@ -1455,6 +1455,13 @@ struct BriefingSettingsView: View {
             }
             .lookRows()
 
+            Section {
+                NavigationLink { EveningsView() } label: {
+                    ValueRow("Evenings", value: "Quiet from \(CheckInText.clock(model.vault.daysThatMatter.evening.quietFrom))")
+                }
+            }
+            .lookRows()
+
             if model.vault.policy.grant(for: .calendar).access < .read {
                 Section {
                     Text("Calendars are off in Settings, Connections, so there's nothing to brief on yet.")

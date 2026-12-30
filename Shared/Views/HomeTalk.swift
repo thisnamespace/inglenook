@@ -160,8 +160,14 @@ struct HomeTalkBar: View {
             // Looked at again: the conversation's own button may have taken it in this same moment.
             guard isHome, go, IntentInbox.shared.startTalking else { return }
             IntentInbox.shared.startTalking = false
-            guard model.brainAvailable else { return }
-            Task { await begin() }
+            guard model.brainAvailable else {
+                Task { await model.sayWhatWasAsked() }
+                return
+            }
+            Task {
+                await begin()
+                await model.sayWhatWasAsked()
+            }
         }
         // A conversation begun on another screen carries on here, sent from here.
         .onAppear { HandsFreeCall.shared.carryOn { said($0) } }

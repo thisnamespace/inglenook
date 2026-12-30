@@ -1552,7 +1552,8 @@ final class AppModel {
         await BriefingScheduler.reschedule(
             level: outside.level, hour: outside.hour, minute: outside.minute, events: eventsForOthers, leaveBy: leaveByTimes,
             weekCycle: outside.weekCycle, calendarsReadable: !systemRefusesCalendars,
-            chores: remindersOn ? remindersForOthers : nil, remindersReadable: !systemRefusesReminders, meals: outside.meals)
+            chores: remindersOn ? remindersForOthers : nil, remindersReadable: !systemRefusesReminders, meals: outside.meals,
+            evening: vault.daysThatMatter.evening)
         guard stillOpen(mark) else { return }
         await syncNudges()
     }
@@ -1616,7 +1617,7 @@ final class AppModel {
             briefing: BriefingSettings(level: vault.lockScreenSettings.level, hour: vault.briefing.hour, minute: vault.briefing.minute),
             events: eventsForOthers, reminders: remindersOn ? remindersForOthers : [],
             birthdayCalendarIDs: sources.birthdayCalendarIDs(),
-            history: vault.nudgeHistory, calendar: .current)
+            history: vault.nudgeHistory, evening: vault.daysThatMatter.evening, calendar: .current)
         // Leave-by nudges are worked out afresh each time from the travel times, so none is kept in the history.
         let leaving = leaveByNudges(level: vault.lockScreenSettings.level, now: now)
         // So are the bills', from Reminders as they are now.
@@ -1854,6 +1855,8 @@ final class AppModel {
             if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(words, voice: vault.voice) }
             return
         }
+        // "Tell me about tomorrow": said aloud by plain code, from what the whole room may hear.
+        if feature == .ask, brain == nil, !handedOver, answerHeard(asked, exchange: exchange.id) { return }
         // Pictures for a collection, or putting one right: a job here, never a web search or a brain's guess.
         if feature == .ask, brain == nil, !handedOver, answerCollection(asked, exchange: exchange.id, spoken: spoken) { return }
         // "Can you fix my calendar?", "Any clashes?": looked for here, over three months, where a brain sees a week.

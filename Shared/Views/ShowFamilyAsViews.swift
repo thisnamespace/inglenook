@@ -229,6 +229,17 @@ struct DaysKnownSection: View {
     var body: some View {
         let days = model.vault.daysThatMatter
         if days != .none {
+            // Times and switches for this phone, changed or put back on their own screen.
+            if days.evening != .standard {
+                Section {
+                    NavigationLink { EveningsView() } label: {
+                        ValueRow("Evenings", value: "Quiet from \(CheckInText.clock(days.evening.quietFrom))")
+                    }
+                }
+                .lookRows()
+            }
+        }
+        if days.familyCalendar != nil || !days.covers.items.isEmpty {
             Section {
                 if days.familyCalendar != nil {
                     HStack {

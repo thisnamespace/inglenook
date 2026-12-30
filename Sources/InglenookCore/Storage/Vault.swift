@@ -471,7 +471,7 @@ public struct Vault: Codable, Sendable, Equatable {
 
     /// The cut-down copy that may sit outside the vault for the widget and Siri.
     public var lockScreenSettings: LockScreenSettings {
-        LockScreenSettings.make(
+        var outside = LockScreenSettings.make(
             briefing: briefing,
             calendarReadable: policy.grant(for: .calendar).access >= .read,
             personTags: personTags,
@@ -481,6 +481,8 @@ public struct Vault: Codable, Sendable, Equatable {
             hiddenCalendars: hiddenCalendars.hidden,
             eventOwners: eventOwners.lockScreenNames(profiles: profiles),
             privateCalendars: onlyMe.calendars)
+        if outside.level != .off, daysThatMatter.evening != .standard { outside.evening = daysThatMatter.evening }
+        return outside
     }
 
     /// The hosts of every switched-on source and of every brain a feature uses.

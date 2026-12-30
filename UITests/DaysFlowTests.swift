@@ -61,4 +61,14 @@ final class DaysFlowTests: FlowTestCase {
         try launch(arguments: Self.seed + ["-InglenookOpenTab", "Board"])
         XCTAssertFalse(text(containing: "Fertility clinic").waitForExistence(timeout: 3), "The Board shows the real one.")
     }
+
+    /// The evening's screen says when the phone goes quiet, and names what still comes.
+    @MainActor
+    func testQuietEveningsNameWhatStillComes() throws {
+        try launch(arguments: Self.seed + ["-InglenookOpenSettings", "evenings"])
+        XCTAssertTrue(text(containing: "Go quiet at").waitForExistence(timeout: 10))
+        XCTAssertTrue(find(text(containing: "Are the bins out?")), "A check-in set for the evening isn't named.")
+        XCTAssertTrue(find(text(containing: "To get ready: Ballet")) || find(text(containing: "Starts with Ballet")), "Tonight's line isn't shown.")
+        snap("Evenings")
+    }
 }

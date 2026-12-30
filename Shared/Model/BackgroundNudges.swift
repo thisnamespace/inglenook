@@ -74,7 +74,7 @@ enum BackgroundNudges {
         await BriefingScheduler.reschedule(
             level: latest.level, hour: latest.hour, minute: latest.minute, events: events, leaveBy: leaveBy,
             weekCycle: latest.weekCycle, calendarsReadable: CalendarReader.allowed, chores: chores,
-            remindersReadable: ReminderReader.allowed, meals: latest.meals, now: now, calendar: calendar)
+            remindersReadable: ReminderReader.allowed, meals: latest.meals, evening: latest.evening ?? .standard, now: now, calendar: calendar)
     }
 }
 #endif

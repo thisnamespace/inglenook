@@ -106,7 +106,10 @@ struct AskPage: View {
             #else
             let canTalk = false
             #endif
-            if talk && !canTalk { IntentInbox.shared.startTalking = false }
+            if talk && !canTalk {
+                IntentInbox.shared.startTalking = false
+                Task { await model.sayWhatWasAsked() }
+            }
         }
     }
 

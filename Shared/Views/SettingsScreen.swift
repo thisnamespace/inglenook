@@ -48,6 +48,8 @@ enum SettingsScreen: Hashable {
     case spending, spendingLimits, spendingDay
     /// Every site Company logos asks. Needs no seed: the list is in the app.
     case companyLogosSites
+    /// When the phone goes quiet and the line about tomorrow, with "-InglenookSeedDays" (`DaysSeed`).
+    case evenings
     /// The logos this build came with, in a Debug build (`BundledLogosView`).
     case bundledLogos
     /// Logos for other places, with this month's places to ask about ("-InglenookSeedSpent" and "-InglenookSeedPlaceLogos").
@@ -85,6 +87,7 @@ enum SettingsScreen: Hashable {
         case "placelook": self = .placeLook
         case "companylogossites": self = .companyLogosSites
         case "bundledlogos": self = .bundledLogos
+        case "evenings": self = .evenings
         case "otherlogos": self = .otherLogos
         case "spending": self = .spending
         case "spendinglimits": self = .spendingLimits
@@ -205,6 +208,7 @@ enum SettingsScreen: Hashable {
         case .placeLook: PlaceLookPicker(name: "Coffee cart", place: "coffee cart", category: .eatingOut)
         case .companyLogosSites: CompanyLogosListView()
         case .bundledLogos: BundledLogosView()
+        case .evenings: EveningsView()
         case .otherLogos: MonthPlaceLogosView(month: MoneyMonth(StatementDay(Date(), calendar: .current)))
         case .spending: SpendingView()
         case .spendingLimits: SpendingLimitsView(kind: .claude)

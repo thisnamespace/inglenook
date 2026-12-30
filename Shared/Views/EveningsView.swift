@@ -1,0 +1,78 @@
+import InglenookCore
+import SwiftUI
+
+/// Settings, Briefing, Evenings: when this phone goes quiet, what may still come, and the one line about tomorrow. It
+/// starts as it always was: quiet from 22:00, and no line. Each phone has its own.
+struct EveningsView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let evening = model.vault.daysThatMatter.evening
+        let briefingOff = model.vault.lockScreenSettings.level == .off
+        Form {
+            Section {
+                Picker("Go quiet at", selection: Binding(get: { evening.quietFrom }, set: { at in change { $0.setQuiet(from: at) } })) {
+                    ForEach(EveningSettings.choices(EveningSettings.quietRange), id: \.self) { Text(CheckInText.clock($0)).tag($0) }
+                }
+                Picker("What may still come", selection: Binding(get: { evening.mayCome }, set: { may in change { $0.mayCome = may } })) {
+                    ForEach(EveningSettings.MayCome.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+            } header: {
+                SectionHeader("Quiet")
+            } footer: {
+                FooterText("Until 07:00, on this phone only. Something big is a clash tomorrow, and only before 22:00. As now, a clash that starts before 08:00 still comes in the night.")
+            }
+            .lookRows()
+
+            stillComes(evening)
+
+            Section {
+                Toggle("One line about tomorrow", isOn: Binding(
+                    get: { evening.tomorrowAt != nil }, set: { on in change { $0.setTomorrow(at: on ? EveningSettings.usualTomorrow : nil) } }))
+                if let at = evening.tomorrowAt {
+                    Picker("At", selection: Binding(get: { at }, set: { at in change { $0.setTomorrow(at: at) } })) {
+                        ForEach(EveningSettings.choices(EveningSettings.tomorrowRange), id: \.self) { Text(CheckInText.clock($0)).tag($0) }
+                    }
+                    Toggle("Read it to me when I tap it", isOn: Binding(get: { evening.readsTomorrow }, set: { on in change { $0.readsTomorrow = on } }))
+                    if briefingOff {
+                        NoticeRow("Nothing may show outside Inglenook yet, so it can't come. Choose a level in Settings, Briefing.", kind: .warning)
+                    } else if let line = model.tomorrowPreview {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Tonight's").font(.footnote).foregroundStyle(Brand.inkMuted)
+                            Text(line).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            } header: {
+                SectionHeader("Tomorrow")
+            } footer: {
+                FooterText("What to get ready tonight, and how the day starts. It says as much as Settings, Briefing allows, and doesn't come when nothing is on.")
+            }
+            .lookRows()
+        }
+        .pushedTitle("Evenings")
+        .lookPage()
+    }
+
+    /// What was asked for comes whatever the time, and is named, so quiet is never a surprise either way.
+    private func stillComes(_ evening: EveningSettings) -> some View {
+        let checkIns = evening.stillAsk(model.checkIns)
+        return Section {
+            ForEach(checkIns) { checkIn in
+                ValueRow(model.checkInTitle(checkIn), value: checkIn.afterLastEvent == true ? "After the last event" : CheckInText.clock(checkIn.start))
+            }
+            Text("Alarms and timers you set").fixedSize(horizontal: false, vertical: true)
+            if model.vault.nudges.leaveBy { Text("Time to leave, for something this evening").fixedSize(horizontal: false, vertical: true) }
+        } header: {
+            SectionHeader("These still come")
+        } footer: {
+            FooterText(checkIns.isEmpty ? "None of your check-ins ask after that." : "You set these for the evening, so they still ask. Change one in Settings, Check-ins.")
+        }
+        .lookRows()
+    }
+
+    private func change(_ edit: (inout EveningSettings) -> Void) {
+        model.setEvening(edit)
+    }
+}

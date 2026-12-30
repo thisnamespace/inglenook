@@ -85,7 +85,7 @@ public enum NeverOutside {
 /// with Show Previews set to Never, and with When Unlocked (iOS's default) until Face ID or the
 /// passcode says the owner is looking. Notifications of a kind share `thread`, so iOS stacks them.
 public enum NotificationPreview: String, CaseIterable, Sendable {
-    case briefing, newClash, choresOverdue, birthday, leaveBy, bills, checkIn, checkInRoutine, taskTimer, walk, stand, weekBack
+    case briefing, tomorrow, newClash, choresOverdue, birthday, leaveBy, bills, checkIn, checkInRoutine, taskTimer, walk, stand, weekBack
 
     /// The category's identifier. A check-in's two keep the names they had, so asks already
     /// scheduled keep their buttons.
@@ -105,6 +105,7 @@ public enum NotificationPreview: String, CaseIterable, Sendable {
     public var placeholder: String {
         switch self {
         case .briefing: "Your morning briefing"
+        case .tomorrow: "One line about tomorrow"
         case .newClash: "A new clash in the calendar"
         case .choresOverdue: "Chores are overdue"
         case .birthday: "A birthday is coming up"

@@ -5,7 +5,8 @@ import InglenookCore
 /// Invented days that matter, for looking at what is done with them: "-InglenookSeedDays" beside
 /// "-InglenookUITestMode -InglenookSeedToday". Only in the throwaway vault a UI test runs with (rule 7). With
 /// "-InglenookSeedMail days" the pretend mailbox has the two emails they are about: a dress-up day at a class that
-/// is in the calendar already, and a visit whose time has changed.
+/// is in the calendar already, and a visit whose time has changed. "-InglenookOpenSettings evenings" opens on when
+/// the phone goes quiet.
 enum DaysSeed {
     static var isOn: Bool { ProcessInfo.processInfo.arguments.contains("-InglenookSeedDays") }
 
@@ -17,6 +18,10 @@ enum DaysSeed {
         vault.onlyMe.calendars.insert("seed-private")
         vault.daysThatMatter.familyCalendar = "seed-family"
         vault.daysThatMatter.covers.set(cover("seed-clinic", copy: "seed-doctor", at(2, 11, now: now)))
+        // Quiet from 20:00 on this phone, with the line about tomorrow and one check-in after that.
+        vault.briefing.level = .details
+        vault.daysThatMatter.evening = EveningSettings(quietFrom: 20 * 60, mayCome: .bigTomorrow, tomorrowAt: 19 * 60 + 30, readsTomorrow: true)
+        vault.checkIns = [CheckIn(id: "seed-bins", subject: .own(question: "Are the bins out?"), start: 20 * 60 + 30, lastAsk: 21 * 60, created: now)]
         return vault
     }
 

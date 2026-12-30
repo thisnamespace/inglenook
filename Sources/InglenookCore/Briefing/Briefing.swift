@@ -77,6 +77,9 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// Calendars and lists that are Only me, so the widget, Siri and the background nudges leave them
     /// out altogether. Identifiers only, never a name (Michael's decision, 26 Dec 2026). Nil when none.
     public var privateCalendars: [String]?
+    /// When this phone goes quiet and when the line about tomorrow comes, so the background check keeps to both
+    /// (`EveningSettings`). Times and switches, as the briefing's own are, and never a word. Nil while they are as they start.
+    public var evening: EveningSettings?
     /// Set only while the Board is up as a screen on an iPad (`DockedBoard`), so it comes back after a
     /// restart: when it was put up, whether it stays on without the charger and when it dims, and with Weather
     /// on the forecast, the area it is for as roughly as the user chose, and the requests made for it, for that
@@ -122,6 +125,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         bills = try? c.decodeIfPresent([LockScreenBill].self, forKey: .bills)
         eventOwners = try? c.decodeIfPresent([String: String].self, forKey: .eventOwners)
         privateCalendars = try? c.decodeIfPresent([String].self, forKey: .privateCalendars)
+        evening = try? c.decodeIfPresent(EveningSettings.self, forKey: .evening)
         docked = try? c.decodeIfPresent(LockScreenDocked.self, forKey: .docked)
     }
 

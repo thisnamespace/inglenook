@@ -280,7 +280,7 @@ struct CheckInTests {
     // MARK: The app's side
 
     @Test func pendingRequestsNeverPassSixtyFour() {
-        let most = 7 + NudgeBuilder.maxClashNudges + 1 + NudgeBuilder.maxBirthdayNudges + TaskTimer.notifications
+        let most = 7 + TomorrowLine.scheduled + NudgeBuilder.maxClashNudges + 1 + NudgeBuilder.maxBirthdayNudges + TaskTimer.notifications
             + LeaveByPlanner.maxNudges + BillNudges.most + CheckInPlanner.budget
         #expect(most <= CheckInPlanner.systemLimit)
         let many = (0..<10).map { index in
