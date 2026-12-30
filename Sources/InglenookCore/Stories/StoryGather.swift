@@ -84,11 +84,11 @@ extension StoryBook {
             left += group.moments
         }
         groups.sort { ($1.moments.count, $0.name) < ($0.moments.count, $1.name) }
-        for moment in left.sorted(by: { ($0.when, $0.id.uuidString) < ($1.when, $1.id.uuidString) }) { put(moment, in: String(moment.when.prefix(4))) }
+        for moment in left.sorted(by: { ($0.when, $0.source ?? "") < ($1.when, $1.source ?? "") }) { put(moment, in: String(moment.when.prefix(4))) }
         return groups.map { group in
             let there = story.chapters.first { ProfileText.folded($0.name) == ProfileText.folded(group.name) }
             return StorySuggestion(name: there?.name ?? group.name, chapterID: there?.id,
-                                   moments: group.moments.sorted { ($0.when, $0.id.uuidString) < ($1.when, $1.id.uuidString) })
+                                   moments: group.moments.sorted { ($0.when, $0.source ?? "") < ($1.when, $1.source ?? "") })
         }
     }
 
