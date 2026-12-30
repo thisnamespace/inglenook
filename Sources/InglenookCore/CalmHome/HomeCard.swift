@@ -142,6 +142,11 @@ extension HomeCard {
         return HomeCard(.part(.checkIns), .canWait, reason: "All answered today")
     }
 
+    /// What the family sees in place of an event of yours. A question about one waits for a tap, so it always shows.
+    public static func covers(asking: Int) -> HomeCard {
+        HomeCard(.aside(.covers), asking > 0 ? .needsYouToday : .worthKnowing, when: .today, reason: "What the family sees has changed", mustShow: asking > 0)
+    }
+
     /// Bills and renewals, by the soonest from today on. Never an amount.
     public static func bills(next: Date?, reminderID: String?, now: Date, calendar: Calendar) -> HomeCard {
         let says = Set(reminderID.map { [reminder($0)] } ?? [])

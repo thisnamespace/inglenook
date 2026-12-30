@@ -98,6 +98,14 @@ struct HomeDeckTests {
         #expect(after.shown.isEmpty && after.rest.isEmpty)
     }
 
+    @Test("A question about what the family sees always shows, and a note about it needn't")
+    func coversWait() {
+        let asking = HomeCard.covers(asking: 1), told = HomeCard.covers(asking: 0)
+        #expect(asking.mustShow && !told.mustShow)
+        #expect(arrange([toDos, dinner, asking], .quiet).shown == [.aside(.covers)])
+        #expect(arrange([told], .quiet).shown.isEmpty)
+    }
+
     // MARK: Said once
 
     @Test("Two cards never say the same thing, and a tile is still a way in")
