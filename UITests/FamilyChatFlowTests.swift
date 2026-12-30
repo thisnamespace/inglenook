@@ -38,6 +38,23 @@ extension FlowTests {
         snap("A change refused in the family chat")
     }
 
+    /// The way in is over Family's places, and only while the chat is on.
+    @MainActor
+    func testFamilyOpensTheFamilyChat() throws {
+        try launch(arguments: ["-InglenookSeedBoard", "-InglenookSeedFamilyChat"])
+        openFamily()
+        let row = app.buttons["family-chat"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Family has no way to its chat.")
+        snap("Family, with its chat")
+        row.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5) || app.buttons["way-out"].firstMatch.waitForExistence(timeout: 5), "The chats don't open.")
+        app.terminate()
+
+        try launch(arguments: ["-InglenookSeedBoard"])
+        openFamily()
+        XCTAssertFalse(row.exists, "The chat shows while it is off.")
+    }
+
     @MainActor
     func testAnOptionIsTypedLikedAndChosen() throws {
         try launch(arguments: Self.chat)

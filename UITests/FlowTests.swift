@@ -266,9 +266,9 @@ final class FlowTests: FlowTestCase {
         open("Today")
         XCTAssertTrue(app.buttons["day-0"].firstMatch.waitForExistence(timeout: 5), "Day has no week strip.")
         snap("One day")
-        // What it has besides: in its menu, on all three.
+        // What it has besides, in its menu. Hear the day is only here, on Day.
         app.buttons["calendar-menu"].firstMatch.tap()
-        for entry in ["Find a time", "Share the day", "Go to date", "Week names"] {
+        for entry in ["Find a time", "Share the day", "Go to date", "Hear the day", "Week names"] {
             XCTAssertTrue(app.buttons[entry].firstMatch.waitForExistence(timeout: 5), "Calendar's menu has no \(entry).")
         }
         snap("Calendar's menu")
