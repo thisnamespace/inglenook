@@ -70,6 +70,10 @@ struct BundledLogosTests {
     @Test func noLogoIsEverTrackedByGit() throws {
         let ignored = try Self.text(".gitignore").split(separator: "\n").map(String.init)
         #expect(ignored.contains("/CompanyLogos/*") && ignored.contains("!/CompanyLogos/.keep") && ignored.contains("/Config/logos-leave-out.txt"))
+        // Nor the pictures saved by hand for the script, which are never copied into a build themselves.
+        #expect(ignored.contains("/LogosByHand/"))
+        let project = try Self.text("project.yml")
+        #expect(!project.contains("LogosByHand"))
         #expect(!ignored.contains { $0.hasPrefix("!/CompanyLogos") && $0 != "!/CompanyLogos/.keep" })
         // A copy of the repository with no git, or no git here, has nothing to list.
         guard FileManager.default.fileExists(atPath: RepositoryRulesTests.repo.appendingPathComponent(".git").path) else { return }
@@ -83,6 +87,7 @@ struct BundledLogosTests {
         let files = listed.said.split(separator: "\n").map(String.init)
         #expect(files.contains("project.yml"))
         #expect(files.filter { $0.lowercased().hasPrefix("companylogos/") } == ["CompanyLogos/.keep"])
+        #expect(!files.contains { $0.lowercased().hasPrefix("logosbyhand/") })
         let ids = Set(KnownPlaces.all.map(\.id)), pictures: Set<String> = ["png", "jpg", "jpeg", "svg", "pdf", "webp", "ico", "avif", "gif", "heic"]
         for file in files {
             let url = URL(fileURLWithPath: "/" + file)
@@ -124,10 +129,10 @@ struct BundledLogosTests {
         guard python.status == 0 else { return }
         let tests = try Self.run("python3", ["scripts/tests/test_company_logos.py"])
         #expect(tests.status == 0, "Run python3 scripts/tests/test_company_logos.py to see which failed")
-        // And its limits are the app's own.
+        // And it draws and paces as the app does. How many places it looks in is its own: it runs on one Mac, now and then.
         let script = try Self.text("scripts/fetch-company-logos.py")
         #expect(script.contains("\nSIDE = \(CompanyLogos.side)\n") && script.contains("\nGOOD = \(LogoHunt.good)\n") && script.contains("\nLEAST = \(LogoHunt.least)\n"))
-        #expect(script.contains("\nMOST_STEPS = \(LogoHunt.mostSteps)\n") && script.contains("\nMOST_REDIRECTS = \(ShopAddress.mostRedirects)\n"))
+        #expect(script.contains("\nMOST_REDIRECTS = \(ShopAddress.mostRedirects)\n"))
         #expect(script.contains("\nGIVES_UP_AFTER = \(CompanyLogos.givesUpAfter)\n") && script.contains("\nPAUSE = \(CompanyLogos.pause)\n"))
     }
 }

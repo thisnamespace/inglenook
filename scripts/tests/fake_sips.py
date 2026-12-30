@@ -1,4 +1,5 @@
-"""Stands in for macOS's sips in test_company_logos.py, where there may be no Mac: PNG only, and the nearest pixel."""
+"""Stands in for macOS's sips in test_company_logos.py, where there may be no Mac: PNG only, and the nearest pixel.
+With "-t" it stands in for Quick Look's qlmanage: a square of ink for any SVG, once it has looked at what it was given."""
 import importlib.util
 import pathlib
 import struct
@@ -19,6 +20,14 @@ def png(width, height, rgba, extra=b""):
 
 
 def main(arguments):
+    if "-t" in arguments:
+        source, side = pathlib.Path(arguments[-1]), int(arguments[arguments.index("-s") + 1])
+        text = source.read_text()
+        if "http" in text.replace("http://www.w3.org/", "") or "script" in text or 'width="%d"' % side not in text:
+            sys.exit("This shouldn't have been drawn: " + text)
+        ink = b"\x14\x28\x3c\xff" * (side // 2) + b"\xff" * 4 * (side - side // 2)
+        (pathlib.Path(arguments[arguments.index("-o") + 1]) / (source.name + ".png")).write_bytes(png(side, side, ink * side))
+        return
     source = pathlib.Path(arguments[-1] if "-g" in arguments else arguments[-3])
     data = source.read_bytes()
     if not data.startswith(logos.PNG) or len(data) < 40:
