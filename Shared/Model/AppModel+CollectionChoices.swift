@@ -72,6 +72,8 @@ extension AppModel {
         guard !questions.isEmpty else { return }
         let range = CollectionSearch.range(of: collection, isClear: isClear)
         let system = RangePick.system, user = RangePick.prompt(questions, range: range), purpose = "Matching names in a collection"
+        // An extra nobody asked for by name, so it never goes past a spending limit and never asks to.
+        guard costStop(CostJob(settings, guess: CostEstimate.short(characters: user.count))) == nil else { return }
         do {
             let reply: String
             switch kind {
@@ -87,7 +89,7 @@ extension AppModel {
                 let networkGuard = vault.networkGuard(sendingTo: settings)
                 let sent = try await logged(EgressRecord(host: request.url?.host ?? "", purpose: purpose, sources: [.profiles],
                                                          bytesSent: request.httpBody?.count ?? 0)) {
-                    try await GuardedHTTP.send(request, networkGuard: networkGuard)
+                    try await counted(request, networkGuard: networkGuard, for: .collections)
                 }
                 reply = try BrainRequest.text(from: sent.data, kind: kind)
             }

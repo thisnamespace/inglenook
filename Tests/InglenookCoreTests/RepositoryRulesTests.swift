@@ -94,7 +94,7 @@ struct RepositoryRulesTests {
             #expect(count == plain[name] ?? 0, "\(name) sends without counting what it costs: use `counted`")
             // Whoever counts a send looks at the limits before it.
             if file.source.contains("await counted(") || file.source.contains("await self.counted("), name != "AppModel+Costs.swift" {
-                #expect(["agreeCost(", "holdsForCost("].contains { file.source.contains($0) }, "\(name) never looks at the limits")
+                #expect(["agreeCost(", "holdsForCost(", "costStop("].contains { file.source.contains($0) }, "\(name) never looks at the limits")
             }
         }
         let app = try #require(try Self.swiftFiles(in: ["Shared/Model"]).first { $0.path.hasSuffix("/AppModel.swift") }).source
