@@ -67,9 +67,16 @@ struct MorningTalkTests {
         }
     }
 
-    /// The headlines come after all of it (`HeadlineRound`), so stopping them never costs the day. Trains aren't built.
+    /// The headlines come after all of it (`HeadlineRound`), so stopping them never costs the day. Trouble on the way comes just before when to leave.
     @Test func theTalkItselfHasNoNews() {
-        #expect(MorningTalk.Part.allCases.map(\.rawValue) == ["hello", "weather", "people", "bring", "leave", "dinner"])
+        #expect(MorningTalk.Part.allCases.map(\.rawValue) == ["hello", "weather", "people", "bring", "way", "leave", "dinner"])
+    }
+
+    @Test func aProblemOnTheWayIsSaidBeforeWhenToLeave() {
+        let swim = Self.event("s", "Swimming", Self.date(9), who: "Sam")
+        let line = "The Northern line has severe delays, on the way to Swimming."
+        let said = Self.words(.init(events: [swim], leaveBy: ["s": Self.date(8, 15)], way: [line, "Two.", "Three."]))
+        #expect(said.hasSuffix(line + " Two. Leave by 08:15 for Swimming."))
     }
 
     @Test func theButtonStartsOff() {

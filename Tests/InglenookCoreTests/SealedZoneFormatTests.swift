@@ -149,6 +149,8 @@ import Testing
                                   "stories",
                                   // What one adult said would make next week easier.
                                   "nextWeek",
+                                  // How the family gets to places, with this person's own National Rail key.
+                                  "ways",
                                   // Which sites were agreed to for pictures on this device.
                                   "pictureSites", "pictureKey", "unusedPictures",
                                   // Words marked as places when this device's web search held them back.

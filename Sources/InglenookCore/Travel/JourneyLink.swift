@@ -230,28 +230,31 @@ public struct JourneyHandOff: Sendable, Hashable {
 }
 
 /// Builds the links that hand a journey to Apple Maps, Google Maps or Citymapper. Only the
-/// destination's name and position go into a link, and only when the user taps: Inglenook itself
-/// sends nothing, so no host is added. The other app's own privacy then applies.
+/// destination's name and position go into a link, with the time to be there by for Citymapper, whose
+/// links take one, and only when the user taps: Inglenook itself sends nothing, so no host is added.
+/// Never where from, who, or what the event is. The other app's own privacy then applies.
 public enum JourneyLink {
     /// The app the user chose for this journey, or the fallback when it isn't installed: Apple
     /// Maps for walking and cycling, otherwise the chosen app's website.
     /// - Parameter installed: the apps on this device besides Apple Maps, which is always there.
+    /// - Parameter arriving: when to be there. Only Citymapper's link has a place for it.
     public static func handOff(to destination: JourneyDestination, by mode: TravelMode, apps: JourneyApps,
-                               installed: Set<JourneyApp>) -> JourneyHandOff? {
+                               installed: Set<JourneyApp>, arriving: Date? = nil) -> JourneyHandOff? {
         let route = HandOffRoute(mode: mode, inLondon: destination.isInLondon)
         let chosen = apps.app(for: route)
         if chosen == .appleMaps || installed.contains(chosen) {
-            return url(for: chosen, to: destination, by: mode).map { JourneyHandOff(app: chosen, url: $0, website: false) }
+            return url(for: chosen, to: destination, by: mode, arriving: arriving).map { JourneyHandOff(app: chosen, url: $0, website: false) }
         }
         if mode == .walking || mode == .cycling {
             return url(for: .appleMaps, to: destination, by: mode).map { JourneyHandOff(app: .appleMaps, url: $0, website: false) }
         }
-        return url(for: chosen, to: destination, by: mode).map { JourneyHandOff(app: chosen, url: $0, website: true) }
+        return url(for: chosen, to: destination, by: mode, arriving: arriving).map { JourneyHandOff(app: chosen, url: $0, website: true) }
     }
 
     /// The link for one app. Google Maps' and Citymapper's are web links that open their app when
     /// it is installed, and their website when it isn't.
-    public static func url(for app: JourneyApp, to destination: JourneyDestination, by mode: TravelMode) -> URL? {
+    public static func url(for app: JourneyApp, to destination: JourneyDestination, by mode: TravelMode, arriving: Date? = nil,
+                           timeZone: TimeZone = .current) -> URL? {
         var parts: URLComponents
         switch app {
         case .appleMaps:
@@ -276,11 +279,24 @@ public enum JourneyLink {
                 items.append(URLQueryItem(name: "endaddress", value: destination.name))
             }
             if !destination.name.isEmpty { items.append(URLQueryItem(name: "endname", value: destination.name)) }
+            if let arriving { items.append(URLQueryItem(name: "arrival_time", value: arrivalText(arriving, timeZone: timeZone))) }
             parts.queryItems = items
         }
         // "+" means a space in a query, so a "+" in a place's name is written out.
         parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         return parts.url
+    }
+
+    /// "2027-01-14T21:00+00:00", as Citymapper's links take it.
+    static func arrivalText(_ date: Date, timeZone: TimeZone) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        let offset = timeZone.secondsFromGMT(for: date) / 60
+        func two(_ value: Int) -> String { value < 10 ? "0\(value)" : "\(value)" }
+        let time = two(parts.hour ?? 0) + ":" + two(parts.minute ?? 0)
+        let zone = (offset < 0 ? "-" : "+") + two(abs(offset) / 60) + ":" + two(abs(offset) % 60)
+        return MealDay.stamp(date, calendar: calendar) + "T" + time + zone
     }
 
     static func appleMode(_ mode: TravelMode) -> String {

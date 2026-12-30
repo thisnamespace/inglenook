@@ -11,10 +11,10 @@ public enum MorningTalk {
 
     /// The parts, in the order they are said.
     ///
-    /// The BBC's headlines come after all of it (`HeadlineRound`), so a word that stops them never costs the day. Train and
-    /// road disruption isn't built.
+    /// Trouble on the way is said just before when to leave, since it is why (`WayNews`). It has sources of its own,
+    /// each off by default. The BBC's headlines come after all of it (`HeadlineRound`), so a word that stops them never costs the day.
     public enum Part: String, CaseIterable, Sendable {
-        case hello, weather, people, bring, leave, dinner
+        case hello, weather, people, bring, way, leave, dinner
     }
 
     /// What the day is made from. Everything but the events may be missing, and then isn't mentioned.
@@ -26,15 +26,18 @@ public enum MorningTalk {
         public var weather: WeatherDay?
         /// Leave-by times by event id.
         public var leaveBy: [String: Date]
+        /// Trouble on the way to today's events, a line for each (`WayNews.morning`). Empty when there is none.
+        public var way: [String]
         public var dinner: String?
 
         public init(events: [FamilyEvent], people: [String] = [], facts: [MemoryItem] = [], weather: WeatherDay? = nil,
-                    leaveBy: [String: Date] = [:], dinner: String? = nil) {
+                    leaveBy: [String: Date] = [:], way: [String] = [], dinner: String? = nil) {
             self.events = events
             self.people = people
             self.facts = facts
             self.weather = weather
             self.leaveBy = leaveBy
+            self.way = way
             self.dinner = dinner
         }
     }
@@ -50,6 +53,7 @@ public enum MorningTalk {
         parts[.weather] = day.weather.map { [weather($0)] }
         parts[.people] = ahead.isEmpty ? ["Nothing on today."] : people(ahead, order: day.people, from: start, to: end, calendar)
         parts[.bring] = bring(ahead, day, now: now, calendar)
+        parts[.way] = Array(day.way.prefix(2))
         parts[.leave] = leave(ahead, day.leaveBy, now: now, calendar)
         if let dinner = day.dinner.map(BriefingBuilder.short), !dinner.isEmpty { parts[.dinner] = ["\(dinner) for dinner."] }
 

@@ -38,7 +38,7 @@ enum NudgeScheduler {
             content.sound = .default
             content.threadIdentifier = prefix + nudge.kind.rawValue
             // With previews hidden, iOS says only what kind of nudge it is (`NotificationPreview`).
-            content.categoryIdentifier = NotificationPreview(nudge.kind).category
+            content.categoryIdentifier = (nudge.preview ?? NotificationPreview(nudge.kind)).category
             let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: nudge.fire)
             let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
             do {

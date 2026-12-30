@@ -28,7 +28,7 @@ struct ConnectionsView: View {
             switch self {
             case .apple: "Read on this device, through iOS. Messages, Mail, Event invites and Shortcuts only hand over something for you to send."
             case .own: "Kept in Inglenook's vault on this device."
-            case .beyond: "Each reaches only the places its screen names, and sends only what it says: your own Home Assistant, Gmail, Open Food Facts, Open Library, Apple Maps, well-known companies' own sites for their logos, or the AI you chose."
+            case .beyond: "Each reaches only the places its screen names, and sends only what it says: your own Home Assistant, Gmail, Open Food Facts, Open Library, Apple Maps, Transport for London, National Rail, well-known companies' own sites for their logos, or the AI you chose."
             case .later: "Planned for a later version. Nothing is read or sent."
             }
         }
@@ -142,6 +142,8 @@ struct ConnectionsView: View {
         case .companyLogos: "building.2"
         case .placeLogos: "storefront"
         case .news: "newspaper"
+        case .tflStatus: "tram"
+        case .nationalRail: "train.side.front.car"
         case .homeLink: "house.and.flag"
         case .homeControl: "lightbulb"
         case .homeAbilities: "play.tv"
@@ -961,6 +963,8 @@ struct ConnectorView: View {
             PlaceLogosView(places: [], payments: [])
         } else if manifest.id == .news {
             NewsHeadlinesView()
+        } else if manifest.id == .tflStatus || manifest.id == .nationalRail {
+            WaySourceView(id: manifest.id)
         } else if manifest.id == .homeLink || manifest.id == .homeControl {
             HomeLinkView()
         } else if manifest.id == .homeAbilities {
@@ -1673,6 +1677,7 @@ struct KnowsView: View {
             StoriesKnownSection()
             NextWeekKnownSection()
             BooksKnownSection()
+            WaysKnownSection()
             LeftBehindWishesSection()
 
             if model.vault.gifts != .empty || model.vault.collections != .empty {

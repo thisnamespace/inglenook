@@ -2623,6 +2623,25 @@ final class AccessibilityAuditTests: XCTestCase {
         ])
     }
 
+    /// How we get there (30 Dec 2026): the list, one way and a new one, both sources on and off, what is known, home with
+    /// a problem on the way, then the same with nothing kept, at both sizes.
+    @MainActor
+    func testHowWeGetTherePassesTheAudit() throws {
+        let seeded = ["-InglenookSeedWays"]
+        let home = ["-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all"]
+        try auditSeeded([
+            ("How we get there", seeded + ["-InglenookOpenSettings", "ways"], true),
+            ("One way", seeded + ["-InglenookOpenSettings", "way"], true),
+            ("TfL line status, on", seeded + ["-InglenookOpenSettings", "tflstatus"], true),
+            ("National Rail, on", seeded + ["-InglenookOpenSettings", "nationalrail"], true),
+            ("Known, with ways", seeded + ["-InglenookOpenSettings", "knows"], true),
+            ("Home with a problem on the way", seeded + home, false),
+            ("How we get there, none", ["-InglenookOpenSettings", "ways"], true),
+            ("A new way", ["-InglenookOpenSettings", "newway"], true),
+            ("National Rail, off", ["-InglenookOpenSettings", "nationalrail"], true)
+        ])
+    }
+
     /// Each screen, opened beside the invented family by its arguments, at the usual and a large text size.
     @MainActor
     private func auditSeeded(_ screens: [(name: String, arguments: [String], inSettings: Bool)]) throws {

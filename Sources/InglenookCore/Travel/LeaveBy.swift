@@ -125,13 +125,15 @@ public enum LeaveByPlanner {
 
     /// The events to look up now, soonest first: those with no travel time yet, or one that is
     /// stale, for another way of travelling, from somewhere else, or for an event that has moved.
-    public static func lookups(events: [FamilyEvent], estimates: [String: TravelEstimate], mode: TravelMode,
+    /// - Parameter modes: how the family gets to an event, by its id, where they have said (`Way`).
+    public static func lookups(events: [FamilyEvent], estimates: [String: TravelEstimate], mode: TravelMode, modes: [String: TravelMode] = [:],
                                from origin: GeoPoint, now: Date) -> [FamilyEvent] {
         events
             .filter { wantsTravelTime($0, now: now) }
             .filter { event in
                 guard let known = estimates[event.id] else { return true }
-                return known.eventStart != event.start || known.mode != mode
+                let by = modes[event.id] ?? mode
+                return known.eventStart != event.start || known.mode != by
                     || now.timeIntervalSince(known.lookedUp) > freshFor
                     || abs(known.from.latitude - origin.latitude) > movedDegrees
                     || abs(known.from.longitude - origin.longitude) > movedDegrees
@@ -149,13 +151,17 @@ public enum LeaveByPlanner {
 
     /// Each event's leave-by time, by event id, for the events that still want one and whose
     /// travel time matches the event as it is now.
-    public static func times(events: [FamilyEvent], estimates: [String: TravelEstimate], mode: TravelMode,
-                             marginMinutes: Int, now: Date) -> [String: Date] {
+    /// - Parameters:
+    ///   - modes: as for `lookups`.
+    ///   - sooner: minutes to take off for trouble on the way, by event id (`WayTrouble`).
+    public static func times(events: [FamilyEvent], estimates: [String: TravelEstimate], mode: TravelMode, modes: [String: TravelMode] = [:],
+                             sooner: [String: Int] = [:], marginMinutes: Int, now: Date) -> [String: Date] {
         var result: [String: Date] = [:]
         for event in events where wantsTravelTime(event, now: now) {
-            guard let known = estimates[event.id], known.eventStart == event.start, known.mode == mode else { continue }
+            let by = modes[event.id] ?? mode
+            guard let known = estimates[event.id], known.eventStart == event.start, known.mode == by else { continue }
             // "Be there by" on the event comes before its start (`EventLines`).
-            result[event.id] = leaveBy(start: event.arrival(), travel: known.seconds, marginMinutes: marginMinutes)
+            result[event.id] = leaveBy(start: event.arrival(), travel: known.seconds, marginMinutes: marginMinutes + max(sooner[event.id] ?? 0, 0))
         }
         return result
     }

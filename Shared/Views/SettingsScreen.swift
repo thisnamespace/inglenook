@@ -14,7 +14,7 @@ import SwiftUI
 ///   `memory`, `photos`, `mail` and the rest of `ConnectorID`
 /// - screens opened from elsewhere, for the design review's shots: `bills`, `months` (with "-InglenookSeedMonths"), `stars`, `starshistory`,
 ///   `chores` (Percy's), `daysout` (with "-InglenookSeedDayOut" for whole days, `DayOutSeed`), `outings`, `noticed`, `visitors`, `visitor` (the first), `gifts`, `giftperson` (the first person),
-///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `findpictures`, `fixcollection`, `checkprices` and `collectionnames` (their sheets over the first collection, with "-InglenookSeedPictures", see `CollectionJobSeed`), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlist` and `wish` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed, `maildates` and `mailcleanup` (with "-InglenookSeedMail"), `dockedboard` (iPad), `whatwehave`, `plandinners` (both with "-InglenookSeedPantry"), `aims`, `aim` (the first, with "-InglenookSeedAims"), `newaim` (the form), `stepstogether` (with "-InglenookSeedSteps"), `house`, `laundry`, `replace`, `bins` and `taketurns` (with "-InglenookSeedHouse", see `HouseSeed`), `clothes`, `stillfits`, `storedclothes`. Use with "-InglenookSeedBoard" and
+///   `collections` (everyone's), `collection` (the first), `collectionitem` (its first thing with a picture), `collectionlookup` ("Has … got it?" for the first collection's owner, with "-InglenookLookUpWords" typed in if given), `findpictures`, `fixcollection`, `checkprices` and `collectionnames` (their sheets over the first collection, with "-InglenookSeedPictures", see `CollectionJobSeed`), `onlyme`, `shield`, `websearch`, `mealweek`, `look`, `edithome`, `healthplan`, `shopping`, `usualbuys`, and with "-InglenookSeedShopping" `recipe` (the first) and `dish` (today's first from a recipe), `wishes`, `wishlist` and `wish` (the first person's and their first), and `braindump` and `breakdown`, each a sheet with something typed, `maildates` and `mailcleanup` (with "-InglenookSeedMail"), `dockedboard` (iPad), `whatwehave`, `plandinners` (both with "-InglenookSeedPantry"), `aims`, `aim` (the first, with "-InglenookSeedAims"), `newaim` (the form), `stepstogether` (with "-InglenookSeedSteps"), `house`, `laundry`, `replace`, `bins` and `taketurns` (with "-InglenookSeedHouse", see `HouseSeed`), `clothes`, `stillfits`, `storedclothes`, `ways`, `way` (the first) and `newway` (with "-InglenookSeedWays", see `WaysSeed`). Use with "-InglenookSeedBoard" and
 ///   "-InglenookSeedExtras" (see `BoardSeed`).
 /// - `money`, and `statement` (Read a bank statement, with three read)
 /// - `spending`, `spendinglimits` and `spendingday` (today's uses), with "-InglenookSeedSpending over" or with nothing (`CostSeed`)
@@ -52,6 +52,8 @@ enum SettingsScreen: Hashable {
     case stories, story, storyMoment, newStory, playStory, saveStory, storyChapters, remembered
     /// With "-InglenookSeedNextWeek" (`NextWeekSeed`).
     case nextWeek, nextWeekAsk, nextWeekOffers, nextWeekHard
+    /// How we get there, with "-InglenookSeedWays" (`WaysSeed`).
+    case ways, way, newWay
     /// Where you could save, with "-InglenookSeedBills" and "-InglenookSeedMonths".
     case savings
     /// Money's own screen, with the same or with nothing. `statement` is Read a bank statement over it, with an invented
@@ -176,6 +178,9 @@ enum SettingsScreen: Hashable {
         case "nextweekask": self = .nextWeekAsk
         case "nextweekoffers": self = .nextWeekOffers
         case "nextweekhard": self = .nextWeekHard
+        case "ways": self = .ways
+        case "way": self = .way
+        case "newway": self = .newWay
         case "chores": self = .chores
         case "daysout": self = .daysOut
         case "outings": self = .outings
@@ -357,6 +362,9 @@ enum SettingsScreen: Hashable {
         case .nextWeekAsk: NextWeekShot(words: "")
         case .nextWeekOffers: NextWeekShot(words: "Not having choir on top of the big shop")
         case .nextWeekHard: NextWeekShot(words: "I can't cope with it all")
+        case .ways: WaysView()
+        case .way: FirstWayScreen()
+        case .newWay: WayForm()
         case .chores: ChildChoresView(person: "Percy")
         case .daysOut: DaysOutView()
         case .outings: OutingHistoryView()

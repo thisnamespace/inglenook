@@ -537,6 +537,7 @@ struct ConversationThread: View {
             || (exchange.stories ?? .plain) != .plain { return true }
         if (exchange.books ?? .plain) != .plain { return true }
         if exchange.news?.hasRows == true { return true }
+        if exchange.ways?.hasRows == true { return true }
         if let eat = exchange.eat { return exchange.id == model.exchanges.last?.id && (eat.isOpen || eat.chosen != nil) }
         if let check = exchange.calendarCheck { return CalendarCheckRows.hasAny(check) }
         if model.homeAbilitySession.turns[exchange.id] != nil { return true }
@@ -573,6 +574,7 @@ struct ConversationThread: View {
         if let nextWeek = exchange.nextWeek { NextWeekTurnRows(turn: nextWeek) }
         if let books = exchange.books { BooksTurnRows(turn: books) }
         if let stories = exchange.stories { StoryTurnRows(turn: stories) }
+        if let ways = exchange.ways { WayTurnRows(turn: ways) }
         if let collection = exchange.collection { CollectionTurnRows(exchange: exchange, turn: collection, disabled: thinking) }
         if let check = exchange.calendarCheck { CalendarCheckRows(turn: check) }
         if let news = exchange.news { NewsTurnRows(turn: news) }

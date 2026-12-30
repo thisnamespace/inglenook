@@ -62,6 +62,10 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case placeLogos
     /// The BBC's own list of top stories, for the news read out (30 Dec 2026).
     case news
+    /// How a line or a London bus is running, from Transport for London (30 Dec 2026).
+    case tflStatus
+    /// The next trains between two stations, from National Rail, on the person's own free key (30 Dec 2026).
+    case nationalRail
     /// The family's own Home Assistant, sent what its screen shows (29 Dec 2026). Planned, and hidden in
     /// this build (`HomeLink.inThisBuild`).
     case homeLink
@@ -378,6 +382,19 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             // someone else's words: no brain is shown one, and the conversation keeps only how many there were.
             hosts: [BBCNews.host], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
         ConnectorManifest(
+            id: .tflStatus, name: "TfL line status",
+            reads: "Nothing of yours. With it on, how the Tube, Overground, Elizabeth line, DLR, tram and London bus steps of your ways are running, on the day you travel or when you ask",
+            writes: "Nothing. What it says is kept in memory only, while Inglenook is open",
+            // A public look-up (rule 1): one line's or bus's name in each request, and nothing else. A request has a
+            // guard for this one host (`Vault.wayGuard`). No brain is shown a way or what is wrong on it.
+            hosts: [WayStatus.tflHost], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+        ConnectorManifest(
+            id: .nationalRail, name: "National Rail",
+            reads: "Nothing of yours. With it on, the next two hours' trains between the two stations in one of your ways, near the time you travel or when you ask",
+            writes: "In the vault, on this device only: your own National Rail key. What it says is kept in memory only, while Inglenook is open",
+            // A provider's own API with the person's key (rule 1): two station codes, and the key to this one host.
+            hosts: [WayStatus.railHost], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read),
+        ConnectorManifest(
             id: .homeLink, name: "Your home",
             reads: "The home you link shows what was ticked off there, on the shopping list and the chores, and anything added there, which waits for your tap. With Spoken at home on, everyday questions asked aloud there and their answers, as words, kept here for as long as you choose",
             writes: "To that home, only what you switch on: the next 7 days of the calendars you pick, meals, chores and shopping. Never a trip away, anything Only me, notes, places, guests, gifts, money, health or allergies. If you share your steps with another adult, a sealed envelope it passes to their phone and can't open",
@@ -420,7 +437,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
     /// The access picker's wording for this source.
     public func label(for access: AccessLevel) -> String {
         // "Read only" would say less than it does: a picture may go to Claude, one tap at a time.
-        guard actsOnly || id == .foodPhotos || id == .fridgePhotos || id == .news else { return access.label }
+        guard actsOnly || [.foodPhotos, .fridgePhotos, .tflStatus, .nationalRail, .news].contains(id) else { return access.label }
         return access == .off ? "Off" : "On"
     }
 

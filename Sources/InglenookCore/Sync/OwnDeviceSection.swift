@@ -15,6 +15,7 @@ import Foundation
 ///   when it locks, how long it keeps conversations and how it looks (`stays`);
 /// - what another adult shared of their steps, and whom this device shares its own with (`StepsTogether`);
 /// - a child's firsts, and questions to ask (`FirstsBook`), stories (`StoryBook`), and one adult's answer about next week (`NextWeekBook`);
+/// - how the family gets to places (`WayBook`), which holds this person's own National Rail key;
 /// - what names this device's own calendars and reminders in a way no other device could use: calendars
 ///   hidden because another holds the same events, and which reminder is which shopping item.
 public enum OwnDeviceSection: String, CaseIterable, Sendable, Codable {

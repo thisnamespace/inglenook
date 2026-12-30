@@ -51,7 +51,7 @@ extension AppModel {
         case .morning:
             let dinner = meals.plan.meal(on: MealDay.stamp(now, calendar: .current), at: .dinner)?.dishes.first?.title
             return MorningTalk.words(.init(events: eventsForOthers, people: vault.profiles.people.map(\.name), facts: vault.memory,
-                                           weather: weather(on: now), leaveBy: leaveByTimes, dinner: dinner), now: now, calendar: .current)
+                                           weather: weather(on: now), leaveBy: leaveByTimes, way: wayMorning(now: now), dinner: dinner), now: now, calendar: .current)
         case .tomorrow:
             return TomorrowLine.text(evening: now, events: eventsForOthers, level: .details, calendar: .current) ?? "Nothing on tomorrow."
         }

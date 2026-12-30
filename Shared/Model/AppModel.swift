@@ -106,7 +106,7 @@ final class AppModel {
         var sawHealth = false
         /// The answer holds something from an email, so it is never kept, and no brain is told of it.
         var sawMail = false
-        /// About a child's firsts, a question to ask, a story, or what would make next week easier: never kept with the conversation, and never handed on.
+        /// About a child's firsts, a question to ask, a story, what would make next week easier, or how the family gets somewhere: never kept with the conversation, and never handed on.
         var staysHere = false
         /// The kinds of detail the shield took out before the question went. Empty for a turn put
         /// back after a lock.
@@ -211,6 +211,8 @@ final class AppModel {
     /// What the family sees in place of an event of yours, and what waits for an answer about it, gone at a lock
     /// (`AppModel+Covers.swift`). In memory only.
     let dayDesk = DayDesk()
+    /// How the lines and trains on the family's ways are running (`AppModel+Ways.swift`). In memory only, gone at a lock.
+    let wayDesk = WayDesk()
     var priceNote: String?
     @ObservationIgnored lazy var travelTimes = TravelTimes(isUITest: isUITest)
     @ObservationIgnored lazy var locationFinder = LocationFinder()
@@ -268,6 +270,8 @@ final class AppModel {
         var books: BooksTurn?
         /// Something added to a story, or found in one (`AppModel+Stories.swift`). In memory only.
         var stories: StoryTurn?
+        /// How the family gets somewhere, or how the trains are (`AppModel+Ways.swift`). In memory only.
+        var ways: WayTurn?
         /// When it was asked. Nil for a turn put back from before turns had a time of their own.
         var at: Date? = Date()
         /// It waits at a spending limit and nothing has gone, with the ways on under it. In memory only.
@@ -1915,6 +1919,8 @@ final class AppModel {
         if feature == .ask, brain == nil, answerBooks(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // The one question about next week, and what this person says to it.
         if feature == .ask, brain == nil, answerNextWeek(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
+        // How the family gets somewhere, and "How are the trains?": no brain is ever told a way.
+        if feature == .ask, brain == nil, await answerWay(asked, exchange: exchange.id, spoken: spoken, handedOver: handedOver) { return }
         // Something to make at home, "next" while making it, and "We've run out of glue": plain code, nothing sent.
         if feature == .ask, brain == nil, !handedOver, answerCraft(asked, exchange: exchange.id, spoken: spoken) { return }
         // A whole day out, or something small, and "the next one" said to it: plain code and Apple Maps, no brain.
@@ -2088,13 +2094,18 @@ final class AppModel {
     }
 
     /// Marks an answered turn as staying on this device, with what goes under it.
-    func keepHere(_ id: Exchange.ID, firsts: FirstsTurn? = nil, nextWeek: NextWeekTurn? = nil, books: BooksTurn? = nil, stories: StoryTurn? = nil) {
+    func keepHere(_ id: Exchange.ID, firsts: FirstsTurn? = nil, nextWeek: NextWeekTurn? = nil, books: BooksTurn? = nil, stories: StoryTurn? = nil, ways: WayTurn? = nil) {
         guard let index = exchanges.firstIndex(where: { $0.id == id }) else { return }
         exchanges[index].result?.staysHere = true
         exchanges[index].firsts = firsts
         exchanges[index].nextWeek = nextWeek
         exchanges[index].books = books
         exchanges[index].stories = stories
+        exchanges[index].ways = ways
+        if let ways, !ways.asked.isEmpty {
+            exchanges[index].result?.sentTo = ways.sentTo
+            exchanges[index].result?.sentSources = ways.asked
+        }
     }
 
     /// A question that waits at a spending limit: what it means, with the ways on under it.

@@ -60,6 +60,7 @@ extension AppModel {
             || (nextWeekOn && NextWeekAsk.read(question, after: nil) != nil) || isAboutBooks(question)
             || StoriesAsk.read(question, in: vault, follows: true, now: Date(), calendar: .current) != nil
             || (vault.homeAbilitiesOn && HomeAbilityMatch.isAboutPhotos(question))
+            || isAboutAWay(question)
     }
 
     /// "Ottilie took her first steps today", "Read me my questions" and "Is this normal?", with no brain. False for
