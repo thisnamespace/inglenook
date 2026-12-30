@@ -3,7 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-// Food photos: the one request to Claude, on the person's own key. It holds a checked picture and a
+// Food photos: the one request to Claude, on the person's own key (a photo of the fridge has its own, `FridgePhotoAsk`). It holds a checked picture and a
 // question that is always the same. Nothing about the person or the family is in it, and there is nowhere
 // to put it: no words of theirs, no name, no goal, no time and no place. What comes back is untrusted. It
 // is read as a short list of foods, amounts and figures inside set limits, and words in it, which may have
@@ -35,6 +35,11 @@ public enum FoodPhotoAsk {
 
     /// - Parameter picture: already checked. There is no other way to call this.
     public static func request(_ picture: CheckedPicture, model: String, apiKey: String?) throws -> URLRequest {
+        try message(picture, system: manner, question: question, shape: shape, model: model, apiKey: apiKey)
+    }
+
+    /// One checked picture and one set question to Claude: the only way a picture is ever put in a request.
+    static func message(_ picture: CheckedPicture, system: String, question: String, shape: [String: Any], model: String, apiKey: String?) throws -> URLRequest {
         let key = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !key.isEmpty else { throw Refusal.noKey }
         var request = URLRequest(url: URL(string: "https://\(host)/v1/messages")!)
@@ -45,7 +50,7 @@ public enum FoodPhotoAsk {
         let body: [String: Any] = [
             "model": model,
             "max_tokens": BrainRequest.claudeMaxTokens,
-            "system": manner,
+            "system": system,
             "messages": [[
                 "role": "user",
                 "content": [

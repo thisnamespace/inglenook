@@ -1414,6 +1414,73 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
+    /// Leftovers as a lunch, on home after dinner: asked where someone has theirs, then one tap puts it on the plan with
+    /// how to eat it safely.
+    @MainActor
+    func testLeftoversForLunchPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+                               "-InglenookSeedBoard", "-InglenookSeedPantry", "full", "-InglenookSeedDinnerTime"]
+        app.launch()
+        var findings: [String] = []
+        tapWhenVisible(app.buttons["any-left-enough"].firstMatch, in: app, reach: 20)
+        settle(app)
+        XCTAssertTrue(reveal(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'lunch be heated there?'")).firstMatch, in: app))
+        tapWhenVisible(app.buttons["lunch-place"].firstMatch, in: app)
+        tapWhenVisible(app.buttons["Eats at home"].firstMatch, in: app)
+        settle(app)
+        try auditAtLargeText(app, "Home, with a lunch to plan", into: &findings)
+        tapWhenVisible(app.buttons["use-leftover-lunch"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(reveal(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'On the plan for'")).firstMatch, in: app))
+        try auditAtLargeText(app, "Home, with leftovers down for lunch", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Fridge photos to Claude, with a face the checks find until the picture is cropped: Ask Claude isn't there, then it
+    /// is, the screen before a send says who gets it, and what comes back still has to be confirmed.
+    @MainActor
+    func testAskingClaudeAboutTheFridgePassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+                               "-InglenookSeedPantry", "full", "-InglenookSeedFridgePhoto", "claudeface", "-InglenookOpenSettings", "whatWeHave"]
+        app.launch()
+        var findings: [String] = []
+        func words(_ text: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        }
+        XCTAssertTrue(app.navigationBars.buttons["Done"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(reveal(words("There is a face in this picture, so it can't be sent."), in: app, below: true))
+        XCTAssertFalse(app.buttons["fridge-ask-1"].exists, "A picture with a face in it was offered to Claude")
+        try auditAtLargeText(app, "A fridge photo, stopped", into: &findings)
+
+        tapWhenVisible(app.buttons["Crop the picture"].firstMatch, in: app)
+        settle(app)
+        let corner = app.descendants(matching: .any)["Top left corner"].firstMatch
+        XCTAssertTrue(corner.waitForExistence(timeout: 5))
+        let start = corner.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: 40, dy: 40)))
+        app.navigationBars.buttons["Crop"].firstMatch.tap()
+
+        tapWhenVisible(app.buttons["fridge-ask-1"].firstMatch, in: app)
+        settle(app)
+        XCTAssertTrue(app.navigationBars["Send to Claude?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(reveal(words("api.anthropic.com"), in: app, below: true))
+        try auditAtLargeText(app, "A fridge photo, before a send", into: &findings)
+        app.navigationBars.buttons["Send"].firstMatch.tap()
+        XCTAssertTrue(reveal(words("Claude named 3 more foods."), in: app, below: true))
+        XCTAssertFalse(app.navigationBars.buttons["Done"].firstMatch.isEnabled, "Nothing is in until it is confirmed")
+        XCTAssertFalse(words("example.com").exists)
+        try auditAtLargeText(app, "A fridge photo, with Claude's names", into: &findings)
+
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
+                               "-InglenookOpenSettings", "fridgePhotos"]
+        app.launch()
+        XCTAssertTrue(app.switches["fridge-photos-on"].firstMatch.waitForExistence(timeout: 10))
+        try auditAtLargeText(app, "Fridge photos, off, with Use what we have off", into: &findings)
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// Food labels: off until switched on, then a barcode typed in and looked up, the label kept,
     /// and the label's own screen. UI tests have no network, so the product is invented (rule 7).
     @MainActor

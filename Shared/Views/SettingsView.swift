@@ -125,6 +125,7 @@ struct ConnectionsView: View {
         case .healthWeight: "scalemass"
         case .foodLabels: "barcode"
         case .foodPhotos: "camera"
+        case .fridgePhotos: "refrigerator"
         case .productPictures: "photo.badge.magnifyingglass"
         case .webSearch: "magnifyingglass"
         case .ownDevices: "laptopcomputer.and.iphone"
@@ -726,7 +727,9 @@ struct FeatureBrainsSection: View {
         }
         if model.foodPhotosOn {
             lines.append("Food photos names the foods on this device, and sends a picture to Anthropic only when you tap Send under it.")
-        } else if leaving.isEmpty {
+        }
+        if model.fridgePhotosOn { lines.append("Fridge photos sends a picture to Anthropic only when you tap Send under it.") }
+        if leaving.isEmpty, !model.foodPhotosOn, !model.fridgePhotosOn {
             lines.append("Every feature here answers on this device.")
         }
         lines.insert("Each feature uses the standard brain, \(vault.brain.kind.noun), unless you choose another for it.", at: 0)
@@ -921,6 +924,8 @@ struct ConnectorView: View {
         } else if manifest.id == .foodPhotos {
             // The same for food photos: its screen says what may go to Claude, and when.
             FoodPhotosView()
+        } else if manifest.id == .fridgePhotos {
+            FridgePhotosView()
         } else if manifest.id == .newStickers {
             NewStickersView()
         } else if manifest.id == .productPictures {

@@ -28,7 +28,7 @@ struct WhatWeHaveView: View {
             } footer: {
                 FooterText(pantry.isOn
                     ? "What you tick off the shopping list is probably in, and cooking a planned dinner takes its ingredients off. What isn't sure is bought."
-                    : "Plans dinners from leftovers and what is in, and leaves it off the shopping list. There is no stock to count. Off, meals work as they always have.")
+                    : "Plans dinners and lunches from leftovers and what is in, and leaves it off the shopping list. There is no stock to count. Off, meals work as they always have.")
             }
             .lookRows()
 
@@ -44,7 +44,7 @@ struct WhatWeHaveView: View {
                 }
                 .lookRows()
                 Section {
-                    NavigationLink("Plan dinners from it") { PlanDinnersView(days: PlanDinnersView.week(from: Date()), rooms: [:]) }
+                    NavigationLink("Plan dinners and lunches from it") { PlanDinnersView(days: PlanDinnersView.week(from: Date()), rooms: [:]) }
                 }
                 .lookRows()
             }
@@ -65,20 +65,22 @@ struct WhatWeHaveView: View {
                         get: { model.meals.pantry.leftoversAWeek },
                         set: { most in model.setMeals { $0.pantry.setLeftoversAWeek(most) } }), in: Pantry.leftoverChoices)
                 } header: {
-                    SectionHeader("Meals of leftovers")
+                    SectionHeader("Dinners of leftovers")
                 } footer: {
                     FooterText("Leftovers in the fridge are eaten within 2 days or frozen, and rice within 1. They are reheated once, so a dish made from them is never kept.")
                 }
                 .lookRows()
+                LunchSettingsSection()
+                FridgePhotosSection()
             }
 
-            if pantry.knowsSomething {
+            if pantry.knowsSomething || pantry.lunches.knowsSomething {
                 Section {
                     Button("Delete all of it", role: .destructive) { confirmingDelete = true }
                         .confirmationDialog("Delete everything noted here?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                             Button("Delete all of it", role: .destructive) { model.setMeals { $0.pantry.clear() } }
                         } message: {
-                            Text("What is in, the leftovers and the freezer list. Recipes, meals and the shopping list stay.")
+                            Text("What is in, the leftovers, the freezer list and where each lunch is eaten. Recipes, meals and the shopping list stay.")
                         }
                 }
                 .lookRows()
@@ -87,8 +89,9 @@ struct WhatWeHaveView: View {
             Section {
                 HowThisWorksLink(paragraphs: [
                     "In is what you've said lately. Probably in is what you ticked off, or said a while ago. Not sure is anything older: it is bought again, so nothing runs short. Salt, oil and the like are taken as in.",
-                    "A photo of the fridge, cupboard or freezer is drawn again with nothing of where or when it was taken, and Apple's model on this device names the foods. Each counts only once you tap It's in, and a use by is only ever what you give. The photos are held in memory, never sent or kept, and go when you tap Done or Cancel, or Inglenook locks.",
-                    "Nothing past its use by is ever planned. Best before is only about quality. Fresh food is planned for a child only once Inglenook knows when it was bought or its use by.",
+                    "A photo of the fridge, cupboard or freezer is drawn again with nothing of where or when it was taken, and Apple's model on this device names the foods. Each counts only once you tap It's in, and a use by is only ever what you give. The photos are held in memory, never kept, and go when you tap Done or Cancel, or Inglenook locks. None is sent anywhere unless you switch Fridge photos on, and then one goes to Claude only when you look at it and tap Send.",
+                    "Nothing past its use by is ever planned. Best before is only about quality. Fresh food is planned for a child only once Inglenook knows when it was bought or its use by. Whole fresh vegetables and fruit, such as carrots or apples, don't wait for that. Cut fruit does, and so does anything sliced, cooked or sold as salad.",
+                    "Leftovers for lunch follow the Food Standards Agency: eaten within 2 days, and cold only if they went in the fridge within 2 hours of cooking and stay cold until they are eaten. Rice is eaten within 1 day, as the NHS says, and here always hot.",
                     "Allergies come first. Leftovers keep the allergens of the dish they came from, whatever happens to the recipe. A help, not a promise: read the label.",
                     "A child's portion is never made smaller to save money or to stretch a dish. A dish with leftovers in the plan is cooked bigger.",
                     "All of it is kept in Inglenook's vault and worked out on this device. No AI sees it, unless you ask for a dish for odd bits. Then it is told the names of the foods on the screen and nothing else."
@@ -201,7 +204,7 @@ private struct PantryItemRow: View {
         } else if let boughtOn = item.boughtOn {
             notes.append("Bought \(PantryDays.words(boughtOn))")
         }
-        if !item.isAgeKnown, model.mealPeople.contains(where: { $0.stage == .child }) { notes.append("Not for children until you say when it was bought") }
+        if item.needsAgeForAChild, model.mealPeople.contains(where: { $0.stage == .child }) { notes.append("Not for children until you say when it was bought") }
         return notes
     }
 }
@@ -404,7 +407,8 @@ struct AfterDinnerSection: View {
         } else if let kept, let leftover = model.meals.pantry.leftover(of: kept) {
             Section {
                 Text(leftover.note(today: today)).fixedSize(horizontal: false, vertical: true)
-                if leftover.mayBeFrozen(on: today) {
+                if leftover.frozenOn == nil { LeftoverUseRows(leftover: leftover) }
+                if model.meals.plannedUse(of: kept) == nil, leftover.mayBeFrozen(on: today) {
                     Button("Freeze it") { model.setMeals { $0.pantry.freeze(kept, today: today) } }
                 }
                 Button("Done") { self.kept = nil }
@@ -446,7 +450,7 @@ struct WhatWeHaveWeekSection: View {
     var body: some View {
         if model.meals.pantry.isOn {
             Section {
-                if !days.isEmpty { NavigationLink("Plan dinners from what we have") { PlanDinnersView(days: days, rooms: rooms) } }
+                if !days.isEmpty { NavigationLink("Plan dinners and lunches from what we have") { PlanDinnersView(days: days, rooms: rooms) } }
                 NavigationLink { WhatWeHaveView() } label: { ValueRow("What we have in", value: WhatWeHaveView.count(model.meals.pantry)) }
             }
             .lookRows()
@@ -510,11 +514,11 @@ struct PantryKnownSection: View {
 
     var body: some View {
         let pantry = model.meals.pantry
-        if pantry.isOn || pantry.knowsSomething {
+        if pantry.isOn || pantry.knowsSomething || pantry.lunches.knowsSomething {
             Section {
                 NavigationLink { WhatWeHaveView() } label: { ValueRow("What we have in", value: WhatWeHaveView.count(pantry)) }
             } footer: {
-                FooterText("Food you said or ticked off, leftovers and the freezer list, for Use what we have in Meals. Change or delete any of it there, or all of it.")
+                FooterText("Food you said or ticked off, leftovers, the freezer list and where each person has lunch, for Use what we have in Meals. Change or delete any of it there, or all of it.")
             }
             .lookRows()
         }

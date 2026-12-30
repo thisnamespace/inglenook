@@ -1,7 +1,7 @@
 import Foundation
 
 // A photo of the fridge (Michael, 30 Dec 2026: "you confirm each item, and the photo isn't kept"). Apple's model on the
-// device names foods in a picture, and those names are untrusted: a picture can hold any words. Each is only a
+// device names foods in a picture, or Claude if asked (`FridgePhotoAsk`), and those names are untrusted: a picture can hold any words. Each is only a
 // suggestion until the person says it is in, changes it or skips it. A use by is never read from a picture. Nothing
 // here is `Codable`, so neither a picture nor a suggestion can be written into the vault.
 
@@ -49,6 +49,13 @@ public struct FridgeFind: Sendable, Hashable, Identifiable {
         guard place != .cupboard else { return false }
         let words = Set(MealText.folded(name).split { !$0.isLetter }.map { MealText.singular(String($0)) })
         return !words.isDisjoint(with: Self.cooked) || place == .fridge && !words.isDisjoint(with: Self.dry)
+    }
+
+    /// Whether children wait for its age, as it stands.
+    public var needsAgeForAChild: Bool {
+        guard useBy == nil, boughtOn == nil else { return false }
+        return PantryItem(name: name, amount: PantryItem.amount(typed: amount, of: name) ?? GroceryAmount(), origin: .photo, seenOn: "",
+                          isFrozen: place == .freezer).needsAgeForAChild
     }
 
     init(name: String, place: FoodPlace, needsUsing: Bool) {
