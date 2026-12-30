@@ -120,7 +120,7 @@ struct HomeDayView: View {
         if !waiting(deck).onTop.isEmpty { deck = model.homeDeck(today, cards: cards, taken: 1, after: last) }
         let placed = waiting(deck)
         return HomeNow(today: today, cards: Dictionary(cards.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }), deck: deck,
-                       context: HomeCardContext(now: now, rows: rows, toDoCount: today.toDo.count, waiting: placed, show: show),
+                       context: HomeCardContext(now: now, rows: rows, toDoCount: today.toDo.count, waiting: placed, show: show, open: { viewing = $0 }),
                        onTop: placed.onTop)
     }
 

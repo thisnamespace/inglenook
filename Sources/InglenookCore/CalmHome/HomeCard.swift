@@ -211,6 +211,13 @@ extension HomeCard {
         }
     }
 
+    /// The buttons for a hard day. While Sit with me is going its button says how long is left, so it always shows, as a
+    /// timer does.
+    public static func support(isSitting: Bool) -> HomeCard {
+        isSitting ? HomeCard(.part(.support), .due, when: .today, reason: "You have Sit with me going.", mustShow: true)
+            : HomeCard(.part(.support), .canWait, reason: "You have Extra support on.")
+    }
+
     /// The shopping list, while there is something on it to buy.
     public static func shopping(toBuy: Int) -> HomeCard? {
         toBuy == 0 ? nil : HomeCard(.part(.shopping), .canWait, reason: toBuy == 1 ? "There is 1 thing to buy." : "There are \(toBuy) things to buy.")
