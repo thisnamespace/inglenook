@@ -166,7 +166,7 @@ struct SettingsView: View {
 
     var body: some View {
         // What this person has a hand with. The rest is under Find a setting, in Help.
-        let use = model.vault.whatIUse
+        let use = model.vault.whatIUse, servers = model.vault.allowedServers
         NavigationStack {
             Form {
                 Section {
@@ -270,16 +270,17 @@ struct SettingsView: View {
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
                         FooterText(model.vault.app.keepConversations.footer)
-                        if allowedHosts.isEmpty { FooterText("Inglenook may not contact any server right now.") }
+                        if servers.isEmpty { FooterText("Inglenook may not contact any server right now.") }
                     }
                 }
                 .lookRows()
 
                 // Each host on a row of its own, never in a footer, where iOS may hyphenate one into
                 // a different address (Michael's answer 97, 27 Dec 2026).
-                if !allowedHosts.isEmpty {
+                if !servers.isEmpty {
                     Section {
-                        ForEach(allowedHosts, id: \.self) { HostRow(host: $0) }
+                        ForEach(servers.hosts, id: \.self) { HostRow(host: $0) }
+                        ForEach(servers.sites, id: \.self) { Text($0).fixedSize(horizontal: false, vertical: true) }
                     } header: {
                         SectionHeader("The only servers Inglenook may contact")
                     }
@@ -515,9 +516,6 @@ struct SettingsView: View {
         }.count
         return on == 0 ? "All off" : "\(on) on"
     }
-
-    /// The linked home is one more, though its guard is its own.
-    private var allowedHosts: [String] { model.vault.networkGuard.allowedHosts.union(model.vault.homeLinkGuard.allowedHosts).sorted() }
 }
 
 struct BrainSettingsView: View {
