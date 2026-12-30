@@ -190,8 +190,8 @@ struct HomeControlTests {
         #expect(HomeLink.words(for: no, during: .change) == "Your home doesn't let this phone do that.")
     }
 
-    /// A lock still turning after 8 seconds comes back as failed, with its last state.
-    @Test func aLockStillTurningIsNotSaidToHaveStayed() throws {
+    /// A lock still turning after 8 seconds comes back as failed, with its last state. It is looked at again.
+    @Test func aLockStillTurningIsLookedAtAgain() throws {
         var (phone, home) = try Self.linked()
         home.slow = ["k1"]
         let unlock = try HomeSecureCommand.make(.unlock, for: Self.thing("k1")), check = HomeOwnerCheck(passedFor: unlock, at: Self.now)
@@ -201,9 +201,132 @@ struct HomeControlTests {
         let plain = try HomeLinkTests.ask(.secure, try HomeControlAsk.secure(unlock, check: check, pass: pass, now: then), &phone, &home, now: then)
         var seen = Self.home
         let outcome = seen.take(try HomeLinkAnswer.read(HomeControlAnswer.self, from: plain), to: unlock)
-        #expect(outcome == HomeOutcome(message: "Your home couldn't confirm Front door. Check it before you try again.", failed: true))
+        #expect(outcome.failed && outcome.message == "Front door is still moving, checking again.")
+        var watch = try #require(outcome.watch)
+        #expect(watch.command == unlock)
         // Its last state is shown, as old as the home says it is.
         #expect(seen.thing("k1")?.state.secure == true && seen.thing("k1")?.at == HomeLink.stamp(then))
+
+        // Not yet, then not in reach, then there.
+        let still = try HomeLinkAnswer.read(HomeThings.self, from: try HomeLinkTests.ask(.things, HomeControlAsk.things(), &phone, &home, now: then))
+        #expect(watch.look(still) == nil && watch.look(nil) == nil)
+        home.things.heard("k1", HomeThingState(secure: false), at: HomeLink.stamp(then))
+        let turned = try HomeLinkAnswer.read(HomeThings.self, from: try HomeLinkTests.ask(.things, HomeControlAsk.things(), &phone, &home, now: then))
+        #expect(watch.look(turned) == HomeOutcome(message: "Front door is unlocked.", failed: false))
+    }
+
+    @Test(arguments: ["failed", "moving"])
+    func aDoorOrAnAlarmNotThereYetIsLookedAtAgain(why: String) throws {
+        for (id, act) in [("g1", HomeSecureAct.close), ("a1", .armAway), ("k1", .lock)] {
+            let command = try HomeSecureCommand.make(act, for: Self.thing(id))
+            let answer = try HomeLinkAnswer.read(HomeControlAnswer.self, from: Data(#"{"results":[{"thing":"\#(id)","ok":false,"why":"\#(why)"}]}"#.utf8))
+            var seen = Self.home
+            let outcome = seen.take(answer, to: command)
+            #expect(outcome.watch?.command == command && outcome.message.contains("checking again"), "\(id)")
+        }
+        // Any other reason is an answer, and so is a yes.
+        for other in [#""ok":false,"why":"jammed""#, #""ok":false,"why":"open""#, #""ok":false,"why":"expired""#, #""ok":false"#, #""ok":true"#] {
+            let command = try HomeSecureCommand.make(.close, for: Self.thing("g1"))
+            var seen = Self.home
+            let outcome = seen.take(try HomeLinkAnswer.read(HomeControlAnswer.self, from: Data(#"{"results":[{"thing":"g1",\#(other)}]}"#.utf8)), to: command)
+            #expect(outcome.watch == nil, "\(other)")
+        }
+    }
+
+    /// It stops after a minute with what the home last said, and never says it is done.
+    @Test func whatNeverGetsThereIsSaidAsItIs() throws {
+        func end(_ act: HomeSecureAct, _ id: String, _ state: HomeThingState?) throws -> HomeOutcome? {
+            var home = Self.home
+            if let state { home.heard(id, state, at: HomeLink.stamp(Self.now)) }
+            var watch = HomeWatch(try HomeSecureCommand.make(act, for: Self.thing(id)))
+            for _ in 1..<HomeWatch.mostLooks {
+                let early = watch.look(state == nil ? nil : home)
+                #expect(early == nil)
+            }
+            return watch.look(state == nil ? nil : home)
+        }
+        #expect(HomeWatch.wait == 20 && HomeWatch.mostLooks == 3)
+        #expect(try end(.close, "g1", HomeThingState(secure: false)) == HomeOutcome(message: "Your home still says Garage door is open. Check it before you try again.", failed: true))
+        #expect(try end(.close, "g1", HomeThingState(secure: true, reachable: false))?.message == "Garage door isn't answering. Check it before you try again.")
+        #expect(try end(.armAway, "a1", HomeThingState())?.message.hasPrefix("House alarm is still changing") == true)
+        #expect(try end(.disarm, "a1", HomeThingState())?.failed == true)
+        #expect(try end(.armAway, "a1", HomeThingState(mode: "home"))?.failed == true)
+        #expect(try end(.lock, "k1", nil)?.message == "Your home couldn't say how Front door is now. Check it before you try again.")
+    }
+
+    // MARK: An alarm that is counting down or sounding
+
+    @Test func anAlarmWithNoStateIsNeverOffAndCanBeTurnedOff() throws {
+        let text = #"{"on":true,"things":[{"id":"a1","name":"House alarm","kind":"alarm","state":{},"can":["arm_home","arm_away","disarm"]}]}"#
+        let home = try HomeLinkAnswer.read(HomeThings.self, from: Data(text.utf8))
+        let alarm = try #require(home.thing("a1"))
+        #expect(alarm.stateWords == "Changing, or not known" && !alarm.isKnown)
+        #expect(alarm.secureActs == [.disarm])
+        #expect(HomeSpeech.read("turn off the alarm", in: home).card(in: home)?.hasPrefix("Turn off House alarm") == true)
+        // A mode this version doesn't know is no more off than one left out.
+        var odd = alarm
+        odd.state.mode = "triggered"
+        #expect(odd.secureActs == [.disarm] && odd.stateWords == alarm.stateWords)
+        let off = try Self.thing("a1"), door = try Self.thing("k1"), garage = try Self.thing("g1")
+        #expect(off.secureActs == [.armHome, .armAway] && door.secureActs == [.unlock] && garage.secureActs == [.open])
+    }
+
+    // MARK: Not too often
+
+    @Test func aFigureGoesTwiceASecondAtMostAndTheLastAlways() throws {
+        var figures = HomeFigures()
+        var sent: [(at: Double, figure: Double)] = []
+        // Twenty in two seconds, each answered at once.
+        for step in 0..<20 {
+            let at = Double(step) / 10
+            figures.ask(.brightness(step + 1), of: "l1")
+            if case .send(let act) = figures.next(for: "l1", room: 0, now: Self.now.addingTimeInterval(at)) { sent.append((at, act.figure ?? 0)) }
+            #expect(figures.wanted("l1") != nil)
+        }
+        #expect(sent.count == 4 && zip(sent, sent.dropFirst()).allSatisfy { $1.at - $0.at > 0.49 })
+        // The finger has stopped. The last one still goes, once its turn comes.
+        let stopped = Self.now.addingTimeInterval(1.9)
+        guard case .wait(let seconds) = figures.next(for: "l1", room: 0, now: stopped) else { Issue.record("It didn't wait."); return }
+        #expect(seconds > 0 && seconds <= HomeFigures.apart)
+        #expect(figures.next(for: "l1", room: 0, now: stopped.addingTimeInterval(1)) == .send(.brightness(20)))
+        #expect(figures.wanted("l1") == .brightness(20))
+        #expect(figures.next(for: "l1", room: 0, now: stopped.addingTimeInterval(1)) == .nothing && figures.wanted("l1") == nil)
+
+        // Another thing has a turn of its own, a full minute holds it, and a lock drops it.
+        figures.ask(.temperature(20.5), of: "h1")
+        #expect(figures.next(for: "h1", room: 7, now: stopped) == .wait(7))
+        figures.clear()
+        #expect(figures.wanted("h1") == nil && figures.next(for: "h1", room: 0, now: stopped) == .nothing)
+        // Only a figure waits like this. "Off" goes by itself.
+        figures.ask(.off, of: "l1")
+        #expect(figures.wanted("l1") == nil)
+    }
+
+    @Test func theTotalStaysWellUnderWhatTheHomeTakes() {
+        func most(_ kinds: [HomeLinkKind]) -> Int {
+            var pace = HomePace(), count = 0
+            // Asked for ten times a second for a minute.
+            for tick in 0..<600 {
+                let now = Self.now.addingTimeInterval(Double(tick) / 10)
+                for kind in kinds where pace.wait(for: kind, now: now) == 0 {
+                    pace.sent(at: now)
+                    count += 1
+                }
+            }
+            return count
+        }
+        #expect(most([.fridge, .changes, .steps]) == 40 && most([.control, .things]) == 60)
+        // Even with each sent to both addresses at the end, there is room to spare.
+        #expect(most(HomeLinkKind.allCases) == 90 && HomePace.homeTakes == 120)
+
+        var pace = HomePace()
+        for second in 0..<60 { pace.sent(at: Self.now.addingTimeInterval(Double(second) / 10)) }
+        let full = Self.now.addingTimeInterval(6)
+        // A light waits for the first to be a minute old. A lock needn't.
+        #expect(abs(pace.wait(for: .control, now: full) - 54) < 0.001 && pace.wait(for: .ready, now: full) == 0 && pace.wait(for: .secure, now: full) == 0)
+        #expect(pace.wait(for: .control, now: full.addingTimeInterval(54.05)) == 0)
+        for kind in HomeLinkKind.allCases { #expect(HomePace.mayWait(kind) == [.fridge, .changes, .steps].contains(kind)) }
+        #expect(HomeLink.words(for: HomeLinkError.tooMany, during: .change).contains("nothing was changed"))
     }
 
     /// For these the home knows only that Home Assistant did it without an error.

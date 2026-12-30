@@ -9,6 +9,8 @@ import Observation
 // - lights, music, heating, blinds and scenes go as soon as the person taps, types or says so;
 // - a lock, a garage door or the alarm goes only from a card, after a tap and Face ID made for that change;
 // - an automation goes only from a card that says all of it;
+// - a brightness, volume, blind or temperature goes when the finger lifts, at most twice a second, and the last one always;
+// - a lock, garage door or alarm that hasn't got there yet is looked at again, and never asked for again;
 // - nothing is said to be done until the home says so, and each change is a line where actions are listed.
 
 /// What the home lets this phone control, for as long as Inglenook is unlocked.
@@ -29,8 +31,23 @@ final class HomeControlSession {
     /// The lock, garage door or alarm waiting for a tap on the screen's own card.
     var card: HomeSecureCommand?
     var automations: [HomeAutomation]?
+    /// Figures asked for and not yet answered.
+    var figures = HomeFigures()
+    /// Things whose figures are being sent now, one after another.
+    @ObservationIgnored var sending: Set<String> = []
+    /// What a card in the conversation started that hadn't finished, by the card.
+    @ObservationIgnored var watches: [UUID: HomeWatch] = [:]
+    @ObservationIgnored var following: [UUID: Task<HomeNote?, Never>] = [:]
+
+    /// The conversation closed, so nothing goes on being looked at for it.
+    func stopFollowing() {
+        for task in following.values { task.cancel() }
+    }
 
     func clear() {
+        stopFollowing()
+        watches = [:]
+        figures.clear()
         home = nil
         readAt = nil
         busy = []
@@ -50,6 +67,12 @@ struct HomeNote: Equatable {
 struct HomeTrouble: LocalizedError {
     let errorDescription: String?
     init(_ words: String) { errorDescription = words }
+}
+
+/// A lock, a garage door or the alarm that was still on its way when the home answered.
+struct HomeStillMoving: LocalizedError {
+    let watch: HomeWatch
+    var errorDescription: String? { watch.words }
 }
 
 extension AppModel {
@@ -86,7 +109,7 @@ extension AppModel {
             session.problem = home.on ? nil : HomeThings.offWords(for: vault.homeLink, now: Date())
             return home
         } catch {
-            guard stillOpen(mark) else { return nil }
+            guard stillOpen(mark), !Task.isCancelled else { return nil }
             session.problem = Self.homeWords(error, during: .asking)
             if HomeLinkRefusal.read(error)?.code == .notLinked { update { $0.homeLink?.isRefused = true } }
             return nil
@@ -107,7 +130,7 @@ extension AppModel {
     /// From the screen, where what happened is said beside the rooms.
     func tapHome(_ act: HomeAct, on thing: HomeThing) async {
         let session = homeControl
-        guard !session.busy.contains(thing.id) else { return }
+        guard !session.busy.contains(thing.id), session.figures.wanted(thing.id) == nil else { return }
         session.busy.insert(thing.id)
         session.note = nil
         do {
@@ -116,6 +139,42 @@ extension AppModel {
             session.note = HomeNote(words: Self.homeWords(error), failed: true)
         }
         session.busy.remove(thing.id)
+    }
+
+    /// A figure from the screen, once the finger lifts. Another asked for before the first has been answered isn't lost: it
+    /// goes next, and those in between are passed over (`HomeFigures`).
+    func setAtHome(_ act: HomeAct, on thing: HomeThing) {
+        let session = homeControl
+        guard act.figure != nil, !session.busy.contains(thing.id) else { return }
+        session.figures.ask(act, of: thing.id)
+        guard session.sending.insert(thing.id).inserted else { return }
+        session.note = nil
+        Task { await sendFigures(of: thing.id) }
+    }
+
+    private func sendFigures(of id: String) async {
+        let session = homeControl, mark = openMark
+        defer {
+            session.sending.remove(id)
+            // Locked and unlocked again while the last was out: anything asked for since has a turn of its own.
+            if state == .unlocked, session.figures.wanted(id) != nil, session.sending.insert(id).inserted { Task { await sendFigures(of: id) } }
+        }
+        while stillOpen(mark) {
+            let now = Date()
+            switch session.figures.next(for: id, room: homeLinkActivity.pace.wait(for: .control, now: now), now: now) {
+            case .nothing: return
+            // In short steps, so a lock ends it.
+            case .wait(let seconds): try? await Task.sleep(for: .seconds(min(seconds, HomeFigures.apart)))
+            case .send(let act):
+                do {
+                    guard let thing = session.home?.thing(id) else { throw HomeTrouble("Your home has changed, so nothing was done. Look again.") }
+                    let words = try await changeHome([HomeCommand.make(act, for: thing)])
+                    if stillOpen(mark) { session.note = HomeNote(words: words, failed: false) }
+                } catch {
+                    if stillOpen(mark) { session.note = HomeNote(words: Self.homeWords(error), failed: true) }
+                }
+            }
+        }
     }
 
     private func sendToHome(_ commands: [HomeCommand]) async throws -> String {
@@ -172,9 +231,39 @@ extension AppModel {
         guard stillOpen(mark), var now = session.home else { throw LockedMeanwhile() }
         let outcome = now.take(answer, to: command)
         session.home = now
+        if let watch = outcome.watch { throw HomeStillMoving(watch: watch) }
         guard !outcome.failed else { throw HomeTrouble(outcome.message) }
         recordHome(HomeTools.secure)
         return outcome.message
+    }
+
+    /// Asks the home again how a lock, a garage door or the alarm is, until it has got there or there is no more to try.
+    /// It only reads. Nil when it was stopped: the screen closed, Inglenook locked or control was switched off.
+    func watchHome(_ started: HomeWatch) async -> HomeNote? {
+        let mark = openMark
+        var watch = started
+        while true {
+            try? await Task.sleep(for: .seconds(HomeWatch.wait))
+            guard !Task.isCancelled, stillOpen(mark), vault.homeControlOn else { return nil }
+            let home = await readHome()
+            guard !Task.isCancelled, stillOpen(mark) else { return nil }
+            if let ended = watch.look(home) {
+                if !ended.failed { recordHome(HomeTools.secure) }
+                return HomeNote(words: ended.message, failed: ended.failed)
+            }
+        }
+    }
+
+    /// How a card confirmed in the conversation ended, when it was still moving. Nil for any other card.
+    func followHome(_ card: UUID) async -> HomeNote? {
+        let session = homeControl, mark = openMark
+        guard let watch = session.watches.removeValue(forKey: card) else { return nil }
+        let task = Task { await self.watchHome(watch) }
+        session.following[card] = task
+        let ended = await task.value
+        session.following[card] = nil
+        guard stillOpen(mark) else { return nil }
+        return ended ?? HomeNote(words: watch.stoppedWords, failed: true)
     }
 
     /// Face ID or Touch ID, asked afresh. A UI test answers with "-InglenookFaceID no", or yes without it.
@@ -329,6 +418,10 @@ extension AppModel {
             case .automation(let automation): return (try await addAutomation(automation), false)
             case .none, .say: return ("Nothing was changed.", true)
             }
+        } catch let moving as HomeStillMoving {
+            // Neither done nor refused. The card's row says how it ended (`followHome`).
+            homeControl.watches[item.id] = moving.watch
+            return (moving.watch.words, false)
         } catch {
             return (Self.homeWords(error), true)
         }
@@ -338,7 +431,7 @@ extension AppModel {
 
     /// Why a change didn't happen, or that it can't be told. Never "done" (`HomeLink.words`).
     static func homeWords(_ error: Error, during errand: HomeErrand = .change) -> String {
-        if error is HomeTrouble || error is LockedMeanwhile { return error.localizedDescription }
+        if error is HomeTrouble || error is LockedMeanwhile || error is HomeStillMoving { return error.localizedDescription }
         return HomeLink.words(for: error, during: errand)
     }
 }

@@ -101,6 +101,8 @@ private struct HomeThingRow: View {
     @State private var dragged: Double?
 
     private var busy: Bool { model.homeControl.busy.contains(thing.id) }
+    /// A figure asked for that the home hasn't answered yet.
+    private var wanted: Double? { model.homeControl.figures.wanted(thing.id)?.figure }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -139,10 +141,10 @@ private struct HomeThingRow: View {
             buttons([thing.state.playing == true ? ("Pause", .pause) : ("Play", .play), ("Next track", .next)])
             slider("Volume", from: 0, value: thing.state.volume, named: "volume") { .volume($0) }
         case .heating:
-            if let limits = thing.limits, limits.min < limits.max, let target = thing.state.target, thing.can.contains("temperature") {
-                Stepper(value: Binding(get: { target }, set: { degrees in Task { await model.tapHome(.temperature(degrees), on: thing) } }),
+            if let limits = thing.limits, limits.min < limits.max, let target = wanted ?? thing.state.target, thing.can.contains("temperature") {
+                Stepper(value: Binding(get: { target }, set: { model.setAtHome(.temperature($0), on: thing) }),
                         in: limits.min...limits.max, step: max(0.1, limits.step)) {
-                    Text("Set to \(target.formatted(.number.precision(.fractionLength(0...1)))) degrees").fixedSize(horizontal: false, vertical: true)
+                    Text("\(wanted == nil ? "Set to" : "Asking for") \(target.formatted(.number.precision(.fractionLength(0...1)))) degrees").fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityLabel("\(thing.name), temperature")
             }
@@ -151,12 +153,8 @@ private struct HomeThingRow: View {
             slider("How far open", from: 0, value: thing.state.open, named: "position") { .position($0) }
         case .scene:
             buttons([("Start", .start)])
-        case .lock:
-            secureButtons(thing.state.secure == true ? [("Unlock", .unlock)] : [("Lock", .lock)])
-        case .garage:
-            secureButtons(thing.state.secure == true ? [("Open", .open)] : [("Close", .close)])
-        case .alarm:
-            secureButtons(thing.state.mode == "off" ? [("Set, someone home", .armHome), ("Set, everyone out", .armAway)] : [("Turn off", .disarm)])
+        case .lock, .garage, .alarm:
+            secureButtons
         }
     }
 
@@ -168,10 +166,22 @@ private struct HomeThingRow: View {
     }
 
     /// These only bring up the card.
-    private func secureButtons(_ all: [(String, HomeSecureAct)]) -> some View {
-        choices(all.filter { thing.can.contains($0.1.rawValue) }.map { title, act in
-            Choice(title: title) { model.homeControl.card = try? HomeSecureCommand.make(act, for: thing) }
+    private var secureButtons: some View {
+        choices(thing.secureActs.map { act in
+            Choice(title: Self.title(act)) { model.homeControl.card = try? HomeSecureCommand.make(act, for: thing) }
         })
+    }
+
+    private static func title(_ act: HomeSecureAct) -> String {
+        switch act {
+        case .lock: "Lock"
+        case .unlock: "Unlock"
+        case .close: "Close"
+        case .open: "Open"
+        case .armHome: "Set, someone home"
+        case .armAway: "Set, everyone out"
+        case .disarm: "Turn off"
+        }
     }
 
     private struct Choice {
@@ -185,6 +195,8 @@ private struct HomeThingRow: View {
             HStack(spacing: 12) { row(all) }
             VStack(alignment: .leading, spacing: 10) { row(all) }
         }
+        // A figure on its way comes first, or it could undo what is tapped after it.
+        .disabled(wanted != nil)
     }
 
     private func row(_ all: [Choice]) -> some View {
@@ -197,16 +209,14 @@ private struct HomeThingRow: View {
 
     @ViewBuilder private func slider(_ title: String, from least: Double, value: Int?, named name: String, _ act: @escaping (Int) -> HomeAct) -> some View {
         if thing.can.contains(name) {
-            let now = dragged ?? Double(value ?? Int(least))
+            let now = dragged ?? wanted ?? Double(value ?? Int(least))
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(title), \(Int(now))%").font(.subheadline).accessibilityHidden(true)
+                Text("\(title), \(dragged == nil && wanted != nil ? "asking for " : "")\(Int(now))%").font(.subheadline).accessibilityHidden(true)
                 Slider(value: Binding(get: { min(100, max(least, now)) }, set: { dragged = $0 }), in: least...100, step: 1) { dragging in
                     guard !dragging, let figure = dragged else { return }
-                    Task {
-                        await model.tapHome(act(Int(figure)), on: thing)
-                        // Back to what the home says it is.
-                        dragged = nil
-                    }
+                    model.setAtHome(act(Int(figure)), on: thing)
+                    // From here it shows what was asked for, then what the home says it is.
+                    dragged = nil
                 }
                 .accessibilityLabel("\(title) of \(thing.name)")
             }
@@ -221,6 +231,8 @@ private struct HomeSecureCard: View {
     let command: HomeSecureCommand
     @State private var working = false
     @State private var note: HomeNote?
+    /// It was still moving when the home answered. Closing this card stops the looking.
+    @State private var watching: HomeWatch?
 
     var body: some View {
         NavigationStack {
@@ -229,7 +241,8 @@ private struct HomeSecureCard: View {
                     Text(command.words).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     if let note { NoticeRow(note.words, kind: note.failed ? .problem : .done) }
-                    if note?.failed != false {
+                    if let watching { NoticeRow(watching.words) }
+                    if watching == nil, note?.failed != false {
                         Button(working ? "Asking your home" : command.words, role: command.act.opensUp ? .destructive : nil) { go() }
                             .disabled(working)
                             .accessibilityIdentifier("home-secure-yes")
@@ -249,6 +262,13 @@ private struct HomeSecureCard: View {
             .lookPage()
         }
         .presentationDetents([.medium, .large])
+        .task(id: watching) {
+            guard let watch = watching else { return }
+            let ended = await model.watchHome(watch)
+            guard !Task.isCancelled else { return }
+            note = ended
+            watching = nil
+        }
     }
 
     private func go() {
@@ -257,6 +277,8 @@ private struct HomeSecureCard: View {
         Task {
             do {
                 note = HomeNote(words: try await model.changeSecurely(command), failed: false)
+            } catch let moving as HomeStillMoving {
+                watching = moving.watch
             } catch {
                 note = HomeNote(words: AppModel.homeWords(error), failed: true)
             }

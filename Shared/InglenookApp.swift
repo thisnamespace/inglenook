@@ -344,16 +344,16 @@ private struct WindowTabs: View {
             // The home screen, with the day and the conversation. Today and Ask are tabs of their own
             // only for UI tests written for them (`ConversationHome`).
             if ConversationHome.isOn {
-                Tab("Home", systemImage: "house", value: AppTab.today) { ConversationHomeView() }
+                Tab("Home", systemImage: "house", value: AppTab.today) { ConversationHomeView().onDisappear { model.homeControl.stopFollowing() } }
                     // As on Ask below, whose place it takes.
                     .badge(model.pending.count)
             } else {
-                Tab("Today", systemImage: "calendar", value: AppTab.today) { TodayView() }
+                Tab("Today", systemImage: "calendar", value: AppTab.today) { TodayView().onDisappear { model.homeControl.stopFollowing() } }
             }
             Tab("To do", systemImage: "checklist", value: AppTab.toDo) { ToDoView(findRequest: findRequest) }
             Tab("Board", systemImage: "rectangle.grid.2x2", value: AppTab.board) { BoardView() }
             if !ConversationHome.isOn {
-                Tab("Ask", systemImage: "bubble.left", value: AppTab.ask) { AskView() }
+                Tab("Ask", systemImage: "bubble.left", value: AppTab.ask) { AskView().onDisappear { model.homeControl.stopFollowing() } }
                     // The changes waiting for a tap, so every tab says something waits, and Settings
                     // too, which has no Ask bar. Inside the app only: nothing shows while locked (rule 10).
                     .badge(model.pending.count)

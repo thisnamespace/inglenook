@@ -39,7 +39,7 @@ public struct HomeThingState: Codable, Sendable, Hashable {
     public var open: Int?
     /// Locked, or shut.
     public var secure: Bool?
-    /// The alarm: "off", "home" or "away".
+    /// The alarm: "off", "home" or "away". Left out while it is counting down or sounding.
     public var mode: String?
     /// False when the home can't reach it.
     public var reachable: Bool?
@@ -177,7 +177,8 @@ public struct HomeThing: Codable, Sendable, Hashable, Identifiable {
             case "off": return "Off"
             case "home": return "On, with someone home"
             case "away": return "On, with everyone out"
-            default: return "Not known"
+            // Left out while it counts down or sounds, and never to be read as off.
+            default: return "Changing, or not known"
             }
         }
     }

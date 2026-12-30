@@ -997,6 +997,8 @@ struct PendingRow: View {
         Task {
             let result = await model.confirm(item, span: span)
             onResult(result.message, result.refused)
+            // A lock, a garage door or the alarm still moving at home: how it ended follows.
+            if let ended = await model.followHome(item.id) { onResult(ended.words, ended.failed) }
         }
     }
 
