@@ -2732,6 +2732,35 @@ final class AccessibilityAuditTests: XCTestCase {
         ])
     }
 
+    /// Done while you were away (30 Dec 2026): each way its card can be, the prices one row opens, and what is known, at both
+    /// sizes.
+    @MainActor
+    func testDoneWhileYouWereAwayPassesTheAudit() throws {
+        let home = ["-InglenookConversationFirst", "YES", "-InglenookStageShow", "today", "-InglenookStageSplit", "all", "-InglenookHomeCalm", "day"]
+        try auditSeeded([
+            ("Home, two things done", ["-InglenookSeedAway", "done", "-InglenookSeedQuiet"] + home, false),
+            ("Home, one stopped part-way", ["-InglenookSeedAway", "part", "-InglenookSeedQuiet"] + home, false),
+            ("Home, two stopped", ["-InglenookSeedAway", "stopped", "-InglenookSeedQuiet"] + home, false),
+            ("Known, with what was done", ["-InglenookSeedAway", "done", "-InglenookOpenSettings", "knows"], true)
+        ])
+        var findings: [String] = []
+        for large in [false, true] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-InglenookUITestMode", "-InglenookSeedBoard", "-InglenookSeedQuiet", "-InglenookSeedAway", "done"] + home
+                + (large ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"] : [])
+            app.launch()
+            settle(app)
+            let row = app.buttons["away-open-prices"].firstMatch
+            for _ in 0..<8 where !(row.exists && row.isHittable) { app.swipeUp() }
+            row.tap()
+            XCTAssertTrue(app.navigationBars["Shop prices"].waitForExistence(timeout: 5))
+            settle(app)
+            try auditAtLargeText(app, "Shop prices to look at" + (large ? ", large text" : ""), into: &findings)
+            app.terminate()
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
     /// How we get there (30 Dec 2026): the list, one way and a new one, both sources on and off, what is known, home with
     /// a problem on the way, then the same with nothing kept, at both sizes.
     @MainActor
